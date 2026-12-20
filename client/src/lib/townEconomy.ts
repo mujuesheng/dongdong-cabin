@@ -808,6 +808,10 @@ export const GACHA_DUPLICATE_REFUND_COINS: Readonly<Record<RarityTier, number>> 
 
 export interface TownMetaState {
   caughtFish: Record<string, number>;
+  /** Personal best caught length in cm (rounded to 1 decimal place) per fish species ID. */
+  fishRecordSizes?: Record<string, number>;
+  /** Count of Crown Giant catches per fish species ID. */
+  fishCrownCounts?: Record<string, number>;
   gachaOwned: Record<string, number>;
   discoveredStars: string[];
   farmHarvests: number;
@@ -817,8 +821,12 @@ export interface TownMetaState {
   gachaPityLegendary: number;
 }
 
+export type TownMeta = TownMetaState;
+
 export const DEFAULT_TOWN_META: Readonly<TownMetaState> = {
   caughtFish: {},
+  fishRecordSizes: {},
+  fishCrownCounts: {},
   gachaOwned: {},
   discoveredStars: [],
   farmHarvests: 0,
@@ -844,6 +852,18 @@ function sanitizeCountMap(value: unknown): Record<string, number> {
   return result;
 }
 
+function sanitizeSizeMap(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const result: Record<string, number> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof k !== 'string' || !k) continue;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    const rounded = Math.round(v * 10) / 10;
+    if (rounded > 0) result[k] = rounded;
+  }
+  return result;
+}
+
 function sanitizeStringList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
@@ -860,6 +880,8 @@ function sanitizeStringList(value: unknown): string[] {
 export function loadTownMeta(): TownMetaState {
   const createEmpty = (): TownMetaState => ({
     caughtFish: {},
+    fishRecordSizes: {},
+    fishCrownCounts: {},
     gachaOwned: {},
     discoveredStars: [],
     farmHarvests: 0,
@@ -883,6 +905,8 @@ export function loadTownMeta(): TownMetaState {
     const obj = parsed as Record<string, unknown>;
     return {
       caughtFish: sanitizeCountMap(obj.caughtFish),
+      fishRecordSizes: sanitizeSizeMap(obj.fishRecordSizes),
+      fishCrownCounts: sanitizeCountMap(obj.fishCrownCounts),
       gachaOwned: sanitizeCountMap(obj.gachaOwned),
       discoveredStars: sanitizeStringList(obj.discoveredStars),
       farmHarvests: toSafeNonNegInt(obj.farmHarvests, 0),
@@ -901,6 +925,8 @@ export function saveTownMeta(meta: TownMetaState): void {
     if (typeof window === 'undefined' || !window.localStorage) return;
     const sanitized: TownMetaState = {
       caughtFish: sanitizeCountMap(meta.caughtFish),
+      fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes),
+      fishCrownCounts: sanitizeCountMap(meta.fishCrownCounts),
       gachaOwned: sanitizeCountMap(meta.gachaOwned),
       discoveredStars: sanitizeStringList(meta.discoveredStars),
       farmHarvests: toSafeNonNegInt(meta.farmHarvests, 0),
@@ -1068,16 +1094,176 @@ function rollBoostedFishRarity(boost: number): RarityTier {
   return 'common';
 }
 
+export type FishingTideId =
+  | 'starlight_spring_tide'
+  | 'koi_leap_tide'
+  | 'glaze_clear_tide'
+  | 'abyssal_secret_tide';
+
+export interface DailyFishingForecast {
+  readonly dateStr: string;
+  readonly tideId: FishingTideId;
+  readonly title: string;
+  readonly featuredSpeciesId: string;
+  readonly featuredSpecies: FishSpeciesDef;
+  readonly rareBiteBoost: number;
+  readonly giantSizeBoost: number;
+  readonly description: string;
+}
+
+interface FishingTidePreset {
+  readonly id: FishingTideId;
+  readonly title: string;
+  readonly description: string;
+  readonly featuredPoolIds: readonly string[];
+}
+
+const FISHING_TIDE_PRESETS: readonly FishingTidePreset[] = [
+  {
+    id: 'starlight_spring_tide',
+    title: '星辉大潮日',
+    description: '星辉落入绒溪水面，大体型鱼群结伴巡游，稀有咬钩与皇冠巨物率双双攀升。',
+    featuredPoolIds: ['starry_kun_hatchling', 'moonlight_jelly', 'blue_moon_puffer', 'silver_dace'],
+  },
+  {
+    id: 'koi_leap_tide',
+    title: '锦鲤跃门汛',
+    description: '暖流自瀑布上游涌来，锦鲤与金鳞鱼种频频跃水，正是刷新个人体长纪录的好时机。',
+    featuredPoolIds: ['stardew_koi', 'golden_arowana', 'honey_minnow', 'coral_clownfish'],
+  },
+  {
+    id: 'glaze_clear_tide',
+    title: '琉璃清波日',
+    description: '湖水澄澈如琉璃，光影透至池底水草，七彩灵鱼与山泉珍鳞纷纷靠近浅滩觅食。',
+    featuredPoolIds: ['rainbow_angelfish', 'emerald_bass', 'amber_trout', 'sakura_tetra'],
+  },
+  {
+    id: 'abyssal_secret_tide',
+    title: '深渊秘鱼汛',
+    description: '湖底秘泉暗涌翻腾，平日隐匿深处的罕见巨影浮向中层水域，极易钓起皇冠级珍品。',
+    featuredPoolIds: ['abyssal_star_eel', 'crimson_sakura_eel', 'brook_crucian', 'moss_loach'],
+  },
+] as const;
+
+function hashDateKey(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministic daily fishing tide forecast keyed by local `YYYY-MM-DD`.
+ * Selects one of 4 vivid tide forecasts, a featured fish species from `FISH_SPECIES`,
+ * rare-bite boost (+0.18), giant-size boost (+0.12), and crisp flavor text.
+ */
+export function getDailyFishingForecast(dateStr?: string): DailyFishingForecast {
+  const key =
+    typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())
+      ? dateStr.trim()
+      : getEconomyLocalDateStr();
+  const tideHash = hashDateKey(`tide:${key}`);
+  const preset = FISHING_TIDE_PRESETS[tideHash % FISHING_TIDE_PRESETS.length];
+  const speciesHash = hashDateKey(`species:${key}`);
+  const poolId = preset.featuredPoolIds[speciesHash % preset.featuredPoolIds.length];
+  const featuredSpecies =
+    getFishSpeciesById(poolId) ?? FISH_SPECIES[speciesHash % FISH_SPECIES.length];
+
+  return {
+    dateStr: key,
+    tideId: preset.id,
+    title: preset.title,
+    featuredSpeciesId: featuredSpecies.id,
+    featuredSpecies,
+    rareBiteBoost: 0.18,
+    giantSizeBoost: 0.12,
+    description: preset.description,
+  };
+}
+
+export interface FishSizeRoll {
+  readonly sizeCm: number;
+  readonly isCrownGiant: boolean;
+  readonly crownThresholdCm: number;
+  readonly baseMinCm: number;
+  readonly baseMaxCm: number;
+}
+
+const FISH_SIZE_RANGES: Readonly<Record<RarityTier, { readonly min: number; readonly max: number }>> = {
+  common: { min: 14, max: 38 },
+  rare: { min: 28, max: 64 },
+  epic: { min: 45, max: 95 },
+  legendary: { min: 75, max: 148 },
+};
+
+function getFishSizeBounds(speciesId: string): {
+  baseMinCm: number;
+  baseMaxCm: number;
+  crownThresholdCm: number;
+} {
+  const species = getFishSpeciesById(speciesId);
+  const tier: RarityTier = species?.rarity ?? 'common';
+  const range = FISH_SIZE_RANGES[tier];
+  const crownThresholdCm = Math.round((range.min + (range.max - range.min) * 0.85) * 10) / 10;
+  return {
+    baseMinCm: range.min,
+    baseMaxCm: range.max,
+    crownThresholdCm,
+  };
+}
+
+/**
+ * Rolls a caught fish length in `cm` (rounded to 1 decimal place) scaled by species rarity.
+ * Top ~15% (or ~25% when `tideBoost` is active) qualifies as a Crown Giant.
+ */
+export function rollFishSizeCm(speciesId: string, tideBoost = false): FishSizeRoll {
+  const { baseMinCm, baseMaxCm, crownThresholdCm } = getFishSizeBounds(speciesId);
+  const crownChance = tideBoost ? 0.25 : 0.15;
+  const rollCrown = Math.random() < crownChance;
+
+  let rawCm: number;
+  if (rollCrown) {
+    rawCm = crownThresholdCm + Math.random() * (baseMaxCm - crownThresholdCm);
+  } else {
+    const normalMax = Math.max(baseMinCm, crownThresholdCm - 0.1);
+    rawCm = baseMinCm + Math.random() * (normalMax - baseMinCm);
+  }
+
+  const sizeCm = Math.min(baseMaxCm, Math.max(baseMinCm, Math.round(rawCm * 10) / 10));
+  const isCrownGiant = sizeCm >= crownThresholdCm;
+
+  return {
+    sizeCm,
+    isCrownGiant,
+    crownThresholdCm,
+    baseMinCm,
+    baseMaxCm,
+  };
+}
+
 /**
  * Rolls a random pixel fish species weighted by rarity tier (boosted by
- * 凌巽 bond perk & 庭院星辉喷泉 when unlocked).
+ * daily fishing tide forecast, 凌巽 bond perk & 庭院星辉喷泉 when unlocked).
  */
-export function rollRandomFishSpecies(): FishSpeciesDef {
-  const boost = getFishingRarityBoostDirect();
+export function rollRandomFishSpecies(useDailyTide = true): FishSpeciesDef {
+  const forecast = useDailyTide ? getDailyFishingForecast() : null;
+  if (forecast && Math.random() < 0.16) {
+    return forecast.featuredSpecies;
+  }
+  const boost = getFishingRarityBoostDirect() + (forecast ? forecast.rareBiteBoost : 0);
   const rarity = boost > 0 ? rollBoostedFishRarity(boost) : rollWeightedRarity('fish');
   const pool = FISH_SPECIES.filter((f) => f.rarity === rarity);
   const targetPool = pool.length > 0 ? pool : FISH_SPECIES;
   return targetPool[Math.floor(Math.random() * targetPool.length)];
+}
+
+export interface RecordFishCatchOptions {
+  bonusCoins?: number;
+  sizeCm?: number;
+  isCrownGiant?: boolean;
+  tideBoost?: boolean;
 }
 
 export interface FishCatchResult {
@@ -1087,6 +1273,11 @@ export interface FishCatchResult {
   coinsEarned: number;
   coinsTotal: number;
   freshFishAdded: number;
+  sizeCm: number;
+  isCrownGiant: boolean;
+  isNewRecord: boolean;
+  bestSizeCm: number;
+  crownBonusCoins: number;
 }
 
 function addFreshFishStockDirect(qty: number): number {
@@ -1112,27 +1303,76 @@ function addFreshFishStockDirect(qty: number): number {
 }
 
 /**
- * Records a caught fish in the Town Codex, stocks Fresh Fish for the Pixel Kitchen,
- * and adds its Honey Coin reward (plus any `bonusCoins`).
+ * Records a caught fish in the Town Codex, tracks personal best length and Crown Giant count,
+ * stocks Fresh Fish for the Pixel Kitchen, and grants Honey Coin rewards (+25% bonus on Crown Giants).
+ * Backward-compatible with both `recordFishCatch(speciesId)` and legacy `recordFishCatch(speciesId, bonusCoins)`.
  */
-export function recordFishCatch(fishId: string, bonusCoins = 0): FishCatchResult {
+export function recordFishCatch(
+  speciesId: string,
+  opts?: number | RecordFishCatchOptions
+): FishCatchResult {
   const meta = loadTownMeta();
-  const species = getFishSpeciesById(fishId);
-  const prevCount = meta.caughtFish[fishId] ?? 0;
+  const species = getFishSpeciesById(speciesId);
+  const prevCount = meta.caughtFish[speciesId] ?? 0;
   const isNew = prevCount === 0;
+
+  const parsedOpts: RecordFishCatchOptions =
+    typeof opts === 'number' ? { bonusCoins: opts } : opts ?? {};
+
+  const rolledSize =
+    typeof parsedOpts.sizeCm === 'number' && Number.isFinite(parsedOpts.sizeCm) && parsedOpts.sizeCm > 0
+      ? null
+      : rollFishSizeCm(speciesId, Boolean(parsedOpts.tideBoost));
+
+  const bounds = getFishSizeBounds(speciesId);
+  const sizeCm = rolledSize
+    ? rolledSize.sizeCm
+    : Math.round(Math.max(0.1, parsedOpts.sizeCm as number) * 10) / 10;
+  const isCrownGiant =
+    typeof parsedOpts.isCrownGiant === 'boolean'
+      ? parsedOpts.isCrownGiant
+      : rolledSize
+        ? rolledSize.isCrownGiant
+        : sizeCm >= bounds.crownThresholdCm;
+
+  const prevRecordSizes = meta.fishRecordSizes ?? {};
+  const prevBest = prevRecordSizes[speciesId] ?? 0;
+  const isNewRecord = sizeCm > prevBest;
+  const bestSizeCm = isNewRecord ? sizeCm : prevBest;
+
+  const prevCrownCounts = meta.fishCrownCounts ?? {};
+  const prevCrowns = prevCrownCounts[speciesId] ?? 0;
 
   meta.caughtFish = {
     ...meta.caughtFish,
-    [fishId]: prevCount + 1,
+    [speciesId]: prevCount + 1,
   };
+  meta.fishRecordSizes = {
+    ...prevRecordSizes,
+    [speciesId]: bestSizeCm,
+  };
+  if (isCrownGiant) {
+    meta.fishCrownCounts = {
+      ...prevCrownCounts,
+      [speciesId]: prevCrowns + 1,
+    };
+  } else {
+    meta.fishCrownCounts = { ...prevCrownCounts };
+  }
   saveTownMeta(meta);
 
   const freshFishQty =
     species?.rarity === 'legendary' || species?.rarity === 'epic' ? 2 : 1;
   const freshFishAdded = addFreshFishStockDirect(freshFishQty);
 
-  const safeBonus = Number.isFinite(bonusCoins) ? Math.max(0, Math.floor(bonusCoins)) : 0;
-  const coinsEarned = (species?.coins ?? 0) + safeBonus;
+  const baseCoins = species?.coins ?? 0;
+  const crownBonusCoins =
+    isCrownGiant && baseCoins > 0 ? Math.max(1, Math.round(baseCoins * 0.25)) : 0;
+  const safeBonus =
+    typeof parsedOpts.bonusCoins === 'number' && Number.isFinite(parsedOpts.bonusCoins)
+      ? Math.max(0, Math.floor(parsedOpts.bonusCoins))
+      : 0;
+  const coinsEarned = baseCoins + crownBonusCoins + safeBonus;
   const coinsTotal = addTownHoneyCoins(coinsEarned);
 
   return {
@@ -1142,6 +1382,11 @@ export function recordFishCatch(fishId: string, bonusCoins = 0): FishCatchResult
     coinsEarned,
     coinsTotal,
     freshFishAdded,
+    sizeCm,
+    isCrownGiant,
+    isNewRecord,
+    bestSizeCm,
+    crownBonusCoins,
   };
 }
 

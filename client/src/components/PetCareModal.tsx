@@ -97,6 +97,124 @@ const CARE_ACTION_ICON: Record<PetCareActionId, PixelUiIconName> = {
   honey_cake: 'honey',
 };
 
+interface DailyPetMoodDef {
+  readonly id: 'energetic' | 'cuddly' | 'foodie' | 'sunbathing';
+  readonly label: string;
+  readonly icon: PixelUiIconName;
+  readonly badgeClass: string;
+}
+
+const DAILY_PET_MOODS: readonly DailyPetMoodDef[] = [
+  {
+    id: 'energetic',
+    label: '元气满满',
+    icon: 'sparkle',
+    badgeClass: 'border-[#2a170b] bg-[#fef3c7] text-[#92400e]',
+  },
+  {
+    id: 'cuddly',
+    label: '撒娇贴贴',
+    icon: 'heart',
+    badgeClass: 'border-[#2a170b] bg-[#ffe4e6] text-[#9f1239]',
+  },
+  {
+    id: 'foodie',
+    label: '馋嘴寻宝',
+    icon: 'honey',
+    badgeClass: 'border-[#2a170b] bg-[#ffedd5] text-[#9a3412]',
+  },
+  {
+    id: 'sunbathing',
+    label: '慵懒晒太阳',
+    icon: 'sun',
+    badgeClass: 'border-[#2a170b] bg-[#dcfce7] text-[#166534]',
+  },
+] as const;
+
+interface TownFriendPetRemarkDef {
+  readonly shortName: string;
+  readonly accent: string;
+  readonly makeRemark: (petName: string) => string;
+}
+
+const SEVEN_TOWN_FRIEND_PET_REMARKS: readonly TownFriendPetRemarkDef[] = [
+  {
+    shortName: '东东',
+    accent: '#f59e0b',
+    makeRemark: (petName) =>
+      `刚才放黑胶时，${petName}跟着节拍摇尾巴打拍子，简直是小屋首席小乐迷！`,
+  },
+  {
+    shortName: '脆脆鲨',
+    accent: '#38bdf8',
+    makeRemark: (petName) =>
+      `路过庭院看见${petName}追着亮晶晶泡泡转圈，回头带它一起去海滨捡贝壳吧！`,
+  },
+  {
+    shortName: '溟溯',
+    accent: '#facc15',
+    makeRemark: (petName) =>
+      `刚在拉面馆闻见汤香，就猜到${petName}今天肯定也在惦记小鱼干和暖炉加餐啦！`,
+  },
+  {
+    shortName: '萧羽',
+    accent: '#7dd3fc',
+    makeRemark: (petName) =>
+      `微风里带着暖炉甜香，${petName}今天气色特别好，记得多顺顺它耳后的软毛。`,
+  },
+  {
+    shortName: '拉面',
+    accent: '#38bdf8',
+    makeRemark: (petName) =>
+      `帮我给${petName}留块小零食呀，昨天它朝我歪头摇尾巴的样子可爱到犯规！`,
+  },
+  {
+    shortName: 'RF崔铭哲',
+    accent: '#60a5fa',
+    makeRemark: (petName) =>
+      `星象显示今日宜贴贴，${petName}正把满满好运星光藏在小屋地毯上等你回来呢！`,
+  },
+  {
+    shortName: '凌巽',
+    accent: '#38bdf8',
+    makeRemark: (petName) =>
+      `乘风掠过屋檐时瞧见${petName}在窗边打盹等门，今天也请好好疼爱这小家伙！`,
+  },
+] as const;
+
+function getLocalDateKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function hashDateKey(dateKey: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < dateKey.length; i++) {
+    hash ^= dateKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function getDailyPetMoodAndFriendRemark(petName: string) {
+  const dateKey = getLocalDateKey();
+  const seed = hashDateKey(dateKey);
+  const dailyMood = DAILY_PET_MOODS[seed % DAILY_PET_MOODS.length];
+  const friend =
+    SEVEN_TOWN_FRIEND_PET_REMARKS[
+      Math.floor(seed / 7 + seed * 3) % SEVEN_TOWN_FRIEND_PET_REMARKS.length
+    ];
+  return {
+    dateKey,
+    dailyMood,
+    friendName: friend.shortName,
+    friendAccent: friend.accent,
+    remark: friend.makeRemark(petName),
+  };
+}
+
 function drawPixelHeart(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -264,6 +382,8 @@ export function PetCareModal({
     `${pet.name}摇着尾巴跑了过来，看起来很想和你贴贴！`
   );
   const [toast, setToast] = useState<FeedbackToast | null>(null);
+  const [sessionStreak, setSessionStreak] = useState<number>(0);
+  const [streakBurstActive, setStreakBurstActive] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FloatingParticle[]>([]);
@@ -272,6 +392,7 @@ export function PetCareModal({
   const moodRef = useRef<PetMood>(bondState.mood);
   const levelRef = useRef<number>(bondState.level);
   const toastTimerRef = useRef<number | null>(null);
+  const streakBurstTimerRef = useRef<number | null>(null);
 
   moodRef.current = bondState.mood;
   levelRef.current = bondState.level;
@@ -322,6 +443,23 @@ export function PetCareModal({
     Math.ceil((homemadeCooldownUntil - nowMs) / 1000)
   );
 
+  const dailyFeature = useMemo(
+    () => getDailyPetMoodAndFriendRemark(pet.name),
+    [pet.name]
+  );
+
+  const bumpSessionStreak = useCallback(() => {
+    setSessionStreak((prev) => prev + 1);
+    setStreakBurstActive(true);
+    if (streakBurstTimerRef.current !== null) {
+      window.clearTimeout(streakBurstTimerRef.current);
+    }
+    streakBurstTimerRef.current = window.setTimeout(() => {
+      setStreakBurstActive(false);
+      streakBurstTimerRef.current = null;
+    }, 420);
+  }, []);
+
   // Sync persisted state, cooked dishes & wallet whenever modal opens
   useEffect(() => {
     if (!open) return;
@@ -336,6 +474,8 @@ export function PetCareModal({
         : `${pet.name}凑到你脚边蹭了蹭，点点我或给我梳毛喂小零食吧！`
     );
     setToast(null);
+    setSessionStreak(0);
+    setStreakBurstActive(false);
 
     const onStorage = () => {
       setBondState(loadPetBondState());
@@ -384,6 +524,9 @@ export function PetCareModal({
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (streakBurstTimerRef.current !== null) {
+        window.clearTimeout(streakBurstTimerRef.current);
+      }
     };
   }, []);
 
@@ -400,6 +543,8 @@ export function PetCareModal({
       });
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
+    setSessionStreak(0);
+    setStreakBurstActive(false);
       }, 3600);
     },
     []
@@ -542,6 +687,7 @@ export function PetCareModal({
     const result = recordPetPlayInteraction();
     setBondState(result.state);
     setDialogue(`${pet.name}${result.reactionLine}`);
+    bumpSessionStreak();
     const now = performance.now();
     hopStartRef.current = now;
     celebrateUntilRef.current = now + 1300;
@@ -561,6 +707,7 @@ export function PetCareModal({
       return;
     }
 
+    bumpSessionStreak();
     const now = performance.now();
     hopStartRef.current = now;
     celebrateUntilRef.current = now + (result.leveledUp ? 2800 : 1800);
@@ -634,6 +781,7 @@ export function PetCareModal({
     setCoins(getTownHoneyCoins());
     setNowMs(nowEpoch);
     setHomemadeCooldownUntil(nowEpoch + HOMEMADE_FEED_COOLDOWN_MS);
+    bumpSessionStreak();
 
     const animNow = performance.now();
     hopStartRef.current = animNow;
@@ -713,8 +861,8 @@ export function PetCareModal({
           </div>
         </div>
 
-        {/* Viewport-Fit 2-Column Body (Zero Vertical Scroll at 1280x610) */}
-        <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2 text-[#3b210e] md:overflow-hidden">
+        {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage (Zero Vertical Scroll at 1280x610) */}
+        <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2 text-[#3b210e] md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
           {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
@@ -749,11 +897,57 @@ export function PetCareModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-2.5 md:h-full md:grid-cols-[332px_1fr] lg:grid-cols-[364px_1fr]">
+          {/* Compact Daily Mood & Town Friend Remark Strip + Tactile Session Care-Streak Counter */}
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 !bg-[#fff8e6] px-2.5 py-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="hidden shrink-0 items-center gap-1 text-[10px] font-black text-[#754a26] lg:inline-flex">
+                <PixelUiIcon name="mail" size={12} />
+                <span>今日心情与亲友寄语</span>
+              </span>
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black leading-none ${dailyFeature.dailyMood.badgeClass}`}
+                title={`今日运势心情 (${dailyFeature.dateKey})`}
+              >
+                <PixelUiIcon name={dailyFeature.dailyMood.icon} size={11} />
+                <span>{dailyFeature.dailyMood.label}</span>
+              </span>
+              <span
+                className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#462410] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#fff3d1]"
+              >
+                <span
+                  className="inline-block h-2 w-2 shrink-0 border border-[#2a170b]"
+                  style={{ backgroundColor: dailyFeature.friendAccent }}
+                />
+                <span>{dailyFeature.friendName}</span>
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-[#3b210e]">
+                “{dailyFeature.remark}”
+              </span>
+            </div>
+
+            <div
+              className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black leading-none tabular-nums transition-transform duration-150 ${
+                streakBurstActive
+                  ? '-translate-y-0.5 scale-105 bg-[#fae094] text-[#351b09] shadow-[2px_2px_0_0_rgba(42,23,11,0.65)]'
+                  : sessionStreak > 0
+                    ? 'bg-[#ffe4e6] text-[#9f1239]'
+                    : 'bg-[#ebd1a1] text-[#593318]'
+              }`}
+              title="本次打开小屋累计的摸摸、梳毛与投喂互动次数"
+            >
+              <PixelUiIcon
+                name={sessionStreak >= 5 ? 'sparkle' : 'heart'}
+                size={11}
+              />
+              <span>本次照料互动 ×{sessionStreak}</span>
+            </div>
+          </div>
+
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
             {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
             <div className="flex min-w-0 flex-col gap-2">
               {/* Interactive Pet Preview & Dialogue Card */}
-              <div className="px-card flex flex-col gap-2 p-2.5">
+              <div className="px-card flex flex-col gap-1.5 p-2 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:p-3">
                 {/* Name + Mood + Passive Bonus */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
@@ -782,7 +976,7 @@ export function PetCareModal({
                     height={160}
                     onClick={handleCanvasPat}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[142px] w-[196px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98]"
+                    className="pixel-art block h-[130px] w-[180px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] [[data-px-fullscreen=true]_&]:h-[192px] [[data-px-fullscreen=true]_&]:w-[264px]"
                   />
                   <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px]">
                     Lv.{levelInfo.level}
@@ -794,14 +988,14 @@ export function PetCareModal({
                 </div>
 
                 {/* Live Cute Dialogue Reaction Bubble */}
-                <div className="flex min-h-[38px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2.5 py-1.5 text-[11px] font-bold leading-snug text-[#3b210e]">
+                <div className="flex min-h-[34px] items-start gap-1.5 border-2 border-[#2a170b] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold leading-snug text-[#3b210e]">
                   <PixelUiIcon name="emote" size={13} className="mt-0.5 shrink-0" />
                   <span className="line-clamp-2">“{dialogue}”</span>
                 </div>
               </div>
 
               {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
-              <div className="px-card flex flex-1 flex-col justify-between gap-2 p-2.5">
+              <div className="px-card flex flex-1 flex-col justify-between gap-1.5 p-2 [[data-px-fullscreen=true]_&]:p-3">
                 <div>
                   <div className="flex items-center justify-between text-xs font-black text-[#3b210e]">
                     <span className="inline-flex items-center gap-1">
@@ -887,7 +1081,7 @@ export function PetCareModal({
             {/* Right Column: Care Actions + Homemade Dishes + Title Roadmap */}
             <div className="flex min-w-0 flex-col justify-between gap-2">
               {/* 4 Interactive Care & Treat Cards */}
-              <div className="px-card p-2.5">
+              <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
                     <PixelUiIcon name="heart" size={14} />
@@ -898,7 +1092,7 @@ export function PetCareModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2.5">
                   {PET_CARE_ACTIONS.map((action) => {
                     const isBrush = action.id === 'brush';
                     const effectiveXp =
@@ -975,7 +1169,7 @@ export function PetCareModal({
               </div>
 
               {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
-              <div className="px-card p-2.5">
+              <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="mb-1.5 flex items-center justify-between gap-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <PixelUiIcon name="honey" size={14} />
@@ -1083,7 +1277,7 @@ export function PetCareModal({
               </div>
 
               {/* Bond Title Roadmap */}
-              <div className="px-card !bg-[#ebd1a1] px-2.5 py-2">
+              <div className="px-card !bg-[#ebd1a1] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] font-black text-[#3b210e]">
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="trophy" size={13} />

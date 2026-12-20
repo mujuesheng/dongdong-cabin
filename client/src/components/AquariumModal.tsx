@@ -33,7 +33,9 @@ const PELLETS_PER_REWARD = 10;
 const REWARD_COINS = 5;
 const MAX_SESSION_REWARDS = 3;
 
-type TankThemeId = 'daylight' | 'midnight' | 'sakura';
+const AQUARIUM_THEME_STORAGE_KEY = 'dongdong_aquarium_theme_v1';
+
+type TankThemeId = 'morning_bay' | 'deep_coral' | 'aurora_night';
 
 interface TankThemeConfig {
   readonly id: TankThemeId;
@@ -42,12 +44,14 @@ interface TankThemeConfig {
   readonly surfaceColor: string;
   readonly surfaceHighlight: string;
   readonly rayColor: string;
+  readonly raySecondaryColor: string;
   readonly ridgeFar: string;
   readonly ridgeNear: string;
   readonly sandTop: string;
   readonly sandMid: string;
   readonly sandDeep: string;
   readonly causticColor: string;
+  readonly causticSecondaryColor: string;
   readonly kelpDark: string;
   readonly kelpLight: string;
   readonly kelpTip: string;
@@ -55,76 +59,122 @@ interface TankThemeConfig {
   readonly bubbleStroke: string;
   readonly bubbleFill: string;
   readonly moteColor: string;
+  readonly moteSecondaryColor: string;
   readonly frameBorder: string;
 }
 
 const TANK_THEMES: Readonly<Record<TankThemeId, TankThemeConfig>> = {
-  daylight: {
-    id: 'daylight',
-    label: '日光珊瑚缸',
-    waterStops: ['#169bb8', '#0d7390', '#0a4d68', '#073042'],
-    surfaceColor: 'rgba(186, 244, 255, 0.35)',
-    surfaceHighlight: 'rgba(255, 253, 224, 0.72)',
-    rayColor: 'rgba(255, 248, 200, 0.085)',
-    ridgeFar: 'rgba(8, 56, 77, 0.55)',
-    ridgeNear: 'rgba(6, 44, 62, 0.72)',
-    sandTop: '#e8c787',
-    sandMid: '#d5aa66',
-    sandDeep: '#b28242',
-    causticColor: 'rgba(255, 249, 214, 0.24)',
+  morning_bay: {
+    id: 'morning_bay',
+    label: '晨光浅湾',
+    waterStops: ['#22b8cf', '#0f86a8', '#0a5a78', '#06374d'],
+    surfaceColor: 'rgba(207, 250, 254, 0.38)',
+    surfaceHighlight: 'rgba(255, 253, 214, 0.78)',
+    rayColor: 'rgba(255, 247, 188, 0.115)',
+    raySecondaryColor: 'rgba(186, 244, 255, 0.08)',
+    ridgeFar: 'rgba(9, 64, 88, 0.52)',
+    ridgeNear: 'rgba(7, 48, 68, 0.7)',
+    sandTop: '#edd093',
+    sandMid: '#d9b16e',
+    sandDeep: '#b58646',
+    causticColor: 'rgba(255, 249, 204, 0.3)',
+    causticSecondaryColor: 'rgba(186, 244, 255, 0.22)',
     kelpDark: '#166534',
     kelpLight: '#22c55e',
     kelpTip: '#86efac',
     coralPalette: ['#fb7185', '#f97316', '#f472b6', '#2dd4bf'],
-    bubbleStroke: 'rgba(224, 247, 255, 0.78)',
-    bubbleFill: 'rgba(186, 238, 255, 0.22)',
-    moteColor: 'rgba(254, 249, 195, 0.55)',
+    bubbleStroke: 'rgba(224, 247, 255, 0.82)',
+    bubbleFill: 'rgba(186, 238, 255, 0.24)',
+    moteColor: 'rgba(254, 249, 195, 0.65)',
+    moteSecondaryColor: 'rgba(224, 247, 255, 0.55)',
     frameBorder: '#2ea5c4',
   },
-  midnight: {
-    id: 'midnight',
-    label: '深夜发光蓝',
-    waterStops: ['#0d2e5c', '#082047', '#061533', '#030b1f'],
-    surfaceColor: 'rgba(125, 211, 252, 0.26)',
-    surfaceHighlight: 'rgba(186, 230, 253, 0.62)',
-    rayColor: 'rgba(103, 232, 249, 0.065)',
-    ridgeFar: 'rgba(10, 25, 58, 0.68)',
-    ridgeNear: 'rgba(6, 17, 42, 0.85)',
-    sandTop: '#4e6b8a',
-    sandMid: '#37506c',
-    sandDeep: '#24374f',
-    causticColor: 'rgba(56, 189, 248, 0.2)',
-    kelpDark: '#0f4c5c',
-    kelpLight: '#06b6d4',
-    kelpTip: '#67e8f9',
-    coralPalette: ['#38bdf8', '#a855f7', '#2dd4bf', '#818cf8'],
-    bubbleStroke: 'rgba(125, 211, 252, 0.82)',
-    bubbleFill: 'rgba(56, 189, 248, 0.2)',
-    moteColor: 'rgba(103, 232, 249, 0.72)',
+  deep_coral: {
+    id: 'deep_coral',
+    label: '深海珊瑚',
+    waterStops: ['#135d8a', '#0c3f66', '#082645', '#041428'],
+    surfaceColor: 'rgba(125, 211, 252, 0.3)',
+    surfaceHighlight: 'rgba(186, 230, 253, 0.66)',
+    rayColor: 'rgba(56, 189, 248, 0.095)',
+    raySecondaryColor: 'rgba(45, 212, 191, 0.075)',
+    ridgeFar: 'rgba(8, 30, 62, 0.66)',
+    ridgeNear: 'rgba(5, 20, 44, 0.82)',
+    sandTop: '#738fa6',
+    sandMid: '#516c85',
+    sandDeep: '#334961',
+    causticColor: 'rgba(45, 212, 191, 0.25)',
+    causticSecondaryColor: 'rgba(251, 113, 133, 0.18)',
+    kelpDark: '#0f5156',
+    kelpLight: '#14b8a6',
+    kelpTip: '#5eead4',
+    coralPalette: ['#fb7185', '#38bdf8', '#c084fc', '#2dd4bf'],
+    bubbleStroke: 'rgba(125, 211, 252, 0.84)',
+    bubbleFill: 'rgba(56, 189, 248, 0.22)',
+    moteColor: 'rgba(94, 234, 212, 0.72)',
+    moteSecondaryColor: 'rgba(251, 113, 133, 0.65)',
     frameBorder: '#38bdf8',
   },
-  sakura: {
-    id: 'sakura',
-    label: '樱花水草缸',
-    waterStops: ['#5e8fa8', '#3c6e8a', '#284d69', '#1b3147'],
-    surfaceColor: 'rgba(253, 207, 232, 0.36)',
-    surfaceHighlight: 'rgba(255, 241, 245, 0.76)',
-    rayColor: 'rgba(254, 215, 235, 0.095)',
-    ridgeFar: 'rgba(46, 56, 84, 0.5)',
-    ridgeNear: 'rgba(34, 42, 66, 0.68)',
-    sandTop: '#edd1c2',
-    sandMid: '#d9b19f',
-    sandDeep: '#b58777',
-    causticColor: 'rgba(255, 228, 240, 0.24)',
-    kelpDark: '#2f6f5e',
-    kelpLight: '#58b38c',
-    kelpTip: '#f9a8d4',
-    coralPalette: ['#f472b6', '#fda4af', '#c084fc', '#fb923c'],
-    bubbleStroke: 'rgba(255, 232, 244, 0.8)',
-    bubbleFill: 'rgba(251, 207, 232, 0.22)',
-    moteColor: 'rgba(251, 182, 206, 0.82)',
-    frameBorder: '#f472b6',
+  aurora_night: {
+    id: 'aurora_night',
+    label: '极光星夜',
+    waterStops: ['#143d59', '#122652', '#14153d', '#08091f'],
+    surfaceColor: 'rgba(110, 231, 183, 0.28)',
+    surfaceHighlight: 'rgba(196, 181, 253, 0.7)',
+    rayColor: 'rgba(52, 211, 153, 0.11)',
+    raySecondaryColor: 'rgba(192, 132, 252, 0.095)',
+    ridgeFar: 'rgba(18, 21, 56, 0.7)',
+    ridgeNear: 'rgba(11, 13, 38, 0.86)',
+    sandTop: '#56648c',
+    sandMid: '#3c486e',
+    sandDeep: '#262e4d',
+    causticColor: 'rgba(110, 231, 183, 0.25)',
+    causticSecondaryColor: 'rgba(216, 180, 254, 0.22)',
+    kelpDark: '#134e4a',
+    kelpLight: '#2dd4bf',
+    kelpTip: '#a7f3d0',
+    coralPalette: ['#34d399', '#a78bfa', '#38bdf8', '#f472b6'],
+    bubbleStroke: 'rgba(167, 243, 208, 0.84)',
+    bubbleFill: 'rgba(167, 139, 250, 0.2)',
+    moteColor: 'rgba(167, 243, 208, 0.82)',
+    moteSecondaryColor: 'rgba(216, 180, 254, 0.78)',
+    frameBorder: '#34d399',
   },
+};
+
+const VALID_TANK_THEMES: ReadonlySet<string> = new Set<TankThemeId>([
+  'morning_bay',
+  'deep_coral',
+  'aurora_night',
+]);
+
+function loadSavedTankTheme(): TankThemeId {
+  if (typeof window === 'undefined') return 'morning_bay';
+  try {
+    const raw = window.localStorage.getItem(AQUARIUM_THEME_STORAGE_KEY);
+    if (raw && VALID_TANK_THEMES.has(raw)) {
+      return raw as TankThemeId;
+    }
+    if (raw === 'daylight') return 'morning_bay';
+    if (raw === 'midnight') return 'deep_coral';
+    if (raw === 'sakura') return 'aurora_night';
+  } catch {
+    // Ignore storage read restrictions
+  }
+  return 'morning_bay';
+}
+
+function saveTankTheme(themeId: TankThemeId): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AQUARIUM_THEME_STORAGE_KEY, themeId);
+  } catch {
+    // Ignore storage write restrictions
+  }
+}
+
+type TownMetaWithFishTrophies = TownMetaState & {
+  fishRecordSizes?: Record<string, number>;
+  fishCrownCounts?: Record<string, number>;
 };
 
 // Starter visitor guppies shown when the player hasn't caught any fish yet
@@ -677,7 +727,8 @@ function drawPixelFish(
   fish: SwimFish,
   t: number,
   isSelected: boolean,
-  isHovered: boolean
+  isHovered: boolean,
+  hasCrownTrophy: boolean
 ) {
   const { species, shape, x, y, facing, depth, baseScale, swimPhase, excitedTimer } = fish;
   const scale = depth * baseScale;
@@ -885,6 +936,21 @@ function drawPixelFish(
 
   ctx.restore(); // unflip & unrotate
 
+  // Gleaming integer-pixel golden crown above crown-trophy species (zero blur)
+  if (hasCrownTrophy) {
+    const crownY = Math.round(-10 * p - 6 + Math.sin(t * 5 + swimPhase) * 1.5);
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-6, crownY - 1, 12, 7);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-5, crownY + 2, 10, 3);
+    ctx.fillRect(-5, crownY, 2, 2);
+    ctx.fillRect(-1, crownY - 1, 2, 3);
+    ctx.fillRect(3, crownY, 2, 2);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(-1, crownY, 2, 1);
+    ctx.fillRect(-4, crownY + 3, 8, 1);
+  }
+
   // Selected or Hovered Crisp Pixel Bracket + Bobbing Indicator
   if (isSelected || isHovered) {
     const bw = Math.round(18 * p);
@@ -928,7 +994,7 @@ export function AquariumModal({
 }: AquariumModalProps) {
   const [meta, setMeta] = useState<TownMetaState>(() => loadTownMeta());
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
-  const [themeId, setThemeId] = useState<TankThemeId>('daylight');
+  const [themeId, setThemeId] = useState<TankThemeId>(() => loadSavedTankTheme());
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<string | null>(null);
   const [inspectorVisible, setInspectorVisible] = useState<boolean>(false);
   const [isHoveringFish, setIsHoveringFish] = useState<boolean>(false);
@@ -942,6 +1008,7 @@ export function AquariumModal({
   const selectedIdRef = useRef<string | null>(selectedSpeciesId);
   const selectedUidRef = useRef<string | null>(null);
   const hoveredUidRef = useRef<string | null>(null);
+  const crownSpeciesRef = useRef<ReadonlySet<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
   const bloopAudioCtxRef = useRef<AudioContext | null>(null);
 
@@ -972,11 +1039,44 @@ export function AquariumModal({
     }, 3200);
   }, []);
 
-  // Derive caught species & sorted display list
+  // Derive caught species, trophy records & sorted display list
   const caughtSpecies = useMemo(
     () => FISH_SPECIES.filter((f) => (meta.caughtFish[f.id] ?? 0) > 0),
     [meta.caughtFish]
   );
+
+  const trophySummary = useMemo(() => {
+    const ext = meta as TownMetaWithFishTrophies;
+    const recordSizes = ext.fishRecordSizes ?? {};
+    const crownCounts = ext.fishCrownCounts ?? {};
+    const crownSet = new Set<string>();
+    let totalCrownCatches = 0;
+    let bestRecord: { species: FishSpeciesDef; cm: number } | null = null;
+
+    for (const sp of FISH_SPECIES) {
+      if ((meta.caughtFish[sp.id] ?? 0) <= 0) continue;
+      const crowns = Number(crownCounts[sp.id] ?? 0);
+      if (Number.isFinite(crowns) && crowns > 0) {
+        crownSet.add(sp.id);
+        totalCrownCatches += Math.floor(crowns);
+      }
+      const cm = Number(recordSizes[sp.id] ?? 0);
+      if (Number.isFinite(cm) && cm > 0 && (!bestRecord || cm > bestRecord.cm)) {
+        bestRecord = { species: sp, cm };
+      }
+    }
+
+    return {
+      recordSizes,
+      crownCounts,
+      crownSet,
+      totalCrownSpecies: crownSet.size,
+      totalCrownCatches,
+      bestRecord,
+    };
+  }, [meta]);
+
+  crownSpeciesRef.current = trophySummary.crownSet;
 
   const hasCaughtAnyFish = caughtSpecies.length > 0;
 
@@ -1573,16 +1673,23 @@ export function AquariumModal({
         }
       }
 
-      // Update ambient plankton / sakura petals
+      // Update ambient plankton / aurora stardust motes
       for (const m of scenery.motes) {
-        if (theme.id === 'sakura') {
-          m.x += (10 + Math.sin(elapsed * 1.4 + m.phase) * 14) * dt;
-          m.y += (14 + Math.cos(elapsed * 1.8 + m.phase) * 4) * dt;
-          if (m.y > SEABED_BASE_Y - 12) {
-            m.y = WATER_TOP_Y + 4;
+        if (theme.id === 'aurora_night') {
+          m.x += (6 + Math.sin(elapsed * 1.1 + m.phase) * 10) * dt;
+          m.y += (Math.cos(elapsed * 1.4 + m.phase) * 7 - 4) * dt;
+          if (m.y < WATER_TOP_Y + 6) {
+            m.y = SEABED_BASE_Y - 18;
             m.x = Math.random() * CANVAS_W;
           }
-          if (m.x > CANVAS_W + 8) m.x = -6;
+          if (m.x > CANVAS_W + 6) m.x = -4;
+        } else if (theme.id === 'deep_coral') {
+          m.x += Math.sin(elapsed * 1.1 + m.phase) * 8 * dt;
+          m.y += (Math.cos(elapsed * 0.9 + m.phase) * 5 - 3) * dt;
+          if (m.x < 10) m.x = CANVAS_W - 10;
+          if (m.x > CANVAS_W - 10) m.x = 10;
+          if (m.y < WATER_TOP_Y + 8) m.y = SEABED_BASE_Y - 26;
+          if (m.y > SEABED_BASE_Y - 20) m.y = WATER_TOP_Y + 12;
         } else {
           m.x += Math.sin(elapsed * 0.9 + m.phase) * 7 * dt;
           m.y += Math.cos(elapsed * 0.7 + m.phase) * 5 * dt;
@@ -1618,24 +1725,52 @@ export function AquariumModal({
       ctx.fillStyle = waterGrad;
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // (B) Volumetric Diagonal Sunlight / Moonlight Beams (translucent polygons, ZERO blur)
+      // (B) Crisp Stepped Integer-Pixel Ambient Light Rays (ZERO blur, authentic 16-bit look)
       ctx.save();
+      const rayStartY = WATER_TOP_Y - 2;
+      const rayEndY = SEABED_BASE_Y + 8;
+      const raySpanY = rayEndY - rayStartY;
+      const sliceH = 8;
       for (let i = 0; i < 5; i++) {
-        const rayBaseX = 65 + i * 145 + Math.sin(elapsed * 0.45 + i * 1.3) * 18;
-        const topW = 36 + (i % 2) * 18;
-        const botW = topW * 2.15;
-        const pulse = 0.72 + 0.28 * Math.sin(elapsed * 0.85 + i * 1.7);
+        const swayOffset = Math.round(Math.sin(elapsed * 0.45 + i * 1.3) * 16);
+        const rayBaseX = 62 + i * 146 + swayOffset;
+        const topW = 32 + (i % 2) * 16;
+        const botW = Math.round(topW * 2.1);
+        const pulse = 0.74 + 0.26 * Math.sin(elapsed * 0.85 + i * 1.7);
         ctx.globalAlpha = pulse;
-        ctx.fillStyle = theme.rayColor;
-        ctx.beginPath();
-        ctx.moveTo(rayBaseX, WATER_TOP_Y - 4);
-        ctx.lineTo(rayBaseX + topW, WATER_TOP_Y - 4);
-        ctx.lineTo(rayBaseX + 76 + botW, SEABED_BASE_Y + 14);
-        ctx.lineTo(rayBaseX + 76, SEABED_BASE_Y + 14);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillStyle = i % 2 === 0 ? theme.rayColor : theme.raySecondaryColor;
+        for (let sy = rayStartY; sy < rayEndY; sy += sliceH) {
+          const frac = (sy - rayStartY) / raySpanY;
+          const x = Math.round(rayBaseX + frac * 72);
+          const w = Math.round(topW + frac * (botW - topW));
+          ctx.fillRect(x, sy, w, sliceH);
+        }
       }
       ctx.restore();
+
+      // (B2) Polar Aurora Pixel Ribbons & Twinkling Starlight for 极光星夜
+      if (theme.id === 'aurora_night') {
+        ctx.save();
+        for (let ax = 0; ax < CANVAS_W; ax += 12) {
+          const curtainH =
+            16 + Math.round(Math.sin(elapsed * 1.2 + ax * 0.024) * 7 + Math.cos(ax * 0.05) * 4);
+          const yOff = Math.round(Math.sin(elapsed * 0.9 + ax * 0.018) * 3);
+          ctx.fillStyle =
+            (Math.floor(ax / 12) % 3 === 0)
+              ? 'rgba(52, 211, 153, 0.24)'
+              : 'rgba(192, 132, 252, 0.2)';
+          ctx.fillRect(ax, WATER_TOP_Y + 2 + yOff, 10, curtainH);
+        }
+        // Crisp twinkling 2px stars reflected near upper water band
+        for (let st = 0; st < 16; st++) {
+          const sx = ((st * 89 + 23) % (CANVAS_W - 24)) + 12;
+          const sy = 6 + ((st * 13) % 16);
+          const bright = Math.sin(elapsed * 2.8 + st * 1.7) > 0.1;
+          ctx.fillStyle = bright ? '#fef9c3' : '#a7f3d0';
+          ctx.fillRect(sx, sy, bright ? 2 : 1, bright ? 2 : 1);
+        }
+        ctx.restore();
+      }
 
       // (C) Water Surface Wave Crest & Shimmer
       ctx.fillStyle = theme.surfaceColor;
@@ -1678,12 +1813,13 @@ export function AquariumModal({
         pxRect(ctx, sx, topY + 30, 8, CANVAS_H - (topY + 30), theme.sandDeep);
       }
 
-      // Dancing caustic light bands on sand
-      ctx.fillStyle = theme.causticColor;
-      for (let ci = 0; ci < 9; ci++) {
-        const cx = ((ci * 86 + elapsed * 14) % (CANVAS_W + 40)) - 20;
-        const cy = SEABED_BASE_Y + 6 + (ci % 3) * 8;
-        ctx.fillRect(Math.round(cx), cy, 22 + (ci % 2) * 10, 3);
+      // Dancing integer-pixel caustic shimmer bands on sand
+      for (let ci = 0; ci < 11; ci++) {
+        const cx = Math.round(((ci * 74 + elapsed * (theme.id === 'morning_bay' ? 16 : 12)) % (CANVAS_W + 44)) - 22);
+        const cy = SEABED_BASE_Y + 5 + (ci % 3) * 7;
+        const cw = 20 + (ci % 3) * 8;
+        ctx.fillStyle = ci % 2 === 0 ? theme.causticColor : theme.causticSecondaryColor;
+        ctx.fillRect(cx, cy, cw, 3);
       }
 
       // Seabed pebbles
@@ -1704,18 +1840,19 @@ export function AquariumModal({
       // Miniature Pixel Treasure Chest on right seabed
       drawTreasureChest(ctx, 598, SEABED_BASE_Y - 6, chestOpen, elapsed);
 
-      // (H) Ambient Plankton / Drifting Sakura Petals
-      for (const m of scenery.motes) {
-        if (theme.id === 'sakura') {
-          pxRect(ctx, m.x, m.y, 4, 3, '#fbcfe8');
-          pxRect(ctx, m.x + 1, m.y + 1, 2, 2, '#f472b6');
+      // (H) Ambient Plankton / Bioluminescent Reef Motes / Aurora Stardust
+      for (let mi = 0; mi < scenery.motes.length; mi++) {
+        const m = scenery.motes[mi];
+        const col = mi % 2 === 0 ? theme.moteColor : theme.moteSecondaryColor;
+        const twinkle = 0.42 + 0.58 * Math.abs(Math.sin(elapsed * 2.4 + m.phase));
+        ctx.save();
+        ctx.globalAlpha = twinkle;
+        if (theme.id === 'aurora_night' && mi % 4 === 0) {
+          drawPixelStarSparkle(ctx, m.x, m.y, 1, col, twinkle);
         } else {
-          const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(elapsed * 2.2 + m.phase));
-          ctx.save();
-          ctx.globalAlpha = twinkle;
-          pxRect(ctx, m.x, m.y, m.size, m.size, theme.moteColor);
-          ctx.restore();
+          pxRect(ctx, m.x, m.y, m.size, m.size, col);
         }
+        ctx.restore();
       }
 
       // (I) Swimming Fish (depth sorted back-to-front)
@@ -1744,7 +1881,8 @@ export function AquariumModal({
           fish,
           elapsed,
           isSelectedFish,
-          fish.uid === hovUid
+          fish.uid === hovUid,
+          crownSpeciesRef.current.has(fish.species.id)
         );
       }
 
@@ -1935,6 +2073,14 @@ export function AquariumModal({
     selectedEntry && !selectedEntry.isVisitor
       ? meta.caughtFish[selectedEntry.id] ?? 0
       : 0;
+  const selectedBestCm =
+    selectedEntry && !selectedEntry.isVisitor && selectedOwnedCount > 0
+      ? Number(trophySummary.recordSizes[selectedEntry.id] ?? 0)
+      : 0;
+  const selectedCrownCount =
+    selectedEntry && !selectedEntry.isVisitor && selectedOwnedCount > 0
+      ? Math.max(0, Math.floor(Number(trophySummary.crownCounts[selectedEntry.id] ?? 0)))
+      : 0;
   const rewardProgressInCycle = pelletsEaten % PELLETS_PER_REWARD;
   const rewardsExhausted = sessionRewardsClaimed >= MAX_SESSION_REWARDS;
 
@@ -1945,7 +2091,7 @@ export function AquariumModal({
   return (
     <div
       data-px-theme="seaside"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
@@ -1956,16 +2102,16 @@ export function AquariumModal({
         }
       }}
     >
-      {/* Nautical Wood & Brass Seaside Pixel RPG Frame */}
+      {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
       <div className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
-        {/* ==================== Top Header Bar ==================== */}
+        {/* ==================== Top Single-Line Header Bar ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 py-1.5">
           {/* Title & Progress */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#0a1f30] bg-[#0f2c42]">
               <PixelUiIcon name="compass" size={17} />
             </div>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
               <h2 className="truncate text-base font-black tracking-wide text-[#fff4d2] sm:text-lg">
                 像素水族馆
               </h2>
@@ -1973,18 +2119,24 @@ export function AquariumModal({
                 <PixelUiIcon name="trophy" size={12} />
                 <span className="tabular-nums">{caughtSpecies.length}/{FISH_SPECIES.length} 种</span>
               </span>
+              {trophySummary.totalCrownSpecies > 0 && (
+                <span className="hidden xl:inline-flex shrink-0 items-center gap-1 border-2 border-[#0a1f30] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#2b1806] shadow-[inset_0_1px_0_#fff9d6]">
+                  <span>★ 皇冠巨物</span>
+                  <span className="tabular-nums">{trophySummary.totalCrownSpecies}/{FISH_SPECIES.length}</span>
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Right Controls: Theme Switcher + Honey Coins + Close */}
+          {/* Right Controls: 3-Mode Tank Lighting Switcher + Honey Coins + Close */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* 3 Tank Themes */}
-            <div className="flex items-center gap-1">
+            {/* 3-Mode Tank Lighting Ambiance Switcher (persisted in localStorage) */}
+            <div className="flex items-center gap-1" role="group" aria-label="水缸光影氛围切换">
               {(
                 [
-                  { id: 'daylight', label: '日光珊瑚', icon: 'sun' },
-                  { id: 'midnight', label: '深夜发光', icon: 'sunset' },
-                  { id: 'sakura', label: '樱花水草', icon: 'spring' },
+                  { id: 'morning_bay', label: '晨光浅湾', icon: 'sun' },
+                  { id: 'deep_coral', label: '深海珊瑚', icon: 'compass' },
+                  { id: 'aurora_night', label: '极光星夜', icon: 'sparkle' },
                 ] as const
               ).map((item) => {
                 const active = themeId === item.id;
@@ -1993,9 +2145,11 @@ export function AquariumModal({
                     key={item.id}
                     type="button"
                     data-active={active}
+                    aria-pressed={active}
                     onClick={() => {
-                      soundEngine.playLampSwitch(item.id !== 'midnight');
+                      soundEngine.playLampSwitch(item.id !== 'aurora_night');
                       setThemeId(item.id);
+                      saveTankTheme(item.id);
                     }}
                     className="px-tab !px-2 !py-1 !text-[11px]"
                   >
@@ -2030,9 +2184,9 @@ export function AquariumModal({
         </div>
 
         {/* ==================== Viewport-Fit Main Content ==================== */}
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5 px-3 py-2.5 overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch">
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div className="px-arcade-stage min-h-[210px] lg:min-h-0">
               <div
@@ -2059,7 +2213,7 @@ export function AquariumModal({
               {inspectorVisible && selectedEntry && selectedRarity && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute top-2.5 left-2.5 z-20 w-[272px] max-w-[calc(100%-20px)] border-2 border-[#0a1f30] bg-[#0d273b]/95 px-2.5 py-2 text-[#f0f9ff] shadow-[inset_0_0_0_2px_#e0b153,3px_3px_0_0_rgba(10,31,48,0.7)]"
+                  className="absolute top-2.5 left-2.5 z-20 w-[282px] max-w-[calc(100%-20px)] border-2 border-[#0a1f30] bg-[#0d273b]/95 px-2.5 py-2 text-[#f0f9ff] shadow-[inset_0_0_0_2px_#e0b153,3px_3px_0_0_rgba(10,31,48,0.7)]"
                 >
                   <div className="flex items-start gap-2">
                     <div
@@ -2114,6 +2268,16 @@ export function AquariumModal({
                               ? `已捕获 ×${selectedOwnedCount}`
                               : '未捕获'}
                         </span>
+                        {selectedBestCm > 0 && (
+                          <span className="border border-[#0a1f30] bg-[#0f2c42] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#7dd3fc] tabular-nums">
+                            {selectedBestCm.toFixed(1)} cm
+                          </span>
+                        )}
+                        {selectedCrownCount > 0 && (
+                          <span className="border border-[#0a1f30] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#2b1806]">
+                            ★ 皇冠巨物{selectedCrownCount > 1 ? ` ×${selectedCrownCount}` : ''}
+                          </span>
+                        )}
                         {!selectedEntry.isVisitor && (
                           <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#3b230b] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#fde047]">
                             <PixelUiIcon name="honey" size={10} />
@@ -2166,9 +2330,9 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] shrink-0 min-h-0 flex flex-col gap-2">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 flex flex-col gap-2">
             {/* Feeding & Tank Controls Panel */}
-            <div className="px-card p-2.5 flex flex-col justify-between gap-2 shrink-0">
+            <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -2235,8 +2399,8 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card p-2.5 flex flex-1 min-h-0 flex-col justify-between gap-2">
-                <div className="flex items-start gap-2.5">
+              <div className="px-card p-2.5 flex flex-1 min-h-0 flex-col justify-between gap-1.5">
+                <div className="flex items-start gap-2">
                   <div
                     className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"
                     style={{
@@ -2286,43 +2450,96 @@ export function AquariumModal({
                   </div>
                 </div>
 
+                {/* Personal-Best Length & Crown Trophy Banner */}
+                {!selectedEntry.isVisitor && selectedOwnedCount > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-1 border-2 border-[#0a1f30] bg-[#e8f4fa] px-2 py-1 text-[10px] font-black text-[#102a40]">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <PixelUiIcon name="trophy" size={11} />
+                      <span>
+                        个人最长：{selectedBestCm > 0 ? `${selectedBestCm.toFixed(1)} cm` : '待刷新体长'}
+                      </span>
+                    </span>
+                    {selectedCrownCount > 0 ? (
+                      <span className="border border-[#0a1f30] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#2b1806] shadow-[inset_0_1px_0_#fff9d6]">
+                        ★ 皇冠巨物{selectedCrownCount > 1 ? ` ×${selectedCrownCount}` : ''}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-[#3c6582]">
+                        垂钓巨物可点亮皇冠
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <p className="text-[11px] font-bold text-[#3c6582] line-clamp-3 leading-snug">
                   {!selectedEntry.isVisitor && selectedOwnedCount === 0
                     ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
                     : selectedEntry.desc}
                 </p>
 
-                <div className="flex items-center justify-between gap-1 border-t border-[#4e8ab0]/40 pt-1.5 text-[10px] font-bold text-[#3c6582]">
+                <div className="flex items-center justify-between gap-1 border-t border-[#4e8ab0]/40 pt-1 text-[10px] font-bold text-[#3c6582]">
                   <span className="inline-flex items-center gap-1 truncate">
                     <PixelUiIcon name="keyboard" size={11} />
                     <span>点击水面 / Space 撒食</span>
                   </span>
-                  <span className="shrink-0 text-[#0f2c42]">点击游鱼观察</span>
+                  <span className="shrink-0 text-[#0f2c42]">
+                    光影：{activeTheme.label}
+                  </span>
                 </div>
               </div>
             )}
           </div>
           </div>
 
-          {/* (3) Bottom Horizontal Species Strip */}
+          {/* (3) Bottom Horizontal Species Strip + Tank Trophy Summary */}
           <div className="w-full shrink-0">
-            <div className="flex items-center justify-between mb-1 px-0.5">
-              <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1.5">
-                <PixelUiIcon name="sparkle" size={13} />
-                <span>水族馆物种陈列条（点击高亮缸内对应鱼儿）</span>
-              </span>
-              <span className="px-plate !py-0.5 !text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1 px-0.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="text-[11px] font-black text-[#102a40] flex items-center gap-1 shrink-0">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>物种陈列条</span>
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 border-2 border-[#0a1f30] px-1.5 py-0.5 text-[10px] font-black leading-none shrink-0 ${
+                    trophySummary.totalCrownSpecies > 0
+                      ? 'bg-[#fae094] text-[#2b1806] shadow-[inset_0_1px_0_#fff9d6]'
+                      : 'bg-[#cfe6f2] text-[#3c6582]'
+                  }`}
+                >
+                  <span>★ 皇冠巨物</span>
+                  <span className="tabular-nums">
+                    {trophySummary.totalCrownSpecies}/{FISH_SPECIES.length}
+                  </span>
+                </span>
+                {trophySummary.bestRecord && (
+                  <span className="hidden sm:inline-flex items-center gap-1 border-2 border-[#0a1f30] bg-[#173e5c] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#bae6fd] truncate">
+                    <PixelUiIcon name="trophy" size={10} />
+                    <span className="truncate">
+                      馆藏之最 {trophySummary.bestRecord.species.name}
+                    </span>
+                    <span className="text-[#fde047] tabular-nums">
+                      {trophySummary.bestRecord.cm.toFixed(1)} cm
+                    </span>
+                  </span>
+                )}
+              </div>
+              <span className="px-plate !py-0.5 !text-[10px] shrink-0">
                 <PixelUiIcon name="compass" size={12} />
-                <span>已投喂 {pelletsEaten} 颗</span>
+                <span className="tabular-nums">已投喂 {pelletsEaten} 颗</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pt-0.5">
               {sortedCodexStrip.map((fish) => {
                 const count = meta.caughtFish[fish.id] ?? 0;
                 const owned = count > 0;
                 const rarityMeta = TOWN_RARITY_META[fish.rarity];
                 const isSelected = selectedEntry?.id === fish.id;
+                const bestCm = owned ? Number(trophySummary.recordSizes[fish.id] ?? 0) : 0;
+                const crownCount = owned
+                  ? Math.max(0, Math.floor(Number(trophySummary.crownCounts[fish.id] ?? 0)))
+                  : 0;
+                const hasCrown = crownCount > 0;
 
                 return (
                   <button
@@ -2334,18 +2551,22 @@ export function AquariumModal({
                       setSelectedSpeciesId(fish.id);
                       setInspectorVisible(true);
                     }}
-                    className={`px-card group shrink-0 w-[106px] px-2 py-1.5 text-left transition-transform cursor-pointer ${
+                    className={`px-card group shrink-0 w-[114px] px-1.5 py-1 text-left transition-transform cursor-pointer ${
                       isSelected
                         ? '!bg-[#fff4c4] ring-2 ring-[#e5a938] -translate-y-0.5'
-                        : owned
-                          ? 'hover:brightness-105'
-                          : '!bg-[#d9eaf3] opacity-75 hover:opacity-95'
+                        : hasCrown
+                          ? '!bg-[#fff9e2] hover:brightness-105'
+                          : owned
+                            ? 'hover:brightness-105'
+                            : '!bg-[#d9eaf3] opacity-75 hover:opacity-95'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1 mb-1">
+                    <div className="flex items-center justify-between gap-1 mb-0.5">
                       <span className="inline-flex items-center text-xs leading-none">
                         {owned ? (
-                          fish.rarity === 'legendary' ? (
+                          hasCrown ? (
+                            <PixelUiIcon name="crown" size={12} />
+                          ) : fish.rarity === 'legendary' ? (
                             <PixelUiIcon name="crown" size={12} />
                           ) : fish.rarity === 'epic' ? (
                             <PixelUiIcon name="sparkle" size={12} />
@@ -2359,7 +2580,7 @@ export function AquariumModal({
                         )}
                       </span>
                       <span
-                        className="border border-[#0a1f30] text-[10px] font-black px-1"
+                        className="border border-[#0a1f30] text-[9px] font-black px-1 leading-tight tabular-nums"
                         style={{
                           backgroundColor: owned ? rarityMeta.bgColor : '#173e5c',
                           color: owned ? rarityMeta.textColor : '#cfe6f2',
@@ -2374,12 +2595,37 @@ export function AquariumModal({
                         bodyColor={fish.bodyColor}
                         finColor={fish.finColor}
                         locked={!owned}
-                        size={38}
+                        size={34}
                       />
                     </div>
 
-                    <div className="text-[11px] font-black truncate mt-1 text-center text-[#102a40]">
+                    <div className="text-[11px] font-black truncate text-center text-[#102a40] leading-tight">
                       {owned ? fish.name : '未解锁'}
+                    </div>
+
+                    <div className="mt-0.5 flex items-center justify-center gap-1 min-h-[15px]">
+                      {owned ? (
+                        hasCrown ? (
+                          <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#fae094] px-1 py-0.5 text-[9px] font-black leading-none text-[#2b1806] truncate">
+                            <span>★ 皇冠巨物</span>
+                            {bestCm > 0 && (
+                              <span className="tabular-nums">{bestCm.toFixed(1)}cm</span>
+                            )}
+                          </span>
+                        ) : bestCm > 0 ? (
+                          <span className="border border-[#4e8ab0] bg-[#e8f4fa] px-1 py-0.5 text-[9px] font-black leading-none text-[#102a40] tabular-nums">
+                            {bestCm.toFixed(1)} cm
+                          </span>
+                        ) : (
+                          <span className="text-[9px] font-bold text-[#3c6582] leading-none">
+                            待刷新体长
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-[9px] font-bold text-[#527a96] leading-none">
+                          垂钓解锁
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
