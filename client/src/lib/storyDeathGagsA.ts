@@ -357,7 +357,7 @@ function drawPixelHeart(
 // PART 1: ALL 13 `gaokao_*` BESPOKE PIXEL DEATH GAGS
 // ============================================================================
 
-// 1. gaokao_eavesdrop_zap: Violet pact lightning bursting sideways from ajar bedroom door crack + frizz sparks + `⚡ 泄密天雷!`
+// 1. gaokao_eavesdrop_zap: Violet pact lightning bursting sideways from ajar bedroom door crack + frizz sparks + `✦ 泄密天雷!`
 function drawGaokaoEavesdropZap(
   ctx: CanvasRenderingContext2D,
   gag: DeathGagContext,
@@ -416,9 +416,9 @@ function drawGaokaoEavesdropZap(
     }
   }
 
-  // Slamming `⚡ 泄密天雷!` stamp
+  // Slamming `✦ 泄密天雷!` stamp
   const stampScale = progress > 0.22 ? easeOutBack((progress - 0.22) * 3.2) : 0;
-  drawRubberStampSeal(ctx, STAGE_W / 2, 74, '⚡ 泄密天雷!', -0.07, stampScale, '#4c1d95', '#f0abfc', '#fef08a', 17);
+  drawRubberStampSeal(ctx, STAGE_W / 2, 74, '✦ 泄密天雷!', -0.07, stampScale, '#4c1d95', '#f0abfc', '#fef08a', 17);
 }
 
 // 2. gaokao_tell_mom: Giant red rubber stamp slamming down (`休学静养 · 批准!`) onto flying pale-pink hospital leave slip + swirling pill icons
@@ -591,7 +591,7 @@ function drawGaokaoTooHonest(
 
   if (progress > 0.35) {
     const s = easeOutBack((progress - 0.35) * 3);
-    drawRubberStampSeal(ctx, cx, 58, '📚 题海活埋!!', -0.05, s, '#4c1d95', '#fde047', '#fef08a', 15);
+    drawRubberStampSeal(ctx, cx, 58, '◆ 题海活埋!!', -0.05, s, '#4c1d95', '#fde047', '#fef08a', 15);
   }
 }
 
@@ -698,7 +698,7 @@ function drawGaokaoGateExplode(
   if (progress > 0.25) {
     const blink = Math.floor(time * 10) % 2 === 0;
     outlinedRect(ctx, 232, 150, 176, 32, blink ? '#991b1b' : '#450a0a', '#fef08a');
-    drawPixelTextOutlined(ctx, '⏰ 09:00 迟到!', 320, 166, '#fef08a', 16, 'center', OUTLINE);
+    drawPixelTextOutlined(ctx, '[!] 09:00 迟到!', 320, 166, '#fef08a', 16, 'center', OUTLINE);
   }
 
   // Chunky orange/white pixel traffic warning cone bouncing near target
@@ -994,7 +994,7 @@ function drawGaokaoTooClose(
       );
     }
     const stampS = easeOutBack(clamp01((progress - 0.34) * 3.2));
-    drawRubberStampSeal(ctx, targetX, Math.max(54, targetY - 94), '☢ 契约过载熔断!', 0.04, stampS, '#701a75', '#f0abfc', '#fef08a', 14);
+    drawRubberStampSeal(ctx, targetX, Math.max(54, targetY - 94), '[!] 契约过载熔断!', 0.04, stampS, '#701a75', '#f0abfc', '#fef08a', 14);
   }
 }
 
@@ -1265,7 +1265,7 @@ function drawGaokaoSmashVanity(
   if (tapeW > 8) {
     outlinedRect(ctx, -tapeW / 2, -16, tapeW, 32, '#dc2626', '#fef08a');
     if (progress > 0.28) {
-      drawPixelTextOutlined(ctx, '⚠ 酒店安保封锁 · 毁坏贵重妆台 ⚠', 0, 1, '#fef08a', 13, 'center', '#450a0a');
+      drawPixelTextOutlined(ctx, '[!] 酒店安保封锁 · 毁坏贵重妆台 [!]', 0, 1, '#fef08a', 13, 'center', '#450a0a');
     }
   }
   ctx.restore();
@@ -1356,7 +1356,7 @@ function drawGaokaoHesitateStage(
   // Bold amber blackout warning
   if (progress > 0.3) {
     outlinedRect(ctx, 198, 158, 244, 42, '#0f172a', '#fbbf24');
-    drawPixelTextOutlined(ctx, '⚡ 投影已断电! ⚡', 320, 179, '#fde047', 17, 'center', OUTLINE);
+    drawPixelTextOutlined(ctx, '✦ 投影已断电! ✦', 320, 179, '#fde047', 17, 'center', OUTLINE);
   }
 }
 
@@ -1428,7 +1428,7 @@ function drawGaokaoTearLetter(
 
   if (progress > 0.34) {
     const bs = easeOutBack((progress - 0.34) * 3.2);
-    drawRubberStampSeal(ctx, 320, 92, '🚨 毁证带走 · 银手镯已送达', 0, bs, '#1e3a8a', '#f87171', '#fef08a', 14);
+    drawRubberStampSeal(ctx, 320, 92, '[!] 毁证带走 · 银手镯已送达', 0, bs, '#1e3a8a', '#f87171', '#fef08a', 14);
   }
 }
 
@@ -1517,7 +1517,7 @@ function drawGaokaoNoReconcile(
   }
 
   if (progress > 0.36) {
-    drawPixelTextOutlined(ctx, '❄ 永不相见 · 航班已起飞 ✈', 320, 56, '#e0f2fe', 16, 'center', '#0c4a6e');
+    drawPixelTextOutlined(ctx, '✦ 永不相见 · 航班已起飞 ✦', 320, 56, '#e0f2fe', 16, 'center', '#0c4a6e');
   }
 }
 
@@ -1694,7 +1694,7 @@ function drawZhenjiaFloodTears(
 
   if (progress > 0.25) {
     const s = easeOutBack((progress - 0.25) * 3);
-    drawRubberStampSeal(ctx, 320, Math.max(66, waterY - 58), '🌊 泪海淹没!', -0.04, s, '#0369a1', '#bae6fd', '#ffffff', 17);
+    drawRubberStampSeal(ctx, 320, Math.max(66, waterY - 58), '◆ 泪海淹没!', -0.04, s, '#0369a1', '#bae6fd', '#ffffff', 17);
   }
 }
 
@@ -1772,7 +1772,7 @@ function drawZhenjiaPoisonCoffee(
 
   if (progress > 0.28) {
     const s = easeOutBack((progress - 0.28) * 3.2);
-    drawRubberStampSeal(ctx, cx, 62, '☕ 花香昏迷!', -0.05, s, '#3f6212', '#d9f99d', '#fef08a', 16);
+    drawRubberStampSeal(ctx, cx, 62, '◆ 花香昏迷!', -0.05, s, '#3f6212', '#d9f99d', '#fef08a', 16);
   }
 }
 
@@ -1852,7 +1852,7 @@ function drawZhenjiaShowPhoto(
   }
 }
 
-// 18. zhenjia_ppt_blind: Blinding neon-rainbow WordArt PPT slide (`✨ 超级炫彩总结 ✨`) + cascading retro error popups (`眼睛已瞎!`)
+// 18. zhenjia_ppt_blind: Blinding neon-rainbow WordArt PPT slide (`✦ 超级炫彩总结 ✦`) + cascading retro error popups (`眼睛已瞎!`)
 function drawZhenjiaPptBlind(
   ctx: CanvasRenderingContext2D,
   gag: DeathGagContext,
@@ -1882,7 +1882,7 @@ function drawZhenjiaPptBlind(
   // Wavy flashing WordArt title
   const wobbleY = Math.sin(time * 22) * 5;
   drawLayeredHalo(ctx, 320, 146, 176, 46, 255, 255, 255, 0.55, 3);
-  drawPixelTextOutlined(ctx, '✨ 超级炫彩总结 ✨', 320, 138 + wobbleY, '#fef08a', 26, 'center', '#be185d');
+  drawPixelTextOutlined(ctx, '✦ 超级炫彩总结 ✦', 320, 138 + wobbleY, '#fef08a', 26, 'center', '#be185d');
   drawPixelTextOutlined(ctx, '2003 酷炫艺术字模板.ppt', 320, 176 - wobbleY * 0.5, '#ffffff', 13, 'center', '#1e1b4b');
 
   // Spinning clip-art stars on slide corners
@@ -2323,7 +2323,7 @@ function drawZhenjiaSpoilerRemote(
 
   if (progress > 0.28) {
     const s = easeOutBack((progress - 0.28) * 3.2);
-    drawRubberStampSeal(ctx, cx, Math.max(54, landY - 92), '❄ 剧透冻结!', 0, s, '#0c4a6e', '#7dd3fc', '#e0f2fe', 16);
+    drawRubberStampSeal(ctx, cx, Math.max(54, landY - 92), '✦ 剧透冻结!', 0, s, '#0c4a6e', '#7dd3fc', '#e0f2fe', 16);
   }
 }
 
@@ -2419,7 +2419,7 @@ function drawZhenjiaKneelDefeat(
   }
 
   if (progress > 0.4) {
-    drawPixelTextOutlined(ctx, '👑 王冠碎裂 · 霜链封喉', 320, 60, '#e0f2fe', 16, 'center', '#0f172a');
+    drawPixelTextOutlined(ctx, '◆ 王冠碎裂 · 霜链封喉', 320, 60, '#e0f2fe', 16, 'center', '#0f172a');
   }
 }
 
@@ -2448,7 +2448,7 @@ function drawZhenjiaGiveMicBunny(
     outlinedRect(ctx, villainX - 11, micY - 14, 22, 20, '#f472b6', OUTLINE, '#fbcfe8');
     drawPixelSpark(ctx, villainX - 22, micY - 18, 4, '#fef08a');
     drawPixelSpark(ctx, villainX + 24, micY - 6, 5, '#f9a8d4');
-    drawPixelTextOutlined(ctx, '🎤 话筒易主!', villainX, 114, '#fbcfe8', 16, 'center', '#831843');
+    drawPixelTextOutlined(ctx, '✦ 话筒易主!', villainX, 114, '#fbcfe8', 16, 'center', '#831843');
   }
 
   // Heavy industrial steel circuit-breaker box on the left

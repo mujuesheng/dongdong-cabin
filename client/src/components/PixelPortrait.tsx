@@ -320,6 +320,364 @@ const FRAME_TONES: Record<'wood' | 'sky' | 'amber', string> = {
   amber: 'border-amber-300 bg-[#231409] shadow-[3px_3px_0_0_rgba(24,12,5,0.75)]',
 };
 
+interface ProceduralPortraitPalette {
+  bgTop: string;
+  bgBottom: string;
+  furMain: string;
+  furShade: string;
+  furLight: string;
+  earInner: string;
+  eye: string;
+  outfit: string;
+  outfitAccent: string;
+  style: 'fox' | 'shark' | 'wolf' | 'dragon_blue' | 'dragon_wind' | 'shiba' | 'owl' | 'bear' | 'bunny';
+}
+
+const FRIEND_PROCEDURAL_PALETTES: Record<PortraitFriendId, ProceduralPortraitPalette> = {
+  dongdong: {
+    bgTop: '#2b1d3d',
+    bgBottom: '#432854',
+    furMain: '#f59e0b',
+    furShade: '#c2410c',
+    furLight: '#fef3c7',
+    earInner: '#fde68a',
+    eye: '#1e1b4b',
+    outfit: '#b91c1c',
+    outfitAccent: '#fbbf24',
+    style: 'fox',
+  },
+  cuicuisha: {
+    bgTop: '#0c2742',
+    bgBottom: '#164e63',
+    furMain: '#38bdf8',
+    furShade: '#0369a1',
+    furLight: '#f0f9ff',
+    earInner: '#7dd3fc',
+    eye: '#0f172a',
+    outfit: '#0284c7',
+    outfitAccent: '#e0f2fe',
+    style: 'shark',
+  },
+  mingsu: {
+    bgTop: '#0f172a',
+    bgBottom: '#1e1b4b',
+    furMain: '#475569',
+    furShade: '#1e293b',
+    furLight: '#e2e8f0',
+    earInner: '#94a3b8',
+    eye: '#38bdf8',
+    outfit: '#312e81',
+    outfitAccent: '#7dd3fc',
+    style: 'wolf',
+  },
+  xiaoyu: {
+    bgTop: '#0c1b33',
+    bgBottom: '#1e3a5f',
+    furMain: '#f1f5f9',
+    furShade: '#94a3b8',
+    furLight: '#ffffff',
+    earInner: '#7dd3fc',
+    eye: '#0ea5e9',
+    outfit: '#1d4ed8',
+    outfitAccent: '#93c5fd',
+    style: 'dragon_blue',
+  },
+  lingxun: {
+    bgTop: '#062c2b',
+    bgBottom: '#134e4a',
+    furMain: '#a7f3d0',
+    furShade: '#059669',
+    furLight: '#ecfdf5',
+    earInner: '#6ee7b7',
+    eye: '#064e3b',
+    outfit: '#047857',
+    outfitAccent: '#fde68a',
+    style: 'dragon_wind',
+  },
+  ramian: {
+    bgTop: '#3b1d0c',
+    bgBottom: '#5c2d12',
+    furMain: '#fbbf24',
+    furShade: '#b45309',
+    furLight: '#fffbeb',
+    earInner: '#fcd34d',
+    eye: '#1c1917',
+    outfit: '#991b1b',
+    outfitAccent: '#fef08a',
+    style: 'shiba',
+  },
+  rf_cui: {
+    bgTop: '#11183b',
+    bgBottom: '#1e2f6e',
+    furMain: '#60a5fa',
+    furShade: '#1d4ed8',
+    furLight: '#f8fafc',
+    earInner: '#bfdbfe',
+    eye: '#facc15',
+    outfit: '#1e3a8a',
+    outfitAccent: '#fde047',
+    style: 'wolf',
+  },
+};
+
+function resolveFallbackPalette(
+  friendId?: PortraitFriendId | null,
+  castId?: CastPortraitId | null,
+  speakerName?: string | null
+): ProceduralPortraitPalette {
+  if (friendId) {
+    return FRIEND_PROCEDURAL_PALETTES[friendId];
+  }
+  const key = `${castId ?? ''} ${speakerName ?? ''}`.toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  const presets: Omit<ProceduralPortraitPalette, 'style'>[] = [
+    { bgTop: '#241935', bgBottom: '#3c2954', furMain: '#e2a45b', furShade: '#9c5a22', furLight: '#fff3d6', earInner: '#f7c994', eye: '#1c1917', outfit: '#7c2d12', outfitAccent: '#fbbf24' },
+    { bgTop: '#13263d', bgBottom: '#1e3a5f', furMain: '#cbd5e1', furShade: '#64748b', furLight: '#f8fafc', earInner: '#e2e8f0', eye: '#0f172a', outfit: '#1d4ed8', outfitAccent: '#93c5fd' },
+    { bgTop: '#1a2e25', bgBottom: '#264636', furMain: '#d97706', furShade: '#92400e', furLight: '#fef3c7', earInner: '#fcd34d', eye: '#1c1917', outfit: '#065f46', outfitAccent: '#fde68a' },
+    { bgTop: '#2e1a29', bgBottom: '#4a2540', furMain: '#a8a29e', furShade: '#57534e', furLight: '#f5f5f4', earInner: '#fca5a5', eye: '#1c1917', outfit: '#6d28d9', outfitAccent: '#f9a8d4' },
+  ];
+  const base = presets[hash % presets.length];
+  let style: ProceduralPortraitPalette['style'] = 'fox';
+  if (/owl|boen|yexiao|xingyu|baiyu|猫头鹰|鸮|鹤/.test(key)) style = 'owl';
+  else if (/baitu|xueqiu|bunny|兔/.test(key)) style = 'bunny';
+  else if (/bear|bingyan|daxiong|tiemao|熊/.test(key)) style = 'bear';
+  else if (/wolf|huijue|luchen|tiedun|chenrui|狼|德牧|杜宾/.test(key)) style = 'wolf';
+  else if (/shiba|wangcai|maidou|fubo|laoshu|tuanziwan|zhouming|柴|柯基/.test(key)) style = 'shiba';
+  return { ...base, style };
+}
+
+/**
+ * Crisp 24x24 procedural pixel-art bust canvas used exclusively as an instant fallback
+ * if an HD `.webp` portrait fails to load, preventing broken image icons or flicker.
+ */
+const ProceduralPixelPortraitCanvas: React.FC<{
+  friendId?: PortraitFriendId | null;
+  castId?: CastPortraitId | null;
+  speakerName?: string | null;
+  expression?: PortraitExpression;
+  label: string;
+}> = ({ friendId, castId, speakerName, expression = 'neutral', label }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.imageSmoothingEnabled = false;
+    const p = resolveFallbackPalette(friendId, castId, speakerName);
+    const px = (x: number, y: number, w: number, h: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+
+    // Background sky/backdrop
+    px(0, 0, 24, 13, p.bgTop);
+    px(0, 13, 24, 11, p.bgBottom);
+    px(2, 2, 1, 1, 'rgba(255,255,255,0.28)');
+    px(20, 4, 1, 1, 'rgba(255,255,255,0.22)');
+
+    // Shoulders & collar
+    px(4, 18, 16, 6, p.outfit);
+    px(6, 17, 12, 2, p.outfit);
+    px(9, 18, 6, 2, p.outfitAccent);
+    px(11, 20, 2, 3, p.outfitAccent);
+
+    // Silhouette ears / fins / dragon horns
+    if (p.style === 'dragon_blue') {
+      // Xiaoyu signature blue gradient dragon horns (#1e3a8a -> #2563eb -> #38bdf8 -> #bae6fd)
+      px(5, 6, 3, 2, '#1e3a8a');
+      px(16, 6, 3, 2, '#1e3a8a');
+      px(4, 4, 3, 2, '#2563eb');
+      px(17, 4, 3, 2, '#2563eb');
+      px(3, 2, 2, 2, '#38bdf8');
+      px(19, 2, 2, 2, '#38bdf8');
+      px(3, 1, 1, 1, '#bae6fd');
+      px(20, 1, 1, 1, '#bae6fd');
+      // Fluffy dragon-wolf side ears
+      px(5, 8, 2, 3, p.furShade);
+      px(17, 8, 2, 3, p.furShade);
+    } else if (p.style === 'dragon_wind') {
+      // Lingxun jade wind-dragon horns
+      px(5, 6, 2, 2, '#065f46');
+      px(17, 6, 2, 2, '#065f46');
+      px(4, 4, 2, 2, '#10b981');
+      px(18, 4, 2, 2, '#10b981');
+      px(4, 2, 1, 2, '#6ee7b7');
+      px(19, 2, 1, 2, '#6ee7b7');
+    } else if (p.style === 'shark') {
+      // Dorsal shark fin hood
+      px(10, 2, 4, 4, p.furShade);
+      px(11, 1, 2, 2, p.furMain);
+      px(12, 3, 2, 2, p.earInner);
+    } else if (p.style === 'bunny') {
+      px(7, 1, 3, 6, p.furMain);
+      px(14, 1, 3, 6, p.furMain);
+      px(8, 2, 1, 4, p.earInner);
+      px(15, 2, 1, 4, p.earInner);
+    } else if (p.style === 'bear') {
+      px(5, 4, 4, 4, p.furShade);
+      px(15, 4, 4, 4, p.furShade);
+      px(6, 5, 2, 2, p.earInner);
+      px(16, 5, 2, 2, p.earInner);
+    } else if (p.style === 'owl') {
+      px(5, 4, 3, 3, p.furShade);
+      px(16, 4, 3, 3, p.furShade);
+      px(6, 5, 2, 2, p.furLight);
+      px(16, 5, 2, 2, p.furLight);
+    } else {
+      // Fox / Wolf / Shiba pointed ears
+      px(5, 3, 3, 5, p.furShade);
+      px(16, 3, 3, 5, p.furShade);
+      px(6, 4, 2, 4, p.furMain);
+      px(16, 4, 2, 4, p.furMain);
+      px(6, 5, 1, 2, p.earInner);
+      px(17, 5, 1, 2, p.earInner);
+    }
+
+    // Head shape & shading
+    px(6, 6, 12, 11, p.furMain);
+    px(5, 8, 14, 8, p.furMain);
+    px(6, 6, 12, 2, p.furShade);
+    px(7, 6, 10, 1, p.furMain);
+    // Cheeks & muzzle highlight
+    px(6, 12, 12, 5, p.furLight);
+    px(8, 11, 8, 6, p.furLight);
+
+    // Eyes by expression
+    if (expression === 'happy') {
+      px(8, 11, 2, 1, p.eye);
+      px(14, 11, 2, 1, p.eye);
+      px(7, 12, 1, 1, p.eye);
+      px(16, 12, 1, 1, p.eye);
+      // Warm blush
+      px(6, 13, 2, 1, '#fb7185');
+      px(16, 13, 2, 1, '#fb7185');
+    } else if (expression === 'surprised') {
+      px(8, 10, 2, 3, p.eye);
+      px(14, 10, 2, 3, p.eye);
+      px(8, 10, 1, 1, '#ffffff');
+      px(14, 10, 1, 1, '#ffffff');
+    } else {
+      px(8, 10, 2, 2, p.eye);
+      px(14, 10, 2, 2, p.eye);
+      px(8, 10, 1, 1, '#ffffff');
+      px(14, 10, 1, 1, '#ffffff');
+      if (expression === 'serious') {
+        px(7, 9, 3, 1, p.furShade);
+        px(14, 9, 3, 1, p.furShade);
+      }
+    }
+
+    // Nose & mouth
+    px(11, 13, 2, 1, '#1c1917');
+    if (expression === 'surprised') {
+      px(11, 15, 2, 2, '#be123c');
+    } else if (expression === 'happy') {
+      px(10, 15, 4, 1, '#9f1239');
+    } else if (expression === 'serious') {
+      px(10, 15, 4, 1, '#44403c');
+    } else {
+      px(11, 15, 2, 1, '#57534e');
+    }
+  }, [friendId, castId, speakerName, expression]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={24}
+      height={24}
+      role="img"
+      aria-label={label}
+      className="block h-full w-full"
+      style={{ imageRendering: 'pixelated' }}
+    />
+  );
+};
+
+/**
+ * Resilient HD portrait loader that resets error state synchronously whenever `src` changes,
+ * optionally steps down to a friend's neutral `.webp` on missing expression assets, and
+ * falls back cleanly to `ProceduralPixelPortraitCanvas` so a broken image icon never renders.
+ */
+const HdPortraitImage: React.FC<{
+  src: string;
+  neutralFallbackSrc?: string | null;
+  alt: string;
+  friendId?: PortraitFriendId | null;
+  castId?: CastPortraitId | null;
+  speakerName?: string | null;
+  expression?: PortraitExpression;
+}> = ({
+  src,
+  neutralFallbackSrc = null,
+  alt,
+  friendId,
+  castId,
+  speakerName,
+  expression = 'neutral',
+}) => {
+  const [errorState, setErrorState] = useState<{
+    forSrc: string;
+    stage: 'neutral' | 'canvas';
+  } | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+
+  const stage: 'primary' | 'neutral' | 'canvas' =
+    errorState && errorState.forSrc === src ? errorState.stage : 'primary';
+
+  const activeSrc =
+    stage === 'neutral' && neutralFallbackSrc ? neutralFallbackSrc : src;
+
+  useEffect(() => {
+    if (stage === 'canvas') return;
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) {
+      if (stage === 'primary' && neutralFallbackSrc && neutralFallbackSrc !== src) {
+        setErrorState({ forSrc: src, stage: 'neutral' });
+      } else {
+        setErrorState({ forSrc: src, stage: 'canvas' });
+      }
+    }
+  }, [src, stage, neutralFallbackSrc]);
+
+  if (stage === 'canvas') {
+    return (
+      <ProceduralPixelPortraitCanvas
+        friendId={friendId}
+        castId={castId}
+        speakerName={speakerName}
+        expression={expression}
+        label={alt}
+      />
+    );
+  }
+
+  return (
+    <img
+      ref={imgRef}
+      src={activeSrc}
+      alt={alt}
+      decoding="async"
+      className="block h-full w-full object-cover"
+      style={{ imageRendering: 'pixelated' }}
+      draggable={false}
+      onError={(e) => {
+        if (e.currentTarget.getAttribute('src') !== activeSrc) return;
+        if (stage === 'primary' && neutralFallbackSrc && neutralFallbackSrc !== src) {
+          setErrorState({ forSrc: src, stage: 'neutral' });
+        } else {
+          setErrorState({ forSrc: src, stage: 'canvas' });
+        }
+      }}
+    />
+  );
+};
+
 /**
  * 16-bit Stardew-Valley style framed dialogue bust portrait with live expression switching.
  * Falls back cleanly to a compact framed icon box for non-friend generic villagers.
@@ -352,12 +710,12 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
       <div
         className={`relative shrink-0 overflow-hidden border-[3px] p-[2px] ${SIZE_CLASSES[size]} ${FRAME_TONES[tone]} ${className}`}
       >
-        <img
+        <HdPortraitImage
           src={getCastPortraitSrc(castId)}
           alt={speakerName ?? castId}
-          className="block h-full w-full object-cover"
-          style={{ imageRendering: 'pixelated' }}
-          draggable={false}
+          castId={castId}
+          speakerName={speakerName}
+          expression={resolvedExpr}
         />
         <span className="pointer-events-none absolute top-0.5 left-0.5 h-1 w-1 bg-[#facc15]" />
         <span className="pointer-events-none absolute top-0.5 right-0.5 h-1 w-1 bg-[#facc15]" />
@@ -393,12 +751,13 @@ export const PixelPortrait: React.FC<PixelPortraitProps> = ({
             : undefined,
       }}
     >
-      <img
+      <HdPortraitImage
         src={getPortraitSrc(friendId, resolvedExpr)}
+        neutralFallbackSrc={resolvedExpr !== 'neutral' ? getPortraitSrc(friendId, 'neutral') : null}
         alt={speakerName ?? friendId}
-        className="block h-full w-full object-cover"
-        style={{ imageRendering: 'pixelated' }}
-        draggable={false}
+        friendId={friendId}
+        speakerName={speakerName}
+        expression={resolvedExpr}
       />
       {/* Corner brass pixel rivets */}
       <span className="pointer-events-none absolute top-0.5 left-0.5 h-1 w-1 bg-[#facc15]" />
@@ -608,12 +967,13 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
       <div
         className={`relative shrink-0 overflow-hidden border-2 p-[1px] ${dims.box} ${FRAME_TONES[tone]} ${className}`}
       >
-        <img
+        <HdPortraitImage
           src={getPortraitSrc(friendId, expr)}
+          neutralFallbackSrc={expr !== 'neutral' ? getPortraitSrc(friendId, 'neutral') : null}
           alt={speakerName ?? friendId}
-          className="block h-full w-full object-cover"
-          style={{ imageRendering: 'pixelated' }}
-          draggable={false}
+          friendId={friendId}
+          speakerName={speakerName}
+          expression={expr}
         />
         <span className="pointer-events-none absolute top-0.5 left-0.5 h-[3px] w-[3px] bg-[#facc15]" />
         <span className="pointer-events-none absolute top-0.5 right-0.5 h-[3px] w-[3px] bg-[#facc15]" />
@@ -626,12 +986,11 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
       <div
         className={`relative shrink-0 overflow-hidden border-2 p-[1px] ${dims.box} ${FRAME_TONES[tone]} ${className}`}
       >
-        <img
+        <HdPortraitImage
           src={getCastPortraitSrc(castId)}
           alt={speakerName ?? castId}
-          className="block h-full w-full object-cover"
-          style={{ imageRendering: 'pixelated' }}
-          draggable={false}
+          castId={castId}
+          speakerName={speakerName}
         />
         <span className="pointer-events-none absolute top-0.5 left-0.5 h-[3px] w-[3px] bg-[#facc15]" />
         <span className="pointer-events-none absolute top-0.5 right-0.5 h-[3px] w-[3px] bg-[#facc15]" />

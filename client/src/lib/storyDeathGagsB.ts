@@ -483,7 +483,7 @@ function drawOversleepDoom(
   if (bannerScale > 0.05) {
     drawComicTag(
       ctx,
-      '⏰ 72:00 → 00:00! 丧尸爆发啦!',
+      '[!] 72:00 → 00:00! 丧尸爆发啦!',
       STAGE_W / 2,
       62,
       '#991b1b',
@@ -852,7 +852,7 @@ function drawHoardSnacksOnly(
   const tagScale = easeOutBack(clamp((p - 0.34) * 3.0, 0, 1));
   drawComicTag(
     ctx,
-    '💨 99% 氮气! 门板一推就断!',
+    '◆ 99% 氮气! 门板一推就断!',
     STAGE_W / 2,
     56,
     '#7c2d12',
@@ -866,7 +866,7 @@ function drawHoardSnacksOnly(
 
 // ============================================================================
 // 4. moshi_flash_wealth
-// Glowing golden cash-stack radar beacon pulsing rings (`💰 肥羊在此!`)
+// Glowing golden cash-stack radar beacon pulsing rings (`✦ 肥羊在此!`)
 // as sneaky glowing pairs of bandit eyes close in from both edges!
 // ============================================================================
 
@@ -936,11 +936,11 @@ function drawFlashWealth(
     }
   }
 
-  // Flashing Overhead Beacon Callout: 💰 肥羊在此!
+  // Flashing Overhead Beacon Callout: ✦ 肥羊在此!
   const bob = Math.sin(time * 14) * 4;
   drawComicTag(
     ctx,
-    '💰 肥羊在此! 快来抢! 💰',
+    '✦ 肥羊在此! 快来抢! ✦',
     cx,
     Math.max(46, cy - 86 + bob),
     '#854d0e',
@@ -1148,7 +1148,7 @@ function drawHideFromGrandpa(
   const tagScale = easeOutBack(clamp((p - 0.35) * 2.8, 0, 1));
   drawComicTag(
     ctx,
-    '⚠️ 丧尸突至 · 豆腐篮翻落暗夜中 ⚠️',
+    '[!] 丧尸突至 · 豆腐篮翻落暗夜中 [!]',
     STAGE_W / 2,
     58,
     '#450a0a',
@@ -1313,7 +1313,7 @@ function drawAlmostDone(
   // Top Comic Warning
   drawComicTag(
     ctx,
-    '⚡ 电箱炸裂 · 「差不多」害死猫! ⚡',
+    '[!] 电箱炸裂 · 「差不多」害死猫! [!]',
     STAGE_W / 2,
     46,
     '#7f1d1d',
@@ -1455,7 +1455,7 @@ function drawOpenDoorNeighbor(
     const sc = easeOutBack(clamp((p - 0.42) * 3.2, 0, 1));
     drawComicTag(
       ctx,
-      '🌪 搬空! 连卷纸和罐头都不留! 🌪',
+      '◆ 搬空! 连卷纸和罐头都不留! ◆',
       STAGE_W / 2,
       72,
       '#991b1b',
@@ -1622,7 +1622,7 @@ function drawColdIsland(
   const tagScale = easeOutBack(clamp((p - 0.5) * 3.0, 0, 1));
   drawComicTag(
     ctx,
-    '🔒 心火熄灭 · 孤岛困守 🔒',
+    '◆ 心火熄灭 · 孤岛困守 ◆',
     STAGE_W / 2,
     54,
     '#1e293b',
@@ -1637,7 +1637,7 @@ function drawColdIsland(
 // ============================================================================
 // 9. moshi_ignore_solar
 // Red firecracker strings popping (`噼里啪啦!`) sending pulsing GPS red
-// location pins (`📍 免费开饭!`) across a radar grid!
+// location pins (`◈ 免费开饭!`) across a radar grid!
 // ============================================================================
 
 function drawGpsPin(
@@ -1785,7 +1785,7 @@ function drawIgnoreSolar(
     { x: cx + 126, y: cy - 22, delay: 0.30, sc: 0.85, lbl: '速来!' },
     { x: cx - 96, y: cy + 56, delay: 0.36, sc: 0.8, lbl: '位置共享' },
     { x: cx + 104, y: cy + 52, delay: 0.42, sc: 0.8, lbl: '有肉吃!' },
-    { x: cx, y: cy + 4, delay: 0.14, sc: 1.25, lbl: '📍 免费开饭!' },
+    { x: cx, y: cy + 4, delay: 0.14, sc: 1.25, lbl: '◈ 免费开饭!' },
   ];
   for (const pin of pinDefs) {
     const pt = clamp((p - pin.delay) * 3.2, 0, 1);
@@ -1797,7 +1797,7 @@ function drawIgnoreSolar(
   // Banner
   drawComicTag(
     ctx,
-    '🧨 噼里啪啦! 全城 GPS 广播: 免费开饭! 📍',
+    '[!] 噼里啪啦! 全城 GPS 广播: 免费开饭! ◈',
     STAGE_W / 2,
     46,
     '#991b1b',
@@ -1962,12 +1962,12 @@ function drawFootBait(
     1.5
   );
   // Giant comic paw stamp badge on dust cloud
-  drawPixelTextOutlined(ctx, '🐾 TURBO!', cloudX - 6, cloudY - 28, '#dc2626', 12, 'center', '#fef9c3');
+  drawPixelTextOutlined(ctx, '» TURBO!', cloudX - 6, cloudY - 28, '#dc2626', 12, 'center', '#fef9c3');
 
   // Top Comic Tag
   drawComicTag(
     ctx,
-    '💨 肉汤撒地 · 腿短被涡轮狗追平! 🐾',
+    '◆ 肉汤撒地 · 腿短被涡轮狗追平! ◆',
     STAGE_W / 2,
     48,
     '#7c2d12',
@@ -2034,7 +2034,7 @@ function drawFireSelf(
     ctx.stroke();
   }
   // North-wind indicator tag on the left
-  drawComicTag(ctx, '🌬 北风 8级 ➔➔', 92, 124, '#0c4a6e', '#7dd3fc', '#e0f2fe', 11, -0.05, 1);
+  drawComicTag(ctx, '» 北风 8级 ➔➔', 92, 124, '#0c4a6e', '#7dd3fc', '#e0f2fe', 11, -0.05, 1);
 
   // Roaring Pixel Fire Wall Blown Right Back Across the Firewood Logs!
   const flameCount = 9;
@@ -2084,7 +2084,7 @@ function drawFireSelf(
   const warnScale = easeOutBack(clamp((p - 0.22) * 3.0, 0, 1));
   drawComicTag(
     ctx,
-    '🔥 逆风点火! 柴棚原地升天! 🔥',
+    '[!] 逆风点火! 柴棚原地升天! [!]',
     STAGE_W / 2,
     58,
     '#991b1b',
@@ -2262,7 +2262,7 @@ function drawDrunkBlizzard(
   // Comic Headline Banner
   drawComicTag(
     ctx,
-    '🍶 宿醉呼呼大睡 · 铜火锅连锅端走! 🍲',
+    '◆ 宿醉呼呼大睡 · 铜火锅连锅端走! ◆',
     STAGE_W / 2,
     46,
     '#831843',
@@ -2420,7 +2420,7 @@ function drawDawnCareless(
   const tagScale = easeOutBack(clamp((p - 0.48) * 3.2, 0, 1));
   drawComicTag(
     ctx,
-    '🕸 大意失荆州! 黎明前翻车! 🕸',
+    '[!] 大意失荆州! 黎明前翻车! [!]',
     STAGE_W / 2,
     54,
     '#7f1d1d',
@@ -2616,7 +2616,7 @@ function drawGreedyMerchant(
   const tagScale = easeOutBack(clamp((p - 0.3) * 3.0, 0, 1));
   drawComicTag(
     ctx,
-    '🧮 算盘噼啪响 · 独守空仓望晨光 🌅',
+    '✦ 算盘噼啪响 · 独守空仓望晨光 ✦',
     STAGE_W / 2,
     46,
     '#1e293b',

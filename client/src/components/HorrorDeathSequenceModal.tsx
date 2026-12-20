@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { LogOut, Skull } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   HORROR_DEATH_DEFS,
   horrorAudio,
@@ -8,6 +7,12 @@ import {
   type HorrorDeathDef,
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
+import {
+  GAME_SETTINGS_CHANGED_EVENT,
+  loadGameSettings,
+  type GameSettings,
+} from '../lib/gameSettings';
+import { PixelUiIcon } from './PixelUiIcons';
 import { drawKoiHorrorFurryWraith } from '../lib/horrorChaseEngine';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import type { CharacterConfig } from '../lib/character';
@@ -211,7 +216,8 @@ function drawPixelVictimSprite(
   pose: 'tremble' | 'snapped' | 'collapsed' | 'dragged' | 'dissolving',
   t: number,
   extra = 0,
-  character?: CharacterConfig
+  character?: CharacterConfig,
+  reducedMotion = false
 ): void {
   const species = character?.species ?? 'fox';
   const nb3Id = character ? resolvePlayerNb3SpriteId(character) : 'player_fox';
@@ -253,7 +259,7 @@ function drawPixelVictimSprite(
       }
       ctx.restore();
     } else {
-      const jitterX = pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
+      const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
       const x = Math.round(cx) + jitterX;
       const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
 
@@ -286,7 +292,7 @@ function drawPixelVictimSprite(
 
         if (okBody) {
           // 2) Violently twisted head pivoted right at the NB3 neck joint!
-          const spasm = Math.sin(t * 62) * 0.05;
+          const spasm = reducedMotion ? 0 : Math.sin(t * 62) * 0.05;
           ctx.save();
           ctx.translate(x, neckWorldY);
           ctx.rotate(0.84 + spasm);
@@ -396,7 +402,7 @@ function drawPixelVictimSprite(
     return;
   }
 
-  const jitterX = pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
+  const jitterX = !reducedMotion && pose === 'tremble' ? Math.round(Math.sin(t * 54) * 2.5) : 0;
   const x = Math.round(cx) + jitterX;
   const y = Math.round(footY) + (pose === 'dragged' ? Math.round(extra) : 0);
 
@@ -868,7 +874,8 @@ function renderInScenePixelExecution(
   pal: VictimPalette,
   t: number,
   fxMgr: PixelFxManager,
-  character?: CharacterConfig
+  character?: CharacterConfig,
+  reducedMotion = false
 ): void {
   // Keep canvas TRANSPARENT so the LIVE room stays visible right behind the execution!
   ctx.clearRect(0, 0, STAGE_W, STAGE_H);
@@ -895,7 +902,7 @@ function renderInScenePixelExecution(
   const burstP = clamp(strikeElapsed / 0.72, 0, 1);
 
   ctx.save();
-  const camZoom = 1.0 + easeOutCubic(clamp(t / 0.88, 0, 1)) * 0.36;
+  const camZoom = 1.0 + easeOutCubic(clamp(t / 0.88, 0, 1)) * (reducedMotion ? 0.08 : 0.36);
   ctx.translate(cx, floorY - 28);
   ctx.scale(camZoom, camZoom);
   ctx.translate(-cx, -(floorY - 28));
@@ -906,7 +913,7 @@ function renderInScenePixelExecution(
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 44);
       const stalkerOffset = executed ? 0 : (1 - prepP) * 44;
       drawPixelStalkerExecutioner(ctx, cx - stalkerOffset, floorY - 4, prepP, executed, t);
-      drawPixelVictimSprite(ctx, cx + (collapsed ? 8 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx + (collapsed ? 8 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       break;
     }
 
@@ -927,14 +934,14 @@ function renderInScenePixelExecution(
         const pxPos = cx - 12 + i * 5 + Math.round(Math.sin(t * 6 + i) * 3);
         px(ctx, pxPos, py, 3, 3, 'rgba(192, 132, 252, 0.72)');
       }
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character, reducedMotion);
       break;
     }
 
     // 3. 暴风雪山庄 — 烟道钢刃断头台斩落
     case 'chimney_blade': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 88);
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       const bladeDrop = executed ? 1 : easeInExpo(prepP) * 0.3;
       const bladeY = Math.round(-44 + bladeDrop * (floorY - 6));
       px(ctx, cx - 2, -40, 4, Math.max(0, bladeY + 40), '#64748b');
@@ -963,7 +970,7 @@ function renderInScenePixelExecution(
         px(ctx, cx + i * 13 - 3, floorY - 66 - jawGap * 0.5, 6, 14, '#e0f2fe');
       }
       if (!collapsed) {
-        drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'snapped' : 'tremble', t, 0, character);
+        drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       }
       // Flying shattered blue glass shards
       for (let s = 0; s < 16; s++) {
@@ -977,7 +984,7 @@ function renderInScenePixelExecution(
     // 5. 404动物园 — 七名无瞳黑衣清道夫左右合围吞噬
     case 'cloak_gaze': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 33, '#881337', '#ef4444');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : 'tremble', t, 0, character, reducedMotion);
       // Four tall faceless black-cloaked cleaners marching inward from left & right!
       const closeIn = executed ? 1 : prepP * 0.7;
       const slots = [
@@ -1017,7 +1024,7 @@ function renderInScenePixelExecution(
       px(ctx, clampX, floorY - 46, 28, 7, '#94a3b8');
       px(ctx, clampX + 18, floorY - 52, 10, 18, '#e2e8f0');
       if (executed) px(ctx, cx - 2, floorY - 48, 8, 8, '#ef4444');
-      drawPixelVictimSprite(ctx, cx + (collapsed ? 10 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx + (collapsed ? 10 : 0), floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       break;
     }
 
@@ -1027,7 +1034,7 @@ function renderInScenePixelExecution(
       // Expanding black-mist grate fissure right under the protagonist's boots
       drawPixDisc(ctx, cx, floorY + 2, 30 + clamp(t / 0.8, 0, 1) * 58, 9 + clamp(t / 0.8, 0, 1) * 15, 3, '#050208');
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP * 0.72, 63);
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character, reducedMotion);
       // Four pale mist hands erupting upward from the carriage floor vent to yank victim down!
       drawPixelHand(ctx, cx - 26, floorY - 16 + dragSink * 0.35, 0.78, 0.42, '#cbd5e1', '#475569', '#dc2626');
       drawPixelHand(ctx, cx + 26, floorY - 14 + dragSink * 0.35, 0.78, -0.42, '#cbd5e1', '#475569', '#dc2626');
@@ -1046,7 +1053,7 @@ function renderInScenePixelExecution(
       const geyserH = 20 + surge * 130;
       px(ctx, cx - 34, floorY - geyserH, 68, geyserH + 8, 'rgba(14, 116, 144, 0.55)');
       px(ctx, cx - 22, floorY - geyserH - 12, 44, geyserH + 16, 'rgba(8, 47, 73, 0.78)');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, surge * 54, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, surge * 54, character, reducedMotion);
       // Swirling white foam + ghostly cyan drowned-sailor wisps
       for (let f = 0; f < 14; f++) {
         const fx = cx - 44 + ((f * 19 + Math.floor(t * 40)) % 88);
@@ -1060,7 +1067,7 @@ function renderInScenePixelExecution(
     case 'gear_teeth': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 77);
       const gearOffset = executed ? 28 : 96 - prepP * 58;
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       drawPixelClockGear(ctx, cx - gearOffset - 32, floorY - 36, 44, t * 2.8, '#92400e', '#f59e0b');
       drawPixelClockGear(ctx, cx + gearOffset + 32, floorY - 36, 44, -t * 2.8, '#78350f', '#fbbf24');
       // Flying brass friction sparks on crush!
@@ -1077,7 +1084,7 @@ function renderInScenePixelExecution(
     // 10. 枫夜百鬼行 — 裂纹狐面强扣噬魂 + 血枫旋风
     case 'cracked_fox_mask': {
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP, 55, '#be123c', '#fb7185');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       // Cursed white-and-vermilion fox mask descending onto protagonist's face & cracking!
       const maskY = executed ? floorY - 56 : floorY - 122 + prepP * 62;
       px(ctx, cx - 18, maskY - 14, 36, 26, '#f8fafc');
@@ -1119,7 +1126,7 @@ function renderInScenePixelExecution(
           px(ctx, ax, ay, 3, 3, a % 2 === 0 ? '#f8fafc' : '#7dd3fc');
         }
       }
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dissolving' : 'tremble', t, executed ? clamp(burstP * 1.1, 0, 0.92) : 0, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dissolving' : 'tremble', t, executed ? clamp(burstP * 1.1, 0, 0.92) : 0, character, reducedMotion);
       break;
     }
 
@@ -1139,7 +1146,7 @@ function renderInScenePixelExecution(
           drawPixLine(ctx, bx + 16, floorY - 24 + k * 4, cx + 10, floorY - 46 + k * 12, 4, k % 2 === 0 ? '#0d9488' : '#134e4a');
         }
       }
-      drawPixelVictimSprite(ctx, cx + 12, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character);
+      drawPixelVictimSprite(ctx, cx + 12, floorY, pal, collapsed ? 'collapsed' : executed ? 'snapped' : 'tremble', t, 0, character, reducedMotion);
       break;
     }
 
@@ -1149,7 +1156,7 @@ function renderInScenePixelExecution(
       // Splintered deck hole beneath protagonist
       drawPixDisc(ctx, cx, floorY + 2, 42, 12, 3, '#020617');
       if (executed) drawCrimsonSplatterBurst(ctx, cx, floorY, burstP * 0.78, 73, '#0e7490', '#ef4444');
-      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character);
+      drawPixelVictimSprite(ctx, cx, floorY, pal, executed ? 'dragged' : 'tremble', t, dragSink, character, reducedMotion);
       // Heavy rusted pixel iron anchor chains wrapping & yanking straight down!
       for (const side of [-1, 1]) {
         for (let link = 0; link < 7; link++) {
@@ -1170,13 +1177,14 @@ function renderInScenePixelExecution(
 
   ctx.restore();
 
-  // 3. Brief crisp execution impact flash (0.65s..0.77s)
+  // 3. Brief crisp execution impact flash (0.65s..0.77s) — softened when prefers-reduced-motion is active
   if (t >= EXEC_T && t <= EXEC_T + 0.12) {
-    const f = (1 - (t - EXEC_T) / 0.12) * 0.55;
+    const peakAlpha = reducedMotion ? 0.14 : 0.55;
+    const f = (1 - (t - EXEC_T) / 0.12) * peakAlpha;
     px(ctx, 0, 0, STAGE_W, STAGE_H, `rgba(220, 38, 38, ${f.toFixed(3)})`);
   }
 
-  drawCrtScanlines(ctx, 0.2);
+  drawCrtScanlines(ctx, reducedMotion ? 0.12 : 0.2);
   if (collapseP > 0.05) {
     drawSteppedVignette(ctx, '127, 29, 29', 0.36 * collapseP);
   }
@@ -1195,19 +1203,73 @@ export function HorrorDeathSequenceModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageWrapRef = useRef<HTMLDivElement | null>(null);
   const lastRecordedRef = useRef<HorrorDeathId | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
 
   const [codexCount, setCodexCount] = useState<number>(() => loadHorrorDeaths().length);
   const [isNewCodex, setIsNewCodex] = useState<boolean>(false);
   const [showDeathCard, setShowDeathCard] = useState<boolean>(false);
+  const [typedEpitaphLen, setTypedEpitaphLen] = useState<number>(0);
+
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const [gameSettings, setGameSettings] = useState<GameSettings>(() => loadGameSettings());
 
   const def: HorrorDeathDef | null = deathId ? HORROR_DEATH_DEFS[deathId] : null;
   const victimPal = resolveVictimPalette(character);
+  const reducedMotion = prefersReducedMotion;
+  const allowShake = !prefersReducedMotion && gameSettings.screenShakeEnabled;
+  const epitaphFull = def?.epitaph ?? '';
+  const epitaphDone = !epitaphFull || typedEpitaphLen >= epitaphFull.length;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (ev: MediaQueryListEvent) => setPrefersReducedMotion(ev.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onSettingsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<GameSettings>).detail;
+      setGameSettings(detail ?? loadGameSettings());
+    };
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+    return () => window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChanged);
+  }, []);
+
+  const revealDeathCardNow = useCallback(
+    (completeEpitaph = false) => {
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
+      setShowDeathCard(true);
+      if (completeEpitaph && def) {
+        setTypedEpitaphLen(def.epitaph.length);
+      }
+    },
+    [def]
+  );
 
   useEffect(() => {
     if (!deathId) {
       lastRecordedRef.current = null;
       setShowDeathCard(false);
+      setTypedEpitaphLen(0);
       setIsNewCodex(false);
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
       if (stageWrapRef.current) {
         stageWrapRef.current.style.transform = 'translate3d(0px, 0px, 0)';
       }
@@ -1223,6 +1285,7 @@ export function HorrorDeathSequenceModal({
     }
 
     setShowDeathCard(false);
+    setTypedEpitaphLen(0);
     const strikeTimer = window.setTimeout(() => {
       const kind = HORROR_DEATH_DEFS[deathId]?.visualKind;
       if (kind === 'poison_shatter') {
@@ -1236,15 +1299,44 @@ export function HorrorDeathSequenceModal({
       horrorAudio.playStaticBurst(0.24);
     }, 650);
 
-    const revealTimer = window.setTimeout(() => {
+    revealTimerRef.current = window.setTimeout(() => {
+      revealTimerRef.current = null;
       setShowDeathCard(true);
     }, 1750);
 
     return () => {
       window.clearTimeout(strikeTimer);
-      window.clearTimeout(revealTimer);
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
     };
   }, [deathId]);
+
+  // Crisp epitaph typewriter reveal (respects reducedMotion & gameSettings.typewriterSpeed)
+  useEffect(() => {
+    if (!deathId || !def || !showDeathCard) return;
+    const fullLen = def.epitaph.length;
+    if (reducedMotion || gameSettings.typewriterSpeed === 'instant') {
+      setTypedEpitaphLen(fullLen);
+      return;
+    }
+    const charMs = gameSettings.typewriterSpeed === 'fast' ? 14 : 26;
+    const timer = window.setInterval(() => {
+      setTypedEpitaphLen((prev) => {
+        if (prev >= fullLen) {
+          window.clearInterval(timer);
+          return prev;
+        }
+        const next = prev + 1;
+        if (next >= fullLen) {
+          window.clearInterval(timer);
+        }
+        return next;
+      });
+    }, charMs);
+    return () => window.clearInterval(timer);
+  }, [deathId, def, showDeathCard, reducedMotion, gameSettings.typewriterSpeed]);
 
   useEffect(() => {
     if (!deathId || !def) return;
@@ -1286,7 +1378,7 @@ export function HorrorDeathSequenceModal({
       }
 
       let shakeAmp = 0;
-      if (t >= EXEC_T && t < EXEC_T + 0.42) {
+      if (allowShake && t >= EXEC_T && t < EXEC_T + 0.42) {
         shakeAmp = 10 * (1 - (t - EXEC_T) / 0.42);
       }
 
@@ -1301,7 +1393,7 @@ export function HorrorDeathSequenceModal({
         }
       }
 
-      renderInScenePixelExecution(ctx, def, victimPal, t, fxMgr, character);
+      renderInScenePixelExecution(ctx, def, victimPal, t, fxMgr, character, reducedMotion);
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -1310,24 +1402,53 @@ export function HorrorDeathSequenceModal({
       window.cancelAnimationFrame(rafId);
       fxMgr.clear();
     };
-  }, [deathId, def, victimPal.coat, victimPal.fur, character]);
+  }, [deathId, def, victimPal.coat, victimPal.fur, character, allowShake, reducedMotion]);
 
   useEffect(() => {
-    if (!deathId || !showDeathCard) return;
+    if (!deathId || !def) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'r' || e.key === 'R' || e.key === 'Enter') {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat) return;
+
+      if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
+        e.stopPropagation();
+        if (!showDeathCard) {
+          revealDeathCardNow(true);
+        } else if (!epitaphDone) {
+          setTypedEpitaphLen(def.epitaph.length);
+        } else {
+          onRetry();
+        }
+        return;
+      }
+
+      if (e.key === 'r' || e.key === 'R' || e.code === 'KeyR') {
+        if (!showDeathCard) return;
+        e.preventDefault();
+        e.stopPropagation();
         onRetry();
-      } else if (e.key === 'Escape' && onExit) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
         e.preventDefault();
-        onExit();
+        e.stopPropagation();
+        if (onExit) {
+          onExit();
+        } else {
+          onRetry();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deathId, showDeathCard, onRetry, onExit]);
+  }, [deathId, def, showDeathCard, epitaphDone, onRetry, onExit, revealDeathCardNow]);
 
   if (!deathId || !def) return null;
+
+  const visibleEpitaph = epitaphFull.slice(0, typedEpitaphLen);
 
   return (
     <div
@@ -1335,6 +1456,7 @@ export function HorrorDeathSequenceModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${def.code} ${def.title}`}
+      data-no-fullscreen="true"
     >
       {/* Edge-to-edge transparent in-scene pixel protagonist execution stage (ZERO modal card / ZERO face jumpscare!) */}
       <div
@@ -1349,87 +1471,121 @@ export function HorrorDeathSequenceModal({
           className="block w-full h-full object-cover"
           style={{ imageRendering: 'pixelated' }}
         />
+      </div>
 
-        {/* Frameless bottom crimson epitaph overlay (leaves the executed pixel protagonist in center stage!) */}
-        <div
-          className={`fixed inset-0 flex flex-col justify-between p-4 sm:p-8 transition-opacity duration-700 ${
-            showDeathCard
-              ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-black/45 via-transparent to-black/90'
-              : 'opacity-0 pointer-events-none'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 bg-black/60 px-2.5 py-1 border-l-2 border-rose-500">
-              <Skull className="w-3.5 h-3.5 text-rose-400" />
-              <span className="font-mono text-xs font-bold tracking-[0.22em] text-rose-200">
-                {def.code}
+      {/* Subtle skip hint before epitaph card fades in */}
+      {!showDeathCard && (
+        <div className="pointer-events-none absolute bottom-3 right-4 z-10 bg-black/55 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-300/80">
+          [Space / Enter] 跳过演出
+        </div>
+      )}
+
+      {/* Frameless bottom crimson epitaph overlay (sibling of shaking canvas so UI never jitters or clips at 1280×610) */}
+      <div
+        className={`absolute inset-0 flex flex-col justify-between overflow-hidden px-4 py-3 sm:px-6 sm:py-4 transition-opacity ${
+          reducedMotion ? 'duration-200' : 'duration-700'
+        } ${
+          showDeathCard
+            ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-black/45 via-transparent to-black/90'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-2 bg-black/65 px-2.5 py-1 border-l-2 border-rose-500">
+            <PixelUiIcon name="skull" size={14} />
+            <span className="font-mono text-xs font-bold tracking-[0.22em] text-rose-200">
+              {def.code}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2 bg-black/65 px-2.5 py-1 text-xs font-medium text-slate-200">
+            <PixelUiIcon name="book" size={13} />
+            <span>
+              死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
+            </span>
+            {isNewCodex && (
+              <span
+                className={`px-1.5 py-0.5 text-[10px] font-black tracking-wider text-black ${
+                  reducedMotion ? '' : 'animate-pulse'
+                }`}
+                style={{ backgroundColor: def.accentHex }}
+              >
+                NEW
               </span>
+            )}
+          </div>
+        </div>
+
+        <div className="shrink-0 mx-auto w-full max-w-3xl space-y-1.5 sm:space-y-2 pb-0.5">
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+            <div className="min-w-0">
+              <h2
+                className="text-lg sm:text-2xl font-black tracking-[0.12em] leading-tight text-white"
+                style={{ textShadow: `0 2px 18px ${def.accentHex}, 0 2px 6px #000` }}
+              >
+                {def.title}
+              </h2>
+              <p className="mt-0.5 text-xs sm:text-sm font-medium leading-snug text-rose-200/90">
+                {def.subtitle}
+              </p>
             </div>
-
-            <div className="inline-flex items-center gap-2 bg-black/60 px-2.5 py-1 text-xs font-medium text-slate-200">
-              <span>
-                 死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
-              </span>
-              {isNewCodex && (
-                <span
-                  className="px-1.5 py-0.5 text-[10px] font-black tracking-wider text-black animate-pulse"
-                  style={{ backgroundColor: def.accentHex }}
+            <div className="flex items-center gap-2 shrink-0">
+              {onExit && (
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="inline-flex items-center gap-1.5 border border-slate-500/70 bg-black/75 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
                 >
-                  NEW
-                </span>
+                  <PixelUiIcon name="quit" size={14} />
+                  <span>退出副本</span>
+                  <span className="ml-0.5 font-mono text-[10px] text-slate-400">[Esc]</span>
+                </button>
               )}
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex items-center gap-1.5 border px-3.5 py-1.5 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer"
+                style={{
+                  backgroundColor: def.accentHex,
+                  borderColor: '#ffffff66',
+                }}
+              >
+                <span>↺ 回到机关前重试</span>
+                <span className="ml-0.5 font-mono text-[10px] text-white/80">[R]</span>
+              </button>
             </div>
           </div>
 
-          <div className="mx-auto w-full max-w-3xl space-y-2 pb-1 sm:pb-2">
-            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-              <div>
-                <h2
-                  className="text-xl sm:text-3xl font-black tracking-[0.12em] text-white"
-                  style={{ textShadow: `0 2px 18px ${def.accentHex}, 0 2px 6px #000` }}
-                >
-                  {def.title}
-                </h2>
-                <p className="mt-0.5 text-xs sm:text-sm font-medium text-rose-200/90">
-                  {def.subtitle}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {onExit && (
-                  <button
-                    type="button"
-                    onClick={onExit}
-                    className="inline-flex items-center gap-1.5 border border-slate-500/70 bg-black/75 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    <span>退出副本</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onRetry}
-                  className="inline-flex items-center gap-1.5 border px-4 py-2 text-xs sm:text-sm font-bold text-white transition-transform active:scale-95 hover:brightness-110 cursor-pointer"
-                  style={{
-                    backgroundColor: def.accentHex,
-                    borderColor: '#ffffff66',
-                  }}
-                >
-                  <span>↺ 回到机关前重试</span>
-                </button>
-              </div>
-            </div>
+          <div
+            className="grid border-l-4 bg-black/70 px-3 py-1.5 text-xs sm:text-sm leading-snug text-slate-100 italic cursor-pointer"
+            style={{ borderLeftColor: def.accentHex }}
+            onClick={() => {
+              if (!epitaphDone) setTypedEpitaphLen(epitaphFull.length);
+            }}
+          >
+            {/* Full-text invisible sizer prevents any vertical reflow during typewriter reveal */}
+            <span className="col-start-1 row-start-1 invisible select-none" aria-hidden="true">
+              “{epitaphFull}”
+            </span>
+            <span className="col-start-1 row-start-1">
+              “{visibleEpitaph}
+              {!epitaphDone ? '▌' : '”'}
+            </span>
+          </div>
 
-            <div
-              className="border-l-4 bg-black/70 px-3.5 py-2 text-xs sm:text-sm leading-relaxed text-slate-100 italic"
-              style={{ borderLeftColor: def.accentHex }}
-            >
-              “{def.epitaph}”
-            </div>
-
-            <div className="bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug">
+          <div className="flex items-start gap-1.5 bg-amber-950/65 border-l-2 border-amber-400 px-3 py-1.5 text-xs text-amber-100 leading-snug">
+            <PixelUiIcon name="warning" size={13} className="mt-0.5" />
+            <span>
               <strong className="text-amber-300">避死提示：</strong>
               {def.hint}
-            </div>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-mono text-slate-300/75">
+            <span>
+              {epitaphDone ? '[Space / Enter / R] 立即重试' : '[Space / Enter] 补全遗言 · [R] 立即重试'}
+            </span>
+            <span>{onExit ? '[Esc] 退出副本' : '[Esc] 回到机关前重试'}</span>
           </div>
         </div>
       </div>
