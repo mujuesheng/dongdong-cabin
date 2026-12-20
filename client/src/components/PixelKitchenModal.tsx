@@ -46,9 +46,11 @@ import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   equipDungeonMealFromPantry,
   getEquippedDungeonMealBuff,
+  getFreshCropStock,
   getFreshFishStock,
   getPantryDishList,
   giftCookedDishToFriend,
+  isFarmProduceRecipe,
   isSeafoodRecipe,
   loadGameplayLoopState,
 } from '../lib/townGameplayLoop';
@@ -274,7 +276,7 @@ function drawBrickHearthScene(
   needlePos: number,
   goldCenter: number,
   effectiveGoldZoneWidth?: number,
-  isFreshFishBoost = false
+  freshBoostKind: 'none' | 'fish' | 'crop' = 'none'
 ) {
   // 1. Warm brick hearth back wall
   ctx.fillStyle = '#532116';
@@ -559,13 +561,27 @@ function drawBrickHearthScene(
   ctx.fillStyle = '#fed7aa';
   ctx.fillText('普通 1.0×', BAR_X, BAR_Y + BAR_H + 8);
   ctx.textAlign = 'center';
-  ctx.fillStyle = isFreshFishBoost ? '#7dd3fc' : '#fef08a';
+  ctx.fillStyle =
+    freshBoostKind === 'fish'
+      ? '#7dd3fc'
+      : freshBoostKind === 'crop'
+        ? '#86efac'
+        : '#fef08a';
   ctx.fillText(
-    isFreshFishBoost ? '鲜鱼完美火候 +25%' : '黄金完美火候 1.45×',
+    freshBoostKind === 'fish'
+      ? '鲜鱼完美火候 +25%'
+      : freshBoostKind === 'crop'
+        ? '鲜蔬完美火候 +25%'
+        : '黄金完美火候 1.45×',
     CANVAS_W / 2,
     BAR_Y + BAR_H + 8
   );
-  const starColor = isFreshFishBoost ? '#38bdf8' : '#fde047';
+  const starColor =
+    freshBoostKind === 'fish'
+      ? '#38bdf8'
+      : freshBoostKind === 'crop'
+        ? '#4ade80'
+        : '#fde047';
   drawPixelStar(ctx, CANVAS_W / 2 - 58, BAR_Y + BAR_H + 13, starColor, 1);
   drawPixelStar(ctx, CANVAS_W / 2 + 58, BAR_Y + BAR_H + 13, starColor, 1);
   ctx.textAlign = 'right';
@@ -601,7 +617,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     () => loadGameplayLoopState().builtProjects.includes('sakura_gazebo')
   );
   const [freshFishStock, setFreshFishStock] = useState<number>(() => getFreshFishStock());
+  const [freshCropStock, setFreshCropStock] = useState<number>(() => getFreshCropStock());
   const [usedFreshFishActive, setUsedFreshFishActive] = useState<boolean>(false);
+  const [usedFreshCropActive, setUsedFreshCropActive] = useState<boolean>(false);
   const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
   const [equippedMeal, setEquippedMeal] = useState(() => getEquippedDungeonMealBuff());
   const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
@@ -612,7 +630,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const lockedGradeRef = useRef<CookGrade | null>(null);
   const recipeRef = useRef<CookingRecipeDef>(COOKING_RECIPES[0]);
   const usedFreshFishRef = useRef<boolean>(false);
+  const usedFreshCropRef = useRef<boolean>(false);
   const freshFishStockRef = useRef<number>(getFreshFishStock());
+  const freshCropStockRef = useRef<number>(getFreshCropStock());
   const needlePosRef = useRef<number>(0.15);
   const needleDirRef = useRef<1 | -1>(1);
   const goldCenterRef = useRef<number>(0.5);
@@ -639,6 +659,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   useEffect(() => {
     freshFishStockRef.current = freshFishStock;
   }, [freshFishStock]);
+
+  useEffect(() => {
+    freshCropStockRef.current = freshCropStock;
+  }, [freshCropStock]);
 
   const showToast = useCallback(
     (kind: KitchenToast['kind'], title: string, detail: string) => {
@@ -729,6 +753,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       const nextFish = getFreshFishStock();
       setFreshFishStock(nextFish);
       freshFishStockRef.current = nextFish;
+      const nextCrop = getFreshCropStock();
+      setFreshCropStock(nextCrop);
+      freshCropStockRef.current = nextCrop;
       const nextPantry = getPantryDishList();
       setPantryDishes(nextPantry);
       setEquippedMeal(getEquippedDungeonMealBuff());
@@ -740,7 +767,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     setPhase('idle');
     setLockedGrade(null);
     setRamianUpgradedLastCook(false);
+    usedFreshFishRef.current = false;
+    usedFreshCropRef.current = false;
     setUsedFreshFishActive(false);
+    setUsedFreshCropActive(false);
     setGiftingRecipeId(null);
     needlePosRef.current = 0.2;
     needleDirRef.current = 1;
@@ -767,12 +797,21 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const handleClose = useCallback(() => {
     if (phaseRef.current === 'cooking' || phaseRef.current === 'cooked') {
-      refundCookingIngredients(recipeRef.current.id, usedFreshFishRef.current);
+      refundCookingIngredients(
+        recipeRef.current.id,
+        usedFreshFishRef.current,
+        usedFreshCropRef.current
+      );
       usedFreshFishRef.current = false;
+      usedFreshCropRef.current = false;
       setUsedFreshFishActive(false);
+      setUsedFreshCropActive(false);
       const nextFish = getFreshFishStock();
       setFreshFishStock(nextFish);
       freshFishStockRef.current = nextFish;
+      const nextCrop = getFreshCropStock();
+      setFreshCropStock(nextCrop);
+      freshCropStockRef.current = nextCrop;
       setCoins(getTownHoneyCoins());
       setPhase('idle');
       setLockedGrade(null);
@@ -789,6 +828,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     const nextFish = getFreshFishStock();
     setFreshFishStock(nextFish);
     freshFishStockRef.current = nextFish;
+    const nextCrop = getFreshCropStock();
+    setFreshCropStock(nextCrop);
+    freshCropStockRef.current = nextCrop;
 
     if (!result.ok) {
       soundEngine.playHurt();
@@ -802,13 +844,22 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     }
 
     const usedFish = Boolean(result.usedFreshFish);
+    const usedCrop = Boolean(result.usedFreshCrop);
     usedFreshFishRef.current = usedFish;
+    usedFreshCropRef.current = usedCrop;
     setUsedFreshFishActive(usedFish);
+    setUsedFreshCropActive(usedCrop);
     if (usedFish) {
       showToast(
         'pantry',
         '鲜鱼免费下锅生效！',
         `消耗 1 份鲜鱼库存（余 ×${nextFish}），免除食材费且黄金完美火候区加宽 25%！`
+      );
+    } else if (usedCrop) {
+      showToast(
+        'pantry',
+        '鲜蔬免费下锅生效！',
+        `消耗 1 份鲜蔬库存（余 ×${nextCrop}），免除食材费且黄金完美火候区加宽 25%！`
       );
     }
 
@@ -825,7 +876,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const handleLiftPot = useCallback(() => {
     if (phaseRef.current !== 'cooking') return;
-    const effectiveGoldW = usedFreshFishRef.current
+    const hasFreshBoost = usedFreshFishRef.current || usedFreshCropRef.current;
+    const effectiveGoldW = hasFreshBoost
       ? Math.min(0.45, recipeRef.current.goldZoneWidth * 1.25)
       : recipeRef.current.goldZoneWidth;
     const rawGrade = evaluateFireGrade(
@@ -865,12 +917,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       if (outcome.petLevelInfo) {
         setPetLevelInfo(outcome.petLevelInfo);
       }
-      const wasFreshFish = usedFreshFishRef.current;
+      const wasFreshIngredient =
+        usedFreshFishRef.current || usedFreshCropRef.current;
       setPhase('idle');
       setLockedGrade(null);
       setRamianUpgradedLastCook(false);
       usedFreshFishRef.current = false;
+      usedFreshCropRef.current = false;
       setUsedFreshFishActive(false);
+      setUsedFreshCropActive(false);
       setPantryDishes(getPantryDishList());
       setEquippedMeal(getEquippedDungeonMealBuff());
 
@@ -906,7 +961,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             `${COOK_GRADE_META[grade].shortLabel} · 厨艺 +${outcome.chefXpGained} XP（今日 ${DAILY_COOK_SELL_PROFIT_LIMIT} 份高利售卖已用完，推荐改选打包便当或投喂萌宠）${titleTag}`
           );
         } else {
-          const net = wasFreshFish
+          const net = wasFreshIngredient
             ? outcome.coinsEarned
             : outcome.coinsEarned - recipe.ingredientCost;
           showToast(
@@ -1093,13 +1148,23 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.imageSmoothingEnabled = false;
-          const showFreshFishBoost =
+          const freshBoostKind: 'none' | 'fish' | 'crop' =
             currentPhase === 'idle'
               ? isSeafoodRecipe(currentRecipe.id) && freshFishStockRef.current > 0
-              : usedFreshFishRef.current;
-          const effectiveGoldW = showFreshFishBoost
-            ? Math.min(0.45, currentRecipe.goldZoneWidth * 1.25)
-            : currentRecipe.goldZoneWidth;
+                ? 'fish'
+                : isFarmProduceRecipe(currentRecipe.id) &&
+                    freshCropStockRef.current > 0
+                  ? 'crop'
+                  : 'none'
+              : usedFreshFishRef.current
+                ? 'fish'
+                : usedFreshCropRef.current
+                  ? 'crop'
+                  : 'none';
+          const effectiveGoldW =
+            freshBoostKind !== 'none'
+              ? Math.min(0.45, currentRecipe.goldZoneWidth * 1.25)
+              : currentRecipe.goldZoneWidth;
           drawBrickHearthScene(
             ctx,
             now,
@@ -1109,7 +1174,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             needlePosRef.current,
             goldCenterRef.current,
             effectiveGoldW,
-            showFreshFishBoost
+            freshBoostKind
           );
 
           // Update & render crisp pixel particles
@@ -1205,7 +1270,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   const selectedIsSeafood = isSeafoodRecipe(selectedRecipe.id);
   const willUseFreshFish = selectedIsSeafood && freshFishStock > 0;
-  const canStartCook = willUseFreshFish || coins >= selectedRecipe.ingredientCost;
+  const selectedIsFarmProduce =
+    !selectedIsSeafood && isFarmProduceRecipe(selectedRecipe.id);
+  const willUseFreshCrop = selectedIsFarmProduce && freshCropStock > 0;
+  const canStartCook =
+    willUseFreshFish ||
+    willUseFreshCrop ||
+    coins >= selectedRecipe.ingredientCost;
   const sellStatus = getTodayCookSellStatus(cookingState);
   const pantryPackQty = hasSakuraGazebo ? 2 : 1;
   const selectedRarityMeta = TOWN_RARITY_META[selectedRecipe.rarity];
@@ -1309,6 +1380,17 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               <span className="hidden text-[10px] font-bold text-[#0369a1] sm:inline">
                 (鱼鉴 {caughtFishSpeciesCount}/{FISH_SPECIES.length})
               </span>
+            </span>
+
+            <span
+              className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-1.5 py-0.5 font-bold text-[#14532d]"
+              title="收获成熟农场作物自动补充鲜蔬库存，制作农产菜谱时免食材费并加宽 25% 完美火候区"
+            >
+              <PixelUiIcon name="spring" size={11} />
+              <span>鲜蔬库存</span>
+              <strong className="font-black tabular-nums text-[#15803d]">
+                ×{freshCropStock}
+              </strong>
             </span>
           </div>
 
@@ -1428,6 +1510,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 const locked = phase !== 'idle';
                 const isSeafood = isSeafoodRecipe(recipe.id);
                 const freeSeafoodReady = isSeafood && freshFishStock > 0;
+                const isFarmProduce =
+                  !isSeafood && isFarmProduceRecipe(recipe.id);
+                const freeCropReady = isFarmProduce && freshCropStock > 0;
 
                 return (
                   <button
@@ -1489,14 +1574,36 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       </div>
                     )}
 
+                    {isFarmProduce && (
+                      <div
+                        className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black leading-tight ${
+                          freeCropReady
+                            ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
+                            : 'border-[#86efac] bg-[#f0fdf4] text-[#15803d]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-0.5">
+                          <PixelUiIcon name="spring" size={10} />
+                          <span>鲜蔬免费下锅 · 完美火候 +25%</span>
+                        </span>
+                        <span className="tabular-nums">鲜蔬库存 ×{freshCropStock}</span>
+                      </div>
+                    )}
+
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t-2 border-[#d4a36a] pt-1 text-[10px] font-bold">
                       <span
                         className={`inline-flex items-center gap-0.5 ${
-                          freeSeafoodReady ? 'text-[#0369a1]' : 'text-[#9a3412]'
+                          freeSeafoodReady
+                            ? 'text-[#0369a1]'
+                            : freeCropReady
+                              ? 'text-[#15803d]'
+                              : 'text-[#9a3412]'
                         }`}
                       >
                         {freeSeafoodReady ? (
                           <span>鲜鱼免费 (省 {recipe.ingredientCost} 币)</span>
+                        ) : freeCropReady ? (
+                          <span>鲜蔬免费 (省 {recipe.ingredientCost} 币)</span>
                         ) : (
                           <>
                             <span>食材 -{recipe.ingredientCost}</span>
@@ -1757,6 +1864,29 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </div>
                   )}
 
+                  {selectedIsFarmProduce && (
+                    <div
+                      className={`mt-1.5 flex flex-wrap items-center justify-between gap-1 border-2 px-2 py-1 text-[10px] font-black ${
+                        willUseFreshCrop || usedFreshCropActive
+                          ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
+                          : 'border-[#86efac] bg-[#f0fdf4] text-[#15803d]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="spring" size={11} />
+                        <span>鲜蔬免费下锅 · 完美火候 +25%</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <span>鲜蔬库存 ×{freshCropStock}</span>
+                        {usedFreshCropActive && phase !== 'idle' && (
+                          <span className="border border-[#15803d] bg-[#16a34a] px-1 text-white">
+                            本锅生效
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+
                   <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#5c361a] [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
                     {selectedRecipe.desc}
                   </p>
@@ -1776,9 +1906,22 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                           : '!cursor-not-allowed !opacity-55'
                       }`}
                     >
-                      <PixelUiIcon name={willUseFreshFish ? 'sparkle' : 'firework'} size={15} />
+                      <PixelUiIcon
+                        name={
+                          willUseFreshFish
+                            ? 'sparkle'
+                            : willUseFreshCrop
+                              ? 'spring'
+                              : 'firework'
+                        }
+                        size={15}
+                      />
                       {willUseFreshFish ? (
                         <span>鲜鱼免费下锅 (鲜鱼 ×1 · 完美火候 +25%)</span>
+                      ) : willUseFreshCrop ? (
+                        <span>
+                          鲜蔬免费 (省 {selectedRecipe.ingredientCost} 币 · 完美火候 +25%)
+                        </span>
                       ) : (
                         <>
                           <span>开火烹饪 (-{selectedRecipe.ingredientCost}</span>
@@ -1911,7 +2054,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                           {sellStatus.remainingToday > 0
                             ? usedFreshFishActive
                               ? `+${activeRewards.sellCoins} 币 · 鲜鱼纯赚`
-                              : `+${activeRewards.sellCoins} 币 · 净 +${activeRewards.netProfit}`
+                              : usedFreshCropActive
+                                ? `+${activeRewards.sellCoins} 币 · 鲜蔬纯赚`
+                                : `+${activeRewards.sellCoins} 币 · 净 +${activeRewards.netProfit}`
                             : `返本 +${selectedRecipe.ingredientCost} 币`}
                         </span>
                       </button>

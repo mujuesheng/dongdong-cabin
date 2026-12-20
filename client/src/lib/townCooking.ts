@@ -23,9 +23,14 @@ import {
 import {
   addDishToPantry,
   addFreshFishStock,
+  consumeFreshCropForCooking,
   consumeFreshFishForCooking,
   getActiveFriendPerks,
+  getFreshCropStock,
+  isFarmProduceRecipe,
   loadGameplayLoopState,
+  saveGameplayLoopState,
+  type GameplayLoopState,
 } from './townGameplayLoop';
 
 // ---------------------------------------------------------------------------
@@ -114,6 +119,10 @@ export interface StartCookingResult {
   readonly coinsLeft: number;
   /** True when pond-caught fresh fish waived ingredient coins & widened Perfect Fire zone by 25%. */
   readonly usedFreshFish?: boolean;
+  /** True when farm-harvested fresh crops waived ingredient coins & widened Perfect Fire zone by 25%. */
+  readonly usedFreshCrop?: boolean;
+  /** True when either fresh fish or fresh farm crops waived ingredient coins & widened Perfect Fire zone by 25%. */
+  readonly usedFreshIngredient?: boolean;
 }
 
 export interface CookOutcomeResult {
@@ -635,6 +644,23 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
       coinsSpent: 0,
       coinsLeft: currentCoins,
       usedFreshFish: true,
+      usedFreshCrop: false,
+      usedFreshIngredient: true,
+    };
+  }
+  if (
+    isFarmProduceRecipe(recipeId) &&
+    getFreshCropStock() > 0 &&
+    consumeFreshCropForCooking()
+  ) {
+    return {
+      ok: true,
+      recipe,
+      coinsSpent: 0,
+      coinsLeft: currentCoins,
+      usedFreshFish: false,
+      usedFreshCrop: true,
+      usedFreshIngredient: true,
     };
   }
   if (currentCoins < recipe.ingredientCost) {
@@ -653,17 +679,33 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
     coinsSpent: recipe.ingredientCost,
     coinsLeft,
     usedFreshFish: false,
+    usedFreshCrop: false,
+    usedFreshIngredient: false,
   };
 }
 
 /**
- * Refunds ingredient cost (or fresh fish stock) if the player cancels an active stove cook cleanly.
+ * Refunds ingredient cost (or fresh fish / fresh crop stock) if the player cancels an active stove cook cleanly.
  */
-export function refundCookingIngredients(recipeId: string, usedFreshFish = false): number {
+export function refundCookingIngredients(
+  recipeId: string,
+  usedFreshFish = false,
+  usedFreshCrop = false
+): number {
   const recipe = getCookingRecipeById(recipeId);
   if (!recipe) return getTownHoneyCoins();
   if (usedFreshFish) {
     addFreshFishStock(1);
+    return getTownHoneyCoins();
+  }
+  if (usedFreshCrop) {
+    const st = loadGameplayLoopState() as GameplayLoopState & { freshCropStock?: number };
+    const currentStock =
+      typeof st.freshCropStock === 'number' && Number.isFinite(st.freshCropStock)
+        ? Math.max(0, Math.floor(st.freshCropStock))
+        : getFreshCropStock();
+    st.freshCropStock = Math.min(999, currentStock + 1);
+    saveGameplayLoopState(st);
     return getTownHoneyCoins();
   }
   return addTownHoneyCoins(recipe.ingredientCost);

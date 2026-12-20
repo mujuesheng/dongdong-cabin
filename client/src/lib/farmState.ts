@@ -16,6 +16,7 @@ import {
   recordFarmHarvest,
 } from './townEconomy';
 import {
+  addFreshCropStock,
   getActiveFriendPerks,
   loadGameplayLoopState,
   recordDailyLoopPillar,
@@ -47,6 +48,7 @@ export const AUTO_FARM_MAX_OFFLINE_MS = 72 * 60 * 60 * 1000;
 export const DEFAULT_STARTER_CROP_ID = 'sweet_strawberry';
 
 export type FarmStage = 0 | 1 | 2;
+export type CropId = string;
 
 export interface FarmPlotState {
   cropId: string;
@@ -54,6 +56,8 @@ export interface FarmPlotState {
   wateredAt: number;
   /** 记录本阶段是否已经手动浇水加速过（避免无限点击跳过 8 小时成长周期） */
   manualBoostedStage?: number;
+  /** 记录本茬作物是否曾被手动浇水滋润（成熟收获时提升星辉品质概率） */
+  wasWatered?: boolean;
 }
 
 export interface FarmSaveState {
@@ -71,6 +75,8 @@ export interface FarmSaveState {
   /** 上次托管结算时间戳 */
   lastAutoTickAt?: number;
 }
+
+export type FarmState = FarmSaveState;
 
 export interface AutoFarmEvent {
   type: 'watered' | 'harvested';
@@ -117,6 +123,33 @@ export interface FarmPlotInteractResult {
   seedCostSpent: number;
   netCoins: number;
   coinsTotal: number;
+  isStarQuality?: boolean;
+  freshCropsAdded?: number;
+}
+
+export interface BatchHarvestFarmResult {
+  ok: boolean;
+  harvestedCount: number;
+  starCount: number;
+  totalCoins: number;
+  freshCropsAdded: number;
+  state: FarmState;
+  message: string;
+}
+
+export interface BatchPlantFarmResult {
+  ok: boolean;
+  plantedCount: number;
+  totalCost: number;
+  state: FarmState;
+  message: string;
+}
+
+export interface BatchWaterFarmResult {
+  ok: boolean;
+  wateredCount: number;
+  state: FarmState;
+  message: string;
 }
 
 export interface SprinklerTickResult {
@@ -221,6 +254,9 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
     };
     if (typeof plotObj.manualBoostedStage === 'number' && Number.isFinite(plotObj.manualBoostedStage)) {
       sanitizedPlot.manualBoostedStage = Math.floor(plotObj.manualBoostedStage);
+    }
+    if (plotObj.wasWatered === true) {
+      sanitizedPlot.wasWatered = true;
     }
     return sanitizedPlot;
   });
@@ -430,6 +466,12 @@ export function getFarmGrowthSummary(
   return { readyCount, earliestMatureMs: safeEarliest, shortLabel };
 }
 
+function rollStarQualityCrop(plot: FarmPlotState, hasSprinkler: boolean): boolean {
+  const watered = Boolean(plot.wasWatered || plot.manualBoostedStage !== undefined);
+  const starChance = 0.2 + (watered || hasSprinkler ? 0.12 : 0);
+  return Math.random() < starChance;
+}
+
 /**
  * Interacts with one of the 6 Pixel Farm plots (`idx` in `0..5`):
  * - If `stage < 2`: first checks if real-time 4h/stage growth already advanced it;
@@ -502,6 +544,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
       stage: nextStage,
       wateredAt: nextWateredAt,
       ...(nextManualBoost !== undefined ? { manualBoostedStage: nextManualBoost } : {}),
+      wasWatered: true,
     };
     const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
     const nextState = saveFarmSave({
@@ -523,12 +566,15 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     };
   }
 
-  // Harvest mature crop (stage === 2) with 东东 bond perk & 庭院星辉喷泉 yield multipliers
+  // Harvest mature crop (stage === 2) with 东东 bond perk, 庭院星辉喷泉 & ★ 星辉品质 multipliers
   const yieldMult = getFarmYieldMultiplier();
-  const boostedSellCoins = Math.round(crop.sellCoins * yieldMult);
-  const bonusCoins = Math.max(0, boostedSellCoins - crop.sellCoins);
+  const baseCoins = Math.round(crop.sellCoins * yieldMult);
+  const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
+  const finalSellCoins = isStarQuality ? Math.round(baseCoins * 1.5) : baseCoins;
+  const bonusCoins = Math.max(0, finalSellCoins - crop.sellCoins);
   const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
   const coinsEarned = harvestRes.coinsEarned;
+  const freshCropsAdded = isStarQuality ? 2 : 1;
 
   // Auto-replant selected seed if affordable; otherwise plant free starter strawberry
   const desiredSeed = resolveFarmCrop(current.selectedSeedId);
@@ -560,7 +606,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     plots: nextPlots,
     totalHarvested: current.totalHarvested + 1,
   });
-  recordDailyLoopPillar('flower');
+  addFreshCropStock(freshCropsAdded);
 
   return {
     action: 'harvested',
@@ -576,6 +622,244 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     seedCostSpent,
     netCoins: coinsEarned - seedCostSpent,
     coinsTotal,
+    isStarQuality,
+    freshCropsAdded,
+  };
+}
+
+/**
+ * 1-Click Batch Harvest: settles elapsed growth, harvests all mature (`stage >= 2`) plots
+ * with Star-Quality (`★ 星辉品质`) rolls, grants Honey Coins + Fresh Crop Stock, and replants.
+ */
+export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFarmResult {
+  const safeNow = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Date.now();
+  const synced = tickFarmGrowthOnly(safeNow);
+  const current = synced.state;
+
+  const hasAnyMature = current.plots.some((p) => p.stage >= 2);
+  if (!hasAnyMature) {
+    return {
+      ok: false,
+      harvestedCount: 0,
+      starCount: 0,
+      totalCoins: 0,
+      freshCropsAdded: 0,
+      state: current,
+      message: '当前还没有成熟的作物可收获。',
+    };
+  }
+
+  const yieldMult = getFarmYieldMultiplier();
+  const desiredSeed = resolveFarmCrop(current.selectedSeedId);
+  const starterCrop = resolveFarmCrop(DEFAULT_STARTER_CROP_ID);
+
+  let harvestedCount = 0;
+  let starCount = 0;
+  let totalCoins = 0;
+  let freshCropsAdded = 0;
+
+  const nextPlots: FarmPlotState[] = current.plots.map((plot) => {
+    if (plot.stage < 2) return plot;
+
+    const crop = resolveFarmCrop(plot.cropId);
+    const baseCoins = Math.round(crop.sellCoins * yieldMult);
+    const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
+    const finalSellCoins = isStarQuality ? Math.round(baseCoins * 1.5) : baseCoins;
+    const bonusCoins = Math.max(0, finalSellCoins - crop.sellCoins);
+    const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
+
+    harvestedCount += 1;
+    if (isStarQuality) starCount += 1;
+    totalCoins += harvestRes.coinsEarned;
+    freshCropsAdded += isStarQuality ? 2 : 1;
+
+    let replantedCrop: FarmCropDef;
+    if (harvestRes.coinsTotal >= desiredSeed.seedCost) {
+      replantedCrop = desiredSeed;
+      if (desiredSeed.seedCost > 0) {
+        addTownHoneyCoins(-desiredSeed.seedCost);
+      }
+    } else {
+      replantedCrop = starterCrop;
+    }
+
+    return {
+      cropId: replantedCrop.id,
+      stage: 0 as FarmStage,
+      wateredAt: safeNow,
+    };
+  });
+
+  const nextState = saveFarmSave({
+    ...current,
+    plots: nextPlots,
+    totalHarvested: current.totalHarvested + harvestedCount,
+  });
+
+  if (freshCropsAdded > 0) {
+    addFreshCropStock(freshCropsAdded);
+  }
+
+  const message =
+    starCount > 0
+      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ★ 星辉品质），获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`
+      : `一键丰收 ${harvestedCount} 块作物，获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`;
+
+  return {
+    ok: true,
+    harvestedCount,
+    starCount,
+    totalCoins,
+    freshCropsAdded,
+    state: nextState,
+    message,
+  };
+}
+
+/**
+ * 1-Click Batch Plant: switches selected seed to `cropId` and plants it into all eligible
+ * seedling (`stage === 0` with a different crop) plots within the player's Honey Coin budget.
+ */
+export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): BatchPlantFarmResult {
+  const safeNow = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Date.now();
+  const synced = tickFarmGrowthOnly(safeNow);
+  const current = synced.state;
+  const targetCrop = resolveFarmCrop(cropId);
+
+  const eligibleIndices: number[] = [];
+  for (let i = 0; i < current.plots.length; i += 1) {
+    const plot = current.plots[i];
+    if (plot.stage === 0 && normalizeFarmCropId(plot.cropId) !== targetCrop.id) {
+      eligibleIndices.push(i);
+    }
+  }
+
+  if (eligibleIndices.length === 0) {
+    const updatedSelection =
+      current.selectedSeedId !== targetCrop.id
+        ? saveFarmSave({ ...current, selectedSeedId: targetCrop.id })
+        : current;
+    return {
+      ok: false,
+      plantedCount: 0,
+      totalCost: 0,
+      state: updatedSelection,
+      message: `当前没有可替换播种的新苗田块（已切换默认补种为「${targetCrop.name}」）。`,
+    };
+  }
+
+  let availableCoins = getTownHoneyCoins();
+  if (availableCoins < targetCrop.seedCost) {
+    return {
+      ok: false,
+      plantedCount: 0,
+      totalCost: 0,
+      state: current,
+      message: `蜜罐币不足，购买「${targetCrop.name}」种子需要 ${targetCrop.seedCost} 蜜罐币。`,
+    };
+  }
+
+  const eligibleSet = new Set(eligibleIndices);
+  let plantedCount = 0;
+  let totalCost = 0;
+
+  const nextPlots: FarmPlotState[] = current.plots.map((plot, idx) => {
+    if (!eligibleSet.has(idx)) return plot;
+    if (availableCoins < targetCrop.seedCost) return plot;
+    availableCoins -= targetCrop.seedCost;
+    totalCost += targetCrop.seedCost;
+    plantedCount += 1;
+    return {
+      cropId: targetCrop.id,
+      stage: 0 as FarmStage,
+      wateredAt: safeNow,
+    };
+  });
+
+  if (totalCost > 0) {
+    addTownHoneyCoins(-totalCost);
+  }
+
+  const nextState = saveFarmSave({
+    ...current,
+    selectedSeedId: targetCrop.id,
+    plots: nextPlots,
+  });
+
+  const partial = plantedCount < eligibleIndices.length;
+  const message = partial
+    ? `已播下 ${plantedCount} 块「${targetCrop.name}」（消耗 ${totalCost} 蜜罐币），其余新苗田块蜜罐币不足。`
+    : `已一键播下 ${plantedCount} 块「${targetCrop.name}」（消耗 ${totalCost} 蜜罐币）。`;
+
+  return {
+    ok: plantedCount > 0,
+    plantedCount,
+    totalCost,
+    state: nextState,
+    message,
+  };
+}
+
+/**
+ * 1-Click Batch Water: waters all unripe (`stage < 2`) plots that have not yet received
+ * this stage's manual watering boost (-30 min growth & Star-Quality harvest chance bonus).
+ */
+export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResult {
+  const safeNow = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Date.now();
+  const synced = tickFarmGrowthOnly(safeNow);
+  const current = synced.state;
+
+  let wateredCount = 0;
+  const nextPlots: FarmPlotState[] = current.plots.map((plot) => {
+    if (plot.stage >= 2) return plot;
+    if (plot.manualBoostedStage === plot.stage) return plot;
+
+    const crop = resolveFarmCrop(plot.cropId);
+    const stageMs = getFarmStageDurationMs(current.hasSprinkler, crop);
+    const baseStartedAt = plot.wateredAt > 0 ? plot.wateredAt : safeNow;
+    const boostedStartedAt = Math.max(0, baseStartedAt - MANUAL_WATER_BOOST_MS);
+    const elapsed = safeNow - boostedStartedAt;
+
+    let nextStage: FarmStage = plot.stage;
+    let nextWateredAt = boostedStartedAt;
+    let nextManualBoost: number | undefined = plot.stage;
+
+    if (elapsed >= stageMs) {
+      nextStage = (plot.stage + 1) as FarmStage;
+      nextWateredAt = safeNow;
+      nextManualBoost = undefined;
+    }
+
+    wateredCount += 1;
+    return {
+      cropId: crop.id,
+      stage: nextStage,
+      wateredAt: nextWateredAt,
+      ...(nextManualBoost !== undefined ? { manualBoostedStage: nextManualBoost } : {}),
+      wasWatered: true,
+    };
+  });
+
+  if (wateredCount === 0) {
+    return {
+      ok: false,
+      wateredCount: 0,
+      state: current,
+      message: '所有未成熟菜地本阶段都已浇过水，或已全部成熟等待收获。',
+    };
+  }
+
+  const nextState = saveFarmSave({
+    ...current,
+    plots: nextPlots,
+  });
+  recordDailyLoopPillar('flower');
+
+  return {
+    ok: true,
+    wateredCount,
+    state: nextState,
+    message: `已为 ${wateredCount} 块菜地一键浇灌山泉水（加速 30 分钟，提升 ★ 星辉品质概率）。`,
   };
 }
 
@@ -611,6 +895,7 @@ export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickRes
       cropId: plot.cropId,
       stage: nextStage,
       wateredAt: nextWateredAt,
+      ...(plot.wasWatered ? { wasWatered: true } : {}),
     };
   });
 
@@ -827,7 +1112,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     : current;
 
   if (harvestedCount > 0) {
-    recordDailyLoopPillar('flower');
+    addFreshCropStock(harvestedCount);
   }
 
   return {

@@ -481,6 +481,8 @@ export interface GameplayLoopState {
   dishPantry: Record<string, number>;
   /** Fresh fish ingredient count earned from pond fishing — waives seafood recipe cost & widens Perfect Fire zone! */
   freshFishStock: number;
+  /** Fresh crop produce count earned from pixel farm harvests — waives farm produce recipe cost & widens Perfect Fire zone! */
+  freshCropStock?: number;
   /** Currently equipped Pre-Run Dungeon Meal Buff (consumed when starting a dungeon run). */
   equippedMealBuffId: DungeonMealBuffId | null;
   equippedMealRecipeName: string | null;
@@ -505,6 +507,7 @@ export interface GameplayLoopState {
 const DEFAULT_LOOP_STATE: GameplayLoopState = {
   dishPantry: {},
   freshFishStock: 0,
+  freshCropStock: 0,
   equippedMealBuffId: null,
   equippedMealRecipeName: null,
   builtProjects: [],
@@ -669,6 +672,10 @@ export function loadGameplayLoopState(): GameplayLoopState {
         typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
           ? Math.max(0, Math.floor(parsed.freshFishStock))
           : 0,
+      freshCropStock:
+        typeof parsed?.freshCropStock === 'number' && Number.isFinite(parsed.freshCropStock)
+          ? Math.max(0, Math.floor(parsed.freshCropStock))
+          : 0,
       equippedMealBuffId: parsed?.equippedMealBuffId ?? null,
       equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
       builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
@@ -824,6 +831,48 @@ export function consumeFreshFishForCooking(recipeId: string): boolean {
   const st = loadGameplayLoopState();
   if (st.freshFishStock <= 0) return false;
   st.freshFishStock -= 1;
+  applyDailyLoopPillarOnState(st, 'cooking');
+  saveGameplayLoopState(st);
+  return true;
+}
+
+/** Farm-produce recipes that can consume freshly harvested pixel farm crops for free cooking + wider Perfect zone. */
+export const FARM_PRODUCE_RECIPE_IDS: readonly string[] = [
+  'strawberry_daifuku',
+  'tricolor_dango',
+  'honey_butter_croissant',
+  'golden_pumpkin_soup',
+  'rainbow_radish_souffle',
+  'uji_matcha_sakura_cake',
+  'moon_blueberry_pancake',
+];
+
+const FARM_PRODUCE_RECIPE_ID_SET: ReadonlySet<string> = new Set(FARM_PRODUCE_RECIPE_IDS);
+
+export function isFarmProduceRecipe(recipeId: string): boolean {
+  return FARM_PRODUCE_RECIPE_ID_SET.has(recipeId);
+}
+
+export function getFreshCropStock(): number {
+  return loadGameplayLoopState().freshCropStock ?? 0;
+}
+
+export function addFreshCropStock(amount: number): number {
+  const safeQty = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const st = loadGameplayLoopState();
+  const current = st.freshCropStock ?? 0;
+  if (safeQty <= 0) return current;
+  st.freshCropStock = Math.min(999, current + safeQty);
+  applyDailyLoopPillarOnState(st, 'flower');
+  saveGameplayLoopState(st);
+  return st.freshCropStock;
+}
+
+export function consumeFreshCropForCooking(): boolean {
+  const st = loadGameplayLoopState();
+  const current = st.freshCropStock ?? 0;
+  if (current <= 0) return false;
+  st.freshCropStock = current - 1;
   applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return true;
