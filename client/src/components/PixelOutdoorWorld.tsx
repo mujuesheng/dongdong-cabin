@@ -72,6 +72,7 @@ import {
   moveWithCollision,
   OUTDOOR_COLLISIONS,
   type WalkPoint,
+  type ZoneCollisionMap,
 } from '../lib/collision';
 import { preloadPlayerOutfit, preloadNb3Pose } from '../lib/nb3SpriteEngine';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
@@ -182,6 +183,25 @@ interface Dialogue {
 }
 
 const OUTDOOR_ORDER: OutdoorZone[] = ['pond', 'farm', 'yard', 'station', 'hotspring', 'market'];
+const HOTSPRING_GAZEBO_CX = 56;
+const HOTSPRING_GAZEBO_BASE_Y = 278;
+const HOTSPRING_WITH_GAZEBO_COLLISION: ZoneCollisionMap = {
+  ...OUTDOOR_COLLISIONS.hotspring,
+  blocked: [
+    ...OUTDOOR_COLLISIONS.hotspring.blocked,
+    // Built Sakura Onsen Tea Gazebo raised wooden deck on left grassy bank (cx=56, baseY=278, leaves stone walkway y>=280 clear)
+    { x: 14, y: 234, w: 84, h: 42 },
+  ],
+};
+function getOutdoorZoneCollision(
+  z: OutdoorZone,
+  projects: readonly string[]
+): ZoneCollisionMap {
+  if (z === 'hotspring' && projects.includes('sakura_gazebo')) {
+    return HOTSPRING_WITH_GAZEBO_COLLISION;
+  }
+  return OUTDOOR_COLLISIONS[z];
+}
 const ZONE_LABELS: Record<OutdoorZone, string> = {
   pond: '绒溪鱼塘',
   farm: '像素农场',
@@ -959,7 +979,7 @@ function drawOnsenSakuraGazebo(
   // Grounded grassy shadow beneath the raised wooden tea deck
   ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(cx, baseY - 2, 54, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, baseY - 2, 46, 9, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const drawn = drawModularSpriteBottom(
@@ -968,26 +988,26 @@ function drawOnsenSakuraGazebo(
     'prop_landmark_sakura_gazebo',
     cx,
     baseY,
-    114,
-    102
+    96,
+    86
   );
   if (!drawn) {
     ctx.fillStyle = '#7c2d12';
-    ctx.fillRect(cx - 42, baseY - 60, 84, 58);
+    ctx.fillRect(cx - 36, baseY - 50, 72, 48);
   }
 
   // Warm breathing glows over the two hanging paper lanterns & inner shoji screen
-  drawLayeredHalo(ctx, cx - 44, baseY - 47, 15, 13, '#fde047', 0.34 * glowMult * pulse);
-  drawLayeredHalo(ctx, cx + 44, baseY - 47, 15, 13, '#f9a8d4', 0.34 * glowMult * pulse);
+  drawLayeredHalo(ctx, cx - 37, baseY - 40, 13, 11, '#fde047', 0.34 * glowMult * pulse);
+  drawLayeredHalo(ctx, cx + 37, baseY - 40, 13, 11, '#f9a8d4', 0.34 * glowMult * pulse);
   if (skyMode !== 'day') {
-    drawLayeredHalo(ctx, cx, baseY - 34, 34, 18, '#fef08a', 0.16 * glowMult * pulse);
+    drawLayeredHalo(ctx, cx, baseY - 29, 29, 15, '#fef08a', 0.16 * glowMult * pulse);
   }
 
   // Gentle drifting sakura petals floating down from the right roof cherry branch
   for (let i = 0; i < 5; i++) {
     const p = (timeSec * 0.28 + i * 0.21) % 1;
-    const px = Math.round(cx + 8 + i * 9 - p * 18 + Math.sin(timeSec * 2.4 + i * 1.7) * 4);
-    const py = Math.round(baseY - 82 + p * 74);
+    const px = Math.round(cx + 6 + i * 7 - p * 15 + Math.sin(timeSec * 2.4 + i * 1.7) * 3.5);
+    const py = Math.round(baseY - 70 + p * 64);
     ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 207, 232, 0.88)' : 'rgba(244, 114, 182, 0.82)';
     ctx.fillRect(px, py, 2, 1);
   }
@@ -1727,7 +1747,7 @@ export function PixelOutdoorWorld({
       setActiveAction(null);
       secondaryActionHandlerRef.current = null;
       if (restoreSafePos) {
-        const col = OUTDOOR_COLLISIONS[stateRef.current.zone];
+        const col = getOutdoorZoneCollision(stateRef.current.zone, stateRef.current.builtProjects);
         if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, col)) {
           const safe = findNearestWalkable(avatarRef.current.x, avatarRef.current.y, col, 120);
           if (safe) {
@@ -1750,7 +1770,13 @@ export function PixelOutdoorWorld({
     if (action.kind === 'soak_bath') {
       avatarRef.current.x = 352;
       avatarRef.current.y = 266;
-    } else if (isPositionWalkable(action.x, action.y, OUTDOOR_COLLISIONS[stateRef.current.zone])) {
+    } else if (
+      isPositionWalkable(
+        action.x,
+        action.y,
+        getOutdoorZoneCollision(stateRef.current.zone, stateRef.current.builtProjects)
+      )
+    ) {
       avatarRef.current.x = action.x;
       avatarRef.current.y = action.y;
     }
@@ -1772,7 +1798,14 @@ export function PixelOutdoorWorld({
       onArrive();
       return;
     }
-    const path = computeWalkPath(av.x, av.y, targetX, targetY, OUTDOOR_COLLISIONS[zone], 8);
+    const path = computeWalkPath(
+      av.x,
+      av.y,
+      targetX,
+      targetY,
+      getOutdoorZoneCollision(zone, stateRef.current.builtProjects),
+      8
+    );
     if (path.length === 0) {
       onArrive();
       return;
@@ -1877,7 +1910,7 @@ export function PixelOutdoorWorld({
     hoveredNpcIdRef.current = null;
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)
-    const colMap = OUTDOOR_COLLISIONS[zone];
+    const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
     if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, colMap)) {
       const fallbackX = zone === 'pond' ? 548 : 320;
       const fallbackY = 304;
@@ -2141,7 +2174,7 @@ export function PixelOutdoorWorld({
       const av = avatarRef.current;
       const pt = petRef.current;
       const activeCutscene = getActiveStoryCutscene();
-      const colMap = OUTDOOR_COLLISIONS[s.zone];
+      const colMap = getOutdoorZoneCollision(s.zone, s.builtProjects);
 
       if (activeCutscene.active) {
         // Cutscene Lock: freeze player movement, face the trigger spot, and stage beside NPC if far
@@ -2515,8 +2548,15 @@ export function PixelOutdoorWorld({
         } else if (s.zone === 'hotspring') {
           if (s.builtProjects.includes('sakura_gazebo')) {
             entities.push({
-              y: 270,
-              draw: () => drawOnsenSakuraGazebo(ctx, 550, 272, s.skyMode, tSec),
+              y: 276,
+              draw: () =>
+                drawOnsenSakuraGazebo(
+                  ctx,
+                  HOTSPRING_GAZEBO_CX,
+                  HOTSPRING_GAZEBO_BASE_Y,
+                  s.skyMode,
+                  tSec
+                ),
             });
           }
           entities.push({
@@ -3022,7 +3062,7 @@ export function PixelOutdoorWorld({
     if (activeActionRef.current || pendingActionRef.current) {
       clearActiveAction(true);
     }
-    const colMap = OUTDOOR_COLLISIONS[zone];
+    const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
     if (!isPositionWalkable(loc.x, loc.y, colMap)) {
       if (zone === 'pond' && loc.x < 495 && loc.y < 314) {
         soundEngine.playLampSwitch(false);
@@ -3273,16 +3313,16 @@ export function PixelOutdoorWorld({
   const handleInteractSakuraGazebo = () => {
     setDialogue(null);
     walkThenTrigger(
-      548,
-      288,
+      HOTSPRING_GAZEBO_CX,
+      292,
       () => {
         soundEngine.playHeal();
         const reward = claimDailyActivityReward('landmark_gazebo_tea', 8, 1);
         startPhysicalAction({
           kind: 'sip_tea',
-          x: 548,
-          y: 286,
-          facing: 'left',
+          x: HOTSPRING_GAZEBO_CX,
+          y: 290,
+          facing: 'right',
           startedAt: performance.now(),
           durationMs: 2600,
           label: '在樱花温泉茶亭品饮热抹茶',
@@ -3292,16 +3332,16 @@ export function PixelOutdoorWorld({
         if (reward.granted) {
           setHoneyCoins(reward.coinsTotal);
           interactionVfxRef.current.spawnSparkBurst(
-            550,
-            228,
+            HOTSPRING_GAZEBO_CX,
+            240,
             '#f9a8d4',
             18,
             `樱花树下慢品热抹茶！每日品茶 +${reward.coinsEarned} 蜜罐币（烹饪自动 +1 地牢便当）`
           );
         } else {
           interactionVfxRef.current.spawnSparkBurst(
-            550,
-            228,
+            HOTSPRING_GAZEBO_CX,
+            240,
             '#fbcfe8',
             14,
             '樱瓣随风落入茶盏，暖意绵长（烹饪自动 +1 份地牢行前便当生效中）'
@@ -4005,7 +4045,10 @@ export function PixelOutdoorWorld({
     } else if (zone === 'station') {
       handleRingStationBell();
     } else if (zone === 'hotspring') {
-      if (builtProjects.includes('sakura_gazebo') && Math.hypot(av.x - 550, av.y - 272) <= 74) {
+      if (
+        builtProjects.includes('sakura_gazebo') &&
+        Math.hypot(av.x - HOTSPRING_GAZEBO_CX, av.y - HOTSPRING_GAZEBO_BASE_Y) <= 74
+      ) {
         handleInteractSakuraGazebo();
         return;
       }
@@ -4904,14 +4947,14 @@ export function PixelOutdoorWorld({
                 onMouseLeave={() => setHovered(null)}
                 onClick={handleSitSpringBench}
               />
-              {/* Built Sakura Onsen Tea Gazebo (placed cleanly on right grassy bank above walkway) */}
+              {/* Built Sakura Onsen Tea Gazebo (placed cleanly on left cherry-shaded grassy bank, well clear of campfire at x=500..594) */}
               {builtProjects.includes('sakura_gazebo') && (
                 <>
                   <rect
-                    x="494"
-                    y="170"
-                    width="112"
-                    height="104"
+                    x="8"
+                    y="192"
+                    width="96"
+                    height="86"
                     fill="transparent"
                     className="cursor-pointer"
                     onMouseEnter={() => setHovered('sakuraGazebo')}
@@ -4920,8 +4963,8 @@ export function PixelOutdoorWorld({
                   />
                   {renderOutdoorTag({
                     id: 'sakuraGazebo',
-                    cx: 550,
-                    y: 162,
+                    cx: HOTSPRING_GAZEBO_CX,
+                    y: 184,
                     text: '樱花茶亭 · 品抹茶',
                     fill: '#fce7f3',
                     stroke: '#be185d',
