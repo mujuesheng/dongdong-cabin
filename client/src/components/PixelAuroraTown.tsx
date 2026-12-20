@@ -91,6 +91,53 @@ type ActiveAuroraPanel =
   | 'npc_xiaoyu';
 
 const AURORA_BELL_DAILY_KEY = 'dongdong_daily_easter_aurora_bell_v1';
+const AURORA_EXPLORE_KEY = 'dongdong_outer_explore_aurora_v1';
+
+const AURORA_EXPLORE_SPOTS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
+  { id: 'cocoaStall', label: '霜糖热可可木屋' },
+  { id: 'snowman', label: '红围巾小雪人' },
+  { id: 'frozenLake', label: '星光冰湖·圆滚滚' },
+  { id: 'iceBench', label: '冰湖畔极光长椅' },
+  { id: 'auroraBell', label: '雪松祈愿钟楼' },
+  { id: 'snowstormManor', label: '雪松古堡大门' },
+  { id: 'polarRanger', label: '巡林熊·冰岩' },
+];
+const AURORA_EXPLORE_ID_SET = new Set(AURORA_EXPLORE_SPOTS.map((s) => s.id));
+
+interface AuroraExploreState {
+  visited: string[];
+  rewarded: boolean;
+}
+
+function loadAuroraExploreState(): AuroraExploreState {
+  if (typeof window === 'undefined') return { visited: [], rewarded: false };
+  try {
+    const raw = window.localStorage.getItem(AURORA_EXPLORE_KEY);
+    if (!raw) return { visited: [], rewarded: false };
+    const parsed = JSON.parse(raw) as Partial<AuroraExploreState>;
+    const visited = Array.isArray(parsed.visited)
+      ? Array.from(
+          new Set(
+            parsed.visited.filter(
+              (id): id is string => typeof id === 'string' && AURORA_EXPLORE_ID_SET.has(id)
+            )
+          )
+        )
+      : [];
+    return { visited, rewarded: Boolean(parsed.rewarded) };
+  } catch {
+    return { visited: [], rewarded: false };
+  }
+}
+
+function saveAuroraExploreState(state: AuroraExploreState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AURORA_EXPLORE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota / private mode
+  }
+}
 
 function getAuroraTodayKey(): string {
   const now = new Date();
@@ -290,6 +337,7 @@ export function PixelAuroraTown({
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [exploreState, setExploreState] = useState<AuroraExploreState>(() => loadAuroraExploreState());
   const [manorCleared, setManorCleared] = useState<boolean>(() => isSnowstormManorCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(false);
@@ -369,6 +417,7 @@ export function PixelAuroraTown({
   }, [character.species]);
 
   const hoveredIdRef = useRef<string | null>(null);
+  const exploreStateRef = useRef<AuroraExploreState>(exploreState);
   const activePanelRef = useRef<ActiveAuroraPanel>(null);
   const cameoResultRef = useRef<TriggerCameoResult | null>(null);
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
@@ -381,6 +430,7 @@ export function PixelAuroraTown({
   const manorClearedRef = useRef<boolean>(manorCleared);
 
   hoveredIdRef.current = hoveredId;
+  exploreStateRef.current = exploreState;
   activePanelRef.current = activePanel;
   cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
@@ -398,6 +448,36 @@ export function PixelAuroraTown({
       toastTimerRef.current = null;
     }, 3200);
   }, []);
+
+  const recordAuroraExploreSpot = useCallback(
+    (spotId: string) => {
+      if (!AURORA_EXPLORE_ID_SET.has(spotId)) return;
+      const prev = exploreStateRef.current;
+      const alreadyVisited = prev.visited.includes(spotId);
+      if (alreadyVisited && prev.rewarded) return;
+      const nextVisited = alreadyVisited ? prev.visited : [...prev.visited, spotId];
+      const justCompleted = !prev.rewarded && nextVisited.length >= AURORA_EXPLORE_SPOTS.length;
+      const nextState: AuroraExploreState = {
+        visited: nextVisited,
+        rewarded: prev.rewarded || justCompleted,
+      };
+      exploreStateRef.current = nextState;
+      saveAuroraExploreState(nextState);
+      setExploreState(nextState);
+      if (justCompleted) {
+        const nextCoins = addTownHoneyCoins(20);
+        setCoins(nextCoins);
+        soundEngine.playSecretUnlock();
+        const av = avatarRef.current;
+        vfxRef.current.spawnFeedbackPill(av.x, av.y - 34, '★ 雪松镇探索圆满！+20 蜜罐币', '#fde047');
+        koiRef.current?.victoryShower(0.5, 0.25, 34);
+        showToast(
+          `★ 极光雪松镇探索圆满！已走遍全部 ${AURORA_EXPLORE_SPOTS.length} 处冬夜风物，获赠 +20 蜜罐币！`
+        );
+      }
+    },
+    [showToast]
+  );
 
   /** Anti-Stuck Safe Exit: always restore player to verified walkable snow ground on stand-up! */
   const clearPlayerAction = useCallback(() => {
@@ -525,6 +605,7 @@ export function PixelAuroraTown({
           koiRef.current?.burst(0.34, 0.72, '#fed7aa', { count: 14 });
           showToast('霜糖：“再来一杯热可可暖暖手吧～（今日暖心蜜罐币补贴已领完）”');
         }
+        recordAuroraExploreSpot('cocoaStall');
         return;
       }
 
@@ -542,10 +623,12 @@ export function PixelAuroraTown({
           propId: 'iceBench',
         });
         vfxRef.current.spawnFeedbackPill(318, 270,'静坐冰湖畔，仰望翡翠极光～','#67e8f9');
+        recordAuroraExploreSpot('iceBench');
         return;
       }
 
       if (spot.id === 'frozenLake') {
+        recordAuroraExploreSpot('frozenLake');
         // 星光冰湖 · 企鹅滑冰教练「圆滚滚」
         const storyHit = matchActiveMainStoryNpc('aurora', 'npc_penguin');
         if (storyHit && storyHit.gateSatisfied) {
@@ -591,6 +674,7 @@ export function PixelAuroraTown({
           koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 22 });
           showToast(`✦ ${blessing}`);
         }
+        recordAuroraExploreSpot('auroraBell');
         return;
       }
 
@@ -611,6 +695,7 @@ export function PixelAuroraTown({
         vfxRef.current.spawnSparkBurst(254, 298, '#e0f2fe', 14);
         koiRef.current?.burst(0.4, 0.84, '#f472b6', { count: 18, withPaw: true });
         showToast('你轻轻拂去小雪人帽檐的新雪，它的红围巾欢快地飘了起来！');
+        recordAuroraExploreSpot('snowman');
         return;
       }
 
@@ -627,9 +712,10 @@ export function PixelAuroraTown({
           clearedNow ?'雪松暖庄的壁炉暖灯正迎接你…':'雪松古堡大门缓缓浮现…'
         );
         setActivePanel('manor_entrance');
+        recordAuroraExploreSpot('snowstormManor');
       }
     },
-    [showToast, startPlayerAction]
+    [recordAuroraExploreSpot, showToast, startPlayerAction]
   );
 
   // Secondary button handler on bottom-center physical action pill
@@ -653,6 +739,7 @@ export function PixelAuroraTown({
   activateHotspotRef.current = activateHotspot;
 
   const openRangerDialog = useCallback(() => {
+    recordAuroraExploreSpot('polarRanger');
     const storyHit = matchActiveMainStoryNpc('aurora', 'npc_ranger');
     if (storyHit && storyHit.gateSatisfied) {
       soundEngine.playPageTurn();
@@ -663,7 +750,7 @@ export function PixelAuroraTown({
     setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.polar_ranger.quotes.length);
     vfxRef.current.spawnSparkBurst(492, 240,'#fde047', 10,'冰岩：雪夜路滑，提灯照亮！');
     setActivePanel('npc_ranger');
-  }, []);
+  }, [recordAuroraExploreSpot]);
 
   const openRangerDialogRef = useRef(openRangerDialog);
   openRangerDialogRef.current = openRangerDialog;
@@ -747,6 +834,7 @@ export function PixelAuroraTown({
             : spot.id;
     const storyHit = matchActiveMainStoryNpc('aurora', aliasId);
     if (storyHit && storyHit.gateSatisfied) {
+      recordAuroraExploreSpot(spot.id);
       soundEngine.playPageTurn();
       openMainStoryNode(storyHit.node.id);
       return;
@@ -819,6 +907,9 @@ export function PixelAuroraTown({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
+        if (e.defaultPrevented || document.querySelector('.px-modal[data-px-fullscreen="true"]')) {
+          return;
+        }
         if (cameoResultRef.current) {
           setCameoResult(null);
         } else if (activePanelRef.current) {
@@ -1467,6 +1558,14 @@ export function PixelAuroraTown({
 
   const musicOn = !bgmStatus.muted && bgmStatus.playing;
   const skyLabel = skyMode === 'day' ? '晴昼' : skyMode === 'sunset' ? '极光暮' : '极光夜';
+  const exploreCount = exploreState.visited.length;
+  const exploreTotal = AURORA_EXPLORE_SPOTS.length;
+  const exploreComplete = exploreCount >= exploreTotal;
+  const exploreRemainingLabels = AURORA_EXPLORE_SPOTS.filter(
+    (s) => !exploreState.visited.includes(s.id)
+  )
+    .map((s) => s.label)
+    .join('、');
 
   // Hide ALL floating tags while seated/sipping/performing an action so tags NEVER cover the character's face!
   const visibleTags = playerAction
@@ -1800,8 +1899,14 @@ export function PixelAuroraTown({
       )}
 
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && !playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
+      {toastMsg && (
+        <div
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2 ${
+            playerAction && !activePanel
+              ? 'bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.4rem))]'
+              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
@@ -1847,6 +1952,22 @@ export function PixelAuroraTown({
               <PixelUiIcon name="honey" size={13} />
               <span>{coins}</span>
             </span>
+          </span>
+
+          <span
+            title={
+              exploreComplete
+                ? '极光雪松镇全部风物已探索圆满！'
+                : `雪松镇探索进度 ${exploreCount}/${exploreTotal}（全部探索额外 +20 蜜罐币）· 未访：${exploreRemainingLabels}`
+            }
+            className={
+              exploreComplete
+                ? 'px-plate shrink-0 border-amber-400 bg-amber-950/90 text-amber-200'
+                : 'px-plate shrink-0'
+            }
+          >
+            <PixelUiIcon name={exploreComplete ? 'star' : 'compass'} size={12} />
+            <span>{exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}</span>
           </span>
         </div>
 
@@ -1912,10 +2033,10 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={15} />
-                <span>霜糖热可可木屋 · 店主「霜糖」</span>
+                <span className="truncate">霜糖热可可木屋 · 店主「霜糖」</span>
               </div>
               <button
                 type="button"
@@ -1996,10 +2117,10 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="sparkle" size={15} />
-                <span>
+                <span className="truncate">
                   {manorCleared
                     ? '雪松暖庄（已净化）· 暴风雪山庄'
                     : '《暴风雪山庄 · 雪松古堡密室录》'}
@@ -2096,10 +2217,10 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} />
-                <span>极光雪岭车站</span>
+                <span className="truncate">极光雪岭车站</span>
               </div>
               <button
                 type="button"
@@ -2151,10 +2272,10 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={16} />
-                <span>
+                <span className="truncate">
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
                 </span>
               </div>

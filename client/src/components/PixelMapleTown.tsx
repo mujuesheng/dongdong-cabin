@@ -94,6 +94,46 @@ type ActiveMaplePanel =
   | 'npc_raccoon';
 
 const MAPLE_SHRINE_DAILY_KEY = 'dongdong_daily_easter_maple_shrine_v1';
+const MAPLE_EXPLORE_KEY = 'dongdong_outer_explore_maple_v1';
+
+const MAPLE_EXPLORE_SPOTS: ReadonlyArray<{ readonly id: string; readonly label: string }> = [
+  { id: 'taiyakiStall', label: '鲷鱼烧抹茶摊' },
+  { id: 'mapleBench', label: '红叶茶亭长椅' },
+  { id: 'umbrellaStall', label: '油纸伞工坊' },
+  { id: 'emaRack', label: '古社绘马架' },
+  { id: 'lanternParadeGate', label: '赤枫鸟居门' },
+  { id: 'fox_miko', label: '赤狐巫女·绯樱' },
+];
+const MAPLE_EXPLORE_ID_SET = new Set(MAPLE_EXPLORE_SPOTS.map((s) => s.id));
+
+interface MapleExploreState {
+  visited: string[];
+  rewarded: boolean;
+}
+
+function loadMapleExploreState(): MapleExploreState {
+  if (typeof window === 'undefined') return { visited: [], rewarded: false };
+  try {
+    const raw = window.localStorage.getItem(MAPLE_EXPLORE_KEY);
+    if (!raw) return { visited: [], rewarded: false };
+    const parsed = JSON.parse(raw) as Partial<MapleExploreState>;
+    const visited = Array.isArray(parsed.visited)
+      ? Array.from(new Set(parsed.visited.filter((id): id is string => typeof id === 'string' && MAPLE_EXPLORE_ID_SET.has(id))))
+      : [];
+    return { visited, rewarded: Boolean(parsed.rewarded) };
+  } catch {
+    return { visited: [], rewarded: false };
+  }
+}
+
+function saveMapleExploreState(state: MapleExploreState): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(MAPLE_EXPLORE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota / private mode
+  }
+}
 
 function getMapleTodayKey(): string {
   const now = new Date();
@@ -292,6 +332,7 @@ export function PixelMapleTown({
 
   // Core UI & HUD state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
+  const [exploreState, setExploreState] = useState<MapleExploreState>(() => loadMapleExploreState());
   const [mapleParadeCleared, setMapleParadeCleared] = useState<boolean>(() => isMapleParadeCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [showAllTags, setShowAllTags] = useState(true);
@@ -329,6 +370,7 @@ export function PixelMapleTown({
   const toastTimerRef = useRef<number | null>(null);
 
   const hoveredIdRef = useRef<string | null>(null);
+  const exploreStateRef = useRef<MapleExploreState>(exploreState);
   const activePanelRef = useRef<ActiveMaplePanel>(null);
   const cameoResultRef = useRef<TriggerCameoResult | null>(null);
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
@@ -341,6 +383,7 @@ export function PixelMapleTown({
   const mapleParadeClearedRef = useRef<boolean>(mapleParadeCleared);
 
   hoveredIdRef.current = hoveredId;
+  exploreStateRef.current = exploreState;
   activePanelRef.current = activePanel;
   cameoResultRef.current = cameoResult;
   skyModeRef.current = skyMode;
@@ -358,6 +401,36 @@ export function PixelMapleTown({
       toastTimerRef.current = null;
     }, 3400);
   }, []);
+
+  const recordMapleExploreSpot = useCallback(
+    (spotId: string) => {
+      if (!MAPLE_EXPLORE_ID_SET.has(spotId)) return;
+      const prev = exploreStateRef.current;
+      const alreadyVisited = prev.visited.includes(spotId);
+      if (alreadyVisited && prev.rewarded) return;
+      const nextVisited = alreadyVisited ? prev.visited : [...prev.visited, spotId];
+      const justCompleted = !prev.rewarded && nextVisited.length >= MAPLE_EXPLORE_SPOTS.length;
+      const nextState: MapleExploreState = {
+        visited: nextVisited,
+        rewarded: prev.rewarded || justCompleted,
+      };
+      exploreStateRef.current = nextState;
+      saveMapleExploreState(nextState);
+      setExploreState(nextState);
+      if (justCompleted) {
+        const nextCoins = addTownHoneyCoins(20);
+        setCoins(nextCoins);
+        soundEngine.playSecretUnlock();
+        const av = avatarRef.current;
+        vfxRef.current.spawnFeedbackPill(av.x, av.y - 34, '★ 赤枫镇探索圆满！+20 蜜罐币', '#fde047');
+        koiRef.current?.victoryShower(0.5, 0.25, 34);
+        showToast(
+          `★ 赤枫镇探索圆满！已走遍全部 ${MAPLE_EXPLORE_SPOTS.length} 处秋日风物，获赠 +20 蜜罐币！`
+        );
+      }
+    },
+    [showToast]
+  );
 
   /** Spawn crisp layered crimson & gold maple leaf shower particles! */
   const spawnMapleLeafShower = useCallback((originX: number, originY: number, count: number) => {
@@ -535,10 +608,12 @@ export function PixelMapleTown({
           koiRef.current?.burst(0.33, 0.72, '#fb923c', { count: 14 });
           showToast('团子丸：“汪！再来一尾酥脆鲷鱼烧配热抹茶吧～（今日秋日蜜罐币补贴已领完）”');
         }
+        recordMapleExploreSpot('taiyakiStall');
         return;
       }
 
       if (spot.id === 'mapleBench') {
+        recordMapleExploreSpot('mapleBench');
         // 红叶茶亭木长椅: sit overlooking the Koi Stream & Vermilion Drum Bridge!
         soundEngine.playClick();
         startPlayerAction({
@@ -556,6 +631,7 @@ export function PixelMapleTown({
       }
 
       if (spot.id === 'umbrellaStall') {
+        recordMapleExploreSpot('umbrellaStall');
         // 油纸伞小摊 · 浣熊纸伞匠「油纸君」
         const storyHit = matchActiveMainStoryNpc('maple_town', 'npc_raccoon');
         if (storyHit && storyHit.gateSatisfied) {
@@ -600,10 +676,12 @@ export function PixelMapleTown({
           koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
           showToast(`✦ ${wish}`);
         }
+        recordMapleExploreSpot('emaRack');
         return;
       }
 
       if (spot.id === 'lanternParadeGate') {
+        recordMapleExploreSpot('lanternParadeGate');
         // 赤枫百鬼夜行鸟居门: sleek non-spoiler entrance card
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(
@@ -618,7 +696,7 @@ export function PixelMapleTown({
         setActivePanel('parade_entrance');
       }
     },
-    [showToast, spawnMapleLeafShower, startPlayerAction]
+    [recordMapleExploreSpot, showToast, spawnMapleLeafShower, startPlayerAction]
   );
 
   // Secondary button handler on bottom-center physical action pill
@@ -642,6 +720,7 @@ export function PixelMapleTown({
   activateHotspotRef.current = activateHotspot;
 
   const openFoxMikoDialog = useCallback(() => {
+    recordMapleExploreSpot('fox_miko');
     const storyHit = matchActiveMainStoryNpc('maple_town', 'npc_fox_miko');
     if (storyHit && storyHit.gateSatisfied) {
       soundEngine.playPageTurn();
@@ -652,7 +731,7 @@ export function PixelMapleTown({
     setNpcQuoteIdx((n) => (n + 1) % MAPLE_NPCS.fox_miko.quotes.length);
     vfxRef.current.spawnSparkBurst(520, 240,'#fde047', 12,'绯樱：神乐金铃轻响，愿秋安～');
     setActivePanel('npc_fox_miko');
-  }, []);
+  }, [recordMapleExploreSpot]);
 
   const openFoxMikoDialogRef = useRef(openFoxMikoDialog);
   openFoxMikoDialogRef.current = openFoxMikoDialog;
@@ -669,6 +748,7 @@ export function PixelMapleTown({
             : spot.id;
     const storyHit = matchActiveMainStoryNpc('maple_town', aliasId);
     if (storyHit && storyHit.gateSatisfied) {
+      recordMapleExploreSpot(spot.id);
       soundEngine.playPageTurn();
       openMainStoryNode(storyHit.node.id);
       return;
@@ -739,6 +819,9 @@ export function PixelMapleTown({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
+        if (e.defaultPrevented || document.querySelector('.px-modal[data-px-fullscreen="true"]')) {
+          return;
+        }
         if (cameoResultRef.current) {
           setCameoResult(null);
         } else if (activePanelRef.current) {
@@ -1255,6 +1338,14 @@ export function PixelMapleTown({
 
   const musicOn = !bgmStatus.muted && bgmStatus.playing;
   const skyLabel = skyMode === 'day' ? '红叶昼' : skyMode === 'sunset' ? '赤枫暮' : '灯火夜';
+  const exploreCount = exploreState.visited.length;
+  const exploreTotal = MAPLE_EXPLORE_SPOTS.length;
+  const exploreComplete = exploreCount >= exploreTotal;
+  const exploreRemainingLabels = MAPLE_EXPLORE_SPOTS.filter(
+    (s) => !exploreState.visited.includes(s.id)
+  )
+    .map((s) => s.label)
+    .join('、');
 
   // Hide ALL floating tags while seated/sipping/performing an action so tags NEVER cover the character's face!
   const visibleTags = playerAction
@@ -1579,8 +1670,14 @@ export function PixelMapleTown({
       )}
 
       {/* ========== FLOATING TOAST BANNER ========== */}
-      {toastMsg && !playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2">
+      {toastMsg && (
+        <div
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2 ${
+            playerAction && !activePanel
+              ? 'bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.4rem))]'
+              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {toastMsg}
           </div>
@@ -1626,6 +1723,22 @@ export function PixelMapleTown({
               <PixelUiIcon name="honey" size={13} />
               <span>{coins}</span>
             </span>
+          </span>
+
+          <span
+            title={
+              exploreComplete
+                ? '赤枫镇全部风物已探索圆满！'
+                : `赤枫镇探索进度 ${exploreCount}/${exploreTotal}（全部探索额外 +20 蜜罐币）· 未访：${exploreRemainingLabels}`
+            }
+            className={
+              exploreComplete
+                ? 'px-plate shrink-0 border-amber-400 bg-amber-950/90 text-amber-200'
+                : 'px-plate shrink-0'
+            }
+          >
+            <PixelUiIcon name={exploreComplete ? 'star' : 'compass'} size={12} />
+            <span>{exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}</span>
           </span>
         </div>
 
@@ -1691,10 +1804,10 @@ export function PixelMapleTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={15} />
-                <span>团子丸鲷鱼烧抹茶摊 · 「团子丸」</span>
+                <span className="truncate">团子丸鲷鱼烧抹茶摊 · 「团子丸」</span>
               </div>
               <button
                 type="button"
@@ -1775,10 +1888,10 @@ export function PixelMapleTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="sparkle" size={15} />
-                <span>
+                <span className="truncate">
                   {mapleParadeCleared
                     ? '赤枫祈愿鸟居（已净化）· 《赤枫百鬼夜行》'
                     : '百鬼鸟居（异象封印）· 《赤枫百鬼夜行》'}
@@ -1875,10 +1988,10 @@ export function PixelMapleTown({
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} />
-                <span>赤枫古巷车站</span>
+                <span className="truncate">赤枫古巷车站</span>
               </div>
               <button
                 type="button"
@@ -1929,10 +2042,10 @@ export function PixelMapleTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="autumn" size={16} />
-                <span>
+                <span className="truncate">
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
                 </span>
               </div>
