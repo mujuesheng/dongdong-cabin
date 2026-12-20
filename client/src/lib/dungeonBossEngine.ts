@@ -192,6 +192,48 @@ export interface BossRuntimeState {
   dashElapsedMs: number;
   dashDurationMs: number;
   pinballBouncesLeft: number;
+  /** Phase shift shockwave & PHASE II / III banner countdown (~1100ms, purely visual) */
+  phaseBannerMs: number;
+  /** Pre-attack danger glint countdown & aim target for high-danger windups (purely visual) */
+  dangerGlintMs: number;
+  dangerGlintMaxMs: number;
+  dangerGlintKind: 'none' | 'charge' | 'slam' | 'laser' | 'barrage';
+  dangerAimX: number;
+  dangerAimY: number;
+}
+
+const PHASE_BANNER_DURATION_MS = 1100;
+const PHASE_SHOCKWAVE_DURATION_MS = 680;
+
+/** 3x5 integer-pixel bitmap font (bit2=col0, bit1=col1, bit0=col2) for crisp zero-allocation PHASE II / III banners */
+const PIXEL_GLYPHS_3X5: Readonly<Record<string, readonly [number, number, number, number, number]>> = {
+  P: [0b111, 0b101, 0b111, 0b100, 0b100],
+  H: [0b101, 0b101, 0b111, 0b101, 0b101],
+  A: [0b010, 0b101, 0b111, 0b101, 0b101],
+  S: [0b111, 0b100, 0b111, 0b001, 0b111],
+  E: [0b111, 0b100, 0b110, 0b100, 0b111],
+  I: [0b111, 0b010, 0b010, 0b010, 0b111],
+};
+
+function triggerDangerGlint(
+  rt: BossRuntimeState,
+  kind: BossRuntimeState['dangerGlintKind'],
+  durationMs: number,
+  aimX: number,
+  aimY: number
+): void {
+  const dur = Math.max(140, Math.round(durationMs));
+  rt.dangerGlintKind = kind;
+  rt.dangerGlintMs = dur;
+  rt.dangerGlintMaxMs = dur;
+  rt.dangerAimX = aimX;
+  rt.dangerAimY = aimY;
+}
+
+function clearDangerGlint(rt: BossRuntimeState): void {
+  rt.dangerGlintMs = 0;
+  rt.dangerGlintMaxMs = 0;
+  rt.dangerGlintKind = 'none';
 }
 
 export interface CalamityBossUpdateCtx {
@@ -271,6 +313,12 @@ export function ensureBossRuntime(en: ActiveEnemy): {
       dashElapsedMs: 0,
       dashDurationMs: 600,
       pinballBouncesLeft: 0,
+      phaseBannerMs: 0,
+      dangerGlintMs: 0,
+      dangerGlintMaxMs: 0,
+      dangerGlintKind: 'none',
+      dangerAimX: en.x,
+      dangerAimY: en.y - 24,
     };
   }
   return { rt: en.bossRuntime, script };
@@ -309,6 +357,7 @@ export function resolveBossIncomingDamage(
       rt.activeMove = null;
       rt.antiKiteStage = 0;
       rt.antiKiteTimerMs = 0;
+      clearDangerGlint(rt);
       en.aiState = 'recover';
       earshotAudio.play('boss_shield_break', 1.0);
       return {
@@ -376,6 +425,15 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
   if (rt.castMoveTimerMs > 0) {
     rt.castMoveTimerMs = Math.max(0, rt.castMoveTimerMs - dt);
   }
+  if (rt.phaseBannerMs > 0) {
+    rt.phaseBannerMs = Math.max(0, rt.phaseBannerMs - dt);
+  }
+  if (rt.dangerGlintMs > 0) {
+    rt.dangerGlintMs = Math.max(0, rt.dangerGlintMs - dt);
+    if (rt.dangerGlintMs <= 0) {
+      rt.dangerGlintKind = 'none';
+    }
+  }
 
   // Advance timers
   const tempo = script.tempoMult * (rt.phase === 3 ? 1.32 : rt.phase === 2 ? 1.18 : 1.04);
@@ -390,11 +448,13 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     rt.activeMove = null;
     rt.moveStage = 'reposition';
     rt.phaseTransitionMs = 520;
+    rt.phaseBannerMs = PHASE_BANNER_DURATION_MS;
     rt.subTimerMs = 520;
     rt.closeCampMs = 0;
     rt.farKiteMs = 0;
     rt.antiKiteStage = 0;
     rt.antiKiteTimerMs = 0;
+    clearDangerGlint(rt);
     en.aiState = 'telegraph';
     en.vx = 0;
     en.vy = 0;
@@ -402,6 +462,16 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     addCameraShake(desiredPhase === 3 ? 13 : 9.5, 420);
     spawnRing(en.x, en.y - 28, desiredPhase === 3 ? 128 : 92, desiredPhase === 3 ? '#f43f5e' : accentCol, 420);
     spawnRing(en.x, en.y - 28, 64, '#ffffff', 320);
+
+    // Notify HUD/audio layers cleanly with zero circular imports
+    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+      const bossName = en.biomeBoss?.name ?? en.displayName;
+      window?.dispatchEvent?.(
+        new CustomEvent('furry-dungeon-boss-phase', {
+          detail: { phase: desiredPhase, bossName },
+        })
+      );
+    }
 
     // Phase-transition full-screen radial push-back burst!
     const ringCount = desiredPhase === 3 ? 20 : 14;
@@ -561,6 +631,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       if (rt.subTimerMs <= 0) {
         rt.moveStage = 'active';
         en.aiState = 'attack';
+        clearDangerGlint(rt);
         rt.dashElapsedMs = 0;
         if (isParametric) {
           rt.subTimerMs = rt.dashDurationMs;
@@ -738,6 +809,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         en.y = rt.blinkTargetY;
         en.facing = px < en.x ? -1 : 1;
         en.aiState = 'attack';
+        clearDangerGlint(rt);
         rt.moveStage = 'active';
         rt.subTimerMs = 175;
         playSlash();
@@ -790,17 +862,30 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       en.vx = Math.max(-9.4, Math.min(9.4, dx / 28));
       rt.moveStage = 'active';
       rt.subTimerMs = 1350;
+      triggerDangerGlint(rt, 'slam', 260, en.x + en.vx * 14, en.homeFloorY);
       playDash();
     } else if (rt.moveStage === 'active') {
       en.vy += 0.44 * step;
       en.x = clampArenaX(room, en.x + en.vx * step);
       en.y += en.vy * step;
       spawnAfterimage(en.x, en.y, bossCol);
+      // Downward plunge pre-impact danger glint so players can time jump / dash iframes cleanly!
+      if (en.vy > 1.8 && en.y < en.homeFloorY - 6) {
+        const estFallMs = Math.max(90, Math.min(340, ((en.homeFloorY - en.y) / Math.max(2, en.vy)) * 16.667));
+        if (rt.dangerGlintKind !== 'slam' || rt.dangerGlintMs <= 0) {
+          triggerDangerGlint(rt, 'slam', estFallMs, en.x, en.homeFloorY);
+        } else {
+          rt.dangerAimX = en.x;
+          rt.dangerAimY = en.homeFloorY;
+          rt.dangerGlintMs = Math.min(rt.dangerGlintMs, estFallMs);
+        }
+      }
       if (en.y >= en.homeFloorY) {
         en.y = en.homeFloorY;
         en.vy = 0;
         en.vx = 0;
         en.grounded = true;
+        clearDangerGlint(rt);
         addCameraShake(9.5, 240);
         playHit();
         earshotAudio.play('quake_slam', 0.98);
@@ -898,6 +983,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
           quickRelocateAcrossArena(ctx, rt, bossCol);
         }
         rt.subTimerMs = rt.phase === 3 ? 230 : 290;
+        triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, targetY);
       } else {
         finishMove(rt, mv, tempo);
       }
@@ -917,6 +1003,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
           quickRelocateAcrossArena(ctx, rt, bossCol);
         }
         rt.subTimerMs = rt.phase === 3 ? 360 : 450;
+        triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, targetY);
       } else {
         finishMove(rt, mv, tempo);
       }
@@ -980,6 +1067,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
 function finishMove(rt: BossRuntimeState, mv: BossMoveSpec, tempo: number): void {
   rt.activeMove = null;
   rt.moveStage = 'recover';
+  clearDangerGlint(rt);
   // Crisp Hollow-Knight / Calamity musical rhythm cadence: readable beat between distinct attacks!
   rt.subTimerMs = Math.max(190, Math.round(((mv.recoverMs ?? 360) * 0.68) / tempo));
 }
@@ -1170,6 +1258,7 @@ function startAntiKitePunishCombo(
   rt.antiKiteTargetY = ty;
 
   // PRE-BLINK VISUAL & AUDIO TELEGRAPH: Boss charge ring + Warp Dash Rail + Rift Circle beside player!
+  triggerDangerGlint(rt, 'charge', preWarnMs, tx, ty - 24);
   spawnRing(en.x, en.y - 26, 66, '#fde047', preWarnMs);
   spawnRing(en.x, en.y - 26, 44, bossCol, preWarnMs);
   hazards.push({
@@ -1247,6 +1336,7 @@ function updateAntiKitePunishCombo(
       const postWarnMs = rt.phase === 3 ? 235 : 285;
       rt.antiKiteTimerMs = postWarnMs;
       en.aiState = 'telegraph';
+      triggerDangerGlint(rt, 'barrage', postWarnMs, px, targetY);
       spawnRing(en.x, en.y - 26, 74, '#f43f5e', postWarnMs);
       spawnRing(en.x, en.y - 26, 48, '#ffffff', postWarnMs);
       earshotAudio.play('boss_laser_charge', 0.85);
@@ -1292,12 +1382,15 @@ function updateAntiKitePunishCombo(
       rt.antiKiteDashVx = Math.cos(dashAng) * dashSpd;
       rt.antiKiteDashVy = Math.sin(dashAng) * dashSpd * 0.8;
       const railLen = Math.min(room.width * 0.72, 380);
+      const railEndX = clampArenaX(room, en.x + Math.cos(dashAng) * railLen);
+      const railEndY = clampArenaY(en, room, en.y - 24 + Math.sin(dashAng) * railLen * 0.8);
+      triggerDangerGlint(rt, 'charge', dashWarnMs, railEndX, railEndY);
       hazards.push({
         kind: 'dash_rail',
         x1: en.x,
         y1: en.y - 24,
-        x2: clampArenaX(room, en.x + Math.cos(dashAng) * railLen),
-        y2: clampArenaY(en, room, en.y - 24 + Math.sin(dashAng) * railLen * 0.8),
+        x2: railEndX,
+        y2: railEndY,
         color: '#f43f5e',
         ageMs: 0,
         telegraphMs: dashWarnMs,
@@ -1315,6 +1408,7 @@ function updateAntiKitePunishCombo(
       rt.antiKiteStage = 4;
       rt.antiKiteTimerMs = 350;
       en.aiState = 'attack';
+      clearDangerGlint(rt);
       en.vx = rt.antiKiteDashVx;
       en.vy = rt.antiKiteDashVy;
       playSlash();
@@ -1409,7 +1503,7 @@ function beginMoveWindup(
   bossCol: string,
   accentCol: string
 ): void {
-  const { en, room, spawnRing } = ctx;
+  const { en, room, px, py, spawnRing } = ctx;
   spawnRing(en.x, en.y - 28, 42, accentCol, 260);
   if (mv.kind === 'chain_dash') {
     setupSignatureDash(ctx, rt, mv, bossCol);
@@ -1424,58 +1518,75 @@ function beginMoveWindup(
     spawnSweepBeamWave(ctx, mv, bossCol, accentCol, 0);
   } else if (mv.kind === 'pillar_barrage') {
     // Spawn pillars immediately during windup so their built-in telegraph handles warning cleanly!
-    rt.subTimerMs = (mv.telegraphMs ?? 600) + 260;
+    const tel = mv.telegraphMs ?? 600;
+    rt.subTimerMs = tel + 260;
+    triggerDangerGlint(rt, 'barrage', tel, px, en.homeFloorY - 20);
     spawnPillarBarrage(ctx, mv, bossCol, accentCol);
     // Mark subStep so post-windup doesn't double-spawn
     rt.activeMove = { ...mv, kind: 'ring_burst', count: 1, density: 8, speed: 4.2, recoverMs: mv.recoverMs };
+  } else if (mv.kind === 'slam_quake') {
+    triggerDangerGlint(rt, 'slam', Math.max(220, rt.subTimerMs), en.x, en.homeFloorY);
   } else if (mv.kind === 'spear_array') {
     // Signature Radiant Crown Windup
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
     spawnRing(en.x, en.y - 34, 68, '#fef08a', 340);
     spawnRing(en.x, en.y - 34, 44, bossCol, 280);
     earshotAudio.play('boss_laser_charge', 0.85);
   } else if (mv.kind === 'vortex_spiral') {
     // Signature Double Spiral Ring Windup
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
     spawnRing(en.x, en.y - 30, 62, bossCol, 320);
     spawnRing(en.x, en.y - 30, 34, '#ffffff', 240);
     earshotAudio.play('dash_whoosh', 0.75);
   } else if (mv.kind === 'glitch_turn_volley') {
     // Digital Cyber Glitch Flash Windup
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
     spawnRing(en.x, en.y - 28, 56, '#22d3ee', 300);
     spawnRing(en.x, en.y - 28, 30, '#ffffff', 220);
     earshotAudio.play('boss_laser_charge', 0.72);
   } else if (mv.kind === 'minefield_burst') {
     // Crimson Mine-Drop Warning Ring
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
     spawnRing(en.x, en.y - 28, 64, '#f43f5e', 340);
     earshotAudio.play('quake_slam', 0.65);
   } else if (mv.kind === 'bloom_petals') {
     // Floral Dual-Petal Windup Ring
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
     spawnRing(en.x, en.y - 30, 58, '#f472b6', 320);
     spawnRing(en.x, en.y - 30, 36, '#fde047', 260);
     earshotAudio.play('portal_warp', 0.65);
   } else if (mv.kind === 'gravity_vortex') {
     // Deep Violet Singularity Contraction Windup
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, (px + room.width * 0.5) * 0.5, en.homeFloorY - 115);
     spawnRing(en.x, en.y - 32, 82, '#a78bfa', 380);
     spawnRing(en.x, en.y - 32, 46, '#ffffff', 280);
     earshotAudio.play('portal_warp', 0.9);
   } else if (mv.kind === 'time_stop_barrage') {
     // Golden Clockwork Freeze Flare Windup
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 24);
     spawnRing(en.x, en.y - 30, 88, '#fde047', 400);
     spawnRing(en.x, en.y - 30, 52, '#ffffff', 300);
     earshotAudio.play('boss_laser_charge', 0.95);
   } else if (mv.kind === 'floor_hazard_zone') {
     // Ground-Level Elemental Slam Warning
+    triggerDangerGlint(rt, 'slam', rt.subTimerMs, px, en.homeFloorY - 4);
     spawnRing(en.x, en.homeFloorY - 4, 78, mv.zoneTheme === 'frost' ? '#38bdf8' : '#f97316', 360);
     earshotAudio.play('quake_slam', 0.85);
   } else if (mv.kind === 'phantom_pincer') {
     // Shadow Split Twin Ripple Windup
+    triggerDangerGlint(rt, 'charge', rt.subTimerMs, px, py - 16);
     spawnRing(en.x - 24, en.y - 28, 44, bossCol, 320);
     spawnRing(en.x + 24, en.y - 28, 44, accentCol, 320);
     earshotAudio.play('portal_warp', 0.85);
   } else if (mv.kind === 'arena_sweeper') {
     // Edge Gear-Spawn Alert Ping on Left & Right Walls!
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, en.homeFloorY - 20);
     spawnRing(48, en.homeFloorY - 20, 52, bossCol, 360);
     spawnRing(room.width - 48, en.homeFloorY - 20, 52, accentCol, 360);
     earshotAudio.play('quake_slam', 0.82);
+  } else if (mv.kind !== 'orbit_shield' && mv.kind !== 'summon_escorts') {
+    // Remaining high-danger offensive barrages (curtain_wave, ring_burst, meteor_rain, boomerang_storm, homing_swarm, bouncing_chaos)
+    triggerDangerGlint(rt, 'barrage', rt.subTimerMs, px, py - 16);
   }
 }
 
@@ -1509,6 +1620,7 @@ function setupSignatureDash(
     }
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 640 : 760;
+    triggerDangerGlint(rt, 'charge', tel, pts[3]?.x ?? midX, (pts[3]?.y ?? dipY) - 24);
     hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
@@ -1522,6 +1634,7 @@ function setupSignatureDash(
     const p3 = { x: clampArenaX(room, dir > 0 ? room.width - 64 : 64), y: clampArenaY(en, room, en.homeFloorY - 130) };
     rt.dashWaypoints = [p0, p1, p2, p3];
     rt.dashDurationMs = rt.phase === 3 ? 680 : 820;
+    triggerDangerGlint(rt, 'charge', tel, p1.x, p1.y - 24);
     hazards.push({ kind: 'arc_rail', points: rt.dashWaypoints, color: '#fde047', ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
@@ -1549,6 +1662,7 @@ function setupSignatureDash(
     }
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 820 : 960;
+    triggerDangerGlint(rt, 'charge', tel, pts[3]?.x ?? farX, (pts[3]?.y ?? lowY) - 24);
     hazards.push({ kind: 'arc_rail', points: pts, color: bossCol, ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
@@ -1569,6 +1683,7 @@ function setupSignatureDash(
     }
     rt.dashWaypoints = pts;
     rt.dashDurationMs = rt.phase === 3 ? 980 : 1140;
+    triggerDangerGlint(rt, 'charge', tel, pts[2]?.x ?? cx, (pts[2]?.y ?? cy) - 24);
     hazards.push({ kind: 'arc_rail', points: pts, color: '#c084fc', ageMs: 0, telegraphMs: tel, activeMs: 120 });
     return;
   }
@@ -1582,12 +1697,15 @@ function setupSignatureDash(
     if (Math.abs(rt.dashVy) < 4.5) {
       rt.dashVy = (rt.dashVy >= 0 ? 1 : -1) * 5.8;
     }
+    const endX = clampArenaX(room, en.x + Math.cos(aimA) * 360);
+    const endY = clampArenaY(en, room, en.y - 24 + Math.sin(aimA) * 360);
+    triggerDangerGlint(rt, 'charge', tel, endX, endY);
     hazards.push({
       kind: 'dash_rail',
       x1: en.x,
       y1: en.y - 24,
-      x2: clampArenaX(room, en.x + Math.cos(aimA) * 360),
-      y2: clampArenaY(en, room, en.y - 24 + Math.sin(aimA) * 360),
+      x2: endX,
+      y2: endY,
       color: '#fde047',
       ageMs: 0,
       telegraphMs: tel,
@@ -1615,15 +1733,19 @@ function setupDashRail(
   rt.dashVy = Math.sin(ang) * spd * 0.85;
   const distToPlayer = Math.hypot(tx - en.x, ty - en.y);
   const railLen = Math.min(room.width * 0.92, Math.max(420, distToPlayer + 180));
+  const endX = clampArenaX(room, en.x + Math.cos(ang) * railLen);
+  const endY = clampArenaY(en, room, en.y - 24 + Math.sin(ang) * railLen * 0.85);
+  const tel = Math.max(145, rt.subTimerMs);
+  triggerDangerGlint(rt, 'charge', tel, endX, endY);
   hazards.push({
     kind: 'dash_rail',
     x1: en.x,
     y1: en.y - 24,
-    x2: clampArenaX(room, en.x + Math.cos(ang) * railLen),
-    y2: clampArenaY(en, room, en.y - 24 + Math.sin(ang) * railLen * 0.85),
+    x2: endX,
+    y2: endY,
     color: bossCol,
     ageMs: 0,
-    telegraphMs: Math.max(145, rt.subTimerMs),
+    telegraphMs: tel,
     activeMs: 65,
   });
 }
@@ -1640,6 +1762,8 @@ function setupBlinkRift(
   const by = clampArenaY(en, room, Math.min(en.homeFloorY, py - (rt.phase >= 2 ? 32 : 8)));
   rt.blinkTargetX = bx;
   rt.blinkTargetY = by;
+  const tel = Math.max(220, mv.telegraphMs ?? 380);
+  triggerDangerGlint(rt, 'charge', tel, bx, by - 24);
   hazards.push({
     kind: 'rift_circle',
     x: bx,
@@ -1647,7 +1771,7 @@ function setupBlinkRift(
     radius: 34,
     color: bossCol,
     ageMs: 0,
-    telegraphMs: Math.max(220, mv.telegraphMs ?? 380),
+    telegraphMs: tel,
     activeMs: 200,
   });
   earshotAudio.play('boss_laser_charge', 0.65);
@@ -1729,6 +1853,7 @@ function spawnLaserGridWave(
     telegraphMs: tel,
     activeMs: act + 60,
   });
+  triggerDangerGlint(rt, 'laser', tel, px, py - 16);
   earshotAudio.play('boss_laser_charge', 0.9);
 }
 
@@ -1744,6 +1869,9 @@ function spawnSweepBeamWave(
   const aim = Math.atan2(py - 16 - (en.y - 28), px - en.x);
   const sweepArc = 1.48 * (waveIdx % 2 === 0 ? 1 : -1);
   const tel = mv.telegraphMs ?? 600;
+  if (en.bossRuntime) {
+    triggerDangerGlint(en.bossRuntime, 'laser', tel, px, py - 16);
+  }
   hazards.push({
     kind: 'sweep_beam',
     ox: en.x,
@@ -3116,21 +3244,7 @@ export function drawBossOrbitShieldAndAura(
       ctx.fillRect(ex - 1, ey - 1, emberSz, emberSz);
     }
 
-    // 4. Phase-transition surge flare ring while Boss is mid-roar
-    if (rt.phaseTransitionMs > 0) {
-      const surgeProg = 1 - Math.min(1, rt.phaseTransitionMs / 520);
-      const surgeR = Math.round(en.w * 0.55 + surgeProg * 54);
-      ctx.globalAlpha = Math.max(0.15, (1 - surgeProg) * 0.9);
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        const sx = Math.round(cx + Math.cos(a) * surgeR);
-        const sy = Math.round(cy + Math.sin(a) * surgeR);
-        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : trimCol;
-        ctx.fillRect(sx - 1, sy - 1, 3, 3);
-      }
-    }
-
-    // 5. High-contrast Calamity pixel aura corner brackets (with dark 1px backing)
+    // 4. High-contrast Calamity pixel aura corner brackets (with dark 1px backing)
     ctx.globalAlpha = isP3 ? 0.82 : 0.58;
     ctx.fillStyle = '#09080f';
     ctx.fillRect(cx - rx - 1, cy - ry - 1, 8, 4);
@@ -3191,6 +3305,16 @@ export function drawBossOrbitShieldAndAura(
     }
   }
 
+  // Pre-Attack Danger Glint + Subtle Dashed Pixel Aim/Danger Indicator (zero shadowBlur!)
+  if (rt.dangerGlintMs > 0 && rt.dangerGlintKind !== 'none' && rt.staggerMs <= 0) {
+    drawPreAttackDangerGlint(ctx, en, rt, cx, cy, now);
+  }
+
+  // Phase Shift Expanding Pixel Shockwave Ring + PHASE II / PHASE III Banner (~1.1s, zero shadowBlur!)
+  if (rt.phase >= 2 && rt.phaseBannerMs > 0) {
+    drawPhaseShiftShockwaveAndBanner(ctx, en, rt, cx, cy, now);
+  }
+
   // Anti-Kite Pre-Blink / Post-Blink flashing pixel "!" alert above Boss crown!
   if (rt.antiKiteStage === 1 || rt.antiKiteStage === 2) {
     const alertY = Math.round(en.y - en.h - 22);
@@ -3198,6 +3322,7 @@ export function drawBossOrbitShieldAndAura(
     const colOuter = rt.antiKiteStage === 2 ? '#f43f5e' : '#f59e0b';
     const colCore = flashOn ? '#ffffff' : '#fef08a';
     // Dark outline box + bold pixel exclamation mark
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#09080f';
     ctx.fillRect(cx - 4, alertY - 2, 8, 15);
     ctx.fillStyle = colOuter;
@@ -3209,4 +3334,353 @@ export function drawBossOrbitShieldAndAura(
   }
 
   ctx.restore();
+}
+
+function measurePixelLabel3x5(text: string, scale: number): number {
+  let w = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (ch === ' ') {
+      w += scale * 2;
+    } else {
+      w += scale * 3;
+      if (i + 1 < text.length && text.charAt(i + 1) !== ' ') {
+        w += scale;
+      }
+    }
+  }
+  return w;
+}
+
+function drawPixelLabel3x5(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  startX: number,
+  startY: number,
+  scale: number,
+  primaryColor: string,
+  numeralColor: string
+): void {
+  let penX = Math.round(startX);
+  const baseY = Math.round(startY);
+  let pastSpace = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charAt(i);
+    if (ch === ' ') {
+      penX += scale * 2;
+      pastSpace = true;
+      continue;
+    }
+    const glyph = PIXEL_GLYPHS_3X5[ch];
+    if (glyph) {
+      ctx.fillStyle = pastSpace ? numeralColor : primaryColor;
+      for (let row = 0; row < 5; row++) {
+        const bits = glyph[row]!;
+        const py = baseY + row * scale;
+        if (bits & 0b100) ctx.fillRect(penX, py, scale, scale);
+        if (bits & 0b010) ctx.fillRect(penX + scale, py, scale, scale);
+        if (bits & 0b001) ctx.fillRect(penX + scale * 2, py, scale, scale);
+      }
+    }
+    penX += scale * 3;
+    if (i + 1 < text.length && text.charAt(i + 1) !== ' ') {
+      penX += scale;
+    }
+  }
+}
+
+/**
+ * Pure integer-pixel expanding shockwave ring + crisp PHASE II / PHASE III callout tag (~1.1s).
+ * Zero ctx.shadowBlur, zero per-frame allocations, zero emojis.
+ */
+function drawPhaseShiftShockwaveAndBanner(
+  ctx: CanvasRenderingContext2D,
+  en: ActiveEnemy,
+  rt: BossRuntimeState,
+  cx: number,
+  cy: number,
+  now: number
+): void {
+  const isP3 = rt.phase === 3;
+  const auraCol = isP3 ? '#f43f5e' : (en.biomeBoss?.accentColor ?? '#f59e0b');
+  const trimCol = isP3 ? '#facc15' : '#fef08a';
+  const elapsed = Math.max(0, PHASE_BANNER_DURATION_MS - rt.phaseBannerMs);
+
+  // 1. Expanding integer-pixel shockwave ring (drawn via pixel dots & cardinal crest bars, zero blur!)
+  if (elapsed < PHASE_SHOCKWAVE_DURATION_MS) {
+    const t = Math.min(1, elapsed / PHASE_SHOCKWAVE_DURATION_MS);
+    const easeOut = 1 - (1 - t) * (1 - t);
+    const startR = Math.round(en.w * 0.42);
+    const maxR = Math.round(en.w * 0.45 + (isP3 ? 116 : 88));
+    const outerR = Math.round(startR + easeOut * (maxR - startR));
+    const ringAlpha = Math.max(0, (1 - t) * 0.95);
+    const segs = 32;
+
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const sx = Math.round(cx + Math.cos(a) * outerR);
+      const sy = Math.round(cy + Math.sin(a) * outerR);
+      const isMajor = i % 8 === 0;
+      const isAccent = i % 4 === 0;
+      const sz = isMajor ? 4 : isAccent ? 3 : 2;
+      const half = Math.floor(sz * 0.5);
+
+      ctx.globalAlpha = ringAlpha * 0.78;
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(sx - half - 1, sy - half - 1, sz + 2, sz + 2);
+
+      ctx.globalAlpha = ringAlpha;
+      ctx.fillStyle = isMajor ? '#ffffff' : isAccent ? trimCol : auraCol;
+      ctx.fillRect(sx - half, sy - half, sz, sz);
+    }
+
+    // 4 Cardinal pixel shockwave crest bars (N/S/E/W)
+    ctx.globalAlpha = ringAlpha;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 3, cy - outerR - 1, 7, 2);
+    ctx.fillRect(cx - 3, cy + outerR - 1, 7, 2);
+    ctx.fillRect(cx - outerR - 1, cy - 3, 2, 7);
+    ctx.fillRect(cx + outerR - 1, cy - 3, 2, 7);
+
+    // Trailing inner echo pixel ring for double-beat punch
+    if (t > 0.14) {
+      const echoT = Math.min(1, (t - 0.14) / 0.86);
+      const echoEase = 1 - (1 - echoT) * (1 - echoT);
+      const echoR = Math.round(en.w * 0.3 + echoEase * (maxR * 0.72));
+      const echoAlpha = Math.max(0, (1 - echoT) * 0.78);
+      const echoSegs = 20;
+      for (let i = 0; i < echoSegs; i++) {
+        const a = (i / echoSegs) * Math.PI * 2 + 0.15;
+        const ex = Math.round(cx + Math.cos(a) * echoR);
+        const ey = Math.round(cy + Math.sin(a) * echoR);
+        ctx.globalAlpha = echoAlpha;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : trimCol;
+        ctx.fillRect(ex - 1, ey - 1, 2, 2);
+      }
+    }
+
+    // Initial 4-point impact cross flare (first 220ms)
+    if (elapsed < 220) {
+      const ft = elapsed / 220;
+      const flareLen = Math.round(18 + ft * (isP3 ? 44 : 32));
+      ctx.globalAlpha = Math.max(0.1, (1 - ft) * 0.92);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - flareLen, cy - 1, flareLen * 2 + 1, 3);
+      ctx.fillRect(cx - 1, cy - flareLen, 3, flareLen * 2 + 1);
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(cx - flareLen - 4, cy, flareLen * 2 + 9, 1);
+      ctx.fillRect(cx, cy - flareLen - 4, 1, flareLen * 2 + 9);
+    }
+  }
+
+  // 2. Crisp 16-bit integer-pixel PHASE II / PHASE III callout banner above Boss (~1.1s)
+  const label = isP3 ? 'PHASE III' : 'PHASE II';
+  const scale = 2;
+  const textW = measurePixelLabel3x5(label, scale);
+  const textH = 5 * scale;
+  const padX = 11;
+  const padY = 4;
+  const plateW = textW + padX * 2;
+  const plateH = textH + padY * 2;
+
+  const popT = Math.min(1, elapsed / 140);
+  const fadeT = rt.phaseBannerMs < 240 ? Math.max(0, rt.phaseBannerMs / 240) : 1;
+  const risePx = Math.round(popT * 6 + (1 - fadeT) * 5);
+  const bobPx = elapsed >= 140 && rt.phaseBannerMs >= 240 ? (Math.floor(now / 180) % 2) : 0;
+  const bx = Math.round(cx - plateW * 0.5);
+  const by = Math.max(20, Math.round(en.y - en.h - plateH - 16 - risePx - bobPx));
+  const flashIntro = elapsed < 120;
+
+  ctx.globalAlpha = fadeT;
+
+  // Clipped-corner dark pixel frame (#09080f) for guaranteed contrast on bright & dark biomes
+  ctx.fillStyle = '#09080f';
+  ctx.fillRect(bx, by + 2, plateW, plateH - 4);
+  ctx.fillRect(bx + 2, by, plateW - 4, plateH);
+  ctx.fillRect(bx + 1, by + 1, plateW - 2, plateH - 2);
+
+  // Inner beveled dark plate fill
+  ctx.fillStyle = flashIntro ? auraCol : isP3 ? '#1f0912' : '#120d1d';
+  ctx.fillRect(bx + 2, by + 2, plateW - 4, plateH - 4);
+
+  // 1px top highlight bevel & bottom accent trim
+  ctx.fillStyle = flashIntro ? '#ffffff' : trimCol;
+  ctx.fillRect(bx + 3, by + 2, plateW - 6, 1);
+  ctx.fillStyle = auraCol;
+  ctx.fillRect(bx + 3, by + plateH - 3, plateW - 6, 1);
+
+  // Flanking 3x3 integer-pixel diamond pips
+  const pipY = Math.round(by + plateH * 0.5);
+  const leftPipX = bx + 5;
+  const rightPipX = bx + plateW - 6;
+  ctx.fillStyle = flashIntro ? '#ffffff' : auraCol;
+  ctx.fillRect(leftPipX - 1, pipY - 1, 3, 3);
+  ctx.fillRect(rightPipX - 1, pipY - 1, 3, 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(leftPipX, pipY, 1, 1);
+  ctx.fillRect(rightPipX, pipY, 1, 1);
+
+  // 1px drop shadow + crisp 3x5 bitmap glyphs (scale 2 => razor-sharp 2x2 pixel blocks)
+  const textX = bx + padX;
+  const textY = by + padY;
+  drawPixelLabel3x5(ctx, label, textX + 1, textY + 1, scale, '#09080f', '#09080f');
+  drawPixelLabel3x5(
+    ctx,
+    label,
+    textX,
+    textY,
+    scale,
+    flashIntro ? '#ffffff' : '#f8fafc',
+    flashIntro ? '#ffffff' : trimCol
+  );
+}
+
+/**
+ * Pure integer-pixel 4-point telegraph star glint + subtle dashed pixel aim/danger indicator
+ * during high-danger windup frames (charge, slam, laser, arena barrage).
+ * Zero ctx.shadowBlur, zero per-frame allocations, zero emojis.
+ */
+function drawPreAttackDangerGlint(
+  ctx: CanvasRenderingContext2D,
+  en: ActiveEnemy,
+  rt: BossRuntimeState,
+  cx: number,
+  cy: number,
+  now: number
+): void {
+  const prog = 1 - Math.max(0, Math.min(1, rt.dangerGlintMs / Math.max(1, rt.dangerGlintMaxMs)));
+  const gx = Math.round(cx + en.facing * Math.max(7, Math.round(en.w * 0.22)));
+  const gy = Math.round(en.y - en.h * 0.68);
+  const kind = rt.dangerGlintKind;
+
+  const outerCol =
+    kind === 'slam'
+      ? '#f97316'
+      : kind === 'laser'
+        ? rt.phase === 3
+          ? '#e879f9'
+          : '#38bdf8'
+        : kind === 'barrage'
+          ? '#fb7185'
+          : '#f43f5e';
+  const innerCol = kind === 'slam' || kind === 'barrage' ? '#fde047' : '#fef08a';
+  const peakFlash = prog > 0.82;
+  const fastBlink = Math.floor(now / (peakFlash ? 42 : 75)) % 2 === 0;
+
+  // 1. Subtle marching integer-pixel dashed aim / danger indicator toward target
+  const dx = rt.dangerAimX - gx;
+  const dy = rt.dangerAimY - gy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 18) {
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const maxLen = Math.min(dist, kind === 'slam' ? 190 : 124);
+    const stride = 10;
+    const marchOff = (now * 0.05) % stride;
+    for (let d = 14 + marchOff; d < maxLen; d += stride) {
+      const px = Math.round(gx + ux * d);
+      const py = Math.round(gy + uy * d);
+      const falloff = 1 - (d / maxLen) * 0.62;
+      ctx.globalAlpha = 0.54 * falloff;
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+      ctx.globalAlpha = (0.64 + prog * 0.28) * falloff;
+      ctx.fillStyle = peakFlash && fastBlink ? '#ffffff' : prog > 0.72 ? innerCol : outerCol;
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    }
+  }
+
+  // Slam-specific converging ground landing bracket so jump/dash timing is razor-clear
+  if (kind === 'slam') {
+    const ix = Math.round(rt.dangerAimX);
+    const iy = Math.round(rt.dangerAimY);
+    const span = Math.round(24 - prog * 12);
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = '#09080f';
+    ctx.fillRect(ix - span - 1, iy - 5, 4, 7);
+    ctx.fillRect(ix + span - 3, iy - 5, 4, 7);
+    ctx.fillRect(ix - 3, iy - 3, 6, 4);
+    ctx.fillStyle = peakFlash ? '#ffffff' : innerCol;
+    ctx.fillRect(ix - span, iy - 4, 2, 5);
+    ctx.fillRect(ix + span - 2, iy - 4, 2, 5);
+    ctx.fillStyle = outerCol;
+    ctx.fillRect(ix - 2, iy - 2, 4, 2);
+  } else if (kind === 'barrage') {
+    // Outward 4-way cardinal danger pips signaling arena-wide / multi-angle barrage
+    const pipR = Math.round(Math.max(en.w, en.h) * 0.56 + prog * 10);
+    ctx.globalAlpha = 0.48 + prog * 0.36;
+    ctx.fillStyle = '#09080f';
+    ctx.fillRect(cx - 2, cy - pipR - 2, 5, 5);
+    ctx.fillRect(cx - 2, cy + pipR - 2, 5, 5);
+    ctx.fillRect(cx - pipR - 2, cy - 2, 5, 5);
+    ctx.fillRect(cx + pipR - 2, cy - 2, 5, 5);
+    ctx.fillStyle = peakFlash ? '#ffffff' : innerCol;
+    ctx.fillRect(cx - 1, cy - pipR - 1, 3, 3);
+    ctx.fillRect(cx - 1, cy + pipR - 1, 3, 3);
+    ctx.fillRect(cx - pipR - 1, cy - 1, 3, 3);
+    ctx.fillRect(cx + pipR - 1, cy - 1, 3, 3);
+  }
+
+  // 2. Contracting 8-dot integer-pixel iframe timing ring converging onto star glint
+  const ringR = Math.round(20 - prog * 15);
+  if (ringR >= 5) {
+    const rot = prog * 0.75;
+    for (let i = 0; i < 8; i++) {
+      const a = rot + (i / 8) * Math.PI * 2;
+      const rx = Math.round(gx + Math.cos(a) * ringR);
+      const ry = Math.round(gy + Math.sin(a) * ringR);
+      ctx.globalAlpha = 0.42 + prog * 0.45;
+      ctx.fillStyle = '#09080f';
+      ctx.fillRect(rx - 1, ry - 1, 3, 3);
+      ctx.fillStyle = i % 2 === 0 ? innerCol : outerCol;
+      ctx.fillRect(rx, ry, 2, 2);
+    }
+  }
+
+  // 3. Crisp tapered 4-point integer-pixel telegraph star glint (zero shadowBlur!)
+  const armLen = peakFlash ? 17 : Math.round(5 + (prog / 0.82) * 9);
+  const halfArm = Math.max(3, Math.floor(armLen * 0.46));
+
+  // Dark #09080f backing outline for universal legibility on snow, candy, sky & dark biomes
+  ctx.globalAlpha = 0.92;
+  ctx.fillStyle = '#09080f';
+  ctx.fillRect(gx - armLen - 1, gy - 1, armLen * 2 + 3, 3);
+  ctx.fillRect(gx - 1, gy - armLen - 1, 3, armLen * 2 + 3);
+  ctx.fillRect(gx - halfArm - 1, gy - 2, halfArm * 2 + 3, 5);
+  ctx.fillRect(gx - 2, gy - halfArm - 1, 5, halfArm * 2 + 3);
+  ctx.fillRect(gx - 4, gy - 3, 9, 7);
+  ctx.fillRect(gx - 3, gy - 4, 7, 9);
+
+  // Colored outer tapered 4-point star spires
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = peakFlash && fastBlink ? '#ffffff' : outerCol;
+  ctx.fillRect(gx - armLen, gy, armLen * 2 + 1, 1);
+  ctx.fillRect(gx, gy - armLen, 1, armLen * 2 + 1);
+  ctx.fillRect(gx - halfArm, gy - 1, halfArm * 2 + 1, 3);
+  ctx.fillRect(gx - 1, gy - halfArm, 3, halfArm * 2 + 1);
+
+  // Inner bright golden diamond
+  ctx.fillStyle = peakFlash ? '#ffffff' : innerCol;
+  ctx.fillRect(gx - 3, gy - 1, 7, 3);
+  ctx.fillRect(gx - 1, gy - 3, 3, 7);
+  ctx.fillRect(gx - 2, gy - 2, 5, 5);
+
+  // Pure white 3x3 sparkling core
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(gx - 1, gy - 1, 3, 3);
+
+  // 4 diagonal spark pixels during late windup / peak iframe window
+  if (prog > 0.45) {
+    const diagOff = peakFlash ? 6 : 4;
+    ctx.fillStyle = '#09080f';
+    ctx.fillRect(gx - diagOff - 1, gy - diagOff - 1, 3, 3);
+    ctx.fillRect(gx + diagOff - 1, gy - diagOff - 1, 3, 3);
+    ctx.fillRect(gx - diagOff - 1, gy + diagOff - 1, 3, 3);
+    ctx.fillRect(gx + diagOff - 1, gy + diagOff - 1, 3, 3);
+    ctx.fillStyle = peakFlash ? '#ffffff' : innerCol;
+    ctx.fillRect(gx - diagOff, gy - diagOff, 2, 2);
+    ctx.fillRect(gx + diagOff, gy - diagOff, 2, 2);
+    ctx.fillRect(gx - diagOff, gy + diagOff, 2, 2);
+    ctx.fillRect(gx + diagOff, gy + diagOff, 2, 2);
+  }
 }

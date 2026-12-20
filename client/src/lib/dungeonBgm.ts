@@ -27,6 +27,18 @@ import {
   syncInstanceAmbientVolume,
   unlockInstanceAmbient,
 } from './instanceAmbientAudio';
+import { playBossPhaseShiftSfx } from './weaponSfx';
+
+export type DungeonBossPhase = 1 | 2 | 3;
+
+const BOSS_PHASE_EVENT_NAME = 'furry-dungeon-boss-phase';
+const BOSS_PHASE_TEMPO_MULTIPLIERS: Record<DungeonBossPhase, number> = {
+  1: 1.0,
+  2: 1.06,
+  3: 1.12,
+};
+const TEMPO_RAMP_TICK_MS = 25;
+const DEFAULT_TEMPO_RAMP_MS = 420;
 
 export interface ActiveBgmStatus {
   biome: BiomeBackdropStyle | null;
@@ -45,6 +57,8 @@ export interface ActiveBgmStatus {
   sourceTitle?: string;
   attribution?: string;
   usingOfflineFallback?: boolean;
+  bossPhase?: DungeonBossPhase;
+  tempoMultiplier?: number;
 }
 
 function formatDurationMMSS(totalSec: number): string {
@@ -67,6 +81,13 @@ class DungeonBgmEngine {
   private volume = 0.5;
   private isRunning = false;
   private gestureHooked = false;
+  private gestureHandler: (() => void) | null = null;
+  private bossPhase: DungeonBossPhase = 1;
+  private lastChimedBossPhase: DungeonBossPhase = 1;
+  private currentTempoMultiplier = 1.0;
+  private targetTempoMultiplier = 1.0;
+  private tempoRampTimer: number | null = null;
+  private bossPhaseListenerAttached = false;
   private listeners = new Set<(info: ActiveBgmStatus) => void>();
 
   constructor() {
@@ -111,6 +132,7 @@ class DungeonBgmEngine {
       callbacks: {
         onPlaybackChange: (info) => {
           this.usingOfflineFallback = info.usingFallback;
+          this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
           this.emit();
         },
       },
@@ -155,9 +177,13 @@ class DungeonBgmEngine {
         : activeSourceTitle
       : '等待进入地牢';
 
-    const bpm = this.usingOfflineFallback
+    const baseBpm = this.usingOfflineFallback
       ? fallbackTrack.bpm
       : studioTrack?.bpm ?? 104;
+    const activeBossPhase: DungeonBossPhase = this.currentMood === 'boss' ? this.bossPhase : 1;
+    const effectiveTempo =
+      this.currentMood === 'boss' ? this.targetTempoMultiplier : 1.0;
+    const bpm = Math.round(baseBpm * effectiveTempo);
 
     const durationSec = this.usingOfflineFallback
       ? fallbackTrack.durationSec
@@ -188,11 +214,172 @@ class DungeonBgmEngine {
       sourceTitle: activeSourceTitle,
       attribution: STUDIO_MUSIC_ATTRIBUTION,
       usingOfflineFallback: this.usingOfflineFallback,
+      bossPhase: activeBossPhase,
+      tempoMultiplier: Number(effectiveTempo.toFixed(3)),
     };
   }
 
   private getAmbientScale(): number {
     return Math.min(1.2, Math.max(0.12, this.volume * 1.25));
+  }
+
+  private clearTempoRamp(): void {
+    if (this.tempoRampTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.tempoRampTimer);
+    }
+    this.tempoRampTimer = null;
+  }
+
+  private applyPlaybackRateToPlayer(rate: number): void {
+    const safeRate = Math.max(0.85, Math.min(1.25, Number.isFinite(rate) ? rate : 1.0));
+    try {
+      const playerLike = this.player as unknown as {
+        setPlaybackRate?: (r: number) => void;
+        decks?: Array<{
+          audio?: HTMLAudioElement & {
+            preservesPitch?: boolean;
+            webkitPreservesPitch?: boolean;
+            mozPreservesPitch?: boolean;
+          };
+        }> | null;
+      };
+      if (typeof playerLike.setPlaybackRate === 'function') {
+        playerLike.setPlaybackRate(safeRate);
+        return;
+      }
+      const decks = playerLike.decks;
+      if (!Array.isArray(decks)) return;
+      for (const deck of decks) {
+        const audio = deck?.audio;
+        if (!audio) continue;
+        if ('preservesPitch' in audio) audio.preservesPitch = true;
+        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+        if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+        audio.defaultPlaybackRate = safeRate;
+        audio.playbackRate = safeRate;
+      }
+    } catch {
+      // Guard environments without full HTMLAudioElement support
+    }
+  }
+
+  private rampTempoTo(targetRate: number, durationMs = DEFAULT_TEMPO_RAMP_MS): void {
+    const clampedTarget = Math.max(0.85, Math.min(1.25, Number.isFinite(targetRate) ? targetRate : 1.0));
+    this.clearTempoRamp();
+    this.targetTempoMultiplier = clampedTarget;
+
+    const startRate = this.currentTempoMultiplier;
+    if (
+      typeof window === 'undefined' ||
+      durationMs <= TEMPO_RAMP_TICK_MS ||
+      Math.abs(clampedTarget - startRate) < 0.0005
+    ) {
+      this.currentTempoMultiplier = clampedTarget;
+      this.applyPlaybackRateToPlayer(clampedTarget);
+      return;
+    }
+
+    const totalSteps = Math.max(2, Math.round(durationMs / TEMPO_RAMP_TICK_MS));
+    let step = 0;
+    this.tempoRampTimer = window.setInterval(() => {
+      step += 1;
+      const frac = Math.min(1, step / totalSteps);
+      const eased = frac < 0.5 ? 2 * frac * frac : 1 - Math.pow(-2 * frac + 2, 2) / 2;
+      const nextRate = startRate + (clampedTarget - startRate) * eased;
+      this.currentTempoMultiplier = nextRate;
+      this.applyPlaybackRateToPlayer(nextRate);
+      if (frac >= 1) {
+        this.clearTempoRamp();
+        this.currentTempoMultiplier = clampedTarget;
+        this.applyPlaybackRateToPlayer(clampedTarget);
+      }
+    }, TEMPO_RAMP_TICK_MS);
+  }
+
+  private resetBossPhaseTempo(immediate: boolean): void {
+    this.bossPhase = 1;
+    this.lastChimedBossPhase = 1;
+    this.rampTempoTo(1.0, immediate ? 0 : 180);
+  }
+
+  private normalizeBossPhase(phase: unknown): DungeonBossPhase | null {
+    if (phase === 1 || phase === 2 || phase === 3) return phase;
+    if (typeof phase === 'number' && Number.isFinite(phase)) {
+      const rounded = Math.round(phase);
+      if (rounded <= 1) return 1;
+      if (rounded === 2) return 2;
+      return 3;
+    }
+    return null;
+  }
+
+  private readonly handleBossPhaseEvent = (ev: Event): void => {
+    if (!this.isRunning) return;
+    const detail = (ev as CustomEvent<unknown>).detail;
+    const rawPhase =
+      typeof detail === 'number'
+        ? detail
+        : detail && typeof detail === 'object' && 'phase' in detail
+        ? (detail as { phase?: unknown }).phase
+        : null;
+    const phase = this.normalizeBossPhase(rawPhase);
+    if (phase === null) return;
+
+    const prevChimed = this.lastChimedBossPhase;
+    this.setBossPhase(phase);
+
+    if ((phase === 2 || phase === 3) && phase !== prevChimed) {
+      this.lastChimedBossPhase = phase;
+      if (this.isRunning && !this.muted) {
+        playBossPhaseShiftSfx(phase);
+      }
+    } else if (phase === 1) {
+      this.lastChimedBossPhase = 1;
+    }
+  };
+
+  private attachBossPhaseListener(): void {
+    if (this.bossPhaseListenerAttached || typeof window === 'undefined') return;
+    this.bossPhaseListenerAttached = true;
+    window.addEventListener(BOSS_PHASE_EVENT_NAME, this.handleBossPhaseEvent);
+  }
+
+  private detachBossPhaseListener(): void {
+    if (!this.bossPhaseListenerAttached || typeof window === 'undefined') return;
+    window.removeEventListener(BOSS_PHASE_EVENT_NAME, this.handleBossPhaseEvent);
+    this.bossPhaseListenerAttached = false;
+  }
+
+  private detachGestureListener(): void {
+    if (!this.gestureHooked || !this.gestureHandler || typeof window === 'undefined') return;
+    window.removeEventListener('pointerdown', this.gestureHandler, true);
+    window.removeEventListener('keydown', this.gestureHandler, true);
+    window.removeEventListener('touchstart', this.gestureHandler, true);
+    this.gestureHandler = null;
+    this.gestureHooked = false;
+  }
+
+  public getBossPhase(): DungeonBossPhase {
+    return this.currentMood === 'boss' ? this.bossPhase : 1;
+  }
+
+  public setBossPhase(phase: DungeonBossPhase): void {
+    const normalized = this.normalizeBossPhase(phase) ?? 1;
+    if (!this.isRunning || this.currentMood !== 'boss') {
+      const changed = this.bossPhase !== 1 || this.targetTempoMultiplier !== 1.0;
+      this.bossPhase = 1;
+      this.rampTempoTo(1.0, 120);
+      if (changed) this.emit();
+      return;
+    }
+
+    const nextTempo = BOSS_PHASE_TEMPO_MULTIPLIERS[normalized];
+    const changed = this.bossPhase !== normalized || Math.abs(this.targetTempoMultiplier - nextTempo) > 0.0005;
+    this.bossPhase = normalized;
+    this.rampTempoTo(nextTempo, DEFAULT_TEMPO_RAMP_MS);
+    if (changed) {
+      this.emit();
+    }
   }
 
   private hookFirstUserGesture(): void {
@@ -204,12 +391,10 @@ class DungeonBgmEngine {
 
     this.gestureHooked = true;
     const onGesture = () => {
-      window.removeEventListener('pointerdown', onGesture, true);
-      window.removeEventListener('keydown', onGesture, true);
-      window.removeEventListener('touchstart', onGesture, true);
-      this.gestureHooked = false;
+      this.detachGestureListener();
       this.unlock();
     };
+    this.gestureHandler = onGesture;
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('keydown', onGesture, true);
     window.addEventListener('touchstart', onGesture, true);
@@ -302,11 +487,20 @@ class DungeonBgmEngine {
     const fallbackUrl =
       customUrl || EDITION.allowExternalAudio ? studioTrack.fallbackLocalPath : undefined;
 
+    const prevBiome = this.currentBiome;
+    const prevMood = this.currentMood;
     this.currentBiome = biome;
     this.currentMood = mood;
     this.usingOfflineFallback = !customUrl && !EDITION.allowExternalAudio;
     this.isRunning = true;
 
+    if (mood !== 'boss') {
+      this.resetBossPhaseTempo(false);
+    } else if (prevMood !== 'boss' || prevBiome !== biome) {
+      this.resetBossPhaseTempo(true);
+    }
+
+    this.attachBossPhaseListener();
     this.hookFirstUserGesture();
     this.player.setVolume(this.volume, 0.08);
     this.player.setMuted(this.muted, 0.08);
@@ -318,6 +512,7 @@ class DungeonBgmEngine {
       },
       safeCrossfade
     );
+    this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
     setInstanceAmbientMuted(this.muted);
     startInstanceAmbient(resolveDungeonBiomeAmbient(biome), this.getAmbientScale());
     this.emit();
@@ -328,10 +523,29 @@ class DungeonBgmEngine {
     this.isRunning = false;
     this.desiredBiome = null;
     this.usingOfflineFallback = false;
+    this.detachBossPhaseListener();
+    this.resetBossPhaseTempo(true);
     this.player.stop(safeFade);
     stopInstanceAmbient(safeFade);
     this.emit();
   }
+
+  public dispose(): void {
+    this.detachBossPhaseListener();
+    this.detachGestureListener();
+    this.clearTempoRamp();
+    this.stop(0.05);
+    this.listeners.clear();
+  }
 }
 
 export const dungeonBgmEngine = new DungeonBgmEngine();
+
+/**
+ * Escalates or resets the active Boss BGM intensity tempo multiplier
+ * (Phase 1 -> 1.00x, Phase 2 -> 1.06x, Phase 3 -> 1.12x).
+ * Safely resets to 1.00x when stopped or switched to a non-boss track.
+ */
+export function setDungeonBgmBossPhase(phase: DungeonBossPhase): void {
+  dungeonBgmEngine.setBossPhase(phase);
+}

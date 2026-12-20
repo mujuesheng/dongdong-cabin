@@ -1745,6 +1745,367 @@ class WeaponSfxEngine {
       minIntervalMs: 60,
     });
   }
+
+  /**
+   * Dramatic low-brass / retro synth swell + harmonic chime for Boss Phase transitions.
+   * Uses smooth linear/exponential ramps (zero click artifacts) and respects mute/volume guards.
+   * Phase 3 is voiced slightly higher and tenser than Phase 2.
+   */
+  public playBossPhaseShiftSfx(phase: 2 | 3): void {
+    const volScale = this.getVolumeScale();
+    if (volScale <= 0) return;
+    if (!this.checkThrottle(`sfx:boss_phase:${phase}`, 260)) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const isPhase3 = phase === 3;
+
+    // 1. Warm low-brass / retro synth swell (dual detuned sawtooth + triangle sub through sweeping lowpass)
+    const rootFreq = isPhase3 ? 87.31 : 73.42; // F2 (tense) vs D2 (omen)
+    const fifthFreq = isPhase3 ? 130.81 : 110.0; // C3 vs A2
+    const swellFilter = ctx.createBiquadFilter();
+    swellFilter.type = 'lowpass';
+    swellFilter.Q.setValueAtTime(isPhase3 ? 2.6 : 1.9, now);
+    swellFilter.frequency.setValueAtTime(isPhase3 ? 240 : 200, now);
+    swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 1650 : 1220, now + 0.24);
+    swellFilter.frequency.exponentialRampToValueAtTime(isPhase3 ? 460 : 380, now + 0.7);
+
+    const swellGain = ctx.createGain();
+    const swellPeak = Math.min(0.85, (isPhase3 ? 0.46 : 0.42) * volScale);
+    swellGain.gain.setValueAtTime(0.0001, now);
+    swellGain.gain.linearRampToValueAtTime(swellPeak, now + 0.095);
+    swellGain.gain.linearRampToValueAtTime(swellPeak * 0.84, now + 0.3);
+    swellGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+
+    swellFilter.connect(swellGain);
+    swellGain.connect(this.masterGain);
+
+    const brassVoices: Array<{ type: OscillatorType; freq: number; detune: number }> = [
+      { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? -9 : -6 },
+      { type: 'sawtooth', freq: rootFreq, detune: isPhase3 ? 9 : 6 },
+      { type: 'triangle', freq: fifthFreq, detune: isPhase3 ? 5 : 0 },
+    ];
+
+    brassVoices.forEach((v, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = v.type;
+      osc.frequency.setValueAtTime(v.freq, now);
+      osc.detune.setValueAtTime(v.detune, now);
+      osc.connect(swellFilter);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          if (idx === 0) {
+            swellFilter.disconnect();
+            swellGain.disconnect();
+          }
+        } catch {
+          // Already disconnected
+        }
+      };
+      osc.start(now);
+      osc.stop(now + 0.74);
+    });
+
+    // 2. Crisp harmonic chime blooming over the swell peak
+    const chimeNotes = isPhase3
+      ? [
+          { offset: 0.13, freq: 698.46, endFreq: 698.46, dur: 0.34, gain: 0.34 }, // F5
+          { offset: 0.24, freq: 987.77, endFreq: 1046.5, dur: 0.42, gain: 0.38 }, // B5 -> C6 tense leading lift
+        ]
+      : [
+          { offset: 0.14, freq: 587.33, endFreq: 587.33, dur: 0.34, gain: 0.32 }, // D5
+          { offset: 0.26, freq: 880.0, endFreq: 880.0, dur: 0.4, gain: 0.35 }, // A5
+        ];
+
+    for (const note of chimeNotes) {
+      const t = now + note.offset;
+      const bodyOsc = ctx.createOscillator();
+      const shimmerOsc = ctx.createOscillator();
+      const bodyGain = ctx.createGain();
+      const shimmerGain = ctx.createGain();
+
+      bodyOsc.type = 'triangle';
+      bodyOsc.frequency.setValueAtTime(note.freq, t);
+      if (note.endFreq !== note.freq) {
+        bodyOsc.frequency.exponentialRampToValueAtTime(note.endFreq, t + 0.055);
+      }
+
+      shimmerOsc.type = 'sine';
+      shimmerOsc.frequency.setValueAtTime(note.freq * 2, t);
+      if (note.endFreq !== note.freq) {
+        shimmerOsc.frequency.exponentialRampToValueAtTime(note.endFreq * 2, t + 0.055);
+      }
+
+      const peak = Math.min(0.85, note.gain * volScale);
+      bodyGain.gain.setValueAtTime(0.0001, t);
+      bodyGain.gain.linearRampToValueAtTime(peak, t + 0.012);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur);
+
+      shimmerGain.gain.setValueAtTime(0.0001, t);
+      shimmerGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.01);
+      shimmerGain.gain.exponentialRampToValueAtTime(0.0001, t + note.dur * 0.72);
+
+      bodyOsc.connect(bodyGain);
+      bodyGain.connect(this.masterGain);
+      shimmerOsc.connect(shimmerGain);
+      shimmerGain.connect(this.masterGain);
+
+      bodyOsc.onended = () => {
+        try {
+          bodyOsc.disconnect();
+          bodyGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+      shimmerOsc.onended = () => {
+        try {
+          shimmerOsc.disconnect();
+          shimmerGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+
+      bodyOsc.start(t);
+      bodyOsc.stop(t + note.dur + 0.02);
+      shimmerOsc.start(t);
+      shimmerOsc.stop(t + note.dur * 0.72 + 0.02);
+    }
+  }
+
+  /**
+   * Short, high-clarity 80ms crisp warning glint ping (1046Hz -> 1396Hz) for Boss telegraphs.
+   * Calibrated at subtle gain with clickless attack/release so it cuts cleanly without ear fatigue.
+   */
+  public playBossTelegraphWarnSfx(): void {
+    const volScale = this.getVolumeScale();
+    if (volScale <= 0) return;
+    if (!this.checkThrottle('sfx:boss_telegraph_warn', 65)) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+    const durationSec = 0.08;
+
+    const sineOsc = ctx.createOscillator();
+    sineOsc.type = 'sine';
+    sineOsc.frequency.setValueAtTime(1046, now);
+    sineOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
+
+    const triOsc = ctx.createOscillator();
+    triOsc.type = 'triangle';
+    triOsc.frequency.setValueAtTime(1046, now);
+    triOsc.frequency.exponentialRampToValueAtTime(1396, now + 0.032);
+
+    const sineGain = ctx.createGain();
+    const primaryPeak = Math.min(0.6, 0.3 * volScale);
+    sineGain.gain.setValueAtTime(0.0001, now);
+    sineGain.gain.linearRampToValueAtTime(primaryPeak, now + 0.008);
+    sineGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    const triGain = ctx.createGain();
+    triGain.gain.setValueAtTime(0.0001, now);
+    triGain.gain.linearRampToValueAtTime(primaryPeak * 0.26, now + 0.007);
+    triGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 0.85);
+
+    sineOsc.connect(sineGain);
+    sineGain.connect(this.masterGain);
+    triOsc.connect(triGain);
+    triGain.connect(this.masterGain);
+
+    sineOsc.onended = () => {
+      try {
+        sineOsc.disconnect();
+        sineGain.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    };
+    triOsc.onended = () => {
+      try {
+        triOsc.disconnect();
+        triGain.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    };
+
+    sineOsc.start(now);
+    sineOsc.stop(now + durationSec + 0.01);
+    triOsc.start(now);
+    triOsc.stop(now + durationSec * 0.85 + 0.01);
+  }
+
+  /**
+   * Distinct elemental 2-note arpeggio chime for Fire, Frost, Storm, and Arcane relic synergy procs.
+   * Uses smooth linear/exponential envelopes and respects mute/volume guards.
+   */
+  public playRelicSynergyProcSfx(element: RelicSynergyElement): void {
+    const volScale = this.getVolumeScale();
+    if (volScale <= 0) return;
+    if (!this.checkThrottle(`sfx:synergy:${element}`, 95)) return;
+
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+
+    const now = ctx.currentTime;
+
+    const specs: Record<
+      RelicSynergyElement,
+      {
+        notes: [number, number];
+        spacing: number;
+        dur: number;
+        primaryType: OscillatorType;
+        accentType: OscillatorType;
+        accentRatio: number;
+        accentDetune: number;
+        filterFreq: number;
+        gain: number;
+        onsetBend: number;
+      }
+    > = {
+      // Fire: warm triumphant fifth ember rise (D5 -> A5)
+      fire: {
+        notes: [587.33, 880.0],
+        spacing: 0.062,
+        dur: 0.19,
+        primaryType: 'triangle',
+        accentType: 'sawtooth',
+        accentRatio: 1.0,
+        accentDetune: 5,
+        filterFreq: 1650,
+        gain: 0.34,
+        onsetBend: 0.985,
+      },
+      // Frost: high crystalline glassy shimmer (A5 -> E6)
+      frost: {
+        notes: [880.0, 1318.51],
+        spacing: 0.056,
+        dur: 0.22,
+        primaryType: 'sine',
+        accentType: 'triangle',
+        accentRatio: 2.0,
+        accentDetune: 0,
+        filterFreq: 2400,
+        gain: 0.3,
+        onsetBend: 1.0,
+      },
+      // Storm: crisp electric minor-seventh snap (E5 -> D6)
+      storm: {
+        notes: [659.25, 1174.66],
+        spacing: 0.046,
+        dur: 0.16,
+        primaryType: 'triangle',
+        accentType: 'square',
+        accentRatio: 1.0,
+        accentDetune: -7,
+        filterFreq: 1850,
+        gain: 0.32,
+        onsetBend: 0.95,
+      },
+      // Arcane: ethereal resonant shimmer (F#5 -> C#6)
+      arcane: {
+        notes: [739.99, 1108.73],
+        spacing: 0.068,
+        dur: 0.25,
+        primaryType: 'sine',
+        accentType: 'sine',
+        accentRatio: 1.5,
+        accentDetune: 6,
+        filterFreq: 2100,
+        gain: 0.32,
+        onsetBend: 1.015,
+      },
+    };
+
+    const cfg = specs[element];
+    if (!cfg) return;
+
+    cfg.notes.forEach((freq, idx) => {
+      const t = now + idx * cfg.spacing;
+      const peak = Math.min(0.75, cfg.gain * (idx === 1 ? 1.08 : 0.92) * volScale);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(cfg.filterFreq, t);
+      filter.Q.setValueAtTime(0.9, t);
+
+      const primaryOsc = ctx.createOscillator();
+      primaryOsc.type = cfg.primaryType;
+      if (cfg.onsetBend !== 1.0) {
+        primaryOsc.frequency.setValueAtTime(freq * cfg.onsetBend, t);
+        primaryOsc.frequency.exponentialRampToValueAtTime(freq, t + 0.022);
+      } else {
+        primaryOsc.frequency.setValueAtTime(freq, t);
+      }
+
+      const accentOsc = ctx.createOscillator();
+      accentOsc.type = cfg.accentType;
+      accentOsc.frequency.setValueAtTime(freq * cfg.accentRatio, t);
+      if (cfg.accentDetune !== 0) {
+        accentOsc.detune.setValueAtTime(cfg.accentDetune, t);
+      }
+
+      const primaryGain = ctx.createGain();
+      primaryGain.gain.setValueAtTime(0.0001, t);
+      primaryGain.gain.linearRampToValueAtTime(peak, t + 0.01);
+      primaryGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur);
+
+      const accentGain = ctx.createGain();
+      accentGain.gain.setValueAtTime(0.0001, t);
+      accentGain.gain.linearRampToValueAtTime(peak * 0.28, t + 0.009);
+      accentGain.gain.exponentialRampToValueAtTime(0.0001, t + cfg.dur * 0.78);
+
+      primaryOsc.connect(primaryGain);
+      primaryGain.connect(filter);
+      accentOsc.connect(accentGain);
+      accentGain.connect(filter);
+      filter.connect(this.masterGain!);
+
+      primaryOsc.onended = () => {
+        try {
+          primaryOsc.disconnect();
+          primaryGain.disconnect();
+          filter.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+      accentOsc.onended = () => {
+        try {
+          accentOsc.disconnect();
+          accentGain.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      };
+
+      primaryOsc.start(t);
+      primaryOsc.stop(t + cfg.dur + 0.015);
+      accentOsc.start(t);
+      accentOsc.stop(t + cfg.dur * 0.78 + 0.015);
+    });
+  }
 }
 
+export type RelicSynergyElement = 'fire' | 'frost' | 'storm' | 'arcane';
+
 export const weaponSfx = new WeaponSfxEngine();
+
+export function playBossPhaseShiftSfx(phase: 2 | 3): void {
+  weaponSfx.playBossPhaseShiftSfx(phase);
+}
+
+export function playBossTelegraphWarnSfx(): void {
+  weaponSfx.playBossTelegraphWarnSfx();
+}
+
+export function playRelicSynergyProcSfx(element: RelicSynergyElement): void {
+  weaponSfx.playRelicSynergyProcSfx(element);
+}
