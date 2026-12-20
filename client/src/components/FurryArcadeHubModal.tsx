@@ -1,10 +1,18 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import type { CharacterConfig } from '../lib/character';
 import { getTownHoneyCoins, setActiveArcadeCoinScope } from '../lib/townEconomy';
 import { getActiveFriendPerks, loadGameplayLoopState } from '../lib/townGameplayLoop';
+import {
+  ARCADE_META_UPDATED_EVENT,
+  DAILY_ARCADE_CHALLENGE_REWARD,
+  claimDailyArcadeChallenge,
+  getArcadeHubSummary,
+  getArcadeMasteryTier,
+  recordArcadeGameLaunch,
+} from '../lib/arcadeMeta';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 const FurryLiarsBarModal = lazy(() =>
@@ -115,15 +123,17 @@ interface FurryArcadeHubModalProps {
 
 type ActiveMiniGame = null | 'liarsBar' | 'pacman' | 'landlord' | 'minesweeper' | 'skyrunner3d' | 'rhythm' | 'gomoku' | 'breakout' | 'furry2048' | 'neonsnake' | 'memory' | 'galaga' | 'tetris' | 'archery' | 'monopoly' | 'whack' | 'mahjong' | 'racer' | 'csquiz' | 'demidovich' | 'leetcode100' | 'gaokao' | 'blackjack' | 'bubble' | 'pinball' | 'cipher';
 
-type ArcadeCategory = 'all' | 'flagship' | 'action' | 'board' | 'puzzle';
+type ArcadeCategory = 'all' | 'action' | 'board' | 'puzzle' | 'music_race';
 
 const ARCADE_CATEGORIES: ReadonlyArray<{ id: ArcadeCategory; label: string; icon: PixelUiIconName }> = [
-  { id: 'all', label: EDITION.hasStudyFeatures ? '全部 29' : '全部 25', icon: 'arcade' },
-  { id: 'flagship', label: '大型/3D/竞速', icon: 'cube3d' },
-  { id: 'action', label: '动作/射击/音游', icon: 'sword' },
-  { id: 'board', label: '棋牌/桌游/大富翁', icon: 'crown' },
-  { id: 'puzzle', label: EDITION.isPureGame ? '益智/解密/消消' : '益智/刷题/消消', icon: 'book' },
+  { id: 'all', label: '全部', icon: 'arcade' },
+  { id: 'action', label: '动作街机', icon: 'sword' },
+  { id: 'board', label: '棋牌桌游', icon: 'crown' },
+  { id: 'puzzle', label: '益智解谜', icon: 'book' },
+  { id: 'music_race', label: '音乐竞速', icon: 'music' },
 ];
+
+const STUDY_GAME_IDS: ReadonlySet<string> = new Set(['gaokao', 'csquiz', 'demidovich', 'leetcode100']);
 
 function renderPixelCopy(text: string) {
   if (!text.includes('{honey}')) return text;
@@ -150,7 +160,7 @@ const ARCADE_GAMES: Array<{
 }> = [
   {
     id: 'dungeon',
-    category: 'flagship',
+    category: 'action',
     title: '福瑞的地牢冒险',
     tag: '大型肉鸽',
     difficulty: '难度：1-1 → 3-5 渐进',
@@ -160,7 +170,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'dorm',
-    category: 'flagship',
+    category: 'action',
     title: '躺平发育·猛鬼宿舍',
     tag: '塔防/扮演鬼',
     difficulty: '难度：经典 / 无尽 / 猎梦者模式',
@@ -170,7 +180,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'train',
-    category: 'flagship',
+    category: 'puzzle',
     title: 'K404 午夜规则怪谈列车',
     tag: '规则怪谈主线',
     difficulty: '难度：6节高精车厢 · 真假规则 · 3重结局',
@@ -180,7 +190,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'skyrunner3d',
-    category: 'flagship',
+    category: 'music_race',
     title: '3D 星穹滑翔跑酷',
     tag: 'Three.js 3D',
     difficulty: '难度：5大宇宙生态渐进加速',
@@ -190,7 +200,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'rhythm',
-    category: 'action',
+    category: 'music_race',
     title: '福瑞像素节奏大师',
     tag: '4键音游',
     difficulty: '难度：樱花漫步 → 夜市爵士 → 星穹终曲',
@@ -290,7 +300,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'neonsnake',
-    category: 'action',
+    category: 'music_race',
     title: '霓虹星穹贪吃蛇',
     tag: '传送狂飙',
     difficulty: '难度：绒草牧场 → 传送门 → 赛博迷宫 → 星穹狂飙',
@@ -370,7 +380,7 @@ const ARCADE_GAMES: Array<{
   },
   {
     id: 'racer',
-    category: 'flagship',
+    category: 'music_race',
     title: '霓虹星穹像素赛车',
     tag: 'OutRun伪3D',
     difficulty: '难度：日落海滨 → 樱花山谷 → 赛博高架',
@@ -582,35 +592,70 @@ export function FurryArcadeHubModal({
 }: FurryArcadeHubModalProps) {
   const [activeMini, setActiveMini] = useState<ActiveMiniGame>(null);
   const [activeCat, setActiveCat] = useState<ArcadeCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [recordRev, setRecordRev] = useState(0);
+  const [claimFlash, setClaimFlash] = useState(false);
   const directLaunchRef = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const availableGames = useMemo(
+    () =>
+      EDITION.hasStudyFeatures
+        ? ARCADE_GAMES
+        : ARCADE_GAMES.filter((g) => !STUDY_GAME_IDS.has(g.id)),
+    []
+  );
+  const availableGameIds = useMemo(() => availableGames.map((g) => g.id), [availableGames]);
 
   useEffect(() => {
     if (!open) {
       setActiveMini(null);
+      setClaimFlash(false);
       directLaunchRef.current = false;
       return;
     }
     setCoins(getTownHoneyCoins());
+    setRecordRev((v) => v + 1);
     try {
       const pending = sessionStorage.getItem('dongdong_pending_arcade_game');
       if (pending) {
         sessionStorage.removeItem('dongdong_pending_arcade_game');
         if (VALID_MINI_GAMES.has(pending as Exclude<ActiveMiniGame, null>)) {
           directLaunchRef.current = true;
+          recordArcadeGameLaunch(pending, availableGameIds);
           setActiveMini(pending as Exclude<ActiveMiniGame, null>);
         }
       }
     } catch {
       // Ignore storage errors
     }
+  }, [open, availableGameIds]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onMetaUpdated = () => setRecordRev((v) => v + 1);
+    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    window.addEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => {
+      window.removeEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+    };
   }, [open]);
 
   useEffect(() => {
     if (!open || activeMini) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) {
+        if (
+          searchQuery.trim().length > 0 &&
+          document.activeElement === searchInputRef.current
+        ) {
+          e.preventDefault();
+          setSearchQuery('');
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -618,7 +663,7 @@ export function FurryArcadeHubModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, activeMini, onClose]);
+  }, [open, activeMini, onClose, searchQuery]);
 
   useEffect(() => {
     setActiveArcadeCoinScope(Boolean(open && activeMini));
@@ -627,6 +672,38 @@ export function FurryArcadeHubModal({
     };
   }, [open, activeMini]);
 
+  useEffect(() => {
+    if (!claimFlash) return;
+    const timer = window.setTimeout(() => setClaimFlash(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [claimFlash]);
+
+  const metaSummary = useMemo(
+    () => getArcadeHubSummary(availableGameIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [availableGameIds, recordRev, open]
+  );
+
+  const featuredGame = useMemo(() => {
+    const id = metaSummary.dailyChallenge.gameId;
+    return availableGames.find((g) => g.id === id) ?? availableGames[0] ?? null;
+  }, [availableGames, metaSummary.dailyChallenge.gameId]);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleGames = useMemo(() => {
+    return availableGames.filter((g) => {
+      if (activeCat !== 'all' && g.category !== activeCat) return false;
+      if (!normalizedQuery) return true;
+      return (
+        g.title.toLowerCase().includes(normalizedQuery) ||
+        g.tag.toLowerCase().includes(normalizedQuery) ||
+        g.desc.toLowerCase().includes(normalizedQuery) ||
+        g.difficulty.toLowerCase().includes(normalizedQuery) ||
+        g.id.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [availableGames, activeCat, normalizedQuery]);
+
   if (!open) return null;
 
   const arcadeBonusPct = (() => {
@@ -634,13 +711,6 @@ export function FurryArcadeHubModal({
     const archMult = loadGameplayLoopState().builtProjects.includes('arcade_neon_arch') ? 1.15 : 1;
     return Math.round((friendMult * archMult - 1) * 100);
   })();
-
-  const STUDY_GAME_IDS = new Set(['gaokao', 'csquiz', 'demidovich', 'leetcode100']);
-  const availableGames = EDITION.hasStudyFeatures
-    ? ARCADE_GAMES
-    : ARCADE_GAMES.filter((g) => !STUDY_GAME_IDS.has(g.id));
-  const visibleGames =
-    activeCat === 'all' ? availableGames : availableGames.filter((g) => g.category === activeCat);
 
   const refreshCoins = () => setCoins(getTownHoneyCoins());
 
@@ -657,6 +727,8 @@ export function FurryArcadeHubModal({
 
   const handleCardClick = (id: (typeof ARCADE_GAMES)[number]['id']) => {
     soundEngine.playDoorOpen();
+    recordArcadeGameLaunch(id, availableGameIds);
+    setRecordRev((v) => v + 1);
     if (id === 'dungeon' || id === 'dorm' || id === 'train') {
       onClose();
       onLaunchZone(id);
@@ -664,6 +736,26 @@ export function FurryArcadeHubModal({
     }
     setActiveMini(id);
   };
+
+  const handleClaimDailyChallenge = () => {
+    const res = claimDailyArcadeChallenge(availableGameIds);
+    if (res.ok) {
+      soundEngine.playCoinPickup();
+      soundEngine.playMagicSparkle();
+      refreshCoins();
+      setRecordRev((v) => v + 1);
+      setClaimFlash(true);
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
+    } else {
+      soundEngine.playClick();
+    }
+  };
+
+  const masteryPct =
+    metaSummary.maxStars > 0
+      ? Math.min(100, Math.round((metaSummary.totalStars / metaSummary.maxStars) * 100))
+      : 0;
+  const dailyState = metaSummary.dailyChallenge;
 
   return (
     <>
@@ -677,26 +769,26 @@ export function FurryArcadeHubModal({
             className="px-modal max-h-[94dvh] w-full max-w-4xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div className="px-modal-head flex-wrap px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-              <div className="flex items-center gap-2">
+            {/* Header (single-line, zero subtitle) */}
+            <div className="px-modal-head flex-nowrap px-3.5 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+              <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="arcade" size={20} />
-                <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
+                <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base [@media(max-height:540px)]:text-sm">
                   福瑞像素游艺厅
                 </h2>
-                <span className="px-plate text-[10px] sm:text-[11px]">
+                <span className="px-plate hidden shrink-0 text-[10px] sm:inline-flex sm:text-[11px]">
                   {availableGames.length} 款机台
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 {arcadeBonusPct > 0 && (
                   <span
                     title="亲友「脆脆鲨」羁绊与「霓虹游艺拱门」正在为全部游艺厅蜜罐币结算提供加成"
-                    className="inline-flex items-center gap-1 border-2 border-amber-400/80 bg-amber-950/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow-[inset_0_1px_0_rgba(254,243,199,0.25)] sm:text-[11px]"
+                    className="hidden items-center gap-1 border-2 border-amber-400/80 bg-amber-950/85 px-2 py-0.5 text-[10px] font-black text-amber-200 shadow-[inset_0_1px_0_rgba(254,243,199,0.25)] md:inline-flex"
                   >
                     <PixelUiIcon name="sparkle" size={12} />
-                    <span>蜜罐币 +{arcadeBonusPct}%</span>
+                    <span>+{arcadeBonusPct}%</span>
                   </span>
                 )}
                 <span className="px-plate inline-flex items-center gap-1 text-amber-200">
@@ -711,9 +803,9 @@ export function FurryArcadeHubModal({
                     onLaunchZone('arcade');
                   }}
                   title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
-                  className="px-btn"
+                  className="px-btn !px-2.5 !py-1 text-xs"
                 >
-                  <PixelUiIcon name="hall" size={15} />
+                  <PixelUiIcon name="hall" size={14} />
                   <span>实体游艺厅</span>
                 </button>
                 {onOpenGameCards && (
@@ -724,10 +816,10 @@ export function FurryArcadeHubModal({
                       onClose();
                       onOpenGameCards();
                     }}
-                    className="px-btn"
+                    className="px-btn !px-2.5 !py-1 text-xs"
                   >
-                    <PixelUiIcon name="gamepad" size={15} />
-                    <span>名片墙</span>
+                    <PixelUiIcon name="gamepad" size={14} />
+                    <span className="hidden sm:inline">名片墙</span>
                   </button>
                 )}
                 <button
@@ -745,18 +837,103 @@ export function FurryArcadeHubModal({
               </div>
             </div>
 
-            {/* Category Filter Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2">
+            {/* Compact Mastery & Daily Featured Challenge Strip */}
+            <div className="flex shrink-0 flex-col gap-2 border-b-2 border-[var(--px-ink)] bg-[#190d33] px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+              {/* Left: Mastery Progress Badge */}
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#2b1457] shadow-[inset_0_2px_0_rgba(232,121,249,0.28)]">
+                  <PixelUiIcon name="trophy" size={16} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-purple-100">
+                    <span>
+                      街机精通 {metaSummary.playedGames} / {metaSummary.totalGames} 款
+                    </span>
+                    <span className="text-purple-400">·</span>
+                    <span className="text-amber-300">
+                      ★ {metaSummary.totalStars} / {metaSummary.maxStars}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1.5 w-36 overflow-hidden border border-[var(--px-ink)] bg-[#0c061c] sm:w-44">
+                      <div
+                        className="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 transition-all duration-300"
+                        style={{ width: `${masteryPct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono text-[10px] font-bold text-cyan-200/80">
+                      {masteryPct}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Daily Featured Challenge Card */}
+              {featuredGame && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/70 via-[#2a134d]/90 to-fuchsia-950/75 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(253,224,71,0.25)] sm:flex-nowrap">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <PixelArcadeCartridgeIcon id={featuredGame.id} size={22} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[10px] font-black tracking-wide text-amber-300">
+                        <span>✦ 今日推荐挑战</span>
+                        {!dailyState.played && (
+                          <span className="border border-cyan-300/60 bg-cyan-950/80 px-1 py-0 text-[9px] text-cyan-200">
+                            进行中
+                          </span>
+                        )}
+                        {dailyState.played && !dailyState.claimed && (
+                          <span className="border border-amber-300 bg-amber-500/25 px-1 py-0 text-[9px] text-amber-200">
+                            已完成
+                          </span>
+                        )}
+                        {dailyState.claimed && (
+                          <span className="border border-emerald-400/70 bg-emerald-950/85 px-1 py-0 text-[9px] text-emerald-200">
+                            {claimFlash ? `+${DAILY_ARCADE_CHALLENGE_REWARD} 已入账` : '已达成'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-xs font-black text-white">
+                        {featuredGame.title}
+                      </div>
+                    </div>
+                  </div>
+
+                  {!dailyState.played ? (
+                    <button
+                      type="button"
+                      onClick={() => handleCardClick(featuredGame.id)}
+                      className="px-btn px-btn-accent shrink-0 !px-2.5 !py-1 text-[11px]"
+                    >
+                      <PixelUiIcon name="play" size={12} />
+                      <span>立即开玩</span>
+                    </button>
+                  ) : !dailyState.claimed ? (
+                    <button
+                      type="button"
+                      onClick={handleClaimDailyChallenge}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 border-2 border-[#0a0518] bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-2.5 py-1 text-[11px] font-black text-[#261304] shadow-[0_0_12px_rgba(251,191,36,0.55),inset_0_2px_0_#fef3c7,0_2px_0_#0a0518] transition hover:brightness-110 active:translate-y-0.5"
+                    >
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>领取 +{DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-emerald-400/75 bg-emerald-950/90 px-2.5 py-1 text-[11px] font-black text-emerald-200">
+                      <PixelUiIcon name="check" size={12} />
+                      <span>今日已领 ✓</span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Category Filter Pills & Compact Search */}
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 sm:px-4">
               {ARCADE_CATEGORIES.map((cat) => {
                 const isActive = activeCat === cat.id;
                 const count =
                   cat.id === 'all'
                     ? availableGames.length
                     : availableGames.filter((g) => g.category === cat.id).length;
-                const displayLabel =
-                  cat.id === 'all'
-                    ? `全部 ${availableGames.length}`
-                    : cat.label;
                 return (
                   <button
                     key={cat.id}
@@ -766,66 +943,148 @@ export function FurryArcadeHubModal({
                       soundEngine.playClick();
                       setActiveCat(cat.id);
                     }}
-                    className={`px-btn shrink-0 ${isActive ? 'px-btn-accent' : ''}`}
+                    className={`px-btn shrink-0 !px-2 !py-1 text-[11px] ${isActive ? 'px-btn-accent' : ''}`}
                   >
-                    <PixelUiIcon name={cat.icon} size={15} />
-                    <span>{displayLabel}</span>
-                    {cat.id !== 'all' && (
-                      <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[10px] opacity-90">{count}</span>
-                    )}
+                    <PixelUiIcon name={cat.icon} size={13} />
+                    <span>{cat.label}</span>
+                    <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[10px] opacity-90">
+                      {count}
+                    </span>
                   </button>
                 );
               })}
+
+              {/* Compact Search Input */}
+              <div className="relative ml-auto flex min-w-[150px] flex-1 items-center sm:w-48 sm:flex-none">
+                <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-purple-300/75" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索街机..."
+                  aria-label="搜索街机"
+                  className="w-full border-2 border-[var(--px-ink)] bg-[#0b0618] py-1 pl-7 pr-6 text-xs font-bold text-white placeholder:text-purple-300/60 focus:border-cyan-300 focus:outline-none"
+                />
+                {searchQuery.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="清空搜索"
+                    className="absolute right-1.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center text-purple-300 hover:text-white"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Arcade Cabinet Grid */}
-            <div className="grid grid-cols-1 gap-2.5 overflow-y-auto p-4 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleGames.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  title={`${g.title} · ${g.difficulty} — ${g.desc}`}
-                  onClick={() => handleCardClick(g.id)}
-                  className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${g.border}`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <PixelArcadeCartridgeIcon id={g.id} size={28} />
-                        <h3 className="truncate text-sm font-black text-white group-hover:text-cyan-200 sm:text-[15px]">
-                          {g.title}
-                        </h3>
-                      </div>
-                      <span className="px-plate shrink-0 !py-0.5 text-xs">
-                        {g.tag}
-                      </span>
-                    </div>
-                    <p className="mt-2 line-clamp-1 text-xs text-[var(--px-fg)]/85">
-                      {renderPixelCopy(g.desc)}
-                    </p>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
+              {visibleGames.length === 0 ? (
+                <div className="px-card flex flex-col items-center justify-center gap-2.5 py-10 text-center">
+                  <PixelUiIcon name="arcade" size={28} />
+                  <div className="text-sm font-black text-purple-100">
+                    未找到匹配的像素机台
                   </div>
-                  <div
-                    data-record-rev={recordRev}
-                    className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-xs font-black text-amber-300"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setActiveCat('all');
+                      setSearchQuery('');
+                    }}
+                    className="px-btn px-btn-accent text-xs"
                   >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="play" size={12} />
-                      开玩
-                    </span>
-                    {(() => {
-                      const best = readArcadeBestChip(g.id);
-                      return best ? (
-                        <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-xs font-black text-amber-200">
-                          <PixelUiIcon name="trophy" size={11} />
-                          <span>{best}</span>
-                        </span>
-                      ) : (
-                        <span className="transition-transform group-hover:translate-x-1">→</span>
-                      );
-                    })()}
-                  </div>
-                </button>
-              ))}
+                    重置筛选条件
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleGames.map((g) => {
+                    const isFeatured = dailyState.gameId === g.id;
+                    const playCount = metaSummary.playedCounts[g.id] ?? 0;
+                    const mastery = getArcadeMasteryTier(playCount);
+                    const best = readArcadeBestChip(g.id);
+
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        title={`${g.title} · ${g.difficulty} — ${g.desc}`}
+                        onClick={() => handleCardClick(g.id)}
+                        className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${
+                          isFeatured
+                            ? '!border-amber-300 shadow-[inset_0_0_0_1px_rgba(253,224,71,0.45),2px_2px_0_0_rgba(10,6,4,0.3)]'
+                            : g.border
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <PixelArcadeCartridgeIcon id={g.id} size={26} />
+                              <h3 className="truncate text-sm font-black text-white group-hover:text-cyan-200 sm:text-[15px]">
+                                {g.title}
+                              </h3>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              {isFeatured && (
+                                <span className="inline-flex items-center gap-0.5 border border-amber-300 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                                  ✦ 今日挑战
+                                </span>
+                              )}
+                              <span className="px-plate !py-0.5 text-[11px]">
+                                {g.tag}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="mt-1.5 line-clamp-1 text-xs text-[var(--px-fg)]/85">
+                            {renderPixelCopy(g.desc)}
+                          </p>
+                        </div>
+                        <div
+                          data-record-rev={recordRev}
+                          className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-xs font-black text-amber-300"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1">
+                              <PixelUiIcon name="play" size={12} />
+                              开玩
+                            </span>
+                            <span
+                              title={`${mastery.label}${playCount > 0 ? ` · 已玩 ${playCount} 次` : ''}`}
+                              className="inline-flex items-center font-mono text-[11px] tracking-tight"
+                            >
+                              {mastery.stars > 0 && (
+                                <span className="text-amber-300">
+                                  {'★'.repeat(mastery.stars)}
+                                </span>
+                              )}
+                              {mastery.stars < 3 && (
+                                <span className="text-white/25">
+                                  {'☆'.repeat(3 - mastery.stars)}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          {best ? (
+                            <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-xs font-black text-amber-200">
+                              <PixelUiIcon name="trophy" size={11} />
+                              <span>{best}</span>
+                            </span>
+                          ) : (
+                            <span className="transition-transform group-hover:translate-x-1">→</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

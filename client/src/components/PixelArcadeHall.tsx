@@ -2,12 +2,10 @@ import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Compass,
-  Gamepad2,
   Home,
   Map as MapIcon,
   Menu,
   Music,
-  Sparkles,
   VolumeX,
   X,
 } from 'lucide-react';
@@ -17,6 +15,7 @@ import {
   ARCADE_STATIONS,
   ARCADE_TROPHY_KIOSK_STATION,
   ARCADE_W,
+  getDailyFeaturedArcadeStationId,
   renderArcadeHallScene,
   type ArcadeDepthLayer,
   type ArcadeStationDef,
@@ -92,19 +91,50 @@ function getDepthLayerForY(y: number): ArcadeDepthLayer {
   return 'lower';
 }
 
+// Canonical left-to-right index for back-wall stations so alternating stagger rows never shift when focused
+const BACK_WALL_INDEX_MAP: ReadonlyMap<string, number> = (() => {
+  const m = new Map<string, number>();
+  let idx = 0;
+  for (const st of ARCADE_STATIONS) {
+    if (st.tier === 'back') {
+      m.set(st.id, idx++);
+    }
+  }
+  return m;
+})();
+
 function measureCompactTagWidth(text: string, fontSize: number): number {
   let units = 0;
   for (const ch of text) {
-    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.04;
+    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.6 : fontSize * 1.06;
   }
-  return Math.max(54, Math.ceil(units + 16));
+  return Math.max(60, Math.ceil(units + 20));
 }
 
-function getStationGlyph(st: ArcadeStationDef): string {
-  if (st.id === 'trophy_kiosk' || st.id === 'hub_kiosk') return '★';
+function getStationGlyph(st: ArcadeStationDef, isFeatured = false): string {
+  if (isFeatured || st.id === 'champion_trophy_kiosk' || st.id === 'trophy_kiosk' || st.id === 'hub_kiosk') {
+    return '★';
+  }
   if (st.tier === 'mid') return '★';
   if (st.tier === 'front') return '✦';
   return '◆';
+}
+
+function drawMiniPixelHeart(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const x = Math.round(cx - 3);
+  const y = Math.round(cy - 3);
+  ctx.fillStyle = '#881337';
+  ctx.fillRect(x + 1, y - 1, 2, 1);
+  ctx.fillRect(x + 4, y - 1, 2, 1);
+  ctx.fillStyle = '#f43f5e';
+  ctx.fillRect(x + 1, y, 2, 2);
+  ctx.fillRect(x + 4, y, 2, 2);
+  ctx.fillRect(x, y + 1, 7, 2);
+  ctx.fillRect(x + 1, y + 3, 5, 1);
+  ctx.fillRect(x + 2, y + 4, 3, 1);
+  ctx.fillRect(x + 3, y + 5, 1, 1);
+  ctx.fillStyle = '#fecdd3';
+  ctx.fillRect(x + 1, y + 1, 1, 1);
 }
 
 function getArcadeStationIcon(stationId: string): PixelUiIconName {
@@ -145,6 +175,7 @@ function getArcadeStationIcon(stationId: string): PixelUiIconName {
       return 'keyboard';
     case 'csquiz':
       return 'books';
+    case 'champion_trophy_kiosk':
     case 'trophy_kiosk':
       return 'crown';
     default:
@@ -252,6 +283,8 @@ export function PixelArcadeHall({
   const petPauseUntilRef = useRef<number>(Date.now() + 1200);
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
+  const reducedMotionRef = useRef<boolean>(false);
+  const featuredStationId = getDailyFeaturedArcadeStationId();
 
   const stateRef = useRef({
     skyMode,
@@ -278,9 +311,24 @@ export function PixelArcadeHall({
     hasTrophyKiosk,
   };
 
-  // Keep BGM status & honey coins synced
+  // Keep BGM status, reduced-motion preference & honey coins synced
   useEffect(() => {
     return worldBgmEngine.subscribe((st) => setBgmStatus(st));
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = mq.matches;
+    const onChange = (ev: MediaQueryListEvent) => {
+      reducedMotionRef.current = ev.matches;
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
   }, []);
 
   useEffect(() => {
@@ -429,6 +477,8 @@ export function PixelArcadeHall({
   handleStationClickRef.current = handleStationClick;
   const triggerPlayerEmoteRef = useRef(triggerPlayerEmote);
   triggerPlayerEmoteRef.current = triggerPlayerEmote;
+  const onLaunchArcadeGameRef = useRef(onLaunchArcadeGame);
+  onLaunchArcadeGameRef.current = onLaunchArcadeGame;
 
   // Keyboard movement + [E] interact + Escape dismissal (mounted once via refs — zero listener thrashing!)
   useEffect(() => {
@@ -475,17 +525,29 @@ export function PixelArcadeHall({
           : ARCADE_STATIONS
         ).find((item) => item.id === ui.nearbyId);
         if (st) handleStationClickRef.current(st, true);
+      } else if (!e.repeat && ui.pickerStation?.pickerOptions && /^[1-9]$/.test(e.key)) {
+        const opt = ui.pickerStation.pickerOptions[Number(e.key) - 1];
+        if (opt) {
+          e.preventDefault();
+          soundEngine.playDoorOpen();
+          setPickerStation(null);
+          onLaunchArcadeGameRef.current(opt.gameId);
+        }
       } else if (!e.repeat && !ui.pickerStation) {
         const matched = PLAYER_EMOTES.find((em) => em.key === e.key);
         if (matched) triggerPlayerEmoteRef.current(matched.id);
       }
     };
     const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const onBlur = () => keysRef.current.clear();
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
 
@@ -716,9 +778,7 @@ export function PixelArcadeHall({
           );
           if (isPettingNow) {
             const hProg = 1 - (petHeartUntilRef.current - timeMs) / 2000;
-            ctx.fillStyle = '#f43f5e';
-            ctx.font = 'bold 14px monospace';
-            ctx.fillText('♥', Math.round(pt.x / 2 - 5), Math.round(pt.y / 2 - 26 - hProg * 20));
+            drawMiniPixelHeart(ctx, pt.x / 2, pt.y / 2 - 28 - hProg * 18);
           }
           const bubbleText = getActivePetBubbleText(
             {
@@ -758,7 +818,8 @@ export function PixelArcadeHall({
               drawPetAndBubble();
             }
           },
-          s.hasTrophyKiosk
+          s.hasTrophyKiosk,
+          reducedMotionRef.current
         );
         shot?.finish();
       }
@@ -797,15 +858,6 @@ export function PixelArcadeHall({
     const ty = Math.max(278, Math.min(676, loc.y));
     navigateToPoint(tx, ty);
   };
-
-  // Canonical left-to-right index for back-wall stations so alternating stagger rows NEVER shift when focused!
-  const backWallIndexMap = new Map<string, number>();
-  let backWallCount = 0;
-  for (const st of ARCADE_STATIONS) {
-    if (st.tier === 'back') {
-      backWallIndexMap.set(st.id, backWallCount++);
-    }
-  }
 
   // Render compact tags: on hover show hovered tag cleanly on top; avoid cluttering two adjacent tags!
   const activeStations = hasTrophyKiosk
@@ -854,8 +906,9 @@ export function PixelArcadeHall({
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
       {kioskToast && (
-        <div className="pointer-events-none fixed left-1/2 top-14 z-40 -translate-x-1/2 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
-          {kioskToast}
+        <div className="pointer-events-none fixed left-1/2 top-14 z-40 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
+          <PixelUiIcon name="crown" size={14} />
+          <span>{kioskToast}</span>
         </div>
       )}
       {/* Shared 16:9 Stage: panoramic horizontal touch-pan on portrait phones, crisp uncropped 16:9 fit on >= md so all 18 models & labels align 1:1 */}
@@ -911,53 +964,65 @@ export function PixelArcadeHall({
               />
             ))}
 
-            {/* Crisp Compact Floating Nameplates & Hover/Proximity Badges (zero overlap!) */}
+            {/* Crisp Compact Floating Nameplates & Hover/Proximity Badges (1280x610 legible, zero HUD overlap!) */}
             {visibleTags.map((st) => {
               const isNear = nearbyId === st.id;
               const isHovered = hoveredId === st.id;
+              const isFeatured = featuredStationId === st.id;
               const isFocused = isHovered || (!hoveredId && isNear);
-              // Compact mode when showing all 18 tags; detailed compact pill when focused
+              // Compact mode when showing all 18 tags; crisp high-legibility detail pill when focused
               const useDetail = isFocused && !showAllTags;
-              const glyph = getStationGlyph(st);
+              const glyph = getStationGlyph(st, isFeatured);
               const titleText = useDetail
                 ? `${glyph} ${st.label}`
                 : `${glyph} ${st.shortLabel}`;
-              const hintText = isNear
-                ? '按 E / 点击游玩'
+              const baseHint = isNear
+                ? '按 [E] / 点击游玩'
                 : st.pickerOptions
                   ? `点击挑 ${st.pickerOptions.length} 款`
                   : st.subLabel;
+              const hintText = isFeatured ? `今日精选 · ${baseHint}` : baseHint;
 
-              const titleFs = useDetail ? 10.8 : 9.2;
-              const hintFs = 8.4;
-              const boxW = Math.min(
-                useDetail ? 186 : 92,
-                Math.max(
-                  measureCompactTagWidth(titleText, titleFs),
-                  useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
+              const titleFs = useDetail ? 12.2 : 10;
+              const hintFs = 9.8;
+              const boxW = Math.round(
+                Math.min(
+                  useDetail ? 236 : 108,
+                  Math.max(
+                    measureCompactTagWidth(titleText, titleFs),
+                    useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
+                  )
                 )
               );
-              const boxH = useDetail ? 31 : 19;
-              const rawCx = st.x + st.w / 2;
-              const cx = Math.max(boxW / 2 + 8, Math.min(ARCADE_W - boxW / 2 - 8, rawCx));
+              const boxH = useDetail ? 38 : 22;
+              const rawCx = Math.round(st.x + st.w / 2);
+              const cx = Math.round(
+                Math.max(boxW / 2 + 10, Math.min(ARCADE_W - boxW / 2 - 10, rawCx))
+              );
 
-              // Anchor tightly centered to each model; stagger alternating back-wall pills using canonical left-to-right order!
+              // Anchor tightly centered to each model; stagger alternating back-wall pills using canonical left-to-right order
               let ty: number;
               let pointerBelow = true;
               if (st.tier === 'back') {
-                const canonicalIdx = backWallIndexMap.get(st.id) ?? 0;
-                const stagger = showAllTags && !isHovered ? (canonicalIdx % 2 === 0 ? 0 : 21) : 0;
-                ty = st.y + st.h - 2 + stagger;
+                const canonicalIdx = BACK_WALL_INDEX_MAP.get(st.id) ?? 0;
+                const stagger = showAllTags && !isHovered ? (canonicalIdx % 2 === 0 ? 0 : 24) : 0;
+                ty = Math.round(st.y + st.h - 1 + stagger);
                 pointerBelow = false;
-              } else if (st.tier === 'mid') {
-                ty = st.y - boxH - 5;
-                pointerBelow = true;
               } else {
-                // Lower scholar/geek desks: sit neatly right above the desk top edge
-                ty = st.y - boxH - 5;
+                // Mid islands & lower scholar desks: sit neatly right above the top edge
+                ty = Math.round(st.y - boxH - 6);
                 pointerBelow = true;
               }
-              ty = Math.max(8, Math.min(ARCADE_H - boxH - 8, ty));
+              // Keep clear of Top HUD bar (y < 58) and Bottom HUD bar (y > 676 - boxH) at 1280x610
+              ty = Math.round(Math.max(58, Math.min(ARCADE_H - boxH - 44, ty)));
+              const boxX = Math.round(cx - boxW / 2);
+              const strokeCol = isFocused
+                ? isFeatured
+                  ? '#fde047'
+                  : st.accent
+                : isFeatured
+                  ? '#f59e0b'
+                  : '#6366f1';
 
               return (
                 <g
@@ -970,47 +1035,47 @@ export function PixelArcadeHall({
                     handleStationClick(st, true);
                   }}
                 >
-                  {/* Subtle pixel drop shadow */}
+                  {/* Crisp pixel drop shadow */}
                   <rect
-                    x={cx - boxW / 2 + 1.5}
+                    x={boxX + 2}
                     y={ty + 2}
                     width={boxW}
                     height={boxH}
-                    rx="5"
+                    rx="3"
                     fill="#070412"
-                    opacity="0.55"
+                    opacity="0.65"
                   />
                   {/* Compact neon-trimmed dark arcade pill */}
                   <rect
-                    x={cx - boxW / 2}
+                    x={boxX}
                     y={ty}
                     width={boxW}
                     height={boxH}
-                    rx="5"
+                    rx="3"
                     fill="#120c28"
-                    fillOpacity={isFocused ? '0.94' : '0.84'}
-                    stroke={isFocused ? st.accent : '#6366f1'}
-                    strokeWidth={isFocused ? '1.8' : '1.1'}
+                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    stroke={strokeCol}
+                    strokeWidth={isFocused ? '2' : '1.2'}
                   />
                   {/* Pointer chevron toward model */}
                   {pointerBelow ? (
                     <polygon
-                      points={`${cx - 4},${ty + boxH} ${cx + 4},${ty + boxH} ${cx},${ty + boxH + 4.5}`}
-                      fill={isFocused ? st.accent : '#6366f1'}
+                      points={`${cx - 5},${ty + boxH} ${cx + 5},${ty + boxH} ${cx},${ty + boxH + 5}`}
+                      fill={strokeCol}
                     />
                   ) : (
                     <polygon
-                      points={`${cx - 4},${ty} ${cx + 4},${ty} ${cx},${ty - 4.5}`}
-                      fill={isFocused ? st.accent : '#6366f1'}
+                      points={`${cx - 5},${ty} ${cx + 5},${ty} ${cx},${ty - 5}`}
+                      fill={strokeCol}
                     />
                   )}
                   <text
                     x={cx}
-                    y={ty + (useDetail ? 13.5 : 13)}
+                    y={ty + (useDetail ? 16 : 15)}
                     textAnchor="middle"
                     fontSize={titleFs}
                     fontWeight="800"
-                    fill="#fef9c3"
+                    fill={isFeatured ? '#fde047' : '#fef9c3'}
                     style={{ userSelect: 'none' }}
                   >
                     {titleText}
@@ -1018,11 +1083,11 @@ export function PixelArcadeHall({
                   {useDetail && (
                     <text
                       x={cx}
-                      y={ty + 25.5}
+                      y={ty + 31}
                       textAnchor="middle"
                       fontSize={hintFs}
                       fontWeight="700"
-                      fill={isNear ? '#67e8f9' : '#cbd5e1'}
+                      fill={isNear ? '#67e8f9' : isFeatured ? '#fde68a' : '#e2e8f0'}
                       style={{ userSelect: 'none' }}
                     >
                       {hintText}
@@ -1048,7 +1113,7 @@ export function PixelArcadeHall({
                     <span className="truncate">{pickerStation.label}</span>
                   </div>
                   <div className="text-[10px] font-bold opacity-80">
-                    点击任意游戏 · 立即开玩
+                    点击或按数字键 1–{pickerStation.pickerOptions.length} 立即开玩
                   </div>
                 </div>
                 <button
@@ -1065,7 +1130,7 @@ export function PixelArcadeHall({
               </div>
 
               <div className="grid max-h-[240px] grid-cols-1 gap-1.5 overflow-y-auto p-2.5">
-                {pickerStation.pickerOptions.map((opt) => (
+                {pickerStation.pickerOptions.map((opt, idx) => (
                   <button
                     key={opt.gameId}
                     type="button"
@@ -1082,6 +1147,7 @@ export function PixelArcadeHall({
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-[var(--px-fg)]">
+                          <span className="mr-1 font-mono text-[10px] opacity-65">[{idx + 1}]</span>
                           {opt.title}
                         </div>
                         <div className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
@@ -1089,8 +1155,9 @@ export function PixelArcadeHall({
                         </div>
                       </div>
                     </div>
-                    <span className="px-plate shrink-0 text-[10px]">
-                      开玩 ▶
+                    <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+                      <span>开玩</span>
+                      <PixelUiIcon name="play" size={10} />
                     </span>
                   </button>
                 ))}
@@ -1162,8 +1229,9 @@ export function PixelArcadeHall({
                       </div>
                     </div>
                   </div>
-                  <span className="px-plate shrink-0 text-[10px]">
-                    开玩 ▶
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+                    <span>开玩</span>
+                    <PixelUiIcon name="play" size={10} />
                   </span>
                 </button>
               ))}
@@ -1296,9 +1364,9 @@ export function PixelArcadeHall({
                   soundEngine.playClick();
                   onOpenArcade();
                 }}
-                className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
+                className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
-                <Gamepad2 className="h-4 w-4" />
+                <PixelUiIcon name="gamepad" size={16} />
                 <span>29款目录</span>
               </button>
               <button
@@ -1417,13 +1485,13 @@ export function PixelArcadeHall({
         </div>
       )}
 
-      {/* Desktop Bottom-Left Control Hint */}
-      <div className="px-plate pointer-events-none fixed bottom-3 left-4 z-20 hidden text-[11px] font-bold xl:inline-flex">
-        WASD / 点击散步 · 点击任意街机直接开玩 · [E] 互动 · [Ctrl+K] 传送
+      {/* Desktop Bottom-Left Control Hint (compact so it never crowds 1280x610 desks or bottom-right switcher) */}
+      <div className="px-plate pointer-events-none fixed bottom-2.5 left-3 z-20 hidden text-[10px] font-bold xl:inline-flex">
+        WASD / 点击散步 · [E] 互动 · [1-5] 表情 · [Ctrl+K] 传送
       </div>
 
       {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
-      <div className="fixed right-4 bottom-3 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
+      <div className="fixed right-3 bottom-2.5 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
         <div className="relative">
           {emotePickerOpen && (
             <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">

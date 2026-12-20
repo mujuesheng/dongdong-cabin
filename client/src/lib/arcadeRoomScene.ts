@@ -482,7 +482,7 @@ function pSparkle4(
   pRect(ctx, icx, icy, 1, 1, coreCol, alpha);
 }
 
-/** Crisp floor reflection rect (pure layered translucent rects, zero shadowBlur) */
+/** Crisp CRT floor reflection bands (pure integer-pixel layered translucent rects, zero shadowBlur, zero allocations) */
 function drawFloorReflection(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -490,29 +490,57 @@ function drawFloorReflection(
   w: number,
   h: number,
   color: string,
-  intensity = 0.22
+  intensity = 0.22,
+  flicker = 1
 ): void {
-  pRect(ctx, x - 6, y, w + 12, h + 6, color, intensity * 0.35);
-  pRect(ctx, x, y + 1, w, h, color, intensity * 0.65);
-  pRect(ctx, x + 6, y + 2, Math.max(4, w - 12), Math.max(2, Math.round(h * 0.45)), '#ffffff', intensity * 0.22);
+  const eff = intensity * flicker;
+  if (eff <= 0.01 || w <= 0 || h <= 0) return;
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iw = Math.round(w);
+  const ih = Math.round(h);
+
+  // Broad soft floor wash
+  pRect(ctx, ix - 4, iy, iw + 8, ih + 4, color, eff * 0.28);
+
+  // Discrete horizontal integer-pixel CRT scan reflection bands stepping down across the floor
+  const bandStep = ih >= 14 ? 4 : 3;
+  const maxBands = ih >= 18 ? 4 : 3;
+  for (let b = 0; b < maxBands; b++) {
+    const by = iy + 1 + b * bandStep;
+    if (by >= iy + ih + 2) break;
+    const inset = b * 4;
+    const bw = iw - inset * 2;
+    if (bw <= 4) break;
+    const falloff = 1 - b * 0.22;
+    pRect(ctx, ix + inset, by, bw, 2, color, eff * 0.62 * falloff);
+    if (b < 2 && bw > 12) {
+      pRect(ctx, ix + inset + 4, by, bw - 8, 1, '#ffffff', eff * 0.22 * falloff);
+    }
+  }
 }
 
-/** Selection bracket frame when a station is hovered or nearby */
+/** Selection bracket frame when a station is hovered or nearby (pure integer pixels, zero shadowBlur) */
 function drawStationHighlight(
   ctx: CanvasRenderingContext2D,
   st: ArcadeStationDef,
-  timeSec: number
+  timeSec: number,
+  reducedMotion = false
 ): void {
-  const pulse = 0.62 + 0.38 * Math.sin(timeSec * 6.5);
+  const pulse = reducedMotion ? 0.86 : 0.62 + 0.38 * Math.sin(timeSec * 6.5);
   const c = st.accent;
+  const sx = Math.round(st.x);
+  const sy = Math.round(st.y);
+  const sw = Math.round(st.w);
+  const sh = Math.round(st.h);
   // Soft translucent border aura (no shadowBlur!)
-  pRect(ctx, st.x - 3, st.y - 3, st.w + 6, st.h + 6, c, 0.12 * pulse);
+  pRect(ctx, sx - 3, sy - 3, sw + 6, sh + 6, c, 0.12 * pulse);
   // Crisp corner L-brackets
   const arm = 12;
-  const x0 = st.x - 3;
-  const y0 = st.y - 3;
-  const x1 = st.x + st.w + 3;
-  const y1 = st.y + st.h + 3;
+  const x0 = sx - 3;
+  const y0 = sy - 3;
+  const x1 = sx + sw + 3;
+  const y1 = sy + sh + 3;
   // Top-left
   pRect(ctx, x0, y0, arm, 2, c, 0.95);
   pRect(ctx, x0, y0, 2, arm, c, 0.95);
@@ -530,6 +558,118 @@ function drawStationHighlight(
   pRect(ctx, x1 - 3, y0 + 1, 2, 2, '#ffffff', 0.9 * pulse);
   pRect(ctx, x0 + 1, y1 - 3, 2, 2, '#ffffff', 0.9 * pulse);
   pRect(ctx, x1 - 3, y1 - 3, 2, 2, '#ffffff', 0.9 * pulse);
+}
+
+// ============================================================================
+// Daily Featured Cabinet Rotation (Deterministic Local YYYY-MM-DD Hash, Zero Alloc)
+// ============================================================================
+
+const FEATURED_CANDIDATE_STATIONS: readonly ArcadeStationDef[] = ARCADE_STATIONS.filter(
+  (s) => s.id !== 'exit_loft' && s.id !== 'hub_kiosk'
+);
+
+let cachedFeaturedDayStamp = -1;
+let cachedFeaturedStationId: string = FEATURED_CANDIDATE_STATIONS[0]?.id ?? 'pacman';
+let lastFeaturedCheckMs = 0;
+
+function hashLocalDateKey(year: number, month1Based: number, day: number): number {
+  // Deterministic FNV-1a over "YYYY-MM-DD" using pure integer arithmetic (zero string allocations)
+  let h = 2166136261;
+  h = Math.imul(h ^ (48 + (Math.floor(year / 1000) % 10)), 16777619);
+  h = Math.imul(h ^ (48 + (Math.floor(year / 100) % 10)), 16777619);
+  h = Math.imul(h ^ (48 + (Math.floor(year / 10) % 10)), 16777619);
+  h = Math.imul(h ^ (48 + (year % 10)), 16777619);
+  h = Math.imul(h ^ 45, 16777619);
+  h = Math.imul(h ^ (48 + (Math.floor(month1Based / 10) % 10)), 16777619);
+  h = Math.imul(h ^ (48 + (month1Based % 10)), 16777619);
+  h = Math.imul(h ^ 45, 16777619);
+  h = Math.imul(h ^ (48 + (Math.floor(day / 10) % 10)), 16777619);
+  h = Math.imul(h ^ (48 + (day % 10)), 16777619);
+  return h >>> 0;
+}
+
+/** Deterministic daily featured arcade station ID based on local YYYY-MM-DD date. */
+export function getDailyFeaturedArcadeStationId(date?: Date): string {
+  const count = FEATURED_CANDIDATE_STATIONS.length;
+  if (count === 0) return 'pacman';
+  if (date) {
+    const idx = hashLocalDateKey(date.getFullYear(), date.getMonth() + 1, date.getDate()) % count;
+    return FEATURED_CANDIDATE_STATIONS[idx]!.id;
+  }
+  const nowMs = Date.now();
+  if (cachedFeaturedDayStamp === -1 || nowMs - lastFeaturedCheckMs > 60_000) {
+    lastFeaturedCheckMs = nowMs;
+    const d = new Date(nowMs);
+    const stamp = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    if (stamp !== cachedFeaturedDayStamp) {
+      cachedFeaturedDayStamp = stamp;
+      const idx = hashLocalDateKey(d.getFullYear(), d.getMonth() + 1, d.getDate()) % count;
+      cachedFeaturedStationId = FEATURED_CANDIDATE_STATIONS[idx]!.id;
+    }
+  }
+  return cachedFeaturedStationId;
+}
+
+/** Subtle golden featured-cabinet crown & stepped-pixel halo indicator (zero shadowBlur, zero alloc) */
+function drawFeaturedCabinetCrown(
+  ctx: CanvasRenderingContext2D,
+  st: ArcadeStationDef,
+  timeSec: number,
+  reducedMotion: boolean
+): void {
+  const pulse = reducedMotion ? 0.85 : 0.68 + 0.32 * Math.sin(timeSec * 3.8);
+  const bob = reducedMotion ? 0 : Math.round(Math.sin(timeSec * 3.0));
+  const sx = Math.round(st.x);
+  const sy = Math.round(st.y);
+  const sw = Math.round(st.w);
+  const sh = Math.round(st.h);
+
+  // Subtle golden top crest shimmer + corner pips framing the featured cabinet
+  pRect(ctx, sx + 4, sy - 2, sw - 8, 2, '#fde047', 0.45 * pulse);
+  pRect(ctx, sx + 10, sy - 2, Math.max(4, sw - 20), 1, '#ffffff', 0.4 * pulse);
+  pRect(ctx, sx - 2, sy - 2, 4, 2, '#f59e0b', 0.82);
+  pRect(ctx, sx - 2, sy - 2, 2, 4, '#f59e0b', 0.82);
+  pRect(ctx, sx + sw - 2, sy - 2, 4, 2, '#f59e0b', 0.82);
+  pRect(ctx, sx + sw, sy - 2, 2, 4, '#f59e0b', 0.82);
+  // Subtle warm golden floor halo accent beneath featured cabinet
+  pRect(ctx, sx + 8, sy + sh - 2, sw - 16, 2, '#fde047', 0.34 * pulse);
+
+  // Position crown cleanly above back-wall cabinets, or perched on top-right corner for mid/front islands so it never collides with centered SVG nameplates
+  const cx = st.tier === 'back' ? Math.round(sx + sw / 2) : Math.round(sx + sw - 15);
+  const cy = (st.tier === 'back' ? Math.max(14, sy - 13) : Math.max(14, sy - 8)) + bob;
+
+  // Layered stepped-pixel golden halo behind crown (no shadowBlur!)
+  pRect(ctx, cx - 12, cy - 3, 24, 14, '#f59e0b', 0.14 * pulse);
+  pRect(ctx, cx - 9, cy - 1, 18, 10, '#fde047', 0.24 * pulse);
+
+  // Handcrafted 13x9 integer-pixel golden crown
+  const ox = cx - 6;
+  const oy = cy;
+  // Dark bronze outline
+  pRect(ctx, ox, oy + 2, 13, 7, '#451a03');
+  pRect(ctx, ox + 1, oy + 1, 3, 2, '#451a03');
+  pRect(ctx, ox + 5, oy, 3, 3, '#451a03');
+  pRect(ctx, ox + 9, oy + 1, 3, 2, '#451a03');
+  // Gold crown body & prongs
+  pRect(ctx, ox + 1, oy + 3, 11, 5, '#f59e0b');
+  pRect(ctx, ox + 2, oy + 2, 1, 2, '#fde047');
+  pRect(ctx, ox + 6, oy + 1, 1, 3, '#fde047');
+  pRect(ctx, ox + 10, oy + 2, 1, 2, '#fde047');
+  // Bright gold band & specular pixels
+  pRect(ctx, ox + 2, oy + 4, 9, 2, '#fde047');
+  pRect(ctx, ox + 6, oy + 1, 1, 1, '#ffffff');
+  pRect(ctx, ox + 2, oy + 2, 1, 1, '#ffffff', 0.85);
+  // Crown base jewels
+  pRect(ctx, ox + 2, oy + 6, 9, 1, '#b45309');
+  pRect(ctx, ox + 6, oy + 5, 1, 2, '#f43f5e');
+  pRect(ctx, ox + 3, oy + 5, 1, 1, '#38bdf8');
+  pRect(ctx, ox + 9, oy + 5, 1, 1, '#38bdf8');
+
+  // Flanking golden pixel sparkles
+  const sp1 = reducedMotion ? 0.55 : 0.45 + 0.45 * Math.sin(timeSec * 5.2);
+  const sp2 = reducedMotion ? 0.45 : 0.45 + 0.45 * Math.cos(timeSec * 5.2);
+  pSparkle4(ctx, ox - 4, oy + 2, 2, '#fde047', '#ffffff', sp1);
+  pSparkle4(ctx, ox + 16, oy + 1, 2, '#fde047', '#ffffff', sp2);
 }
 
 // ============================================================================
@@ -765,13 +905,190 @@ function buildStaticArcadeBackdrop(): HTMLCanvasElement {
 // Animated Overhead Architecture (Marquee, Neon Molding, Lanterns, Sparkles)
 // ============================================================================
 
+const MOLDING_SEG_COLORS = ['#22d3ee', '#f472b6', '#fbbf24', '#a78bfa'] as const;
+const MARQUEE_BULB_COLS = ['#fef08a', '#38bdf8', '#f472b6', '#facc15'] as const;
+const HANGING_LANTERNS = [
+  { x: 64, col: '#fbbf24', core: '#fef9c3', ph: 0.0 },
+  { x: 328, col: '#f472b6', core: '#fdf2f8', ph: 1.4 },
+  { x: 952, col: '#38bdf8', core: '#e0f2fe', ph: 2.7 },
+  { x: 1216, col: '#fbbf24', core: '#fef9c3', ph: 4.1 },
+] as const;
+
+const BREAKOUT_BRICK_COLS = ['#f43f5e', '#fb923c', '#facc15', '#34d399', '#38bdf8'] as const;
+const HUB_CROWN_COLS = ['#fde047', '#38bdf8', '#f472b6', '#4ade80'] as const;
+const HUB_TILE_COLS = ['#38bdf8', '#f472b6', '#facc15', '#34d399', '#a78bfa', '#fb923c'] as const;
+const TETRIS_STACK_COLS = ['#22d3ee', '#f472b6', '#facc15', '#fb923c', '#a855f7', '#4ade80'] as const;
+const SNAKE_PATH_PTS: readonly (readonly [number, number])[] = [
+  [8, 10], [14, 10], [20, 10], [26, 10], [32, 10], [38, 10],
+  [38, 16], [38, 22], [38, 28], [32, 28], [26, 28], [20, 28],
+  [14, 28], [8, 28], [8, 22], [8, 16],
+];
+const WHACK_HOLE_OFFSETS: readonly (readonly [number, number])[] = [
+  [14, 60],
+  [30, 72],
+  [46, 60],
+];
+const BUBBLE_CLUSTER_COLS = ['#f472b6', '#38bdf8', '#facc15', '#a78bfa', '#34d399'] as const;
+const RHYTHM_SPEAKER_Y_OFFSETS = [34, 60, 84] as const;
+const RHYTHM_LANE_COLS = ['#f472b6', '#38bdf8', '#facc15', '#4ade80'] as const;
+const RHYTHM_PAD_OFFSETS: readonly (readonly [number, number, string])[] = [
+  [14, 6, '#f472b6'],
+  [38, 11, '#38bdf8'],
+  [62, 3, '#facc15'],
+  [84, 6, '#4ade80'],
+];
+const DORM_BAR_Y_OFFSETS = [30, 84, 124] as const;
+const PINBALL_BUMPER_OFFSETS: readonly (readonly [number, number, string])[] = [
+  [48, 56, '#22d3ee'],
+  [86, 52, '#facc15'],
+  [124, 58, '#f472b6'],
+];
+const CARDS_FAN_OFFSETS: readonly { readonly dx: number; readonly dy: number; readonly pip: string }[] = [
+  { dx: -24, dy: -6, pip: '#ef4444' },
+  { dx: -12, dy: -10, pip: '#0f172a' },
+  { dx: 0, dy: -8, pip: '#ef4444' },
+  { dx: 12, dy: -4, pip: '#0f172a' },
+];
+const POKER_CHIP_STACKS: readonly { readonly dx: number; readonly dy: number; readonly col: string; readonly h: number }[] = [
+  { dx: -44, dy: 0, col: '#ef4444', h: 10 },
+  { dx: -34, dy: 4, col: '#38bdf8', h: 7 },
+  { dx: 34, dy: 2, col: '#facc15', h: 12 },
+];
+const LEETCODE_CODE_COLS = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#c084fc'] as const;
+const LEETCODE_RGB_COLS = ['#ef4444', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a855f7', '#ec4899'] as const;
+
+interface BackCabinetReflectionDef {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly color: string;
+  readonly baseIntensity: number;
+  readonly phase: number;
+  readonly rate: number;
+}
+
+const BACK_CABINET_FLOOR_REFLECTIONS: readonly BackCabinetReflectionDef[] = [
+  { x: 26, y: 265, w: 76, h: 16, color: '#fbbf24', baseIntensity: 0.22, phase: 0.2, rate: 2.4 }, // exit_loft warm stairs
+  { x: 126, y: 265, w: 92, h: 20, color: '#38bdf8', baseIntensity: 0.28, phase: 0.9, rate: 3.6 }, // dungeon portal
+  { x: 244, y: 265, w: 78, h: 16, color: '#facc15', baseIntensity: 0.25, phase: 1.7, rate: 4.8 }, // pacman CRT
+  { x: 344, y: 265, w: 60, h: 16, color: '#f472b6', baseIntensity: 0.25, phase: 2.3, rate: 5.2 }, // breakout CRT
+  { x: 418, y: 265, w: 60, h: 16, color: '#38bdf8', baseIntensity: 0.25, phase: 3.1, rate: 4.5 }, // galaga CRT
+  { x: 498, y: 266, w: 108, h: 20, color: '#fde047', baseIntensity: 0.27, phase: 3.9, rate: 3.9 }, // hub kiosk
+  { x: 626, y: 265, w: 60, h: 16, color: '#a78bfa', baseIntensity: 0.25, phase: 4.6, rate: 5.0 }, // tetris CRT
+  { x: 700, y: 265, w: 60, h: 16, color: '#34d399', baseIntensity: 0.25, phase: 5.2, rate: 4.3 }, // snake CRT
+  { x: 780, y: 265, w: 62, h: 16, color: '#fb923c', baseIntensity: 0.24, phase: 0.6, rate: 3.8 }, // whack carnival
+  { x: 856, y: 265, w: 62, h: 16, color: '#f472b6', baseIntensity: 0.25, phase: 1.4, rate: 4.6 }, // bubble CRT
+  { x: 938, y: 266, w: 104, h: 20, color: '#ec4899', baseIntensity: 0.28, phase: 2.1, rate: 7.4 }, // rhythm dance pad
+  { x: 1062, y: 265, w: 80, h: 15, color: '#84cc16', baseIntensity: 0.19, phase: 2.9, rate: 2.8 }, // archery booth
+  { x: 1166, y: 265, w: 88, h: 18, color: '#a855f7', baseIntensity: 0.27, phase: 4.1, rate: 6.2 }, // dorm 404 door
+];
+
+/** Subtle animated CRT floor reflection bands cast beneath back-wall cabinets onto oak & carpet edge (zero alloc) */
+function drawBackWallFloorReflections(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  reducedMotion: boolean
+): void {
+  for (let i = 0; i < BACK_CABINET_FLOOR_REFLECTIONS.length; i++) {
+    const r = BACK_CABINET_FLOOR_REFLECTIONS[i]!;
+    // Gentle stepped CRT luminance flicker (or calm steady sheen when reducedMotion)
+    const crtFlicker = reducedMotion
+      ? 0.86
+      : 0.8 + 0.14 * Math.sin(timeSec * r.rate + r.phase) + 0.06 * Math.sin(timeSec * (r.rate * 2.7) + r.phase * 1.9);
+    drawFloorReflection(ctx, r.x, r.y, r.w, r.h, r.color, r.baseIntensity, crtFlicker);
+  }
+}
+
+/** Crisp stepped-pixel neon marquee chase lights + fascia pulse bar (layered cleanly over BOTH HD & procedural backdrops!) */
+function drawArcadeMarqueeChaseOverlay(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  reducedMotion: boolean
+): void {
+  const mx = 342;
+  const my = 12;
+  const mw = 596;
+  const mh = 72;
+  const step = reducedMotion ? 0 : Math.floor(timeSec * 6);
+  const fasciaShift = reducedMotion ? 0 : Math.floor(timeSec * 4);
+
+  // 1. Top & bottom marquee perimeter clockwise stepped-pixel chase bulbs
+  let idx = 0;
+  for (let bx = mx + 8; bx <= mx + mw - 12; bx += 16) {
+    const topState = (idx + step) & 3;
+    const botState = (((idx - step) % 4) + 4) & 3;
+    const colTop = MARQUEE_BULB_COLS[(idx + (step >> 1)) & 3]!;
+    const colBot = MARQUEE_BULB_COLS[(idx + ((step >> 1) + 2)) & 3]!;
+
+    if (topState === 0) {
+      pRect(ctx, bx - 2, my + 3, 8, 8, colTop, 0.2);
+      pRect(ctx, bx, my + 5, 4, 4, colTop, 0.92);
+      pRect(ctx, bx + 1, my + 6, 2, 2, '#ffffff', 0.95);
+    } else if (topState === 1) {
+      pRect(ctx, bx, my + 5, 4, 4, colTop, 0.42);
+    }
+
+    if (botState === 0) {
+      pRect(ctx, bx - 2, my + mh - 11, 8, 8, colBot, 0.2);
+      pRect(ctx, bx, my + mh - 9, 4, 4, colBot, 0.92);
+      pRect(ctx, bx + 1, my + mh - 8, 2, 2, '#ffffff', 0.95);
+    } else if (botState === 1) {
+      pRect(ctx, bx, my + mh - 9, 4, 4, colBot, 0.42);
+    }
+    idx++;
+  }
+
+  // Left & right vertical marquee chase bulbs
+  let vIdx = 0;
+  for (let by = my + 18; by <= my + mh - 20; by += 14) {
+    const leftLit = (((vIdx - step) % 3) + 3) % 3 === 0;
+    const rightLit = (vIdx + step) % 3 === 0;
+    if (leftLit) {
+      pRect(ctx, mx + 3, by - 2, 8, 8, '#fde047', 0.18);
+      pRect(ctx, mx + 5, by, 4, 4, '#fde047', 0.9);
+      pRect(ctx, mx + 6, by + 1, 2, 2, '#ffffff', 0.9);
+    }
+    if (rightLit) {
+      pRect(ctx, mx + mw - 11, by - 2, 8, 8, '#38bdf8', 0.18);
+      pRect(ctx, mx + mw - 9, by, 4, 4, '#38bdf8', 0.9);
+      pRect(ctx, mx + mw - 8, by + 1, 2, 2, '#ffffff', 0.9);
+    }
+    vIdx++;
+  }
+
+  // 2. Full-width arcade neon fascia chase bar (y = 113..116)
+  for (let seg = 0; seg < 40; seg++) {
+    const sx = seg * 32;
+    const col = MOLDING_SEG_COLORS[(seg + fasciaShift) & 3]!;
+    const wave = (((seg - fasciaShift) % 8) + 8) & 7;
+    if (wave === 0) {
+      pRect(ctx, sx, 111, 30, 7, col, 0.16);
+      pRect(ctx, sx + 1, 113, 28, 2, col, 0.78);
+      pRect(ctx, sx + 6, 113, 18, 1, '#ffffff', 0.72);
+    } else if (wave === 1) {
+      pRect(ctx, sx + 2, 113, 26, 2, col, 0.36);
+      pRect(ctx, sx + 8, 113, 14, 1, '#ffffff', 0.32);
+    } else {
+      pRect(ctx, sx + 2, 113, 26, 2, col, 0.14);
+    }
+  }
+
+  // 3. Gentle warm breath halo on the 4 hanging starlight lanterns
+  for (let i = 0; i < HANGING_LANTERNS.length; i++) {
+    const l = HANGING_LANTERNS[i]!;
+    const lp = reducedMotion ? 0.8 : 0.65 + 0.35 * Math.sin(timeSec * 3.1 + l.ph);
+    pRect(ctx, l.x - 18, 44, 36, 36, l.col, 0.08 * lp);
+    pRect(ctx, l.x - 10, 50, 20, 22, l.core, 0.12 * lp);
+  }
+}
+
 function drawNeonWallMolding(ctx: CanvasRenderingContext2D, timeSec: number): void {
-  const segColors = ['#22d3ee', '#f472b6', '#fbbf24', '#a78bfa'] as const;
   const shift = Math.floor(timeSec * 3.5);
   // Upper molding tube along y = 114
   pRect(ctx, 0, 113, ARCADE_W, 4, '#140c18');
   for (let x = 0; x < ARCADE_W; x += 32) {
-    const col = segColors[(Math.floor(x / 32) + shift) % segColors.length];
+    const col = MOLDING_SEG_COLORS[(Math.floor(x / 32) + shift) % MOLDING_SEG_COLORS.length]!;
     pRect(ctx, x, 114, 30, 2, col, 0.92);
     pRect(ctx, x + 2, 114, 26, 1, '#ffffff', 0.55);
     // Ambient soft neon spill onto walnut wall (translucent rect, zero shadowBlur)
@@ -806,11 +1123,10 @@ function drawArcadeMarqueeBanner(ctx: CanvasRenderingContext2D, timeSec: number)
 
   // Chasing warm gold / cyan / sakura pixel marquee bulbs around perimeter
   const bulbPhase = Math.floor(timeSec * 6);
-  const bulbCols = ['#fef08a', '#38bdf8', '#f472b6', '#facc15'];
   for (let bx = mx + 8; bx <= mx + mw - 12; bx += 14) {
     const idx = Math.floor((bx - mx) / 14);
     const on = (idx + bulbPhase) % 3 !== 0;
-    const col = bulbCols[(idx + Math.floor(bulbPhase / 2)) % bulbCols.length];
+    const col = MARQUEE_BULB_COLS[(idx + Math.floor(bulbPhase / 2)) % MARQUEE_BULB_COLS.length]!;
     // Top row
     pRect(ctx, bx, my + 5, 4, 4, on ? col : '#451a03');
     if (on) pRect(ctx, bx + 1, my + 6, 2, 2, '#ffffff');
@@ -849,30 +1165,27 @@ function drawArcadeMarqueeBanner(ctx: CanvasRenderingContext2D, timeSec: number)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const shimmer = 0.85 + 0.15 * Math.sin(timeSec * 5);
+  const mcx = Math.round(mx + mw / 2);
 
   ctx.font = '900 11px "Courier New", monospace';
   ctx.fillStyle = '#082f49';
-  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  27 GAMES  ★', mx + mw / 2 + 1, my + 26);
-  ctx.fillStyle = `rgba(103, 232, 249, ${shimmer.toFixed(2)})`;
-  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  27 GAMES  ★', mx + mw / 2, my + 25);
+  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  29 GAMES  ★', mcx + 1, my + 26);
+  ctx.globalAlpha = shimmer;
+  ctx.fillStyle = '#67e8f9';
+  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  29 GAMES  ★', mcx, my + 25);
+  ctx.globalAlpha = 1;
 
   ctx.font = '900 22px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.fillStyle = '#3b0764';
-  ctx.fillText('东 东 像 素 游 艺 厅', mx + mw / 2 + 2, my + 48);
+  ctx.fillText('东 东 像 素 游 艺 厅', mcx + 2, my + 48);
   ctx.fillStyle = '#fde047';
-  ctx.fillText('东 东 像 素 游 艺 厅', mx + mw / 2, my + 46);
+  ctx.fillText('东 东 像 素 游 艺 厅', mcx, my + 46);
   ctx.restore();
 }
 
 function drawHangingStarlightLanterns(ctx: CanvasRenderingContext2D, timeSec: number): void {
-  const lanterns = [
-    { x: 64, col: '#fbbf24', core: '#fef9c3', ph: 0.0 },
-    { x: 328, col: '#f472b6', core: '#fdf2f8', ph: 1.4 },
-    { x: 952, col: '#38bdf8', core: '#e0f2fe', ph: 2.7 },
-    { x: 1216, col: '#fbbf24', core: '#fef9c3', ph: 4.1 },
-  ];
-
-  for (const l of lanterns) {
+  for (let i = 0; i < HANGING_LANTERNS.length; i++) {
+    const l = HANGING_LANTERNS[i]!;
     const sway = Math.round(Math.sin(timeSec * 1.6 + l.ph) * 2);
     const pulse = 0.72 + 0.28 * Math.sin(timeSec * 3.2 + l.ph);
     const lx = l.x + sway;
@@ -934,7 +1247,7 @@ function drawExitLoftStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
-  ctx.fillText('↑ LOFT', x + w / 2, y + 12);
+  ctx.fillText('↑ LOFT', Math.round(x + w / 2), Math.round(y + 12));
   ctx.restore();
 }
 
@@ -1009,7 +1322,7 @@ function drawPacmanStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.fillText('PAC-GHOST', x + w / 2, y + 17);
+  ctx.fillText('PAC-GHOST', Math.round(x + w / 2), Math.round(y + 17));
   ctx.restore();
 
   // CRT Screen bezel & live animated maze attract-mode
@@ -1091,12 +1404,11 @@ function drawTwinBreakoutGalagaStation(
   const bh = 50;
   bevelRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, '#0f172a', '#020617');
   pRect(ctx, bx, by, bw, bh, '#050816');
-  const brickCols = ['#f43f5e', '#fb923c', '#facc15', '#34d399', '#38bdf8'];
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 5; col++) {
       // One brick disappears cyclically for live break feel
       if (row === 3 && col === Math.floor(timeSec * 2) % 5) continue;
-      pRect(ctx, bx + 3 + col * 9, by + 4 + row * 5, 8, 4, brickCols[(row + col) % brickCols.length]);
+      pRect(ctx, bx + 3 + col * 9, by + 4 + row * 5, 8, 4, BREAKOUT_BRICK_COLS[(row + col) % BREAKOUT_BRICK_COLS.length]!);
     }
   }
   const padX = bx + 8 + Math.round((0.5 + 0.5 * Math.sin(timeSec * 3.1)) * (bw - 30));
@@ -1166,9 +1478,8 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
 
   // Crown LED arch topper
   bevelRect(ctx, x + 12, y, w - 24, 16, '#f59e0b', '#3b1506');
-  const crownCols = ['#fde047', '#38bdf8', '#f472b6', '#4ade80'];
   for (let i = 0; i < 6; i++) {
-    const col = crownCols[(i + Math.floor(timeSec * 5)) % crownCols.length];
+    const col = HUB_CROWN_COLS[(i + Math.floor(timeSec * 5)) % HUB_CROWN_COLS.length]!;
     pRect(ctx, x + 18 + i * 14, y + 5, 8, 6, col);
     pRect(ctx, x + 20 + i * 14, y + 6, 4, 2, '#ffffff', 0.8);
   }
@@ -1178,7 +1489,7 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   pRect(ctx, x + 3, y + 17, 3, h - 20, '#facc15');
   pRect(ctx, x + w - 6, y + 17, 3, h - 20, '#facc15');
 
-  // Wide glowing 27-Game Catalog Monitor
+  // Wide glowing 29-Game Catalog Monitor
   const sx = x + 12;
   const sy = y + 24;
   const sw = w - 24;
@@ -1186,7 +1497,6 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
   bevelRect(ctx, sx - 2, sy - 2, sw + 4, sh + 4, '#f59e0b', '#1e1b4b');
   pRect(ctx, sx, sy, sw, sh, '#090d24');
   // Animated grid of tiny colorful pixel game tiles
-  const tileCols = ['#38bdf8', '#f472b6', '#facc15', '#34d399', '#a78bfa', '#fb923c'];
   const activeTile = Math.floor(timeSec * 3.2) % 8;
   for (let r = 0; r < 2; r++) {
     for (let c = 0; c < 4; c++) {
@@ -1194,16 +1504,17 @@ function drawHubKioskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef
       const tx = sx + 6 + c * 21;
       const ty = sy + 20 + r * 16;
       const isLit = idx === activeTile;
-      pRect(ctx, tx, ty, 17, 12, isLit ? '#ffffff' : tileCols[idx % tileCols.length], isLit ? 0.95 : 0.72);
+      const tileCol = HUB_TILE_COLS[idx % HUB_TILE_COLS.length]!;
+      pRect(ctx, tx, ty, 17, 12, isLit ? '#ffffff' : tileCol, isLit ? 0.95 : 0.72);
       pRect(ctx, tx + 2, ty + 2, 13, 8, '#0f172a');
-      pRect(ctx, tx + 4, ty + 4, 9, 4, tileCols[idx % tileCols.length]);
+      pRect(ctx, tx + 4, ty + 4, 9, 4, tileCol);
     }
   }
   ctx.save();
   ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde047';
-  ctx.fillText('27 GAMES HUB', cx, sy + 13);
+  ctx.fillText('29 GAMES HUB', Math.round(cx), Math.round(sy + 13));
   ctx.restore();
 
   // Sloped twin-joystick console & honey-coin dispenser
@@ -1247,10 +1558,9 @@ function drawTwinTetrisSnakeStation(
   bevelRect(ctx, tx - 2, ty - 2, bw + 4, bh + 4, '#0f172a', '#020617');
   pRect(ctx, tx, ty, bw, bh, '#09061a');
   // Bottom stacked tetromino blocks
-  const stackCols = ['#22d3ee', '#f472b6', '#facc15', '#fb923c', '#a855f7', '#4ade80'];
   for (let c = 0; c < 6; c++) {
-    pRect(ctx, tx + 2 + c * 8, ty + bh - 8, 7, 6, stackCols[c]);
-    if (c !== 3) pRect(ctx, tx + 2 + c * 8, ty + bh - 15, 7, 6, stackCols[(c + 2) % 6]);
+    pRect(ctx, tx + 2 + c * 8, ty + bh - 8, 7, 6, TETRIS_STACK_COLS[c]!);
+    if (c !== 3) pRect(ctx, tx + 2 + c * 8, ty + bh - 15, 7, 6, TETRIS_STACK_COLS[(c + 2) % 6]!);
   }
   // Animated falling T-piece
   const dropY = ty + 3 + Math.round(((timeSec * 16) % 24));
@@ -1277,13 +1587,8 @@ function drawTwinTetrisSnakeStation(
   pRect(ctx, nx, ny, bw, bh, '#031510');
   // Slithering neon green snake path
   const phase = Math.floor(timeSec * 6);
-  const snakePts = [
-    [8, 10], [14, 10], [20, 10], [26, 10], [32, 10], [38, 10],
-    [38, 16], [38, 22], [38, 28], [32, 28], [26, 28], [20, 28],
-    [14, 28], [8, 28], [8, 22], [8, 16],
-  ];
   for (let s = 0; s < 6; s++) {
-    const pt = snakePts[(phase + s) % snakePts.length];
+    const pt = SNAKE_PATH_PTS[(phase + s) % SNAKE_PATH_PTS.length]!;
     pRect(ctx, nx + pt[0], ny + pt[1], 5, 5, s === 5 ? '#a7f3d0' : '#22c55e');
   }
   // Twinkling ruby apple
@@ -1320,20 +1625,17 @@ function drawTwinWhackBubbleStation(
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fbbf24';
-  ctx.fillText('WHACK!', x + cw / 2, y + 33);
+  ctx.fillText('WHACK!', Math.round(x + cw / 2), Math.round(y + 33));
   ctx.restore();
 
   // Sloped emerald meadow whack deck with 3 holes + popping pixel fox-mole!
   bevelRect(ctx, x + 4, y + 48, cw - 8, 42, '#15803d', '#14532d');
-  const holes = [
-    [x + 14, y + 60],
-    [x + 30, y + 72],
-    [x + 46, y + 60],
-  ];
   const activeHole = Math.floor(timeSec * 2.2) % 3;
   const popProgress = Math.sin(((timeSec * 2.2) % 1) * Math.PI);
-  for (let i = 0; i < holes.length; i++) {
-    const [hx, hy] = holes[i];
+  for (let i = 0; i < WHACK_HOLE_OFFSETS.length; i++) {
+    const hole = WHACK_HOLE_OFFSETS[i]!;
+    const hx = x + hole[0];
+    const hy = y + hole[1];
     pRect(ctx, hx, hy + 6, 12, 6, '#1c1917');
     if (i === activeHole) {
       const rise = Math.round(popProgress * 10);
@@ -1368,13 +1670,12 @@ function drawTwinWhackBubbleStation(
   bevelRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, '#1e1b4b', '#09071a');
   pRect(ctx, bx, by, bw, bh, '#0f172a');
   // Clustered hexagon starlight bubbles
-  const bCols = ['#f472b6', '#38bdf8', '#facc15', '#a78bfa', '#34d399'];
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 5; col++) {
       const ox = bx + 4 + col * 9 + (row % 2) * 4;
       const oy = by + 4 + row * 7;
       if (ox + 6 > bx + bw) continue;
-      pRect(ctx, ox, oy, 7, 6, bCols[(row * 2 + col) % bCols.length]);
+      pRect(ctx, ox, oy, 7, 6, BUBBLE_CLUSTER_COLS[(row * 2 + col) % BUBBLE_CLUSTER_COLS.length]!);
       pRect(ctx, ox + 1, oy + 1, 2, 2, '#ffffff', 0.85);
     }
   }
@@ -1404,7 +1705,8 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   bevelRect(ctx, x, y + 16, 18, 86, '#0f172a', '#ec4899');
   bevelRect(ctx, x + w - 18, y + 16, 18, 86, '#0f172a', '#22d3ee');
   const coneR = beat > 0.65 ? 5 : 4;
-  for (const sy of [y + 34, y + 60, y + 84]) {
+  for (let i = 0; i < RHYTHM_SPEAKER_Y_OFFSETS.length; i++) {
+    const sy = y + RHYTHM_SPEAKER_Y_OFFSETS[i]!;
     pEllipse(ctx, x + 9, sy, coneR + 1, coneR + 1, '#ec4899', 0.85);
     pEllipse(ctx, x + 9, sy, coneR - 1, coneR - 1, '#1e1b4b');
     pEllipse(ctx, x + w - 9, sy, coneR + 1, coneR + 1, '#22d3ee', 0.85);
@@ -1417,7 +1719,7 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fef08a';
-  ctx.fillText('BEAT FURRY', x + w / 2, y + 15);
+  ctx.fillText('BEAT FURRY', Math.round(x + w / 2), Math.round(y + 15));
   ctx.restore();
 
   // 4-lane vertical falling rhythm note screen
@@ -1426,17 +1728,17 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   const sw = w - 44;
   const sh = 62;
   pRect(ctx, sx, sy, sw, sh, '#050816');
-  const laneCols = ['#f472b6', '#38bdf8', '#facc15', '#4ade80'];
   const laneW = Math.floor(sw / 4);
   for (let l = 0; l < 4; l++) {
     const lx = sx + l * laneW;
+    const laneCol = RHYTHM_LANE_COLS[l]!;
     pRect(ctx, lx, sy, 1, sh, '#1e293b');
     // Receptor bar near bottom
-    pRect(ctx, lx + 2, sy + sh - 10, laneW - 3, 5, laneCols[l], 0.45);
+    pRect(ctx, lx + 2, sy + sh - 10, laneW - 3, 5, laneCol, 0.45);
     // Falling notes
     for (let n = 0; n < 2; n++) {
       const ny = sy + Math.round(((timeSec * 42 + l * 19 + n * 31) % (sh - 10)));
-      pRect(ctx, lx + 2, ny, laneW - 3, 5, laneCols[l]);
+      pRect(ctx, lx + 2, ny, laneW - 3, 5, laneCol);
       pRect(ctx, lx + 3, ny + 1, laneW - 5, 2, '#ffffff', 0.85);
     }
   }
@@ -1445,14 +1747,11 @@ function drawRhythmStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, 
   const py = y + h - 24;
   bevelRect(ctx, x + 4, py, w - 8, 24, '#334155', '#0f172a');
   const activePad = Math.floor(timeSec * 4) % 4;
-  const padBoxes = [
-    [x + 14, py + 6, '#f472b6'],
-    [x + 38, py + 11, '#38bdf8'],
-    [x + 62, py + 3, '#facc15'],
-    [x + 84, py + 6, '#4ade80'],
-  ] as const;
-  for (let i = 0; i < padBoxes.length; i++) {
-    const [px, ppy, col] = padBoxes[i];
+  for (let i = 0; i < RHYTHM_PAD_OFFSETS.length; i++) {
+    const pad = RHYTHM_PAD_OFFSETS[i]!;
+    const px = x + pad[0];
+    const ppy = py + pad[1];
+    const col = pad[2];
     const lit = i === activePad;
     pRect(ctx, px, ppy, 16, 10, lit ? col : shadeHex(col, -0.55));
     if (lit) pRect(ctx, px + 3, ppy + 2, 10, 6, '#ffffff', 0.75);
@@ -1525,7 +1824,8 @@ function drawDorm404Station(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   bevelRect(ctx, x + 12, y + 16, w - 24, h - 18, '#1e293b', '#020617');
   pRect(ctx, x + 16, y + 20, w - 32, h - 26, '#14192b');
   // Steel reinforcement bars & bolts
-  for (const by of [y + 30, y + 84, y + 124]) {
+  for (let i = 0; i < DORM_BAR_Y_OFFSETS.length; i++) {
+    const by = y + DORM_BAR_Y_OFFSETS[i]!;
     pRect(ctx, x + 14, by, w - 28, 6, '#334155');
     pRect(ctx, x + 16, by + 2, 2, 2, '#94a3b8');
     pRect(ctx, x + w - 18, by + 2, 2, 2, '#94a3b8');
@@ -1540,8 +1840,9 @@ function drawDorm404Station(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   ctx.save();
   ctx.font = '900 11px monospace';
   ctx.textAlign = 'center';
-  ctx.fillStyle = `rgba(254, 240, 138, ${flicker})`;
-  ctx.fillText('404', x + w / 2, y + 15);
+  ctx.globalAlpha = flicker;
+  ctx.fillStyle = '#fef08a';
+  ctx.fillText('404', Math.round(x + w / 2), Math.round(y + 15));
   ctx.restore();
 
   // Heavy padlock & handle
@@ -1563,9 +1864,10 @@ function drawDorm404Station(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
 
 function drawRacerCockpitStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, timeSec: number): void {
   const { x, y, w, h } = st;
-  // Floor contact shadow & crimson-sunset floor reflection
+  const crtFlicker = 0.84 + 0.16 * Math.sin(timeSec * 5.6 + 0.7);
+  // Floor contact shadow & crimson-sunset floor reflection bands
   pEllipse(ctx, x + w / 2, y + h - 8, w / 2 - 4, 16, '#090616', 0.55);
-  drawFloorReflection(ctx, x + 18, y + h - 10, w - 36, 16, '#ef4444', 0.24);
+  drawFloorReflection(ctx, x + 18, y + h - 10, w - 36, 16, '#ef4444', 0.25, crtFlicker);
 
   // Twin rear spoiler wing on left/rear of cockpit
   bevelRect(ctx, x + 8, y + 22, 16, 48, '#b91c1c', '#3b0707');
@@ -1606,7 +1908,7 @@ function drawRacerCockpitStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1e1b4b';
-  ctx.fillText('OUTRUN GT', x + 143, y + 22);
+  ctx.fillText('OUTRUN GT', Math.round(x + 143), Math.round(y + 22));
   ctx.restore();
 
   const sx = x + 108;
@@ -1723,9 +2025,9 @@ function drawPinballStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#67e8f9';
-  ctx.fillText('STAR PINBALL', x + w / 2, y + 17);
+  ctx.fillText('STAR PINBALL', Math.round(x + w / 2), Math.round(y + 17));
   ctx.fillStyle = '#fde047';
-  ctx.fillText('884,200', x + w / 2, y + 30);
+  ctx.fillText('884,200', Math.round(x + w / 2), Math.round(y + 30));
   ctx.restore();
 
   // Slanted Pinball Cabinet Body & Playfield Glass
@@ -1736,13 +2038,11 @@ function drawPinballStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef,
   pRect(ctx, x + 14, y + 90, w - 28, 2, '#f472b6');
 
   // Glowing cyan, gold & pink pop-bumpers on playfield
-  const bumpers = [
-    [x + 48, y + 56, '#22d3ee'],
-    [x + 86, y + 52, '#facc15'],
-    [x + 124, y + 58, '#f472b6'],
-  ] as const;
-  for (let i = 0; i < bumpers.length; i++) {
-    const [bx, by, col] = bumpers[i];
+  for (let i = 0; i < PINBALL_BUMPER_OFFSETS.length; i++) {
+    const b = PINBALL_BUMPER_OFFSETS[i]!;
+    const bx = x + b[0];
+    const by = y + b[1];
+    const col = b[2];
     const lit = Math.floor(timeSec * 5 + i) % 3 === 0;
     pEllipse(ctx, bx, by, 9, 6, lit ? '#ffffff' : col);
     pEllipse(ctx, bx, by, 5, 3, col);
@@ -1779,7 +2079,8 @@ function drawCardsTableStation(ctx: CanvasRenderingContext2D, st: ArcadeStationD
   drawFloorReflection(ctx, x + 28, y + h - 12, w - 56, 14, '#10b981', 0.18);
 
   // Two plush oak tavern stools flanking the card table
-  for (const sx of [x + 14, x + w - 14]) {
+  for (let side = 0; side < 2; side++) {
+    const sx = side === 0 ? x + 14 : x + w - 14;
     pRect(ctx, sx - 6, y + 76, 3, 30, '#593318');
     pRect(ctx, sx + 3, y + 76, 3, 30, '#593318');
     pEllipse(ctx, sx, y + 74, 14, 8, '#7c2d12');
@@ -1802,25 +2103,16 @@ function drawCardsTableStation(ctx: CanvasRenderingContext2D, st: ArcadeStationD
   pEllipse(ctx, cx, cy - 1, 44, 13, '#047857');
 
   // Fanned pixel playing cards with crimson hearts & black spades
-  const cards = [
-    { dx: -24, dy: -6, pip: '#ef4444' },
-    { dx: -12, dy: -10, pip: '#0f172a' },
-    { dx: 0, dy: -8, pip: '#ef4444' },
-    { dx: 12, dy: -4, pip: '#0f172a' },
-  ];
-  for (const c of cards) {
+  for (let i = 0; i < CARDS_FAN_OFFSETS.length; i++) {
+    const c = CARDS_FAN_OFFSETS[i]!;
     bevelRect(ctx, cx + c.dx, cy + c.dy, 11, 15, '#ffffff', '#334155');
     pRect(ctx, cx + c.dx + 3, cy + c.dy + 4, 4, 4, c.pip);
     pRect(ctx, cx + c.dx + 4, cy + c.dy + 9, 2, 2, c.pip);
   }
 
   // Stacked poker chip towers (red, cyan, gold)
-  const stacks = [
-    { dx: -44, dy: 0, col: '#ef4444', h: 10 },
-    { dx: -34, dy: 4, col: '#38bdf8', h: 7 },
-    { dx: 34, dy: 2, col: '#facc15', h: 12 },
-  ];
-  for (const s of stacks) {
+  for (let i = 0; i < POKER_CHIP_STACKS.length; i++) {
+    const s = POKER_CHIP_STACKS[i]!;
     for (let k = 0; k < s.h; k += 2) {
       pRect(ctx, cx + s.dx, cy + s.dy - k, 8, 2, k % 4 === 0 ? s.col : '#ffffff');
     }
@@ -1844,7 +2136,8 @@ function drawBoardTableStation(ctx: CanvasRenderingContext2D, st: ArcadeStationD
   drawFloorReflection(ctx, x + 22, y + h - 12, w - 44, 14, '#f59e0b', 0.18);
 
   // Two velvet cushioned lounge stools
-  for (const sx of [x + 12, x + w - 12]) {
+  for (let side = 0; side < 2; side++) {
+    const sx = side === 0 ? x + 12 : x + w - 12;
     pRect(ctx, sx - 5, y + 78, 3, 28, '#593318');
     pRect(ctx, sx + 2, y + 78, 3, 28, '#593318');
     pEllipse(ctx, sx, y + 75, 12, 7, '#4c1d95');
@@ -1984,8 +2277,10 @@ function drawDemidovichDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStat
 function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStationDef, timeSec: number): void {
   const { x, y, w, h } = st;
   const cx = x + w / 2;
+  const monitorFlicker = 0.85 + 0.15 * Math.sin(timeSec * 4.4 + 1.1);
 
   pRect(ctx, x + 6, y + h - 8, w - 12, 12, '#090616', 0.52);
+  drawFloorReflection(ctx, x + 22, y + h - 10, w - 44, 14, '#38bdf8', 0.2, monitorFlicker);
 
   // Dark Carbon-Steel Geek Battlestation Desk
   bevelRect(ctx, x + 4, y + 68, w - 8, 56, '#1e293b', '#020617');
@@ -2011,14 +2306,13 @@ function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   pRect(ctx, m1x + 14, m1y + 6, 4, 4, '#facc15');
   pRect(ctx, m1x + 20, m1y + 6, 4, 4, '#22c55e');
   // Live scrolling syntax-colored pixel code lines
-  const codeCols = ['#38bdf8', '#f472b6', '#facc15', '#4ade80', '#c084fc'];
   const scrollRow = Math.floor(timeSec * 2.8);
   for (let row = 0; row < 7; row++) {
     const ry = m1y + 16 + row * 5;
     const indent = ((row + scrollRow) % 3) * 8;
     const seg1 = 14 + (((row + scrollRow) * 11) % 24);
     const seg2 = 16 + (((row + scrollRow) * 17) % 32);
-    pRect(ctx, m1x + 10 + indent, ry, seg1, 3, codeCols[(row + scrollRow) % codeCols.length]);
+    pRect(ctx, m1x + 10 + indent, ry, seg1, 3, LEETCODE_CODE_COLS[(row + scrollRow) % LEETCODE_CODE_COLS.length]!);
     pRect(ctx, m1x + 14 + indent + seg1, ry, Math.min(seg2, mw - 30 - indent - seg1), 3, '#cbd5e1', 0.78);
   }
 
@@ -2031,7 +2325,7 @@ function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   ctx.font = '900 9px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#4ade80';
-  ctx.fillText('HOT 100 · AC ✓', m2x + mw / 2, m1y + 24);
+  ctx.fillText('HOT 100 · AC ✓', Math.round(m2x + mw / 2), Math.round(m1y + 24));
   ctx.restore();
   // Animated runtime benchmark bars
   const barPulse = 0.7 + 0.3 * Math.sin(timeSec * 4);
@@ -2042,11 +2336,12 @@ function drawLeetCodeDeskStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
 
   // Animated Rainbow RGB Mechanical Keyboard!
   bevelRect(ctx, cx - 54, y + 66, 86, 16, '#0f172a', '#475569');
-  const rgbCols = ['#ef4444', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a855f7', '#ec4899'];
+  const rgbStep = Math.floor(timeSec * 6);
   for (let k = 0; k < 12; k++) {
-    const col = rgbCols[(k + Math.floor(timeSec * 6)) % rgbCols.length];
-    pRect(ctx, cx - 50 + k * 6.5, y + 70, 5, 3, col);
-    pRect(ctx, cx - 50 + k * 6.5, y + 75, 5, 3, rgbCols[(k + 2 + Math.floor(timeSec * 6)) % rgbCols.length]);
+    const kx = Math.round(cx - 50 + k * 6.5);
+    const col = LEETCODE_RGB_COLS[(k + rgbStep) % LEETCODE_RGB_COLS.length]!;
+    pRect(ctx, kx, y + 70, 5, 3, col);
+    pRect(ctx, kx, y + 75, 5, 3, LEETCODE_RGB_COLS[(k + 2 + rgbStep) % LEETCODE_RGB_COLS.length]!);
   }
   // Gaming mouse on glowing pad
   bevelRect(ctx, cx + 44, y + 66, 26, 16, '#1e1b4b', '#38bdf8');
@@ -2091,9 +2386,9 @@ function drawCSQuizPodiumStation(ctx: CanvasRenderingContext2D, st: ArcadeStatio
   ctx.font = '900 10px monospace';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#67e8f9';
-  ctx.fillText('CS QUIZ ARENA', cx, y + 81);
+  ctx.fillText('CS QUIZ ARENA', Math.round(cx), Math.round(y + 81));
   ctx.fillStyle = '#fde047';
-  ctx.fillText('100 QUESTIONS ★', cx, y + 95);
+  ctx.fillText('100 QUESTIONS ★', Math.round(cx), Math.round(y + 95));
   ctx.restore();
 
   // Slanted Walnut Podium Countertop
@@ -2136,7 +2431,9 @@ function drawStationById(
   ctx: CanvasRenderingContext2D,
   st: ArcadeStationDef,
   timeSec: number,
-  isHovered: boolean
+  isHovered: boolean,
+  isFeatured: boolean,
+  reducedMotion: boolean
 ): void {
   switch (st.id) {
     case 'exit_loft':
@@ -2195,26 +2492,73 @@ function drawStationById(
       break;
   }
 
+  if (isFeatured) {
+    drawFeaturedCabinetCrown(ctx, st, timeSec, reducedMotion);
+  }
   if (isHovered) {
-    drawStationHighlight(ctx, st, timeSec);
+    drawStationHighlight(ctx, st, timeSec, reducedMotion);
   }
 }
 
-// Animated ceiling prism sparkle dots & drifting ambient arcade motes
-const CEILING_PRISMS = Array.from({ length: 24 }, (_, i) => ({
+// Animated ceiling prism sparkle dots & drifting ambient upper-marquee neon dust motes (pre-allocated, zero per-frame alloc)
+const CEILING_PRISMS = Array.from({ length: 20 }, (_, i) => ({
   x: 42 + Math.round(hash2d(i, 91) * 1196),
-  y: 18 + Math.round(hash2d(i, 92) * 102),
+  y: 16 + Math.round(hash2d(i, 92) * 96),
   phase: hash2d(i, 93) * Math.PI * 2,
-  speed: 1.6 + hash2d(i, 94) * 2.2,
-  col: ['#fef08a', '#67e8f9', '#f9a8d4', '#c4b5fd'][i % 4],
+  speed: 1.5 + hash2d(i, 94) * 2.0,
+  col: (['#fef08a', '#67e8f9', '#f9a8d4', '#c4b5fd'] as const)[i % 4]!,
 }));
 
-function drawAmbientPrismSparkles(ctx: CanvasRenderingContext2D, timeSec: number): void {
-  for (const p of CEILING_PRISMS) {
+const UPPER_NEON_DUST_MOTES = Array.from({ length: 30 }, (_, i) => ({
+  baseX: 32 + Math.round(hash2d(i, 121) * 1216),
+  baseY: 14 + Math.round(hash2d(i, 122) * 108),
+  riseSpeed: 3.5 + hash2d(i, 123) * 5.5,
+  swayAmp: 2 + Math.round(hash2d(i, 124) * 5),
+  swaySpeed: 0.6 + hash2d(i, 125) * 0.9,
+  phase: hash2d(i, 126) * Math.PI * 2,
+  size: i % 3 === 0 ? 2 : 1,
+  col: (['#fde047', '#67e8f9', '#f9a8d4', '#c4b5fd', '#ffffff'] as const)[i % 5]!,
+}));
+
+function drawAmbientMarqueeAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  reducedMotion: boolean
+): void {
+  // 1. Subtle floating pixel dust motes catching neon glow strictly in the upper marquee/fascia zone (y: 12..126)
+  for (let i = 0; i < UPPER_NEON_DUST_MOTES.length; i++) {
+    const m = UPPER_NEON_DUST_MOTES[i]!;
+    if (reducedMotion) {
+      if (i % 2 !== 0) continue;
+      pRect(ctx, m.baseX, m.baseY, m.size, m.size, m.col, 0.28);
+      continue;
+    }
+    const span = 112;
+    const rawY = m.baseY - timeSec * m.riseSpeed;
+    const wrappedOffset = (((rawY - 12) % span) + span) % span;
+    const my = Math.round(12 + wrappedOffset);
+    const mx = Math.round(m.baseX + Math.sin(timeSec * m.swaySpeed + m.phase) * m.swayAmp);
+    // Soft fade near top/bottom edges of the upper neon zone so motes never pop in/out abruptly
+    const edgeFade = Math.min(1, Math.min((my - 10) / 16, (126 - my) / 18));
+    const shimmer = 0.55 + 0.45 * Math.sin(timeSec * 2.2 + m.phase);
+    const alpha = 0.16 + 0.3 * shimmer * edgeFade;
+    if (alpha > 0.08) {
+      pRect(ctx, mx, my, m.size, m.size, m.col, alpha);
+    }
+  }
+
+  // 2. Refined upper ceiling prism sparkles (strictly above cabinet labels)
+  for (let i = 0; i < CEILING_PRISMS.length; i++) {
+    const p = CEILING_PRISMS[i]!;
+    if (reducedMotion) {
+      if (i % 3 !== 0) continue;
+      pSparkle4(ctx, p.x, p.y, 2, p.col, '#ffffff', 0.32);
+      continue;
+    }
     const twinkle = Math.max(0, Math.sin(timeSec * p.speed + p.phase));
-    if (twinkle < 0.25) continue;
-    const dx = Math.round(Math.sin(timeSec * 0.7 + p.phase) * 4);
-    pSparkle4(ctx, p.x + dx, p.y, twinkle > 0.75 ? 3 : 2, p.col, '#ffffff', twinkle * 0.85);
+    if (twinkle < 0.32) continue;
+    const dx = Math.round(Math.sin(timeSec * 0.7 + p.phase) * 3);
+    pSparkle4(ctx, p.x + dx, p.y, twinkle > 0.8 ? 3 : 2, p.col, '#ffffff', twinkle * 0.62);
   }
 }
 
@@ -2248,37 +2592,22 @@ export const ARCADE_TROPHY_KIOSK_STATION: ArcadeStationDef = {
 function drawChampionTrophyKioskLandmark(
   ctx: CanvasRenderingContext2D,
   timeSec: number,
-  hovered: boolean
+  hovered: boolean,
+  reducedMotion: boolean
 ): void {
   const cx = 1206;
   const bottomY = 670;
-  const pulse = 0.84 + 0.16 * Math.sin(timeSec * 3.1);
+  const pulse = reducedMotion ? 0.9 : 0.84 + 0.16 * Math.sin(timeSec * 3.1);
 
-  ctx.save();
-  // Grounded carpet shadow + cyan/gold neon floor reflection under the octagonal pedestal
-  ctx.fillStyle = 'rgba(10, 6, 24, 0.52)';
-  ctx.beginPath();
-  ctx.ellipse(cx, bottomY - 2, 42, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Grounded integer-pixel carpet shadow + layered CRT/neon floor halo (zero radialGradient, zero shadowBlur)
+  pEllipse(ctx, cx, bottomY - 2, 42, 11, '#0a0618', 0.52);
+  drawFloorReflection(ctx, cx - 36, bottomY - 10, 72, 16, '#22d3ee', hovered ? 0.34 : 0.22, pulse);
+  pEllipse(ctx, cx, bottomY - 6, 30, 8, '#fde047', hovered ? 0.24 : 0.14 * pulse);
 
-  const floorGlow = ctx.createRadialGradient(cx, bottomY - 6, 6, cx, bottomY - 6, 54);
-  floorGlow.addColorStop(0, `rgba(34, 211, 238, ${(hovered ? 0.34 : 0.22 * pulse).toFixed(3)})`);
-  floorGlow.addColorStop(0.55, `rgba(253, 224, 71, ${(hovered ? 0.18 : 0.1 * pulse).toFixed(3)})`);
-  floorGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
-  ctx.fillStyle = floorGlow;
-  ctx.beginPath();
-  ctx.ellipse(cx, bottomY - 4, 54, 16, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Top starlight neon crown aura
-  const crownGlow = ctx.createRadialGradient(cx, bottomY - 154, 4, cx, bottomY - 154, hovered ? 52 : 38);
-  crownGlow.addColorStop(0, `rgba(254, 240, 138, ${(hovered ? 0.44 : 0.28 * pulse).toFixed(3)})`);
-  crownGlow.addColorStop(0.55, `rgba(34, 211, 238, ${(hovered ? 0.22 : 0.12 * pulse).toFixed(3)})`);
-  crownGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
-  ctx.fillStyle = crownGlow;
-  ctx.beginPath();
-  ctx.arc(cx, bottomY - 154, hovered ? 52 : 38, 0, Math.PI * 2);
-  ctx.fill();
+  // Stepped integer-pixel top starlight neon crown aura (zero radialGradient allocation)
+  const crownOuterR = hovered ? 46 : 36;
+  pEllipse(ctx, cx, bottomY - 154, crownOuterR, Math.round(crownOuterR * 0.72), '#22d3ee', hovered ? 0.18 : 0.11 * pulse);
+  pEllipse(ctx, cx, bottomY - 154, Math.round(crownOuterR * 0.62), Math.round(crownOuterR * 0.48), '#fef08a', hovered ? 0.3 : 0.2 * pulse);
 
   // Handcrafted HD pixel-art Champion Trophy & Prize Kiosk (120x240 -> 88x176 fits cleanly in lower-right honor corner)
   const drawn = drawModularSpriteBottom(
@@ -2296,17 +2625,14 @@ function drawChampionTrophyKioskLandmark(
   }
 
   // Orbiting crisp pixel sparkles around the golden champion trophy & star crown
-  const tw = Math.sin(timeSec * 4.4);
+  const tw = reducedMotion ? 0.5 : Math.sin(timeSec * 4.4);
   if (tw > 0.1 || hovered) {
     pSparkle4(ctx, cx - 30, bottomY - 122, 3, '#67e8f9', '#ffffff', hovered ? 0.95 : 0.78);
     pSparkle4(ctx, cx + 30, bottomY - 138, 3, '#fde047', '#ffffff', hovered ? 0.95 : 0.78);
   }
   if (hovered) {
-    ctx.strokeStyle = '#fde047';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(1162.5, 494.5, 87, 175);
+    drawStationHighlight(ctx, ARCADE_TROPHY_KIOSK_STATION, timeSec, reducedMotion);
   }
-  ctx.restore();
 }
 
 export function renderArcadeHallScene(
@@ -2315,12 +2641,15 @@ export function renderArcadeHallScene(
   hoveredId: string | null,
   _playerPos?: { x: number; y: number } | null,
   renderDepthEntities?: (layer: ArcadeDepthLayer) => void,
-  showTrophyKiosk = false
+  showTrophyKiosk = false,
+  reducedMotion = false
 ): void {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
+  const featuredId = getDailyFeaturedArcadeStationId();
   const hdArcadeDrawn = drawHdSceneBackdrop(ctx, 'outer_arcade', ARCADE_W, ARCADE_H, 'night', { isIndoor: true });
+
   if (!hdArcadeDrawn) {
     if (!cachedStaticBackdrop) {
       cachedStaticBackdrop = buildStaticArcadeBackdrop();
@@ -2333,49 +2662,59 @@ export function renderArcadeHallScene(
     drawHangingStarlightLanterns(ctx, timeSec);
 
     // Tier A: Back wall grand arcade gallery (already painted in HD outer_arcade!)
-    for (const st of BACK_STATIONS) {
-      drawStationById(ctx, st, timeSec, hoveredId === st.id);
+    for (let i = 0; i < BACK_STATIONS.length; i++) {
+      const st = BACK_STATIONS[i]!;
+      drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
     }
-  } else if (hoveredId) {
-    // Crisp hover highlight outline on hovered HD back-wall arcade cabinet!
-    const hovBack = BACK_STATIONS.find((st) => st.id === hoveredId);
-    if (hovBack) {
-      ctx.save();
-      ctx.strokeStyle = hovBack.accent;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(Math.round(hovBack.x) + 1.5, Math.round(hovBack.y) + 1.5, Math.round(hovBack.w) - 3, Math.round(hovBack.h) - 3);
-      ctx.restore();
+  } else {
+    // Live CRT floor reflection bands cast beneath back-wall cabinets on the HD backdrop
+    drawBackWallFloorReflections(ctx, timeSec, reducedMotion);
+
+    // Golden featured-cabinet crown + crisp integer-pixel hover highlight on HD back-wall cabinets
+    for (let i = 0; i < BACK_STATIONS.length; i++) {
+      const st = BACK_STATIONS[i]!;
+      if (featuredId === st.id) {
+        drawFeaturedCabinetCrown(ctx, st, timeSec, reducedMotion);
+      }
+      if (hoveredId === st.id) {
+        drawStationHighlight(ctx, st, timeSec, reducedMotion);
+      }
     }
   }
 
-  // Entities standing in upper aisle (y < 480)
+  // Animated stepped-pixel neon marquee chase lights + fascia pulse bar (active on BOTH HD & procedural backdrops!)
+  drawArcadeMarqueeChaseOverlay(ctx, timeSec, reducedMotion);
+
+  // Entities standing in upper aisle (y < 448)
   if (renderDepthEntities) {
     renderDepthEntities('upper');
   }
 
   // Tier B: Central floor showpiece islands
-  for (const st of MID_STATIONS) {
-    drawStationById(ctx, st, timeSec, hoveredId === st.id);
+  for (let i = 0; i < MID_STATIONS.length; i++) {
+    const st = MID_STATIONS[i]!;
+    drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
   }
 
-  // Entities standing in middle aisle (480 <= y < 650)
+  // Entities standing in middle aisle (448 <= y < 632)
   if (renderDepthEntities) {
     renderDepthEntities('mid');
   }
 
   // Tier C: Lower scholar & geek study lounge + Built Arcade Champion Trophy Kiosk in honor corner
-  for (const st of FRONT_STATIONS) {
-    drawStationById(ctx, st, timeSec, hoveredId === st.id);
+  for (let i = 0; i < FRONT_STATIONS.length; i++) {
+    const st = FRONT_STATIONS[i]!;
+    drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
   }
   if (showTrophyKiosk) {
-    drawChampionTrophyKioskLandmark(ctx, timeSec, hoveredId === ARCADE_TROPHY_KIOSK_STATION.id);
+    drawChampionTrophyKioskLandmark(ctx, timeSec, hoveredId === ARCADE_TROPHY_KIOSK_STATION.id, reducedMotion);
   }
 
-  // Entities standing in bottom edge (y >= 650)
+  // Entities standing in bottom edge (y >= 632)
   if (renderDepthEntities) {
     renderDepthEntities('lower');
   }
 
-  // Top ceiling prism sparkle overlay
-  drawAmbientPrismSparkles(ctx, timeSec);
+  // Upper marquee pixel dust motes & ceiling prism sparkle atmosphere overlay
+  drawAmbientMarqueeAtmosphere(ctx, timeSec, reducedMotion);
 }
