@@ -459,6 +459,17 @@ export function LighthouseMysteryGame({
     () => getLighthouseFloorClues(floorId),
     [floorId]
   );
+  const currentFloorClueTotal = currentFloorClues.length > 0 ? currentFloorClues.length : 1;
+  const currentFloorClueFound = useMemo(
+    () =>
+      currentFloorClues.length > 0
+        ? currentFloorClues.filter((c) => foundClues.includes(c.id)).length
+        : fresnelCompleted
+          ? 1
+          : 0,
+    [currentFloorClues, foundClues, fresnelCompleted]
+  );
+  const currentFloorCleared = currentFloorClueFound >= currentFloorClueTotal;
   const allCluesCollected = foundClues.length >= LIGHTHOUSE_CLUES.length;
   const chapterProgress = useMemo(
     () =>
@@ -1523,12 +1534,25 @@ export function LighthouseMysteryGame({
     });
   }, [phase, stageMode, currentBeat, currentFloor, playerDisplayName, backlog.pushEntry]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
-        if (e.repeat) return;
+        if (e.repeat || e.defaultPrevented) return;
+        const fullscreenModal = document.querySelector<HTMLElement>(
+          '.px-modal[data-px-fullscreen="true"]'
+        );
+        if (fullscreenModal) {
+          e.preventDefault();
+          const fsBtn = fullscreenModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fullscreenModal.removeAttribute('data-px-fullscreen');
+          }
+          return;
+        }
         if (activeDeathIdRef.current || liveRef.current.symphonyAnimating) return;
         if (toolsMenuRef.current?.open) {
           e.preventDefault();
@@ -1588,6 +1612,20 @@ export function LighthouseMysteryGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'h' || e.key === 'H')
+      ) {
+        if (modalOpenRef.current) return;
+        e.preventDefault();
+        toolsMenuRef.current?.removeAttribute('open');
+        handleRequestPuzzleHint();
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -1710,6 +1748,7 @@ export function LighthouseMysteryGame({
     handleClimbStairs,
     handleExitLighthouse,
     handleMinigameClose,
+    handleRequestPuzzleHint,
     mobileMenuOpen,
     showBacklog,
     showNotebook,
@@ -2485,10 +2524,10 @@ export function LighthouseMysteryGame({
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head [@media(max-height:660px)]:!py-1.5">
-            <div className="flex items-center gap-2">
-              <PixelUiIcon name="book" size={15} />
-              <span className="text-sm font-black tracking-wide">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelUiIcon name="book" size={15} className="shrink-0" />
+              <span className="truncate text-sm font-black tracking-wide">
                 《1998 星光灯塔海难案卷》· {chapterProgress.currentChapter.fullLabel}
               </span>
             </div>
@@ -2496,7 +2535,7 @@ export function LighthouseMysteryGame({
               type="button"
               onClick={() => setShowNotebook(false)}
               aria-label="关闭"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2628,8 +2667,8 @@ export function LighthouseMysteryGame({
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitLighthouse}
@@ -2638,16 +2677,16 @@ export function LighthouseMysteryGame({
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>返回</span>
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                   <PixelUiIcon name="hall" size={18} />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-base font-black tracking-wide sm:text-lg">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
                     《{LIGHTHOUSE_LOBBY_META.title}》
                   </h1>
                   {save.cleared && (
-                    <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                    <span className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !py-0.5 !text-xs !text-emerald-300">
                       <PixelUiIcon name="star" size={12} />
                       <span>已通关 · {save.clearCount} 次</span>
                     </span>
@@ -2775,7 +2814,7 @@ export function LighthouseMysteryGame({
         <KoiParticleOverlay ref={koiRef} />
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap [@media(max-height:660px)]:!py-1.5">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <button
               type="button"
               onClick={handleExitLighthouse}
@@ -2784,7 +2823,7 @@ export function LighthouseMysteryGame({
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>返回</span>
             </button>
-            <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[11px]">
+            <span className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !py-0.5 !text-[11px]">
               <PixelUiIcon name="trophy" size={12} />
               <span>{LIGHTHOUSE_ENDING_META.badge}</span>
             </span>
@@ -2890,8 +2929,8 @@ export function LighthouseMysteryGame({
     >
       <KoiParticleOverlay ref={koiRef} />
 
-      {/* SLIM TOP HUD — 返回 + 4-Floor Switcher + Case Dossier */}
-      <header className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
+      {/* SLIM TOP HUD — 返回 + 4-Floor Switcher + Clue Badge + Case Dossier */}
+      <header className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden">
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -2902,13 +2941,37 @@ export function LighthouseMysteryGame({
             <span>返回</span>
           </button>
 
-          <span className="px-plate hidden shrink-0 items-center gap-1 md:inline-flex">
-            <PixelUiIcon name="hall" size={13} />
-            <span>{currentFloor.code} · {currentFloor.name}</span>
+          <span className="px-plate hidden min-w-0 shrink items-center gap-1 whitespace-nowrap md:inline-flex">
+            <PixelUiIcon name="hall" size={13} className="shrink-0" />
+            <span className="truncate">{currentFloor.code} · {currentFloor.name}</span>
+          </span>
+
+          <span
+            className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !text-[10px] ${
+              currentFloorCleared
+                ? '!border-emerald-400/65 !bg-emerald-950/60 !text-emerald-300'
+                : ''
+            }`}
+            title={
+              currentFloorClues.length > 0
+                ? `当前楼层线索进度 ${currentFloorClueFound}/${currentFloorClueTotal}`
+                : fresnelCompleted
+                  ? '顶层菲涅尔主棱镜已校准'
+                  : '顶层菲涅尔主棱镜待校准'
+            }
+          >
+            {currentFloorCleared ? (
+              <span>✓ 本区已查清</span>
+            ) : (
+              <>
+                <PixelUiIcon name="notes" size={12} />
+                <span>线索 {currentFloorClueFound}/{currentFloorClueTotal}</span>
+              </>
+            )}
           </span>
 
           {/* Free 4-Floor Vertical Switcher Strip */}
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             {LIGHTHOUSE_FLOORS.map((fl) => {
               const active = fl.id === floorId;
               const flClues = getLighthouseFloorClues(fl.id);
@@ -2957,7 +3020,7 @@ export function LighthouseMysteryGame({
             type="button"
             onClick={handleRequestPuzzleHint}
             className="px-btn px-btn-accent"
-            title="获取渐进式解谜提示（首次轻提示，再次点击触发精准位置高亮脉冲）"
+            title="获取渐进式解谜提示（首次轻提示，再次点击触发精准位置高亮脉冲）(H)"
           >
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />

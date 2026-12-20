@@ -1536,6 +1536,12 @@ export function SnowstormManorGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
+  const closeHeaderDetails = useCallback(() => {
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
+  }, []);
+
   // Close any open header <details> dropdown whenever a modal/overlay opens
   useEffect(() => {
     if (
@@ -1546,13 +1552,11 @@ export function SnowstormManorGame({
       activeDeathId !== null ||
       showWineTrapPrompt
     ) {
-      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
-        d.removeAttribute('open');
-      });
+      closeHeaderDetails();
     }
-  }, [showNotebook, showBacklog, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
+  }, [closeHeaderDetails, showNotebook, showBacklog, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / Tab / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -1561,10 +1565,24 @@ export function SnowstormManorGame({
         target &&
           (target.tagName === 'INPUT' ||
             target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
             target.isContentEditable)
       );
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          if (!muted) soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
         if (activeDeathId !== null) return;
         if (showBacklog) {
           e.preventDefault();
@@ -1620,19 +1638,41 @@ export function SnowstormManorGame({
       }
 
       if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'h' || e.key === 'H') &&
+        !showNotebook &&
+        !showBacklog &&
+        !mobileMenuOpen &&
+        !showWineTrapPrompt
+      ) {
+        e.preventDefault();
+        closeHeaderDetails();
+        handleRequestPuzzleHint();
+        return;
+      }
+
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
         !mobileMenuOpen &&
         !showWineTrapPrompt
       ) {
         e.preventDefault();
+        closeHeaderDetails();
         setShowBacklog((v) => !v);
         return;
       }
 
-      if (e.key === 'Tab') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         if (showBacklog || showWineTrapPrompt) return;
         e.preventDefault();
+        closeHeaderDetails();
         setShowNotebook((v) => {
           if (!v && !muted) horrorAudio.playPaperRustle();
           return !v;
@@ -1706,9 +1746,11 @@ export function SnowstormManorGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    closeHeaderDetails,
     handleDeclinePoisonWine,
     handleDrinkPoisonWine,
     handleExitManor,
+    handleRequestPuzzleHint,
     mobileMenuOpen,
     muted,
     showBacklog,
@@ -2464,10 +2506,10 @@ export function SnowstormManorGame({
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2">
               <PixelUiIcon name="book" size={16} />
-              <span className="text-sm font-black tracking-wide">
+              <span className="truncate text-sm font-black tracking-wide">
                 雪松古堡密室卷宗 · {currentActMeta.badge.trim()}
               </span>
             </div>
@@ -2475,7 +2517,7 @@ export function SnowstormManorGame({
               type="button"
               onClick={() => setShowNotebook(false)}
               aria-label="关闭"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2598,8 +2640,8 @@ export function SnowstormManorGame({
 
         <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitManor}
@@ -2611,12 +2653,12 @@ export function SnowstormManorGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="winter" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-wide sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
                   《{MANOR_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs text-emerald-300">
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-xs text-emerald-300">
                     <PixelUiIcon name="check" size={12} />
                     <span>已破案</span>
                   </span>
@@ -2737,8 +2779,8 @@ export function SnowstormManorGame({
         <KoiParticleOverlay ref={koiRef} />
 
         <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitManor}
@@ -2750,11 +2792,11 @@ export function SnowstormManorGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-base font-black sm:text-lg">
                   {MANOR_ENDING_META.title}
                 </h2>
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px]">
                   <PixelUiIcon name="crown" size={11} />
                   <span>{MANOR_ENDING_META.badge}</span>
                 </span>
@@ -2849,6 +2891,11 @@ export function SnowstormManorGame({
     ? null
     : resolveManorDoorSide(roomId, nextActRoomTarget);
 
+  const currentRoomClues = MANOR_CLUES.filter((c) => c.roomId === roomId);
+  const currentRoomFoundCount = currentRoomClues.filter((c) => sessionClues.includes(c.id)).length;
+  const currentRoomCleared =
+    currentRoomClues.length > 0 && currentRoomFoundCount >= currentRoomClues.length;
+
   return (
     <div
       data-px-theme="manor"
@@ -2859,9 +2906,9 @@ export function SnowstormManorGame({
       {/* SLIM TOP THEATER HUD (Exit + Dramatic 5-Act Chapter Progress Capsule + Floor Strip) */}
       <header
         ref={headerRef}
-        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden"
+        className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 [@media(max-height:460px)]:py-1 max-md:hidden [@media(max-height:540px)]:hidden"
       >
-        {/* Left: 返回 + 5-Act Chapter Progress Plate */}
+        {/* Left: 返回 + 5-Act Chapter Progress Plate + Current-Room Clue Progress */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -2875,17 +2922,37 @@ export function SnowstormManorGame({
 
           <button
             type="button"
-            onClick={openNotebook}
+            onClick={() => {
+              closeHeaderDetails();
+              openNotebook();
+            }}
             title="查看五幕剧情进度与密室卷宗 (Tab)"
             className="px-plate min-w-0 shrink cursor-pointer hover:brightness-110"
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--px-accent)]" />
             <span className="truncate">{currentActMeta.badge.trim()}</span>
           </button>
+
+          <span
+            title={
+              currentRoomCleared
+                ? `${currentRoom.name}核心物证已全部查清（${currentRoomFoundCount}/${currentRoomClues.length}）`
+                : `${currentRoom.name}当前已查明线索 ${currentRoomFoundCount}/${currentRoomClues.length}`
+            }
+            className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap ${
+              currentRoomCleared
+                ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                : ''
+            }`}
+          >
+            {currentRoomCleared
+              ? '✓ 本区已查清'
+              : `线索 ${currentRoomFoundCount}/${currentRoomClues.length}`}
+          </span>
         </div>
 
         {/* Center: Quick 6-Room Interconnected Floor Map Strip (Desktop/Tablet) */}
-        <div className="hidden items-center gap-1 xl:flex">
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
           {MANOR_ROOM_ORDER.map((rid) => {
             const r = MANOR_ROOMS[rid];
             const locked = Boolean(r.lockedUntilUpperClues && !cellarUnlocked);
@@ -2925,17 +2992,20 @@ export function SnowstormManorGame({
         </div>
 
         {/* Right: Current Room + 提示 + 手账 + 回放 + 工具菜单 */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span className="px-plate hidden items-center gap-1 md:inline-flex">
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <span className="px-plate hidden items-center gap-1 md:inline-flex xl:hidden 2xl:inline-flex">
             <PixelUiIcon name="winter" size={13} />
             <span>{currentRoom.name}</span>
           </span>
 
           <button
             type="button"
-            onClick={handleRequestPuzzleHint}
-            className="px-btn px-btn-accent"
-            title="获取下一步解谜提示并高亮目标位置 5 秒"
+            onClick={() => {
+              closeHeaderDetails();
+              handleRequestPuzzleHint();
+            }}
+            className="px-btn px-btn-accent shrink-0"
+            title="获取下一步解谜提示并高亮目标位置 5 秒 (H)"
           >
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />
@@ -2945,8 +3015,11 @@ export function SnowstormManorGame({
 
           <button
             type="button"
-            onClick={openNotebook}
-            className="px-btn"
+            onClick={() => {
+              closeHeaderDetails();
+              openNotebook();
+            }}
+            className="px-btn shrink-0"
             title="查阅雪松古堡密室卷宗 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5" />
@@ -2955,7 +3028,10 @@ export function SnowstormManorGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              closeHeaderDetails();
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
@@ -3477,6 +3553,17 @@ export function SnowstormManorGame({
                   </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
+                      currentRoomCleared
+                        ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                        : ''
+                    }`}
+                  >
+                    {currentRoomCleared
+                      ? '✓ 本区已查清'
+                      : `线索 ${currentRoomFoundCount}/${currentRoomClues.length}`}
+                  </span>
                   <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
                     <PixelUiIcon name="skull" size={12} />
                     <span>死局 {manorDeathCount}/{MANOR_DEATH_IDS.length}</span>
@@ -3832,12 +3919,12 @@ export function SnowstormManorGame({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <span className="inline-flex items-center gap-1.5 text-sm font-black tracking-wide text-rose-300">
+            <div className="px-modal-head flex-nowrap">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black tracking-wide text-rose-300">
                 <PixelUiIcon name="warning" size={15} />
-                <span>禁忌试探 · 未验毒的黑莓酒杯</span>
+                <span className="truncate">禁忌试探 · 未验毒的黑莓酒杯</span>
               </span>
-              <span className="px-plate !py-0.5 !text-[10px] !text-rose-300">
+              <span className="px-plate shrink-0 whitespace-nowrap !py-0.5 !text-[10px] !text-rose-300">
                 16+ 高危死局
               </span>
             </div>

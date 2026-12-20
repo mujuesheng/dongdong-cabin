@@ -1514,7 +1514,7 @@ export function MapleNightParadeGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -1523,9 +1523,23 @@ export function MapleNightParadeGame({
         target &&
           (target.tagName === 'INPUT' ||
             target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
             target.isContentEditable)
       );
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          if (!muted) soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
         if (activeDeathId !== null) {
           return;
         }
@@ -1565,6 +1579,24 @@ export function MapleNightParadeGame({
 
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'h' || e.key === 'H') &&
+        !showNotebook &&
+        !showBacklog &&
+        !mobileMenuOpen &&
+        activeMinigame === null &&
+        activeDeathId === null
+      ) {
+        e.preventDefault();
+        closeHeaderDetails();
+        handleProgressiveHint();
+        return;
+      }
 
       if (
         !e.ctrlKey &&
@@ -1666,7 +1698,9 @@ export function MapleNightParadeGame({
     closeHeaderDetails,
     handleExitParade,
     handleMinigameClose,
+    handleProgressiveHint,
     mobileMenuOpen,
+    muted,
     showBacklog,
     showNotebook,
     startHotspotCutscene,
@@ -2289,10 +2323,10 @@ export function MapleNightParadeGame({
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[var(--px-accent)]" />
-              <span className="text-sm font-black tracking-wide">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2">
+              <BookOpen className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
+              <span className="truncate text-sm font-black tracking-wide">
                 赤枫五幕剧情卷宗
               </span>
             </div>
@@ -2300,7 +2334,7 @@ export function MapleNightParadeGame({
               type="button"
               onClick={() => setShowNotebook(false)}
               aria-label="关闭"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2463,8 +2497,8 @@ export function MapleNightParadeGame({
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitParade}
@@ -2476,12 +2510,12 @@ export function MapleNightParadeGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="autumn" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-wide sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
                   《{MAPLE_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
                     <PixelUiIcon name="check" size={12} />
                     <span>已通关</span>
                   </span>
@@ -2604,8 +2638,8 @@ export function MapleNightParadeGame({
         <KoiParticleOverlay ref={koiRef} />
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitParade}
@@ -2617,11 +2651,11 @@ export function MapleNightParadeGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-base font-black sm:text-lg">
                   {MAPLE_ENDING_META.title}
                 </h2>
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px]">
                   <PixelUiIcon name="crown" size={11} />
                   <span>{MAPLE_ENDING_META.badge}</span>
                 </span>
@@ -2712,6 +2746,11 @@ export function MapleNightParadeGame({
   const leftExit = currentScene.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentScene.exits.find((e) => e.side === 'right') ?? null;
 
+  const currentSceneRules = MAPLE_RULES.filter((r) => r.sceneId === sceneId);
+  const currentSceneFoundCount = currentSceneRules.filter((r) => sessionRules.includes(r.id)).length;
+  const currentSceneCleared =
+    currentSceneRules.length > 0 && currentSceneFoundCount >= currentSceneRules.length;
+
   return (
     <div
       data-px-theme="parade"
@@ -2722,9 +2761,9 @@ export function MapleNightParadeGame({
       {/* SLIM TOP THEATER HUD (返回 + Scene Strip + Rule Notebook) */}
       <header
         ref={headerRef}
-        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden"
+        className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 text-[11px] sm:px-3 max-md:hidden [@media(max-height:540px)]:hidden"
       >
-        {/* Left: 返回 + Current Scene Badge */}
+        {/* Left: 返回 + Current Scene Badge + Current-Scene Clue Progress */}
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -2736,14 +2775,31 @@ export function MapleNightParadeGame({
             <span>返回</span>
           </button>
 
-          <span className="px-plate inline-flex shrink-0 items-center gap-1">
+          <span className="px-plate inline-flex min-w-0 shrink items-center gap-1">
             <PixelUiIcon name="autumn" size={13} />
-            <span>{currentScene.fullTitle}</span>
+            <span className="truncate">{currentScene.fullTitle}</span>
+          </span>
+
+          <span
+            title={
+              currentSceneCleared
+                ? `${currentScene.name}核心线索已全部查清（${currentSceneFoundCount}/${currentSceneRules.length}）`
+                : `${currentScene.name}当前已查明线索 ${currentSceneFoundCount}/${currentSceneRules.length}`
+            }
+            className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap ${
+              currentSceneCleared
+                ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                : ''
+            }`}
+          >
+            {currentSceneCleared
+              ? '✓ 本境已查清'
+              : `线索 ${currentSceneFoundCount}/${currentSceneRules.length}`}
           </span>
         </div>
 
-        {/* Center: Quick 5-Scene Interconnected Autumn Trail Strip (Desktop/Tablet) */}
-        <div className="hidden items-center gap-1 lg:flex">
+        {/* Center: Quick 5-Scene Interconnected Autumn Trail Strip (Desktop 1280+) */}
+        <div className="hidden shrink-0 items-center gap-1 xl:flex">
           {MAPLE_SCENE_ORDER.map((sid) => {
             const sc = MAPLE_SCENES[sid];
             const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
@@ -2797,7 +2853,7 @@ export function MapleNightParadeGame({
         </div>
 
         {/* Right: Otherworld + 提示 + 手账 + 回放 + 工具菜单 */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           {otherworldUnlocked && (
             <button
               type="button"
@@ -2821,7 +2877,7 @@ export function MapleNightParadeGame({
               closeHeaderDetails();
               handleProgressiveHint();
             }}
-            title="获取渐进式解谜提示并高亮目标位置"
+            title="获取渐进式解谜提示并高亮目标位置 (H)"
             className="px-btn px-btn-accent shrink-0"
           >
             <span className="inline-flex items-center gap-1">
@@ -2936,7 +2992,7 @@ export function MapleNightParadeGame({
       </div>
 
       {/* MOBILE / TABLET COMPACT SCENE SWITCHER STRIP */}
-      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-1 lg:hidden max-md:hidden [@media(max-height:540px)]:hidden">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[var(--px-bg)] px-2 py-1 xl:hidden max-md:hidden [@media(max-height:540px)]:hidden">
         {MAPLE_SCENE_ORDER.map((sid) => {
           const sc = MAPLE_SCENES[sid];
           const locked = Boolean(sc.lockedUntilLowerRules && !altarUnlocked);
@@ -3353,6 +3409,17 @@ export function MapleNightParadeGame({
                     {currentChapter.pillLabel}
                   </span>
                   <div className="flex items-center gap-1">
+                    <span
+                      className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
+                        currentSceneCleared
+                          ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                          : ''
+                      }`}
+                    >
+                      {currentSceneCleared
+                        ? '✓ 本境已查清'
+                        : `线索 ${currentSceneFoundCount}/${currentSceneRules.length}`}
+                    </span>
                     <span
                       className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
                         mapleDeathCount > 0 ? '!text-rose-300' : ''

@@ -1565,6 +1565,12 @@ export function MidnightZooGame({
     return () => window.clearTimeout(id);
   }, [phase, stageMode, currentBeat, typedChars, fullBeatText.length]);
 
+  const closeHeaderDetails = useCallback(() => {
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
+  }, []);
+
   // Close any open header <details> dropdown whenever a modal/overlay opens
   useEffect(() => {
     if (
@@ -1574,13 +1580,11 @@ export function MidnightZooGame({
       activeMinigameId !== null ||
       activeDeathId !== null
     ) {
-      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
-        d.removeAttribute('open');
-      });
+      closeHeaderDetails();
     }
-  }, [showNotebook, showBacklog, mobileMenuOpen, activeMinigameId, activeDeathId]);
+  }, [closeHeaderDetails, showNotebook, showBacklog, mobileMenuOpen, activeMinigameId, activeDeathId]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
@@ -1589,10 +1593,24 @@ export function MidnightZooGame({
         target &&
           (target.tagName === 'INPUT' ||
             target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
             target.isContentEditable)
       );
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          if (!muted) soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
         if (activeDeathId !== null) return;
         if (showBacklog) {
           e.preventDefault();
@@ -1629,18 +1647,39 @@ export function MidnightZooGame({
       if (inInput) return;
 
       if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'h' || e.key === 'H') &&
+        !showNotebook &&
+        !showBacklog &&
+        !mobileMenuOpen
+      ) {
+        e.preventDefault();
+        closeHeaderDetails();
+        handleRequestHint();
+        return;
+      }
+
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
         !mobileMenuOpen
       ) {
         e.preventDefault();
+        closeHeaderDetails();
         setShowBacklog((v) => !v);
         return;
       }
 
-      if (e.key === 'Tab') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         if (showBacklog) return;
         e.preventDefault();
+        closeHeaderDetails();
         setShowNotebook((v) => !v);
         return;
       }
@@ -1709,8 +1748,11 @@ export function MidnightZooGame({
     activeDeathId,
     activeMinigameId,
     advanceBeat,
+    closeHeaderDetails,
     handleExitZoo,
+    handleRequestHint,
     mobileMenuOpen,
+    muted,
     showBacklog,
     showNotebook,
     startHotspotCutscene,
@@ -2294,10 +2336,10 @@ export function MidnightZooGame({
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2">
               <PixelUiIcon name="notes" size={16} />
-              <span className="text-sm font-black tracking-wide">
+              <span className="truncate text-sm font-black tracking-wide">
                 00:04 迷案调查档案袋
               </span>
             </div>
@@ -2305,7 +2347,7 @@ export function MidnightZooGame({
               type="button"
               onClick={() => setShowNotebook(false)}
               aria-label="关闭"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2456,8 +2498,8 @@ export function MidnightZooGame({
 
         <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitZoo}
@@ -2469,12 +2511,12 @@ export function MidnightZooGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="paw" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-wide sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
                   《{ZOO_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
                     <PixelUiIcon name="check" size={12} />
                     <span>已通关</span>
                   </span>
@@ -2595,8 +2637,8 @@ export function MidnightZooGame({
         <KoiParticleOverlay ref={koiRef} />
 
         <div className="px-modal max-h-[96dvh] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitZoo}
@@ -2608,11 +2650,11 @@ export function MidnightZooGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-base font-black sm:text-lg">
                   {ZOO_ENDING_META.title}
                 </h2>
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 !py-0.5 !text-[10px]">
                   <PixelUiIcon name="crown" size={11} />
                   <span>{ZOO_ENDING_META.badge}</span>
                 </span>
@@ -2701,6 +2743,11 @@ export function MidnightZooGame({
   const leftExit = currentZone.exits.find((e) => e.side === 'left') ?? null;
   const rightExit = currentZone.exits.find((e) => e.side === 'right') ?? null;
 
+  const currentZoneClues = ZOO_CLUES.filter((c) => c.zoneId === zoneId);
+  const currentZoneFoundCount = currentZoneClues.filter((c) => sessionClues.includes(c.id)).length;
+  const currentZoneCleared =
+    currentZoneClues.length > 0 && currentZoneFoundCount >= currentZoneClues.length;
+
   return (
     <div
       data-px-theme="zoo"
@@ -2711,10 +2758,10 @@ export function MidnightZooGame({
       {/* SLIM SINGLE-ROW TOP THEATER HUD (Compact, never wraps or clips audio/简介 at 1280×800 or 1024×768) */}
       <header
         ref={headerRef}
-        className="px-stage-header z-40 flex shrink-0 flex-wrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
+        className="px-stage-header z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1.5 overflow-visible px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
       >
-        {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+        {/* Left: 返回 + Single-Icon 5-Act Chapter Progress Plate + Current-Zone Clue Progress */}
+        <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitZoo}
@@ -2727,7 +2774,7 @@ export function MidnightZooGame({
 
           {/* 剧情章节进度牌 */}
           <div
-            className="px-plate min-w-0"
+            className="px-plate min-w-0 shrink"
             title={`当前章节：${activeChapter.badge} — ${activeChapter.title}`}
           >
             <BookOpen className="h-3 w-3 shrink-0 text-[var(--px-accent)]" />
@@ -2749,6 +2796,23 @@ export function MidnightZooGame({
               ))}
             </span>
           </div>
+
+          <span
+            title={
+              currentZoneCleared
+                ? `${currentZone.name}守则线索已全部查清（${currentZoneFoundCount}/${currentZoneClues.length}）`
+                : `${currentZone.name}当前已查明线索 ${currentZoneFoundCount}/${currentZoneClues.length}`
+            }
+            className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap ${
+              currentZoneCleared
+                ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                : ''
+            }`}
+          >
+            {currentZoneCleared
+              ? '✓ 本区已查清'
+              : `线索 ${currentZoneFoundCount}/${currentZoneClues.length}`}
+          </span>
         </div>
 
         {/* Right: 里世界 + 提示 + 手账 + 回放 + 工具菜单 */}
@@ -2756,9 +2820,12 @@ export function MidnightZooGame({
           {otherworldUnlocked && (
             <button
               type="button"
-              onClick={handleToggleOtherworldView}
+              onClick={() => {
+                closeHeaderDetails();
+                handleToggleOtherworldView();
+              }}
               aria-pressed={otherworldActive}
-              className={`px-btn ${otherworldActive ? 'px-btn-accent' : ''}`}
+              className={`px-btn shrink-0 ${otherworldActive ? 'px-btn-accent' : ''}`}
               title={otherworldActive ? '切回表世界' : '切入血藻深渊里世界'}
             >
               <span className="inline-flex items-center gap-1">
@@ -2770,9 +2837,12 @@ export function MidnightZooGame({
 
           <button
             type="button"
-            onClick={handleRequestHint}
-            className="px-btn px-btn-accent"
-            title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标）"
+            onClick={() => {
+              closeHeaderDetails();
+              handleRequestHint();
+            }}
+            className="px-btn px-btn-accent shrink-0"
+            title="获取渐进式解谜提示并高亮目标位置（连点两次查看精确坐标） (H)"
           >
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />
@@ -2782,8 +2852,11 @@ export function MidnightZooGame({
 
           <button
             type="button"
-            onClick={() => setShowNotebook(true)}
-            className="px-btn"
+            onClick={() => {
+              closeHeaderDetails();
+              setShowNotebook(true);
+            }}
+            className="px-btn shrink-0"
             title="打开 00:04 调查档案袋 (Tab)"
           >
             <ScrollText className="h-3.5 w-3.5" />
@@ -2792,7 +2865,10 @@ export function MidnightZooGame({
 
           <StoryBacklogTriggerButton
             count={backlog.count}
-            onClick={() => setShowBacklog(true)}
+            onClick={() => {
+              closeHeaderDetails();
+              setShowBacklog(true);
+            }}
             variant="mystery"
           />
 
@@ -3338,6 +3414,17 @@ export function MidnightZooGame({
                   </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] ${
+                      currentZoneCleared
+                        ? '!border-emerald-400/75 !bg-emerald-950/85 !text-emerald-300'
+                        : ''
+                    }`}
+                  >
+                    {currentZoneCleared
+                      ? '✓ 本区已查清'
+                      : `线索 ${currentZoneFoundCount}/${currentZoneClues.length}`}
+                  </span>
                   <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px] !text-rose-300">
                     <PixelUiIcon name="skull" size={12} />
                     <span>死局 {zooDeathCount}/2</span>

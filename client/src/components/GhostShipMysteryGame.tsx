@@ -682,6 +682,20 @@ export function GhostShipMysteryGame({
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName = character.nickname?.trim() || '星潮旅人';
 
+  const currentDeckClues = useMemo(
+    () => GHOST_SHIP_CLUES.filter((c) => c.deckId === deckId),
+    [deckId]
+  );
+  const currentDeckFoundCount = useMemo(
+    () => currentDeckClues.filter((c) => sessionClues.includes(c.id)).length,
+    [currentDeckClues, sessionClues]
+  );
+  const currentDeckCleared =
+    currentDeckClues.length > 0 &&
+    currentDeckFoundCount >= currentDeckClues.length &&
+    (deckId !== 'quarterdeck' || helmCalibrated) &&
+    (deckId !== 'chart_room' || astrolabeAligned);
+
   const act2CluesDone = useMemo(
     () => ACT2_CABIN_CLUE_IDS.every((id) => sessionClues.includes(id)),
     [sessionClues]
@@ -1903,12 +1917,32 @@ export function GhostShipMysteryGame({
     liveRef.current.keyRight = false;
   }, [showBacklog, showNotebook]);
 
-  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / L / Esc) ----
+  // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Escape') {
-        if (activeDeathId !== null) {
+        if (e.repeat || e.defaultPrevented) return;
+        const fullscreenModal = document.querySelector<HTMLElement>(
+          '.px-modal[data-px-fullscreen="true"]'
+        );
+        if (fullscreenModal) {
+          e.preventDefault();
+          const fsBtn = fullscreenModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            fullscreenModal.removeAttribute('data-px-fullscreen');
+          }
+          return;
+        }
+        if (activeDeathId !== null || liveRef.current.dawnAnimating) {
+          return;
+        }
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
+          e.preventDefault();
+          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
           return;
         }
         if (showBacklog) {
@@ -1931,12 +1965,6 @@ export function GhostShipMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
-        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
-        if (openHeaderDetails && openHeaderDetails.length > 0) {
-          e.preventDefault();
-          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
-          return;
-        }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitShip();
@@ -1954,10 +1982,31 @@ export function GhostShipMysteryGame({
       );
       if (inInput) return;
 
-      if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'l' || e.key === 'L')) {
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'h' || e.key === 'H')
+      ) {
+        if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+        e.preventDefault();
+        closeHeaderDetails();
+        triggerProgressiveHint();
+        return;
+      }
+
+      if (
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'l' || e.key === 'L')
+      ) {
         if (
           activeMinigame !== null ||
           activeDeathId !== null ||
+          liveRef.current.dawnAnimating ||
           showNotebook ||
           mobileMenuOpen
         ) {
@@ -2057,6 +2106,7 @@ export function GhostShipMysteryGame({
     showBacklog,
     showNotebook,
     startHotspotCutscene,
+    triggerProgressiveHint,
   ]);
 
   // ---- Main 60 FPS Animation & 2x HiDPI Render Loop ----
@@ -2605,10 +2655,10 @@ export function GhostShipMysteryGame({
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head">
-            <div className="flex items-center gap-2">
-              <PixelUiIcon name="compass" size={16} />
-              <span className="text-sm font-black tracking-wide">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <PixelUiIcon name="compass" size={16} className="shrink-0" />
+              <span className="truncate text-sm font-black tracking-wide">
                 珍珠航海手账 · 案情卷宗
               </span>
             </div>
@@ -2616,7 +2666,7 @@ export function GhostShipMysteryGame({
               type="button"
               onClick={() => setShowNotebook(false)}
               aria-label="关闭"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -2750,8 +2800,8 @@ export function GhostShipMysteryGame({
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitShip}
@@ -2763,12 +2813,12 @@ export function GhostShipMysteryGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="compass" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base font-black tracking-wide sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-base font-black tracking-wide sm:text-lg">
                   《{GHOST_SHIP_LOBBY_META.title}》
                 </h1>
                 {save.cleared && (
-                  <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-xs !text-emerald-300">
+                  <span className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !py-0.5 !text-xs !text-emerald-300">
                     <PixelUiIcon name="check" size={12} />
                     <span>已通关</span>
                   </span>
@@ -2890,8 +2940,8 @@ export function GhostShipMysteryGame({
         <KoiParticleOverlay ref={koiRef} />
 
         <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
-          <div className="px-modal-head flex-wrap">
-            <div className="flex items-center gap-2.5">
+          <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleExitShip}
@@ -2903,11 +2953,11 @@ export function GhostShipMysteryGame({
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
                 <PixelUiIcon name="trophy" size={18} />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-black sm:text-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className="truncate text-base font-black sm:text-lg">
                   {GHOST_SHIP_ENDING_META.title}
                 </h2>
-                <span className="px-plate inline-flex items-center gap-1 !py-0.5 !text-[10px]">
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !py-0.5 !text-[10px]">
                   <PixelUiIcon name="crown" size={11} />
                   <span>{GHOST_SHIP_ENDING_META.badge}</span>
                 </span>
@@ -3023,10 +3073,10 @@ export function GhostShipMysteryGame({
       {/* SLIM TOP THEATER HUD (Desktop >900px & >540px tall; hidden on mobile/compact fullscreen) */}
       <header
         ref={headerRef}
-        className="px-stage-header relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 xl:flex-nowrap max-md:hidden [@media(max-height:540px)]:hidden"
+        className="px-stage-header relative z-40 flex shrink-0 flex-nowrap items-center justify-between gap-1 px-2 py-1.5 text-[11px] sm:px-2.5 max-md:hidden [@media(max-height:540px)]:hidden"
       >
-        {/* Left: 返回 + Dynamic 5-Act Chapter Progress Plate */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+        {/* Left: 返回 + Dynamic 5-Act Chapter Progress Plate + Current-Deck Clue Progress Badge */}
+        <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             onClick={handleExitShip}
@@ -3040,10 +3090,32 @@ export function GhostShipMysteryGame({
           {/* Dynamic 5-Act Story Chapter Progress Plate */}
           <span
             title={chapterInfo.title}
-            className="px-plate shrink-0"
+            className="px-plate inline-flex min-w-0 max-w-[178px] shrink items-center gap-1 whitespace-nowrap"
           >
             <BookOpen className="h-3 w-3 shrink-0 text-[var(--px-accent)]" />
-            <span>{chapterInfo.pill}</span>
+            <span className="truncate">{chapterInfo.pill}</span>
+          </span>
+
+          <span
+            className={`px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap !text-[10px] ${
+              currentDeckCleared
+                ? '!border-emerald-400/65 !bg-emerald-950/60 !text-emerald-300'
+                : ''
+            }`}
+            title={
+              currentDeckCleared
+                ? '当前舱室线索已全部查清'
+                : `当前舱室线索进度 ${currentDeckFoundCount}/${currentDeckClues.length}`
+            }
+          >
+            {currentDeckCleared ? (
+              <span>✓ 本区已查清</span>
+            ) : (
+              <>
+                <PixelUiIcon name="notes" size={12} />
+                <span>线索 {currentDeckFoundCount}/{currentDeckClues.length}</span>
+              </>
+            )}
           </span>
         </div>
 
@@ -3106,7 +3178,7 @@ export function GhostShipMysteryGame({
               triggerProgressiveHint();
             }}
             className="px-btn px-btn-accent shrink-0"
-            title="获取渐进式解谜提示并脉冲高亮当前目标"
+            title="获取渐进式解谜提示并脉冲高亮当前目标 (H)"
           >
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={13} />
