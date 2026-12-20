@@ -370,17 +370,28 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const [grading, setGrading] = useState(false);
   const [report, setReport] = useState<DemidovichGradeReport | null>(null);
   const [coinReward, setCoinReward] = useState<CoinRewardBreakdown | null>(null);
+  const [sessionGraded, setSessionGraded] = useState(0);
+  const [sessionPassed, setSessionPassed] = useState(0);
 
   const progressRef = useRef(progress);
   progressRef.current = progress;
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const celebrateCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlePoolRef = useRef<KoiParticle[]>([]);
   const rafRef = useRef<number | null>(null);
+  const caretRafRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
+      setSessionGraded(0);
+      setSessionPassed(0);
+    } else if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      particlePoolRef.current = [];
     }
   }, [open]);
 
@@ -422,10 +433,16 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
+      }
+      if (caretRafRef.current !== null) {
+        window.cancelAnimationFrame(caretRafRef.current);
+        caretRafRef.current = null;
       }
     };
   }, []);
@@ -542,7 +559,11 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       const next = current.slice(0, start) + snippet.insert + current.slice(end);
       updateDraft(next);
       const nextCaret = start + snippet.insert.length - snippet.cursorBack;
-      window.requestAnimationFrame(() => {
+      if (caretRafRef.current !== null) {
+        window.cancelAnimationFrame(caretRafRef.current);
+      }
+      caretRafRef.current = window.requestAnimationFrame(() => {
+        caretRafRef.current = null;
         el.focus();
         el.setSelectionRange(nextCaret, nextCaret);
       });
@@ -557,7 +578,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     setCoinReward(null);
     try {
       const res = await gradeDemidovichSubmission(currentProblem, currentDraft, aiConfig);
+      if (!mountedRef.current) return;
       setReport(res);
+      setSessionGraded((n) => n + 1);
+      if (res.passed) {
+        setSessionPassed((n) => n + 1);
+      }
 
       const prev = progressRef.current;
       const old = prev.records[currentProblem.id];
@@ -663,24 +689,64 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         soundEngine.playHit();
       }
     } finally {
-      setGrading(false);
+      if (mountedRef.current) {
+        setGrading(false);
+      }
     }
   }, [grading, currentProblem, currentDraft, aiConfig, triggerCelebration]);
 
-  // Ctrl+Enter / Cmd+Enter shortcut to grade
+  // Ctrl+Enter / Cmd+Enter shortcut to grade & Fullscreen-first Escape handling
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         void handleGrade();
-      } else if (e.key === 'Escape' && settingsOpen) {
-        setSettingsOpen(false);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (settingsOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setSettingsOpen(false);
+          soundEngine.playClick();
+          return;
+        }
+        const target = e.target as HTMLElement | null;
+        const active = document.activeElement as HTMLElement | null;
+        const isEditable = (el: HTMLElement | null) =>
+          Boolean(
+            el &&
+              (el.tagName === 'INPUT' ||
+                el.tagName === 'TEXTAREA' ||
+                el.tagName === 'SELECT' ||
+                el.isContentEditable)
+          );
+        if (isEditable(target) || isEditable(active)) {
+          e.preventDefault();
+          active?.blur();
+          return;
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleGrade, settingsOpen]);
+  }, [open, handleGrade, settingsOpen, onClose]);
 
   // Memoized KaTeX HTML renderings
   const statementRendered = useMemo(
@@ -729,6 +795,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const activeDamage = report ? report.totalScore : currentRecord?.passed ? currentRecord.bestScore : 0;
   const bossHp = Math.max(0, 100 - activeDamage);
   const bossCritKill = report !== null && report.totalScore >= 85;
+  const sessionPassRatePct =
+    sessionGraded > 0 ? Math.round((sessionPassed / sessionGraded) * 100) : 0;
 
   const coachState = (() => {
     if (grading) {
@@ -804,6 +872,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
         className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1360px] bg-[#0b1020] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
@@ -815,7 +887,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         />
 
         {/* ============================ TOP HEADER (COMPACT SINGLE-LINE) ============================ */}
-        <div className="px-modal-head relative z-20 shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-3.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-3.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -823,7 +895,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 soundEngine.playClick();
                 setSidebarOpen((v) => !v);
               }}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={sidebarOpen ? '收起题库侧栏' : '展开题库侧栏'}
             >
               {sidebarOpen ? (
@@ -836,12 +908,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               <PixelUiIcon name="book" size={15} />
             </div>
             <h2
-              className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-[15px]"
+              className="min-w-0 truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-[15px]"
               title="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
             >
               吉米多维奇数学分析
             </h2>
-            <span className="hidden md:inline-flex shrink-0 items-center gap-1 border border-emerald-400/40 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-slate-200 whitespace-nowrap">
+            <span className="hidden md:inline-flex shrink-0 items-center gap-1 border border-emerald-400/40 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-200 whitespace-nowrap">
               <span>已通</span>
               <strong className="text-emerald-300">{totalPassedCount}</strong>
               <span>/{DEMIDOVICH_PROBLEMS.length}</span>
@@ -858,9 +930,20 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {/* Session Grading Accuracy Badge */}
+            <span
+              className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-emerald-200 tabular-nums"
+              title={`本次数分自习提交评阅 ${sessionGraded} 次，通过 ${sessionPassed} 次（通过率 ${sessionPassRatePct}%）`}
+            >
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-300" />
+              <span>
+                本次正确 {sessionPassed}/{sessionGraded} · {sessionPassRatePct}%
+              </span>
+            </span>
+
             {/* Student Math Rank & Streak Pill */}
             <div
-              className={`inline-flex shrink-0 items-center gap-1.5 border-2 px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${mathRank.badgeCls}`}
+              className={`inline-flex shrink-0 items-center gap-1.5 border-2 px-2 py-0.5 text-[11px] font-black tabular-nums whitespace-nowrap ${mathRank.badgeCls}`}
               title={`数学分析段位：Lv.${mathRank.level} ${mathRank.title} · 历史最高连胜 ${progress.bestStreak ?? 0} 题`}
             >
               <PixelUiIcon name={mathRank.icon} size={13} />
@@ -876,7 +959,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
             {/* Honey Coins Badge */}
             <div
-              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
+              className="px-plate inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-amber-200 whitespace-nowrap"
               title="首通 +15~35 蜂蜜币 · S级 +10 · 连胜 +5~30 · 每日首通 +15 · 复习 +4"
             >
               <PixelUiIcon name="honey" size={13} />
@@ -884,14 +967,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </div>
 
             {/* AI Engine Settings Trigger */}
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   setSettingsOpen((v) => !v);
                 }}
-                className={`px-btn text-xs whitespace-nowrap ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
+                className={`px-btn shrink-0 text-xs whitespace-nowrap ${settingsOpen || aiConfig.mode === 'ai' ? 'px-btn-accent' : ''}`}
               >
                 <Settings2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">AI 引擎</span>
@@ -1039,8 +1122,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
-              title="关闭"
+              className="px-close shrink-0"
+              title="关闭 (Esc)"
+              aria-label="关闭吉米多维奇数学分析"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1073,7 +1157,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       soundEngine.playClick();
                       setSelectedChapter('all');
                     }}
-                    className={`border px-2 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                    className={`border px-2 py-0.5 text-[10px] font-bold tabular-nums transition cursor-pointer ${
                       selectedChapter === 'all'
                         ? 'border-amber-400 bg-[#362208] text-amber-200'
                         : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
@@ -1093,7 +1177,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           setSelectedChapter(ch.id);
                         }}
                         title={`${ch.name}：${ch.subtitle}`}
-                        className={`border px-1.5 py-0.5 text-[10px] font-bold transition cursor-pointer ${
+                        className={`border px-1.5 py-0.5 text-[10px] font-bold tabular-nums transition cursor-pointer ${
                           active
                             ? 'border-amber-400 bg-[#362208] text-amber-200'
                             : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'
@@ -1174,10 +1258,10 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mono text-[11px] font-black text-amber-300">
+                          <span className="font-mono text-[11px] font-black tabular-nums text-amber-300">
                             {p.number}
                           </span>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 tabular-nums">
                             {rec?.passed ? (
                               <span className="inline-flex items-center gap-0.5 bg-emerald-950 border border-emerald-400/60 px-1.5 py-0.5 text-[9px] font-extrabold text-emerald-200">
                                 <CheckCircle2 className="h-2.5 w-2.5" />
@@ -1225,7 +1309,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         {chapterBoss.name}
                       </span>
                       <span
-                        className={`border px-1.5 py-0.2 text-[10px] font-bold ${chapterBoss.badgeCls}`}
+                        className={`border px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${chapterBoss.badgeCls}`}
                       >
                         本章讨伐 {chapterProgress.passed}/{chapterProgress.total}
                       </span>
@@ -1236,7 +1320,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                             <span>暴击斩杀！</span>
                           </span>
                         ) : report.totalScore > 0 ? (
-                          <span className="inline-flex items-center gap-1 border border-sky-400 bg-[#0d2438] px-2 py-0.5 text-[10px] font-black text-sky-200">
+                          <span className="inline-flex items-center gap-1 border border-sky-400 bg-[#0d2438] px-2 py-0.5 text-[10px] font-black tabular-nums text-sky-200">
                             <PixelUiIcon name="sparkle" size={11} />
                             <span>造成 {report.totalScore} 伤害！</span>
                           </span>
@@ -1247,7 +1331,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           </span>
                         )
                       ) : currentRecord?.passed ? (
-                        <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                        <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-200">
                           <Swords className="h-2.5 w-2.5" /> 历史最高伤害 {currentRecord.bestScore}
                         </span>
                       ) : null}
@@ -1292,7 +1376,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             <section className="px-card bg-[#11172e] p-3 [[data-px-fullscreen=true]_&]:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="border-2 border-amber-400/75 bg-[#362208] px-2 py-0.5 font-mono text-xs font-black text-amber-200">
+                  <span className="border-2 border-amber-400/75 bg-[#362208] px-2 py-0.5 font-mono text-xs font-black tabular-nums text-amber-200">
                     {currentProblem.number}
                   </span>
                   <span className="border border-indigo-400/60 bg-indigo-950 px-2 py-0.5 text-[11px] font-bold text-indigo-200">
@@ -1308,7 +1392,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     {Array.from({ length: currentProblem.difficulty }).map((_, i) => (
                       <Star key={i} className="h-3 w-3 fill-amber-300 text-amber-300" />
                     ))}
-                    <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] text-amber-200/90">
+                    <span className="ml-1 inline-flex items-center gap-0.5 text-[10px] tabular-nums text-amber-200/90">
                       +{rewardCoinsForDifficulty(currentProblem.difficulty)}
                       <PixelUiIcon name="honey" size={11} />
                     </span>
@@ -1338,7 +1422,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               <h3 className="text-sm sm:text-base [[data-px-fullscreen=true]_&]:text-lg font-black text-white mb-1.5 flex items-center gap-2 flex-wrap">
                 <span>{currentProblem.title}</span>
                 {currentRecord?.passed && (
-                  <span className="inline-flex items-center gap-1 bg-emerald-950 border border-emerald-400 px-2 py-0.5 text-[11px] font-extrabold text-emerald-200">
+                  <span className="inline-flex items-center gap-1 bg-emerald-950 border border-emerald-400 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-emerald-200">
                     <CheckCircle2 className="h-3 w-3" /> 已通关（最高 {currentRecord.bestScore} 分）
                   </span>
                 )}
@@ -1405,7 +1489,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       </span>
                     ) : (
                       <span
-                        className="inline-flex items-center gap-1 border border-rose-400/60 bg-rose-950 px-2 py-0.5 text-[10px] font-bold text-rose-200"
+                        className="inline-flex items-center gap-1 border border-rose-400/60 bg-rose-950 px-2 py-0.5 text-[10px] font-bold tabular-nums text-rose-200"
                         title={livePreview.errors[0]}
                       >
                         <AlertCircle className="h-3 w-3" /> {livePreview.errors.length} 处公式语法待修正
@@ -1593,7 +1677,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               >
                 {/* Golden Honey Coin Reward Breakdown Banner */}
                 {coinReward !== null && coinReward.total > 0 && (
-                  <div className="border-2 border-amber-300 bg-[#362208] px-3.5 py-2.5">
+                  <div className="border-2 border-amber-300 bg-[#362208] px-3.5 py-2.5 tabular-nums">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-amber-100">
                         <Trophy className="h-4 w-4 text-amber-300 animate-bounce" />
@@ -1654,7 +1738,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           strokeDasharray={`${scoreStrokeDash} 214`}
                         />
                       </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center tabular-nums">
                         <span className="text-xl font-black text-white tabular-nums">
                           {report.totalScore}
                         </span>

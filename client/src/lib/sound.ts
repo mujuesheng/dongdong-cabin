@@ -22,42 +22,58 @@ class PixelSoundEngine {
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private sfxVolume = DEFAULT_SFX_VOLUME;
+  private sfxMuted = false;
   public bgmPlaying = false;
 
   constructor() {
-    this.loadSfxVolume();
+    this.loadAudioPrefs();
   }
 
-  private loadSfxVolume(): void {
-    if (typeof window === 'undefined') return;
+  private getSafeStorage(): Storage | null {
+    if (typeof window === 'undefined') return null;
     try {
-      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      return window.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private loadAudioPrefs(): void {
+    const storage = this.getSafeStorage();
+    if (!storage) return;
+    try {
+      const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (!raw) return;
-      const parsed = JSON.parse(raw) as { sfxVolume?: unknown };
+      const parsed = JSON.parse(raw) as { sfxVolume?: unknown; sfxMuted?: unknown };
       if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
         this.sfxVolume = clampUnit(parsed.sfxVolume);
+      }
+      if (typeof parsed.sfxMuted === 'boolean') {
+        this.sfxMuted = parsed.sfxMuted;
       }
     } catch {
       // Ignore restricted or malformed storage
     }
   }
 
-  private saveSfxVolume(): void {
-    if (typeof window === 'undefined') return;
+  private saveAudioPrefs(): void {
+    const storage = this.getSafeStorage();
+    if (!storage) return;
     try {
       let existing: Record<string, unknown> = {};
-      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           existing = parsed as Record<string, unknown>;
         }
       }
-      window.localStorage.setItem(
+      storage.setItem(
         AUDIO_PREFS_KEY,
         JSON.stringify({
           ...existing,
           sfxVolume: Number(this.sfxVolume.toFixed(3)),
+          sfxMuted: this.sfxMuted,
         })
       );
     } catch {
@@ -65,23 +81,63 @@ class PixelSoundEngine {
     }
   }
 
+  private dispatchEffectiveVolumeChanged(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent<number>('dongdong:sfx-volume-changed', {
+          detail: this.getEffectiveSfxVolume(),
+        })
+      );
+    } catch {
+      // Ignore environments without CustomEvent/dispatchEvent
+    }
+  }
+
+  private isAudible(): boolean {
+    return !this.sfxMuted && this.sfxVolume > 0.001;
+  }
+
   public getSfxVolume(): number {
     return this.sfxVolume;
+  }
+
+  public getEffectiveSfxVolume(): number {
+    return this.sfxMuted ? 0 : this.sfxVolume;
+  }
+
+  public isSfxMuted(): boolean {
+    return this.sfxMuted;
+  }
+
+  public setSfxMuted(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.sfxMuted === next) return;
+    this.sfxMuted = next;
+    this.saveAudioPrefs();
+    if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
+      const effective = this.getEffectiveSfxVolume();
+      const target = effective <= 0.001 ? 0.0001 : effective;
+      this.smoothGainTo(this.masterGain.gain, target, 0.028);
+    }
+    this.dispatchEffectiveVolumeChanged();
+  }
+
+  public toggleSfxMute(): boolean {
+    this.setSfxMuted(!this.sfxMuted);
+    return this.sfxMuted;
   }
 
   public setSfxVolume(v: number): void {
     if (!Number.isFinite(v)) return;
     this.sfxVolume = clampUnit(v);
-    this.saveSfxVolume();
+    this.saveAudioPrefs();
     if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
-      const target = this.sfxVolume <= 0.001 ? 0.0001 : this.sfxVolume;
-      this.smoothGainTo(this.masterGain.gain, target, 0.025);
+      const effective = this.getEffectiveSfxVolume();
+      const target = effective <= 0.001 ? 0.0001 : effective;
+      this.smoothGainTo(this.masterGain.gain, target, 0.028);
     }
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(
-        new CustomEvent<number>('dongdong:sfx-volume-changed', { detail: this.sfxVolume })
-      );
-    }
+    this.dispatchEffectiveVolumeChanged();
   }
 
   private nowMs(): number {
@@ -102,26 +158,44 @@ class PixelSoundEngine {
   }
 
   /**
+   * Plays an Earshot studio OGG safely (never throws if AudioContext is blocked).
+   */
+  private safePlayEarshot(id: EarshotSfxId, volumeMultiplier = 1): boolean {
+    if (!this.isAudible()) return false;
+    try {
+      return earshotAudio.play(id, volumeMultiplier);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Plays a pixelfx OGG and remembers the timestamp so rapid multi-hit bursts
    * during OGG cooldown don't fall through into stacked harsh procedural synth.
    */
   private tryPixelSfx(id: PixelFxSfxId, volumeMultiplier: number, cooldownMs: number): boolean {
-    if (pixelfxAudio.play(id, volumeMultiplier)) {
-      this.lastOggAt.set(`px:${id}`, this.nowMs());
-      return true;
-    }
-    if (pixelfxAudio.isReady(id)) {
-      const prev = this.lastOggAt.get(`px:${id}`) ?? -Infinity;
-      if (this.nowMs() - prev < cooldownMs) return true;
+    if (!this.isAudible()) return false;
+    try {
+      if (pixelfxAudio.play(id, volumeMultiplier)) {
+        this.lastOggAt.set(`px:${id}`, this.nowMs());
+        return true;
+      }
+      if (pixelfxAudio.isReady(id)) {
+        const prev = this.lastOggAt.get(`px:${id}`) ?? -Infinity;
+        if (this.nowMs() - prev < cooldownMs) return true;
+      }
+    } catch {
+      // Guard blocked AudioContext errors
     }
     return false;
   }
 
-  private smoothGainTo(param: AudioParam, target: number, rampSec = 0.024): void {
-    if (!this.ctx || this.ctx.state === 'closed') return;
+  private smoothGainTo(param: AudioParam, target: number, rampSec = 0.028): void {
+    if (!this.ctx || this.ctx.state === 'closed' || !Number.isFinite(target)) return;
     const now = this.ctx.currentTime;
     const safeTarget = Math.max(0.0001, target);
-    const tc = Math.max(0.005, rampSec / 3);
+    const dur = Math.max(0.018, Number.isFinite(rampSec) ? rampSec : 0.028);
+    const tc = Math.max(0.006, dur / 3);
     try {
       const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
       const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
@@ -150,23 +224,47 @@ class PixelSoundEngine {
       this.noiseBuffer = null;
     }
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
+      let AudioCtx: typeof AudioContext | undefined;
       try {
-        this.ctx = new AudioCtx();
+        AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       } catch {
         return null;
       }
-      const now = this.ctx.currentTime;
-      const master = this.ctx.createGain();
-      master.gain.setValueAtTime(this.sfxVolume <= 0.001 ? 0.0001 : this.sfxVolume, now);
-      master.connect(this.ctx.destination);
-      this.masterGain = master;
+      if (!AudioCtx) return null;
+      let ctx: AudioContext;
+      try {
+        ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+      try {
+        const now = ctx.currentTime;
+        const effectiveVol = this.getEffectiveSfxVolume();
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(effectiveVol <= 0.001 ? 0.0001 : effectiveVol, now);
+        master.connect(ctx.destination);
 
-      const bgmBus = this.ctx.createGain();
-      bgmBus.gain.setValueAtTime(this.bgmPlaying ? 1 : 0.0001, now);
-      bgmBus.connect(master);
-      this.bgmGain = bgmBus;
+        const bgmBus = ctx.createGain();
+        bgmBus.gain.setValueAtTime(this.bgmPlaying ? 1 : 0.0001, now);
+        bgmBus.connect(master);
+
+        this.ctx = ctx;
+        this.masterGain = master;
+        this.bgmGain = bgmBus;
+      } catch {
+        this.ctx = null;
+        this.masterGain = null;
+        this.bgmGain = null;
+        this.noiseBuffer = null;
+        try {
+          void ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       try {
@@ -189,57 +287,67 @@ class PixelSoundEngine {
     delay = 0,
     targetBus?: AudioNode | null
   ) {
-    if (this.sfxVolume <= 0.001) return;
-    if (volume * this.sfxVolume <= 0.0002) return;
+    if (!this.isAudible()) return;
+    const effectiveVol = this.getEffectiveSfxVolume();
+    if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
 
     const ctx = this.ensureContext();
     if (!ctx || ctx.state === 'closed') return;
 
-    const dest = targetBus ?? this.masterGain ?? ctx.destination;
-    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
-    const safeFreq = Math.max(20, Math.min(20000, Number.isFinite(freq) ? freq : 440));
-    const safeDur = Math.max(0.015, duration);
-    const now = ctx.currentTime + Math.max(0, delay);
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(safeFreq, now);
+    try {
+      const dest = targetBus ?? this.masterGain ?? ctx.destination;
+      const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
+      const safeFreq = Math.max(20, Math.min(20000, Number.isFinite(freq) ? freq : 440));
+      const safeDur = Math.max(0.018, Number.isFinite(duration) ? duration : 0.08);
+      const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+      const now = ctx.currentTime + safeDelay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(safeFreq, now);
 
-    const attack = Math.min(0.015, Math.max(0.004, safeDur * 0.25));
-    const startGain = Math.max(0.00005, Math.min(0.0008, voiceVol * 0.1));
-    const endGain = Math.max(0.00005, Math.min(0.0006, voiceVol * 0.05));
+      const attack = Math.min(0.015, Math.max(0.004, safeDur * 0.25));
+      const startGain = 0.0001;
+      const endGain = 0.0001;
 
-    gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
-    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
-    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
+      gain.gain.setValueAtTime(startGain, now);
+      gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+      gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
+      gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
-    osc.connect(gain);
-    gain.connect(dest);
-    osc.onended = () => {
-      try {
-        osc.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-    osc.start(now);
-    osc.stop(now + safeDur + 0.02);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore cleanup errors
+        }
+      };
+      osc.start(now);
+      osc.stop(now + safeDur + 0.02);
+    } catch {
+      // Guard blocked or closed AudioContext races
+    }
   }
 
-  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
-    const len = Math.floor(ctx.sampleRate * 0.5);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
+    try {
+      const len = Math.max(1024, Math.floor(ctx.sampleRate * 0.5));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.noiseBuffer = buf;
+      return buf;
+    } catch {
+      return null;
     }
-    this.noiseBuffer = buf;
-    return buf;
   }
 
   private playPitchSweep(
@@ -250,41 +358,49 @@ class PixelSoundEngine {
     volume = 0.06,
     delay = 0
   ) {
-    if (this.sfxVolume <= 0.001) return;
-    if (volume * this.sfxVolume <= 0.0002) return;
+    if (!this.isAudible()) return;
+    const effectiveVol = this.getEffectiveSfxVolume();
+    if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state === 'closed') return;
 
-    const dest = this.masterGain ?? ctx.destination;
-    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
-    const safeDur = Math.max(0.015, duration);
-    const now = ctx.currentTime + Math.max(0, delay);
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(20, Math.min(20000, startFreq)), now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(20000, endFreq)), now + safeDur);
+    try {
+      const dest = this.masterGain ?? ctx.destination;
+      const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
+      const safeDur = Math.max(0.018, Number.isFinite(duration) ? duration : 0.08);
+      const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+      const safeStart = Math.max(20, Math.min(20000, Number.isFinite(startFreq) ? startFreq : 440));
+      const safeEnd = Math.max(20, Math.min(20000, Number.isFinite(endFreq) ? endFreq : 220));
+      const now = ctx.currentTime + safeDelay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(safeStart, now);
+      osc.frequency.exponentialRampToValueAtTime(safeEnd, now + safeDur);
 
-    const attack = Math.min(0.014, Math.max(0.004, safeDur * 0.25));
-    const startGain = Math.max(0.00005, Math.min(0.0008, voiceVol * 0.1));
-    const endGain = Math.max(0.00005, Math.min(0.0006, voiceVol * 0.05));
-    gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
-    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
-    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
+      const attack = Math.min(0.014, Math.max(0.004, safeDur * 0.25));
+      const startGain = 0.0001;
+      const endGain = 0.0001;
+      gain.gain.setValueAtTime(startGain, now);
+      gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+      gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
+      gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
-    osc.connect(gain);
-    gain.connect(dest);
-    osc.onended = () => {
-      try {
-        osc.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-    osc.start(now);
-    osc.stop(now + safeDur + 0.02);
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore cleanup errors
+        }
+      };
+      osc.start(now);
+      osc.stop(now + safeDur + 0.02);
+    } catch {
+      // Guard blocked or closed AudioContext races
+    }
   }
 
   private playFilteredNoise(
@@ -295,60 +411,69 @@ class PixelSoundEngine {
     volume = 0.045,
     delay = 0
   ) {
-    if (this.sfxVolume <= 0.001) return;
-    if (volume * this.sfxVolume <= 0.0002) return;
+    if (!this.isAudible()) return;
+    const effectiveVol = this.getEffectiveSfxVolume();
+    if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state === 'closed') return;
 
-    const dest = this.masterGain ?? ctx.destination;
-    const voiceVol = this.masterGain ? volume : volume * this.sfxVolume;
-    const safeDur = Math.max(0.015, duration);
-    const now = ctx.currentTime + Math.max(0, delay);
-    const buf = this.getNoiseBuffer(ctx);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(Math.max(40, Math.min(18000, freq)), now);
-    filter.Q.setValueAtTime(Math.max(0.1, q), now);
+    try {
+      const buf = this.getNoiseBuffer(ctx);
+      if (!buf) return;
+      const dest = this.masterGain ?? ctx.destination;
+      const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
+      const safeDur = Math.max(0.018, Number.isFinite(duration) ? duration : 0.06);
+      const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
+      const safeFreq = Math.max(40, Math.min(18000, Number.isFinite(freq) ? freq : 1200));
+      const safeQ = Math.max(0.1, Number.isFinite(q) ? q : 1.5);
+      const now = ctx.currentTime + safeDelay;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(safeFreq, now);
+      filter.Q.setValueAtTime(safeQ, now);
 
-    const gain = ctx.createGain();
-    const attack = Math.min(0.012, Math.max(0.003, safeDur * 0.2));
-    const startGain = Math.max(0.00005, voiceVol * 0.12);
-    const endGain = Math.max(0.00005, voiceVol * 0.04);
-    gain.gain.setValueAtTime(startGain, now);
-    gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
-    gain.gain.exponentialRampToValueAtTime(endGain, now + safeDur);
-    gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
+      const gain = ctx.createGain();
+      const attack = Math.min(0.012, Math.max(0.004, safeDur * 0.2));
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(voiceVol, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
+      gain.gain.linearRampToValueAtTime(0.00001, now + safeDur + 0.016);
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.onended = () => {
-      try {
-        src.disconnect();
-        filter.disconnect();
-        gain.disconnect();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-    const maxOffset = Math.max(0, buf.duration - safeDur - 0.03);
-    const offset = maxOffset > 0.01 ? Math.random() * maxOffset : 0;
-    src.start(now, offset);
-    src.stop(now + safeDur + 0.02);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(dest);
+      src.onended = () => {
+        try {
+          src.disconnect();
+          filter.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore cleanup errors
+        }
+      };
+      const maxOffset = Math.max(0, buf.duration - safeDur - 0.03);
+      const offset = maxOffset > 0.01 ? Math.random() * maxOffset : 0;
+      src.start(now, offset);
+      src.stop(now + safeDur + 0.02);
+    } catch {
+      // Guard blocked or closed AudioContext races
+    }
   }
 
   public playClick() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('ui_click', 30)) return;
-    if (earshotAudio.play('ui_click', 0.92)) return;
+    if (this.safePlayEarshot('ui_click', 0.92)) return;
     const j = this.pitchJitter(0.035);
     this.playTone(587.33 * j, 0.07, 'square', 0.035);
     this.playTone(880 * j, 0.08, 'triangle', 0.04, 0.04);
   }
 
   public playDoorOpen() {
-    if (earshotAudio.play('door_open', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('door_open', 0.95)) return;
     this.playTone(392.0, 0.11, 'triangle', 0.06, 0);
     this.playTone(523.25, 0.11, 'triangle', 0.06, 0.09);
     this.playTone(659.25, 0.16, 'triangle', 0.07, 0.18);
@@ -356,21 +481,24 @@ class PixelSoundEngine {
   }
 
   public playCatMeow() {
-    if (earshotAudio.play('pet_chirp', 0.88)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('pet_chirp', 0.88)) return;
     this.playTone(740, 0.09, 'triangle', 0.06, 0);
     this.playTone(987.77, 0.13, 'sine', 0.06, 0.07);
     this.playTone(830.61, 0.14, 'triangle', 0.05, 0.17);
   }
 
   public playLampSwitch(on: boolean) {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('lamp_switch', 35)) return;
-    if (earshotAudio.play(on ? 'lamp_on' : 'lamp_off', 0.9)) return;
+    if (this.safePlayEarshot(on ? 'lamp_on' : 'lamp_off', 0.9)) return;
     const j = this.pitchJitter(0.03);
     this.playTone((on ? 660 : 420) * j, 0.06, 'square', 0.035);
   }
 
   public playSleepChime() {
-    if (earshotAudio.play('sleep_chime', 0.92)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('sleep_chime', 0.92)) return;
     this.playTone(523.25, 0.28, 'sine', 0.05, 0);
     this.playTone(440.0, 0.28, 'sine', 0.05, 0.2);
     this.playTone(392.0, 0.45, 'sine', 0.05, 0.4);
@@ -378,13 +506,13 @@ class PixelSoundEngine {
 
   /** Play any curated Earshot procedural studio OGG SFX directly with zero latency. */
   public playEarshotSfx(id: EarshotSfxId, volumeMultiplier = 1): boolean {
-    if (this.sfxVolume <= 0.001) return false;
-    return earshotAudio.play(id, volumeMultiplier);
+    return this.safePlayEarshot(id, volumeMultiplier);
   }
 
   public playTavernClink() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('tavern_clink', 45)) return;
-    if (earshotAudio.play('tavern_clink', 0.95)) return;
+    if (this.safePlayEarshot('tavern_clink', 0.95)) return;
     // Crisp glass clink with high harmonic overtones
     const j = this.pitchJitter(0.03);
     this.playTone(1760 * j, 0.14, 'sine', 0.045, 0);
@@ -393,7 +521,8 @@ class PixelSoundEngine {
   }
 
   public playHearthWarm() {
-    if (earshotAudio.play('hearth_warm', 0.92)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('hearth_warm', 0.92)) return;
     // Warm hearth crackle burst + gentle low ember hum
     this.playFilteredNoise(0.055, 'bandpass', 1800, 2.2, 0.038, 0);
     this.playFilteredNoise(0.045, 'highpass', 2400, 1.4, 0.03, 0.075);
@@ -401,7 +530,8 @@ class PixelSoundEngine {
   }
 
   public playBountyStamp() {
-    if (earshotAudio.play('bounty_stamp', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('bounty_stamp', 0.95)) return;
     // Heavy wax-stamp thud + crisp confirmation chime
     this.playPitchSweep(180, 62, 0.11, 'triangle', 0.07, 0);
     this.playFilteredNoise(0.05, 'lowpass', 720, 1.0, 0.045, 0);
@@ -409,8 +539,9 @@ class PixelSoundEngine {
   }
 
   public playMagicSparkle() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('magic_sparkle', 45)) return;
-    if (earshotAudio.play('magic_sparkle', 0.92)) return;
+    if (this.safePlayEarshot('magic_sparkle', 0.92)) return;
     // Shimmering crystalline celesta arpeggio
     const j = this.pitchJitter(0.025);
     this.playTone(1046.5 * j, 0.12, 'sine', 0.036, 0);
@@ -420,7 +551,8 @@ class PixelSoundEngine {
   }
 
   public playBossRoar() {
-    if (earshotAudio.play('boss_roar', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('boss_roar', 0.95)) return;
     // Deep ominous sub-bass growl + gritty mid-roar sweep
     this.playPitchSweep(140, 44, 0.42, 'sawtooth', 0.085, 0);
     this.playPitchSweep(240, 72, 0.38, 'square', 0.048, 0.03);
@@ -428,13 +560,15 @@ class PixelSoundEngine {
   }
 
   public playBossDefeat() {
-    if (earshotAudio.play('boss_defeat', 0.96)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('boss_defeat', 0.96)) return;
     this.playBossKillSlowmo();
   }
 
   public playCoinPickup() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('coin_pickup', 32)) return;
-    if (earshotAudio.play('coin_jingle', 0.92)) return;
+    if (this.safePlayEarshot('coin_jingle', 0.92)) return;
     if (this.tryPixelSfx('coin_collect', 0.9, 55)) return;
     // Crisp tactile coin sparkle fallback with organic micro-pitch variation
     const j = this.pitchJitter(0.04);
@@ -443,8 +577,9 @@ class PixelSoundEngine {
   }
 
   public playChestOpen(rarity?: 'common' | 'fine' | 'epic' | 'legendary') {
+    if (!this.isAudible()) return;
     if (!rarity) {
-      if (earshotAudio.play('chest_unlock', 0.95)) return;
+      if (this.safePlayEarshot('chest_unlock', 0.95)) return;
       this.playPixelSfx('chest_open', 0.9);
       return;
     }
@@ -456,7 +591,7 @@ class PixelSoundEngine {
       return;
     }
     // Mechanical latch layer underneath musical tier motif
-    earshotAudio.play('chest_unlock', rarity === 'legendary' ? 0.58 : 0.45);
+    this.safePlayEarshot('chest_unlock', rarity === 'legendary' ? 0.58 : 0.45);
     if (rarity === 'fine') {
       // 2-note major chime (C5 -> G5)
       this.playTone(523.25, 0.14, 'triangle', 0.06, 0.03);
@@ -488,56 +623,66 @@ class PixelSoundEngine {
   }
 
   public playLevelUp() {
-    if (earshotAudio.play('level_up', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('level_up', 0.95)) return;
     this.playSecretUnlock();
   }
 
   public playPortalWarp() {
-    if (earshotAudio.play('portal_warp', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('portal_warp', 0.95)) return;
     this.playDoorOpen();
   }
 
   public playShopBuy() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('shop_buy', 45)) return;
-    if (earshotAudio.play('shop_buy', 0.95)) return;
+    if (this.safePlayEarshot('shop_buy', 0.95)) return;
     this.playCoinPickup();
   }
 
   public playHealPotion() {
-    if (earshotAudio.play('heal_potion', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('heal_potion', 0.95)) return;
     this.playHeal();
   }
 
   public playEnemyPop() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('enemy_pop', 32)) return;
-    if (earshotAudio.play('enemy_pop', 0.9)) return;
+    if (this.safePlayEarshot('enemy_pop', 0.9)) return;
     this.playHit();
   }
 
   public playTrapSpike() {
-    if (earshotAudio.play('trap_spike', 0.92)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('trap_spike', 0.92)) return;
     this.playHurt();
   }
 
   public playDodge() {
-    if (earshotAudio.play('dodge_whoosh', 0.92)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('dodge_whoosh', 0.92)) return;
     this.playDash();
   }
 
   public playLowHpBeat() {
-    if (earshotAudio.play('low_hp_beat', 0.85)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('low_hp_beat', 0.85)) return;
     this.playPitchSweep(92, 54, 0.11, 'sine', 0.065, 0);
     this.playPitchSweep(82, 48, 0.12, 'sine', 0.05, 0.15);
   }
 
   public playWaterSplash() {
-    if (earshotAudio.play('water_splash', 0.95)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('water_splash', 0.95)) return;
     this.playFilteredNoise(0.18, 'bandpass', 1100, 1.1, 0.065, 0);
     this.playPitchSweep(420, 190, 0.13, 'sine', 0.042, 0.015);
   }
 
   public playFishCatch() {
-    if (earshotAudio.play('fish_catch', 0.96)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('fish_catch', 0.96)) return;
     this.playFilteredNoise(0.14, 'bandpass', 1450, 1.4, 0.05, 0);
     this.playTone(587.33, 0.09, 'triangle', 0.048, 0.04);
     this.playTone(880, 0.11, 'triangle', 0.052, 0.11);
@@ -545,7 +690,8 @@ class PixelSoundEngine {
   }
 
   public playCookSizzle() {
-    if (earshotAudio.play('cook_sizzle', 0.94)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('cook_sizzle', 0.94)) return;
     // Crisp wok sizzle hiss + gentle bubble pop
     this.playFilteredNoise(0.28, 'highpass', 3200, 0.9, 0.055, 0);
     this.playFilteredNoise(0.18, 'bandpass', 5200, 1.8, 0.04, 0.06);
@@ -553,7 +699,8 @@ class PixelSoundEngine {
   }
 
   public playPlantWater() {
-    if (earshotAudio.play('plant_water', 0.94)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('plant_water', 0.94)) return;
     // Soft watering-can shower droplets
     this.playFilteredNoise(0.22, 'bandpass', 2400, 1.3, 0.042, 0);
     this.playPitchSweep(780, 540, 0.06, 'sine', 0.025, 0.04);
@@ -561,7 +708,8 @@ class PixelSoundEngine {
   }
 
   public playPhotoShutter() {
-    if (earshotAudio.play('photo_shutter', 0.96)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('photo_shutter', 0.96)) return;
     // Crisp mechanical Polaroid shutter click + film whir
     this.playFilteredNoise(0.032, 'highpass', 2600, 1.2, 0.075, 0);
     this.playTone(1320, 0.028, 'square', 0.032, 0.015);
@@ -569,8 +717,9 @@ class PixelSoundEngine {
   }
 
   public playGachaCrank() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('gacha_crank', 45)) return;
-    if (earshotAudio.play('gacha_crank', 0.94)) return;
+    if (this.safePlayEarshot('gacha_crank', 0.94)) return;
     // Mechanical ratchet crank ticks
     const j = this.pitchJitter(0.03);
     this.playTone(460 * j, 0.03, 'square', 0.038, 0);
@@ -580,7 +729,8 @@ class PixelSoundEngine {
   }
 
   public playTrainWhistle() {
-    if (earshotAudio.play('train_whistle', 0.94)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('train_whistle', 0.94)) return;
     // Haunting dual-interval steam train whistle
     this.playTone(311.13, 0.42, 'triangle', 0.05, 0);
     this.playTone(392.0, 0.42, 'sine', 0.046, 0.01);
@@ -588,7 +738,8 @@ class PixelSoundEngine {
   }
 
   public playBellChime() {
-    if (earshotAudio.play('bell_chime', 0.94)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('bell_chime', 0.94)) return;
     // Clear windchime harmonic bell
     this.playTone(1318.51, 0.28, 'sine', 0.042, 0);
     this.playTone(1975.53, 0.34, 'sine', 0.032, 0.012);
@@ -599,7 +750,7 @@ class PixelSoundEngine {
 
   /** Ascending 3-step melee combo slash with distinct Finisher (step 2) punch. */
   public playComboSlash(step: 0 | 1 | 2) {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('combo_slash', 28)) return;
     const j = this.pitchJitter(0.035);
     if (step === 0) {
@@ -622,7 +773,7 @@ class PixelSoundEngine {
 
   /** High-clarity metallic impact pop for critical hits and finisher strikes. */
   public playCritImpact() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('crit_impact', 35)) return;
     const j = this.pitchJitter(0.035);
     this.playPitchSweep(210 * j, 72 * j, 0.11, 'square', 0.058, 0);
@@ -633,7 +784,7 @@ class PixelSoundEngine {
 
   /** Crystalline time-dilation shimmer + sonic pop on Perfect Dash Dodge (极限闪避). */
   public playPerfectDodge() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('perfect_dodge', 55)) return;
     const j = this.pitchJitter(0.025);
     this.playPitchSweep(880 * j, 320 * j, 0.08, 'sine', 0.05, 0);
@@ -644,7 +795,7 @@ class PixelSoundEngine {
 
   /** Resonant steel parry clang on pogo / counter-deflect. */
   public playParryClang() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('parry_clang', 40)) return;
     const j = this.pitchJitter(0.03);
     this.playTone(1046.5 * j, 0.16, 'square', 0.04, 0);
@@ -655,7 +806,7 @@ class PixelSoundEngine {
 
   /** Expanding sub-bass shockwave + ominous phase roar for Boss P2/P3 awakening. */
   public playBossPhaseShockwave() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     this.playPitchSweep(130, 38, 0.48, 'sawtooth', 0.085, 0);
     this.playPitchSweep(310, 88, 0.42, 'triangle', 0.058, 0.04);
     this.playFilteredNoise(0.38, 'lowpass', 880, 1.2, 0.07, 0);
@@ -664,7 +815,7 @@ class PixelSoundEngine {
 
   /** Dramatic 480ms slow-motion Boss shatter + heroic victory brass-fifth chime. */
   public playBossKillSlowmo() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     // Deep slow-mo drop + radial shatter
     this.playPitchSweep(180, 42, 0.46, 'sawtooth', 0.085, 0);
     this.playFilteredNoise(0.32, 'bandpass', 1400, 0.9, 0.065, 0.02);
@@ -677,7 +828,7 @@ class PixelSoundEngine {
 
   /** Crisp paper rustle for Story Backlog, Passport, and Codex page flips. */
   public playPageTurn() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('page_turn', 35)) return;
     const j = this.pitchJitter(0.035);
     this.playFilteredNoise(0.075, 'bandpass', 2700 * j, 1.4, 0.038, 0);
@@ -686,7 +837,7 @@ class PixelSoundEngine {
 
   /** Warm 4-note secret arpeggio when discovering a cross-scene Friend Cameo Easter Egg. */
   public playEasterEggChime() {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     this.playTone(587.33, 0.11, 'triangle', 0.048, 0);
     this.playTone(739.99, 0.11, 'triangle', 0.048, 0.075);
     this.playTone(880.0, 0.14, 'sine', 0.052, 0.15);
@@ -695,7 +846,7 @@ class PixelSoundEngine {
 
   /** Subtle throttled procedural footstep foley matched to ground surface. */
   public playFootstep(surface: FootstepSurface = 'grass') {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     const now = this.nowMs();
     if (now - this.lastFootstepAt < 195) return;
     this.lastFootstepAt = now;
@@ -730,13 +881,18 @@ class PixelSoundEngine {
 
   /** Play any curated 8-bit pixelfx OGG sound effect directly with zero latency. */
   public playPixelSfx(id: PixelFxSfxId, volumeMultiplier = 1): boolean {
-    if (this.sfxVolume <= 0.001) return false;
-    return pixelfxAudio.play(id, volumeMultiplier);
+    if (!this.isAudible()) return false;
+    try {
+      return pixelfxAudio.play(id, volumeMultiplier);
+    } catch {
+      return false;
+    }
   }
 
   public playSecretUnlock() {
-    if (earshotAudio.play('bounty_stamp', 0.92)) return;
-    if (pixelfxAudio.play('achievement', 0.9)) return;
+    if (!this.isAudible()) return;
+    if (this.safePlayEarshot('bounty_stamp', 0.92)) return;
+    if (this.playPixelSfx('achievement', 0.9)) return;
     this.playTone(523.25, 0.09, 'square', 0.04, 0);
     this.playTone(659.25, 0.09, 'square', 0.04, 0.08);
     this.playTone(783.99, 0.09, 'square', 0.04, 0.16);
@@ -744,6 +900,7 @@ class PixelSoundEngine {
   }
 
   public playSlash() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('slash', 32)) return;
     if (this.tryPixelSfx('sword_slash', 0.9, 65)) return;
     const j = this.pitchJitter(0.04);
@@ -752,6 +909,7 @@ class PixelSoundEngine {
   }
 
   public playHit() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('hit', 30)) return;
     if (this.tryPixelSfx('hit_spark', 0.9, 65)) return;
     const j = this.pitchJitter(0.042);
@@ -760,22 +918,25 @@ class PixelSoundEngine {
   }
 
   public playJump() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('jump', 45)) return;
-    if (earshotAudio.play('jump_pop', 0.65)) return;
+    if (this.safePlayEarshot('jump_pop', 0.65)) return;
     const j = this.pitchJitter(0.038);
     this.playTone(300 * j, 0.06, 'triangle', 0.018, 0);
     this.playTone(460 * j, 0.07, 'triangle', 0.015, 0.035);
   }
 
   public playDash() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('dash', 45)) return;
-    if (earshotAudio.play('dash_whoosh', 0.92)) return;
+    if (this.safePlayEarshot('dash_whoosh', 0.92)) return;
     const j = this.pitchJitter(0.035);
     this.playTone(220 * j, 0.09, 'sawtooth', 0.04, 0);
     this.playTone(520 * j, 0.08, 'sine', 0.04, 0.03);
   }
 
   public playHeal() {
+    if (!this.isAudible()) return;
     if (this.tryPixelSfx('heal', 0.9, 140)) return;
     this.playTone(523.25, 0.16, 'sine', 0.055, 0);
     this.playTone(659.25, 0.18, 'sine', 0.055, 0.1);
@@ -783,6 +944,7 @@ class PixelSoundEngine {
   }
 
   public playHurt() {
+    if (!this.isAudible()) return;
     if (!this.canTrigger('hurt', 45)) return;
     if (this.tryPixelSfx('blunt_hit', 0.9, 75)) return;
     const j = this.pitchJitter(0.04);
@@ -792,7 +954,7 @@ class PixelSoundEngine {
 
   /** Cozy Undertale / Animal-Crossing style soft character voice blip for typewriter dialogues */
   public playDialogueBlip(speakerId?: string | null) {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (!this.canTrigger('dialogue_blip', 28)) return;
     const key = (speakerId ?? '').toLowerCase();
     let baseFreq = 460;
@@ -864,14 +1026,16 @@ class PixelSoundEngine {
     };
 
     tick();
-    this.bgmTimer = window.setInterval(tick, 420);
+    if (typeof window !== 'undefined') {
+      this.bgmTimer = window.setInterval(tick, 420);
+    }
   }
 
   /** Tasteful procedural dramatic audio cues for Main Story beats & live Cross-Examinations. */
   public playStoryBeatCue(
     cue: 'warm' | 'mystery' | 'tension' | 'sorrow' | 'action' | 'festival' | 'strike' | 'miss',
   ) {
-    if (this.sfxVolume <= 0.001) return;
+    if (!this.isAudible()) return;
     if (cue === 'strike') {
       // Ace-Attorney style crisp contradiction strike stamp + bright triumph chord
       this.playBountyStamp();
@@ -910,12 +1074,31 @@ class PixelSoundEngine {
 
   public stopBgm() {
     this.bgmPlaying = false;
-    if (this.bgmTimer !== null) {
+    if (this.bgmTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.bgmTimer);
       this.bgmTimer = null;
     }
     if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
-      this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.03);
+      this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);
+    }
+  }
+
+  public dispose(): void {
+    this.stopBgm();
+    if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
+      this.smoothGainTo(this.masterGain.gain, 0.0001, 0.025);
+    }
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.masterGain = null;
+    this.bgmGain = null;
+    this.noiseBuffer = null;
+    if (ctx && ctx.state !== 'closed') {
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // Ignore close errors
+      }
     }
   }
 }

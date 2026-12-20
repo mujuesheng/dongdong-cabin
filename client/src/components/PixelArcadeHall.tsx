@@ -540,14 +540,19 @@ export function PixelArcadeHall({
     };
     const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
     const onBlur = () => keysRef.current.clear();
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -906,7 +911,7 @@ export function PixelArcadeHall({
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
       {kioskToast && (
-        <div className="pointer-events-none fixed left-1/2 top-14 z-40 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
+        <div className="pointer-events-none fixed left-1/2 top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] z-40 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
           <PixelUiIcon name="crown" size={14} />
           <span>{kioskToast}</span>
         </div>
@@ -1053,9 +1058,10 @@ export function PixelArcadeHall({
                     height={boxH}
                     rx="3"
                     fill="#120c28"
-                    fillOpacity={isFocused ? '0.96' : '0.88'}
+                    fillOpacity={isFocused ? '0.98' : '0.93'}
                     stroke={strokeCol}
-                    strokeWidth={isFocused ? '2' : '1.2'}
+                    strokeWidth={isFocused ? '2' : '1.25'}
+                    shapeRendering="crispEdges"
                   />
                   {/* Pointer chevron toward model */}
                   {pointerBelow ? (
@@ -1106,7 +1112,7 @@ export function PixelArcadeHall({
               className="px-modal absolute z-30 hidden w-[276px] max-w-[90vw] md:flex [@media(max-height:520px)]:hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-modal-head">
+              <div className="px-modal-head flex-nowrap">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs font-black">
                     <PixelUiIcon name={getArcadeStationIcon(pickerStation.id)} size={14} />
@@ -1147,7 +1153,7 @@ export function PixelArcadeHall({
                       </span>
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black text-[var(--px-fg)]">
-                          <span className="mr-1 font-mono text-[10px] opacity-65">[{idx + 1}]</span>
+                          <span className="mr-1 font-mono text-[10px] tabular-nums opacity-65">[{idx + 1}]</span>
                           {opt.title}
                         </div>
                         <div className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
@@ -1170,7 +1176,7 @@ export function PixelArcadeHall({
       {/* Centered Touch-Friendly Picker Sheet for Portrait Phones (390x844) & Short Landscape (844x390) — Zero Off-Screen Clipping! */}
       {pickerStation && pickerStation.pickerOptions && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-3 md:hidden [@media(max-height:520px)]:flex"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-black/60 md:hidden [@media(max-height:520px)]:flex"
           onClick={() => {
             soundEngine.playClick();
             setPickerStation(null);
@@ -1181,7 +1187,7 @@ export function PixelArcadeHall({
             className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
+            <div className="px-modal-head flex-nowrap">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-black">
                   <PixelUiIcon name={getArcadeStationIcon(pickerStation.id)} size={14} />
@@ -1241,7 +1247,7 @@ export function PixelArcadeHall({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
@@ -1277,7 +1283,7 @@ export function PixelArcadeHall({
             <span className="truncate">游艺厅</span>
             <span className="shrink-0 opacity-45">·</span>
             <PixelUiIcon name="honey" size={12} />
-            <span className="shrink-0">{coins}</span>
+            <span className="shrink-0 tabular-nums">{coins}</span>
           </span>
         </div>
 
@@ -1334,7 +1340,7 @@ export function PixelArcadeHall({
       {/* ========== UNIFIED "更多" DRAWER (Mobile Bottom Sheet + Desktop Popover) ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
@@ -1342,10 +1348,10 @@ export function PixelArcadeHall({
             className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="arcade" size={15} />
-                <span>像素游艺厅 · 快捷工具</span>
+                <span className="truncate">像素游艺厅 · 快捷工具</span>
               </div>
               <button
                 type="button"
@@ -1486,21 +1492,21 @@ export function PixelArcadeHall({
       )}
 
       {/* Desktop Bottom-Left Control Hint (compact so it never crowds 1280x610 desks or bottom-right switcher) */}
-      <div className="px-plate pointer-events-none fixed bottom-2.5 left-3 z-20 hidden text-[10px] font-bold xl:inline-flex">
+      <div className="px-plate pointer-events-none fixed bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-20 hidden text-[10px] font-bold xl:inline-flex">
         WASD / 点击散步 · [E] 互动 · [1-5] 表情 · [Ctrl+K] 传送
       </div>
 
       {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
-      <div className="fixed right-3 bottom-2.5 z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
+      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
         <div className="relative">
           {emotePickerOpen && (
             <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">
-              <div className="px-modal-head py-1.5 text-[10px]">
-                <span className="inline-flex items-center gap-1 font-black">
+              <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
+                <span className="inline-flex min-w-0 items-center gap-1 font-black">
                   <PixelUiIcon name="sparkle" size={11} />
-                  <span>角色表情</span>
+                  <span className="truncate">角色表情</span>
                 </span>
-                <span className="font-mono opacity-75">1-5</span>
+                <span className="shrink-0 font-mono tabular-nums opacity-75">1-5</span>
               </div>
               <div className="flex flex-col gap-1 p-1.5">
                 {PLAYER_EMOTES.map((em) => (
@@ -1514,7 +1520,7 @@ export function PixelArcadeHall({
                       <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
                       <span>{em.label}</span>
                     </span>
-                    <span className="font-mono text-[10px] opacity-80">
+                    <span className="font-mono text-[10px] tabular-nums opacity-80">
                       {em.key}
                     </span>
                   </button>
@@ -1555,7 +1561,7 @@ export function PixelArcadeHall({
       </div>
 
       {/* Mobile Bottom 4-Room Switcher (< 768px) */}
-      <div className="fixed right-2.5 bottom-[max(0.6rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex flex-col items-center gap-1 md:hidden">
+      <div className="fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-20 flex flex-col items-center gap-1 md:hidden">
         <div className="px-hud-bar flex w-full max-w-md justify-between gap-1">
           {indoorTabs.map(([id, label]) => (
             <button

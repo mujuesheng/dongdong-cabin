@@ -822,9 +822,17 @@ export function PixelCoralIsland({
     soundEngine.playClick();
   };
 
+  // Clear held movement keys whenever an inline modal or cameo card opens
+  useEffect(() => {
+    if (activePanel || cameoResult) {
+      keysRef.current.clear();
+    }
+  }, [activePanel, cameoResult]);
+
   // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
@@ -926,12 +934,23 @@ export function PixelCoralIsland({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
     };
+    const onBlur = () => {
+      keysRef.current.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1684,7 +1703,7 @@ export function PixelCoralIsland({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="summer" size={13} />
@@ -1719,10 +1738,10 @@ export function PixelCoralIsland({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2 ${
             playerAction
-              ? 'bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
-              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
@@ -1732,7 +1751,7 @@ export function PixelCoralIsland({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
@@ -1766,20 +1785,20 @@ export function PixelCoralIsland({
               <span className="truncate">珊瑚岛</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
-              <span>{coins}</span>
+              <span className="tabular-nums">{coins}</span>
             </span>
           </span>
 
           <span
             title={exploreTitle}
-            className={`px-plate shrink-0 whitespace-nowrap ${
+            className={`px-plate shrink-0 whitespace-nowrap tabular-nums ${
               exploreComplete ? '!border-amber-400 !bg-amber-950/90 !text-amber-200' : ''
             }`}
           >
             <PixelUiIcon name="compass" size={12} />
-            <span>
+            <span className="tabular-nums">
               {exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}
             </span>
           </span>
@@ -1839,7 +1858,7 @@ export function PixelCoralIsland({
       {/* ========== MODAL 1: 彩羽椰汁吧 · 热带鹦鹉调饮师「彩羽」 ========== */}
       {activePanel === 'coconut_bar_menu' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -1849,14 +1868,14 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="summer" size={15} />
+                <PixelUiIcon name="summer" size={15} className="shrink-0" />
                 <span className="truncate">彩羽椰汁吧 · 调饮师「彩羽」</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1923,7 +1942,7 @@ export function PixelCoralIsland({
       {/* ========== MODAL 2: 星潮幽灵帆船栈桥 (NON-SPOILER ENTRANCE CARD) ========== */}
       {activePanel === 'ghost_ship_entrance' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -1933,7 +1952,7 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="sparkle" size={15} />
+                <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
                 <span className="truncate">
                   {ghostShipCleared
                     ? '星潮黄金帆船（已净化）· 《星潮幽灵船》'
@@ -1944,7 +1963,7 @@ export function PixelCoralIsland({
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2023,7 +2042,7 @@ export function PixelCoralIsland({
       {/* ========== MODAL 3: 珊瑚帆船码头 RETURN CONFIRMATION ========== */}
       {activePanel === 'dock_confirm' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2033,14 +2052,14 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">珊瑚帆船码头</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2078,7 +2097,7 @@ export function PixelCoralIsland({
       {/* ========== MODAL 4: EXCLUSIVE CORAL ISLAND NPC CHAT (海龟老船匠「青壳」 / 珊瑚海豚向导「泡泡」) ========== */}
       {activeNpcProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2087,7 +2106,7 @@ export function PixelCoralIsland({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={16} />
+                <PixelUiIcon name="compass" size={16} className="shrink-0" />
                 <span className="truncate">
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
                 </span>
@@ -2096,7 +2115,7 @@ export function PixelCoralIsland({
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>

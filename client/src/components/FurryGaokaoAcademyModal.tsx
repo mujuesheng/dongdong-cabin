@@ -449,9 +449,16 @@ export function FurryGaokaoAcademyModal({
   const [wrongBattleHint, setWrongBattleHint] = useState<boolean>(false);
   const [wrongBattleCleared, setWrongBattleCleared] = useState<number>(0);
 
+  // Session accuracy tracking (resets each time modal opens)
+  const [sessionAnswered, setSessionAnswered] = useState<number>(0);
+  const [sessionCorrect, setSessionCorrect] = useState<number>(0);
+
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const bossHitTimerRef = useRef<number | null>(null);
+  const victoryTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -510,15 +517,26 @@ export function FurryGaokaoAcademyModal({
     const loaded = loadSave();
     setSave(loaded);
     setCoins(getTownHoneyCoins());
+    setSessionAnswered(0);
+    setSessionCorrect(0);
     initChapterBattle(selectedSubjectId, selectedChapterId, new Set(loaded.masteredQuestionIds));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Clean up toast timer
+  // Clean up all timers on unmount
   useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (bossHitTimerRef.current !== null) {
+        window.clearTimeout(bossHitTimerRef.current);
+        bossHitTimerRef.current = null;
+      }
+      if (victoryTimerRef.current !== null) {
+        window.clearTimeout(victoryTimerRef.current);
+        victoryTimerRef.current = null;
       }
     };
   }, []);
@@ -633,6 +651,8 @@ export function FurryGaokaoAcademyModal({
       if (!currentBattleQuestion || battleSelectedOpt !== null || isBattleFinished) return;
       const isCorrect = optIdx === currentBattleQuestion.correctIndex;
       setBattleSelectedOpt(optIdx);
+      setSessionAnswered((n) => n + 1);
+      if (isCorrect) setSessionCorrect((n) => n + 1);
 
       if (isCorrect) {
         const nextCombo = battleCombo + 1;
@@ -645,7 +665,13 @@ export function FurryGaokaoAcademyModal({
         setBattleCorrect(nextCorrect);
         setBossHp(nextHp);
         setBossHitPulse(true);
-        window.setTimeout(() => setBossHitPulse(false), 380);
+        if (bossHitTimerRef.current !== null) {
+          window.clearTimeout(bossHitTimerRef.current);
+        }
+        bossHitTimerRef.current = window.setTimeout(() => {
+          setBossHitPulse(false);
+          bossHitTimerRef.current = null;
+        }, 380);
 
         if (isCrit) {
           soundEngine.playSecretUnlock();
@@ -693,8 +719,12 @@ export function FurryGaokaoAcademyModal({
             bossesDefeated: prev.bossesDefeated + 1,
             dailyQuizCount: prev.dailyQuizCount + 1,
           }));
-          window.setTimeout(() => {
+          if (victoryTimerRef.current !== null) {
+            window.clearTimeout(victoryTimerRef.current);
+          }
+          victoryTimerRef.current = window.setTimeout(() => {
             koiRef.current?.victoryShower(0.65, 0.35, 56);
+            victoryTimerRef.current = null;
           }, 120);
         }
       } else {
@@ -798,6 +828,8 @@ export function FurryGaokaoAcademyModal({
       if (!currentBlitzQ || blitzSelectedOpt !== null) return;
       const isCorrect = optIdx === currentBlitzQ.correctIndex;
       setBlitzSelectedOpt(optIdx);
+      setSessionAnswered((n) => n + 1);
+      if (isCorrect) setSessionCorrect((n) => n + 1);
 
       if (isCorrect) {
         const nextCombo = blitzCombo + 1;
@@ -920,6 +952,8 @@ export function FurryGaokaoAcademyModal({
       if (!currentWrongQ || wrongBattleSelected !== null) return;
       setWrongBattleSelected(optIdx);
       const isCorrect = optIdx === currentWrongQ.correctIndex;
+      setSessionAnswered((n) => n + 1);
+      if (isCorrect) setSessionCorrect((n) => n + 1);
       if (isCorrect) {
         soundEngine.playSecretUnlock();
         const updated = addTownHoneyCoins(3);
@@ -983,25 +1017,47 @@ export function FurryGaokaoAcademyModal({
     showToast('★ 今日三步学习打卡宝箱已领取！+25 蜜罐币  +40 XP');
   }, [dailyAllDone, dailyClaimed, showToast, updateSave]);
 
-  // Keyboard shortcuts (Esc close, 1-4 / A-D answer, Enter next)
+  // Keyboard shortcuts (Fullscreen-first Esc close, 1-4 / A-D answer, Enter next)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
-      const inInput = Boolean(
-        target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable),
-      );
-      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+      const active = document.activeElement as HTMLElement | null;
+      const isEditable = (el: HTMLElement | null) =>
+        Boolean(
+          el &&
+            (el.tagName === 'INPUT' ||
+              el.tagName === 'TEXTAREA' ||
+              el.tagName === 'SELECT' ||
+              el.isContentEditable),
+        );
+      const inInput = isEditable(target) || isEditable(active);
+
       if (e.key === 'Escape') {
+        if (inInput) {
+          e.preventDefault();
+          active?.blur();
+          return;
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
       }
+
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
       let optIdx: number | null = null;
@@ -1065,6 +1121,8 @@ export function FurryGaokaoAcademyModal({
 
   const selectedPlan =
     GAOKAO_STUDY_PLANS.find((p) => p.id === save.chosenPlan) ?? GAOKAO_STUDY_PLANS[0];
+  const sessionAccuracyPct =
+    sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
   const chapterQuestionCounts = new Map<string, number>();
   for (const q of GAOKAO_QUIZ_BANK) {
     chapterQuestionCounts.set(q.chapterId, (chapterQuestionCounts.get(q.chapterId) ?? 0) + 1);
@@ -1097,6 +1155,7 @@ export function FurryGaokaoAcademyModal({
       `}</style>
 
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label="高考突击·六科零基础趣味通关学院"
@@ -1114,19 +1173,19 @@ export function FurryGaokaoAcademyModal({
         )}
 
         {/* ==================== COMPACT SINGLE-LINE TOP BAR ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
               <PixelUiIcon name="books" size={16} />
             </div>
-            <h2 className="text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)] truncate">
+            <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
               高考突击 · 六科零基础学院
             </h2>
-            <span className="px-badge hidden sm:inline-flex items-center text-[10px] shrink-0">
+            <span className="px-badge hidden sm:inline-flex shrink-0 items-center whitespace-nowrap text-[10px] tabular-nums">
               Lv.{levelInfo.level} {levelInfo.title}
             </span>
             <span
-              className="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-100/85 shrink-0"
+              className="hidden xl:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-bold text-amber-100/85 tabular-nums"
               title={`${character.nickname} · XP ${save.xp}`}
             >
               <span className="px-bar inline-block h-2 w-20">
@@ -1142,22 +1201,31 @@ export function FurryGaokaoAcademyModal({
           </div>
 
           {/* Right HUD Pills */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span
-              className="px-plate text-[11px] text-orange-200"
+              className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-emerald-200 tabular-nums"
+              title={`本次打开学院累计作答 ${sessionAnswered} 题，答对 ${sessionCorrect} 题（正确率 ${sessionAccuracyPct}%）`}
+            >
+              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-300" />
+              <span>
+                本次正确 {sessionCorrect}/{sessionAnswered} · {sessionAccuracyPct}%
+              </span>
+            </span>
+            <span
+              className="px-plate shrink-0 whitespace-nowrap text-[11px] text-orange-200 tabular-nums"
               title={`${character.nickname} · 历史最高连胜：${save.bestStreak}`}
             >
               <Flame className="h-3.5 w-3.5 text-orange-400" />
               <span>{save.streak}</span>
             </span>
             <span
-              className="px-plate hidden sm:inline-flex text-[11px] text-cyan-200"
+              className="px-plate hidden sm:inline-flex shrink-0 whitespace-nowrap text-[11px] text-cyan-200 tabular-nums"
               title="根据你已学讲义和掌握真题动态估算的当前总分"
             >
               <GraduationCap className="h-3.5 w-3.5 text-cyan-300" />
               <span>预估 {scoreEstimate.total}/750</span>
             </span>
-            <span className="px-plate text-[11px] text-amber-200">
+            <span className="px-plate shrink-0 whitespace-nowrap text-[11px] text-amber-200 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span>{coins}</span>
             </span>
@@ -1167,7 +1235,7 @@ export function FurryGaokaoAcademyModal({
                 soundEngine.playClick();
                 onClose();
               }}
-              className="px-close"
+              className="px-close shrink-0"
               aria-label="关闭学院"
             >
               <X className="h-4 w-4" />
@@ -1212,7 +1280,7 @@ export function FurryGaokaoAcademyModal({
                 <span>{tab.label}</span>
                 {tab.badge && (
                   <span
-                    className={`px-1.5 py-0.5 text-[10px] font-extrabold border border-[var(--px-ink)] ${
+                    className={`px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums border border-[var(--px-ink)] ${
                       tab.id === 'wrong' && wrongQuestions.length > 0
                         ? 'bg-rose-900 text-rose-100'
                         : tab.id === 'plan' && dailyAllDone && !dailyClaimed
@@ -1254,7 +1322,7 @@ export function FurryGaokaoAcademyModal({
                     >
                       <PixelUiIcon name={SUBJECT_ICON_MAP[sub.id]} size={13} />
                       <span>{sub.name}</span>
-                      <span className="bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+                      <span className="bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-300">
                         {doneCount}/{sub.chapters.length}
                       </span>
                     </button>
@@ -1330,10 +1398,10 @@ export function FurryGaokaoAcademyModal({
                               : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
                           }`}
                         >
-                          <span className="truncate">
+                          <span className="truncate tabular-nums">
                             {String(ch.order).padStart(2, '0')} {ch.shortTitle}
                           </span>
-                          <span className="shrink-0 flex items-center gap-1 text-[10px]">
+                          <span className="shrink-0 flex items-center gap-1 text-[10px] tabular-nums">
                             {qCount > 0 && (
                               <span className="bg-[#362208] px-1 text-amber-200">
                                 {qCount}题
@@ -1358,7 +1426,7 @@ export function FurryGaokaoAcademyModal({
                         <PixelUiIcon name={SUBJECT_ICON_MAP[currentSubject.id]} size={13} />
                         <span>{currentSubject.name}目录</span>
                       </span>
-                      <span className="text-[10px] font-bold text-emerald-300">
+                      <span className="text-[10px] font-bold tabular-nums text-emerald-300">
                         {currentSubject.chapters.length} 讲
                       </span>
                     </div>
@@ -1384,12 +1452,12 @@ export function FurryGaokaoAcademyModal({
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1 text-[11px] font-bold leading-snug">
-                              <span className="shrink-0 text-[10px] font-black text-slate-400">
+                              <span className="shrink-0 text-[10px] font-black tabular-nums text-slate-400">
                                 {String(ch.order).padStart(2, '0')}
                               </span>
                               <span className="truncate">{ch.shortTitle}</span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+                            <div className="mt-1 flex items-center gap-1.5 text-[10px] tabular-nums">
                               {isDone ? (
                                 <span className="text-emerald-300 font-bold">✓ 已学</span>
                               ) : (
@@ -1608,7 +1676,7 @@ export function FurryGaokaoAcademyModal({
 
                     {/* Battle Status Row */}
                     <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1 font-bold text-slate-200">
+                      <span className="inline-flex items-center gap-1 font-bold tabular-nums text-slate-200">
                         <PixelUiIcon name="sword" size={12} />
                         <span>
                           第 {Math.min(battleIdx + 1, Math.max(1, battleDeck.length))} /{' '}
@@ -1617,7 +1685,7 @@ export function FurryGaokaoAcademyModal({
                       </span>
                       <div className="flex items-center gap-2">
                         {battleCombo >= 2 && (
-                          <span className="inline-flex items-center gap-1 bg-[#362208] border border-orange-400 px-1.5 py-0.5 text-[10px] font-black text-orange-200">
+                          <span className="inline-flex items-center gap-1 bg-[#362208] border border-orange-400 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-orange-200">
                             <PixelUiIcon name="firework" size={11} />
                             <span>
                               {battleCombo} 连击{battleCombo >= 3 ? ' · 暴击×2伤!' : ''}
@@ -1656,11 +1724,11 @@ export function FurryGaokaoAcademyModal({
                       <h4 className="text-base sm:text-lg font-black text-emerald-200">
                         讨伐成功！{currentBoss.name} 已被击退！
                       </h4>
-                      <p className="text-xs text-slate-200 leading-relaxed">
+                      <p className="text-xs text-slate-200 leading-relaxed tabular-nums">
                         本轮答对 <strong className="text-emerald-300">{battleCorrect}</strong> 题，
                         章节考点稳稳拿捏！战利品已存入你的钱包：
                       </p>
-                      <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-1.5 text-sm font-black">
+                      <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-1.5 text-sm font-black tabular-nums">
                         <span className="inline-flex items-center gap-1 text-amber-300">
                           <span>+{battleVictoryCoins}</span>
                           <PixelUiIcon name="honey" size={14} />
@@ -1752,7 +1820,7 @@ export function FurryGaokaoAcademyModal({
                             }`}
                           >
                             <Scissors className="h-3 w-3" />
-                            <span>排除两错项 ({battleFiftyLeft})</span>
+                            <span className="tabular-nums">排除两错项 ({battleFiftyLeft})</span>
                           </button>
                         </div>
 
@@ -1934,7 +2002,7 @@ export function FurryGaokaoAcademyModal({
                     }`}
                   >
                     <Award className="h-4 w-4" />
-                    <span>
+                    <span className="tabular-nums">
                       {dailyClaimed
                         ? '✓ 今日宝箱已领取'
                         : dailyAllDone
@@ -1983,7 +2051,7 @@ export function FurryGaokaoAcademyModal({
                     >
                       <span className="font-bold">{item.label}</span>
                       <span
-                        className={`shrink-0 px-1.5 py-0.5 text-[10px] font-black ${
+                        className={`shrink-0 px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
                           item.done
                             ? 'bg-emerald-950 text-emerald-200'
                             : 'bg-slate-800 text-slate-400'
@@ -2131,7 +2199,7 @@ export function FurryGaokaoAcademyModal({
                         </div>
 
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
+                          <div className="flex items-center justify-between text-[11px] tabular-nums">
                             <span className="text-slate-400">
                               预估 <strong className="text-white">{curEst}</strong> / 目标{' '}
                               <strong className={st.text}>{m.targetScore}</strong>（满分{m.fullScore}）
@@ -2204,7 +2272,7 @@ export function FurryGaokaoAcademyModal({
                       </div>
                     ))}
                   </div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs text-slate-400">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs text-slate-400 tabular-nums">
                     <span>
                       累计已完成闪电战：<strong className="text-amber-300">{save.blitzCompleted}</strong>{' '}
                       轮 · 完赛奖励 <strong className="text-amber-300">+12 ~ +36</strong>
@@ -2249,16 +2317,16 @@ export function FurryGaokaoAcademyModal({
                       })}
                     </div>
 
-                    <div className="flex items-center gap-2 text-xs font-black">
+                    <div className="flex items-center gap-2 text-xs font-black tabular-nums">
                       <span className="px-plate text-cyan-200 tabular-nums">
                         <PixelUiIcon name="clock" size={13} />
                         <span>{blitzElapsedSec}s</span>
                       </span>
-                      <span className="px-plate text-amber-200">
+                      <span className="px-plate text-amber-200 tabular-nums">
                         <Trophy className="h-3.5 w-3.5 text-amber-300" />
                         <span>{blitzScore}</span>
                       </span>
-                      <span className="px-plate text-orange-200">
+                      <span className="px-plate text-orange-200 tabular-nums">
                         <PixelUiIcon name="firework" size={13} />
                         <span>{blitzCombo}连</span>
                       </span>
@@ -2317,7 +2385,7 @@ export function FurryGaokaoAcademyModal({
                           }`}
                         >
                           <Scissors className="h-3 w-3" />
-                          <span>50/50 ({blitzFiftyLeft})</span>
+                          <span className="tabular-nums">50/50 ({blitzFiftyLeft})</span>
                         </button>
                       </div>
                     </div>
@@ -2406,7 +2474,7 @@ export function FurryGaokaoAcademyModal({
                   <h3 className="text-xl font-black text-emerald-200">
                     六科闪电战通关！宝箱已开启！
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
                     <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">答对题数</div>
                       <div className="text-lg font-black text-emerald-300">
@@ -2426,7 +2494,7 @@ export function FurryGaokaoAcademyModal({
                       <div className="text-lg font-black text-cyan-300">{blitzElapsedSec}s</div>
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-[#362208] px-5 py-2 text-sm font-black">
+                  <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-[#362208] px-5 py-2 text-sm font-black tabular-nums">
                     <span className="inline-flex items-center gap-1.5 text-amber-200">
                       <PixelUiIcon name="chest" size={15} />
                       <span>+{blitzRewardCoins}</span>
@@ -2468,12 +2536,12 @@ export function FurryGaokaoAcademyModal({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/75 bg-[#361119] px-3.5 py-2">
                     <div className="flex items-center gap-2">
                       <Shield className="h-4 w-4 text-rose-300" />
-                      <span className="text-sm font-black text-rose-100">
+                      <span className="text-sm font-black tabular-nums text-rose-100">
                         错题消灭战 · 第 {wrongBattleIdx + 1} / {wrongBattleDeck.length} 题
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
+                      <span className="border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[11px] font-black tabular-nums text-emerald-200">
                         已消灭 {wrongBattleCleared} 题
                       </span>
                       <button
@@ -2628,7 +2696,7 @@ export function FurryGaokaoAcademyModal({
                 <div className="space-y-3.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-2 border-rose-400/70 bg-[#24131c] p-3.5">
                     <div>
-                      <h3 className="inline-flex items-center gap-1.5 text-base font-black text-rose-200">
+                      <h3 className="inline-flex items-center gap-1.5 text-base font-black tabular-nums text-rose-200">
                         <PixelUiIcon name="heart" size={16} />
                         <span>错题急救本（待消灭 {wrongQuestions.length} 题）</span>
                       </h3>
@@ -2651,7 +2719,7 @@ export function FurryGaokaoAcademyModal({
                     return (
                       <div key={subject.id} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className={`inline-flex items-center gap-1.5 text-sm font-black ${st.text}`}>
+                          <span className={`inline-flex items-center gap-1.5 text-sm font-black tabular-nums ${st.text}`}>
                             <PixelUiIcon name={SUBJECT_ICON_MAP[subject.id]} size={15} />
                             <span>
                               {subject.name}（{questions.length} 题）

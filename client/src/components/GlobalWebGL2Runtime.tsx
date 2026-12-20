@@ -53,7 +53,21 @@ interface AttachedSurface {
   geom: SurfaceGeometryCache;
   resizeObserver: ResizeObserver | null;
   geomDirty: boolean;
+  contextLost: boolean;
   contextLostFallback: boolean;
+  onContextLost: (e: Event) => void;
+  onContextRestored: () => void;
+}
+
+function readReducedMotionPref(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch {
+    return false;
+  }
 }
 
 const VALID_PROFILES = new Set<WebGL2SceneProfileId>([
@@ -173,9 +187,12 @@ export const GlobalWebGL2Runtime: React.FC = () => {
   const [activeCount, setActiveCount] = useState(0);
   const [gpuName, setGpuName] = useState('WebGL2 GPU');
   const [hiddenByTouchEditor, setHiddenByTouchEditor] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => readReducedMotionPref());
 
   const prefsRef = useRef<WebGL2UserPrefs>(prefs);
   prefsRef.current = prefs;
+  const reducedMotionRef = useRef<boolean>(reducedMotion);
+  reducedMotionRef.current = reducedMotion;
   const surfacesRef = useRef<Map<HTMLCanvasElement, AttachedSurface>>(new Map());
   const widgetRef = useRef<HTMLDivElement | null>(null);
 
@@ -184,6 +201,31 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     prefsRef.current = next;
     saveWebGL2Prefs(next);
   };
+
+  // Honor OS/browser `prefers-reduced-motion: reduce` reactively
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    let mql: MediaQueryList;
+    try {
+      mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    } catch {
+      return;
+    }
+    const sync = (matches: boolean) => {
+      reducedMotionRef.current = matches;
+      setReducedMotion(matches);
+    };
+    sync(Boolean(mql.matches));
+    const onChange = (e: MediaQueryListEvent) => sync(Boolean(e.matches));
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+      return () => mql.removeEventListener('change', onChange);
+    }
+    if (typeof mql.addListener === 'function') {
+      mql.addListener(onChange);
+      return () => mql.removeListener(onChange);
+    }
+  }, []);
 
   useEffect(() => {
     const onExternal = (e: Event) => {
@@ -220,18 +262,28 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     if (!supported) return;
 
     const surfaces = surfacesRef.current;
+    let unmounted = false;
 
     const detachSurface = (source: HTMLCanvasElement) => {
       const s = surfaces.get(source);
       if (!s) return;
+      surfaces.delete(source);
+      s.output.removeEventListener('webglcontextlost', s.onContextLost, false);
+      s.output.removeEventListener('webglcontextrestored', s.onContextRestored, false);
       s.resizeObserver?.disconnect();
-      s.engine.dispose();
+      try {
+        // Releases WebGL2 programs, textures, framebuffers, VAOs, and GPU context slot
+        s.engine.dispose();
+      } catch {
+        // Ignore teardown races on already-lost GPU contexts
+      }
+      s.output.width = 0;
+      s.output.height = 0;
       s.output.remove();
       source.style.opacity = s.prevOpacity;
       if (s.parentEl && s.prevParentPosition !== null) {
         s.parentEl.style.position = s.prevParentPosition;
       }
-      surfaces.delete(source);
     };
 
     const detachAll = () => {
@@ -242,7 +294,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const attachSurface = (source: HTMLCanvasElement) => {
-      if (surfaces.has(source)) return;
+      if (unmounted || surfaces.has(source)) return;
       if (surfaces.size >= 2) {
         const oldest = surfaces.keys().next().value;
         if (oldest) detachSurface(oldest);
@@ -268,6 +320,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       source.insertAdjacentElement('afterend', output);
       const engine = new WebGL2PixelEngine(output);
       if (!engine.isReady) {
+        try {
+          engine.dispose();
+        } catch {
+          // Ignore partial init cleanup errors
+        }
+        output.width = 0;
+        output.height = 0;
         output.remove();
         if (prevParentPosition !== null) parentEl.style.position = prevParentPosition;
         return;
@@ -287,8 +346,51 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         geom: { l: -1, t: -1, w: -1, h: -1, br: '', z: '', tf: '', tfo: '' },
         resizeObserver: null,
         geomDirty: true,
+        contextLost: false,
         contextLostFallback: false,
+        onContextLost: () => {},
+        onContextRestored: () => {},
       };
+
+      const onContextLost = (e: Event) => {
+        e.preventDefault();
+        surface.contextLost = true;
+        if (!surface.contextLostFallback) {
+          surface.source.style.opacity = surface.prevOpacity;
+          surface.output.style.display = 'none';
+          surface.contextLostFallback = true;
+        }
+      };
+
+      const onContextRestored = () => {
+        if (unmounted || !surfaces.has(source)) return;
+        surface.contextLost = false;
+        if (!surface.engine.isReady) {
+          // Re-initialize cleanly with a fresh output canvas so loseContext() in dispose()
+          // cannot taint the newly restored context.
+          detachSurface(source);
+          if (prefsRef.current.enabled && isEligibleSceneCanvas(source)) {
+            attachSurface(source);
+            setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
+          }
+          return;
+        }
+        surface.geomDirty = true;
+        if (surface.engine.rendererName) {
+          setGpuName(surface.engine.rendererName);
+        }
+        if (surface.contextLostFallback) {
+          surface.source.style.opacity = '0';
+          surface.output.style.display = 'block';
+          surface.contextLostFallback = false;
+        }
+      };
+
+      surface.onContextLost = onContextLost;
+      surface.onContextRestored = onContextRestored;
+      output.addEventListener('webglcontextlost', onContextLost, false);
+      output.addEventListener('webglcontextrestored', onContextRestored, false);
+
       syncOutputGeometry(surface);
       if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(() => {
@@ -388,14 +490,23 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     let rafId = 0;
     const renderLoop = (nowMs: number) => {
+      if (unmounted) return;
       if (document.hidden) {
         rafId = window.requestAnimationFrame(renderLoop);
         return;
       }
       if (prefsRef.current.enabled && surfaces.size > 0) {
-        const tSec = nowMs * 0.001;
+        const isReducedMotion = reducedMotionRef.current;
+        // Freeze decorative shader oscillation when reduced-motion is enabled
+        const tSec = isReducedMotion ? 0 : nowMs * 0.001;
         const mode = prefsRef.current.mode;
-        const crtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
+        const rawCrtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
+        // Calm decorative CRT scanline/phosphor jitter smoothly under reduced-motion
+        const crtStrength = isReducedMotion
+          ? rawCrtStrength > 0
+            ? Math.min(0.2, rawCrtStrength * 0.25)
+            : 0
+          : rawCrtStrength;
         for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
           if (s.geomDirty || s.geom.w <= 0 || s.geom.h <= 0) {
@@ -405,7 +516,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           const h = s.geom.h;
           if (w <= 0 || h <= 0) continue;
 
-          if (!s.engine.isReady) {
+          if (s.contextLost || !s.engine.isReady) {
             if (!s.contextLostFallback) {
               s.source.style.opacity = s.prevOpacity;
               s.output.style.display = 'none';
@@ -414,7 +525,19 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             continue;
           }
 
-          const params = resolveModeParams(s.profile, mode);
+          const baseParams = resolveModeParams(s.profile, mode);
+          const params = isReducedMotion
+            ? {
+                ...baseParams,
+                chromaticAberration: 0,
+                waterBand: [
+                  baseParams.waterBand[0],
+                  baseParams.waterBand[1],
+                  0,
+                ] as [number, number, number],
+                godRayStrength: baseParams.godRayStrength * 0.45,
+              }
+            : baseParams;
           const lut = resolveWebGL2Lut(s.source);
           const transition = resolveWebGL2Transition(s.source, nowMs);
           const rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
@@ -430,19 +553,28 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             }
           } else if (s.contextLostFallback) {
             s.source.style.opacity = '0';
-            s.output.style.display = '';
+            s.output.style.display = 'block';
             s.contextLostFallback = false;
           }
         }
       }
-      rafId = window.requestAnimationFrame(renderLoop);
+      if (!unmounted) {
+        rafId = window.requestAnimationFrame(renderLoop);
+      }
     };
     rafId = window.requestAnimationFrame(renderLoop);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      unmounted = true;
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       window.clearInterval(scanTimer);
-      if (scanTimeout !== null) window.clearTimeout(scanTimeout);
+      if (scanTimeout !== null) {
+        window.clearTimeout(scanTimeout);
+        scanTimeout = null;
+      }
       window.removeEventListener('resize', onWindowResize);
       mo.disconnect();
       detachAll();
@@ -546,6 +678,11 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             <div className="truncate text-[9px] opacity-65" title={gpuName}>
               {gpuName}
             </div>
+            {reducedMotion && (
+              <div className="text-[9px] text-amber-200/80">
+                已适配系统减弱动态效果
+              </div>
+            )}
           </div>
           </div>
         </div>

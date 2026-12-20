@@ -1514,12 +1514,25 @@ export function PixelOutdoorWorld({
   const pendingActionRef = useRef<{ trigger: () => void } | null>(null);
   const secondaryActionHandlerRef = useRef<(() => void) | null>(null);
   const clearActiveActionRef = useRef<(restoreSafePos?: boolean) => void>(() => {});
+  const pendingTimeoutsRef = useRef<Set<number>>(new Set());
+
+  const scheduleOutdoorTimeout = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      pendingTimeoutsRef.current.delete(id);
+      fn();
+    }, ms);
+    pendingTimeoutsRef.current.add(id);
+    return id;
+  };
 
   useEffect(() => {
     return () => {
       if (yardCharmTimerRef.current !== null) {
         window.clearTimeout(yardCharmTimerRef.current);
+        yardCharmTimerRef.current = null;
       }
+      pendingTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
+      pendingTimeoutsRef.current.clear();
     };
   }, []);
 
@@ -2017,6 +2030,7 @@ export function PixelOutdoorWorld({
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clearHeldKeys);
@@ -3093,7 +3107,7 @@ export function PixelOutdoorWorld({
     clearActiveAction(true);
     soundEngine.playDoorOpen();
     setEntering(true);
-    setTimeout(() => {
+    scheduleOutdoorTimeout(() => {
       setEntering(false);
       onChangeZone('living');
     }, 440);
@@ -3231,7 +3245,7 @@ export function PixelOutdoorWorld({
           propId: 'yardFountain',
         });
         interactionVfxRef.current.spawnCoinToss(158, 288, 122, 258);
-        window.setTimeout(() => {
+        scheduleOutdoorTimeout(() => {
           const reward = claimDailyActivityReward('landmark_fountain_wish', 8, 1);
           soundEngine.playHeal();
           if (reward.granted) {
@@ -3445,7 +3459,7 @@ export function PixelOutdoorWorld({
       propId: 'pondBench',
     });
     interactionVfxRef.current.spawnSkipStone(386, 276, -1);
-    window.setTimeout(() => soundEngine.playHeal(), 260);
+    scheduleOutdoorTimeout(() => soundEngine.playHeal(), 260);
   };
 
   const handleSitPondDock = () => {
@@ -3762,7 +3776,7 @@ export function PixelOutdoorWorld({
           propId: 'fountain',
         });
         interactionVfxRef.current.spawnCoinToss(standX, standY, 378, 289);
-        window.setTimeout(() => {
+        scheduleOutdoorTimeout(() => {
           soundEngine.playHeal();
           interactionVfxRef.current.spawnFeedbackPill(378, 242,'许愿币入池！好运+1','#7dd3fc');
         }, 720);
@@ -4057,11 +4071,12 @@ export function PixelOutdoorWorld({
     const boxH = isHovered ? 9.2 : 8.4;
     const boxW = measureCompactOutdoorTagWidth(cleanText, fs) + 5.5;
     const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
+    const clampedY = Math.max(4, Math.min(344, opts.y));
     const fill = opts.fill ?? '#fef3c7';
     const stroke = opts.stroke ?? '#78350f';
     const textColor = opts.textColor ?? '#451a03';
     const dotX = clampedX - boxW / 2 + 4.4;
-    const dotY = opts.y + boxH / 2;
+    const dotY = clampedY + boxH / 2;
     return (
       <g
         key={`otag-${opts.id}`}
@@ -4081,34 +4096,36 @@ export function PixelOutdoorWorld({
       >
         <rect
           x={clampedX - boxW / 2 + 1.1}
-          y={opts.y + 1.2}
+          y={clampedY + 1.2}
           width={boxW}
           height={boxH}
           rx="0"
           fill="#1a0d04"
-          opacity="0.58"
+          opacity="0.62"
+          shapeRendering="crispEdges"
         />
         <rect
           x={clampedX - boxW / 2}
-          y={opts.y}
+          y={clampedY}
           width={boxW}
           height={boxH}
           rx="0"
           fill={fill}
-          fillOpacity={isHovered ? '0.98' : '0.92'}
+          fillOpacity={isHovered ? '0.99' : '0.95'}
           stroke={stroke}
-          strokeWidth={isHovered ? '1.1' : '0.85'}
+          strokeWidth={isHovered ? '1.15' : '0.9'}
+          shapeRendering="crispEdges"
         />
         <rect
           x={clampedX - boxW / 2 + 0.8}
-          y={opts.y + 0.7}
+          y={clampedY + 0.7}
           width={Math.max(2, boxW - 1.6)}
           height={0.7}
           fill="#ffffff"
           opacity="0.45"
         />
-        <rect x={clampedX - boxW / 2 + 0.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
-        <rect x={clampedX + boxW / 2 - 1.9} y={opts.y + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
+        <rect x={clampedX - boxW / 2 + 0.9} y={clampedY + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
+        <rect x={clampedX + boxW / 2 - 1.9} y={clampedY + 0.9} width={1} height={1} fill={stroke} opacity="0.7" />
         {/* Crisp 4x4 pixel diamond accent dot */}
         <polygon
           points={`${dotX},${dotY - 2} ${dotX + 2},${dotY} ${dotX},${dotY + 2} ${dotX - 2},${dotY}`}
@@ -4125,13 +4142,13 @@ export function PixelOutdoorWorld({
         />
         {opts.pointer !== false && (
           <polygon
-            points={`${clampedX - 2.2},${opts.y + boxH} ${clampedX + 2.2},${opts.y + boxH} ${clampedX},${opts.y + boxH + 2.5}`}
+            points={`${clampedX - 2.2},${clampedY + boxH} ${clampedX + 2.2},${clampedY + boxH} ${clampedX},${clampedY + boxH + 2.5}`}
             fill={stroke}
           />
         )}
         <text
           x={clampedX + 2.2}
-          y={opts.y + boxH * 0.69}
+          y={clampedY + boxH * 0.69}
           textAnchor="middle"
           fontSize={fs}
           fontWeight="800"
@@ -5275,10 +5292,10 @@ export function PixelOutdoorWorld({
             onChangeZone(leftZone);
           }}
           title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
-          className={`group fixed left-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
+          className={`group fixed left-[max(0.5rem,var(--safe-left))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
-              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))]'
+              ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
+              : 'bottom-[calc(4.3rem+var(--safe-bottom))]'
           }`}
         >
           <svg
@@ -5338,10 +5355,10 @@ export function PixelOutdoorWorld({
             onChangeZone(rightZone);
           }}
           title={`前往右侧区域：${ZONE_LABELS[rightZone]}`}
-          className={`group fixed right-2 z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
+          className={`group fixed right-[max(0.5rem,var(--safe-right))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
-              ? 'bottom-[calc(8.4rem+env(safe-area-inset-bottom))]'
-              : 'bottom-[calc(4.3rem+env(safe-area-inset-bottom))]'
+              ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
+              : 'bottom-[calc(4.3rem+var(--safe-bottom))]'
           }`}
         >
           <svg
@@ -5395,7 +5412,7 @@ export function PixelOutdoorWorld({
       )}
 
       {/* ========== MOBILE SINGLE-ROW PIXEL HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.45rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:hidden">
+      <div className="fixed top-[max(0.45rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:hidden">
         <div className="px-hud-bar min-w-0 flex-1 justify-between">
           <div className="flex min-w-0 items-center gap-1">
             <button
@@ -5429,7 +5446,7 @@ export function PixelOutdoorWorld({
             <span className="px-plate min-w-0 truncate">
               <span className="truncate">{ZONE_SHORT_NAMES[zone]}</span>
               <span className="opacity-45">·</span>
-              <span className="inline-flex items-center gap-0.5">
+              <span className="inline-flex items-center gap-0.5 tabular-nums">
                 <PixelUiIcon name="honey" size={12} />
                 {honeyCoins}
               </span>
@@ -5473,7 +5490,7 @@ export function PixelOutdoorWorld({
       {/* ========== UNIFIED PIXEL MENU DRAWER ========== */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 md:items-start md:justify-end md:bg-black/25 md:pt-14 md:pr-3.5 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMobileMenuOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -5484,15 +5501,15 @@ export function PixelOutdoorWorld({
             className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-xs font-black tracking-wide sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-xs font-black tracking-wide sm:text-sm">
+                <span className="inline-flex shrink-0 items-center gap-1.5">
                   <PixelUiIcon name="compass" size={15} />
                   <span>小镇行囊</span>
                 </span>
-                <span className="px-plate">
+                <span className="px-plate shrink-0">
                   <PixelUiIcon name="honey" size={12} />
-                  <span>{honeyCoins}</span>
+                  <span className="tabular-nums">{honeyCoins}</span>
                 </span>
               </div>
               <button
@@ -5522,7 +5539,7 @@ export function PixelOutdoorWorld({
                         className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
                       >
                         <PixelUiIcon name="trophy" size={12} />
-                        <span>成就待领 ({unclaimedAchievements})</span>
+                        <span className="tabular-nums">成就待领 ({unclaimedAchievements})</span>
                       </button>
                     )}
                     {showFortuneBadge && onOpenDailyFortune && (
@@ -5597,7 +5614,7 @@ export function PixelOutdoorWorld({
                     <PixelUiIcon name="trophy" size={20} />
                     <span>成就殿堂</span>
                     {showAchBadge && (
-                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black text-white">
+                      <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border-2 border-[#2a170b] bg-[#e83b4a] px-1 text-[9px] font-black tabular-nums text-white">
                         {unclaimedAchievements}
                       </span>
                     )}
@@ -5848,7 +5865,7 @@ export function PixelOutdoorWorld({
       )}
 
       {/* ========== DESKTOP SLIM PIXEL TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-3 left-3 z-20 hidden md:inline-flex [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:left-2">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex [@media(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))]">
         <button
           type="button"
           onClick={() => {
@@ -5885,7 +5902,7 @@ export function PixelOutdoorWorld({
             <span>{ZONE_LABELS[zone]}</span>
           </span>
           <span className="opacity-45">·</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1 tabular-nums">
             <PixelUiIcon name="honey" size={12} />
             <span>{honeyCoins}</span>
           </span>
@@ -5922,7 +5939,7 @@ export function PixelOutdoorWorld({
       </div>
 
       {/* ========== DESKTOP SLIM PIXEL TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-3 right-3 z-20 hidden md:inline-flex [@media(max-height:460px)]:top-2 [@media(max-height:460px)]:right-2">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-20 hidden md:inline-flex [@media(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))]">
         <button
           type="button"
           onClick={() => {
@@ -5968,7 +5985,7 @@ export function PixelOutdoorWorld({
           {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black tabular-nums text-white animate-pulse">
               {showAchBadge ? unclaimedAchievements : '!'}
             </span>
           )}
@@ -5982,11 +5999,11 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(env(safe-area-inset-top)+2.95rem))] left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-14"
+          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
-          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]">
+          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#b45309] bg-[#fef08a] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#78350f]">
             <PixelUiIcon name="honey" size={12} />
             <span>+{yardCharmToast.coins} 蜜罐币</span>
           </span>
@@ -5997,7 +6014,7 @@ export function PixelOutdoorWorld({
       {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (
         <div
           role="status"
-          className="fixed bottom-3.5 left-1/2 z-20 hidden max-w-[92vw] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
+          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
         >
           <span className="whitespace-nowrap">
             WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
@@ -6028,7 +6045,7 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-3.5"
+            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]"
           >
             <PixelUiIcon name="sparkle" size={12} />
             <span className="truncate text-xs font-black text-[#451a03]">
@@ -6061,7 +6078,7 @@ export function PixelOutdoorWorld({
 
       {/* Share the picker across keyboard and touch layouts. */}
       {!dialogue && (
-        <div className="px-hud-bar fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-2 [@media(max-height:460px)]:bottom-2">
+        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
           <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
             {emotePickerOpen && (
               <div className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-110px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl">
@@ -6149,7 +6166,7 @@ export function PixelOutdoorWorld({
               setDialogue(null);
             }
           }}
-          className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:top-12 sm:right-4 sm:left-4 sm:px-4 sm:py-3 [@media(max-height:460px)]:top-10 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
+          className="stardew-wood fixed top-[max(3.25rem,calc(var(--safe-top)+2.9rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:top-[max(3rem,calc(var(--safe-top)+2.65rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-4 sm:py-3 [@media(max-height:460px)]:top-[max(2.5rem,calc(var(--safe-top)+2.15rem))] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
         >
           <div className="flex items-start gap-3">
             <PixelPortrait
@@ -6350,7 +6367,7 @@ export function PixelOutdoorWorld({
         return (
           <div
             data-px-theme="train"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3"
+            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
             onClick={() => setStationBoardOpen(false)}
           >
             <div
@@ -6358,10 +6375,10 @@ export function PixelOutdoorWorld({
               className="px-modal game-no-select max-h-[calc(100dvh-20px)] w-full max-w-lg"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-modal-head">
-                <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
+              <div className="px-modal-head flex-nowrap">
+                <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
                   <PixelUiIcon name="compass" size={16} />
-                  <span>{cleared ? '站长阿彻 · 铁路售票处' : '售票员阿彻 · 森林车站'}</span>
+                  <span className="truncate">{cleared ? '站长阿彻 · 铁路售票处' : '售票员阿彻 · 森林车站'}</span>
                 </div>
                 <button
                   type="button"
@@ -6595,7 +6612,7 @@ export function PixelOutdoorWorld({
                     <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
                       高自由度中式微恐规则怪谈支线（不卡主线进度、无贴脸吓人）· 6 节可漫步车厢、真假守则推理与 3 重结局。
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold text-amber-200/90">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[10px] font-bold tabular-nums text-amber-200/90">
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="book" size={12} />
                         <span>异常档案 {trainSave.discoveredAnomalies.length}/18</span>

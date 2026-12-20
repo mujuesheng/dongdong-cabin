@@ -106,6 +106,7 @@ export interface WorldBgmStatus {
   muted: boolean;
   volume: number;
   playing: boolean;
+  ducked?: boolean;
   ambience: TownAmbienceId;
   ambienceVolume: number;
   playbackMode: JukeboxPlaybackMode;
@@ -119,6 +120,9 @@ const DEFAULT_VOLUME = 0.75;
 const DEFAULT_AMBIENCE: TownAmbienceId = 'off';
 const DEFAULT_AMBIENCE_VOLUME = 0.45;
 const AMBIENCE_GAIN_CEILING = 0.48;
+const DUCK_GAIN_SCALE = 0.45;
+const DUCK_DOWN_RAMP_SEC = 0.28;
+const DUCK_UP_RAMP_SEC = 0.42;
 
 const VALID_PLAYBACK_MODES: readonly JukeboxPlaybackMode[] = [
   'single',
@@ -241,9 +245,12 @@ class WorldBgmEngine {
   private cabinDecorTheme: FurnitureStyleId | null = null;
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
+  private ducked = false;
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
   private gestureHooked = false;
+  private gestureCleanup: (() => void) | null = null;
+  private pendingCleanupTimers = new Map<number, () => void>();
   private playbackMode: JukeboxPlaybackMode = 'single';
   private trackHistory: WorldBgmZone[] = [];
   private autoAdvanceTimer: number | null = null;
@@ -255,7 +262,7 @@ class WorldBgmEngine {
   constructor() {
     this.loadPersistence();
     this.player = new StudioAudioPlayer({
-      volume: this.volume * SKY_VOLUME_SCALE[this.currentSky],
+      volume: this.getEffectivePlayerVolume(),
       volumeCeiling: 0.78,
       muted: this.muted,
       callbacks: {
@@ -266,14 +273,59 @@ class WorldBgmEngine {
     });
   }
 
+  private getDuckScale(): number {
+    return this.ducked ? DUCK_GAIN_SCALE : 1.0;
+  }
+
+  private getEffectivePlayerVolume(): number {
+    return clamp(this.volume * SKY_VOLUME_SCALE[this.currentSky] * this.getDuckScale(), 0, 1);
+  }
+
+  private getSafeStorage(): Storage | null {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.localStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private clearGestureHook(): void {
+    if (this.gestureCleanup) {
+      try {
+        this.gestureCleanup();
+      } catch {
+        // Ignore listener removal errors
+      }
+      this.gestureCleanup = null;
+    }
+    this.gestureHooked = false;
+  }
+
+  private flushPendingCleanupTimers(): void {
+    const entries = Array.from(this.pendingCleanupTimers.entries());
+    this.pendingCleanupTimers.clear();
+    for (const [id, cleanup] of entries) {
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(id);
+      }
+      try {
+        cleanup();
+      } catch {
+        // Ignore teardown cleanup errors
+      }
+    }
+  }
+
   // --------------------------------------------------------------------------
   // Persistence (`dongdong_audio_prefs_v1`, with legacy fallback)
   // --------------------------------------------------------------------------
 
   private loadPersistence(): void {
-    if (typeof window === 'undefined') return;
+    const storage = this.getSafeStorage();
+    if (!storage) return;
     try {
-      const modeRaw = window.localStorage.getItem(JUKEBOX_MODE_STORAGE_KEY);
+      const modeRaw = storage.getItem(JUKEBOX_MODE_STORAGE_KEY);
       if (modeRaw) {
         const trimmed = modeRaw.trim();
         if (isValidPlaybackMode(trimmed)) {
@@ -294,7 +346,7 @@ class WorldBgmEngine {
     }
 
     try {
-      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
           bgmVolume?: unknown;
@@ -326,7 +378,7 @@ class WorldBgmEngine {
         return;
       }
 
-      const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      const legacyRaw = storage.getItem(LEGACY_STORAGE_KEY);
       if (!legacyRaw) return;
       const legacy = JSON.parse(legacyRaw) as { muted?: unknown };
       if (typeof legacy.muted === 'boolean') {
@@ -338,17 +390,18 @@ class WorldBgmEngine {
   }
 
   private savePersistence(): void {
-    if (typeof window === 'undefined') return;
+    const storage = this.getSafeStorage();
+    if (!storage) return;
     try {
       let existing: Record<string, unknown> = {};
-      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           existing = parsed as Record<string, unknown>;
         }
       }
-      window.localStorage.setItem(
+      storage.setItem(
         AUDIO_PREFS_KEY,
         JSON.stringify({
           ...existing,
@@ -365,9 +418,10 @@ class WorldBgmEngine {
   }
 
   private savePlaybackModePersistence(): void {
-    if (typeof window === 'undefined') return;
+    const storage = this.getSafeStorage();
+    if (!storage) return;
     try {
-      window.localStorage.setItem(JUKEBOX_MODE_STORAGE_KEY, this.playbackMode);
+      storage.setItem(JUKEBOX_MODE_STORAGE_KEY, this.playbackMode);
     } catch {
       // Ignore restricted storage
     }
@@ -433,6 +487,7 @@ class WorldBgmEngine {
       muted: this.muted,
       volume: this.volume,
       playing: this.isPlaying && !this.muted && this.volume > 0.001 && this.currentZone !== null,
+      ducked: this.ducked,
       ambience: this.ambience,
       ambienceVolume: this.ambienceVolume,
       playbackMode: this.playbackMode,
@@ -484,6 +539,30 @@ class WorldBgmEngine {
     return this.volume;
   }
 
+  public isDucked(): boolean {
+    return this.ducked;
+  }
+
+  public setDucked(ducked: boolean, rampSec?: number): void {
+    const next = Boolean(ducked);
+    if (this.ducked === next) return;
+    this.ducked = next;
+    const ramp =
+      typeof rampSec === 'number' && Number.isFinite(rampSec) && rampSec > 0
+        ? Math.max(0.04, rampSec)
+        : next
+          ? DUCK_DOWN_RAMP_SEC
+          : DUCK_UP_RAMP_SEC;
+    try {
+      this.player.setVolume(this.getEffectivePlayerVolume(), ramp);
+    } catch {
+      // Guard HTML5 audio volume errors
+    }
+    this.applyNightGain(ramp);
+    this.applyAmbienceGain(ramp);
+    this.emit();
+  }
+
   public getLockedZone(): WorldBgmZone | null {
     return this.lockedZone;
   }
@@ -506,7 +585,7 @@ class WorldBgmEngine {
     const { track } = this.resolveActiveTrack(this.currentZone);
     const t = this.player.getCurrentTime() || performance.now() * 0.001;
     const beatPhase = (t * track.bpm) / 60;
-    const volScale = 0.42 + this.volume * 0.58;
+    const volScale = 0.42 + this.volume * this.getDuckScale() * 0.58;
 
     let ambienceEnergy = 0;
     if (this.analyser && this.analyserBins && this.ctx?.state === 'running') {
@@ -759,11 +838,13 @@ class WorldBgmEngine {
     if (this.gestureHooked || typeof window === 'undefined') return;
     this.gestureHooked = true;
     const onGesture = () => {
+      this.clearGestureHook();
+      this.unlock();
+    };
+    this.gestureCleanup = () => {
       window.removeEventListener('pointerdown', onGesture, true);
       window.removeEventListener('keydown', onGesture, true);
       window.removeEventListener('touchstart', onGesture, true);
-      this.gestureHooked = false;
-      this.unlock();
     };
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('keydown', onGesture, true);
@@ -997,7 +1078,7 @@ class WorldBgmEngine {
     if (sky && sky !== this.currentSky) {
       this.currentSky = sky;
       try {
-        this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.45);
+        this.player.setVolume(this.getEffectivePlayerVolume(), 0.45);
       } catch {
         // Guard HTML5 audio volume errors
       }
@@ -1072,7 +1153,7 @@ class WorldBgmEngine {
     if (this.currentSky === sky) return;
     this.currentSky = sky;
     try {
-      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.55);
+      this.player.setVolume(this.getEffectivePlayerVolume(), 0.55);
     } catch {
       // Guard HTML5 audio volume errors
     }
@@ -1091,6 +1172,7 @@ class WorldBgmEngine {
   public stop(fadeSec = 0.65): void {
     this.isPlaying = false;
     this.clearAutoAdvanceTimer();
+    this.clearGestureHook();
     const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.65;
     try {
       this.player.stop(dur);
@@ -1102,6 +1184,35 @@ class WorldBgmEngine {
     this.emit();
   }
 
+  public dispose(): void {
+    this.isPlaying = false;
+    this.ducked = false;
+    this.clearAutoAdvanceTimer();
+    this.clearGestureHook();
+    this.flushPendingCleanupTimers();
+    if (this.nightBedStopTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.nightBedStopTimer);
+      this.nightBedStopTimer = null;
+    }
+    try {
+      this.player.stop(0.035);
+    } catch {
+      // Guard HTML5 audio stop errors
+    }
+    this.stopNightAmbience(0.04, true);
+    this.stopAmbienceLayer(0.04, true);
+    const ctx = this.ctx;
+    this.resetAmbienceContextRefs();
+    if (ctx && ctx.state !== 'closed') {
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // Ignore close errors
+      }
+    }
+    this.emit();
+  }
+
   public toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
@@ -1110,8 +1221,9 @@ class WorldBgmEngine {
   public setMuted(muted: boolean): void {
     this.muted = Boolean(muted);
     this.savePersistence();
+    const rampSec = 0.14;
     try {
-      this.player.setMuted(this.muted, 0.12);
+      this.player.setMuted(this.muted, rampSec);
     } catch {
       // Guard HTML5 audio mute errors
     }
@@ -1124,15 +1236,13 @@ class WorldBgmEngine {
       this.ensureAmbienceAudio();
       if (this.ctx?.state === 'suspended') {
         this.safeResumeAmbienceContext(() => {
-          this.syncNightAmbience(0.12);
-          this.syncAmbienceLayer(0.12);
+          this.syncNightAmbience(rampSec);
+          this.syncAmbienceLayer(rampSec);
         });
       }
     }
-    this.applyNightGain(0.12);
-    this.applyAmbienceGain(0.12);
-    this.syncNightAmbience(0.12);
-    this.syncAmbienceLayer(0.12);
+    this.syncNightAmbience(rampSec);
+    this.syncAmbienceLayer(rampSec);
     this.syncAutoAdvanceTimer();
     this.emit();
   }
@@ -1142,7 +1252,7 @@ class WorldBgmEngine {
     this.volume = clamp(v, 0, 1);
     this.savePersistence();
     try {
-      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.08);
+      this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
     } catch {
       // Guard HTML5 audio volume errors
     }
@@ -1190,7 +1300,7 @@ class WorldBgmEngine {
 
   private getEffectiveNightGain(): number {
     if (this.muted || !this.isPlaying || this.volume <= 0.001) return 0.0001;
-    return Math.max(0.0001, this.volume * 0.34);
+    return Math.max(0.0001, this.volume * 0.34 * this.getDuckScale());
   }
 
   private applyNightGain(rampSec: number): void {
@@ -1210,7 +1320,9 @@ class WorldBgmEngine {
       this.applyNightGain(gainRampSec);
       this.startNightAmbience();
     } else {
-      this.stopNightAmbience(0.65);
+      const stopRamp = Math.max(0.12, gainRampSec);
+      this.applyNightGain(stopRamp);
+      this.stopNightAmbience(stopRamp);
     }
   }
 
@@ -1277,7 +1389,7 @@ class WorldBgmEngine {
     }
   }
 
-  private stopNightAmbience(fadeSec: number): void {
+  private stopNightAmbience(fadeSec: number, immediate = false): void {
     if (!this.nightBedSource || !this.nightBedGain || !this.ctx) return;
 
     if (this.nightBedStopTimer !== null && typeof window !== 'undefined') {
@@ -1318,7 +1430,7 @@ class WorldBgmEngine {
       }
     };
 
-    if (typeof window === 'undefined') {
+    if (immediate || typeof window === 'undefined') {
       finalize();
       return;
     }
@@ -1338,7 +1450,7 @@ class WorldBgmEngine {
     ) {
       return 0.0001;
     }
-    return Math.max(0.0001, this.ambienceVolume * AMBIENCE_GAIN_CEILING);
+    return Math.max(0.0001, this.ambienceVolume * AMBIENCE_GAIN_CEILING * this.getDuckScale());
   }
 
   private applyAmbienceGain(rampSec: number): void {
@@ -1355,7 +1467,7 @@ class WorldBgmEngine {
       this.ctx?.state === 'running';
 
     if (!shouldPlay) {
-      this.stopAmbienceLayer(0.45);
+      this.stopAmbienceLayer(Math.max(0.12, gainRampSec));
       return;
     }
 
@@ -1378,15 +1490,15 @@ class WorldBgmEngine {
     this.activeAmbienceRig = this.createAmbienceRig(preset);
   }
 
-  private stopAmbienceLayer(fadeSec: number): void {
+  private stopAmbienceLayer(fadeSec: number, immediate = false): void {
     this.applyAmbienceGain(Math.max(0.035, fadeSec));
     if (this.activeAmbienceRig) {
-      this.teardownAmbienceRig(this.activeAmbienceRig, fadeSec);
+      this.teardownAmbienceRig(this.activeAmbienceRig, fadeSec, immediate);
       this.activeAmbienceRig = null;
     }
   }
 
-  private teardownAmbienceRig(rig: ActiveAmbienceRig, fadeSec: number): void {
+  private teardownAmbienceRig(rig: ActiveAmbienceRig, fadeSec: number, immediate = false): void {
     if (rig.disposed) return;
     rig.disposed = true;
 
@@ -1431,11 +1543,15 @@ class WorldBgmEngine {
       rig.nodes.length = 0;
     };
 
-    if (typeof window === 'undefined') {
+    if (immediate || typeof window === 'undefined') {
       cleanup();
       return;
     }
-    window.setTimeout(cleanup, Math.ceil((dur + 0.08) * 1000));
+    const timerId = window.setTimeout(() => {
+      this.pendingCleanupTimers.delete(timerId);
+      cleanup();
+    }, Math.ceil((dur + 0.08) * 1000));
+    this.pendingCleanupTimers.set(timerId, cleanup);
   }
 
   private createAmbienceRig(preset: Exclude<TownAmbienceId, 'off'>): ActiveAmbienceRig | null {
@@ -1557,6 +1673,7 @@ class WorldBgmEngine {
         amp.gain.setValueAtTime(0.0001, t);
         amp.gain.linearRampToValueAtTime(peak, t + 0.004);
         amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        amp.gain.linearRampToValueAtTime(0.00001, t + dur + 0.014);
 
         dropSrc.connect(bp);
         bp.connect(amp);
@@ -1656,6 +1773,7 @@ class WorldBgmEngine {
         amp.gain.setValueAtTime(0.0001, t);
         amp.gain.linearRampToValueAtTime(peak, t + 0.002);
         amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        amp.gain.linearRampToValueAtTime(0.00001, t + dur + 0.01);
 
         tickSrc.connect(bp);
         bp.connect(amp);
@@ -1836,15 +1954,16 @@ class WorldBgmEngine {
         shimmer.frequency.setValueAtTime(freq * 2.002, t);
 
         harmonicGain.gain.setValueAtTime(0.14, t);
-        harmonicGain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        harmonicGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
 
         shimmerGain.gain.setValueAtTime(0.09, t);
-        shimmerGain.gain.exponentialRampToValueAtTime(0.001, t + tail * 0.6);
+        shimmerGain.gain.exponentialRampToValueAtTime(0.0001, t + tail * 0.62);
 
         const peak = (0.085 + Math.random() * 0.045) * gainScale;
         amp.gain.setValueAtTime(0.0001, t);
         amp.gain.linearRampToValueAtTime(peak, t + 0.008);
         amp.gain.exponentialRampToValueAtTime(0.0001, t + tail);
+        amp.gain.linearRampToValueAtTime(0.00001, t + tail + 0.03);
 
         fundamental.connect(amp);
         harmonic.connect(harmonicGain);
@@ -1898,3 +2017,17 @@ class WorldBgmEngine {
 }
 
 export const worldBgmEngine = new WorldBgmEngine();
+
+/**
+ * Smoothly attenuates world BGM & ambient beds to ~45% during dramatic cutscenes
+ * or audio previews, and restores smoothly to 100% afterwards while respecting
+ * current mute and user volume settings.
+ */
+export function setWorldBgmDucked(ducked: boolean, rampSec?: number): void {
+  worldBgmEngine.setDucked(ducked, rampSec);
+}
+
+/** Returns whether world BGM is currently ducked for a cutscene or preview. */
+export function isWorldBgmDucked(): boolean {
+  return worldBgmEngine.isDucked();
+}

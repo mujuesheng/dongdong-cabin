@@ -209,21 +209,36 @@ if (missingInPreload.length === 0 && missingInBridge.length === 0) {
   }
 }
 
-// 9. Offline dist-steam bundle verification (zero broken relative paths, zero absolute /assets, zero CDN scripts)
+// 9. Offline dist-steam bundle verification (zero broken relative paths, zero absolute /assets, zero CDN scripts/stylesheets)
 if (!fs.existsSync(indexHtmlPath)) {
   fail('Steam Offline Bundle', 'client/dist-steam/index.html missing — run npm --prefix client run build:steam first');
+  fail('Offline HTML CDN & file:// Hygiene', 'client/dist-steam/index.html missing');
 } else {
   const html = fs.readFileSync(indexHtmlPath, 'utf8');
   const allRefs = [...html.matchAll(/\b(?:src|href)=["']([^"']+)["']/gi)].map((m) => m[1].trim());
   const absAssetRefs = allRefs.filter((ref) => ref.startsWith('/') && !ref.startsWith('//'));
-  const externalScripts = [...html.matchAll(/<script[^>]+src=["'](https?:\/\/[^"']+|\/\/[^"']+)["']/gi)].map(
-    (m) => m[1]
-  );
+  const externalScripts = [
+    ...html.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+|\/\/[^"']+)["']/gi),
+  ].map((m) => m[1]);
+  const externalStylesheetsOrLinks = [
+    ...html.matchAll(/<link\b[^>]*\bhref=["'](https?:\/\/[^"']+|\/\/[^"']+)["']/gi),
+  ].map((m) => m[1]);
+  const externalStyleUrls = [
+    ...html.matchAll(/(?:@import\s+(?:url\()?["']?|url\(\s*["']?)(https?:\/\/[^"')]+|\/\/[^"')]+)/gi),
+  ].map((m) => m[1]);
+  const externalBaseHref = [
+    ...html.matchAll(/<base\b[^>]*\bhref=["']([^"']+)["']/gi),
+  ]
+    .map((m) => m[1].trim())
+    .filter((href) => href.startsWith('/') || /^(?:https?:)?\/\//i.test(href));
   const relAssetRefs = allRefs.filter(
     (ref) =>
       ref.length > 0 &&
       !ref.startsWith('/') &&
       !/^(?:https?:|data:|mailto:|tel:|javascript:|#)/i.test(ref)
+  );
+  const nonRelativeAssetRefs = relAssetRefs.filter(
+    (ref) => ref.includes('..') || !ref.startsWith('./')
   );
   const missingRel = relAssetRefs.filter((rel) => {
     const cleanRel = rel.split(/[?#]/)[0];
@@ -241,15 +256,79 @@ if (!fs.existsSync(indexHtmlPath)) {
     ? fs.readdirSync(portraitsDir).filter((f) => f.endsWith('.webp')).length
     : 0;
 
-  if (absAssetRefs.length === 0 && missingRel.length === 0 && externalScripts.length === 0) {
+  if (
+    relAssetRefs.length > 0 &&
+    absAssetRefs.length === 0 &&
+    missingRel.length === 0 &&
+    externalScripts.length === 0 &&
+    externalStylesheetsOrLinks.length === 0
+  ) {
     pass(
       'Steam Offline Bundle (file:// safe)',
-      `${relAssetRefs.length} relative refs verified (0 broken), 0 root-abs refs, 0 CDN scripts, ${portraitCount} HD portraits bundled`
+      `${relAssetRefs.length} relative refs verified (0 broken), 0 root-abs refs, 0 CDN assets, ${portraitCount} HD portraits bundled`
     );
   } else {
     fail(
       'Steam Offline Bundle (file:// safe)',
-      `absRefs=[${absAssetRefs.join(',')}], missingRel=[${missingRel.join(',')}], externalScripts=[${externalScripts.join(',')}]`
+      `relCount=${relAssetRefs.length}, absRefs=[${absAssetRefs.join(',')}], missingRel=[${missingRel.join(',')}], externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}]`
+    );
+  }
+
+  // 10. Dedicated dist-steam/index.html CDN & file:// relative-asset hygiene check
+  const localScriptRefs = [
+    ...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi),
+  ].map((m) => m[1].trim());
+  const localStylesheetRefs = [
+    ...html.matchAll(/<link\b[^>]*\brel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["']/gi),
+    ...html.matchAll(/<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']stylesheet["']/gi),
+  ].map((m) => m[1].trim());
+
+  const hasCleanLocalEntry =
+    localScriptRefs.length > 0 &&
+    localStylesheetRefs.length > 0 &&
+    localScriptRefs.every((r) => r.startsWith('./') && !r.includes('..')) &&
+    localStylesheetRefs.every((r) => r.startsWith('./') && !r.includes('..'));
+
+  if (
+    externalScripts.length === 0 &&
+    externalStylesheetsOrLinks.length === 0 &&
+    externalStyleUrls.length === 0 &&
+    externalBaseHref.length === 0 &&
+    absAssetRefs.length === 0 &&
+    nonRelativeAssetRefs.length === 0 &&
+    hasCleanLocalEntry
+  ) {
+    pass(
+      'Offline HTML CDN & file:// Hygiene',
+      `0 external CDN scripts/stylesheets, ${localScriptRefs.length} ./ scripts & ${localStylesheetRefs.length} ./ stylesheets verified`
+    );
+  } else {
+    fail(
+      'Offline HTML CDN & file:// Hygiene',
+      `externalScripts=[${externalScripts.join(',')}], externalLinks=[${externalStylesheetsOrLinks.join(',')}], externalStyleUrls=[${externalStyleUrls.join(',')}], externalBase=[${externalBaseHref.join(',')}], nonRel=[${nonRelativeAssetRefs.join(',')}], hasCleanLocalEntry=${hasCleanLocalEntry}`
+    );
+  }
+}
+
+// 11. Steam Bridge achievement deduplication & silent offline fallback audit
+{
+  const hasBridgeUnlockedCache = /const\s+unlockedCache\s*=\s*new\s+Set\s*<\s*string\s*>\s*\(\s*\)/.test(
+    bridgeSrc
+  );
+  const hasBridgeConsoleError = /\bconsole\.error\s*\(/.test(bridgeSrc);
+  const hasMainAchievementCache = /const\s+unlockedAchievementCache\s*=\s*new\s+Set\s*\(\s*\)/.test(
+    mainSrc
+  );
+
+  if (hasBridgeUnlockedCache && !hasBridgeConsoleError && hasMainAchievementCache) {
+    pass(
+      'Steam Bridge Idempotency & Offline Safety',
+      'unlockedCache (renderer) + unlockedAchievementCache (main) + 0 console.error in Web mode'
+    );
+  } else {
+    fail(
+      'Steam Bridge Idempotency & Offline Safety',
+      `bridgeUnlockedCache=${hasBridgeUnlockedCache}, bridgeConsoleError=${hasBridgeConsoleError}, mainAchievementCache=${hasMainAchievementCache}`
     );
   }
 }

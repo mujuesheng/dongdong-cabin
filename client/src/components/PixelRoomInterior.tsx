@@ -676,6 +676,7 @@ export function PixelRoomInterior({
   );
   const [cozyToast, setCozyToast] = useState<string | null>(null);
   const cozyToastTimerRef = useRef<number | null>(null);
+  const chestShakeTimerRef = useRef<number | null>(null);
 
   const showCozyToast = (msg: string) => {
     setCozyToast(msg);
@@ -690,8 +691,14 @@ export function PixelRoomInterior({
 
   useEffect(() => {
     return () => {
+      keysRef.current.clear();
       if (cozyToastTimerRef.current !== null) {
         window.clearTimeout(cozyToastTimerRef.current);
+        cozyToastTimerRef.current = null;
+      }
+      if (chestShakeTimerRef.current !== null) {
+        window.clearTimeout(chestShakeTimerRef.current);
+        chestShakeTimerRef.current = null;
       }
     };
   }, []);
@@ -1747,11 +1754,19 @@ export function PixelRoomInterior({
       }
     };
     const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const clearHeldKeys = () => keysRef.current.clear();
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearHeldKeys);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearHeldKeys);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   });
 
@@ -2713,7 +2728,13 @@ export function PixelRoomInterior({
     } else {
       soundEngine.playLampSwitch(false);
       setChestShake(true);
-      setTimeout(() => setChestShake(false), 400);
+      if (chestShakeTimerRef.current !== null) {
+        window.clearTimeout(chestShakeTimerRef.current);
+      }
+      chestShakeTimerRef.current = window.setTimeout(() => {
+        setChestShake(false);
+        chestShakeTimerRef.current = null;
+      }, 400);
     }
   };
 
@@ -2828,9 +2849,10 @@ export function PixelRoomInterior({
                       height={boxH}
                       rx="0"
                       fill={isArcadeDoor ? '#1a0b3b' : '#140624'}
-                      fillOpacity="0.96"
+                      fillOpacity={isFocused ? '0.99' : '0.96'}
                       stroke={borderCol}
-                      strokeWidth={isFocused ? '1.1' : '0.85'}
+                      strokeWidth={isFocused ? '1.15' : '0.9'}
+                      shapeRendering="crispEdges"
                     />
                     <rect
                       x={clampedX - boxW / 2 + 0.8}
@@ -2900,9 +2922,10 @@ export function PixelRoomInterior({
                     height={boxH}
                     rx="0"
                     fill="#fef3c7"
-                    fillOpacity={isFocused ? '0.98' : '0.92'}
+                    fillOpacity={isFocused ? '0.99' : '0.95'}
                     stroke={strokeCol}
-                    strokeWidth={isFocused ? '1.1' : '0.85'}
+                    strokeWidth={isFocused ? '1.15' : '0.9'}
+                    shapeRendering="crispEdges"
                   />
                   <rect
                     x={clampedX - boxW / 2 + 0.8}
@@ -2982,7 +3005,7 @@ export function PixelRoomInterior({
       </div>
 
       {/* ========== MOBILE SINGLE-ROW PIXEL HUD (< 768px) ========== */}
-      <div className="fixed top-[max(0.45rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:hidden">
+      <div className="fixed top-[max(0.45rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:hidden">
         <div className="px-hud-bar min-w-0 flex-1 justify-between">
           <div className="flex min-w-0 items-center gap-1">
             <button
@@ -3046,7 +3069,7 @@ export function PixelRoomInterior({
       {/* ========== UNIFIED PIXEL MENU DRAWER ========== */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-2.5 md:items-start md:justify-end md:bg-black/25 md:pt-14 md:pr-3.5 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMobileMenuOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -3057,15 +3080,15 @@ export function PixelRoomInterior({
             className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
-                <span className="inline-flex items-center gap-1.5">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
+                <span className="inline-flex shrink-0 items-center gap-1.5">
                   <PixelUiIcon name="door" size={16} />
                   <span>小屋行囊</span>
                 </span>
-                <span className="px-plate inline-flex items-center gap-1">
+                <span className="px-plate inline-flex min-w-0 items-center gap-1">
                   <PixelUiIcon name={roomIcon} size={13} />
-                  <span>{roomTitle}</span>
+                  <span className="truncate">{roomTitle}</span>
                 </span>
               </div>
               <button
@@ -3096,7 +3119,7 @@ export function PixelRoomInterior({
                         className="inline-flex items-center gap-1 rounded-md border border-rose-500/50 bg-white px-2 py-0.5 text-[10px] font-black text-rose-700 hover:bg-rose-100"
                       >
                         <PixelUiIcon name="trophy" size={12} />
-                        <span>成就待领 ({unclaimedAchievements})</span>
+                        <span className="tabular-nums">成就待领 ({unclaimedAchievements})</span>
                       </button>
                     )}
                     {showFortuneBadge && onOpenDailyFortune && (
@@ -3432,7 +3455,7 @@ export function PixelRoomInterior({
       )}
 
       {/* ========== DESKTOP SLIM PIXEL TOP-LEFT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-3 left-3 z-20 hidden md:inline-flex">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex">
         <button
           type="button"
           onClick={() => {
@@ -3493,7 +3516,7 @@ export function PixelRoomInterior({
       </div>
 
       {/* ========== DESKTOP SLIM PIXEL TOP-RIGHT HUD (>= 768px) ========== */}
-      <div className="px-hud-bar fixed top-3 right-3 z-20 hidden md:inline-flex">
+      <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] right-[max(0.75rem,var(--safe-right))] z-20 hidden md:inline-flex">
         <button
           type="button"
           onClick={() => {
@@ -3539,7 +3562,7 @@ export function PixelRoomInterior({
           {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
           <span>菜单</span>
           {hasMobileBadge && !mobileMenuOpen && (
-            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black text-white animate-pulse">
+            <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center border border-[#2a170b] bg-rose-600 px-1 text-[9px] font-black tabular-nums text-white animate-pulse">
               {showAchBadge ? unclaimedAchievements : '!'}
             </span>
           )}
@@ -3548,7 +3571,7 @@ export function PixelRoomInterior({
 
       {/* Mobile Bottom Room Switcher (< 768px) */}
       {!dialogue && !resting && (
-        <div className="fixed right-2.5 bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-2.5 z-20 flex justify-center md:hidden">
+        <div className="fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-20 flex justify-center md:hidden">
           <div className="px-hud-bar relative w-full max-w-md justify-between">
             <div className="relative">
               {emotePickerOpen && (
@@ -3626,7 +3649,7 @@ export function PixelRoomInterior({
 
       {/* Desktop Bottom-Right Compact Room Switcher (>= 768px) */}
       {!dialogue && !resting && (
-        <div className="px-hud-bar fixed right-3 bottom-3 z-20 hidden md:inline-flex">
+        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden md:inline-flex">
           <div className="relative">
             {emotePickerOpen && (
               <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-40 flex-col gap-1 p-1.5 shadow-xl">
@@ -3702,7 +3725,7 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-14 left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-4">
+        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-[max(1rem,var(--safe-bottom))]">
           <PixelUiIcon name="sparkle" size={12} />
           <span className="truncate text-xs font-black text-[#3d2210]">
             {stripLeadingEmoji(activeAction.label)}
@@ -3731,7 +3754,7 @@ export function PixelRoomInterior({
 
       {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking) */}
       {cozyToast && !dialogue && (
-        <div className="pointer-events-none fixed top-[max(3.35rem,calc(env(safe-area-inset-top)+2.95rem))] left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2 md:top-14">
+        <div className="pointer-events-none fixed top-[max(3.35rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),440px)] -translate-x-1/2 md:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]">
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210]">
             <PixelUiIcon name="sparkle" size={13} />
             <span>{cozyToast}</span>
@@ -3744,7 +3767,7 @@ export function PixelRoomInterior({
         <div
           data-gamepad-scope="modal"
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed top-[max(3.25rem,calc(env(safe-area-inset-top)+2.9rem))] right-3 left-3 z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-12 sm:right-4 sm:left-4 sm:px-3.5 sm:py-2.5"
+          className="stardew-wood fixed top-[max(3.25rem,calc(var(--safe-top)+2.9rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-[max(3rem,calc(var(--safe-top)+2.65rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
         >
           <div className="flex items-start gap-2.5">
             <PixelPortrait
@@ -3803,7 +3826,7 @@ export function PixelRoomInterior({
       {/* Mystery Chest Puzzle Modal */}
       {chestModalOpen && (
         <div
-          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75 p-3 sm:p-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
           onClick={() => setChestModalOpen(false)}
         >
           <div
@@ -3875,14 +3898,14 @@ export function PixelRoomInterior({
       {/* Exploration Journal Modal */}
       {journalOpen && (
         <div
-          className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75 p-3 sm:p-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
           onClick={() => setJournalOpen(false)}
         >
           <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
               <div className="flex items-center gap-2 text-base font-black">
                 <Trophy className="h-5 w-5 text-amber-700" />
-                <span>小屋探索图鉴 ({explored.length}/{EXPLORATION_GOALS.length})</span>
+                <span className="tabular-nums">小屋探索图鉴 ({explored.length}/{EXPLORATION_GOALS.length})</span>
               </div>
               <button type="button" onClick={() => setJournalOpen(false)} className="rounded-lg p-1 hover:bg-amber-900/10">
                 <X className="h-5 w-5" />
@@ -3964,7 +3987,7 @@ export function PixelRoomInterior({
 
         return (
           <div
-            className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3 sm:p-4"
+            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
             onClick={() => setObservatoryOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -3984,7 +4007,7 @@ export function PixelRoomInterior({
                     <h3 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
                       穹顶观星与流星许愿台
                     </h3>
-                    <p className="text-[11px] font-semibold text-indigo-200/80">
+                    <p className="text-[11px] font-semibold tabular-nums text-indigo-200/80">
                       已收录星座 {discoveredStars.length}/{STAR_CONSTELLATIONS.length} · 当前天象：{weatherName}
                     </p>
                   </div>
@@ -4092,7 +4115,7 @@ export function PixelRoomInterior({
                         <PixelUiIcon name="sparkle" size={12} />
                         <span>穹顶精选六大星座（点击瞄准观测）</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-amber-300">
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-amber-300">
                         <PixelUiIcon name="honey" size={12} />
                         <span>{getTownHoneyCoins()}</span>
                       </span>
@@ -4130,7 +4153,7 @@ export function PixelRoomInterior({
                                     '已观测'
                                   ) : (
                                     <>
-                                      <span>+{c.rewardCoins}</span>
+                                      <span className="tabular-nums">+{c.rewardCoins}</span>
                                       <PixelUiIcon name="honey" size={10} />
                                     </>
                                   )}
@@ -4186,7 +4209,7 @@ export function PixelRoomInterior({
 
       {csDialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-4 sm:items-center"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
           onClick={() => setCsDialogOpen(false)}
         >
           <div
@@ -4294,7 +4317,7 @@ export function PixelRoomInterior({
 
       {ddDialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-4 sm:items-center"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
           onClick={() => setDdDialogOpen(false)}
         >
           <div

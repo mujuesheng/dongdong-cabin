@@ -236,6 +236,13 @@ export function PixelBuildingInterior({
   const petConfigRef = useRef<PetConfig>(pet);
   const hoveredIdRef = useRef<string | null>(hoveredId);
   const modalOpenRef = useRef<boolean>(false);
+  const activeNpcDialogRef = useRef<ActiveNpcDialogState | null>(null);
+  const activeCameoRef = useRef<TriggerCameoResult | null>(null);
+  const logbookModalOpenRef = useRef<boolean>(false);
+  const tavernBoardOpenRef = useRef<boolean>(false);
+  const tavernGachaOpenRef = useRef<boolean>(false);
+  const magicShopModalTabRef = useRef<'shop' | 'bard' | null>(null);
+  const emoteBarOpenRef = useRef<boolean>(false);
   const tavernPatronsRef = useRef<readonly TavernDynamicPatron[]>(tavernPatrons);
   const absentInteriorNpcsRef = useRef<ReadonlySet<string>>(livingSnapshot.absentInteriorNpcs);
   const effectiveHotspotsRef = useRef<readonly InteriorHotspotDef[]>(hotspots);
@@ -245,6 +252,13 @@ export function PixelBuildingInterior({
   characterRef.current = character;
   petConfigRef.current = pet;
   hoveredIdRef.current = hoveredId;
+  activeNpcDialogRef.current = activeNpcDialog;
+  activeCameoRef.current = activeCameo;
+  logbookModalOpenRef.current = logbookModalOpen;
+  tavernBoardOpenRef.current = tavernBoardOpen;
+  tavernGachaOpenRef.current = tavernGachaOpen;
+  magicShopModalTabRef.current = magicShopModalTab;
+  emoteBarOpenRef.current = emoteBarOpen;
   tavernPatronsRef.current = tavernPatrons;
   absentInteriorNpcsRef.current = livingSnapshot.absentInteriorNpcs;
   effectiveHotspotsRef.current = hotspots;
@@ -1066,26 +1080,87 @@ export function PixelBuildingInterior({
     soundEngine.playClick();
   };
 
-  // Keyboard WASD/Arrows + E/Enter interact + ESC stand-up / close / exit!
+  // Clear held movement keys whenever any modal or popover opens
+  useEffect(() => {
+    if (
+      activeNpcDialog ||
+      activeCameo ||
+      logbookModalOpen ||
+      tavernBoardOpen ||
+      tavernGachaOpen ||
+      magicShopModalTab ||
+      emoteBarOpen
+    ) {
+      keysRef.current.clear();
+    }
+  }, [
+    activeNpcDialog,
+    activeCameo,
+    logbookModalOpen,
+    tavernBoardOpen,
+    tavernGachaOpen,
+    magicShopModalTab,
+    emoteBarOpen,
+  ]);
+
+  // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first ESC stand-up / close / exit!
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'Escape') {
-        if (modalOpenRef.current) {
-          setActiveNpcDialog(null);
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        if (activeCameoRef.current) {
+          e.preventDefault();
           setActiveCameo(null);
+        } else if (tavernGachaOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setTavernGachaOpen(false);
+        } else if (magicShopModalTabRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMagicShopModalTab(null);
+        } else if (tavernBoardOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setTavernBoardOpen(false);
+        } else if (logbookModalOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
           setLogbookModalOpen(false);
+        } else if (activeNpcDialogRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setActiveNpcDialog(null);
+        } else if (emoteBarOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setEmoteBarOpen(false);
         } else if (playerActionRef.current) {
+          e.preventDefault();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         } else {
+          e.preventDefault();
           soundEngine.playDoorOpen();
           onExitRef.current();
         }
         return;
       }
 
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (modalOpenRef.current) return;
 
       const k = e.key.toLowerCase();
@@ -1117,12 +1192,23 @@ export function PixelBuildingInterior({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
     };
+    const onBlur = () => {
+      keysRef.current.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1608,7 +1694,7 @@ export function PixelBuildingInterior({
 
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <PixelUiIcon name="sparkle" size={12} />
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
@@ -1667,7 +1753,7 @@ export function PixelBuildingInterior({
 
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(92vw,480px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),480px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {stripLeadingEmoji(toastMsg)}
           </div>
@@ -1675,7 +1761,7 @@ export function PixelBuildingInterior({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
@@ -1714,9 +1800,9 @@ export function PixelBuildingInterior({
               <span className="truncate">{meta.shortName}</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
-              <span>{coins}</span>
+              <span className="tabular-nums">{coins}</span>
             </span>
           </span>
         </div>
@@ -1815,7 +1901,7 @@ export function PixelBuildingInterior({
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
@@ -1823,9 +1909,9 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} />
+                <PixelUiIcon name="emote" size={14} className="shrink-0" />
                 <span className="truncate">角色气泡表情</span>
               </span>
               <button
@@ -1857,7 +1943,7 @@ export function PixelBuildingInterior({
       {/* ========== EXCLUSIVE INTERIOR NPC DIALOGUE MODAL ========== */}
       {activeNpcDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center"
           onClick={() => setActiveNpcDialog(null)}
         >
           <div
@@ -1865,13 +1951,13 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="paw" size={16} />
+                <PixelUiIcon name="paw" size={16} className="shrink-0" />
                 <span className="truncate text-sm font-black">
                   {activeNpcDialog.npc.name}
                 </span>
-                <span className="px-plate shrink-0 text-[10px]">
+                <span className="px-plate max-w-[45%] shrink-0 truncate text-[10px]">
                   {activeNpcDialog.npc.title}
                 </span>
               </div>
@@ -1889,7 +1975,7 @@ export function PixelBuildingInterior({
               {activeNpcDialog.dailyGiftEarned > 0 && (
                 <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black">
                   <PixelUiIcon name="sparkle" size={13} />
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1 tabular-nums">
                     <span>每日首次问候礼：获赠 +{activeNpcDialog.dailyGiftEarned}</span>
                     <PixelUiIcon name="honey" size={12} />
                     <span>蜜罐币！</span>
@@ -2015,7 +2101,7 @@ export function PixelBuildingInterior({
       {/* ========== WINDWHISPER TAVERN COMMISSION BOARD & LIVING WORLD TRACKER ========== */}
       {tavernBoardOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setTavernBoardOpen(false)}
         >
           <div
@@ -2023,9 +2109,9 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-lg max-h-[88dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="notes" size={15} />
+                <PixelUiIcon name="notes" size={15} className="shrink-0" />
                 <span className="truncate">风语酒馆 · 委托悬赏板 & 活态客簿</span>
               </div>
               <button
@@ -2113,7 +2199,7 @@ export function PixelBuildingInterior({
                             }
                             vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${c.reward} 蜜罐币！`);
                           }}
-                          className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black ${
+                          className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black tabular-nums ${
                             done ? 'opacity-55' : 'px-btn-accent'
                           }`}
                         >
@@ -2188,7 +2274,7 @@ export function PixelBuildingInterior({
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
       {logbookModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setLogbookModalOpen(false)}
         >
           <div
@@ -2197,9 +2283,9 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">《雾海守夜人航海志》</span>
               </div>
               <button

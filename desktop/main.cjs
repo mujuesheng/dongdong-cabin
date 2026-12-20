@@ -30,6 +30,9 @@ const resolvedAppId = (() => {
 let steamClient = null;
 let steamConnected = false;
 let steamPlayerName = '离线旅人';
+/** @type {Set<string>} */
+const unlockedAchievementCache = new Set();
+let lastRichPresenceStatus = '';
 
 function initSteamworks() {
   try {
@@ -738,8 +741,21 @@ function registerIpcHandlers() {
     if (!steamConnected || !steamClient || !steamClient.achievement) {
       return { ok: false, steamConnected: false, achievementId: id };
     }
+    if (unlockedAchievementCache.has(id)) {
+      return { ok: true, steamConnected: true, achievementId: id, alreadyUnlocked: true };
+    }
     try {
+      if (
+        typeof steamClient.achievement.isActivated === 'function' &&
+        steamClient.achievement.isActivated(id)
+      ) {
+        unlockedAchievementCache.add(id);
+        return { ok: true, steamConnected: true, achievementId: id, alreadyUnlocked: true };
+      }
       const ok = Boolean(steamClient.achievement.activate(id));
+      if (ok) {
+        unlockedAchievementCache.add(id);
+      }
       return { ok, steamConnected: true, achievementId: id };
     } catch (err) {
       console.warn(`[FurryTown] Failed to unlock Steam achievement "${id}":`, err);
@@ -752,9 +768,13 @@ function registerIpcHandlers() {
     if (!label || !steamConnected || !steamClient || !steamClient.localplayer) {
       return false;
     }
+    if (label === lastRichPresenceStatus) {
+      return true;
+    }
     try {
       if (typeof steamClient.localplayer.setRichPresence === 'function') {
         steamClient.localplayer.setRichPresence('status', label);
+        lastRichPresenceStatus = label;
         return true;
       }
       return false;

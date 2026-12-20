@@ -126,6 +126,8 @@ interface GradeReviewTemplateDef {
 interface PomodoroStatsPersist {
   totalMinutes: number;
   completedSessions: number;
+  todayDate: string;
+  todaySessions: number;
 }
 
 interface PomodoroPersistState extends PomodoroStatsPersist {
@@ -202,6 +204,14 @@ function getPresetById(id: TimerPresetId): TimerPresetDef {
   return TIMER_PRESETS.find((p) => p.id === id) ?? TIMER_PRESETS[0];
 }
 
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function parseNonNegInt(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return Math.max(0, Math.floor(value));
@@ -210,34 +220,62 @@ function parseNonNegInt(value: unknown): number | null {
 }
 
 function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroStatsPersist {
+  const todayKey = getTodayDateKey();
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+      return {
+        totalMinutes: fallbackMinutes,
+        completedSessions: fallbackSessions,
+        todayDate: todayKey,
+        todaySessions: 0,
+      };
     }
     const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
     if (!raw) {
-      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+      return {
+        totalMinutes: fallbackMinutes,
+        completedSessions: fallbackSessions,
+        todayDate: todayKey,
+        todaySessions: 0,
+      };
     }
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
-      return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+      return {
+        totalMinutes: fallbackMinutes,
+        completedSessions: fallbackSessions,
+        todayDate: todayKey,
+        todaySessions: 0,
+      };
     }
     const obj = parsed as Record<string, unknown>;
     const parsedMinutes = parseNonNegInt(obj.totalMinutes);
     const parsedSessions = parseNonNegInt(obj.completedSessions);
+    const sameDay = obj.todayDate === todayKey;
+    const parsedTodaySessions = sameDay ? (parseNonNegInt(obj.todaySessions) ?? 0) : 0;
     return {
       totalMinutes: parsedMinutes ?? fallbackMinutes,
       completedSessions: parsedSessions ?? fallbackSessions,
+      todayDate: todayKey,
+      todaySessions: parsedTodaySessions,
     };
   } catch {
-    return { totalMinutes: fallbackMinutes, completedSessions: fallbackSessions };
+    return {
+      totalMinutes: fallbackMinutes,
+      completedSessions: fallbackSessions,
+      todayDate: todayKey,
+      todaySessions: 0,
+    };
   }
 }
 
 function loadPomodoroState(): PomodoroPersistState {
+  const todayKey = getTodayDateKey();
   const defaultState: PomodoroPersistState = {
     totalMinutes: 0,
     completedSessions: 0,
+    todayDate: todayKey,
+    todaySessions: 0,
     todos: DEFAULT_TODOS,
     ambientVolume: 55,
   };
@@ -285,6 +323,8 @@ function loadPomodoroState(): PomodoroPersistState {
     return {
       totalMinutes: stats.totalMinutes,
       completedSessions: stats.completedSessions,
+      todayDate: stats.todayDate,
+      todaySessions: stats.todaySessions,
       todos,
       ambientVolume,
     };
@@ -294,6 +334,8 @@ function loadPomodoroState(): PomodoroPersistState {
       ...defaultState,
       totalMinutes: stats.totalMinutes,
       completedSessions: stats.completedSessions,
+      todayDate: stats.todayDate,
+      todaySessions: stats.todaySessions,
     };
   }
 }
@@ -305,6 +347,8 @@ function savePomodoroState(state: PomodoroPersistState): void {
     const statsPayload: PomodoroStatsPersist = {
       totalMinutes: state.totalMinutes,
       completedSessions: state.completedSessions,
+      todayDate: state.todayDate,
+      todaySessions: state.todaySessions,
     };
     window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsPayload));
   } catch {
@@ -371,7 +415,7 @@ class StudyAmbientSynth {
   private masterGain: GainNode | null = null;
   private activeSources: AudioScheduledSourceNode[] = [];
   private activeNodes: AudioNode[] = [];
-  private timers: number[] = [];
+  private ambientTimerId: number | null = null;
   private mode: AmbientMode = 'off';
   private volume = 0.55;
 
@@ -420,11 +464,10 @@ class StudyAmbientSynth {
   }
 
   private clearActiveGraph(): void {
-    for (const id of this.timers) {
-      window.clearTimeout(id);
-      window.clearInterval(id);
+    if (this.ambientTimerId !== null) {
+      window.clearTimeout(this.ambientTimerId);
+      this.ambientTimerId = null;
     }
-    this.timers = [];
 
     for (const src of this.activeSources) {
       try {
@@ -576,11 +619,9 @@ class StudyAmbientSynth {
       osc.stop(now + 0.085);
 
       const nextDelay = 340 + Math.random() * 980;
-      const tid = window.setTimeout(scheduleDroplet, nextDelay);
-      this.timers.push(tid);
+      this.ambientTimerId = window.setTimeout(scheduleDroplet, nextDelay);
     };
-    const firstTid = window.setTimeout(scheduleDroplet, 350);
-    this.timers.push(firstTid);
+    this.ambientTimerId = window.setTimeout(scheduleDroplet, 350);
   }
 
   private buildFireplace(ctx: AudioContext, master: GainNode): void {
@@ -643,12 +684,10 @@ class StudyAmbientSynth {
       burst.start(now, Math.random() * 0.25, dur + 0.01);
 
       const nextDelay = 120 + Math.random() * 680;
-      const tid = window.setTimeout(scheduleCrackle, nextDelay);
-      this.timers.push(tid);
+      this.ambientTimerId = window.setTimeout(scheduleCrackle, nextDelay);
     };
 
-    const firstTid = window.setTimeout(scheduleCrackle, 180);
-    this.timers.push(firstTid);
+    this.ambientTimerId = window.setTimeout(scheduleCrackle, 180);
   }
 
   private buildStream(ctx: AudioContext, master: GainNode): void {
@@ -797,9 +836,11 @@ export function PomodoroStudyModal({
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const synthRef = useRef<StudyAmbientSynth | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const todoInputRef = useRef<HTMLInputElement | null>(null);
+  const completeTimerRef = useRef<number | null>(null);
   const particlesRef = useRef<DeskParticle[]>([]);
   const celebrateUntilRef = useRef<number>(0);
 
@@ -856,13 +897,21 @@ export function PomodoroStudyModal({
       setRunning(false);
       setAmbientMode('off');
       setTemplateNotice(null);
+      if (completeTimerRef.current !== null) {
+        window.clearTimeout(completeTimerRef.current);
+        completeTimerRef.current = null;
+      }
       synthRef.current?.dispose();
     }
   }, [open]);
 
-  // Guarantee complete Web Audio cleanup on unmount
+  // Guarantee complete Web Audio & timer cleanup on unmount
   useEffect(() => {
     return () => {
+      if (completeTimerRef.current !== null) {
+        window.clearTimeout(completeTimerRef.current);
+        completeTimerRef.current = null;
+      }
       synthRef.current?.dispose();
       synthRef.current = null;
     };
@@ -923,10 +972,13 @@ export function PomodoroStudyModal({
       }
 
       if (!completedPreset.isBreak) {
+        const todayKey = getTodayDateKey();
         setPersisted((prev) => ({
           ...prev,
           totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
           completedSessions: prev.completedSessions + 1,
+          todayDate: todayKey,
+          todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
         }));
       }
 
@@ -968,7 +1020,11 @@ export function PomodoroStudyModal({
         if (next <= 0) {
           window.clearInterval(intervalId);
           setRunning(false);
-          window.setTimeout(() => {
+          if (completeTimerRef.current !== null) {
+            window.clearTimeout(completeTimerRef.current);
+          }
+          completeTimerRef.current = window.setTimeout(() => {
+            completeTimerRef.current = null;
             onCompleteRef.current(completedPresetRef.current);
           }, 0);
           return 0;
@@ -977,7 +1033,9 @@ export function PomodoroStudyModal({
       });
     }, 1000);
 
-    return () => window.clearInterval(intervalId);
+    return () => {
+      window.clearInterval(intervalId);
+    };
   }, [open, running]);
 
   // Clean close handler
@@ -985,34 +1043,61 @@ export function PomodoroStudyModal({
     soundEngine.playClick();
     setRunning(false);
     setAmbientMode('off');
+    if (completeTimerRef.current !== null) {
+      window.clearTimeout(completeTimerRef.current);
+      completeTimerRef.current = null;
+    }
     synthRef.current?.dispose();
     onClose();
   }, [onClose]);
 
-  // Guarded ESC key handling: blur active text input first, close modal on second ESC
+  // Guarded Fullscreen-First ESC key handling (respects IME composition & editable inputs)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
-      const activeEl = document.activeElement;
-      const isTextEntryFocused =
-        activeEl instanceof HTMLElement &&
-        (activeEl === todoInputRef.current ||
-          activeEl.tagName === 'TEXTAREA' ||
-          (activeEl instanceof HTMLInputElement &&
-            (activeEl.type === 'text' || activeEl.type === 'search' || activeEl.type === '')));
+      const target = e.target as HTMLElement | null;
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isEditable = (el: HTMLElement | null) =>
+        Boolean(
+          el &&
+            (el === todoInputRef.current ||
+              el.tagName === 'TEXTAREA' ||
+              el.tagName === 'SELECT' ||
+              el.isContentEditable ||
+              (el instanceof HTMLInputElement &&
+                el.type !== 'button' &&
+                el.type !== 'submit' &&
+                el.type !== 'reset' &&
+                el.type !== 'checkbox' &&
+                el.type !== 'radio'))
+        );
+
+      if (isEditable(target) || isEditable(activeEl)) {
+        e.preventDefault();
+        e.stopPropagation();
+        activeEl?.blur();
+        return;
+      }
+
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
 
       e.preventDefault();
       e.stopPropagation();
-
-      if (isTextEntryFocused) {
-        activeEl.blur();
-        return;
-      }
       handleClose();
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, handleClose]);
 
   // Cozy Pixel Study Desk Companion Canvas (340 x 168, Crisp Pixel Art)
@@ -1431,6 +1516,10 @@ export function PomodoroStudyModal({
   // Preset Selection
   const handleSelectPreset = (id: TimerPresetId) => {
     soundEngine.playClick();
+    if (completeTimerRef.current !== null) {
+      window.clearTimeout(completeTimerRef.current);
+      completeTimerRef.current = null;
+    }
     const next = getPresetById(id);
     setPresetId(id);
     setRunning(false);
@@ -1449,6 +1538,10 @@ export function PomodoroStudyModal({
 
   const handleReset = () => {
     soundEngine.playClick();
+    if (completeTimerRef.current !== null) {
+      window.clearTimeout(completeTimerRef.current);
+      completeTimerRef.current = null;
+    }
     setRunning(false);
     setSecondsLeft(activePreset.durationSec);
     setCelebration(null);
@@ -1576,20 +1669,21 @@ export function PomodoroStudyModal({
       aria-label="东东计科·像素自习室与专注番茄钟"
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-[940px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Single-line Cozy Oak Library Header */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="clock" size={16} />
             </div>
-            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
+            <h2 className="min-w-0 truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
               东东计科 · 像素自习室
             </h2>
             <span
-              className="hidden shrink-0 items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black sm:inline-flex"
+              className="hidden shrink-0 items-center gap-1 whitespace-nowrap border-2 px-1.5 py-0.5 text-[10px] font-black sm:inline-flex"
               style={{
                 backgroundColor: studyRank.bg,
                 borderColor: studyRank.border,
@@ -1599,7 +1693,15 @@ export function PomodoroStudyModal({
               <PixelUiIcon name={studyRank.icon} size={11} />
               <span>{studyRank.label}</span>
             </span>
-            <span className="px-plate hidden shrink-0 py-0.5 text-[10px] md:inline-flex">
+            <span
+              className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap py-0.5 text-[10px] tabular-nums text-[#dcfce7] sm:inline-flex"
+              title="今日已完成的专注番茄钟轮数（每日零点自动重置）"
+            >
+              <span>
+                今日专注 <strong className="text-[#86efac]">{persisted.todaySessions}</strong> 轮
+              </span>
+            </span>
+            <span className="px-plate hidden shrink-0 whitespace-nowrap py-0.5 text-[10px] tabular-nums md:inline-flex">
               <span>
                 累计 <strong className="text-[#fef08a]">{persisted.totalMinutes}</strong>m
               </span>
@@ -1608,7 +1710,7 @@ export function PomodoroStudyModal({
                 <strong className="text-[#fef08a]">{persisted.completedSessions}</strong> 轮
               </span>
             </span>
-            <span className="hidden shrink-0 items-center gap-1 text-[10px] font-bold text-[#fde59c]/90 lg:inline-flex">
+            <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-bold text-[#fde59c]/90 xl:inline-flex">
               <PixelUiIcon name="paw" size={11} />
               <span>
                 {character.nickname} &amp; {pet.name}
@@ -1617,7 +1719,7 @@ export function PomodoroStudyModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <div className="px-plate py-0.5 text-xs">
+            <div className="px-plate shrink-0 whitespace-nowrap py-0.5 text-xs tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span className="tabular-nums">{coins}</span>
               <span className="hidden text-[10px] font-bold opacity-85 sm:inline">蜜罐币</span>
@@ -1626,7 +1728,7 @@ export function PomodoroStudyModal({
               type="button"
               onClick={handleClose}
               aria-label="关闭像素自习室"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1763,7 +1865,7 @@ export function PomodoroStudyModal({
                       <span className="font-mono text-base font-black tracking-tight text-[#3b210e] tabular-nums">
                         {formatClock(secondsLeft)}
                       </span>
-                      <span className="text-[10px] font-bold text-[#754a26]">
+                      <span className="text-[10px] font-bold tabular-nums text-[#754a26]">
                         {Math.round(progress * 100)}%
                       </span>
                     </div>
@@ -1774,7 +1876,7 @@ export function PomodoroStudyModal({
                       <PixelUiIcon name={activePreset.icon} size={13} />
                       <span className="truncate">{activePreset.label}</span>
                       {activePreset.rewardCoins > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-[#9a3412]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] tabular-nums text-[#9a3412]">
                           <span>+{activePreset.rewardCoins}</span>
                           <PixelUiIcon name="honey" size={11} />
                         </span>
@@ -1910,7 +2012,7 @@ export function PomodoroStudyModal({
                   <span>本次自习任务清单</span>
                 </h3>
                 <div className="flex items-center gap-2">
-                  <span className="px-badge text-[10px]">
+                  <span className="px-badge text-[10px] tabular-nums">
                     已完成 {doneTodoCount}/{persisted.todos.length}
                   </span>
                   {doneTodoCount > 0 && (

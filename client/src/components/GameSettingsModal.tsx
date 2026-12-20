@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import {
@@ -16,6 +16,18 @@ import {
   type ConnectedGamepadInfo,
   type GamepadLayout,
 } from '../lib/gamepadEngine';
+import {
+  DUNGEON_ACTIONS,
+  KEYBIND_PRESETS,
+  applyKeybindPreset,
+  detectKeybindConflicts,
+  formatInputCode,
+  loadKeybinds,
+  type DungeonActionId,
+  type KeybindConflict,
+  type KeybindMap,
+  type KeybindPresetId,
+} from '../lib/keybinds';
 import { soundEngine } from '../lib/sound';
 import { dungeonBgmEngine } from '../lib/dungeonBgm';
 import { lyingFlatBgm } from '../lib/lyingFlatBgm';
@@ -98,6 +110,104 @@ const UNIVERSAL_SHORTCUTS: ReadonlyArray<{
   { keys: 'F11', label: '桌面全屏', icon: 'compass' },
   { keys: 'Ctrl + K', label: '小镇快捷指令', icon: 'sparkle' },
 ];
+
+const GAMEPAD_GLYPH_LEGEND: ReadonlyArray<{
+  glyph: string;
+  label: string;
+  toneClass: string;
+}> = [
+  { glyph: 'A', label: '确认', toneClass: 'bg-[#15803d] text-[#f0fdf4]' },
+  { glyph: 'B', label: '返回', toneClass: 'bg-[#b91c1c] text-[#fef2f2]' },
+  { glyph: 'X·Y', label: '互动', toneClass: 'bg-[#1d4ed8] text-[#eff6ff]' },
+  { glyph: 'LB·RB', label: '切页', toneClass: 'bg-[#3f230e] text-[#fef3c7]' },
+  { glyph: '十字键', label: '导航', toneClass: 'bg-[#3f230e] text-[#fef3c7]' },
+  { glyph: 'Start', label: '菜单', toneClass: 'bg-[#5c2d0c] text-[#fde68a]' },
+];
+
+const ACTION_SHORT_LABEL_MAP: Record<DungeonActionId, string> =
+  DUNGEON_ACTIONS.reduce(
+    (acc, item) => {
+      acc[item.id] = item.label.split(' / ')[0] ?? item.label;
+      return acc;
+    },
+    {} as Record<DungeonActionId, string>,
+  );
+
+function findMatchingPresetId(binds: KeybindMap): KeybindPresetId | null {
+  for (const preset of KEYBIND_PRESETS) {
+    let matches = true;
+    for (const action of DUNGEON_ACTIONS) {
+      const currentSlots = binds[action.id];
+      const presetSlots = preset.binds[action.id];
+      if (
+        !currentSlots ||
+        !presetSlots ||
+        currentSlots[0] !== presetSlots[0] ||
+        currentSlots[1] !== presetSlots[1]
+      ) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return preset.id;
+  }
+  return null;
+}
+
+function formatKeybindConflictSummary(conflicts: KeybindConflict[]): string {
+  return conflicts
+    .map((conflict) => {
+      const keyLabel = formatInputCode(conflict.code);
+      const uniqueActionLabels = Array.from(new Set(conflict.actions)).map(
+        (actionId) => ACTION_SHORT_LABEL_MAP[actionId] ?? actionId,
+      );
+      const actionText =
+        uniqueActionLabels.length === 1
+          ? `${uniqueActionLabels[0]} 重复绑定`
+          : uniqueActionLabels.join(' / ');
+      return `${keyLabel} (${actionText})`;
+    })
+    .join('；');
+}
+
+function GamepadGlyphLegendStrip() {
+  return (
+    <div
+      aria-label="手柄按键图例"
+      className="border border-[#c79557] bg-[#f7e7c4]/90 px-2.5 py-1.5"
+    >
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-[#2a170b]">
+          <PixelUiIcon name="gamepad" size={12} />
+          <span>手柄按键图例</span>
+          <span className="font-mono text-[10px] font-bold text-[#754a26]">
+            Gamepad Legend
+          </span>
+        </div>
+        <span className="text-[10px] font-bold text-[#754a26]">
+          即插即用 · 支持 Xbox / DualSense / Switch
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {GAMEPAD_GLYPH_LEGEND.map((item) => (
+          <div
+            key={item.glyph}
+            className="inline-flex items-center gap-1 border border-[#8f6334] bg-[#fffaf0] px-1.5 py-0.5"
+          >
+            <kbd
+              className={`inline-flex items-center border border-[#2a170b] px-1 py-0 font-mono text-[10px] leading-tight font-black ${item.toneClass}`}
+            >
+              {item.glyph}
+            </kbd>
+            <span className="text-[10.5px] font-black text-[#2a170b]">
+              {item.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
   action: string;
@@ -266,6 +376,7 @@ export function GameSettingsModal({
   const [gamepadInfo, setGamepadInfo] = useState<ConnectedGamepadInfo>(() =>
     getConnectedGamepadInfo(),
   );
+  const [keybinds, setKeybinds] = useState<KeybindMap>(() => loadKeybinds());
   const [fullscreen, setFullscreen] = useState<boolean>(() =>
     isAppFullscreen(),
   );
@@ -296,6 +407,7 @@ export function GameSettingsModal({
     setSfxVolume(soundEngine.getSfxVolume());
     setGameSettings(loadGameSettings());
     setGamepadInfo(getConnectedGamepadInfo());
+    setKeybinds(loadKeybinds());
     setFullscreen(isAppFullscreen());
 
     const unsubBgm = worldBgmEngine.subscribe((next) => {
@@ -328,8 +440,15 @@ export function GameSettingsModal({
       setFullscreen(isAppFullscreen());
     };
 
+    const onStorageChange = (ev: StorageEvent) => {
+      if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
+        setKeybinds(loadKeybinds());
+      }
+    };
+
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    window.addEventListener('storage', onStorageChange);
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return () => {
@@ -337,6 +456,7 @@ export function GameSettingsModal({
       unsubGamepad();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+      window.removeEventListener('storage', onStorageChange);
       document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
   }, [open]);
@@ -477,6 +597,35 @@ export function GameSettingsModal({
     setFullscreen(next);
   }, [playTactileClick]);
 
+  const handleApplyKeybindPreset = useCallback(
+    (presetId: KeybindPresetId) => {
+      const next = applyKeybindPreset(presetId);
+      setKeybinds(next);
+      playTactileSwitch(true);
+    },
+    [playTactileSwitch],
+  );
+
+  const keybindConflicts = useMemo(
+    () => detectKeybindConflicts(keybinds),
+    [keybinds],
+  );
+  const activeKeybindPresetId = useMemo(
+    () => findMatchingPresetId(keybinds),
+    [keybinds],
+  );
+  const activeKeybindPreset = useMemo(
+    () =>
+      activeKeybindPresetId
+        ? KEYBIND_PRESETS.find((p) => p.id === activeKeybindPresetId) ?? null
+        : null,
+    [activeKeybindPresetId],
+  );
+  const keybindConflictSummary = useMemo(
+    () => formatKeybindConflictSummary(keybindConflicts),
+    [keybindConflicts],
+  );
+
   if (!open) return null;
 
   const bgmPercent = Math.round(bgmVolume * 100);
@@ -517,15 +666,15 @@ export function GameSettingsModal({
         className="px-modal flex max-h-[min(92dvh,640px)] w-full max-w-3xl flex-col overflow-hidden"
       >
         {/* ==================== Slim Single-Line Warm Oak Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <PixelUiIcon
               name={activeTab === 'settings' ? 'settings' : 'keyboard'}
               size={18}
             />
             <h2
               id="game-settings-center-title"
-              className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
+              className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
             >
               系统设置
             </h2>
@@ -537,7 +686,7 @@ export function GameSettingsModal({
               playTactileClick();
               onClose();
             }}
-            className="px-close"
+            className="px-close shrink-0"
             aria-label="关闭游戏系统设置"
           >
             <X className="h-4 w-4" />
@@ -618,7 +767,7 @@ export function GameSettingsModal({
                         </span>
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 font-mono text-[10px] font-black ${
+                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 font-mono text-[10px] font-black tabular-nums ${
                           sfxPercent === 0
                             ? 'bg-[#f3e2bf] text-[#754a26]'
                             : 'bg-[#fef3c7] text-[#451a03]'
@@ -648,7 +797,7 @@ export function GameSettingsModal({
                           <span>BGM 背景音乐</span>
                         </label>
                         <div className="flex items-center gap-1.5">
-                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718] tabular-nums">
                             {bgmStatus.muted ? '静音' : `${bgmPercent}%`}
                           </span>
                           <button
@@ -695,7 +844,7 @@ export function GameSettingsModal({
                           <span>SFX 交互音效</span>
                         </label>
                         <div className="flex items-center gap-1.5">
-                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718] tabular-nums">
                             {sfxPercent}%
                           </span>
                           <button
@@ -755,7 +904,7 @@ export function GameSettingsModal({
                             </button>
                           );
                         })}
-                        <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                        <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718] tabular-nums">
                           {bgmStatus.ambience === 'off'
                             ? '关闭'
                             : `${ambiencePercent}%`}
@@ -786,7 +935,7 @@ export function GameSettingsModal({
                       <span>画面与舒适度</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="px-plate !py-0.5 text-[10px]">
+                      <span className="px-plate !py-0.5 text-[10px] tabular-nums">
                         已开启 {enabledComfortCount}/4
                       </span>
                       <span className="hidden text-[10px] font-bold text-[#754a26] sm:inline">
@@ -997,6 +1146,86 @@ export function GameSettingsModal({
                     </div>
                   </div>
 
+                  {/* Keybind One-Click Presets & Conflict Status */}
+                  <div className="space-y-1.5 border-b border-[#e2c28b] pb-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <div className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                          <PixelUiIcon name="keyboard" size={14} />
+                        </div>
+                        <span className="text-xs font-black text-[#2a170b]">
+                          键位一键预设
+                        </span>
+                        <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-0 text-[10px] font-black text-[#5c3718]">
+                          {activeKeybindPreset
+                            ? activeKeybindPreset.name
+                            : '自定义布局'}
+                        </span>
+                      </div>
+
+                      {keybindConflicts.length > 0 ? (
+                        <span
+                          role="status"
+                          aria-live="polite"
+                          data-keybind-conflict-state="conflict"
+                          title={`检测到按键冲突: ${keybindConflictSummary}`}
+                          className="inline-flex max-w-full items-center gap-1 border-2 border-[#92400e] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e] tabular-nums"
+                        >
+                          <AlertTriangle
+                            className="h-3 w-3 shrink-0 text-[#b45309]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            检测到按键冲突: {keybindConflictSummary}
+                          </span>
+                        </span>
+                      ) : (
+                        <span
+                          role="status"
+                          aria-live="polite"
+                          data-keybind-conflict-state="clean"
+                          className="inline-flex shrink-0 items-center gap-1 border border-[#15803d] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]"
+                        >
+                          <span>✓ 键位无冲突</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      role="group"
+                      aria-label="键位一键预设"
+                      className="grid grid-cols-1 gap-1.5 sm:grid-cols-3"
+                    >
+                      {KEYBIND_PRESETS.map((preset) => {
+                        const active = activeKeybindPresetId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={active}
+                            data-active={active ? 'true' : 'false'}
+                            data-keybind-preset={preset.id}
+                            title={preset.summary}
+                            onClick={() => handleApplyKeybindPreset(preset.id)}
+                            className="px-tab !min-h-[28px] justify-center !px-2 text-[11px]"
+                          >
+                            {active && <PixelUiIcon name="check" size={11} />}
+                            <span className="truncate">{preset.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="truncate text-[10.5px] font-bold text-[#754a26]">
+                      {activeKeybindPreset
+                        ? activeKeybindPreset.summary
+                        : '当前使用自定义键位配置 · 点击上方预设可一键应用无冲突方案'}
+                    </div>
+                  </div>
+
+                  {/* Compact High-Contrast Gamepad Glyph Legend */}
+                  <GamepadGlyphLegendStrip />
+
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <button
                       type="button"
@@ -1088,6 +1317,8 @@ export function GameSettingsModal({
                       插上手柄即可无缝切换
                     </span>
                   </div>
+
+                  <GamepadGlyphLegendStrip />
 
                   <div className="overflow-x-auto border-2 border-[#8f6334] bg-[#fffaf0]">
                     <table className="w-full border-collapse text-left text-xs">

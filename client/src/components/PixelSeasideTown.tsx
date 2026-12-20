@@ -592,6 +592,8 @@ export function PixelSeasideTown({
   const hoveredIdRef = useRef<string | null>(null);
   const diggingPoolRef = useRef<number | null>(null);
   const activePanelRef = useRef<ActivePanel>(null);
+  const moreMenuOpenRef = useRef<boolean>(false);
+  const emoteBarOpenRef = useRef<boolean>(false);
   const cameoResultRef = useRef<TriggerCameoResult | null>(null);
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
     seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
@@ -608,6 +610,8 @@ export function PixelSeasideTown({
   hoveredIdRef.current = hoveredId;
   diggingPoolRef.current = diggingPool;
   activePanelRef.current = activePanel;
+  moreMenuOpenRef.current = moreMenuOpen;
+  emoteBarOpenRef.current = emoteBarOpen;
   cameoResultRef.current = cameoResult;
   k404LoungeOpenRef.current = k404LoungeOpen;
   trainCutsceneRef.current = trainCutscene;
@@ -1049,9 +1053,21 @@ export function PixelSeasideTown({
     soundEngine.playClick();
   };
 
+  // Clear held movement keys whenever a modal/cutscene/drawer opens, and cancel pending fishing bite timer if leaving fishing panel
+  useEffect(() => {
+    if (activePanel || cameoResult || k404LoungeOpen || trainCutscene || moreMenuOpen || emoteBarOpen) {
+      keysRef.current.clear();
+    }
+    if (activePanel !== 'fishing' && biteTimerRef.current !== null) {
+      window.clearTimeout(biteTimerRef.current);
+      biteTimerRef.current = null;
+    }
+  }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen]);
+
   // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
@@ -1078,13 +1094,18 @@ export function PixelSeasideTown({
           e.preventDefault();
           soundEngine.playClick();
           setActivePanel(null);
+        } else if (emoteBarOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setEmoteBarOpen(false);
+        } else if (moreMenuOpenRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMoreMenuOpen(false);
         } else if (playerActionRef.current) {
           e.preventDefault();
           soundEngine.playClick();
           clearPlayerActionRef.current();
-        } else {
-          setMoreMenuOpen(false);
-          setEmoteBarOpen(false);
         }
         return;
       }
@@ -1157,12 +1178,23 @@ export function PixelSeasideTown({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
     };
+    const onBlur = () => {
+      keysRef.current.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -2137,7 +2169,7 @@ export function PixelSeasideTown({
               className="pixel-art block h-full w-full"
               style={{ imageRendering: 'pixelated' }}
             />
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-1.5 px-2.5 sm:bottom-5 sm:gap-2 sm:px-4">
+            <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.5rem,var(--safe-bottom))] flex flex-col items-center gap-1.5 pr-[max(0.625rem,var(--safe-right))] pl-[max(0.625rem,var(--safe-left))] sm:bottom-[max(1.25rem,var(--safe-bottom))] sm:gap-2 sm:pr-[max(1rem,var(--safe-right))] sm:pl-[max(1rem,var(--safe-left))]">
               <div className="px-hud-bar pointer-events-auto max-w-full gap-2 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2">
                 <PixelUiIcon name={trainSkin === 'k404_express' ? 'sparkle' : 'compass'} size={15} />
                 <div className="min-w-0 text-[11px] leading-snug font-black text-[var(--px-fg)] sm:text-xs md:text-sm">
@@ -2179,7 +2211,7 @@ export function PixelSeasideTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
@@ -2226,10 +2258,10 @@ export function PixelSeasideTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,440px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),440px)] -translate-x-1/2 ${
             playerAction
-              ? 'bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))]'
-              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+              ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
@@ -2239,7 +2271,7 @@ export function PixelSeasideTown({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
@@ -2273,20 +2305,20 @@ export function PixelSeasideTown({
               <span className="truncate">灯塔镇</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
-              <span>{coins}</span>
+              <span className="tabular-nums">{coins}</span>
             </span>
           </span>
 
           <span
             title={exploreTitle}
-            className={`px-plate shrink-0 whitespace-nowrap ${
+            className={`px-plate shrink-0 whitespace-nowrap tabular-nums ${
               exploreComplete ? '!border-amber-400 !bg-amber-950/90 !text-amber-200' : ''
             }`}
           >
             <PixelUiIcon name="compass" size={12} />
-            <span>
+            <span className="tabular-nums">
               {exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}
             </span>
           </span>
@@ -2365,7 +2397,7 @@ export function PixelSeasideTown({
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onClick={() => setEmoteBarOpen(false)}
         >
           <div
@@ -2375,14 +2407,14 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} />
+                <PixelUiIcon name="emote" size={14} className="shrink-0" />
                 <span className="truncate">角色气泡表情</span>
               </span>
               <button
                 type="button"
                 onClick={() => setEmoteBarOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2407,7 +2439,7 @@ export function PixelSeasideTown({
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
       {moreMenuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMoreMenuOpen(false)}
         >
           <div
@@ -2417,14 +2449,14 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">潮汐灯塔海滨镇 · 快捷工具</span>
               </div>
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2440,7 +2472,7 @@ export function PixelSeasideTown({
                 className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
                 <PixelUiIcon name="treasure" size={16} />
-                <span>赶海 ({discoveredTreasureCount}/12)</span>
+                <span className="tabular-nums">赶海 ({discoveredTreasureCount}/12)</span>
               </button>
 
               <button
@@ -2455,7 +2487,7 @@ export function PixelSeasideTown({
                 className="px-btn flex min-h-[54px] flex-col gap-1 px-2 py-2"
               >
                 <PixelUiIcon name="compass" size={16} />
-                <span>垂钓 ({caughtFishSpeciesCount}/10)</span>
+                <span className="tabular-nums">垂钓 ({caughtFishSpeciesCount}/10)</span>
               </button>
 
               <button
@@ -2636,7 +2668,7 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'beachcomb' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2645,7 +2677,7 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="treasure" size={16} />
+                <PixelUiIcon name="treasure" size={16} className="shrink-0" />
                 <span className="truncate">潮汐赶海滩 · 贝壳寻宝图鉴</span>
               </div>
               <button
@@ -2655,7 +2687,7 @@ export function PixelSeasideTown({
                   setActivePanel(null);
                 }}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2663,12 +2695,12 @@ export function PixelSeasideTown({
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--px-muted)]">
-                <span>
+                <span className="tabular-nums">
                   已收集 {discoveredTreasureCount} / {SEASIDE_TREASURES.length} 种 · 累计赶海 {seasideSave.totalBeachcombs} 次
                 </span>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] tabular-nums">
                   <PixelUiIcon name="honey" size={11} />
-                  <span>{coins}</span>
+                  <span className="tabular-nums">{coins}</span>
                 </span>
               </div>
               {/* 3 Interactive Shimmering Tide Pools */}
@@ -2729,7 +2761,7 @@ export function PixelSeasideTown({
                             NEW 新发现!
                           </span>
                         )}
-                        <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700">
+                        <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700 tabular-nums">
                           <span>+{lastTreasure.coinsEarned}</span>
                           <PixelUiIcon name="honey" size={12} />
                         </span>
@@ -2742,7 +2774,7 @@ export function PixelSeasideTown({
 
               {/* 12-Item Shell & Treasure Collection Book */}
               <div>
-                <div className="mb-1.5 inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
+                <div className="mb-1.5 inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)] tabular-nums">
                   <PixelUiIcon name="book" size={13} />
                   <span>
                     海滨潮汐珍藏册 ({discoveredTreasureCount}/{SEASIDE_TREASURES.length})
@@ -2767,7 +2799,7 @@ export function PixelSeasideTown({
                             )}
                           </span>
                           <span
-                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-black"
+                            className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[9px] font-black tabular-nums"
                             style={{ backgroundColor: meta.bgColor, color: meta.textColor }}
                           >
                             <span>
@@ -2783,7 +2815,7 @@ export function PixelSeasideTown({
                           {owned ? item.lore : '去潮池中多翻找几次就会遇见它～'}
                         </div>
                         {owned && (
-                          <div className="mt-1 text-[10px] font-black text-sky-800">已拾取 ×{count}</div>
+                          <div className="mt-1 text-[10px] font-black text-sky-800 tabular-nums">已拾取 ×{count}</div>
                         )}
                       </div>
                     );
@@ -2800,7 +2832,7 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'fishing' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2809,7 +2841,7 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={16} />
+                <PixelUiIcon name="compass" size={16} className="shrink-0" />
                 <span className="truncate">深海灯塔栈桥 · 海钓挑战</span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -2819,7 +2851,7 @@ export function PixelSeasideTown({
                     soundEngine.playClick();
                     setFishTab((t) => (t === 'play' ? 'codex' : 'play'));
                   }}
-                  className="px-btn inline-flex items-center gap-1"
+                  className="px-btn inline-flex items-center gap-1 tabular-nums"
                 >
                   {fishTab === 'play' ? (
                     <>
@@ -2841,7 +2873,7 @@ export function PixelSeasideTown({
                     setActivePanel(null);
                   }}
                   aria-label="关闭"
-                  className="px-close"
+                  className="px-close shrink-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2850,12 +2882,12 @@ export function PixelSeasideTown({
 
             <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--px-muted)]">
-                <span>
+                <span className="tabular-nums">
                   图鉴 {caughtFishSpeciesCount}/{SEASIDE_FISH.length} · 累计渔获 {seasideSave.totalCatches} 条
                 </span>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] tabular-nums">
                   <PixelUiIcon name="honey" size={11} />
-                  <span>{coins}</span>
+                  <span className="tabular-nums">{coins}</span>
                 </span>
               </div>
               {fishTab === 'play' ? (
@@ -2908,7 +2940,7 @@ export function PixelSeasideTown({
                         </div>
                       )}
                       {fishPhase === 'caught' && lastCatch && (
-                        <div className="flex h-full items-center justify-center gap-2 text-sm font-black text-amber-200">
+                        <div className="flex h-full items-center justify-center gap-2 text-sm font-black text-amber-200 tabular-nums">
                           <PixelUiIcon name={getSeasideItemIcon(lastCatch.fish.rarity, 'fish')} size={16} />
                           <span>
                             {lastCatch.fish.name} · {lastCatch.sizeCm} cm · +{lastCatch.fish.coins} 蜜罐币
@@ -2972,8 +3004,8 @@ export function PixelSeasideTown({
                             >
                               {TOWN_RARITY_META[lastCatch.fish.rarity].label}
                             </span>
-                            <span className="px-plate text-[10px]">
-                               {lastCatch.sizeCm} cm
+                            <span className="px-plate text-[10px] tabular-nums">
+                              {lastCatch.sizeCm} cm
                             </span>
                             {lastCatch.isNew && (
                               <span className="rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-black text-white">
@@ -2986,7 +3018,7 @@ export function PixelSeasideTown({
                                 <span>破纪录!</span>
                               </span>
                             )}
-                            <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700">
+                            <span className="ml-auto inline-flex items-center gap-0.5 text-xs font-black text-amber-700 tabular-nums">
                               <span>+{lastCatch.fish.coins}</span>
                               <PixelUiIcon name="honey" size={12} />
                             </span>
@@ -3022,7 +3054,7 @@ export function PixelSeasideTown({
                               <div className="text-xs font-black text-[var(--px-fg)]">
                                 {owned ? fish.name : '未知深海鱼种'}
                               </div>
-                              <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                              <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)] tabular-nums">
                                 <span>
                                   难度 {'★'.repeat(fish.difficulty)} · {fish.coins}
                                 </span>
@@ -3041,7 +3073,7 @@ export function PixelSeasideTown({
                           {owned ? fish.lore : '在深海栈桥继续抛竿就有机会遇见它！'}
                         </p>
                         {rec && (
-                          <div className="mt-1 flex items-center gap-3 text-[10px] font-black text-sky-800">
+                          <div className="mt-1 flex items-center gap-3 text-[10px] font-black text-sky-800 tabular-nums">
                             <span>已钓起 ×{rec.count}</span>
                             <span>最大纪录：{rec.bestCm} cm</span>
                           </div>
@@ -3061,7 +3093,7 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'lighthouse' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -3071,7 +3103,7 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name={lighthouseCleared ? 'sparkle' : 'star'} size={16} />
+                <PixelUiIcon name={lighthouseCleared ? 'sparkle' : 'star'} size={16} className="shrink-0" />
                 <span className="truncate">
                   {lighthouseCleared ? '星光灯塔（已净化）· 顶层观景台' : '雾海灯塔（迷雾异象）· 顶层观景台'}
                 </span>
@@ -3083,7 +3115,7 @@ export function PixelSeasideTown({
                   setActivePanel(null);
                 }}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -3156,7 +3188,7 @@ export function PixelSeasideTown({
                     className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 px-3.5 py-2 text-xs"
                   >
                     <PixelUiIcon name={wishedToday ? 'star' : 'sparkle'} size={13} />
-                    <span>{wishedToday ? '再许一愿' : '许愿 +15'}</span>
+                    <span className="tabular-nums">{wishedToday ? '再许一愿' : '许愿 +15'}</span>
                     {!wishedToday && <PixelUiIcon name="honey" size={12} />}
                   </button>
                 </div>
@@ -3169,7 +3201,7 @@ export function PixelSeasideTown({
                         <span>灯塔海风签诗</span>
                       </span>
                       {wishBanner?.rewarded && (
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
                           <PixelUiIcon name="sparkle" size={12} />
                           <span>首次许愿 +15</span>
                           <PixelUiIcon name="honey" size={11} />
@@ -3192,7 +3224,7 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'cafe' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -3201,7 +3233,7 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="honey" size={16} />
+                <PixelUiIcon name="honey" size={16} className="shrink-0" />
                 <span className="truncate">浪花海鲜小馆 · 海獭店长阿浪</span>
               </div>
               <button
@@ -3211,7 +3243,7 @@ export function PixelSeasideTown({
                   setActivePanel(null);
                 }}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -3219,12 +3251,12 @@ export function PixelSeasideTown({
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5 text-[var(--px-fg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--px-muted)]">
-                <span>
+                <span className="tabular-nums">
                   今日迎客赠币剩余 {cafeRewardsLeft} / {SEASIDE_CAFE_MAX_REWARDED_PER_DAY} 次（每次 +10 蜜罐币 · 之后免费品尝）
                 </span>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+                <span className="px-plate inline-flex items-center gap-1 text-[10px] tabular-nums">
                   <PixelUiIcon name="honey" size={11} />
-                  <span>{coins}</span>
+                  <span className="tabular-nums">{coins}</span>
                 </span>
               </div>
               {/* Sea-Otter Chef 阿浪 Speech Box */}
@@ -3279,7 +3311,7 @@ export function PixelSeasideTown({
                               <div className="text-[10px] font-bold text-[var(--px-muted)]">{dish.tagline}</div>
                             </div>
                           </div>
-                          <span className="px-plate inline-flex items-center gap-0.5 text-[10px]">
+                          <span className="px-plate inline-flex items-center gap-0.5 text-[10px] tabular-nums">
                             {cafeRewardsLeft > 0 ? (
                               <>
                                 <span>+10</span>
@@ -3293,7 +3325,7 @@ export function PixelSeasideTown({
                         <p className="mt-2 text-[11px] font-medium text-[var(--px-muted)]">{dish.tasteNote}</p>
                       </div>
                       {tasted > 0 && (
-                        <div className="mt-1.5 text-[10px] font-black text-amber-800">
+                        <div className="mt-1.5 text-[10px] font-black text-amber-800 tabular-nums">
                           已品尝 ×{tasted}
                         </div>
                       )}
@@ -3311,7 +3343,7 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'station_confirm' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -3321,14 +3353,14 @@ export function PixelSeasideTown({
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">东东观海车站 · 专列时刻表</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>

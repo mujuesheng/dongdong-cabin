@@ -902,25 +902,46 @@ export function PixelAuroraTown({
     soundEngine.playClick();
   };
 
-  // Keyboard movement + E/Enter interact + Escape stand-up/close
+  // Clear held movement keys whenever an inline modal or cameo card opens
+  useEffect(() => {
+    if (activePanel || cameoResult) {
+      keysRef.current.clear();
+    }
+  }, [activePanel, cameoResult]);
+
+  // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented || document.querySelector('.px-modal[data-px-fullscreen="true"]')) {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         if (cameoResultRef.current) {
+          e.preventDefault();
           setCameoResult(null);
         } else if (activePanelRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
           setActivePanel(null);
         } else if (playerActionRef.current) {
+          e.preventDefault();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         }
         return;
       }
 
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (activePanelRef.current || cameoResultRef.current) return;
 
       const k = e.key.toLowerCase();
@@ -980,12 +1001,23 @@ export function PixelAuroraTown({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current.delete(e.key.toLowerCase());
     };
+    const onBlur = () => {
+      keysRef.current.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) keysRef.current.clear();
+    };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1866,7 +1898,7 @@ export function PixelAuroraTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="winter" size={13} />
@@ -1901,10 +1933,10 @@ export function PixelAuroraTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2 ${
             playerAction && !activePanel
-              ? 'bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.4rem))]'
-              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
+              : 'bottom-[max(1rem,var(--safe-bottom))]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
@@ -1914,7 +1946,7 @@ export function PixelAuroraTown({
       )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
-      <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
+      <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
@@ -1948,9 +1980,9 @@ export function PixelAuroraTown({
               <span className="truncate">雪松镇</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
-              <span>{coins}</span>
+              <span className="tabular-nums">{coins}</span>
             </span>
           </span>
 
@@ -1962,12 +1994,12 @@ export function PixelAuroraTown({
             }
             className={
               exploreComplete
-                ? 'px-plate shrink-0 border-amber-400 bg-amber-950/90 text-amber-200'
-                : 'px-plate shrink-0'
+                ? 'px-plate shrink-0 whitespace-nowrap tabular-nums border-amber-400 bg-amber-950/90 text-amber-200'
+                : 'px-plate shrink-0 whitespace-nowrap tabular-nums'
             }
           >
             <PixelUiIcon name={exploreComplete ? 'star' : 'compass'} size={12} />
-            <span>{exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}</span>
+            <span className="tabular-nums">{exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}</span>
           </span>
         </div>
 
@@ -2025,7 +2057,7 @@ export function PixelAuroraTown({
       {/* ========== MODAL 1: 霜糖热可可木屋 · 雪狐店主「霜糖」 ========== */}
       {activePanel === 'cocoa_menu' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2033,16 +2065,16 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="paw" size={15} />
+                <PixelUiIcon name="paw" size={15} className="shrink-0" />
                 <span className="truncate">霜糖热可可木屋 · 店主「霜糖」</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2109,7 +2141,7 @@ export function PixelAuroraTown({
       {/* ========== MODAL 2: 暴风雪山庄古堡大门 / 雪松暖庄（已净化） ========== */}
       {activePanel === 'manor_entrance' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2117,9 +2149,9 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="sparkle" size={15} />
+                <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
                 <span className="truncate">
                   {manorCleared
                     ? '雪松暖庄（已净化）· 暴风雪山庄'
@@ -2130,7 +2162,7 @@ export function PixelAuroraTown({
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2209,7 +2241,7 @@ export function PixelAuroraTown({
       {/* ========== MODAL 3: 极光雪岭车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2217,16 +2249,16 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">极光雪岭车站</span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2264,7 +2296,7 @@ export function PixelAuroraTown({
       {/* ========== MODAL 4: EXCLUSIVE ALPINE NPC CHAT (圆滚滚 / 冰岩) ========== */}
       {activeNpcProfile && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >
           <div
@@ -2272,9 +2304,9 @@ export function PixelAuroraTown({
             className="px-modal w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="paw" size={16} />
+                <PixelUiIcon name="paw" size={16} className="shrink-0" />
                 <span className="truncate">
                   {activeNpcProfile.title}「{activeNpcProfile.name}」
                 </span>
@@ -2283,7 +2315,7 @@ export function PixelAuroraTown({
                 type="button"
                 onClick={() => setActivePanel(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>

@@ -122,10 +122,70 @@ function hash01(n: number): number {
   return s - Math.floor(s);
 }
 
+// Cached reactive `prefers-reduced-motion: reduce` check (SSR/Node-safe)
+let reducedMotionCached: boolean | null = null;
+let reducedMotionMql: MediaQueryList | null = null;
+let reducedMotionListener: ((e: MediaQueryListEvent) => void) | null = null;
+
+/**
+ * Returns true when the OS/browser requests reduced motion (`prefers-reduced-motion: reduce`).
+ * Used to calm decorative candle/fluorescent flicker, drifting motes, and specular shimmer.
+ */
+export function isPixelcoreReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  if (reducedMotionCached !== null) {
+    return reducedMotionCached;
+  }
+  try {
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionCached = Boolean(mql.matches);
+    reducedMotionMql = mql;
+    const onChange = (e: MediaQueryListEvent) => {
+      reducedMotionCached = Boolean(e.matches);
+    };
+    reducedMotionListener = onChange;
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+    } else if (typeof mql.addListener === 'function') {
+      mql.addListener(onChange);
+    }
+    return reducedMotionCached;
+  } catch {
+    return false;
+  }
+}
+
 // Bounded 64-slot offscreen sprite cache for unit-intensity Pixelcore light pools:
 // replaces 4 ellipses + 20 dither rects per pool per frame with 1 fast drawImage modulated by globalAlpha!
 const lightPoolSpriteCache = new Map<string, HTMLCanvasElement>();
 const MAX_LIGHT_POOL_SPRITES = 64;
+
+/**
+ * Releases cached offscreen light-pool canvases and detaches the reduced-motion media listener.
+ */
+export function disposePixelcoreLightingResources(): void {
+  for (const canvas of lightPoolSpriteCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  lightPoolSpriteCache.clear();
+  if (reducedMotionMql && reducedMotionListener) {
+    try {
+      if (typeof reducedMotionMql.removeEventListener === 'function') {
+        reducedMotionMql.removeEventListener('change', reducedMotionListener);
+      } else if (typeof reducedMotionMql.removeListener === 'function') {
+        reducedMotionMql.removeListener(reducedMotionListener);
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+  reducedMotionMql = null;
+  reducedMotionListener = null;
+  reducedMotionCached = null;
+}
 
 function getOrBuildLightPoolSprite(
   r: number,
@@ -142,7 +202,14 @@ function getOrBuildLightPoolSprite(
 
   if (lightPoolSpriteCache.size >= MAX_LIGHT_POOL_SPRITES) {
     const oldest = lightPoolSpriteCache.keys().next().value;
-    if (oldest !== undefined) lightPoolSpriteCache.delete(oldest);
+    if (oldest !== undefined) {
+      const evicted = lightPoolSpriteCache.get(oldest);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+      lightPoolSpriteCache.delete(oldest);
+    }
   }
 
   const rxMax = Math.max(4, Math.ceil(r * 1.12)) + 4;
@@ -200,8 +267,9 @@ export function drawPixelcoreLightPool(
 ): void {
   const aspect = pool.aspect ?? 0.68;
   const seed = pool.seed ?? pool.x * 0.13 + pool.y * 0.29;
+  const reducedMotion = isPixelcoreReducedMotion();
   let flick = 1;
-  if (pool.flicker && pool.flicker > 0) {
+  if (!reducedMotion && pool.flicker && pool.flicker > 0) {
     const wave =
       Math.sin(timeSec * 6.7 + seed * 3.1) * 0.55 +
       Math.sin(timeSec * 14.3 + seed * 7.7) * 0.3 +
@@ -256,7 +324,9 @@ export function drawPixelcoreVolumetricShaft(
   timeSec: number
 ): void {
   const seed = shaft.seed ?? shaft.x * 0.37 + shaft.y * 0.19;
-  const pulse = 0.92 + 0.08 * Math.sin(timeSec * 0.9 + seed);
+  const reducedMotion = isPixelcoreReducedMotion();
+  const effectiveTime = reducedMotion ? 0 : timeSec;
+  const pulse = reducedMotion ? 0.96 : 0.92 + 0.08 * Math.sin(effectiveTime * 0.9 + seed);
   const aOuter = shaft.alpha * 0.45 * pulse;
   const aInner = shaft.alpha * 0.62 * pulse;
 
@@ -307,14 +377,14 @@ export function drawPixelcoreVolumetricShaft(
   // Drifting 2px emissive light motes strictly inside the volumetric beam
   const moteCount = shaft.motes ?? 6;
   for (let i = 0; i < moteCount; i++) {
-    const u = (hash01(seed + i * 17.3) + timeSec * (0.04 + (i % 3) * 0.015)) % 1;
+    const u = (hash01(seed + i * 17.3) + effectiveTime * (0.04 + (i % 3) * 0.015)) % 1;
     const v = 0.1 + hash01(seed + i * 31.7) * 0.8;
-    const drift = Math.sin(timeSec * 1.4 + i * 2.3 + seed) * 4;
+    const drift = reducedMotion ? 0 : Math.sin(effectiveTime * 1.4 + i * 2.3 + seed) * 4;
     const leftEdge = x0 + (slant - spread * 0.25) * u;
     const rightEdge = x0 + w0 + (slant + spread * 0.75) * u;
     const mx = Math.round((leftEdge + (rightEdge - leftEdge) * v + drift) / 2) * 2;
     const my = Math.round((y0 + h * u) / 2) * 2;
-    const twinkle = Math.sin(u * Math.PI) * (0.45 + 0.55 * Math.sin(timeSec * 3.2 + i * 4.1));
+    const twinkle = Math.sin(u * Math.PI) * (reducedMotion ? 0.72 : 0.45 + 0.55 * Math.sin(effectiveTime * 3.2 + i * 4.1));
     if (twinkle > 0.12) {
       ctx.fillStyle = `rgba(${shaft.rgb}, ${Math.min(0.88, twinkle * (shaft.alpha * 4.2 + 0.25)).toFixed(3)})`;
       ctx.fillRect(mx, my, 2, 2);
@@ -504,14 +574,16 @@ export function applyPixelcoreSceneLighting(
     }
 
     if (preset.speculars) {
+      const reducedMotion = isPixelcoreReducedMotion();
       for (const sp of preset.speculars) {
         const seed = sp.seed ?? sp.x * 0.17;
-        const shimmer = 0.8 + 0.2 * Math.sin(timeSec * 2.6 + seed);
+        const shimmer = reducedMotion ? 0.88 : 0.8 + 0.2 * Math.sin(timeSec * 2.6 + seed);
         const rows = Math.max(2, Math.min(5, Math.floor(sp.height / 4)));
         for (let r = 0; r < rows; r++) {
           const frac = r / Math.max(1, rows - 1);
           const rw = Math.round(sp.width * (1 - frac * 0.42));
-          const rx = Math.round(sp.x - rw * 0.5 + Math.sin(timeSec * 1.8 + r * 2.1 + seed) * 2);
+          const jitterX = reducedMotion ? 0 : Math.sin(timeSec * 1.8 + r * 2.1 + seed) * 2;
+          const rx = Math.round(sp.x - rw * 0.5 + jitterX);
           const ry = Math.round(sp.y + frac * sp.height);
           const ra = sp.alpha * (1 - frac * 0.45) * shimmer;
           ctx.fillStyle = `rgba(${sp.rgb}, ${ra.toFixed(3)})`;

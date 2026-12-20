@@ -87,12 +87,18 @@ const CLOUD_SYNCED_AT_STORAGE_KEY = 'furry_town_cloud_synced_at_v1';
 const CLOUD_SAVE_FILENAME = 'furry_town_cloud_v1.ddc';
 const DEFAULT_DEV_APP_ID = 480;
 
-const pushedAchievementIds = new Set<string>();
+const unlockedCache = new Set<string>();
+const unlockingInFlight = new Set<string>();
+let lastRichPresenceLabel = '';
 let lastCloudSyncedAtCache: number | null = readStoredCloudSyncedAt();
 
 function getDesktopApi(): FurryTownDesktopAPI | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return window.furryTownDesktop;
+  try {
+    if (typeof window === 'undefined') return undefined;
+    return window.furryTownDesktop;
+  } catch {
+    return undefined;
+  }
 }
 
 function readStoredCloudSyncedAt(): number | null {
@@ -108,6 +114,7 @@ function readStoredCloudSyncedAt(): number | null {
 }
 
 function writeStoredCloudSyncedAt(ts: number): void {
+  if (!Number.isFinite(ts) || ts <= 0) return;
   lastCloudSyncedAtCache = ts;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -127,8 +134,12 @@ export function isAppFullscreen(): boolean {
       // Fall through to DOM check
     }
   }
-  if (typeof document !== 'undefined') {
-    return Boolean(document.fullscreenElement);
+  try {
+    if (typeof document !== 'undefined') {
+      return Boolean(document.fullscreenElement);
+    }
+  } catch {
+    // Ignore DOM access errors in non-browser runtimes
   }
   return false;
 }
@@ -193,7 +204,7 @@ export function getSteamBridgeStatus(): SteamBridgeStatus {
 
 /**
  * Reads all unlocked global achievements and pushes them (`FT_ACH_<ID>`)
- * to the Electron/Steam bridge (deduplicated per session).
+ * to the Electron/Steam bridge (deduplicated per session via `unlockedCache`).
  */
 export async function syncAchievementsToSteam(): Promise<{
   pushed: number;
@@ -206,29 +217,50 @@ export async function syncAchievementsToSteam(): Promise<{
     return { pushed: 0, steamConnected: false };
   }
 
-  const statuses = getAllAchievementStatuses();
+  // In offline desktop mode, skip IPC loop cleanly instead of spamming main process
+  if (typeof api.getStatusSync === 'function' && !status.steamConnected) {
+    return { pushed: 0, steamConnected: false };
+  }
+
+  let statuses: ReturnType<typeof getAllAchievementStatuses> = [];
+  try {
+    statuses = getAllAchievementStatuses();
+  } catch {
+    return { pushed: 0, steamConnected: status.steamConnected };
+  }
+
   let pushed = 0;
+  let connected = status.steamConnected;
 
   for (const st of statuses) {
-    if (!st.unlocked) continue;
-    const steamAchId = `FT_ACH_${st.def.id.toUpperCase()}`;
-    if (pushedAchievementIds.has(steamAchId)) continue;
+    if (!st || !st.unlocked) continue;
+    const rawId = typeof st.def?.id === 'string' ? st.def.id.trim() : '';
+    if (!rawId) continue;
+    const steamAchId = `FT_ACH_${rawId.toUpperCase()}`;
+    if (unlockedCache.has(steamAchId) || unlockingInFlight.has(steamAchId)) continue;
 
+    unlockingInFlight.add(steamAchId);
     try {
       const res = await api.unlockAchievement(steamAchId);
+      if (res && typeof res === 'object' && res.steamConnected === false) {
+        connected = false;
+        break;
+      }
       const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
       if (ok) {
-        pushedAchievementIds.add(steamAchId);
+        unlockedCache.add(steamAchId);
         pushed += 1;
       }
     } catch {
       // Never block gameplay if Steam IPC fails
+    } finally {
+      unlockingInFlight.delete(steamAchId);
     }
   }
 
   return {
     pushed,
-    steamConnected: status.steamConnected,
+    steamConnected: connected,
   };
 }
 
@@ -238,17 +270,31 @@ export async function syncAchievementsToSteam(): Promise<{
 export function updateSteamRichPresence(zoneLabel: string): void {
   const api = getDesktopApi();
   if (!api || typeof api.setRichPresence !== 'function') return;
-  const label = zoneLabel.trim();
-  if (!label) return;
+  if (typeof api.getStatusSync === 'function' && !getSteamBridgeStatus().steamConnected) {
+    return;
+  }
+  const label = typeof zoneLabel === 'string' ? zoneLabel.trim() : '';
+  if (!label || label === lastRichPresenceLabel) return;
+  lastRichPresenceLabel = label;
   try {
     const maybePromise = api.setRichPresence(label);
-    if (maybePromise && typeof (maybePromise as Promise<unknown>).catch === 'function') {
-      void (maybePromise as Promise<unknown>).catch(() => {
-        // Ignore IPC errors
-      });
+    if (maybePromise && typeof (maybePromise as Promise<unknown>).then === 'function') {
+      void (maybePromise as Promise<unknown>)
+        .then((res) => {
+          if (res === false && lastRichPresenceLabel === label) {
+            lastRichPresenceLabel = '';
+          }
+        })
+        .catch(() => {
+          if (lastRichPresenceLabel === label) {
+            lastRichPresenceLabel = '';
+          }
+        });
     }
   } catch {
-    // Ignore errors
+    if (lastRichPresenceLabel === label) {
+      lastRichPresenceLabel = '';
+    }
   }
 }
 
@@ -353,12 +399,19 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
 export function subscribeDesktopFullscreenChange(
   cb: (fullscreen: boolean) => void
 ): () => void {
+  if (typeof cb !== 'function') return () => {};
   const cleanups: Array<() => void> = [];
   const api = getDesktopApi();
 
   if (typeof api?.onFullscreenChange === 'function') {
     try {
-      const unsub = api.onFullscreenChange((fs) => cb(Boolean(fs)));
+      const unsub = api.onFullscreenChange((fs) => {
+        try {
+          cb(Boolean(fs));
+        } catch {
+          // Ignore callback errors
+        }
+      });
       if (typeof unsub === 'function') {
         cleanups.push(unsub);
       }
@@ -367,10 +420,26 @@ export function subscribeDesktopFullscreenChange(
     }
   }
 
-  if (typeof document !== 'undefined') {
-    const onDomFs = () => cb(isAppFullscreen());
-    document.addEventListener('fullscreenchange', onDomFs);
-    cleanups.push(() => document.removeEventListener('fullscreenchange', onDomFs));
+  try {
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      const onDomFs = () => {
+        try {
+          cb(isAppFullscreen());
+        } catch {
+          // Ignore callback errors
+        }
+      };
+      document.addEventListener('fullscreenchange', onDomFs);
+      cleanups.push(() => {
+        try {
+          document.removeEventListener('fullscreenchange', onDomFs);
+        } catch {
+          // Ignore cleanup errors
+        }
+      });
+    }
+  } catch {
+    // Ignore DOM listener errors in non-browser runtimes
   }
 
   return () => {
@@ -392,6 +461,7 @@ export function subscribeDesktopFullscreenChange(
 export function onDesktopPrepareQuit(
   cb: () => Promise<void> | void
 ): () => void {
+  if (typeof cb !== 'function') return () => {};
   const api = getDesktopApi();
   if (!api || typeof api.onPrepareQuit !== 'function') {
     return () => {};
@@ -436,13 +506,22 @@ export async function toggleAppFullscreen(): Promise<boolean> {
   if (typeof document === 'undefined') return false;
   try {
     if (document.fullscreenElement) {
-      await document.exitFullscreen();
+      if (typeof document.exitFullscreen === 'function') {
+        await document.exitFullscreen();
+      }
       return false;
     }
-    await document.documentElement.requestFullscreen();
-    return true;
+    if (typeof document.documentElement?.requestFullscreen === 'function') {
+      await document.documentElement.requestFullscreen();
+      return true;
+    }
+    return false;
   } catch {
-    return Boolean(document.fullscreenElement);
+    try {
+      return Boolean(document.fullscreenElement);
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -459,5 +538,9 @@ export function quitDesktopGame(): boolean {
       return false;
     }
   }
-  return requestDesktopAppQuit();
+  try {
+    return requestDesktopAppQuit();
+  } catch {
+    return false;
+  }
 }
