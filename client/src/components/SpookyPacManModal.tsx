@@ -1546,7 +1546,7 @@ export function SpookyPacManModal({
       const angleDelta = normalizeAngleDiff(p.facingAngle, p.aimAngle);
       p.aimAngle += angleDelta * Math.min(1, dt * 16);
 
-      // Eat pellets & 🌟 Starlight Power Orbs
+      // Eat pellets & Starlight Power Orbs
       const eatCol = Math.max(0, Math.min(COLS - 1, Math.floor(p.x / TILE)));
       const eatRow = Math.max(0, Math.min(ROWS - 1, Math.floor(p.y / TILE)));
       const itemIdx = eatRow * COLS + eatCol;
@@ -1564,7 +1564,7 @@ export function SpookyPacManModal({
             spawnBurst(w, cx, cy, ['#fde68a', '#fbbf24', '#ffffff'], 4, 25, 70, 1.8, 2.8);
             emitKoiTrail(w.koiParticles, cx, cy, '#fde68a', 'starGlint', 3.2);
           } else {
-            // 🌟 Power Orb! Flood the maze with golden radiance for 7 seconds!
+            // Power Orb! Flood the maze with golden radiance for 7 seconds!
             w.score += 50;
             w.powerTimer = POWER_DURATION;
             w.powerShockwave = 0.01;
@@ -1898,7 +1898,7 @@ export function SpookyPacManModal({
             w.hurtFlash = 0.65;
             audioRef.current?.playHurt();
             emitKoiExplosion(w.koiParticles, w.player.x, w.player.y, '#ef4444', 1.25);
-            spawnPopup(w, w.player.x, w.player.y - 14, '受到惊吓! -1 ♥', '#fca5a5', 1.15);
+            spawnPopup(w, w.player.x, w.player.y - 14, '受到惊吓! -1 HP', '#fca5a5', 1.15);
 
             if (w.lives <= 0) {
               w.phase = 'gameover';
@@ -2120,7 +2120,7 @@ export function SpookyPacManModal({
         }
       }
 
-      // 3. Render Starlight Dots (Pellets) & 🌟 Power Orbs
+      // 3. Render Starlight Dots (Pellets) & Power Orbs
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const item = w.itemGrid[r * COLS + c];
@@ -2139,7 +2139,7 @@ export function SpookyPacManModal({
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(cx - 1, cy - 1, 2, 2);
           } else {
-            // 🌟 Pulsing Starlight Power Orb
+            // Pulsing Starlight Power Orb
             const pulse = 1 + Math.sin(w.elapsed * 6.5 + c + r) * 0.2;
             ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
             ctx.beginPath();
@@ -2288,7 +2288,7 @@ export function SpookyPacManModal({
         lightCtx.closePath();
         lightCtx.fill();
 
-        // 6c. Subtle distant glimmer cutouts for uncollected 🌟 Power Orbs
+        // 6c. Subtle distant glimmer cutouts for uncollected Power Orbs
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
             if (w.itemGrid[r * COLS + c] !== 2) continue;

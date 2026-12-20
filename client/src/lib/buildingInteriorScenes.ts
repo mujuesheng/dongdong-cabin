@@ -1,15 +1,15 @@
 /**
- * 🏠 Walkable Koi-Density Building Interiors Engine for 《东东的小屋》
+ * Walkable Koi-Density Building Interiors Engine for 《东东的小屋》
  *
  * 8 Ultra-Detailed 640×360 (rendered at 2× native 1280×720) Enterable Interiors:
- *   1. `barn`                🌾 农场红谷仓内部 (returns to 'farm')
- *   2. `windmill`            🌬️ 农场风车塔内部 (returns to 'farm')
- *   3. `school_interior`     🏫 绒谷第一学园 · 教学楼教室 (returns to 'school')
- *   4. `zhaosheng_interior`  🏢 昭盛集团大楼 · 晶辉大堂 (returns to 'zhaosheng')
- *   5. `seaside_cafe`        ☕ 海獭阿浪小馆 · 咖啡馆内部 (returns to 'seaside')
- *   6. `lighthouse_interior` 🗼 星穹古灯塔 · 螺旋守夜厅 (returns to 'seaside')
- *   7. `fortress_interior`   🏚️ 雾岭老宅 · 地下安全屋内部 (returns to 'fortress')
- *   8. `ramen_interior`      🍜 福瑞夜市 · 狐狸拉面奶茶馆内部 (returns to 'market')
+ *   1. `barn`                农场红谷仓内部 (returns to 'farm')
+ *   2. `windmill`            农场风车塔内部 (returns to 'farm')
+ *   3. `school_interior`     绒谷第一学园 · 教学楼教室 (returns to 'school')
+ *   4. `zhaosheng_interior`  昭盛集团大楼 · 晶辉大堂 (returns to 'zhaosheng')
+ *   5. `seaside_cafe`        海獭阿浪小馆 · 咖啡馆内部 (returns to 'seaside')
+ *   6. `lighthouse_interior` 星穹古灯塔 · 螺旋守夜厅 (returns to 'seaside')
+ *   7. `fortress_interior`   雾岭老宅 · 地下安全屋内部 (returns to 'fortress')
+ *   8. `ramen_interior`      福瑞夜市 · 狐狸拉面奶茶馆内部 (returns to 'market')
  *
  * Strict Rules:
  *   • ZERO canvas blur anywhere — crisp 1px outlines, multi-tone pixel shading,
@@ -2021,7 +2021,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
   };
 
   if (npcId === 'npc_naitang') {
-    // 🐮 花牛大婶「奶糖」: Spotted Holstein cow in checkered farm apron & white lace bonnet!
+    // 花牛大婶「奶糖」: Spotted Holstein cow in checkered farm apron & white lace bonnet!
     // Tail
     rect(c, cx - 16, 62 + bob, 6, 3, '#f8fafc');
     rect(c, cx - 20, 64 + bob, 5, 5, '#1e293b');
@@ -2068,7 +2068,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 5, 39 + bob, 2, 2, '#be185d');
     drawCuteEyes(31 + bob, '#78350f');
   } else if (npcId === 'npc_fengbo') {
-    // 🐐 山羊老技师「风伯」: Silver-bearded mountain goat in leather machinist apron & brass goggles!
+    // 山羊老技师「风伯」: Silver-bearded mountain goat in leather machinist apron & brass goggles!
     drawShoes('#451a03', '#334155');
     // Slate machinist shirt + rich leather apron
     fillPixelEllipse(c, cx, 59 + bob, 11, 14, '#475569');
@@ -2114,7 +2114,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx, 49 + bob, 4, 5, '#e2e8f0');
     drawCuteEyes(31 + bob, '#d97706');
   } else if (npcId === 'npc_zhouming') {
-    // 🐕 学委柴犬「周明」: Neat Shiba Inu in navy school blazer & round glasses!
+    // 学委柴犬「周明」: Neat Shiba Inu in navy school blazer & round glasses!
     // Curled fluffy shiba tail
     fillPixelEllipse(c, cx - 14, 62 + bob, 6, 6, '#f59e0b');
     fillPixelEllipse(c, cx - 15, 61 + bob, 3, 3, '#fef3c7');
@@ -2159,7 +2159,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 3, 30 + bob, 1, 7, '#cbd5e1');
     rect(c, cx + 9, 30 + bob, 1, 7, '#cbd5e1');
   } else if (npcId === 'npc_mili') {
-    // 🐹 图书管理员仓鼠「米粒」: Petite golden hamster in cream cardigan holding stacked textbooks!
+    // 图书管理员仓鼠「米粒」: Petite golden hamster in cream cardigan holding stacked textbooks!
     const hBob = bob + 5; // slightly petite & cute!
     drawShoes('#92400e', '#fef3c7');
     // Cozy cream knit cardigan + pleated skirt
@@ -2192,7 +2192,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx - 11, 59 + hBob + bookOff, 4, 4, '#fde68a');
     rect(c, cx + 8, 59 + hBob + bookOff, 4, 4, '#fde68a');
   } else if (npcId === 'npc_linxi') {
-    // 🐱 前台礼仪白猫「林汐」: Sleek white cat in tailored navy-gold receptionist blazer & silk scarf!
+    // 前台礼仪白猫「林汐」: Sleek white cat in tailored navy-gold receptionist blazer & silk scarf!
     // Graceful curved white cat tail
     rect(c, cx - 18, 58 + bob, 4, 12, '#f8fafc');
     rect(c, cx - 21, 54 + bob, 5, 5, '#ffffff');
@@ -2229,7 +2229,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     px(c, cx + 1, 37 + bob, '#f472b6'); // dainty pink nose
     drawCuteEyes(31 + bob, '#10b981'); // sparkling emerald eyes
   } else if (npcId === 'npc_chenrui') {
-    // 🐕 大堂安保杜宾「陈锐」: Tall dark Doberman in sharp black suit, earpiece & silver badge!
+    // 大堂安保杜宾「陈锐」: Tall dark Doberman in sharp black suit, earpiece & silver badge!
     drawShoes('#09090b', '#18181b', true);
     // Broad tailored black security suit + crisp white shirt + slate tie
     fillPixelEllipse(c, cx, 56 + bob, 13, 15, '#18181b');
@@ -2264,7 +2264,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 4, 34 + bob, 3, 2, '#09090b'); // sleek black nose
     drawCuteEyes(29 + bob, '#f59e0b');
   } else if (npcId === 'npc_zhuzhu') {
-    // 🦭 甜点海豹学徒「珠珠」: Adorable cream baby seal in striped baker's apron & chef beret!
+    // 甜点海豹学徒「珠珠」: Adorable cream baby seal in striped baker's apron & chef beret!
     // Cute seal flipper tail behind
     fillPixelEllipse(c, cx - 15, 76 + bob, 7, 4, '#e2e8f0');
     drawShoes('#0284c7', '#f1f5f9');
@@ -2300,7 +2300,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 6, 38 + bob, 3, 2, '#fda4af');
     drawCuteEyes(32 + bob, '#0f172a');
   } else if (npcId === 'npc_tiedun') {
-    // 🐕 德牧安全官「铁盾」: Sturdy German Shepherd in olive-slate tactical vest & radio headset!
+    // 德牧安全官「铁盾」: Sturdy German Shepherd in olive-slate tactical vest & radio headset!
     // Bushy German Shepherd tail (black saddle top + warm tan underside)
     rect(c, cx - 19, 60 + bob, 7, 13, '#1e293b');
     rect(c, cx - 18, 66 + bob, 5, 8, '#d97706');
@@ -2354,7 +2354,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 5, 34 + bob, 3, 2, '#09090b'); // dark nose
     drawCuteEyes(29 + bob, '#b45309');
   } else if (npcId === 'npc_ayan') {
-    // 🦊 赤狐拉面老板「阿焰」: Spirited red fox chef in white headband, dark apron & broth ladle!
+    // 赤狐拉面老板「阿焰」: Spirited red fox chef in white headband, dark apron & broth ladle!
     // Big fluffy red-orange fox tail with snow-white tip!
     fillPixelEllipse(c, cx - 17, 63 + bob, 8, 9, '#ea580c');
     fillPixelEllipse(c, cx - 20, 58 + bob, 5, 6, '#f8fafc');
@@ -2408,7 +2408,7 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
     rect(c, cx + 1, 37 + bob, 3, 2, '#1e1b2e'); // fox nose
     drawCuteEyes(31 + bob, '#f59e0b');
   } else {
-    // 🕊️ 老海鸥船长「白帆」: Weathered white-and-slate seagull captain in navy peacoat, cap & lantern!
+    // 老海鸥船长「白帆」: Weathered white-and-slate seagull captain in navy peacoat, cap & lantern!
     drawShoes('#1e293b', '#334155');
     // Heavy navy-blue captain's peacoat with double-breasted brass buttons!
     fillPixelEllipse(c, cx, 59 + bob, 12, 15, '#1e3a8a');
@@ -5554,7 +5554,7 @@ function drawMagicShopInteriorScene(
     rect(ctx, cx0, 127, 22, 2, '#fef08a');
     rect(ctx, cx0 + (side < 0 ? 17 : 3), 131, 3, 10, '#facc15');
   }
-  // Ornate Gilded Stage Archway Sign (`🔮 星弦魔法杂货铺 · 吟游舞台 🎵`)
+  // Ornate Gilded Stage Archway Sign (`星弦魔法杂货铺 · 吟游舞台`)
   framedRect(ctx, 238, 152, 164, 22, '#1e1b4b', '#facc15');
   rect(ctx, 240, 154, 160, 18, '#312e81');
   rect(ctx, 240, 154, 160, 2, '#fef08a');

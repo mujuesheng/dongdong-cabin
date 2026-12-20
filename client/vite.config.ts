@@ -35,7 +35,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          const norm = id.replace(/\\/g, '/');
+          const norm = id.replace(/\\/g, '/').split('?')[0];
           if (norm.includes('/node_modules/')) {
             if (norm.includes('/node_modules/three/')) return 'vendor-three';
             if (norm.includes('/node_modules/katex/')) return 'vendor-katex';
@@ -60,6 +60,50 @@ export default defineConfig({
             norm.includes('/src/lib/storyArcs/loreCast')
           ) {
             return 'story-arcs-data';
+          }
+          if (
+            norm.endsWith('/src/lib/ghostShipScript.ts') ||
+            norm.endsWith('/src/lib/snowstormManorScript.ts') ||
+            norm.endsWith('/src/lib/midnightZooScript.ts') ||
+            norm.endsWith('/src/lib/lighthouseStoryScript.ts') ||
+            norm.endsWith('/src/lib/mapleParadeScript.ts') ||
+            norm.endsWith('/src/lib/anomalyTrainData.ts') ||
+            norm.endsWith('/src/lib/storyArcs/cutsceneStaging.ts')
+          ) {
+            return 'story-mystery-scripts';
+          }
+          if (
+            norm.endsWith('/src/lib/hiResCharacterSprites.ts') ||
+            norm.endsWith('/src/lib/hiResPetSprites.ts') ||
+            norm.endsWith('/src/lib/nb3SpriteEngine.ts') ||
+            norm.endsWith('/src/lib/nb3Customization.ts') ||
+            norm.endsWith('/src/lib/nb3Actions8fManifest.ts') ||
+            norm.endsWith('/src/lib/character.ts') ||
+            norm.endsWith('/src/lib/pixelRenderer.ts')
+          ) {
+            return 'town-sprites';
+          }
+          if (
+            norm.endsWith('/src/lib/lyingFlatBgm.ts') ||
+            norm.endsWith('/src/lib/studioAudioPlayer.ts') ||
+            norm.endsWith('/src/lib/studioMusicCatalog.ts') ||
+            norm.endsWith('/src/lib/sound.ts') ||
+            norm.endsWith('/src/lib/pixelfxAudio.ts') ||
+            norm.endsWith('/src/lib/earshotAudio.ts') ||
+            norm.endsWith('/src/lib/instanceAmbientAudio.ts')
+          ) {
+            return 'town-audio';
+          }
+          if (
+            norm.endsWith('/src/lib/lyingFlatTypes.ts') ||
+            norm.endsWith('/src/lib/townEconomy.ts') ||
+            norm.endsWith('/src/lib/storyArcs/sideQuests.ts') ||
+            norm.endsWith('/src/lib/storyArcs/worldLoreEggs.ts') ||
+            norm.endsWith('/src/lib/friendBonding.ts') ||
+            norm.endsWith('/src/lib/petBonding.ts') ||
+            norm.endsWith('/src/lib/townTreasureHunt.ts')
+          ) {
+            return 'town-lore-state';
           }
           if (
             norm.includes('/src/lib/dungeonBgm') ||

@@ -1,5 +1,5 @@
 /**
- * 🌊 《潮汐灯塔海滨镇》 (Tidal Lighthouse Seaside Town)
+ * 《潮汐灯塔海滨镇》 (Tidal Lighthouse Seaside Town)
  * Koi-Fish-Density Micro-Pixel Scene Renderer, Collectibles, Save State & Scenic Train Window
  *
  * All light beams, water glints, and lantern halos use
@@ -58,7 +58,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'blue_hermit_crab',
     name: '蓝纹寄居蟹',
-    emoji: '🦀',
+    emoji: '◆',
     rarity: 'common',
     coins: 6,
     lore: '背着青花釉纹小螺壳的害羞寄居蟹，看到人会举起小钳子打招呼。',
@@ -67,7 +67,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'clown_starfish',
     name: '小丑海星',
-    emoji: '⭐',
+    emoji: '★',
     rarity: 'common',
     coins: 5,
     lore: '橘白相间的五角小海星，晒太阳时会把角尖卷成可爱的笑脸。',
@@ -76,7 +76,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'coral_branch',
     name: '珊瑚枝',
-    emoji: '🪸',
+    emoji: '✦',
     rarity: 'common',
     coins: 8,
     lore: '退潮后留在白沙上的嫣红珊瑚小枝，凑近还能嗅到清冽海盐香。',
@@ -85,7 +85,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'rainbow_conch',
     name: '彩虹海螺',
-    emoji: '🐚',
+    emoji: '◈',
     rarity: 'rare',
     coins: 12,
     lore: '在阳光下折射七彩珠光的旋纹海螺，贴在耳边能听见灯塔潮声。',
@@ -94,7 +94,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'starlight_seaglass',
     name: '星辰海玻璃',
-    emoji: '💎',
+    emoji: '◇',
     rarity: 'rare',
     coins: 14,
     lore: '被海浪温柔打磨百年的蔚蓝玻璃砾，内部封印着碎星般的气泡。',
@@ -103,7 +103,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'amber_urchin_shell',
     name: '琥珀海胆壳',
-    emoji: '🦔',
+    emoji: '◎',
     rarity: 'rare',
     coins: 13,
     lore: '蜜糖色半透明海胆空壳，对称花纹宛如精雕的像素星盘。',
@@ -112,7 +112,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'moonlight_oyster',
     name: '月光牡蛎',
-    emoji: '🌙',
+    emoji: '✧',
     rarity: 'rare',
     coins: 15,
     lore: '只在潮汐交替时微张的银蓝牡蛎，内壁泛着如满月般的柔和银晕。',
@@ -121,7 +121,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'pink_pearl_shell',
     name: '粉红珍珠贝',
-    emoji: '🦪',
+    emoji: '◉',
     rarity: 'epic',
     coins: 18,
     lore: '藏着一颗樱花粉圆润珍珠的珍稀贝壳，连海獭店长阿浪都赞叹不已。',
@@ -130,7 +130,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'drift_bottle_letter',
     name: '漂流瓶情书',
-    emoji: '🍾',
+    emoji: '❖',
     rarity: 'epic',
     coins: 20,
     lore: '塞着软木塞的翡翠玻璃瓶，里面写着：「愿下一班海滨专列，载你驶向晴空。」',
@@ -139,7 +139,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'golden_scallop',
     name: '黄金扇贝',
-    emoji: '✨',
+    emoji: '✦',
     rarity: 'epic',
     coins: 21,
     lore: '每一道扇肋都镶着日光金边的稀有扇贝，是海滨渔民心中的幸运符。',
@@ -148,7 +148,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'mini_lighthouse_badge',
     name: '迷你灯塔徽章',
-    emoji: '🗼',
+    emoji: '★',
     rarity: 'legendary',
     coins: 24,
     lore: '第一代守塔人遗落在潮池中的珐琅铜徽章，红白漆面依旧崭新发亮。',
@@ -157,7 +157,7 @@ export const SEASIDE_TREASURES: readonly SeasideTreasureDef[] = [
   {
     id: 'poseidon_tear_crystal',
     name: '海神泪晶',
-    emoji: '💧',
+    emoji: '◈',
     rarity: 'legendary',
     coins: 25,
     lore: '传说在千年蓝眼泪潮汐中凝结的深海秘晶，握在掌心能感受温柔潮律。',
@@ -182,7 +182,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'silver_sardine',
     name: '银鳞沙丁鱼',
-    emoji: '🐟',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 1,
     coins: 8,
@@ -194,7 +194,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'coral_clownfish',
     name: '珊瑚小丑鱼',
-    emoji: '🐠',
+    emoji: '◈',
     rarity: 'common',
     difficulty: 1,
     coins: 10,
@@ -206,7 +206,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'moonlight_ribbonfish',
     name: '月光带鱼',
-    emoji: '🗡️',
+    emoji: '◇',
     rarity: 'common',
     difficulty: 2,
     coins: 12,
@@ -218,7 +218,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'rainbow_snapper',
     name: '彩虹鲷鱼',
-    emoji: '🐠',
+    emoji: '✦',
     rarity: 'rare',
     difficulty: 2,
     coins: 16,
@@ -230,7 +230,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'golden_seahorse',
     name: '黄金海马',
-    emoji: '🐴',
+    emoji: '★',
     rarity: 'rare',
     difficulty: 3,
     coins: 19,
@@ -242,7 +242,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'deep_thunder_eel',
     name: '深海雷鳗',
-    emoji: '⚡',
+    emoji: '✦',
     rarity: 'rare',
     difficulty: 3,
     coins: 22,
@@ -254,7 +254,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'astral_jellyfish',
     name: '发光星穹水母',
-    emoji: '🪼',
+    emoji: '✧',
     rarity: 'epic',
     difficulty: 3,
     coins: 24,
@@ -266,7 +266,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'spotted_manta',
     name: '斑点魔鬼鱼',
-    emoji: '🪁',
+    emoji: '❖',
     rarity: 'epic',
     difficulty: 4,
     coins: 26,
@@ -278,7 +278,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'bluefin_tuna',
     name: '蓝鳍金枪鱼',
-    emoji: '🐟',
+    emoji: '◆',
     rarity: 'epic',
     difficulty: 4,
     coins: 28,
@@ -290,7 +290,7 @@ export const SEASIDE_FISH: readonly SeasideFishDef[] = [
   {
     id: 'legendary_baby_beluga',
     name: '传说白鲸宝宝',
-    emoji: '🐳',
+    emoji: '★',
     rarity: 'legendary',
     difficulty: 5,
     coins: 35,
@@ -315,7 +315,7 @@ export const SEASIDE_DISHES: readonly SeasideDishDef[] = [
   {
     id: 'sea_salt_caramel_pudding',
     name: '海盐焦糖布丁',
-    emoji: '🍮',
+    emoji: '◆',
     tagline: '灯塔手摇奶油 × 初晒潮汐海盐',
     tasteNote: '勺尖轻触微微颤动，焦糖微苦与海盐回甘在舌尖化作温暖海风。',
     otterQuote: '阿浪拍着小肚子笑眯眯：“嘿嘿，这颗海盐粒是我今早迎着朝阳筛出来的哟！”',
@@ -324,7 +324,7 @@ export const SEASIDE_DISHES: readonly SeasideDishDef[] = [
   {
     id: 'garlic_grilled_scallop',
     name: '炭烤蒜蓉扇贝',
-    emoji: '🦪',
+    emoji: '◈',
     tagline: '现捞大扇贝 × 金黄蒜香黄油',
     tasteNote: '炭火滋滋作响，鲜甜贝汁混着蒜蓉青葱香气瞬间抚慰旅途疲惫。',
     otterQuote: '阿浪颠起小铁铲：“趁热吃呀！连码头上的海鸥都天天盯着我的烤架流口水呢！”',
@@ -333,7 +333,7 @@ export const SEASIDE_DISHES: readonly SeasideDishDef[] = [
   {
     id: 'lime_breeze_soda',
     name: '青柠海风气泡饮',
-    emoji: '🍹',
+    emoji: '✦',
     tagline: '蓝柑橘气泡 × 鲜榨香水青柠',
     tasteNote: '澄澈海蓝气泡在杯壁噼啪升腾，薄荷与青柠带来一阵冰爽浪花。',
     otterQuote: '阿浪递来条纹吸管：“喝完这杯，就像把整片晴空海湾都装进口袋啦！”',
@@ -342,7 +342,7 @@ export const SEASIDE_DISHES: readonly SeasideDishDef[] = [
   {
     id: 'lighthouse_prawn_udon',
     name: '灯塔鲜虾乌冬',
-    emoji: '🍜',
+    emoji: '★',
     tagline: '昆布柴鱼鲜汤 × 弹牙海虾天妇罗',
     tasteNote: '热气腾腾的鲜香高汤配上脆爽鲜虾，夜风吹拂栈桥时最治愈的暖胃一碗。',
     otterQuote: '阿浪认真系好围裙：“晚上看灯塔光束容易着凉，吃碗热乌冬再出发吧！”',
@@ -631,7 +631,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
   {
     id: 'station',
     action: 'station',
-    emoji: '🚉',
+    emoji: '►',
     label: '东东观海车站',
     shortLabel: '观海车站',
     subLabel: '乘专列回森林车站',
@@ -649,7 +649,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     id: 'pool_0',
     action: 'beachcomb',
     poolIndex: 0,
-    emoji: '🦀',
+    emoji: '◆',
     label: '西侧闪光潮池',
     shortLabel: '赶海潮池',
     subLabel: '点击翻找贝壳宝藏',
@@ -667,7 +667,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     id: 'pool_1',
     action: 'beachcomb',
     poolIndex: 1,
-    emoji: '🐚',
+    emoji: '◈',
     label: '中央星砂潮池',
     shortLabel: '赶海寻宝',
     subLabel: '12种海岸贝壳收集',
@@ -685,7 +685,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     id: 'pool_2',
     action: 'beachcomb',
     poolIndex: 2,
-    emoji: '⭐',
+    emoji: '★',
     label: '东侧珊瑚潮池',
     shortLabel: '珊瑚潮池',
     subLabel: '挖掘海玻璃与海星',
@@ -702,7 +702,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
   {
     id: 'pier',
     action: 'fishing',
-    emoji: '🎣',
+    emoji: '✦',
     label: '深海灯塔栈桥',
     shortLabel: '栈桥垂钓',
     subLabel: '10种深海鱼竿挑战',
@@ -719,7 +719,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
   {
     id: 'cafe',
     action: 'cafe',
-    emoji: '☕',
+    emoji: '◉',
     label: '浪花海鲜小馆 · 阿浪',
     shortLabel: '海獭小馆',
     subLabel: '品尝4道海滨限定料理',
@@ -736,10 +736,10 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
   {
     id: 'lighthouse',
     action: 'lighthouse',
-    emoji: '🗼',
+    emoji: '★',
     label: '潮汐星穹灯塔',
     shortLabel: '星穹灯塔',
-    subLabel: '每日海风星愿 +15🍯',
+    subLabel: '每日海风星愿 +15 蜜罐币',
     accent: '#f87171',
     x: 548,
     y: 44,
@@ -1964,7 +1964,7 @@ function drawCoastalStationAndTrain(
   drawBevelPanel(ctx, 136, 182, 9, 13, '#b91c1c', '#f87171', '#7f1d1d', '#241414');
   fillR(ctx, 137, 185, 7, 2.5, '#fef08a');
 
-  // === PARKED EXPRESS TRAIN: ⚡ K404 STARLIGHT PHANTOM vs CLASSIC CYAN-CREAM COASTAL ===
+  // === PARKED EXPRESS TRAIN: K404 STARLIGHT PHANTOM vs CLASSIC CYAN-CREAM COASTAL ===
   const steamBob = Math.sin(t * 2.2) * 0.5;
   const isK404 = getEquippedTrainSkin() === 'k404_express';
 
@@ -3220,7 +3220,7 @@ function drawLighthouseAndCafe(
     );
   }
 
-  // === ☕ 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 477..555, y: 192..264) ===
+  // === 浪花海鲜小馆 (SEA-BREEZE CAFÉ) & SEA-OTTER CHEF 阿浪 (x: 477..555, y: 192..264) ===
   const hdCafeDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 515, 258, 92, 82);
   if (!hdCafeDrawn) {
   // Whitewashed coastal timber walls

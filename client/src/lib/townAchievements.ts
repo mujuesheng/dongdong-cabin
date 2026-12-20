@@ -635,7 +635,7 @@ function hasDungeonRadiantClear(): boolean {
 // ---------------------------------------------------------------------------
 
 export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
-  // ==================== 🏡 休闲生活 (life, 6) ====================
+  // ==================== 休闲生活 (life, 6) ====================
   {
     id: 'life_first_harvest',
     category: 'life',
@@ -757,7 +757,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     getProgress: () => getFriendBondSummary().maxBondCount,
   },
 
-  // ==================== ⚔️ 地牢肉鸽 (dungeon, 6) ====================
+  // ==================== 地牢肉鸽 (dungeon, 6) ====================
   {
     id: 'dungeon_first_relic',
     category: 'dungeon',
@@ -887,7 +887,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     getProgress: () => readHallOfGodsSnapshot().radiantCount,
   },
 
-  // ==================== 🌙 躺平宿舍 (dorm, 6) ====================
+  // ==================== 躺平宿舍 (dorm, 6) ====================
   {
     id: 'dorm_midnight_survivor',
     category: 'dorm',
@@ -961,7 +961,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     },
   },
 
-  // ==================== 🕹️ 游艺大师 (arcade, 6) ====================
+  // ==================== 游艺大师 (arcade, 6) ====================
   {
     id: 'arcade_sky_takeoff',
     category: 'arcade',

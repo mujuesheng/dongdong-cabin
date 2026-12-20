@@ -122,8 +122,8 @@ export const DUNGEON_ROOMS: Record<DungeonRoomId, DungeonRoomDef> = {
       id: 'doubleJump',
       x: 544,
       y: 102,
-      title: '🦋 苍白之翼（二段跳）',
-      emoji: '🦋',
+      title: '✦ 苍白之翼（二段跳）',
+      emoji: '✦',
       desc: '获得古代灵翼！在空中再次按 W / 空格 即可展开苍白双翼进行二段跳！',
     },
     exits: {
@@ -168,8 +168,8 @@ export const DUNGEON_ROOMS: Record<DungeonRoomId, DungeonRoomDef> = {
       id: 'dash',
       x: 96,
       y: 128,
-      title: '💨 暗影披风（冲刺）',
-      emoji: '💨',
+      title: '► 暗影披风（冲刺）',
+      emoji: '►',
       desc: '获得暗影披风！按 K 或 Shift 键向前高速冲刺，并短暂穿越敌人攻击！',
     },
     exits: {
@@ -212,8 +212,8 @@ export const DUNGEON_ROOMS: Record<DungeonRoomId, DungeonRoomDef> = {
       id: 'maskShard',
       x: 322,
       y: 108,
-      title: '🤍 古老面具碎片（生命上限 +1）',
-      emoji: '🤍',
+      title: '★ 古老面具碎片（生命上限 +1）',
+      emoji: '★',
       desc: '面具容器得到了强化！你的最大生命值永久 +1 并完全恢复！',
     },
     exits: {

@@ -1,5 +1,5 @@
 /**
- * 🏝️ 《珊瑚珍珠岛》 (Coral Pearl Island)
+ * 《珊瑚珍珠岛》 (Coral Pearl Island)
  * Native 1280×720 Koi-Density Hand-Crafted Pixel Art Renderer, Collision Map,
  * Hotspots, Bayer-Dithered Tropical Skies, Layered Coral Reef Lagoon,
  * Driftwood Beach Boardwalk, Swaying Sculpted Coconut Palms,
@@ -71,7 +71,7 @@ export interface CoralHotspotDef {
 export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
   {
     id: 'coralDock',
-    emoji: '🚢',
+    emoji: '►',
     label: '珊瑚帆船码头',
     shortLabel: '帆船码头',
     subLabel: '乘海风帆船回海滨小镇',
@@ -87,7 +87,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
   },
   {
     id: 'coconutBar',
-    emoji: '🥥',
+    emoji: '◆',
     label: '彩羽椰汁吧 · 彩羽',
     shortLabel: '彩羽椰汁吧',
     subLabel: '品冰镇椰汁 +10 蜜罐币',
@@ -103,7 +103,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
   },
   {
     id: 'beachBench',
-    emoji: '🪑',
+    emoji: '◎',
     label: '棕榈沙滩椅',
     shortLabel: '棕榈沙滩椅',
     subLabel: '椰林听涛小憩 · 轻摇椰树',
@@ -119,7 +119,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
   },
   {
     id: 'pearlArch',
-    emoji: '🦪',
+    emoji: '◈',
     label: '巨型珍珠贝壳拱门',
     shortLabel: '珍珠贝壳门',
     subLabel: '唤醒星海珍珠微光',
@@ -135,7 +135,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
   },
   {
     id: 'ghostShipPier',
-    emoji: '⛵',
+    emoji: '✦',
     label: '星潮幽灵帆船栈桥 · 青壳',
     shortLabel: '幽灵帆船桥',
     subLabel: '登船《星潮幽灵船》',
@@ -193,21 +193,21 @@ export interface CoralCoconutDrink {
 export const CORAL_COCONUT_MENU: readonly CoralCoconutDrink[] = [
   {
     id: 'chilled_emerald_coco',
-    emoji: '🥥',
+    emoji: '◆',
     name: '海风冰镇青椰特调',
     desc: '现开鲜嫩青椰加入碎冰与微咸珊瑚海盐奶盖，一口清甜透凉！',
     quote: '彩羽晃着彩色羽冠咯咯笑：“嘎哈！刚从棕榈树摘下来的青椰，清甜解暑第一名！”',
   },
   {
     id: 'hibiscus_coral_fizz',
-    emoji: '🌺',
+    emoji: '✦',
     name: '扶桑珊瑚气泡蜜饮',
     desc: '岛上扶桑花瓣冷泡出的瑰红果露，点缀薄荷叶与晶莹气泡。',
     quote: '彩羽甩出一道花式摇壶：“看这抹珊瑚晚霞般的色泽，连泡泡跃出水面都要偷看！”',
   },
   {
     id: 'starlight_pineapple',
-    emoji: '🍍',
+    emoji: '★',
     name: '星潮凤梨百香果昔',
     desc: '热带金凤梨配百香果与椰浆冰沙，顶上插着迷你纸伞与糖渍菠萝片。',
     quote: '彩羽眨眨亮晶晶的小眼：“青壳老爷子修完栈桥，最爱端着这杯看荧光潮汐啦！”',
@@ -233,21 +233,21 @@ export interface CoralShipwrightCraft {
 export const CORAL_SHIPWRIGHT_CRAFTS: readonly CoralShipwrightCraft[] = [
   {
     id: 'pearl_compass_model',
-    emoji: '🧭',
+    emoji: '◈',
     name: '黄铜贝母航海罗盘',
     desc: '以老船木与珍珠贝母镶嵌的精密罗盘，潮汐起落间指针微泛幽蓝萤光。',
     accent: '#22d3ee',
   },
   {
     id: 'driftwood_lantern',
-    emoji: '🏮',
+    emoji: '✦',
     name: '防风海铜船首提灯',
     desc: '青壳亲手敲打铜壳制成的防风船灯，哪怕海雾浓重也能稳稳照亮航道。',
     accent: '#fbbf24',
   },
   {
     id: 'coral_clipper_hull',
-    emoji: '⛵',
+    emoji: '►',
     name: '珊瑚橡木古帆船微雕',
     desc: '按栈桥旁那艘神秘古帆船比例微缩的木雕，每一根桅杆都打磨得光滑温润。',
     accent: '#38bdf8',
@@ -269,7 +269,7 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     id: 'parrot_bartender',
     name: '彩羽',
     title: '热带鹦鹉调饮师',
-    emoji: '🦜',
+    emoji: '★',
     accent: '#f97316',
     intro:
       '身披绯红、金黄与蔚蓝华丽羽衣、穿着热带碎花背心的元气金刚鹦鹉，在茅草竹吧台后调制全岛最受欢迎的冰镇椰汁！',
@@ -283,7 +283,7 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     id: 'turtle_shipwright',
     name: '青壳',
     title: '海龟老船匠',
-    emoji: '🐢',
+    emoji: '◆',
     accent: '#10b981',
     intro:
       '戴着圆框黄铜老花镜、背着翡翠纹龟甲、手握小木槌的儒雅海龟老匠人，守在珊瑚栈桥边细心检修每一块船木。',
@@ -297,7 +297,7 @@ export const CORAL_NPCS: Readonly<Record<CoralNpcProfile['id'], CoralNpcProfile>
     id: 'dolphin_guide',
     name: '泡泡',
     title: '珊瑚海豚向导',
-    emoji: '🐬',
+    emoji: '✦',
     accent: '#38bdf8',
     intro:
       '通体粉蓝透亮、总爱在翡翠珊瑚泻湖里欢快跃出水面溅起晶莹水花的活泼小海豚，对岛上每一处暗礁与荧光浪都了如指掌！',
@@ -1997,7 +1997,7 @@ function drawCurvedCoconutPalmHiRes(
 // 7. Hand-Crafted 1280×720 Landmarks (Sailboat Dock, Tiki Bar, Pearl Shrine, Clipper)
 // ============================================================================
 
-/** Landmark #1: 🚢 珊瑚帆船码头 (Coral Sailboat Return Dock & Striped Coastal Sloop) */
+/** Landmark #1: 珊瑚帆船码头 (Coral Sailboat Return Dock & Striped Coastal Sloop) */
 function drawCoralSailboatDockHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -2161,7 +2161,7 @@ function drawCoralSailboatDockHiRes(
   }
 }
 
-/** Landmark #2: 🥥 彩羽椰汁吧 (Layered Thatched Bamboo Tiki Bar + 72×96 Parrot 「彩羽」!) */
+/** Landmark #2: 彩羽椰汁吧 (Layered Thatched Bamboo Tiki Bar + 72×96 Parrot 「彩羽」!) */
 function drawCoconutTikiBarHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -2211,7 +2211,7 @@ function drawCoconutTikiBarHiRes(
     4
   );
 
-  // === EXCLUSIVE NPC #1: 72×96 KOI-DENSITY PARROT BARTENDER 「彩羽」 (🦜) ===
+  // === EXCLUSIVE NPC #1: 72×96 KOI-DENSITY PARROT BARTENDER 「彩羽」 ===
   // Rendered at exact 1:1 native 1280×720 pixel crispness behind the bamboo bar counter!
   drawNPC_ParrotBartenderHiRes(ctx, bx + 92, by + 114, t);
 
@@ -2563,7 +2563,7 @@ function drawGoldenSeaStarCrestHiRes(ctx: CanvasRenderingContext2D, cx: number, 
   px(ctx, x - 1, y - 1, '#ffffff');
 }
 
-/** Landmark #4: 🦪 巨型珍珠贝壳拱门 (Sculpted Fluted Scallop-Shell Arch, Coral Pillars, Sea-Star Crown & Floating Pearl) */
+/** Landmark #4: 巨型珍珠贝壳拱门 (Sculpted Fluted Scallop-Shell Arch, Coral Pillars, Sea-Star Crown & Floating Pearl) */
 function drawPearlClamArchHiRes(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -2717,7 +2717,7 @@ function drawPearlClamArchHiRes(
 }
 
 /**
- * Landmark #5: ⛵ 星潮幽灵帆船栈桥 (`ghostShipPier`)
+ * Landmark #5: 星潮幽灵帆船栈桥 (`ghostShipPier`)
  * - Before Clear (!ghostShipCleared): Charred obsidian-slate phantom clipper with eerie glowing cyan
  *   hull cracks, ragged torn spectral pale teal-green sails with jagged holes & tattered edges,
  *   thick ghostly blue-green sea-mist blanketing waterline & pier, and bobbing spectral teal/violet lanterns!
@@ -3368,9 +3368,9 @@ function drawGhostShipPierHiRes(
 // ============================================================================
 // 8. TRUE 72×96 Offscreen-Cached Koi-Density Exclusive Coral Island NPCs
 //    (5-Tone Color Ramps + Sculpted Anatomy + Crisp 1px `#21130d` Pixel Outlines!)
-//    1) 热带鹦鹉调饮师「彩羽」 (🦜 Scarlet-gold-azure macaw in floral vest)
-//    2) 海龟老船匠「青壳」 (🐢 Wise emerald sea-turtle with hex shell, specs & mallet)
-//    3) 珊瑚海豚向导「泡泡」 (🐬 Sleek pastel-azure dolphin leaping & splashing)
+//    1) 热带鹦鹉调饮师「彩羽」 (Scarlet-gold-azure macaw in floral vest)
+//    2) 海龟老船匠「青壳」 (Wise emerald sea-turtle with hex shell, specs & mallet)
+//    3) 珊瑚海豚向导「泡泡」 (Sleek pastel-azure dolphin leaping & splashing)
 // ============================================================================
 
 const coralNpcCache = new Map<string, HTMLCanvasElement>();
@@ -3812,7 +3812,7 @@ function buildTurtleShipwrightSprite(pose: TurtlePose, blink: boolean): HTMLCanv
   return outlined;
 }
 
-/** Exclusive NPC #2: 海龟老船匠「青壳」 (🐢) — 72×96 Koi-Density sprite rendered at 36×48 world footprint */
+/** Exclusive NPC #2: 海龟老船匠「青壳」 — 72×96 Koi-Density sprite rendered at 36×48 world footprint */
 export function drawNPC_TurtleShipwright(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -4045,7 +4045,7 @@ function buildDolphinGuideSprite(pose: DolphinPose, blink: boolean): HTMLCanvasE
   return outlined;
 }
 
-/** Exclusive NPC #3: 珊瑚海豚向导「泡泡」 (🐬) — 72×96 Koi-Density sprite leaping & splashing in lagoon */
+/** Exclusive NPC #3: 珊瑚海豚向导「泡泡」 — 72×96 Koi-Density sprite leaping & splashing in lagoon */
 export function drawNPC_DolphinGuide(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -4925,7 +4925,7 @@ export function renderCoralIslandScene(
 
   endHiRes(ctx);
 
-  // --- PHASE 2: Exclusive NPC #3: 72×96 Koi-Density Dolphin Guide 「泡泡」 (🐬) ---
+  // --- PHASE 2: Exclusive NPC #3: 72×96 Koi-Density Dolphin Guide 「泡泡」 ---
   drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
 
   // --- PHASE 3: Native 1280×720 Shoreline, Boardwalk, Palms, Landmarks & Torches ---

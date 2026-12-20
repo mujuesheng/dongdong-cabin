@@ -224,7 +224,7 @@ export interface ManorRenderState {
   hollowCaskOpened: boolean;
   stageCue: ManorStageCue;
   dawnProgress: number; // 0..1
-  /** Default false: hides glowing clue/mechanism hint boxes until player toggles `🔍 提示框` */
+  /** Default false: hides glowing clue/mechanism hint boxes until player toggles `提示框` */
   showHints?: boolean;
   /** Optional cinematic close-up camera & rumble shake state */
   cinematicCam?: CinematicCameraState;
@@ -3484,7 +3484,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     caskSlide,
   });
   if (mechs.studyLever && (showAll || hoveredId === '__mech_study_lever__')) {
-    drawFittedHintBox(ctx, mechs.studyLever, '🕯️ 铜狮烛台机关', {
+    drawFittedHintBox(ctx, mechs.studyLever, '◆ 铜狮烛台机关', {
       active: hoveredId === '__mech_study_lever__',
       completed: (state.bookshelfSlide ?? 0) > 0.85,
       tone: 'mechanism',
@@ -3492,7 +3492,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     });
   }
   if (mechs.cellarHatch && (showAll || hoveredId === '__mech_cellar_hatch__')) {
-    drawFittedHintBox(ctx, mechs.cellarHatch, '🗝️ 地下酒窖暗门', {
+    drawFittedHintBox(ctx, mechs.cellarHatch, '◈ 地下酒窖暗门', {
       active: hoveredId === '__mech_cellar_hatch__',
       completed: false,
       tone: 'mechanism',
@@ -3500,7 +3500,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     });
   }
   if (mechs.caskSpigot && (showAll || hoveredId === '__mech_cask_spigot__')) {
-    drawFittedHintBox(ctx, mechs.caskSpigot, '🛢️ 1896 酒桶铜栓', {
+    drawFittedHintBox(ctx, mechs.caskSpigot, '◆ 1896 酒桶铜栓', {
       active: hoveredId === '__mech_cask_spigot__',
       completed: caskSlide > 0.85,
       tone: 'mechanism',
@@ -3510,7 +3510,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
 
   // Subtle crimson taboo warning boxes & haunted hall fireplace hover feedback
   if (state.roomId === 'dining' && (showAll || hoveredId === '__trap_poison_wine__')) {
-    drawFittedHintBox(ctx, DINING_POISON_WINE_RECT, '☠️ 未验毒黑莓酒杯', {
+    drawFittedHintBox(ctx, DINING_POISON_WINE_RECT, '[!] 未验毒黑莓酒杯', {
       active: hoveredId === '__trap_poison_wine__',
       completed: false,
       tone: 'danger',
@@ -3522,7 +3522,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     (state.bookshelfSlide ?? 0) < 0.5 &&
     (showAll || hoveredId === '__trap_chimney_blade__')
   ) {
-    drawFittedHintBox(ctx, STUDY_FIREBOX_RECT, '⚠️ 未解除烟道暗口', {
+    drawFittedHintBox(ctx, STUDY_FIREBOX_RECT, '[!] 未解除烟道暗口', {
       active: hoveredId === '__trap_chimney_blade__',
       completed: false,
       tone: 'danger',
@@ -3530,7 +3530,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ManorRende
     });
   }
   if (state.roomId === 'hall' && hoveredId === '__haunt_fireplace__') {
-    drawFittedHintBox(ctx, HALL_FIREPLACE_HAUNT_RECT, '🩸 窥探壁炉暗火', {
+    drawFittedHintBox(ctx, HALL_FIREPLACE_HAUNT_RECT, '[!] 窥探壁炉暗火', {
       active: true,
       completed: false,
       tone: 'danger',

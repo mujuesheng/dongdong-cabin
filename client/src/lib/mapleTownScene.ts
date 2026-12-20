@@ -1,5 +1,5 @@
 /**
- * 🍁 《赤枫古镇》 (Maple Lantern Town)
+ * 《赤枫古镇》 (Maple Lantern Town)
  * Native 1280×720 Koi-Density Hand-Crafted Pixel Art Eastern Autumn Lantern Town Renderer,
  * Collision Map, Hotspots, Sky Lanterns, Koi Reflection Stream & 3 Offscreen-Cached
  * 72×96 Koi-Density Exclusive Autumn NPCs.
@@ -69,7 +69,7 @@ export interface MapleHotspotDef {
 export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   {
     id: 'mapleStation',
-    emoji: '🚉',
+    emoji: '►',
     label: '赤枫古巷车站',
     shortLabel: '古巷车站',
     subLabel: '乘秋枫列车回东东镇',
@@ -85,7 +85,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   },
   {
     id: 'taiyakiStall',
-    emoji: '🍡',
+    emoji: '◆',
     label: '团子丸鲷鱼烧抹茶摊 · 团子丸',
     shortLabel: '鲷鱼烧摊',
     subLabel: '品热抹茶鲷鱼烧 +10 蜜罐币',
@@ -101,7 +101,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   },
   {
     id: 'mapleBench',
-    emoji: '🪑',
+    emoji: '◎',
     label: '红叶茶亭木长椅',
     shortLabel: '红叶长椅',
     subLabel: '桥畔赏枫听溪 · 轻摇红枫',
@@ -117,7 +117,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   },
   {
     id: 'umbrellaStall',
-    emoji: '☂️',
+    emoji: '◇',
     label: '油纸伞小摊 · 油纸君',
     shortLabel: '油纸伞摊',
     subLabel: '彩绘红枫油纸伞工坊',
@@ -133,7 +133,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   },
   {
     id: 'emaRack',
-    emoji: '🎋',
+    emoji: '✦',
     label: '古社绘马祈愿架',
     shortLabel: '绘马祈愿',
     subLabel: '挂上心愿绘马祈福',
@@ -149,7 +149,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
   },
   {
     id: 'lanternParadeGate',
-    emoji: '🏮',
+    emoji: '★',
     label: '赤枫百鬼夜行鸟居门 · 绯樱',
     shortLabel: '百鬼鸟居',
     subLabel: '进入《赤枫百鬼夜行》',
@@ -208,21 +208,21 @@ export interface MapleTaiyakiTreat {
 export const MAPLE_TAIYAKI_MENU: readonly MapleTaiyakiTreat[] = [
   {
     id: 'azuki_taiyaki',
-    emoji: '🐟',
+    emoji: '◆',
     name: '红豆栗蓉脆皮鲷鱼烧',
     desc: '铁模现烤的焦香脆皮包裹绵密丹波红豆与秋栗，从鱼尾吃到鱼头都满馅！',
     quote: '团子丸挥着铁铲笑道：“汪！刚出炉最酥脆，小心烫嘴哟～”',
   },
   {
     id: 'uji_matcha_bowl',
-    emoji: '🍵',
+    emoji: '◈',
     name: '石臼现点手打热抹茶',
     desc: '茶筅打出翠绿细腻泡沫，淡淡海苔清香与甘甜回韵，最配红豆鲷鱼烧。',
     quote: '团子丸扶正白布头带：“秋风微凉，喝一口热抹茶，赏枫更有滋味！”',
   },
   {
     id: 'maple_dango',
-    emoji: '🍡',
+    emoji: '✦',
     name: '枫糖炙烤三色花见团子',
     desc: '炭火微微烤出焦斑的软糯团子，淋上一勺琥珀色古镇枫糖浆。',
     quote: '团子丸晃着卷尾巴：“连对岸的油纸君画完伞都要跑来买两串呢！”',
@@ -248,21 +248,21 @@ export interface MapleUmbrellaArt {
 export const MAPLE_UMBRELLA_WORKS: readonly MapleUmbrellaArt[] = [
   {
     id: 'crimson_maple',
-    emoji: '🍁',
+    emoji: '✦',
     name: '朱砂醉枫二十四骨伞',
     desc: '手刷桐油泛着柔亮琥珀光，伞面绘满随雨滴晕开的层叠红枫。',
     palette: '#dc2626',
   },
   {
     id: 'golden_ginkgo',
-    emoji: '🌙',
+    emoji: '✧',
     name: '月影金杏竹骨油纸伞',
     desc: '明黄与绛紫交织的秋夜色调，伞骨轻盈，撑开如同一轮秋月。',
     palette: '#f59e0b',
   },
   {
     id: 'indigo_koi',
-    emoji: '🎏',
+    emoji: '◆',
     name: '靛青锦鲤戏溪纸伞',
     desc: '以溪畔游动的橙金锦鲤为灵感，细笔勾勒水纹与金鳞。',
     palette: '#2563eb',
@@ -284,7 +284,7 @@ export const MAPLE_NPCS: Readonly<Record<MapleNpcProfile['id'], MapleNpcProfile>
     id: 'fox_miko',
     name: '绯樱',
     title: '赤狐巫女',
-    emoji: '🦊',
+    emoji: '★',
     accent: '#ef4444',
     intro: '身着红白巫女装、手持金铃神乐杖的优雅赤狐，常年守护赤枫古社的朱红鸟居与绘马祈愿架。',
     quotes: [
@@ -297,7 +297,7 @@ export const MAPLE_NPCS: Readonly<Record<MapleNpcProfile['id'], MapleNpcProfile>
     id: 'shiba_chef',
     name: '团子丸',
     title: '柴犬鲷鱼烧师傅',
-    emoji: '🐕',
+    emoji: '◆',
     accent: '#f97316',
     intro: '扎着雪白扭结头带、穿着朱红祭典法披的元气柴犬，一手翻转铁模鲷鱼烧的绝活名扬古镇！',
     quotes: [
@@ -310,7 +310,7 @@ export const MAPLE_NPCS: Readonly<Record<MapleNpcProfile['id'], MapleNpcProfile>
     id: 'raccoon_artisan',
     name: '油纸君',
     title: '浣熊纸伞匠',
-    emoji: '🦝',
+    emoji: '◈',
     accent: '#6366f1',
     intro: '系着靛蓝匠人围裙、眼周自带俏皮墨色面罩的巧手浣熊，最擅长在桥畔手绘朱红红枫油纸伞。',
     quotes: [
@@ -3139,9 +3139,9 @@ function drawLanternGarlands(ctx: CanvasRenderingContext2D, t: number, skyMode: 
 // ============================================================================
 // 8. TRUE 72×96 OFFSCREEN-CACHED KOI-DENSITY MAPLE TOWN NPCs (ZERO BOXY HEADS!)
 //    5-tone hue-shifted ramps + sculpted species anatomy + crisp 1px #21130d outline
-//    1) 赤狐巫女「绯樱」 (🦊 Fox Miko with chihaya, hakama & golden kagura bell wand)
-//    2) 柴犬鲷鱼烧师傅「团子丸」 (🐕 Shiba Inu with hachimaki headband & crimson happi)
-//    3) 浣熊纸伞匠「油纸君」 (🦝 Masked Raccoon with striped tail, samue apron & brush)
+//    1) 赤狐巫女「绯樱」 (Fox Miko with chihaya, hakama & golden kagura bell wand)
+//    2) 柴犬鲷鱼烧师傅「团子丸」 (Shiba Inu with hachimaki headband & crimson happi)
+//    3) 浣熊纸伞匠「油纸君」 (Masked Raccoon with striped tail, samue apron & brush)
 // ============================================================================
 
 const NPC_SPRITE_W = 72;
@@ -3846,7 +3846,7 @@ function drawCachedShibaChefHiRes(
   );
 }
 
-/** NPC #1: 赤狐巫女「绯樱」 (🦊) — 72×96 Offscreen-Cached Koi-Density Sprite beside Grand Torii */
+/** NPC #1: 赤狐巫女「绯樱」 — 72×96 Offscreen-Cached Koi-Density Sprite beside Grand Torii */
 export function drawNPC_FoxMiko(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -3895,7 +3895,7 @@ export function drawNPC_FoxMiko(
   endHiRes(ctx);
 }
 
-/** NPC #3: 浣熊纸伞匠「油纸君」 (🦝) — 72×96 Offscreen-Cached Koi-Density Sprite beside Umbrella Booth */
+/** NPC #3: 浣熊纸伞匠「油纸君」 — 72×96 Offscreen-Cached Koi-Density Sprite beside Umbrella Booth */
 export function drawNPC_RaccoonArtisan(
   ctx: CanvasRenderingContext2D,
   x: number,

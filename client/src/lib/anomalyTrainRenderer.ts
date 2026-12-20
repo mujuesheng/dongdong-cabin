@@ -801,7 +801,7 @@ function drawCarriageShell(ctx: CanvasRenderingContext2D, state: TrainRenderStat
         ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
         ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
         if (isHov || state.showHints) {
-          const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '⚙️ 扳下铁闸开门';
+          const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '◈ 扳下铁闸开门';
           ctx.save();
           ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
           const tw = Math.ceil(ctx.measureText(tag).width);
@@ -1006,7 +1006,7 @@ function drawHardSeatCarriage(ctx: CanvasRenderingContext2D, state: TrainRenderS
     ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
     ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
     if (isHov || state.showHints) {
-      const tag = '⚠️ 44号禁忌空座';
+      const tag = '[!] 44号禁忌空座';
       ctx.save();
       ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
       const tw = Math.ceil(ctx.measureText(tag).width);
@@ -1361,7 +1361,7 @@ function drawFakeEmergencyBrakeWallUnit(ctx: CanvasRenderingContext2D, state: Tr
     ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
     ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
     if (isHov || state.showHints) {
-      const tag = '⚠️ 猩红紧急拉闸';
+      const tag = '[!] 猩红紧急拉闸';
       ctx.save();
       ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
       const tw = Math.ceil(ctx.measureText(tag).width);
@@ -2257,7 +2257,7 @@ function drawStoryCluesAndDoorBeacon(ctx: CanvasRenderingContext2D, state: Train
       const cleanLabel = (b.label || '前往下一节')
         .replace(/^[^\u4e00-\u9fffA-Za-z0-9]+/, '')
         .trim();
-      const plaqueText = `${cleanLabel} ▶`;
+      const plaqueText = `${cleanLabel} ►`;
       ctx.font = '700 10px "Microsoft YaHei", "PingFang SC", monospace';
       const textW = Math.ceil(ctx.measureText(plaqueText).width);
       const pillW = Math.max(72, Math.min(152, textW + 14));
@@ -3214,7 +3214,7 @@ function drawTrainHdBulkheadLatchLever(
     ctx.fillRect(r.x - 1, r.y + r.h + 1 - arm, 2, arm);
     ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
     ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
-    const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '⚙️ 扳下铁闸开门';
+    const tag = slide > 0.5 ? '✓ 钢门拉闸已开' : '◈ 扳下铁闸开门';
     ctx.save();
     ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
     const tw = Math.ceil(ctx.measureText(tag).width);
@@ -3330,7 +3330,7 @@ function drawTrainHdInteractiveMechanisms(
         ctx.fillRect(r.x - 1, r.y + r.h + 1 - arm, 2, arm);
         ctx.fillRect(r.x + r.w + 1 - arm, r.y + r.h - 1, arm, 2);
         ctx.fillRect(r.x + r.w - 1, r.y + r.h + 1 - arm, 2, arm);
-        const tag = '⚠️ 44号禁忌空座';
+        const tag = '[!] 44号禁忌空座';
         ctx.save();
         ctx.font = '700 9px "Microsoft YaHei", "PingFang SC", monospace';
         const tw = Math.ceil(ctx.measureText(tag).width);

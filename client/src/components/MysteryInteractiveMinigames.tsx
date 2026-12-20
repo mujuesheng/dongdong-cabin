@@ -219,7 +219,7 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
     accentBorder: 'border-fuchsia-400/50',
     accentBadge: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/40',
     accentGlow: 'from-fuchsia-950/60 via-[#131122] to-[#0b0a15]',
-    helperTip: '点击三面镜子依次调为「↘ 45° / ↙ 135° / ↘ 45°」（镜面法线对齐发光虚线路径）即可接通光路。',
+    helperTip: '点击三面镜子依次调为「╲ 45° / ╱ 135° / ╲ 45°」（镜面法线对齐发光虚线路径）即可接通光路。',
   },
   ship_morse_lamp: {
     title: '船首信号灯 · 冥海摩斯应答',
@@ -3834,7 +3834,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
               K404 午夜专列 · 特等归途客票
             </text>
             <text x="48" y="74" fill="#451a03" fontSize="9.5" fontWeight="bold">
-              发站：黑雾站台 ──▶ 终站：破晓黎明
+              发站：黑雾站台 ──► 终站：破晓黎明
             </text>
             <text x="312" y="74" textAnchor="end" fill="#991b1b" fontSize="9.5" fontFamily="monospace" fontWeight="bold">
               NO. 042300
@@ -5739,7 +5739,7 @@ const TALISMAN_STONES: ReadonlyArray<{ name: string; icon: PixelUiIconName; targ
   { name: '南·枫火印', icon: 'autumn', targetDir: 0 }, // points North toward center
   { name: '西·秋水印', icon: 'rain', targetDir: 1 }, // points East toward center
 ];
-const DIR_ARROWS = ['▲ 北', '▶ 东', '▼ 南', '◀ 西'] as const;
+const DIR_ARROWS = ['▲ 北', '► 东', '▼ 南', '◄ 西'] as const;
 
 export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [dirs, setDirs] = useState<[number, number, number, number]>([0, 1, 2, 3]);
