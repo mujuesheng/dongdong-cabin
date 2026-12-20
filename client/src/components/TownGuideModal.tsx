@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { soundEngine } from '../lib/sound';
 import { loadTreasureHuntState, TREASURE_CLUES, TREASURE_REWARD_COINS } from '../lib/townTreasureHunt';
@@ -6,7 +6,69 @@ import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
 import { PASSPORT_TITLES } from '../lib/townPassport';
 import { EDITION } from '../lib/editionConfig';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  getActiveDailyFortuneBlessing,
+} from '../lib/townGameplayLoop';
+import {
+  TOWN_RARITY_META,
+  getDailyFishingForecast,
+} from '../lib/townEconomy';
+import {
+  ARCADE_META_UPDATED_EVENT,
+  DAILY_ARCADE_CHALLENGE_REWARD,
+  getArcadeHubSummary,
+} from '../lib/arcadeMeta';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+
+const GUIDE_ARCADE_ALL_IDS = [
+  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
+  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
+  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
+  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
+] as const;
+
+const GUIDE_ARCADE_STUDY_IDS: ReadonlySet<string> = new Set([
+  'gaokao', 'csquiz', 'demidovich', 'leetcode100',
+]);
+
+const GUIDE_ARCADE_TITLES: Readonly<Record<string, string>> = {
+  dungeon: '福瑞的地牢冒险',
+  dorm: '躺平发育·猛鬼宿舍',
+  train: 'K404 午夜规则怪谈列车',
+  skyrunner3d: '3D 星穹滑翔跑酷',
+  rhythm: '福瑞像素节奏大师',
+  breakout: '霓虹像素打砖块',
+  pinball: '福瑞霓虹像素弹珠台',
+  cipher: '福瑞星穹机关密室',
+  liarsBar: '福瑞骗子酒馆',
+  landlord: '福瑞欢乐斗地主',
+  pacman: '光追恐怖吃豆人',
+  minesweeper: '福瑞像素扫雷',
+  gomoku: '福瑞星辰五子棋',
+  furry2048: '福瑞萌宠 2048',
+  neonsnake: '霓虹星穹贪吃蛇',
+  memory: '福瑞记忆翻牌大挑战',
+  galaga: '星穹像素弹幕防御战',
+  tetris: '霓虹像素俄罗斯方块',
+  archery: '福瑞像素箭术大赛',
+  monopoly: '福瑞大富翁·小镇环游',
+  whack: '福瑞像素疾风打地鼠',
+  mahjong: '福瑞麻将连连看',
+  racer: '霓虹星穹像素赛车',
+  gaokao: '高考六科·零基础学院',
+  csquiz: '东东计科·刷题像素擂台',
+  demidovich: '吉米多维奇·LaTeX刷题',
+  leetcode100: '力扣热题 100',
+  blackjack: '福瑞幸运 21 点茶馆',
+  bubble: '福瑞星光泡泡龙',
+};
+
+function getGuideArcadeRosterIds(): readonly string[] {
+  return EDITION.hasStudyFeatures
+    ? GUIDE_ARCADE_ALL_IDS
+    : GUIDE_ARCADE_ALL_IDS.filter((id) => !GUIDE_ARCADE_STUDY_IDS.has(id));
+}
 
 function cleanGuideHighlight(raw: string): string {
   return raw
@@ -667,15 +729,40 @@ export function TownGuideModal({
 }: TownGuideModalProps) {
   const [activeTab, setActiveTab] = useState<GuideTabId>('zones');
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
+  const [liveRev, setLiveRev] = useState(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    setLiveRev((v) => v + 1);
+    const bumpLive = () => setLiveRev((v) => v + 1);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
+    window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
+    return () => {
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
+      window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
+    };
+  }, [open]);
+
+  // Fullscreen-first Escape dismissal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
-        onClose();
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -685,6 +772,22 @@ export function TownGuideModal({
     if (!open) return { foundClues: [] as string[], solved: false };
     return loadTreasureHuntState();
   }, [open]);
+
+  const liveBuffSnapshot = useMemo(() => {
+    if (!open) return null;
+    void liveRev;
+    const fortuneBlessing = getActiveDailyFortuneBlessing();
+    const fishingForecast = getDailyFishingForecast();
+    const arcadeSummary = getArcadeHubSummary(getGuideArcadeRosterIds());
+    const featuredGameId = arcadeSummary.dailyChallenge.gameId;
+    const featuredGameTitle = GUIDE_ARCADE_TITLES[featuredGameId] ?? '今日精选机台';
+    return {
+      fortuneBlessing,
+      fishingForecast,
+      arcadeSummary,
+      featuredGameTitle,
+    };
+  }, [open, liveRev]);
 
   const groupedZones = useMemo(() => {
     const outdoor = WORLD_ZONES.filter((z) => z.group === 'outdoor');
@@ -797,14 +900,15 @@ export function TownGuideModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全站快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
     >
       <div
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-4xl"
+        ref={modalRef}
+        className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Warm Oak Header */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-2 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-4">
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <PixelUiIcon name="guide" size={18} />
-            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate whitespace-nowrap text-base font-black text-[var(--px-head-fg)] sm:text-lg">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 漫游指南
             </h2>
           </div>
@@ -812,7 +916,7 @@ export function TownGuideModal({
           <button
             type="button"
             onClick={handleClose}
-            className="px-close text-xs font-black"
+            className="px-close shrink-0 text-xs font-black"
             aria-label="关闭漫游百科指南"
           >
             ×
@@ -851,7 +955,148 @@ export function TownGuideModal({
         </nav>
 
         {/* Scrollable Parchment Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-4 sm:py-3.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 sm:px-4 sm:py-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4">
+          {/* Live Daily Buff Strip: Fortune Micro-Blessing + Fishing Tide + Arcade Challenge */}
+          {liveBuffSnapshot && (
+            <section
+              aria-label="今日实时加成与热点"
+              className="mb-3 border-2 border-[var(--px-ink)] bg-[#f4e2bc] p-2 shadow-[inset_0_2px_0_#fff7e2] [[data-px-fullscreen=true]_&]:mb-4 [[data-px-fullscreen=true]_&]:p-2.5"
+            >
+              <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 border-b border-[#c89454]/60 pb-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <h3 className="truncate text-xs font-black tracking-wide text-[#3b210e]">
+                    今日实时加成与热点
+                  </h3>
+                </div>
+                <span className="shrink-0 font-mono text-[10px] font-bold text-[#754a26]">
+                  {liveBuffSnapshot.fishingForecast.dateStr}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+                {/* 1. Daily Fortune Micro-Blessing */}
+                <button
+                  type="button"
+                  disabled={!onOpenModal}
+                  onClick={() => {
+                    if (!onOpenModal) return;
+                    soundEngine.playClick();
+                    onOpenModal('fortune');
+                    onClose();
+                  }}
+                  title={
+                    liveBuffSnapshot.fortuneBlessing
+                      ? `${liveBuffSnapshot.fortuneBlessing.name}：${liveBuffSnapshot.fortuneBlessing.effectDesc}`
+                      : '前往每日签筒抽取今日运势签，激活全天微加成祝福'
+                  }
+                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#fef3c7] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
+                      <PixelUiIcon name="fortune" size={14} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#754a26]">今日签运加成</span>
+                        {liveBuffSnapshot.fortuneBlessing ? (
+                          <span className="border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                            生效中
+                          </span>
+                        ) : (
+                          <span className="border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
+                            待抽取
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-xs font-black text-[#3b210e]">
+                        {liveBuffSnapshot.fortuneBlessing
+                          ? `${liveBuffSnapshot.fortuneBlessing.name} · ${liveBuffSnapshot.fortuneBlessing.shortLabel}`
+                          : '每日签筒待抽取'}
+                      </div>
+                    </div>
+                  </div>
+                  {onOpenModal && (
+                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
+                  )}
+                </button>
+
+                {/* 2. Daily Fishing Tide Forecast */}
+                <button
+                  type="button"
+                  disabled={!onJumpZone}
+                  onClick={() => handleJump('pond')}
+                  title={`${liveBuffSnapshot.fishingForecast.title}：${liveBuffSnapshot.fishingForecast.description}`}
+                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#e0f2fe] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#bae6fd]">
+                      <PixelUiIcon name="rain" size={14} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#0c4a6e]">今日鱼汛预报</span>
+                        <span className="border border-[#0369a1] bg-[#e0f2fe] px-1 text-[9px] font-black text-[#075985]">
+                          {TOWN_RARITY_META[liveBuffSnapshot.fishingForecast.featuredSpecies.rarity].label}UP
+                        </span>
+                      </div>
+                      <div className="truncate text-xs font-black text-[#3b210e]">
+                        {liveBuffSnapshot.fishingForecast.title} · {liveBuffSnapshot.fishingForecast.featuredSpecies.name}
+                      </div>
+                    </div>
+                  </div>
+                  {onJumpZone && (
+                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
+                  )}
+                </button>
+
+                {/* 3. Today's Arcade Featured Challenge */}
+                <button
+                  type="button"
+                  disabled={!onOpenModal}
+                  onClick={() => {
+                    if (!onOpenModal) return;
+                    soundEngine.playClick();
+                    onOpenModal('arcade');
+                    onClose();
+                  }}
+                  title={`今日主打街机挑战：游玩「${liveBuffSnapshot.featuredGameTitle}」可领 +${DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币`}
+                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#fae8ff] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#f5d0fe]">
+                      <PixelUiIcon name="arcade" size={14} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] font-bold text-[#581c87]">今日游艺挑战</span>
+                        {liveBuffSnapshot.arcadeSummary.dailyChallenge.claimed ? (
+                          <span className="border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                            已领奖
+                          </span>
+                        ) : liveBuffSnapshot.arcadeSummary.dailyChallenge.played ? (
+                          <span className="border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
+                            可领 +{DAILY_ARCADE_CHALLENGE_REWARD}
+                          </span>
+                        ) : (
+                          <span className="border border-[#7e22ce] bg-[#f3e8ff] px-1 text-[9px] font-black text-[#6b21a8]">
+                            待挑战 +{DAILY_ARCADE_CHALLENGE_REWARD}
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-xs font-black text-[#3b210e]">
+                        {liveBuffSnapshot.featuredGameTitle}
+                      </div>
+                    </div>
+                  </div>
+                  {onOpenModal && (
+                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
+                  )}
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* TAB 1: All Zones Overview & One-Click Teleport */}
           {activeTab === 'zones' && (
             <div className="space-y-4">

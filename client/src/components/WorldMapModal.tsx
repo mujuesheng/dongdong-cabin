@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
+import { loadGameSettings } from '../lib/gameSettings';
+import {
+  getLivingWorldSnapshot,
+  type LivingSkyMode,
+  type LivingWorldSnapshot,
+} from '../lib/livingNpcSchedule';
 import { isRailwayUnlocked } from '../lib/anomalyTrainData';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
@@ -13,6 +19,7 @@ import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   getCurrentActiveStoryNode,
+  getStoryNodeStatus,
   getWorldZoneLockInfo,
   isStoryRegionUnlocked,
   loadMainStoryState,
@@ -68,6 +75,286 @@ interface InspectedNode {
   badgeTone: 'open' | 'current' | 'locked' | 'mystery' | 'purified';
   actionLabel?: string;
   onAction?: () => void;
+}
+
+interface NpcRadarEntry {
+  id: string;
+  name: string;
+  color: string;
+  zone: WorldZone;
+  venue?: string;
+  status: string;
+}
+
+type OuterExploreKey = 'seaside' | 'coral' | 'maple' | 'aurora' | 'school' | 'zhaosheng' | 'fortress';
+
+interface OuterExploreStatus {
+  done: number;
+  total: number;
+  complete: boolean;
+}
+
+const DONGDONG_RADAR_ZONES: readonly WorldZone[] = [
+  'living',
+  'loft',
+  'sunroom',
+  'arcade',
+  'yard',
+  'pond',
+  'farm',
+  'station',
+  'hotspring',
+  'market',
+];
+
+function resolveMapSkyMode(): LivingSkyMode {
+  try {
+    if (!loadGameSettings().autoRealTimeSky) return 'day';
+  } catch {
+    // fallback to clock-derived sky mode
+  }
+  const hour = new Date().getHours();
+  if (hour >= 6 && hour <= 16) return 'day';
+  if (hour >= 17 && hour <= 19) return 'sunset';
+  return 'night';
+}
+
+function buildNpcRadarByZone(snapshot: LivingWorldSnapshot): Record<string, NpcRadarEntry[]> {
+  const byZone: Record<string, NpcRadarEntry[]> = {};
+  const add = (zone: WorldZone, entry: Omit<NpcRadarEntry, 'zone'>) => {
+    if (!byZone[zone]) byZone[zone] = [];
+    byZone[zone].push({ ...entry, zone });
+  };
+
+  // 1. 东东 & 脆脆鲨 (inseparable pair across cabin rooms, town outdoors & Windwhisper Tavern)
+  const resolveCuiZone = (
+    loc: LivingWorldSnapshot['cuicuishaLocation']
+  ): { zone: WorldZone; venue?: string } => {
+    if (loc === 'cabin_living') return { zone: 'living' };
+    if (loc === 'cabin_loft') return { zone: 'loft' };
+    if (loc === 'cabin_sunroom') return { zone: 'sunroom' };
+    if (loc === 'tavern_bar') return { zone: 'market', venue: '风语酒馆' };
+    return { zone: loc };
+  };
+  const cuiSpot = resolveCuiZone(snapshot.cuicuishaLocation);
+  add(cuiSpot.zone, {
+    id: 'dongdong',
+    name: '东东',
+    color: '#f59e0b',
+    venue: cuiSpot.venue,
+    status: snapshot.dongdongStatusLabel,
+  });
+  add(cuiSpot.zone, {
+    id: 'cuicuisha',
+    name: '脆脆鲨',
+    color: '#38bdf8',
+    venue: cuiSpot.venue,
+    status: snapshot.cuicuishaStatusLabel,
+  });
+
+  // 2. 凌巽 (Windwhisper Tavern bar/board -> Night Market, or scenic wilds)
+  const lxZone: WorldZone =
+    snapshot.lingxunLocation === 'tavern_bar' || snapshot.lingxunLocation === 'tavern_board'
+      ? 'market'
+      : snapshot.lingxunLocation;
+  const lxInTavern =
+    snapshot.lingxunLocation === 'tavern_bar' || snapshot.lingxunLocation === 'tavern_board';
+  add(lxZone, {
+    id: 'lingxun',
+    name: '凌巽',
+    color: '#22d3ee',
+    venue: lxInTavern ? '风语酒馆' : undefined,
+    status: snapshot.lingxunStatusLabel,
+  });
+
+  // 3. 溟溯 (Ramen Shop -> Night Market, or town stroll)
+  const msZone: WorldZone =
+    snapshot.mingsuLocation === 'ramen_shop' ? 'market' : snapshot.mingsuLocation;
+  add(msZone, {
+    id: 'mingsu',
+    name: '溟溯',
+    color: '#facc15',
+    venue: snapshot.mingsuLocation === 'ramen_shop' ? '拉面馆' : undefined,
+    status: snapshot.mingsuStatusLabel,
+  });
+
+  // 4. 萧羽 (Aurora Snow Town, Windwhisper Tavern, or town outdoors)
+  const xyZone: WorldZone =
+    snapshot.xiaoyuLocation === 'aurora_town'
+      ? 'aurora'
+      : snapshot.xiaoyuLocation === 'tavern_bar'
+        ? 'market'
+        : snapshot.xiaoyuLocation;
+  add(xyZone, {
+    id: 'xiaoyu',
+    name: '萧羽',
+    color: '#7dd3fc',
+    venue: snapshot.xiaoyuLocation === 'tavern_bar' ? '风语酒馆' : undefined,
+    status: snapshot.xiaoyuStatusLabel,
+  });
+
+  // 5. 拉面 & RF崔铭哲 (Night Market shopkeepers who also pop into Windwhisper Tavern)
+  const ramianInTavern = snapshot.absentInteriorNpcs.has('npc_ramian');
+  add('market', {
+    id: 'ramian',
+    name: '拉面',
+    color: '#60a5fa',
+    venue: ramianInTavern ? '风语酒馆' : '拉面馆',
+    status: ramianInTavern ? '拉面正在风语酒馆小酌' : '拉面正在福瑞夜市拉面馆掌勺',
+  });
+  const rfInTavern = snapshot.absentInteriorNpcs.has('npc_rf_cui');
+  add('market', {
+    id: 'rf_cui',
+    name: 'RF崔铭哲',
+    color: '#a78bfa',
+    venue: rfInTavern ? '风语酒馆' : '星弦魔法铺',
+    status: rfInTavern ? 'RF崔铭哲正在风语酒馆小酌' : 'RF崔铭哲正在星弦魔法铺弹唱',
+  });
+
+  return byZone;
+}
+
+function getFriendsForMapNode(
+  nodeId: string,
+  byZone: Record<string, NpcRadarEntry[]>,
+  fallbackZone?: WorldZone
+): NpcRadarEntry[] {
+  const effectiveId = nodeId === 'dongdong_default' && fallbackZone ? fallbackZone : nodeId;
+  if (
+    effectiveId === 'town_dongdong' ||
+    effectiveId === 'city_fluffbay' ||
+    effectiveId === 'prov_emerald'
+  ) {
+    const seen = new Set<string>();
+    const list: NpcRadarEntry[] = [];
+    for (const z of DONGDONG_RADAR_ZONES) {
+      for (const f of byZone[z] ?? []) {
+        if (!seen.has(f.id)) {
+          seen.add(f.id);
+          list.push(f);
+        }
+      }
+    }
+    return list;
+  }
+  if (
+    effectiveId === 'aurora' ||
+    effectiveId === 'snowstorm_manor' ||
+    effectiveId === 'town_aurora' ||
+    effectiveId === 'city_frostcrown' ||
+    effectiveId === 'prov_aurora'
+  ) {
+    return byZone['aurora'] ?? [];
+  }
+  return byZone[effectiveId] ?? [];
+}
+
+function formatCompactFriendPill(friends: readonly NpcRadarEntry[], ultraCompact = false): string {
+  if (friends.length === 0) return '';
+  if (friends.length === 1) return friends[0].name;
+  if (ultraCompact) return `${friends[0].name}+${friends.length - 1}`;
+  if (friends.length === 2 && friends[0].name.length + friends[1].name.length <= 5) {
+    return `${friends[0].name}·${friends[1].name}`;
+  }
+  return `${friends[0].name}等${friends.length}人`;
+}
+
+function countUniqueNonEmptyStrings(value: unknown): number {
+  if (!Array.isArray(value)) return 0;
+  return new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0)).size;
+}
+
+function readSingleExploreStore(
+  storageKey: string,
+  primaryField: 'discoveredIds' | 'visited',
+  total: number
+): OuterExploreStatus {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { done: 0, total, complete: false };
+  }
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return { done: 0, total, complete: false };
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    const rawList = parsed?.[primaryField] ?? parsed?.discoveredIds ?? parsed?.visited;
+    const done = Math.min(total, countUniqueNonEmptyStrings(rawList));
+    return { done, total, complete: done >= total };
+  } catch {
+    return { done: 0, total, complete: false };
+  }
+}
+
+function readOuterExploreTelemetry(): Record<OuterExploreKey, OuterExploreStatus> {
+  const seaside = readSingleExploreStore('dongdong_outer_explore_seaside_v1', 'discoveredIds', 7);
+  const coral = readSingleExploreStore('dongdong_outer_explore_coral_v1', 'discoveredIds', 7);
+  const maple = readSingleExploreStore('dongdong_outer_explore_maple_v1', 'visited', 6);
+  const aurora = readSingleExploreStore('dongdong_outer_explore_aurora_v1', 'visited', 7);
+
+  let school: OuterExploreStatus = { done: 0, total: 5, complete: false };
+  let zhaosheng: OuterExploreStatus = { done: 0, total: 5, complete: false };
+  let fortress: OuterExploreStatus = { done: 0, total: 5, complete: false };
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem('dongdong_outer_explore_hub_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<
+          string,
+          { visited?: unknown; discoveredIds?: unknown } | undefined
+        > | null;
+        const readHubZone = (k: 'school' | 'zhaosheng' | 'fortress'): OuterExploreStatus => {
+          const entry = parsed?.[k];
+          const done = Math.min(5, countUniqueNonEmptyStrings(entry?.visited ?? entry?.discoveredIds));
+          return { done, total: 5, complete: done >= 5 };
+        };
+        school = readHubZone('school');
+        zhaosheng = readHubZone('zhaosheng');
+        fortress = readHubZone('fortress');
+      }
+    } catch {
+      // ignore corrupted hub explore storage
+    }
+  }
+
+  return { seaside, coral, maple, aurora, school, zhaosheng, fortress };
+}
+
+function resolveOuterExploreKey(nodeId: string): OuterExploreKey | null {
+  switch (nodeId) {
+    case 'seaside':
+    case 'town_seaside':
+    case 'seaside_default':
+    case 'coast_station':
+    case 'tide_cove':
+    case 'otter_cafe':
+    case 'fishing_pier':
+    case 'lighthouse':
+      return 'seaside';
+    case 'coral_island':
+    case 'prov_coral':
+    case 'sign_coral':
+      return 'coral';
+    case 'maple_town':
+    case 'prov_maple':
+    case 'sign_maple':
+      return 'maple';
+    case 'aurora':
+    case 'town_aurora':
+    case 'prov_aurora':
+    case 'city_frostcrown':
+      return 'aurora';
+    case 'school':
+    case 'town_maple':
+      return 'school';
+    case 'zhaosheng':
+    case 'town_zhaosheng':
+      return 'zhaosheng';
+    case 'fortress':
+    case 'town_spruce':
+      return 'fortress';
+    default:
+      return null;
+  }
 }
 
 interface PinDef {
@@ -222,6 +509,8 @@ function MapNodePlaque({
   isOpen,
   accentColor,
   width = 138,
+  friends,
+  exploreStatus,
 }: {
   x: number;
   y: number;
@@ -232,8 +521,16 @@ function MapNodePlaque({
   isOpen?: boolean;
   accentColor: string;
   width?: number;
+  friends?: readonly NpcRadarEntry[];
+  exploreStatus?: OuterExploreStatus;
 }) {
   const h = 36;
+  const friendList = friends ?? [];
+  const friendLabel = formatCompactFriendPill(friendList, true);
+  const friendDots = friendList.slice(0, 3);
+  const friendPillW = friendList.length > 0
+    ? Math.min(width - 6, Math.max(54, friendDots.length * 6.5 + friendLabel.length * 7.8 + 18))
+    : 0;
   return (
     <g transform={`translate(${x}, ${y})`}>
       {/* Crisp 16-bit Pixel Drop Shadow */}
@@ -297,6 +594,68 @@ function MapNodePlaque({
       >
         {sub}
       </text>
+      {/* Subtle Outer-World Exploration Star Corner Pip */}
+      {exploreStatus && exploreStatus.complete && (
+        <g transform={`translate(${width / 2 - 17}, ${-h / 2 - 1})`} pointerEvents="none">
+          <rect x={-16} y={-6.5} width={32} height={13} rx={0} fill="#f59e0b" stroke="#2b1507" strokeWidth={1.1} />
+          <text
+            x={0}
+            y={2.8}
+            textAnchor="middle"
+            fontSize="7.8"
+            fontWeight="900"
+            fill="#2b1507"
+            style={{ userSelect: 'none' }}
+          >
+            ★圆满
+          </text>
+        </g>
+      )}
+      {/* Subtle Live Friend Presence Mini-Pill below Plaque */}
+      {friendList.length > 0 && (
+        <g transform={`translate(0, ${h / 2 + 8})`} pointerEvents="none">
+          <rect
+            x={-friendPillW / 2 + 1.5}
+            y={-5.5}
+            width={friendPillW}
+            height={14}
+            rx={0}
+            fill="#0f0905"
+            opacity={0.45}
+          />
+          <rect
+            x={-friendPillW / 2}
+            y={-7}
+            width={friendPillW}
+            height={14}
+            rx={0}
+            fill="#1e120a"
+            stroke="#f59e0b"
+            strokeWidth={1.1}
+          />
+          {friendDots.map((f, idx) => (
+            <rect
+              key={f.id}
+              x={-friendPillW / 2 + 5 + idx * 6}
+              y={-2}
+              width={4}
+              height={4}
+              fill={f.color}
+            />
+          ))}
+          <text
+            x={-friendPillW / 2 + 7 + friendDots.length * 6}
+            y={2.8}
+            textAnchor="start"
+            fontSize="8.1"
+            fontWeight="900"
+            fill="#fef3c7"
+            style={{ userSelect: 'none' }}
+          >
+            {friendLabel}
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -308,6 +667,7 @@ export function WorldMapModal({
   onOpenArcade,
   onClose,
 }: WorldMapModalProps) {
+  const modalRef = useRef<HTMLDivElement>(null);
   const [mapLevel, setMapLevel] = useState<MapLevel>('town_interior');
   const [selectedTown, setSelectedTown] = useState<TownId>('dongdong');
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
@@ -315,6 +675,7 @@ export function WorldMapModal({
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [storyVersion, setStoryVersion] = useState(0);
+  const [radarTick, setRadarTick] = useState(0);
   const [lockNotice, setLockNotice] = useState<string | null>(null);
 
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
@@ -348,13 +709,19 @@ export function WorldMapModal({
     setHoveredNodeId(null);
     setSeason(loadTownSeason());
     setLockNotice(null);
+    setRadarTick((t) => t + 1);
     const sync = () => setSeason(loadTownSeason());
     const syncStory = () => setStoryVersion((v) => v + 1);
+    const syncRadar = () => setRadarTick((t) => t + 1);
+    const radarTimer = window.setInterval(syncRadar, 20000);
     window.addEventListener('dongdong:season-changed', sync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
+    window.addEventListener('storage', syncRadar);
     return () => {
+      window.clearInterval(radarTimer);
       window.removeEventListener('dongdong:season-changed', sync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
+      window.removeEventListener('storage', syncRadar);
     };
   }, [open, currentZone]);
 
@@ -380,18 +747,74 @@ export function WorldMapModal({
     void storyVersion;
     return loadMainStoryState();
   }, [open, storyVersion]);
+
+  const npcRadarByZone = useMemo(() => {
+    if (!open) return {} as Record<string, NpcRadarEntry[]>;
+    void radarTick;
+    try {
+      const snapshot = getLivingWorldSnapshot(resolveMapSkyMode());
+      return buildNpcRadarByZone(snapshot);
+    } catch {
+      return {} as Record<string, NpcRadarEntry[]>;
+    }
+  }, [open, radarTick]);
+
+  const outerExploreTelemetry = useMemo(() => {
+    void radarTick;
+    if (!open) {
+      return {
+        seaside: { done: 0, total: 7, complete: false },
+        coral: { done: 0, total: 7, complete: false },
+        maple: { done: 0, total: 6, complete: false },
+        aurora: { done: 0, total: 7, complete: false },
+        school: { done: 0, total: 5, complete: false },
+        zhaosheng: { done: 0, total: 5, complete: false },
+        fortress: { done: 0, total: 5, complete: false },
+      } as Record<OuterExploreKey, OuterExploreStatus>;
+    }
+    return readOuterExploreTelemetry();
+  }, [open, radarTick]);
+
+  const activeStoryQuickJump = useMemo(() => {
+    if (!open) return null;
+    const active = getCurrentActiveStoryNode(mainStoryState);
+    if (!active) return null;
+    const status = getStoryNodeStatus(active.id, mainStoryState);
+    const targetZone: WorldZone =
+      status === 'active_gated' && active.gate.type !== 'none'
+        ? active.gate.targetZone
+        : active.targetZone;
+    const lockInfo = getWorldZoneLockInfo(targetZone, mainStoryState);
+    if (!lockInfo.unlocked) return null;
+    const targetZoneMeta = WORLD_ZONES.find((z) => z.id === targetZone);
+    return {
+      node: active,
+      targetZone,
+      targetLabel: targetZoneMeta?.name ?? active.locationLabel,
+    };
+  }, [open, mainStoryState]);
+
   const seasideRegionOpen = isStoryRegionUnlocked('seaside', mainStoryState);
   const coralRegionOpen = isStoryRegionUnlocked('coral', mainStoryState);
   const mapleRegionOpen = isStoryRegionUnlocked('maple', mainStoryState);
   const auroraRegionOpen = isStoryRegionUnlocked('aurora', mainStoryState);
   const zooRegionOpen = isStoryRegionUnlocked('zoo_finale', mainStoryState);
 
-  // ESC key dismissal
+  // Fullscreen-first ESC key dismissal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          return;
+        }
+        e.preventDefault();
         soundEngine.playClick();
         onClose();
       }
@@ -756,12 +1179,30 @@ export function WorldMapModal({
     ? buildHoveredZoneInfo(hoveredZone)
     : inspectedNode ?? defaultLevelInfo;
 
+  const activeBottomFriends = getFriendsForMapNode(
+    activeBottomInfo.id,
+    npcRadarByZone,
+    activeInfoZone
+  );
+  const activeBottomExploreKey = resolveOuterExploreKey(activeBottomInfo.id);
+  const activeBottomExplore =
+    activeBottomExploreKey && activeBottomInfo.badgeTone !== 'locked'
+      ? outerExploreTelemetry[activeBottomExploreKey]
+      : null;
+
   /* ==========================================================================
    * LEVEL 0-A: DONGDONG TOWN INTERIOR PINS
    * ======================================================================== */
   const renderOverlandPin = (pin: PinDef) => {
     const isCurrent = currentZone === pin.id;
     const isHovered = hoveredZone === pin.id;
+    const friendsHere = npcRadarByZone[pin.id] ?? [];
+    const friendPillLabel = formatCompactFriendPill(friendsHere, isCurrent);
+    const friendDots = friendsHere.slice(0, 3);
+    const friendPillW =
+      friendsHere.length > 0
+        ? Math.min(isCurrent ? 64 : 88, Math.max(44, friendDots.length * 6 + friendPillLabel.length * 7.8 + 14))
+        : 0;
     const w = 104;
     const h = 30;
 
@@ -834,6 +1275,51 @@ export function WorldMapModal({
           {pin.label}
         </text>
 
+        {friendsHere.length > 0 && (
+          <g transform={`translate(${isCurrent ? -24 : 0}, -22)`} pointerEvents="none">
+            <rect
+              x={-friendPillW / 2 + 1.5}
+              y={-6.5}
+              width={friendPillW}
+              height={14.5}
+              rx={0}
+              fill="#120a05"
+              opacity={0.48}
+            />
+            <rect
+              x={-friendPillW / 2}
+              y={-8}
+              width={friendPillW}
+              height={14.5}
+              rx={0}
+              fill="#1e120a"
+              stroke="#f59e0b"
+              strokeWidth={1.2}
+            />
+            {friendDots.map((friend, idx) => (
+              <rect
+                key={friend.id}
+                x={-friendPillW / 2 + 4.5 + idx * 5.5}
+                y={-2.8}
+                width={3.8}
+                height={3.8}
+                fill={friend.color}
+              />
+            ))}
+            <text
+              x={-friendPillW / 2 + 6 + friendDots.length * 5.5}
+              y={2.1}
+              textAnchor="start"
+              fontSize="8"
+              fontWeight="900"
+              fill="#fef3c7"
+              style={{ userSelect: 'none' }}
+            >
+              {friendPillLabel}
+            </text>
+          </g>
+        )}
+
         {isCurrent && (
           <g transform="translate(34, -22)">
             <rect x={-20} y={-8.5} width={40} height={16} rx={0} fill="#dc2626" stroke="#2b1709" strokeWidth={1.6} />
@@ -858,6 +1344,9 @@ export function WorldMapModal({
     const isCurrent = currentZone === pin.id;
     const isHovered = hoveredZone === pin.id;
     const isArcade = pin.id === 'arcade';
+    const friendsHere = npcRadarByZone[pin.id] ?? [];
+    const friendPillLabel = formatCompactFriendPill(friendsHere, true);
+    const friendDots = friendsHere.slice(0, 2);
     const w = 148;
     const h = 30;
 
@@ -949,7 +1438,7 @@ export function WorldMapModal({
           opacity={0.75}
         />
         <text
-          x={0}
+          x={friendsHere.length > 0 ? -24 : 0}
           y={4}
           textAnchor="middle"
           fontSize="11.5"
@@ -959,6 +1448,41 @@ export function WorldMapModal({
         >
           {pin.label}
         </text>
+        {friendsHere.length > 0 && (
+          <g transform="translate(35, 0)" pointerEvents="none">
+            <rect
+              x={-26}
+              y={-7.5}
+              width={52}
+              height={15}
+              rx={0}
+              fill="#1e120a"
+              stroke="#f59e0b"
+              strokeWidth={1.1}
+            />
+            {friendDots.map((friend, idx) => (
+              <rect
+                key={friend.id}
+                x={-22 + idx * 5}
+                y={-2}
+                width={3.5}
+                height={3.5}
+                fill={friend.color}
+              />
+            ))}
+            <text
+              x={-20 + friendDots.length * 5}
+              y={2.7}
+              textAnchor="start"
+              fontSize="7.8"
+              fontWeight="900"
+              fill="#fef08a"
+              style={{ userSelect: 'none' }}
+            >
+              {friendPillLabel}
+            </text>
+          </g>
+        )}
         {isCurrent && (
           <g transform="translate(54, -17)">
             <rect x={-18} y={-7.5} width={36} height={14.5} rx={0} fill="#dc2626" stroke="#2b1709" strokeWidth={1.5} />
@@ -1134,6 +1658,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#16a34a"
             width={160}
+            friends={getFriendsForMapNode('prov_emerald', npcRadarByZone)}
           />
         </g>
 
@@ -1197,6 +1722,8 @@ export function WorldMapModal({
             isOpen
             accentColor={snowstormCleared ? '#f59e0b' : '#0ea5e9'}
             width={154}
+            friends={getFriendsForMapNode('prov_aurora', npcRadarByZone)}
+            exploreStatus={outerExploreTelemetry.aurora}
           />
         </g>
 
@@ -1260,6 +1787,7 @@ export function WorldMapModal({
             isOpen
             accentColor={mapleParadeCleared ? '#f59e0b' : '#ea580c'}
             width={154}
+            exploreStatus={outerExploreTelemetry.maple}
           />
         </g>
 
@@ -1323,6 +1851,7 @@ export function WorldMapModal({
             isOpen
             accentColor={ghostShipCleared ? '#f59e0b' : '#06b6d4'}
             width={158}
+            exploreStatus={outerExploreTelemetry.coral}
           />
         </g>
 
@@ -1457,6 +1986,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#16a34a"
             width={168}
+            friends={getFriendsForMapNode('city_fluffbay', npcRadarByZone)}
           />
         </g>
 
@@ -1505,6 +2035,8 @@ export function WorldMapModal({
             isOpen
             accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={154}
+            friends={getFriendsForMapNode('city_frostcrown', npcRadarByZone)}
+            exploreStatus={outerExploreTelemetry.aurora}
           />
         </g>
 
@@ -1909,6 +2441,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#16a34a"
             width={154}
+            friends={getFriendsForMapNode('town_dongdong', npcRadarByZone)}
           />
         </g>
 
@@ -1974,6 +2507,7 @@ export function WorldMapModal({
             isOpen
             accentColor={lighthouseCleared ? '#f59e0b' : '#0284c7'}
             width={162}
+            exploreStatus={outerExploreTelemetry.seaside}
           />
         </g>
 
@@ -2084,6 +2618,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#0f766e"
             width={136}
+            exploreStatus={outerExploreTelemetry.fortress}
           />
         </g>
 
@@ -2135,6 +2670,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#2563eb"
             width={150}
+            exploreStatus={outerExploreTelemetry.school}
           />
         </g>
 
@@ -2186,6 +2722,7 @@ export function WorldMapModal({
             isOpen
             accentColor="#7c3aed"
             width={138}
+            exploreStatus={outerExploreTelemetry.zhaosheng}
           />
         </g>
 
@@ -2249,6 +2786,8 @@ export function WorldMapModal({
             isOpen
             accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={144}
+            friends={getFriendsForMapNode('town_aurora', npcRadarByZone)}
+            exploreStatus={outerExploreTelemetry.aurora}
           />
         </g>
 
@@ -2802,16 +3341,17 @@ export function WorldMapModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇探险图集' : '东东的小世界探险图集'}
     >
       <div
+        ref={modalRef}
         className="px-modal group max-h-[94dvh]"
         style={{
           width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ================= TOP GILDED WALNUT ATLAS HEADER ================= */}
-        <div className="px-modal-head">
+        {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2">
           {/* Top-Left Back Button / Atlas Nameplate */}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {mapLevel !== 'country' ? (
               <button
                 type="button"
@@ -2835,8 +3375,21 @@ export function WorldMapModal({
             </div>
           </div>
 
-          {/* Right Action Controls (Close) */}
+          {/* Right Action Controls (Active Main Story Quick-Jump + Close) */}
           <div className="flex shrink-0 items-center gap-1.5">
+            {activeStoryQuickJump && (
+              <button
+                type="button"
+                onClick={() => handleGo(activeStoryQuickJump.targetZone)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#d97706] px-2.5 py-1 text-[11px] font-black text-[#2b1507] shadow-[0_2px_0_#1c1108] transition hover:brightness-105 active:translate-y-[1px]"
+                title={`${activeStoryQuickJump.node.code} ${activeStoryQuickJump.node.title} · ${activeStoryQuickJump.node.objectiveLine}`}
+              >
+                <PixelUiIcon name="star" size={12} />
+                <span className="max-w-[180px] truncate sm:max-w-[230px]">
+                  [!] 追踪主线 · 前往{activeStoryQuickJump.targetLabel}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleClose}
@@ -2951,9 +3504,9 @@ export function WorldMapModal({
               : renderDongdongInteriorMap())}
         </div>
 
-        {/* ================= ULTRA-SLIM SINGLE-LINE LOCATION FOOTER (PIXEL ICON + ZERO RAW EMOJI) ================= */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* ================= ULTRA-SLIM SINGLE-LINE LOCATION FOOTER (TELEMETRY + LIVE NPC RADAR + ZERO RAW EMOJI) ================= */}
+        <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
             <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
               <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, selectedTown)} size={15} />
             </span>
@@ -2977,7 +3530,54 @@ export function WorldMapModal({
               {activeBottomInfo.badgeTone === 'locked' && <PixelUiIcon name="lock" size={12} />}
               {activeBottomInfo.badgeText}
             </span>
-            <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] sm:inline">
+            {activeBottomExplore && (
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-black ${
+                  activeBottomExplore.complete
+                    ? 'border-[#92400e] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#2b1507]'
+                    : 'border-[#0e7490] bg-[#0c4a6e] text-sky-100'
+                }`}
+                title={`外域地标打卡进度：${activeBottomExplore.done}/${activeBottomExplore.total}`}
+              >
+                {activeBottomExplore.complete ? (
+                  <span>★ 探索圆满</span>
+                ) : (
+                  <>
+                    <PixelUiIcon name="compass" size={11} />
+                    <span>
+                      探索 {activeBottomExplore.done}/{activeBottomExplore.total}
+                    </span>
+                  </>
+                )}
+              </span>
+            )}
+            {activeBottomFriends.length > 0 && (
+              <div
+                className="inline-flex shrink-0 items-center gap-1 border border-[#8c5a2b] bg-[#2d1c11] px-1.5 py-0.5 text-[10px] font-black text-amber-100"
+                title={activeBottomFriends.map((f) => f.status).join(' | ')}
+              >
+                <span className="hidden text-amber-300 sm:inline">当前在场亲友</span>
+                {activeBottomFriends.slice(0, 3).map((friend) => (
+                  <span
+                    key={friend.id}
+                    className="inline-flex items-center gap-1 border border-amber-300/35 bg-[#1a1009] px-1 text-[10px] font-black text-amber-50"
+                    title={friend.status}
+                  >
+                    <span
+                      className="inline-block h-1.5 w-1.5 shrink-0"
+                      style={{ backgroundColor: friend.color }}
+                    />
+                    <span>{friend.name}</span>
+                  </span>
+                ))}
+                {activeBottomFriends.length > 3 && (
+                  <span className="text-[9.5px] font-black text-amber-300">
+                    +{activeBottomFriends.length - 3}
+                  </span>
+                )}
+              </div>
+            )}
+            <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] md:inline">
               {activeBottomInfo.desc}
             </span>
           </div>
