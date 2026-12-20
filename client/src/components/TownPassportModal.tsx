@@ -47,7 +47,6 @@ import {
 import {
   ALL_STORY_NODES,
   MAIN_STORY_CHANGED_EVENT,
-  STORY_CAST_COMPENDIUM,
   STORY_ENDINGS_CATALOG,
   STORY_REGION_ARCS,
   getCurrentActiveStoryNode,
@@ -60,6 +59,12 @@ import {
   triggerMainStoryWayfindZone,
   type StoryRegionId,
 } from '../lib/mainStoryScript';
+import {
+  STORY_COMPENDIUM_REGIONS,
+  computeNarrativeSideProgress,
+  computeStoryCastCompendium,
+  computeStoryRegionProgress,
+} from '../lib/storyCastCompendium';
 import {
   SIDE_QUESTS,
   SIDE_QUESTS_CHANGED_EVENT,
@@ -398,6 +403,7 @@ export function TownPassportModal({
     'arcs' | 'endings' | 'sidequests' | 'lore' | 'cast' | 'milestones'
   >('arcs');
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
+  const [castRegionFilter, setCastRegionFilter] = useState<'all' | StoryRegionId>('all');
   const [selectedStoryRegion, setSelectedStoryRegion] = useState<StoryRegionId>(() => {
     const active = getCurrentActiveStoryNode();
     return active?.regionId ?? 'valley';
@@ -632,12 +638,26 @@ export function TownPassportModal({
     ).length;
     const completedChaptersCount = chapters.filter((c) => c.completed).length;
     const claimedChaptersCount = chapters.filter((c) => c.claimed).length;
+    const regionProgress = computeStoryRegionProgress(storyState.completedNodeIds);
+    const castCompendium = computeStoryCastCompendium({
+      completedNodeIds: storyState.completedNodeIds,
+      metCharacterIds: storyState.metCharacterIds,
+    });
+    const narrativeSideProgress = computeNarrativeSideProgress({
+      completedSideQuestIds: sideQuestState.completedIds,
+      collectedLoreIds: worldLoreState.collectedIds,
+    });
+    const metCastCount = castCompendium.filter((c) => c.met).length;
     return {
       chapters,
       loopState,
       storyState,
       sideQuestState,
       worldLoreState,
+      regionProgress,
+      castCompendium,
+      narrativeSideProgress,
+      metCastCount,
       activePerks,
       honeyCoins,
       claimableChaptersCount,
@@ -754,7 +774,7 @@ export function TownPassportModal({
       {/* Handcrafted 16-Bit Warm-Oak Pixel Journal Window (Master-Detail Left Sidebar) */}
       <div className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col">
         {/* ==================== Slim Warm-Oak Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="passport" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
@@ -848,8 +868,8 @@ export function TownPassportModal({
                     tab: 'story' as const,
                     sub: 'cast' as const,
                     icon: 'paw' as const,
-                    label: '亲友人物志',
-                    count: `${gameplaySnapshot.storyState.metCharacterIds.length}/${STORY_CAST_COMPENDIUM.length}`,
+                    label: '叙事档案',
+                    count: `${gameplaySnapshot.metCastCount}/${gameplaySnapshot.castCompendium.length}`,
                   },
                   {
                     key: 'milestones',
@@ -1995,6 +2015,39 @@ export function TownPassportModal({
               {/* SUB-TAB 1: 6-Region × 36-Stage Archon Quest Tree */}
               {storySubTab === 'arcs' && (
                 <div className="space-y-3">
+                  {/* Compact Narrative Progress Overview Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-black text-[#3b210e]">
+                      <span className="inline-flex items-center gap-1">
+                        <PixelUiIcon name="book" size={12} />
+                        <span className="font-mono tabular-nums">
+                          主线 {gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length} 幕
+                        </span>
+                      </span>
+                      <span className="font-mono text-[#754a26] tabular-nums">
+                        支线 {gameplaySnapshot.narrativeSideProgress.sideQuestsDone}/
+                        {gameplaySnapshot.narrativeSideProgress.sideQuestsTotal} · 奇闻{' '}
+                        {gameplaySnapshot.narrativeSideProgress.loreEggsFound}/
+                        {gameplaySnapshot.narrativeSideProgress.loreEggsTotal}
+                      </span>
+                      <span className="font-mono text-[#92400e] tabular-nums">
+                        登场人物 {gameplaySnapshot.metCastCount}/{gameplaySnapshot.castCompendium.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playPageTurn();
+                        setCastRegionFilter(selectedStoryRegion);
+                        setStorySubTab('cast');
+                      }}
+                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                    >
+                      <PixelUiIcon name="paw" size={11} />
+                      <span>叙事档案</span>
+                    </button>
+                  </div>
+
                   {/* Region Selector Strip */}
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
                     {STORY_REGION_ARCS.map((arc) => {
@@ -2002,9 +2055,12 @@ export function TownPassportModal({
                         arc.regionId,
                         gameplaySnapshot.storyState
                       );
-                      const doneInArc = arc.nodes.filter((n) =>
-                        gameplaySnapshot.storyState.completedNodeIds.includes(n.id)
-                      ).length;
+                      const regionStat = gameplaySnapshot.regionProgress.find(
+                        (r) => r.regionId === arc.regionId
+                      );
+                      const doneInArc = regionStat?.completedActs ?? 0;
+                      const totalInArc = regionStat?.totalActs ?? arc.nodes.length;
+                      const pctInArc = regionStat?.pct ?? 0;
                       const selected = selectedStoryRegion === arc.regionId;
                       return (
                         <button
@@ -2026,7 +2082,7 @@ export function TownPassportModal({
                             <span className="truncate">{arc.chapterCode}</span>
                             <PixelUiIcon
                               name={
-                                doneInArc === arc.nodes.length
+                                doneInArc === totalInArc
                                   ? 'check'
                                   : unlocked
                                     ? 'star'
@@ -2038,9 +2094,19 @@ export function TownPassportModal({
                           <span className="w-full truncate text-[11px] font-black">
                             {arc.regionName}
                           </span>
-                          <span className="font-mono text-[9.5px] font-bold opacity-80">
-                            {unlocked ? `${doneInArc} / ${arc.nodes.length} 幕` : '迷雾封锁'}
+                          <span className="font-mono text-[9.5px] font-bold opacity-85 tabular-nums">
+                            {unlocked ? `${doneInArc}/${totalInArc} 幕` : '迷雾封锁'}
                           </span>
+                          <div className="px-bar mt-0.5 h-1.5 w-full">
+                            <div
+                              className="px-bar-fill transition-all duration-300"
+                              style={{
+                                width: `${pctInArc}%`,
+                                backgroundColor:
+                                  pctInArc >= 100 ? '#22c55e' : arc.themeAccent,
+                              }}
+                            />
+                          </div>
                         </button>
                       );
                     })}
@@ -2484,60 +2550,257 @@ export function TownPassportModal({
                 </div>
               )}
 
-              {/* SUB-TAB 4: 23-Character Progressive Cast Compendium */}
-              {storySubTab === 'cast' && (
-                <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
-                  {STORY_CAST_COMPENDIUM.map((entry) => {
-                    const met = gameplaySnapshot.storyState.metCharacterIds.includes(entry.id);
-                    return (
-                      <div
-                        key={entry.id}
-                        className={`px-card flex items-start gap-2.5 p-3 ${
-                          met ? 'bg-[#fffbeb]/95' : 'bg-[#f2e6cc]/75 opacity-80'
-                        }`}
-                      >
-                        {met ? (
-                          <PixelPortrait
-                            npcId={entry.id}
-                            speakerName={entry.name}
-                            size="sm"
-                            tone={entry.group === 'core' ? 'amber' : 'wood'}
-                          />
-                        ) : (
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#7c4a1d] bg-[#3b210e] text-[#fde68a]">
-                            <PixelUiIcon name="lock" size={16} />
-                          </div>
-                        )}
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-xs font-black text-[#2e1809]">
-                              {met ? entry.name : '？？？'}
-                            </span>
-                            <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-[1px] text-[9.5px] font-black text-[#7c370f]">
-                              {entry.regionName}
-                            </span>
-                            {met && entry.group === 'core' && (
-                              <span className="border border-[#d97706] bg-[#fde68a] px-1 py-[1px] text-[9px] font-black text-[#451a03]">
-                                核心亲友
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px] font-bold text-[#754a26]">
-                            {met ? entry.title : `推进【${entry.regionName}】主线后结识`}
-                          </div>
-                          <p className="text-[10.5px] leading-snug font-medium text-[#4a2810]">
-                            {met
-                              ? gameplaySnapshot.storyState.finaleTitleUnlocked
-                                ? entry.bondNote
-                                : entry.teaser
-                              : '尚未在主线旅途中正式相识……'}
-                          </p>
+              {/* SUB-TAB 4: 叙事档案 / 登场人物与奇闻 (6-Region Progress + Side/Lore Tracker + Filterable Cast Compendium) */}
+              {storySubTab === 'cast' && (() => {
+                const { regionProgress, castCompendium, narrativeSideProgress, metCastCount } =
+                  gameplaySnapshot;
+                const filteredCast =
+                  castRegionFilter === 'all'
+                    ? castCompendium
+                    : castCompendium.filter((c) => c.regions.includes(castRegionFilter));
+                const filteredMetCount = filteredCast.filter((c) => c.met).length;
+                const totalActsDone = regionProgress.reduce((sum, r) => sum + r.completedActs, 0);
+                const totalActsAll = regionProgress.reduce((sum, r) => sum + r.totalActs, 0);
+
+                return (
+                  <div className="space-y-3" aria-label="叙事档案：登场人物与奇闻">
+                    {/* Compact Narrative Dossier Header + Side-Quest & World-Lore Counters */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-xs font-black text-[#2e1809] sm:text-sm">
+                          <PixelUiIcon name="book" size={14} />
+                          <span>叙事档案 · 登场人物与奇闻</span>
                         </div>
+                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#754a26]">
+                          六大地区主线完成度、支线与奇闻收录进度及全主线登场人物名录
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
+                          <PixelUiIcon name="star" size={11} />
+                          <span>
+                            主线 {totalActsDone}/{totalActsAll} 幕
+                          </span>
+                        </span>
+                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
+                          <PixelUiIcon name="sparkle" size={11} />
+                          <span>
+                            支线 {narrativeSideProgress.sideQuestsDone}/
+                            {narrativeSideProgress.sideQuestsTotal} · 奇闻{' '}
+                            {narrativeSideProgress.loreEggsFound}/
+                            {narrativeSideProgress.loreEggsTotal}
+                          </span>
+                        </span>
+                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
+                          <PixelUiIcon name="paw" size={11} />
+                          <span>
+                            已结识 {metCastCount}/{castCompendium.length}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 6-Region Main Story Completion Bars (X/6 幕) + Per-Region Side/Lore Counters */}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {regionProgress.map((reg) => {
+                        const sideRow = narrativeSideProgress.regionSummary.find(
+                          (s) => s.regionId === reg.regionId
+                        );
+                        const isRegionSelected = castRegionFilter === reg.regionId;
+                        const isCleared = reg.completedActs >= reg.totalActs && reg.totalActs > 0;
+                        return (
+                          <button
+                            key={reg.regionId}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setCastRegionFilter(
+                                isRegionSelected ? 'all' : reg.regionId
+                              );
+                            }}
+                            className={`flex cursor-pointer flex-col gap-1 border-2 px-2.5 py-2 text-left transition ${
+                              isRegionSelected
+                                ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809] shadow-[2px_2px_0_rgba(42,23,11,0.22)]'
+                                : 'border-[#b88246] bg-[#fffaf0] text-[#3b210e] hover:border-[#78350f] hover:bg-[#fef3c7]'
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between gap-1.5">
+                              <span className="truncate text-[11px] font-black">
+                                {reg.shortRegionName}
+                              </span>
+                              <span className="shrink-0 font-mono text-[10.5px] font-black text-[#78350f] tabular-nums">
+                                {reg.completedActs}/{reg.totalActs} 幕
+                              </span>
+                            </div>
+
+                            <div className="flex w-full items-center gap-1.5">
+                              <div className="px-bar h-2 flex-1">
+                                <div
+                                  className="px-bar-fill transition-all duration-300"
+                                  style={{
+                                    width: `${reg.pct}%`,
+                                    backgroundColor: isCleared
+                                      ? '#22c55e'
+                                      : reg.themeAccent,
+                                  }}
+                                />
+                              </div>
+                              <span className="w-8 shrink-0 text-right font-mono text-[9.5px] font-black text-[#754a26] tabular-nums">
+                                {reg.pct}%
+                              </span>
+                            </div>
+
+                            {sideRow && (
+                              <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold text-[#754a26] tabular-nums">
+                                <span>
+                                  支线 {sideRow.sideQuestsDone}/{sideRow.sideQuestsTotal} · 奇闻{' '}
+                                  {sideRow.loreEggsFound}/{sideRow.loreEggsTotal}
+                                </span>
+                                {isCleared && (
+                                  <span className="font-black text-[#15803d]">已通关</span>
+                                )}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Region Filter Pills (全部地区 + 6 Regions) */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-y border-dashed border-[#c8a26a] py-2">
+                      <div
+                        className="flex flex-wrap items-center gap-1"
+                        role="group"
+                        aria-label="按地区筛选登场人物"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setCastRegionFilter('all');
+                          }}
+                          className={`cursor-pointer border-2 px-2 py-0.5 text-[10.5px] font-black transition ${
+                            castRegionFilter === 'all'
+                              ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
+                              : 'border-[#b88246] bg-[#fff8e7] text-[#5c3518] hover:bg-[#fef3c7]'
+                          }`}
+                        >
+                          全部地区{' '}
+                          <span className="font-mono tabular-nums">
+                            ({castCompendium.length})
+                          </span>
+                        </button>
+                        {STORY_COMPENDIUM_REGIONS.map((reg) => {
+                          const regCount = castCompendium.filter((c) =>
+                            c.regions.includes(reg.regionId)
+                          ).length;
+                          const active = castRegionFilter === reg.regionId;
+                          return (
+                            <button
+                              key={reg.regionId}
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setCastRegionFilter(reg.regionId);
+                              }}
+                              className={`cursor-pointer border-2 px-2 py-0.5 text-[10.5px] font-black transition ${
+                                active
+                                  ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
+                                  : 'border-[#b88246] bg-[#fff8e7] text-[#5c3518] hover:bg-[#fef3c7]'
+                              }`}
+                            >
+                              {reg.shortRegionName}{' '}
+                              <span className="font-mono tabular-nums">({regCount})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <span className="font-mono text-[10px] font-bold text-[#754a26] tabular-nums">
+                        当前显示 {filteredMetCount}/{filteredCast.length} 已结识
+                      </span>
+                    </div>
+
+                    {/* Cast Compendium Grid with Met/Unmet Badges & Multi-Region Tags */}
+                    <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
+                      {filteredCast.map((entry) => (
+                        <div
+                          key={entry.speakerId}
+                          className={`px-card flex items-start gap-2.5 p-2.5 ${
+                            entry.met ? 'bg-[#fffbeb]/95' : 'bg-[#f2e6cc]/75 opacity-85'
+                          }`}
+                        >
+                          {entry.met ? (
+                            <PixelPortrait
+                              npcId={entry.speakerId}
+                              speakerName={entry.name}
+                              size="sm"
+                              tone={entry.group === 'core' ? 'amber' : 'wood'}
+                            />
+                          ) : (
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#7c4a1d] bg-[#3b210e] text-[#fde68a]">
+                              <PixelUiIcon name="lock" size={16} />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                                <span className="truncate text-xs font-black text-[#2e1809]">
+                                  {entry.met ? entry.name : '？？？'}
+                                </span>
+                                <span
+                                  className={`shrink-0 border px-1 py-[1px] text-[9px] font-black ${
+                                    entry.met
+                                      ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
+                                      : 'border-[#b88246] bg-[#e7d6b5] text-[#6b4423]'
+                                  }`}
+                                >
+                                  {entry.met ? '已结识' : '未结识'}
+                                </span>
+                                {entry.met && entry.group === 'core' && (
+                                  <span className="shrink-0 border border-[#d97706] bg-[#fde68a] px-1 py-[1px] text-[9px] font-black text-[#451a03]">
+                                    核心亲友
+                                  </span>
+                                )}
+                              </div>
+                              <span className="shrink-0 font-mono text-[9.5px] font-bold text-[#8c5a2b] tabular-nums">
+                                {entry.lineCount}句
+                              </span>
+                            </div>
+
+                            <div className="truncate text-[10px] font-bold text-[#754a26]">
+                              {entry.met
+                                ? entry.role
+                                : `推进【${entry.regionNames[0] ?? '主线'}】剧情后结识`}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1">
+                              {entry.regionNames.map((rName) => (
+                                <span
+                                  key={rName}
+                                  className="border border-[#c8a26a] bg-[#fef3c7] px-1 py-[0.5px] text-[9px] font-black text-[#7c370f]"
+                                >
+                                  {rName}
+                                </span>
+                              ))}
+                            </div>
+
+                            <p className="line-clamp-2 text-[10px] leading-snug font-medium text-[#4a2810]">
+                              {entry.met
+                                ? gameplaySnapshot.storyState.finaleTitleUnlocked
+                                  ? entry.bondNote
+                                  : entry.teaser
+                                : '尚未在主线旅途中正式相识……'}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* SUB-TAB 3: Classic 5-Chapter Coin Milestones (Preserved 100%) */}
               {storySubTab === 'milestones' && (

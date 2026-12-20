@@ -167,9 +167,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, [refreshState]);
 
   useEffect(() => {
-    if (!compactIndoor) {
-      setIndoorExpanded(false);
-    }
+    setIndoorExpanded(false);
   }, [compactIndoor, currentZone]);
 
   const handleToggleCollapsed = () => {
@@ -286,9 +284,40 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   );
 
   // Region 6-stage progress cells
+  const regionTotalInArc = regionArc ? regionArc.nodes.length : 6;
   const regionCompletedInArc = regionArc
     ? regionArc.nodes.filter((n) => storyState.completedNodeIds.includes(n.id)).length
-    : 6;
+    : regionTotalInArc;
+
+  const collapsedTooltip = allDone
+    ? [
+        `《星穹归航纪事》全 ${totalCount}/${totalCount} 幕已归航`,
+        '点击展开终章荣耀面板与大祭典重温入口',
+      ].join('\n')
+    : activeNode && regionArc
+      ? [
+          `${regionArc.chapterCode} · ${regionArc.regionName}（本区 ${regionCompletedInArc}/${regionTotalInArc} · 总进度 ${completedCount}/${totalCount}）`,
+          `第 ${activeNode.order} 幕：${activeNode.title}${activeNode.puzzle ? ' [含机关]' : ''}`,
+          `目标：${unmetGate ? `前置未完成 — ${unmetGate.hintText}` : activeNode.objectiveLine}`,
+          objectiveReadyHere
+            ? `当前可触发：寻找 ${activeNode.targetNpcLabel} 头顶金色 [!] 交互`
+            : `指引：${unmetGate ? unmetGate.actionLabel : `前往 ${activeNode.locationLabel} 寻找 ${activeNode.targetNpcLabel}`}`,
+          compactIndoor
+            ? '室内自动收起以避让门户热区 · 点击展开'
+            : '点击展开主线追踪卡片',
+        ].join('\n')
+      : '点击展开主线追踪';
+
+  const expandedTooltip = allDone
+    ? `《星穹归航纪事》全 ${totalCount}/${totalCount} 幕已归航 · 点击打开主线手账`
+    : activeNode && regionArc
+      ? [
+          `${regionArc.chapterCode} · ${regionArc.regionName}（本区 ${regionCompletedInArc}/${regionTotalInArc}）`,
+          `第 ${activeNode.order}/${totalCount} 幕：${activeNode.title}`,
+          unmetGate ? `前置：${unmetGate.hintText}` : `目标：${activeNode.objectiveLine}`,
+          `点击查看《星穹归航纪事》六大地区 ${totalCount} 幕手账`,
+        ].join('\n')
+      : `点击查看《星穹归航纪事》六大地区 ${totalCount} 幕手账`;
 
   return (
     <>
@@ -296,23 +325,18 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
-          className="fixed top-[62px] left-3 z-20 select-none [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
+          className="pointer-events-none fixed top-[62px] left-3 z-20 select-none [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
         >
           {effectiveCollapsed ? (
             <button
               type="button"
               onClick={handleToggleCollapsed}
               aria-expanded={false}
-              title={
-                allDone
-                  ? '展开星穹归航终章荣耀面板'
-                  : objectiveReadyHere
-                    ? `当前区域可触发主线：${activeNode?.title ?? ''}（点击展开）`
-                    : `展开主线追踪：${activeNode?.title ?? ''}`
-              }
-              className={`px-hud-bar cursor-pointer !gap-1.5 !px-2 !py-1 text-[11px] font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047] ${
-                objectiveReadyHere ? '!border-[#b45309]' : ''
-              }`}
+              aria-label={collapsedTooltip}
+              title={collapsedTooltip}
+              className={`px-hud-bar pointer-events-auto max-w-[calc(100vw-24px)] cursor-pointer !gap-1.5 !px-2 !py-1 font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                compactIndoor ? 'text-[10.5px]' : 'text-[11px]'
+              } ${objectiveReadyHere ? '!border-[#b45309]' : ''}`}
             >
               {objectiveReadyHere && (
                 <span
@@ -321,22 +345,36 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 />
               )}
               <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
-              <span className="max-w-[120px] truncate">
+              <span className={`truncate ${compactIndoor ? 'max-w-[96px]' : 'max-w-[120px]'}`}>
                 {allDone
                   ? '主线 · 全境归航'
                   : `主线 · ${regionArc?.regionName ?? '福瑞绒谷'}`}
               </span>
-              {!allDone && (
-                <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums">
-                  {completedCount}/{totalCount}
+              {allDone ? (
+                <span className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums">
+                  {totalCount}/{totalCount}
                 </span>
+              ) : (
+                <>
+                  <span
+                    className="inline-flex shrink-0 items-center border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums"
+                    title={`本区进度 ${regionCompletedInArc}/${regionTotalInArc}`}
+                  >
+                    {regionCompletedInArc}/{regionTotalInArc}
+                  </span>
+                  {!compactIndoor && (
+                    <span className="hidden shrink-0 font-mono text-[9px] leading-none font-bold text-[#6b3d1e]/85 tabular-nums sm:inline">
+                      总 {completedCount}/{totalCount}
+                    </span>
+                  )}
+                </>
               )}
               {objectiveReadyHere && (
-                <span className="border border-[#78350f] bg-[#f59e0b] px-1 py-[1px] font-mono text-[9px] leading-none font-black text-[#fffbeb]">
+                <span className="shrink-0 border border-[#78350f] bg-[#f59e0b] px-1 py-[1px] font-mono text-[9px] leading-none font-black text-[#fffbeb]">
                   [!]
                 </span>
               )}
-              <span className="text-[10px] opacity-70" aria-hidden="true">
+              <span className="shrink-0 text-[10px] opacity-70" aria-hidden="true">
                 ▸
               </span>
             </button>
@@ -355,8 +393,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                     }
                   : undefined
               }
-              title={`点击查看《星穹归航纪事》六大地区 ${totalCount} 幕手账`}
-              className="w-[238px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047]"
+              title={expandedTooltip}
+              className="pointer-events-auto w-[236px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047]"
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',
@@ -375,11 +413,9 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   <span className="truncate text-[10.5px] font-black tracking-wide">
                     {allDone ? '主线 · 星穹归航' : (regionArc?.regionName ?? '主线')}
                   </span>
-                  {!allDone && (
-                    <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b] tabular-nums">
-                      {activeNode?.order}/{totalCount}
-                    </span>
-                  )}
+                  <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b] tabular-nums">
+                    {allDone ? `${totalCount}/${totalCount}` : `${activeNode?.order}/${totalCount}`}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -401,7 +437,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 {allDone ? (
                   <div className="space-y-1.5">
                     <div
-                      className="flex items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-2 py-1 text-[11px] font-black text-[#3b1b06]"
+                      className="flex items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-2 py-1 text-[11px] font-black text-[#3b1b06] tabular-nums"
                       style={{
                         boxShadow:
                           'inset 0 2px 0 rgba(255,255,255,0.55), inset 0 -2px 0 rgba(146,64,14,0.4)',
@@ -440,7 +476,10 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   <div className="space-y-1">
                     {/* Stage Title */}
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-[11px] leading-tight font-black text-[#3b210e]">
+                      <span
+                        title={`第 ${activeNode.order} 幕：${activeNode.title} · ${activeNode.subtitle}`}
+                        className="truncate text-[11px] leading-tight font-black text-[#3b210e]"
+                      >
                         {activeNode.title}
                       </span>
                       {unmetGate ? (
@@ -469,17 +508,18 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       <div
                         className="flex h-[8px] flex-1 items-stretch gap-[2px] border-2 border-[#2a170b] bg-[#3e210e] p-[1px]"
                         role="progressbar"
-                        aria-label={`本区主线进度 ${activeNode.stageIndex} / 6`}
+                        aria-label={`本区主线进度 ${regionCompletedInArc} / ${regionTotalInArc}`}
                         aria-valuenow={regionCompletedInArc}
                         aria-valuemin={0}
-                        aria-valuemax={6}
+                        aria-valuemax={regionTotalInArc}
                       >
-                        {[0, 1, 2, 3, 4, 5].map((idx) => {
-                          const filled = idx < regionCompletedInArc;
-                          const current = idx === regionCompletedInArc;
+                        {regionArc.nodes.map((node, idx) => {
+                          const filled = storyState.completedNodeIds.includes(node.id);
+                          const current = node.id === activeNode.id;
                           return (
                             <span
-                              key={idx}
+                              key={node.id}
+                              title={`第 ${idx + 1} 幕：${node.title}（${filled ? '已完成' : current ? '进行中' : '未解锁'}）`}
                               className={`flex-1 ${current && objectiveReadyHere ? 'animate-pulse' : ''}`}
                               style={{
                                 backgroundColor: filled
@@ -492,8 +532,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           );
                         })}
                       </div>
-                      <span className="shrink-0 font-mono text-[9.5px] font-black text-[#5c3016] tabular-nums">
-                        本区 {activeNode.stageIndex}/6
+                      <span
+                        title={`${regionArc.regionName} 已完成 ${regionCompletedInArc}/${regionTotalInArc} 幕 · 当前第 ${activeNode.stageIndex} 幕`}
+                        className="shrink-0 font-mono text-[9.5px] font-black text-[#5c3016] tabular-nums"
+                      >
+                        本区 {regionCompletedInArc}/{regionTotalInArc}
                       </span>
                     </div>
 
@@ -628,11 +671,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   <span>新旅人启程礼</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <div className="flex items-center gap-1.5 border border-[#b88246] bg-[#fef3c7] px-2 py-1.5 text-[11px] font-black text-[#451a03]">
+                  <div className="flex items-center gap-1.5 border border-[#b88246] bg-[#fef3c7] px-2 py-1.5 text-[11px] font-black text-[#451a03] tabular-nums">
                     <PixelUiIcon name="honey" size={14} />
-                    <span>+50 蜜罐币</span>
+                    <span>+{WELCOME_GIFT_COINS} 蜜罐币</span>
                   </div>
-                  <div className="flex items-center gap-1.5 border border-[#b88246] bg-[#ffedd5] px-2 py-1.5 text-[11px] font-black text-[#7c2d12]">
+                  <div className="flex items-center gap-1.5 border border-[#b88246] bg-[#ffedd5] px-2 py-1.5 text-[11px] font-black text-[#7c2d12] tabular-nums">
                     <PixelUiIcon name="star" size={14} />
                     <span className="truncate">1 份元气拉面便当</span>
                   </div>

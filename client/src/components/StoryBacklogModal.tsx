@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowUpToLine, Search, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, LocateFixed, Search, Star, X } from 'lucide-react';
 import {
   PixelPortrait,
   resolveCastPortraitId,
@@ -191,6 +191,70 @@ export interface StoryBacklogModalProps {
   theme?: 'mystery' | 'warm';
 }
 
+const STORY_BOOKMARKS_STORAGE_KEY = 'dongdong_story_bookmarks_v1';
+const MAX_STORED_BOOKMARKS = 500;
+
+function hashBookmarkPayload(raw: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+function buildStoryBookmarkKey(
+  scopeTitle: string,
+  speaker: string,
+  chapter: string | undefined,
+  text: string,
+): string {
+  const scopeHash = hashBookmarkPayload(scopeTitle || 'story');
+  const lineHash = hashBookmarkPayload(`${speaker}\0${chapter ?? ''}\0${text}`);
+  return `${scopeHash}_${lineHash}_${text.length}`;
+}
+
+function loadStoryBookmarks(): Set<string> {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return new Set();
+  }
+  try {
+    const raw = window.localStorage.getItem(STORY_BOOKMARKS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed &&
+          typeof parsed === 'object' &&
+          Array.isArray((parsed as { keys?: unknown }).keys)
+        ? (parsed as { keys: unknown[] }).keys
+        : [];
+    const next = new Set<string>();
+    for (const item of list) {
+      if (typeof item === 'string' && item.trim().length > 0) {
+        next.add(item);
+      }
+    }
+    return next;
+  } catch {
+    return new Set();
+  }
+}
+
+function saveStoryBookmarks(keys: ReadonlySet<string>): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const arr = Array.from(keys);
+    const trimmed =
+      arr.length > MAX_STORED_BOOKMARKS
+        ? arr.slice(arr.length - MAX_STORED_BOOKMARKS)
+        : arr;
+    window.localStorage.setItem(STORY_BOOKMARKS_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
 type BacklogFilter = 'all' | 'dialogue' | 'events';
 
 interface IndexedBacklogItem {
@@ -199,12 +263,20 @@ interface IndexedBacklogItem {
   readonly speaker: string;
   readonly chapter?: string;
   readonly text: string;
+  readonly bookmarkKey: string;
 }
 
 interface SpeakerChipStat {
   readonly speaker: string;
   readonly count: number;
   readonly firstIdx: number;
+}
+
+interface ChapterStat {
+  readonly chapter: string;
+  readonly count: number;
+  readonly firstIdx: number;
+  readonly firstSeq: number;
 }
 
 const TAG_META: Record<
@@ -248,47 +320,104 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   theme = 'mystery',
 }) => {
   const [filter, setFilter] = useState<BacklogFilter>('all');
+  const [onlyBookmarked, setOnlyBookmarked] = useState<boolean>(false);
+  const [selectedChapter, setSelectedChapter] = useState<string>('all');
   const [selectedSpeaker, setSelectedSpeaker] = useState<string>('all');
   const [query, setQuery] = useState('');
+  const [bookmarkedKeys, setBookmarkedKeys] = useState<Set<string>>(() =>
+    loadStoryBookmarks(),
+  );
   const [scrollPos, setScrollPos] = useState<{ atTop: boolean; atBottom: boolean }>({
     atTop: true,
     atBottom: true,
   });
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const chapterAnchorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const pendingJumpChapterRef = useRef<string | null>(null);
   const prevOpenRef = useRef(false);
 
-  // Play crisp paper page-turn SFX whenever the backlog opens
+  const safeTitle = cleanLabel(title) || '剧情';
+
+  // Play crisp paper page-turn SFX and re-sync persisted bookmarks whenever the backlog opens
   useEffect(() => {
     if (open && !prevOpenRef.current) {
       soundEngine.playPageTurn();
+      setBookmarkedKeys(loadStoryBookmarks());
     }
     prevOpenRef.current = open;
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORY_BOOKMARKS_STORAGE_KEY) {
+        setBookmarkedKeys(loadStoryBookmarks());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [open]);
+
   const normalizedEntries = useMemo<IndexedBacklogItem[]>(
     () =>
-      entries.map((entry, idx) => ({
-        entry,
-        seqNum: idx + 1,
-        speaker: cleanLabel(entry.speaker) || '旁白',
-        chapter: cleanLabel(entry.chapter) || undefined,
-        text: cleanDialogueText(entry.text),
-      })),
-    [entries],
+      entries.map((entry, idx) => {
+        const speaker = cleanLabel(entry.speaker) || '旁白';
+        const chapter = cleanLabel(entry.chapter) || undefined;
+        const text = cleanDialogueText(entry.text);
+        return {
+          entry,
+          seqNum: idx + 1,
+          speaker,
+          chapter,
+          text,
+          bookmarkKey: buildStoryBookmarkKey(safeTitle, speaker, chapter, text),
+        };
+      }),
+    [entries, safeTitle],
   );
 
   const tabCounts = useMemo(() => {
     let dialogue = 0;
     let events = 0;
+    let bookmarked = 0;
     for (const item of normalizedEntries) {
       if (!item.entry.tag || item.entry.tag === 'dialogue') {
         dialogue += 1;
       } else {
         events += 1;
       }
+      if (bookmarkedKeys.has(item.bookmarkKey)) {
+        bookmarked += 1;
+      }
     }
-    return { all: normalizedEntries.length, dialogue, events };
+    return { all: normalizedEntries.length, dialogue, events, bookmarked };
+  }, [normalizedEntries, bookmarkedKeys]);
+
+  // Auto-derive chronological unique chapters/acts for quick chapter jumping & filtering
+  const chapterStats = useMemo<ChapterStat[]>(() => {
+    const map = new Map<string, { count: number; firstIdx: number; firstSeq: number }>();
+    normalizedEntries.forEach((item, idx) => {
+      if (!item.chapter) return;
+      const existing = map.get(item.chapter);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(item.chapter, { count: 1, firstIdx: idx, firstSeq: item.seqNum });
+      }
+    });
+    return Array.from(map.entries()).map(([chapter, info]) => ({
+      chapter,
+      count: info.count,
+      firstIdx: info.firstIdx,
+      firstSeq: info.firstSeq,
+    }));
   }, [normalizedEntries]);
+
+  const activeChapter = useMemo(() => {
+    if (selectedChapter === 'all') return 'all';
+    return chapterStats.some((c) => c.chapter === selectedChapter) ? selectedChapter : 'all';
+  }, [selectedChapter, chapterStats]);
 
   // Auto-derive unique speaker quick-filter chips ranked by line frequency
   const speakerStats = useMemo<SpeakerChipStat[]>(() => {
@@ -329,6 +458,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       const tag = item.entry.tag;
       if (filter === 'dialogue' && tag && tag !== 'dialogue') return false;
       if (filter === 'events' && (!tag || tag === 'dialogue')) return false;
+      if (onlyBookmarked && !bookmarkedKeys.has(item.bookmarkKey)) return false;
+      if (activeChapter !== 'all' && item.chapter !== activeChapter) return false;
       if (activeSpeaker !== 'all' && item.speaker !== activeSpeaker) return false;
       if (!q) return true;
       return (
@@ -337,7 +468,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         (item.chapter ?? '').toLowerCase().includes(q)
       );
     });
-  }, [normalizedEntries, filter, activeSpeaker, query]);
+  }, [
+    normalizedEntries,
+    filter,
+    onlyBookmarked,
+    bookmarkedKeys,
+    activeChapter,
+    activeSpeaker,
+    query,
+  ]);
 
   const syncScrollState = useCallback(() => {
     const el = scrollRef.current;
@@ -361,6 +500,21 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, entries.length, syncScrollState]);
 
+  // Smoothly scroll to a target chapter anchor when jumping into the full timeline
+  useEffect(() => {
+    if (!open || !pendingJumpChapterRef.current) return;
+    const targetChapter = pendingJumpChapterRef.current;
+    pendingJumpChapterRef.current = null;
+    const raf = window.requestAnimationFrame(() => {
+      const targetEl = chapterAnchorRefs.current.get(targetChapter);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      syncScrollState();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, activeChapter, filteredEntries.length, syncScrollState]);
+
   // Keep scroll-pill button states synced whenever filters change list length
   useEffect(() => {
     if (!open) return;
@@ -370,11 +524,11 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     return () => window.cancelAnimationFrame(raf);
   }, [open, filteredEntries.length, syncScrollState]);
 
-  // Escape or L (when not typing in search input) cleanly closes without leaking
+  // Fullscreen-first Escape handling + L hotkey (when not typing in search/select)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
@@ -382,14 +536,37 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      const isCloseHotkey =
-        e.key === 'Escape' ||
-        (!inInput &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          (e.key === 'l' || e.key === 'L'));
-      if (isCloseHotkey) {
+
+      if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn =
+            modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+
+      if (
+        !inInput &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        (e.key === 'l' || e.key === 'L')
+      ) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -400,6 +577,35 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose]);
+
+  const toggleBookmark = useCallback((bookmarkKey: string) => {
+    setBookmarkedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(bookmarkKey)) {
+        next.delete(bookmarkKey);
+        soundEngine.playClick();
+      } else {
+        next.add(bookmarkKey);
+        soundEngine.playPageTurn();
+      }
+      saveStoryBookmarks(next);
+      return next;
+    });
+  }, []);
+
+  const handleSelectChapter = useCallback((chapterVal: string) => {
+    soundEngine.playPageTurn();
+    setSelectedChapter(chapterVal);
+    window.requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }, []);
+
+  const handleJumpChapterInTimeline = useCallback((chapterName: string) => {
+    soundEngine.playClick();
+    pendingJumpChapterRef.current = chapterName;
+    setSelectedChapter('all');
+  }, []);
 
   const scrollToTop = useCallback(() => {
     const el = scrollRef.current;
@@ -418,6 +624,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const resetAllFilters = useCallback(() => {
     soundEngine.playPageTurn();
     setFilter('all');
+    setOnlyBookmarked(false);
+    setSelectedChapter('all');
     setSelectedSpeaker('all');
     setQuery('');
   }, []);
@@ -425,11 +633,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   if (!open) return null;
 
   const isWarm = theme === 'warm';
-  const safeTitle = cleanLabel(title) || '剧情';
   const trimmedQuery = query.trim();
   const hasActiveFilter =
-    filter !== 'all' || activeSpeaker !== 'all' || trimmedQuery.length > 0;
+    filter !== 'all' ||
+    onlyBookmarked ||
+    activeChapter !== 'all' ||
+    activeSpeaker !== 'all' ||
+    trimmedQuery.length > 0;
   const showQuickScroll = filteredEntries.length > QUICK_SCROLL_THRESHOLD;
+  chapterAnchorRefs.current.clear();
 
   return (
     <div
@@ -442,6 +654,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       }}
     >
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label={`${safeTitle} 剧情回放`}
@@ -501,7 +714,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           }`}
         >
           <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl">
-            {/* Row 1: Category Tabs + Live Match Counter + Search Input */}
+            {/* Row 1: Category Tabs + Bookmark Toggle + Live Match Counter + Search Input */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
@@ -537,23 +750,71 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     </button>
                   );
                 })}
+
+                <button
+                  type="button"
+                  aria-pressed={onlyBookmarked}
+                  onClick={() => {
+                    soundEngine.playPageTurn();
+                    setOnlyBookmarked((prev) => !prev);
+                  }}
+                  title={
+                    onlyBookmarked
+                      ? '取消仅看已收藏的伏笔与台词'
+                      : '只看已收藏的伏笔与台词（自动保存在本地）'
+                  }
+                  className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition ${
+                    onlyBookmarked
+                      ? isWarm
+                        ? 'border-[#78350f] bg-[#fde047] text-[#3d2210]'
+                        : 'border-amber-300 bg-amber-400/30 text-amber-100'
+                      : isWarm
+                        ? 'border-[#c8a26a] bg-[#fffaf0] text-[#7c370f] hover:bg-[#fde68a]/60'
+                        : 'border-amber-500/40 bg-[#1b162b] text-amber-200/90 hover:border-amber-300/70'
+                  }`}
+                >
+                  <Star
+                    className={`h-3 w-3 shrink-0 ${
+                      onlyBookmarked || tabCounts.bookmarked > 0 ? 'fill-current' : ''
+                    }`}
+                  />
+                  <span>已收藏</span>
+                  <span className="font-mono text-[10px] opacity-85 tabular-nums">
+                    ({tabCounts.bookmarked})
+                  </span>
+                </button>
               </div>
 
               <div className="flex flex-1 items-center justify-end gap-1.5 sm:flex-initial">
                 {hasActiveFilter && (
-                  <span
-                    className={`shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
-                      filteredEntries.length === 0
-                        ? isWarm
-                          ? 'border-rose-600/60 bg-rose-100 text-rose-800'
-                          : 'border-rose-400/60 bg-rose-950/70 text-rose-200'
-                        : isWarm
-                          ? 'border-[#b45309]/60 bg-[#fef3c7] text-[#78350f]'
-                          : 'border-amber-400/55 bg-amber-950/70 text-amber-200'
-                    }`}
-                  >
-                    命中 {filteredEntries.length}/{entries.length}
-                  </span>
+                  <>
+                    <span
+                      className={`shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
+                        filteredEntries.length === 0
+                          ? isWarm
+                            ? 'border-rose-600/60 bg-rose-100 text-rose-800'
+                            : 'border-rose-400/60 bg-rose-950/70 text-rose-200'
+                          : isWarm
+                            ? 'border-[#b45309]/60 bg-[#fef3c7] text-[#78350f]'
+                            : 'border-amber-400/55 bg-amber-950/70 text-amber-200'
+                      }`}
+                    >
+                      命中 {filteredEntries.length}/{entries.length}
+                    </span>
+                    {chapterStats.length < 2 && speakerStats.length < 2 && (
+                      <button
+                        type="button"
+                        onClick={resetAllFilters}
+                        className={`shrink-0 border px-1.5 py-0.5 text-[10px] font-black transition ${
+                          isWarm
+                            ? 'border-[#b45309]/50 bg-[#fff4d4] text-[#7c2d12] hover:bg-[#fde68a]'
+                            : 'border-amber-400/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
+                        }`}
+                      >
+                        重置
+                      </button>
+                    )}
+                  </>
                 )}
 
                 <div className="relative w-full max-w-[235px] [[data-px-fullscreen=true]_&]:max-w-[300px]">
@@ -594,7 +855,96 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Speaker Quick-Filter Chips (auto-derived from unique speakers) */}
+            {/* Row 2: Chapter Quick-Jump Selector (shown whenever multiple chapters/acts exist) */}
+            {chapterStats.length >= 2 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-black ${
+                    isWarm ? 'text-[#754822]' : 'text-slate-400'
+                  }`}
+                >
+                  <PixelUiIcon name="books" size={11} />
+                  <span>章节跳转</span>
+                </span>
+                <select
+                  aria-label="按章节或幕次快速跳转筛选"
+                  value={activeChapter}
+                  onChange={(e) => handleSelectChapter(e.target.value)}
+                  className={`min-w-0 max-w-[280px] flex-1 border px-2 py-0.5 text-[11px] font-black tabular-nums outline-none sm:flex-initial sm:min-w-[220px] [[data-px-fullscreen=true]_&]:max-w-[380px] ${
+                    isWarm
+                      ? 'border-[#b4834b] bg-[#fffaf0] text-[#3d2210] focus:border-[#d97706]'
+                      : 'border-slate-600 bg-[#0c0a15] text-amber-100 focus:border-amber-400'
+                  }`}
+                >
+                  <option
+                    value="all"
+                    className={
+                      isWarm ? 'bg-[#fffaf0] text-[#3d2210]' : 'bg-[#131020] text-slate-100'
+                    }
+                  >
+                    全部章节（{chapterStats.length} 章 · {entries.length} 条）
+                  </option>
+                  {chapterStats.map((ch) => (
+                    <option
+                      key={ch.chapter}
+                      value={ch.chapter}
+                      className={
+                        isWarm
+                          ? 'bg-[#fffaf0] text-[#3d2210]'
+                          : 'bg-[#131020] text-slate-100'
+                      }
+                    >
+                      {ch.chapter}（{ch.count} 条 · #{String(ch.firstSeq).padStart(2, '0')}）
+                    </option>
+                  ))}
+                </select>
+                {activeChapter !== 'all' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleJumpChapterInTimeline(activeChapter)}
+                      title={`退出单章筛选，并在完整时间线中直接定位到「${activeChapter}」`}
+                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[10px] font-black transition ${
+                        isWarm
+                          ? 'border-[#b45309]/55 bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'
+                          : 'border-sky-400/50 bg-sky-950/60 text-sky-200 hover:bg-sky-900/60'
+                      }`}
+                    >
+                      <LocateFixed className="h-3 w-3 shrink-0" />
+                      <span>全文定位</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectChapter('all')}
+                      title="显示全部章节"
+                      className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition ${
+                        isWarm
+                          ? 'border-[#c8a26a] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fde68a]/60'
+                          : 'border-slate-700 bg-[#1b162b] text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <X className="h-3 w-3 shrink-0" />
+                      <span>全部章</span>
+                    </button>
+                  </>
+                )}
+                {speakerStats.length < 2 && hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className={`ml-auto shrink-0 border px-2 py-0.5 text-[10px] font-black transition ${
+                      isWarm
+                        ? 'border-[#b45309]/50 bg-[#fff4d4] text-[#7c2d12] hover:bg-[#fde68a]'
+                        : 'border-amber-400/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
+                    }`}
+                  >
+                    重置筛选
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Row 3: Speaker Quick-Filter Chips (auto-derived from unique speakers) */}
             {speakerStats.length >= 2 && (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
                 <span
@@ -699,13 +1049,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   <div className="px-4 text-xs font-black">
                     {entries.length === 0
                       ? '当前尚未触发剧情对话，继续探索后这里会自动记录每一句台词与线索。'
-                      : '没有匹配的剧情记录，试试清空搜索词或切换角色筛选。'}
+                      : onlyBookmarked && tabCounts.bookmarked === 0
+                        ? '当前回放还没有收藏的伏笔台词，点击任意台词右上角「收藏伏笔」即可永久标记。'
+                        : '没有匹配的剧情记录，试试清空搜索词、取消书签筛选或切换章节/角色。'}
                   </div>
                   {hasActiveFilter && (
                     <button
                       type="button"
                       onClick={resetAllFilters}
-                      className={`mt-1 border-2 px-3 py-1 text-[11px] font-black transition ${
+                      className={`mt-1 border-2 px-3 py-1 text-[11px] font-black tabular-nums transition ${
                         isWarm
                           ? 'border-[#593318] bg-[#fde08d] text-[#2a170b] hover:brightness-105'
                           : 'border-amber-400/70 bg-amber-500/20 text-amber-100 hover:bg-amber-500/35'
@@ -716,8 +1068,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   )}
                 </div>
               ) : (
-                filteredEntries.map((item) => {
-                  const { entry, seqNum, speaker, chapter, text } = item;
+                filteredEntries.map((item, visibleIdx) => {
+                  const { entry, seqNum, speaker, chapter, text, bookmarkKey } = item;
                   const tag = entry.tag ?? 'dialogue';
                   const tagMeta = TAG_META[tag];
                   const hasHdPortrait = Boolean(
@@ -725,90 +1077,212 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       resolveCastPortraitId(entry.speakerId, speaker),
                   );
                   const isSpeakerFocused = activeSpeaker === speaker;
+                  const isChapterFocused = Boolean(chapter && activeChapter === chapter);
+                  const isBookmarked = bookmarkedKeys.has(bookmarkKey);
+                  const prevChapter =
+                    visibleIdx > 0 ? filteredEntries[visibleIdx - 1].chapter : undefined;
+                  const showChapterDivider = Boolean(
+                    chapter &&
+                      chapterStats.length >= 2 &&
+                      activeChapter === 'all' &&
+                      chapter !== prevChapter,
+                  );
 
                   return (
-                    <div
-                      key={entry.id}
-                      className={`flex items-start gap-2.5 border p-2.5 transition [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:p-3.5 ${
-                        isWarm
-                          ? 'border-[#d6b888] bg-[#fffaf0]'
-                          : 'border-[#352b54] bg-[#161226]/95'
-                      }`}
-                    >
-                      {hasHdPortrait ? (
-                        <PixelPortrait
-                          npcId={entry.speakerId}
-                          speakerName={speaker}
-                          expression={entry.expression}
-                          dialogueText={text}
-                          size="sm"
-                          tone={isWarm ? 'wood' : 'sky'}
-                        />
-                      ) : (
+                    <React.Fragment key={entry.id}>
+                      {showChapterDivider && chapter && (
                         <div
-                          className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 ${
-                            isWarm
-                              ? 'border-[#7c4a1d]/60 bg-[#f6e6c4]'
-                              : 'border-[#4a3b75] bg-[#1e1833]'
+                          ref={(node) => {
+                            if (node && !chapterAnchorRefs.current.has(chapter)) {
+                              chapterAnchorRefs.current.set(chapter, node);
+                            }
+                          }}
+                          className={`flex items-center gap-2 pt-1.5 pb-0.5 text-[10px] font-black ${
+                            isWarm ? 'text-[#7c4a1d]' : 'text-amber-300/90'
                           }`}
                         >
-                          <PixelUiIcon name={tagMeta.icon} size={18} />
+                          <span
+                            aria-hidden="true"
+                            className={`h-[1px] flex-1 ${
+                              isWarm ? 'bg-[#c8a26a]/70' : 'bg-[#3b2d63]'
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSelectChapter(chapter)}
+                            title={`只看「${chapter}」的全部记录`}
+                            className={`inline-flex max-w-[75%] items-center gap-1 border px-2 py-0.5 transition ${
+                              isWarm
+                                ? 'border-[#b4834b] bg-[#f4e2bf] text-[#451a03] hover:bg-[#fde68a]'
+                                : 'border-amber-400/40 bg-[#1a142d] text-amber-200 hover:border-amber-300'
+                            }`}
+                          >
+                            <PixelUiIcon name="books" size={10} />
+                            <span className="truncate">
+                              {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                            </span>
+                            <span className="shrink-0 font-mono text-[9px] opacity-75 tabular-nums">
+                              #{String(seqNum).padStart(2, '0')}
+                            </span>
+                          </button>
+                          <span
+                            aria-hidden="true"
+                            className={`h-[1px] flex-1 ${
+                              isWarm ? 'bg-[#c8a26a]/70' : 'bg-[#3b2d63]'
+                            }`}
+                          />
                         </div>
                       )}
 
-                      <div className="min-w-0 flex-1">
-                        <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setSelectedSpeaker(isSpeakerFocused ? 'all' : speaker);
-                            }}
-                            title={
-                              isSpeakerFocused
-                                ? '点击取消角色筛选'
-                                : `点击只看「${speaker}」的全部台词`
-                            }
-                            className={`text-left text-xs font-black underline-offset-2 hover:underline [[data-px-fullscreen=true]_&]:text-[13px] ${
-                              isWarm ? 'text-[#451a03]' : 'text-amber-200'
+                      <div
+                        ref={(node) => {
+                          if (
+                            node &&
+                            chapter &&
+                            !showChapterDivider &&
+                            !chapterAnchorRefs.current.has(chapter)
+                          ) {
+                            chapterAnchorRefs.current.set(chapter, node);
+                          }
+                        }}
+                        className={`flex items-start gap-2.5 border p-2.5 transition [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:p-3.5 ${
+                          isBookmarked
+                            ? isWarm
+                              ? 'border-[#d6b888] border-l-[3px] border-l-[#d97706] bg-[#fff8e1]'
+                              : 'border-[#4a3975] border-l-[3px] border-l-amber-400 bg-[#1c1630]/95'
+                            : isWarm
+                              ? 'border-[#d6b888] bg-[#fffaf0]'
+                              : 'border-[#352b54] bg-[#161226]/95'
+                        }`}
+                      >
+                        {hasHdPortrait ? (
+                          <PixelPortrait
+                            npcId={entry.speakerId}
+                            speakerName={speaker}
+                            expression={entry.expression}
+                            dialogueText={text}
+                            size="sm"
+                            tone={isWarm ? 'wood' : 'sky'}
+                          />
+                        ) : (
+                          <div
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 ${
+                              isWarm
+                                ? 'border-[#7c4a1d]/60 bg-[#f6e6c4]'
+                                : 'border-[#4a3b75] bg-[#1e1833]'
                             }`}
                           >
-                            {renderHighlightedText(speaker, trimmedQuery, isWarm)}
-                          </button>
-                          <span
-                            className={`inline-flex items-center gap-0.5 border px-1.5 py-0.2 text-[10px] font-black ${
-                              isWarm ? tagMeta.warmCls : tagMeta.mysteryCls
-                            }`}
-                          >
-                            <PixelUiIcon name={tagMeta.icon} size={10} />
-                            <span>{tagMeta.label}</span>
-                          </span>
-                          {chapter && (
-                            <span
-                              className={`text-[10px] font-bold ${
-                                isWarm ? 'text-[#8c5a2b]' : 'text-slate-400'
+                            <PixelUiIcon name={tagMeta.icon} size={18} />
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setSelectedSpeaker(isSpeakerFocused ? 'all' : speaker);
+                              }}
+                              title={
+                                isSpeakerFocused
+                                  ? '点击取消角色筛选'
+                                  : `点击只看「${speaker}」的全部台词`
+                              }
+                              className={`text-left text-xs font-black underline-offset-2 hover:underline [[data-px-fullscreen=true]_&]:text-[13px] ${
+                                isWarm ? 'text-[#451a03]' : 'text-amber-200'
                               }`}
                             >
-                              · {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                              {renderHighlightedText(speaker, trimmedQuery, isWarm)}
+                            </button>
+                            <span
+                              className={`inline-flex items-center gap-0.5 border px-1.5 py-0.2 text-[10px] font-black ${
+                                isWarm ? tagMeta.warmCls : tagMeta.mysteryCls
+                              }`}
+                            >
+                              <PixelUiIcon name={tagMeta.icon} size={10} />
+                              <span>{tagMeta.label}</span>
                             </span>
-                          )}
-                          <span
-                            className={`ml-auto font-mono text-[10px] tabular-nums ${
-                              isWarm ? 'text-[#a1784d]' : 'text-slate-500'
+                            {chapter &&
+                              (chapterStats.length >= 2 ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSelectChapter(isChapterFocused ? 'all' : chapter)
+                                  }
+                                  title={
+                                    isChapterFocused
+                                      ? '点击取消章节筛选'
+                                      : `点击只看「${chapter}」的全部记录`
+                                  }
+                                  className={`max-w-[180px] truncate text-left text-[10px] font-bold underline-offset-2 hover:underline ${
+                                    isChapterFocused
+                                      ? isWarm
+                                        ? 'text-[#b45309]'
+                                        : 'text-amber-300'
+                                      : isWarm
+                                        ? 'text-[#8c5a2b]'
+                                        : 'text-slate-400'
+                                  }`}
+                                >
+                                  · {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                                </button>
+                              ) : (
+                                <span
+                                  className={`text-[10px] font-bold ${
+                                    isWarm ? 'text-[#8c5a2b]' : 'text-slate-400'
+                                  }`}
+                                >
+                                  · {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                                </span>
+                              ))}
+
+                            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                aria-pressed={isBookmarked}
+                                onClick={() => toggleBookmark(bookmarkKey)}
+                                title={
+                                  isBookmarked
+                                    ? '点击取消收藏该条伏笔台词'
+                                    : '收藏此条台词或伏笔，便于后续推理复盘'
+                                }
+                                className={`inline-flex items-center gap-1 border px-1.5 py-[1px] text-[10px] font-black transition ${
+                                  isBookmarked
+                                    ? isWarm
+                                      ? 'border-[#b45309] bg-[#fde68a] text-[#593318]'
+                                      : 'border-amber-300/80 bg-amber-400/25 text-amber-200'
+                                    : isWarm
+                                      ? 'border-[#d6b888] bg-[#fffaf0]/80 text-[#9a6b3e] hover:border-[#b45309] hover:bg-[#fef3c7] hover:text-[#593318]'
+                                      : 'border-slate-700/90 bg-[#120e1f]/70 text-slate-400 hover:border-amber-400/55 hover:text-amber-200'
+                                }`}
+                              >
+                                <Star
+                                  className={`h-2.5 w-2.5 shrink-0 ${
+                                    isBookmarked ? 'fill-current' : ''
+                                  }`}
+                                />
+                                <span>{isBookmarked ? '已收藏' : '收藏伏笔'}</span>
+                              </button>
+                              <span
+                                className={`font-mono text-[10px] tabular-nums ${
+                                  isWarm ? 'text-[#a1784d]' : 'text-slate-500'
+                                }`}
+                              >
+                                #{String(seqNum).padStart(2, '0')}
+                              </span>
+                            </div>
+                          </div>
+                          <div
+                            className={`whitespace-pre-wrap text-xs leading-relaxed font-semibold [[data-px-fullscreen=true]_&]:text-[13px] [[data-px-fullscreen=true]_&]:leading-relaxed ${
+                              isWarm ? 'text-[#3d2210]' : 'text-slate-100/95'
                             }`}
                           >
-                            #{String(seqNum).padStart(2, '0')}
-                          </span>
-                        </div>
-                        <div
-                          className={`whitespace-pre-wrap text-xs leading-relaxed font-semibold [[data-px-fullscreen=true]_&]:text-[13px] [[data-px-fullscreen=true]_&]:leading-relaxed ${
-                            isWarm ? 'text-[#3d2210]' : 'text-slate-100/95'
-                          }`}
-                        >
-                          {renderHighlightedText(text, trimmedQuery, isWarm)}
+                            {renderHighlightedText(text, trimmedQuery, isWarm)}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    </React.Fragment>
                   );
                 })
               )}
@@ -876,10 +1350,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
               : 'border-[#3b2d63]/90 bg-[#131020] text-slate-300'
           }`}
         >
-          <span className="truncate">
+          <span className="truncate tabular-nums">
             {hasActiveFilter
-              ? `当前显示 ${filteredEntries.length} / ${entries.length} 条筛选结果 · 点击角色名可快速聚焦`
-              : '点击任意角色名可快速聚焦台词 · 支持搜索高亮与全屏阅读'}
+              ? `当前显示 ${filteredEntries.length} / ${entries.length} 条筛选结果 · 已收藏 ${tabCounts.bookmarked} 条伏笔`
+              : `已收藏 ${tabCounts.bookmarked} 条伏笔 · 点击角色或章节可快速聚焦`}
           </span>
           <button
             type="button"
