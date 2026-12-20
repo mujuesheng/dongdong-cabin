@@ -18,6 +18,21 @@ export type InputCode = string;
 
 export type KeybindSlots = [InputCode | null, InputCode | null];
 export type KeybindMap = Record<DungeonActionId, KeybindSlots>;
+export type Keybinds = KeybindMap;
+
+export type KeybindPresetId = 'classic_wasd' | 'arrows_zxc' | 'compact_home';
+
+export interface KeybindPreset {
+  id: KeybindPresetId;
+  name: string;
+  summary: string;
+  binds: KeybindMap;
+}
+
+export interface KeybindConflict {
+  code: InputCode;
+  actions: DungeonActionId[];
+}
 
 export interface ActionMeta {
   id: DungeonActionId;
@@ -61,6 +76,67 @@ export const PRESET_RIGHT_CLICK_DASH: KeybindMap = {
   dash: ['mouse2', 'shift'],
   spell: ['q', 'u'],
 };
+
+/**
+ * Curated ergonomic keybind presets (all conflict-free and clear of reserved 1-6 / F1-F12 / Escape / Meta keys).
+ */
+export const KEYBIND_PRESETS: readonly KeybindPreset[] = [
+  {
+    id: 'classic_wasd',
+    name: '经典 WASD + 鼠键',
+    summary: 'WASD / 方向键移动，空格跳跃，鼠标左键 / J 攻击，Shift / K 冲刺，鼠标右键 / U 魂波，L / H 回血，E / F 交互',
+    binds: {
+      moveLeft: ['a', 'arrowleft'],
+      moveRight: ['d', 'arrowright'],
+      up: ['w', 'arrowup'],
+      down: ['s', 'arrowdown'],
+      jump: [' ', null],
+      attack: ['mouse0', 'j'],
+      dash: ['shift', 'k'],
+      spell: ['mouse2', 'u'],
+      heal: ['l', 'h'],
+      interact: ['e', 'f'],
+    },
+  },
+  {
+    id: 'arrows_zxc',
+    name: '经典方向键 + ZXC',
+    summary: '右手方向键走位，左手 Z 跳跃、X 攻击、C / Shift 冲刺、A 魂波、S 回血、D / Enter 交互，纯键盘动作手感',
+    binds: {
+      moveLeft: ['arrowleft', null],
+      moveRight: ['arrowright', null],
+      up: ['arrowup', null],
+      down: ['arrowdown', null],
+      jump: ['z', ' '],
+      attack: ['x', 'mouse0'],
+      dash: ['c', 'shift'],
+      spell: ['a', 'mouse2'],
+      heal: ['s', 'q'],
+      interact: ['d', 'enter'],
+    },
+  },
+  {
+    id: 'compact_home',
+    name: '紧凑主行 WASD + JKL',
+    summary: '双手自然停放主键盘行：WASD 移动、空格跳跃、J / 左键攻击、K / 右键冲刺、I / Q 魂波、O / H 回血、E / U 交互',
+    binds: {
+      moveLeft: ['a', 'arrowleft'],
+      moveRight: ['d', 'arrowright'],
+      up: ['w', 'arrowup'],
+      down: ['s', 'arrowdown'],
+      jump: [' ', null],
+      attack: ['j', 'mouse0'],
+      dash: ['k', 'mouse2'],
+      spell: ['i', 'q'],
+      heal: ['o', 'h'],
+      interact: ['e', 'u'],
+    },
+  },
+];
+
+export function getKeybindPreset(presetId: KeybindPresetId): KeybindPreset {
+  return KEYBIND_PRESETS.find((preset) => preset.id === presetId) ?? KEYBIND_PRESETS[0];
+}
 
 const STORAGE_KEY = 'dongdong_dungeon_keybinds_v1';
 
@@ -248,4 +324,45 @@ export function rebindAction(
   }
 
   return { next, conflictLabel };
+}
+
+/**
+ * Applies a named ergonomic preset, persists it to localStorage, and returns a fresh cloned KeybindMap.
+ */
+export function applyKeybindPreset(presetId: KeybindPresetId): KeybindMap {
+  const preset = getKeybindPreset(presetId);
+  const next = cloneKeybinds(preset.binds);
+  saveKeybinds(next);
+  return next;
+}
+
+/**
+ * Detects duplicate key bindings across (or within) actions.
+ * Returns an empty array when the binding map is completely conflict-free.
+ */
+export function detectKeybindConflicts(binds: Partial<KeybindMap>): KeybindConflict[] {
+  const codeToActions = new Map<InputCode, DungeonActionId[]>();
+
+  for (const meta of DUNGEON_ACTIONS) {
+    const slots = binds[meta.id];
+    if (!Array.isArray(slots)) continue;
+    for (const raw of slots) {
+      if (typeof raw !== 'string' || raw.length === 0) continue;
+      const code: InputCode = raw === ' ' ? ' ' : raw.toLowerCase();
+      const existing = codeToActions.get(code);
+      if (existing) {
+        existing.push(meta.id);
+      } else {
+        codeToActions.set(code, [meta.id]);
+      }
+    }
+  }
+
+  const conflicts: KeybindConflict[] = [];
+  for (const [code, actions] of codeToActions.entries()) {
+    if (actions.length > 1) {
+      conflicts.push({ code, actions });
+    }
+  }
+  return conflicts;
 }

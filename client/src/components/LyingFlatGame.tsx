@@ -65,7 +65,21 @@ import {
 } from '../lib/lyingFlatMap';
 import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
 import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
-import type { HoneyPuddle } from '../lib/lyingFlatFurryVfx';
+import {
+  drawDormDoorCrisisPing,
+  drawHunterSkillTelegraph,
+  drawTurretUpgradeSparkle,
+  type HoneyPuddle,
+} from '../lib/lyingFlatFurryVfx';
+import {
+  getBuildingUpgradePreview,
+  getLyingFlatMasterySummary,
+  loadLyingFlatMapMastery,
+  recordLyingFlatMatchResult,
+  type LyingFlatEfficiencyBadge,
+  type LyingFlatMapMasteryEntry,
+  type LyingFlatMasterySummary,
+} from '../lib/lyingFlatCodexMeta';
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
 import { soundEngine } from '../lib/sound';
@@ -136,6 +150,14 @@ interface UpgradeFlashRing {
   color: string;
 }
 
+interface UpgradeSparklePing {
+  x: number;
+  y: number;
+  ageMs: number;
+  durationMs: number;
+  accentHex: string;
+}
+
 interface HunterEnrageBannerState {
   level: number;
   title: string;
@@ -146,6 +168,8 @@ interface HunterEnrageBannerState {
 }
 
 const MAX_UPGRADE_FLASH_RINGS = 16;
+const MAX_UPGRADE_SPARKLE_PINGS = 24;
+const UPGRADE_SPARKLE_LIFETIME_MS = 450;
 const HUNTER_ENRAGE_BANNER_MS = 1600;
 
 interface SimState {
@@ -270,6 +294,23 @@ function stripLyingFlatUiEmoji(text: string): string {
 function formatCompactRate(value: number): string {
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function formatMasteryTime(sec: number): string {
+  const safe = Math.max(0, Math.round(sec));
+  const mins = Math.floor(safe / 60);
+  const remSec = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(remSec).padStart(2, '0')}`;
+}
+
+function getEfficiencyBadgeClass(badge: LyingFlatEfficiencyBadge): string {
+  if (badge === '超高性价比') {
+    return 'border-emerald-400/60 bg-emerald-950/75 text-emerald-200';
+  }
+  if (badge === '高阶质变') {
+    return 'border-fuchsia-400/60 bg-fuchsia-950/75 text-fuchsia-200';
+  }
+  return 'border-sky-400/60 bg-sky-950/75 text-sky-200';
 }
 
 function getNextHunterMilestone(level: number): { level: number; label: string } {
@@ -491,6 +532,18 @@ export function LyingFlatGame({
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
   shopRef.current = shop;
+  const [mapMastery, setMapMastery] = useState<Record<string, LyingFlatMapMasteryEntry>>(() =>
+    loadLyingFlatMapMastery()
+  );
+  const [masterySummary, setMasterySummary] = useState<LyingFlatMasterySummary>(() =>
+    getLyingFlatMasterySummary()
+  );
+  const refreshMapMastery = useCallback(() => {
+    setMapMastery(loadLyingFlatMapMastery());
+    setMasterySummary(getLyingFlatMasterySummary());
+  }, []);
+  const matchRecordedRef = useRef(false);
+  const [hoveredBuildKind, setHoveredBuildKind] = useState<BuildingKind | null>(null);
   const onVictoryRef = useRef(onVictory);
   onVictoryRef.current = onVictory;
 
@@ -565,6 +618,7 @@ export function LyingFlatGame({
     lyingFlatBgm.stop(0.18);
     stopInstanceAmbient(0.25);
     pixelFxRef.current.clear();
+    upgradeSparklesRef.current = [];
     onExitToWorld(returnZone);
   };
   const handleExitRef = useRef(handleExitToCabin);
@@ -574,6 +628,7 @@ export function LyingFlatGame({
     createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
   );
   const pixelFxRef = useRef<PixelFxManager>(new PixelFxManager(12));
+  const upgradeSparklesRef = useRef<UpgradeSparklePing[]>([]);
   const fxThrottleRef = useRef({
     turretHit: 0,
     frostNova: 0,
@@ -585,6 +640,7 @@ export function LyingFlatGame({
 
   const resetPixelFx = () => {
     pixelFxRef.current.clear();
+    upgradeSparklesRef.current = [];
     fxThrottleRef.current = {
       turretHit: 0,
       frostNova: 0,
@@ -1301,6 +1357,26 @@ export function LyingFlatGame({
     });
   };
 
+  const spawnUpgradeSparkle = (
+    tx: number,
+    ty: number,
+    accentHex = '#facc15',
+    durationMs = UPGRADE_SPARKLE_LIFETIME_MS
+  ) => {
+    const pos = tileToWorldCenter(tx, ty);
+    const list = upgradeSparklesRef.current;
+    if (list.length >= MAX_UPGRADE_SPARKLE_PINGS) {
+      list.shift();
+    }
+    list.push({
+      x: pos.x,
+      y: pos.y,
+      ageMs: 0,
+      durationMs,
+      accentHex,
+    });
+  };
+
   const triggerHunterMilestoneBanner = (level: number) => {
     const sim = simRef.current;
     if (level !== 3 && level !== 5 && level < 8) return;
@@ -1411,6 +1487,8 @@ export function LyingFlatGame({
     lyingFlatBgm.unlock();
     lyingFlatBgm.setMood('countdown');
     resetPixelFx();
+    matchRecordedRef.current = false;
+    setHoveredBuildKind(null);
     setMode(chosenMode);
     setShopOpen(false);
     setCodexOpen(false);
@@ -1488,6 +1566,7 @@ export function LyingFlatGame({
     const pos = tileToWorldCenter(room.bedTx, room.bedTy);
     lyingFlatBgm.playDoorUpgrade();
     spawnUpgradeFlashRing(room.bedTx, room.bedTy, '#fde047');
+    spawnUpgradeSparkle(room.bedTx, room.bedTy, '#facc15');
     pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.52,
       palette: 'gold',
@@ -1540,6 +1619,7 @@ export function LyingFlatGame({
     const pos = tileToWorldCenter(room.doorTx, room.doorTy);
     lyingFlatBgm.playDoorUpgrade();
     spawnUpgradeFlashRing(room.doorTx, room.doorTy, '#fde047');
+    spawnUpgradeSparkle(room.doorTx, room.doorTy, '#38bdf8');
     pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.54,
       palette: 'gold',
@@ -1707,6 +1787,13 @@ export function LyingFlatGame({
     const pos = tileToWorldCenter(tx, ty);
     lyingFlatBgm.playBuild();
     spawnUpgradeFlashRing(tx, ty, '#fde047');
+    const buildSparkleHex =
+      kind === 'turret'
+        ? TURRET_LEVELS[0].color
+        : kind === 'console'
+          ? '#38bdf8'
+          : '#a78bfa';
+    spawnUpgradeSparkle(tx, ty, buildSparkleHex);
     pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.48,
       palette: 'gold',
@@ -1791,6 +1878,13 @@ export function LyingFlatGame({
     const pos = tileToWorldCenter(b.tx, b.ty);
     lyingFlatBgm.playDoorUpgrade();
     spawnUpgradeFlashRing(b.tx, b.ty, '#fde047');
+    const upSparkleHex =
+      b.kind === 'turret'
+        ? getTurretSpec(b.level).color
+        : b.kind === 'console'
+          ? '#38bdf8'
+          : '#facc15';
+    spawnUpgradeSparkle(b.tx, b.ty, upSparkleHex);
     pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.52,
       palette: 'gold',
@@ -1986,6 +2080,19 @@ export function LyingFlatGame({
     };
     setShop(nextShop);
     saveLyingFlatSave(nextShop);
+    if (!matchRecordedRef.current) {
+      matchRecordedRef.current = true;
+      recordLyingFlatMatchResult({
+        mapId: sim.mapId,
+        won,
+        elapsedSec: won
+          ? Math.max(1, Math.round(sim.elapsedNightSec))
+          : Math.max(0, Math.round(sim.elapsedNightSec)),
+        hunterLevel: sim.hunter.level,
+        wave: sim.wave,
+      });
+      refreshMapMastery();
+    }
     if (won) {
       sim.hitstopMs = Math.max(sim.hitstopMs, 65);
       lyingFlatBgm.playVictory();
@@ -3980,6 +4087,15 @@ export function LyingFlatGame({
           sim.upgradeRings = sim.upgradeRings.filter((r) => r.lifeMs > 0);
         }
 
+        if (upgradeSparklesRef.current.length > 0) {
+          for (const sp of upgradeSparklesRef.current) {
+            sp.ageMs += dtMs;
+          }
+          upgradeSparklesRef.current = upgradeSparklesRef.current.filter(
+            (sp) => sp.ageMs < sp.durationMs
+          );
+        }
+
         if (sim.hunterBanner) {
           sim.hunterBanner.lifeMs -= dtMs;
           if (sim.hunterBanner.lifeMs <= 0) {
@@ -4069,8 +4185,66 @@ export function LyingFlatGame({
                 (sim.doorUnderAttackMs > 0 || (sim.roomAttackMs[pRoom.id] ?? 0) > 0)
             );
 
-            // World-space pass: Building Upgrade Pop Flash Rings + Critical Door Tile Indicator
-            if (sim.upgradeRings.length > 0 || doorCriticalUnderAttack) {
+            // Intact dorm doors (both player and AI roommates) below 35% HP trigger crisis pings
+            const crisisRooms = sim.rooms.filter(
+              (r) =>
+                !r.isBreached &&
+                r.ownerId !== null &&
+                r.doorMaxHp > 0 &&
+                r.doorHp > 0 &&
+                r.doorHp / r.doorMaxHp < 0.35
+            );
+
+            // Dream Hunter skill windup / cast / enraged burst telegraph
+            let hunterTelegraph: {
+              radiusPx: number;
+              progress01: number;
+              colorHex: string;
+            } | null = null;
+            const th = sim.hunter;
+            if (th.state !== 'waiting' && sim.countdownSec <= 0) {
+              if (th.shockAnimMs > 0) {
+                const shockTotal = sim.mode === 'hunter' ? 700 : 680;
+                hunterTelegraph = {
+                  radiusPx: Math.round(TILE_SIZE * 2.15),
+                  progress01: Math.max(0, Math.min(1, 1 - th.shockAnimMs / shockTotal)),
+                  colorHex: '#e879f9',
+                };
+              } else if (
+                sim.mode !== 'hunter' &&
+                th.level >= 5 &&
+                th.state === 'attackDoor' &&
+                th.shockCdMs > 0 &&
+                th.shockCdMs <= 1600
+              ) {
+                hunterTelegraph = {
+                  radiusPx: Math.round(TILE_SIZE * 1.9),
+                  progress01: Math.max(0, Math.min(1, 1 - th.shockCdMs / 1600)),
+                  colorHex: '#c084fc',
+                };
+              } else if (th.enragedMs > 0) {
+                const rageTotal = sim.mode === 'hunter' ? HUNTER_SKILL_Q_DURATION_MS : 5200;
+                const rageElapsed = Math.max(0, rageTotal - th.enragedMs);
+                const rageProgress =
+                  rageElapsed < 1100
+                    ? Math.min(1, rageElapsed / 1100)
+                    : Math.max(0.22, (th.enragedMs / rageTotal) * 0.72);
+                hunterTelegraph = {
+                  radiusPx: Math.round(TILE_SIZE * 1.45),
+                  progress01: rageProgress,
+                  colorHex: '#fb7185',
+                };
+              }
+            }
+
+            // World-space pass: Upgrade Flash Rings + Upgrade Sparkles + Hunter Telegraph + Door Crisis Pings
+            if (
+              sim.upgradeRings.length > 0 ||
+              upgradeSparklesRef.current.length > 0 ||
+              crisisRooms.length > 0 ||
+              hunterTelegraph !== null ||
+              doorCriticalUnderAttack
+            ) {
               const ovZoom = Math.max(0.25, sim.zoom);
               ctx.save();
               ctx.imageSmoothingEnabled = false;
@@ -4125,26 +4299,47 @@ export function LyingFlatGame({
                 ctx.fillRect(x0 + size - tick + 1, y0 + size - 1, tick, 2);
                 ctx.fillRect(x0 + size - 1, y0 + size - tick + 1, 2, tick);
               }
+              ctx.globalAlpha = 1;
 
-              // 2) Player Door Critical Low-HP World Marker + Floating `◆ 房门告急!` Tag
+              // 1.5) Crisp 8-pixel Diamond Upgrade / Build Sparkle Pings (~450ms lifetime)
+              for (const sp of upgradeSparklesRef.current) {
+                const p01 = Math.max(0, Math.min(0.999, sp.ageMs / sp.durationMs));
+                drawTurretUpgradeSparkle(ctx, sp.x, sp.y, p01, sp.accentHex);
+              }
+
+              // 1.75) Dream Hunter Skill Windup / Cast / Enraged Burst Telegraph
+              if (hunterTelegraph) {
+                drawHunterSkillTelegraph(
+                  ctx,
+                  th.x,
+                  th.y,
+                  hunterTelegraph.radiusPx,
+                  hunterTelegraph.progress01,
+                  hunterTelegraph.colorHex,
+                  now
+                );
+              }
+
+              // 2) Intact Dorm Door Crisis Pings (< 35% HP, both player and AI roommates)
+              for (const room of crisisRooms) {
+                const dCenter = tileToWorldCenter(room.doorTx, room.doorTy);
+                drawDormDoorCrisisPing(
+                  ctx,
+                  dCenter.x,
+                  dCenter.y,
+                  room.doorHp / room.doorMaxHp,
+                  now
+                );
+              }
+
+              // 2.5) Player Door Critical Low-HP World Tag (stacked cleanly above crisis `!` badge)
               if (doorCriticalUnderAttack && pRoom) {
-                const pulse = reducedFlash ? 0.55 : 0.5 + 0.5 * Math.sin(now * 0.014);
-                const dx0 = pRoom.doorTx * TILE_SIZE - 2;
-                const dy0 = pRoom.doorTy * TILE_SIZE - 2;
-                const dSize = TILE_SIZE + 4;
-                ctx.globalAlpha = 0.45 + 0.45 * pulse;
-                ctx.fillStyle = '#f43f5e';
-                ctx.fillRect(dx0, dy0, dSize, 2);
-                ctx.fillRect(dx0, dy0 + dSize - 2, dSize, 2);
-                ctx.fillRect(dx0, dy0, 2, dSize);
-                ctx.fillRect(dx0 + dSize - 2, dy0, 2, dSize);
-
                 const dCenter = tileToWorldCenter(pRoom.doorTx, pRoom.doorTy);
                 const bob = reducedFlash ? 0 : Math.round(Math.sin(now * 0.012) * 2);
                 const tagW = 68;
                 const tagH = 14;
                 const tagX = Math.round(dCenter.x - tagW / 2);
-                const tagY = Math.round(dCenter.y - TILE_SIZE * 0.85 - tagH / 2 - bob);
+                const tagY = Math.round(dCenter.y - TILE_SIZE * 1.48 - tagH / 2 - bob);
                 ctx.globalAlpha = 0.94;
                 ctx.fillStyle = '#f43f5e';
                 ctx.fillRect(tagX, tagY, tagW, tagH);
@@ -5962,25 +6157,56 @@ export function LyingFlatGame({
             {/* Tile-Specific Contextual Drawer */}
             {hud.selectedKind === 'empty' && (
               <div data-no-fullscreen="true" className="px-modal p-2">
-                <div className="mb-1 flex items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <PixelUiIcon name="decor" size={14} />
-                    <span>选择建筑建造于当前空地</span>
-                    <span className="hidden rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.2 text-[9px] font-black text-amber-300 sm:inline">
-                      [1]-[4] 速建 · [Esc] 取消
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      simRef.current.selectedTile = null;
-                      syncHudNow();
-                    }}
-                    className="px-btn !min-h-[22px] !py-0.5 text-[10px]"
-                  >
-                    关闭 [Esc]
-                  </button>
-                </div>
+                {(() => {
+                  const previewKind: BuildingKind = hoveredBuildKind ?? 'turret';
+                  const previewName =
+                    previewKind === 'turret'
+                      ? TURRET_LEVELS[0].name
+                      : previewKind === 'console'
+                        ? CONSOLE_LEVELS[0].name
+                        : SPECIAL_BUILDINGS[previewKind].name;
+                  const buildPreview = getBuildingUpgradePreview(previewKind, 0);
+                  return (
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <PixelUiIcon name="decor" size={14} />
+                        <span>选择建筑建造于当前空地</span>
+                        <span className="hidden rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.2 text-[9px] font-black text-amber-300 sm:inline">
+                          [1]-[4] 速建 · [Esc] 取消
+                        </span>
+                        {buildPreview && (
+                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                            <span className="text-slate-200">{previewName}</span>
+                            <span className="text-emerald-300">{buildPreview.deltaLabel}</span>
+                            {buildPreview.dpsPer100Gold !== null && (
+                              <span className="text-amber-200">
+                                {buildPreview.dpsPer100Gold} DPS/100金
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                                buildPreview.efficiencyBadge
+                              )}`}
+                            >
+                              {buildPreview.efficiencyBadge}
+                            </span>
+                          </span>
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          simRef.current.selectedTile = null;
+                          setHoveredBuildKind(null);
+                          syncHudNow();
+                        }}
+                        className="px-btn !min-h-[22px] !py-0.5 text-[10px]"
+                      >
+                        关闭 [Esc]
+                      </button>
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-3 gap-1 sm:grid-cols-5 lg:grid-cols-8">
                   {BUILD_MENU_ORDER.map((kind, idx) => {
                     const isTurret = kind === 'turret';
@@ -6013,6 +6239,11 @@ export function LyingFlatGame({
                         key={kind}
                         type="button"
                         onClick={() => handleBuildOnSelected(kind)}
+                        onMouseEnter={() => setHoveredBuildKind(kind)}
+                        onFocus={() => setHoveredBuildKind(kind)}
+                        onMouseLeave={() =>
+                          setHoveredBuildKind((cur) => (cur === kind ? null : cur))
+                        }
                         title={
                           quickKey !== null
                             ? `快捷键 [${quickKey}]：建造 ${name}`
@@ -6049,6 +6280,96 @@ export function LyingFlatGame({
               </div>
             )}
 
+            {(hud.selectedKind === 'bed' || hud.selectedKind === 'door') && (
+              <div className="px-hud-bar mx-auto flex-wrap gap-2 px-3 py-1.5 text-xs">
+                {(() => {
+                  const isBedSel = hud.selectedKind === 'bed';
+                  const curLv = isBedSel ? hud.bedLevel : hud.doorLevel;
+                  const title = isBedSel
+                    ? `${getBedSpec(curLv).name} Lv.${curLv}`
+                    : `${getDoorSpec(curLv).name} Lv.${curLv}`;
+                  const upgradePreview = getBuildingUpgradePreview(hud.selectedKind, curLv);
+                  const canUp = upgradePreview
+                    ? hud.gold >= upgradePreview.goldCost &&
+                      hud.power >= upgradePreview.energyCost
+                    : false;
+                  return (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 font-black text-amber-200">
+                        <PixelUiIcon name={isBedSel ? 'star' : 'door'} size={15} />
+                        <span>{title}</span>
+                      </span>
+                      {upgradePreview ? (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                            <span className="text-emerald-300">{upgradePreview.deltaLabel}</span>
+                            {upgradePreview.dpsPer100Gold !== null && (
+                              <span className="text-amber-200">
+                                {upgradePreview.dpsPer100Gold} DPS/100金
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                                upgradePreview.efficiencyBadge
+                              )}`}
+                            >
+                              {upgradePreview.efficiencyBadge}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={isBedSel ? handleUpgradeBed : handleUpgradeDoor}
+                            title={`快捷键 [U]：升级 ${title} → Lv.${upgradePreview.nextLevel}`}
+                            className={`px-btn ${canUp ? 'px-btn-accent' : 'opacity-65'}`}
+                          >
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <PixelUiIcon name="star" size={12} />
+                              <span>
+                                升级 Lv.{upgradePreview.nextLevel} ({upgradePreview.goldCost}
+                              </span>
+                              <PixelUiIcon name="coin" size={11} />
+                              {upgradePreview.energyCost > 0 && (
+                                <>
+                                  <span>+{upgradePreview.energyCost}</span>
+                                  <PixelUiIcon name="sparkle" size={11} />
+                                </>
+                              )}
+                              <span>)</span>
+                              <span
+                                className={`ml-0.5 rounded-[2px] border px-1 text-[9px] font-black ${
+                                  canUp
+                                    ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
+                                    : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300'
+                                }`}
+                              >
+                                [U]
+                              </span>
+                            </span>
+                          </button>
+                        </>
+                      ) : (
+                        <span className="px-plate text-[11px] text-amber-200">
+                          <PixelUiIcon name="sparkle" size={13} />
+                          已满级
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          simRef.current.selectedTile = null;
+                          syncHudNow();
+                        }}
+                        title="取消选中 (Esc)"
+                        className="px-btn !px-2 text-[10px]"
+                      >
+                        [Esc]
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
             {hud.selectedKind === 'building' && hud.selectedBuilding && (
               <div className="px-hud-bar mx-auto flex-wrap gap-2 px-3 py-2 text-xs">
                 {(() => {
@@ -6059,6 +6380,7 @@ export function LyingFlatGame({
                       : b.kind === 'console'
                       ? `${getConsoleSpec(b.level).name} Lv.${b.level}`
                       : `${SPECIAL_BUILDINGS[b.kind].name} Lv.${b.level}`;
+                  const upgradePreview = getBuildingUpgradePreview(b.kind, b.level);
                   const nextCost =
                     b.kind === 'turret'
                       ? getNextTurretSpec(b.level)
@@ -6087,6 +6409,23 @@ export function LyingFlatGame({
                         <PixelUiIcon name={BUILDING_UI_ICONS[b.kind]} size={15} />
                         <span>{title}</span>
                       </span>
+                      {upgradePreview && (
+                        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                          <span className="text-emerald-300">{upgradePreview.deltaLabel}</span>
+                          {upgradePreview.dpsPer100Gold !== null && (
+                            <span className="text-amber-200">
+                              {upgradePreview.dpsPer100Gold} DPS/100金
+                            </span>
+                          )}
+                          <span
+                            className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              upgradePreview.efficiencyBadge
+                            )}`}
+                          >
+                            {upgradePreview.efficiencyBadge}
+                          </span>
+                        </span>
+                      )}
                       {nextCost ? (
                         <button
                           type="button"
@@ -6479,22 +6818,30 @@ export function LyingFlatGame({
         {hud.phase === 'lobby' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-1.5">
             <div className="px-modal my-auto max-h-[calc(100%-8px)] w-full max-w-3xl">
-              <div className="px-modal-head px-4 py-2 sm:px-5">
-                <div className="flex items-center gap-2">
+              <div className="px-modal-head flex-nowrap px-4 py-2 sm:px-5">
+                <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="star" size={18} />
-                  <h2 className="text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                  <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
                     灵夜宿舍防线 · 午夜寝室守卫战
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleExitToCabin}
-                  title="关闭并返回上一场景 (ESC)"
-                  aria-label="关闭灵夜宿舍防线"
-                  className="px-close"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className="inline-flex shrink-0 items-center rounded-[2px] border border-amber-400/55 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black whitespace-nowrap text-amber-200 tabular-nums"
+                    title={`已三星精通 ${masterySummary.masteredMaps}/${DORM_MAPS.length} 张地图 · 累计胜场 ${masterySummary.totalWins}`}
+                  >
+                    地图精通 {masterySummary.totalStars}/{masterySummary.maxStars} ★
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleExitToCabin}
+                    title="关闭并返回上一场景 (ESC)"
+                    aria-label="关闭灵夜宿舍防线"
+                    className="px-close"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
 
               <div className="overflow-y-auto p-3 text-center sm:px-4 sm:py-3 [@media(max-height:540px)]:p-2.5">
@@ -6529,44 +6876,85 @@ export function LyingFlatGame({
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {DORM_MAPS.map((m) => {
                       const active = selectedMapId === m.id;
+                      const mastery = mapMastery[m.id];
+                      const stars = mastery?.stars ?? 0;
+                      const wins = mastery?.wins ?? 0;
+                      const fastestWinSec = mastery?.fastestWinSec ?? null;
                       return (
                         <button
                           key={m.id}
                           type="button"
                           onClick={() => handleSelectMap(m.id)}
-                          className={`px-card flex items-start justify-between gap-2 px-2.5 py-2 text-left transition ${
+                          className={`px-card flex flex-col justify-between gap-1.5 px-2.5 py-1.5 text-left transition ${
                             active
                               ? '!border-emerald-400 brightness-115'
                               : 'opacity-85 hover:opacity-100 hover:brightness-108'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-xs font-black text-white">
-                              <PixelUiIcon name="map" size={14} />
-                              <span className="truncate">{m.name}</span>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-xs font-black text-white">
+                                <PixelUiIcon name="map" size={14} />
+                                <span className="truncate">{m.name}</span>
+                              </div>
+                              <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
+                                {m.subtitle}
+                              </div>
                             </div>
-                            <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
-                              {m.subtitle}
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <span
+                                className={`rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[9px] font-black ${
+                                  active
+                                    ? 'bg-emerald-400 text-slate-950'
+                                    : 'bg-[var(--px-badge-bg)] text-violet-200'
+                                }`}
+                              >
+                                {active ? (
+                                  <span className="inline-flex items-center gap-0.5">
+                                    <PixelUiIcon name="check" size={10} />
+                                    <span>已选</span>
+                                  </span>
+                                ) : (
+                                  m.badge
+                                )}
+                              </span>
+                              <span className="text-[9px] font-bold text-[var(--px-muted)]">
+                                {m.roomCount}间
+                              </span>
                             </div>
                           </div>
-                          <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="flex items-center justify-between gap-1.5 border-t border-white/10 pt-1 text-[9px] font-bold tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <span
+                                className="inline-flex items-center gap-0.5 tracking-tight"
+                                aria-label={`地图精通 ${stars}/3 星`}
+                              >
+                                {[1, 2, 3].map((pip) => (
+                                  <span
+                                    key={pip}
+                                    className={
+                                      pip <= stars ? 'text-amber-300' : 'text-slate-600'
+                                    }
+                                  >
+                                    ★
+                                  </span>
+                                ))}
+                              </span>
+                              <span className={wins > 0 ? 'text-emerald-200' : 'text-[var(--px-muted)]'}>
+                                {wins > 0 ? `胜 ${wins} 局` : '待首胜'}
+                              </span>
+                            </span>
                             <span
-                              className={`rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[9px] font-black ${
-                                active
-                                  ? 'bg-emerald-400 text-slate-950'
-                                  : 'bg-[var(--px-badge-bg)] text-violet-200'
+                              className={`font-mono ${
+                                fastestWinSec !== null
+                                  ? 'text-amber-200'
+                                  : 'text-[var(--px-muted)]/70'
                               }`}
                             >
-                              {active ? (
-                                <span className="inline-flex items-center gap-0.5">
-                                  <PixelUiIcon name="check" size={10} />
-                                  <span>已选</span>
-                                </span>
-                              ) : (
-                                m.badge
-                              )}
+                              {fastestWinSec !== null
+                                ? `最快 ${formatMasteryTime(fastestWinSec)}`
+                                : '最快 --:--'}
                             </span>
-                            <span className="text-[9px] font-bold text-[var(--px-muted)]">{m.roomCount}间</span>
                           </div>
                         </button>
                       );
@@ -6668,7 +7056,7 @@ export function LyingFlatGame({
               data-no-fullscreen="true"
               className="px-modal my-auto max-h-[calc(100%-12px)] w-full max-w-md text-center"
             >
-              <div className="px-modal-head justify-center py-2">
+              <div className="px-modal-head flex-nowrap justify-center py-2">
                 <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                   <PixelUiIcon
                     name={hud.phase === 'victory' ? 'trophy' : 'skull'}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUp,
   Check,
@@ -20,6 +21,8 @@ import {
   TOUCH_CONTROL_SCALE_MAX,
   TOUCH_CONTROL_SCALE_MIN,
   TOUCH_LAYOUT_PRESETS,
+  TOUCH_TARGET_MIN_PX,
+  ZERO_SAFE_AREA_INSETS,
   buildAnchoredSlotFromPx,
   clampNumber,
   createDormPresetLayout,
@@ -27,7 +30,10 @@ import {
   getViewportMetricScale,
   loadDormTouchLayout,
   loadDungeonTouchLayout,
+  mirrorTouchLayoutHorizontally,
+  readCssSafeAreaInsets,
   resetTouchLayoutStorage,
+  resolveAccessibleControlScale,
   resolveSlotCenterPx,
   saveTouchLayout,
   subscribeTouchLayoutChanges,
@@ -38,6 +44,7 @@ import {
   type TouchControlSlot,
   type TouchLayoutConfig,
   type TouchLayoutPresetId,
+  type TouchSafeAreaInsets,
 } from '../lib/touchControlsLayout';
 import { soundEngine } from '../lib/sound';
 import type { FurryClassId, WeaponRarity, WeaponShape } from '../lib/furryWeapons';
@@ -122,9 +129,36 @@ export interface DungeonTouchControlsProps {
   editMode?: boolean;
   /** Invoked when the player saves or cancels layout edit mode */
   onCloseEdit?: (saved: boolean) => void;
+  /** Optional preset override (e.g. 'leftHanded' or 'compactPro') when previewing a layout */
+  presetOverride?: TouchLayoutPresetId;
   /** Optional extra className for the root fixed container */
   className?: string;
 }
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+    setReduced(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  return reduced;
+}
+
+const PIXEL_STEP_PRESS_TRANSITION =
+  'transform 40ms steps(2), border-color 40ms steps(2), box-shadow 40ms steps(2), filter 60ms steps(2)';
 
 const ZERO_DIRS: TouchDirectionState = {
   left: false,
@@ -140,6 +174,7 @@ interface HoldActionButtonProps {
   action: DungeonTouchAction;
   onActionChange?: (action: DungeonTouchAction, pressed: boolean) => void;
   disabledInteraction?: boolean;
+  reducedMotion?: boolean;
   className: string;
   activeClassName: string;
   ariaLabel: string;
@@ -150,6 +185,7 @@ function HoldActionButton({
   action,
   onActionChange,
   disabledInteraction = false,
+  reducedMotion = false,
   className,
   activeClassName,
   ariaLabel,
@@ -179,13 +215,20 @@ function HoldActionButton({
   }, [disabledInteraction, setPressedState]);
 
   useEffect(() => {
-    const handleBlur = () => {
+    const releaseAll = () => {
       pointerIdsRef.current.clear();
       setPressedState(false);
     };
-    window.addEventListener('blur', handleBlur);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        releaseAll();
+      }
+    };
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('visibilitychange', handleVisibility);
       pointerIdsRef.current.clear();
       if (pressedRef.current) {
         pressedRef.current = false;
@@ -211,28 +254,147 @@ function HoldActionButton({
     if (disabledInteraction) return;
     e.preventDefault();
     e.stopPropagation();
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore unsupported capture release
+    }
     pointerIdsRef.current.delete(e.pointerId);
     if (pointerIdsRef.current.size === 0) {
       setPressedState(false);
     }
   };
 
+  const isPressed = pressed && !disabledInteraction;
+
   return (
     <button
       type="button"
       aria-label={ariaLabel}
-      aria-pressed={pressed}
+      aria-pressed={isPressed}
+      data-pressed={isPressed ? 'true' : 'false'}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerRelease}
       onPointerCancel={handlePointerRelease}
       onLostPointerCapture={handlePointerRelease}
       onContextMenu={(e) => e.preventDefault()}
-      style={{ touchAction: 'none' }}
-      className={`touch-none select-none ${className} ${
-        pressed && !disabledInteraction ? activeClassName : ''
+      style={{
+        touchAction: 'none',
+        transition: reducedMotion ? 'none' : PIXEL_STEP_PRESS_TRANSITION,
+        transform: reducedMotion && isPressed ? 'none' : undefined,
+        borderColor: isPressed ? '#fde047' : undefined,
+      }}
+      className={`min-h-[44px] min-w-[44px] touch-none select-none ${className} ${
+        isPressed ? activeClassName : ''
       } ${disabledInteraction ? 'pointer-events-none' : ''}`}
     >
-      {children(pressed && !disabledInteraction)}
+      {children(isPressed)}
+    </button>
+  );
+}
+
+interface TapActionButtonProps {
+  action: DormQuickAction;
+  disabledInteraction: boolean;
+  reducedMotion: boolean;
+  minButtonHeightPx: number;
+}
+
+function TapActionButton({
+  action,
+  disabledInteraction,
+  reducedMotion,
+  minButtonHeightPx,
+}: TapActionButtonProps) {
+  const [pressed, setPressed] = useState(false);
+  const pointerIdsRef = useRef<Set<number>>(new Set());
+
+  useEffect(() => {
+    if (disabledInteraction || action.disabled) {
+      pointerIdsRef.current.clear();
+      setPressed(false);
+    }
+  }, [disabledInteraction, action.disabled]);
+
+  useEffect(() => {
+    const releaseAll = () => {
+      pointerIdsRef.current.clear();
+      setPressed(false);
+    };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        releaseAll();
+      }
+    };
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      pointerIdsRef.current.clear();
+    };
+  }, []);
+
+  const isPressed = pressed && !disabledInteraction && !action.disabled;
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabledInteraction || action.disabled) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic capture failures
+    }
+    pointerIdsRef.current.add(e.pointerId);
+    setPressed(true);
+    action.onPress();
+  };
+
+  const handlePointerRelease = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (disabledInteraction) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release errors
+    }
+    pointerIdsRef.current.delete(e.pointerId);
+    if (pointerIdsRef.current.size === 0) {
+      setPressed(false);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      disabled={action.disabled}
+      aria-pressed={isPressed}
+      data-pressed={isPressed ? 'true' : 'false'}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerRelease}
+      onPointerCancel={handlePointerRelease}
+      onLostPointerCapture={handlePointerRelease}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{
+        touchAction: 'none',
+        minHeight: `${minButtonHeightPx}px`,
+        minWidth: `${TOUCH_TARGET_MIN_PX}px`,
+        transition: reducedMotion ? 'none' : PIXEL_STEP_PRESS_TRANSITION,
+        transform: reducedMotion && isPressed ? 'none' : undefined,
+        borderColor: isPressed ? '#fde047' : undefined,
+      }}
+      className={`px-touch-pill px-touch-honey min-h-[44px] min-w-[44px] touch-none px-3 py-2 text-xs disabled:opacity-45 ${
+        isPressed ? 'px-touch-pressed' : ''
+      } ${disabledInteraction ? 'pointer-events-none' : ''}`}
+    >
+      <PixelUiIcon name={resolveDormQuickActionIcon(action)} size={14} />
+      <span>{action.label}</span>
     </button>
   );
 }
@@ -243,6 +405,7 @@ interface DraggableControlWrapperProps {
   slot: TouchControlSlot;
   viewport: { w: number; h: number };
   viewportScale: number;
+  safeArea: TouchSafeAreaInsets;
   opacity: number;
   editMode: boolean;
   selected: boolean;
@@ -257,6 +420,7 @@ function DraggableControlWrapper({
   slot,
   viewport,
   viewportScale,
+  safeArea,
   opacity,
   editMode,
   selected,
@@ -273,8 +437,35 @@ function DraggableControlWrapper({
     startCy: number;
   } | null>(null);
 
-  const combinedScale = slot.scale * viewportScale;
-  const clamped = resolveSlotCenterPx(slot, meta, viewport.w, viewport.h);
+  useEffect(() => {
+    if (!editMode) {
+      dragStateRef.current = null;
+      setDragging(false);
+    }
+  }, [editMode]);
+
+  useEffect(() => {
+    if (!editMode) return;
+    const cancelDrag = () => {
+      dragStateRef.current = null;
+      setDragging(false);
+    };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        cancelDrag();
+      }
+    };
+    window.addEventListener('blur', cancelDrag);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('blur', cancelDrag);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      dragStateRef.current = null;
+    };
+  }, [editMode]);
+
+  const combinedScale = resolveAccessibleControlScale(meta, slot.scale, viewportScale);
+  const clamped = resolveSlotCenterPx(slot, meta, viewport.w, viewport.h, safeArea);
 
   const handleEditPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode) return;
@@ -308,7 +499,8 @@ function DraggableControlWrapper({
       slot.scale,
       meta,
       viewport.w,
-      viewport.h
+      viewport.h,
+      safeArea
     );
     onDragMove(id, nextSlot);
   };
@@ -317,6 +509,13 @@ function DraggableControlWrapper({
     if (!dragStateRef.current || dragStateRef.current.pointerId !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore unsupported capture release
+    }
     dragStateRef.current = null;
     setDragging(false);
   };
@@ -383,8 +582,10 @@ export function DungeonTouchControls({
   hasMultipleWeapons = true,
   editMode = false,
   onCloseEdit,
+  presetOverride,
   className = '',
 }: DungeonTouchControlsProps) {
+  const reducedMotion = usePrefersReducedMotion();
   const stickBaseRef = useRef<HTMLDivElement | null>(null);
   const stickPointerIdRef = useRef<number | null>(null);
   const lastDirsRef = useRef<TouchDirectionState>(ZERO_DIRS);
@@ -396,50 +597,90 @@ export function DungeonTouchControls({
       ? { w: window.innerWidth, h: window.innerHeight }
       : { w: 1024, h: 640 }
   );
+  const [safeArea, setSafeArea] = useState<TouchSafeAreaInsets>(() => ZERO_SAFE_AREA_INSETS);
+  const safeAreaRef = useRef<TouchSafeAreaInsets>(safeArea);
+  safeAreaRef.current = safeArea;
 
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [stickActive, setStickActive] = useState(false);
   const [activeDirs, setActiveDirs] = useState<TouchDirectionState>(ZERO_DIRS);
 
   const loadLayoutForViewport = useCallback(
-    (vw: number, vh: number): TouchLayoutConfig<AnyTouchControlId> => {
-      if (mode === 'dorm') {
-        return loadDormTouchLayout(vw, vh, bottomOffsetPx) as TouchLayoutConfig<AnyTouchControlId>;
+    (
+      vw: number,
+      vh: number,
+      insets: TouchSafeAreaInsets = safeAreaRef.current
+    ): TouchLayoutConfig<AnyTouchControlId> => {
+      if (presetOverride) {
+        if (mode === 'dorm') {
+          return createDormPresetLayout(
+            presetOverride,
+            vw,
+            vh,
+            bottomOffsetPx,
+            insets
+          ) as TouchLayoutConfig<AnyTouchControlId>;
+        }
+        return createDungeonPresetLayout(
+          presetOverride,
+          vw,
+          vh,
+          bottomOffsetPx,
+          insets
+        ) as TouchLayoutConfig<AnyTouchControlId>;
       }
-      return loadDungeonTouchLayout(vw, vh, bottomOffsetPx) as TouchLayoutConfig<AnyTouchControlId>;
+      if (mode === 'dorm') {
+        return loadDormTouchLayout(vw, vh, bottomOffsetPx, insets) as TouchLayoutConfig<AnyTouchControlId>;
+      }
+      return loadDungeonTouchLayout(vw, vh, bottomOffsetPx, insets) as TouchLayoutConfig<AnyTouchControlId>;
     },
-    [mode, bottomOffsetPx]
+    [mode, bottomOffsetPx, presetOverride]
   );
 
   const [savedLayout, setSavedLayout] = useState<TouchLayoutConfig<AnyTouchControlId>>(() =>
-    loadLayoutForViewport(viewport.w, viewport.h)
+    loadLayoutForViewport(viewport.w, viewport.h, ZERO_SAFE_AREA_INSETS)
   );
   const [draftLayout, setDraftLayout] = useState<TouchLayoutConfig<AnyTouchControlId>>(() =>
-    loadLayoutForViewport(viewport.w, viewport.h)
+    loadLayoutForViewport(viewport.w, viewport.h, ZERO_SAFE_AREA_INSETS)
   );
   const [selectedId, setSelectedId] = useState<AnyTouchControlId>('joystick');
+  const [activePresetId, setActivePresetId] = useState<TouchLayoutPresetId | null>(
+    presetOverride ?? null
+  );
   const [toolbarAtBottom, setToolbarAtBottom] = useState(false);
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
-  // Sync viewport size & recalculate default layout if uncustomized
+  // Sync viewport size, CSS safe-area insets & recalculate default layout on resize / rotation
   useEffect(() => {
-    const handleResize = () => {
+    const syncViewportAndInsets = () => {
       const nextVp = { w: window.innerWidth, h: window.innerHeight };
+      const nextInsets = readCssSafeAreaInsets();
+      safeAreaRef.current = nextInsets;
       setViewport(nextVp);
-      const reloaded = loadLayoutForViewport(nextVp.w, nextVp.h);
+      setSafeArea(nextInsets);
+      const reloaded = loadLayoutForViewport(nextVp.w, nextVp.h, nextInsets);
       setSavedLayout(reloaded);
       if (!editMode) {
         setDraftLayout(reloaded);
       }
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    syncViewportAndInsets();
+    window.addEventListener('resize', syncViewportAndInsets);
+    window.addEventListener('orientationchange', syncViewportAndInsets);
+    return () => {
+      window.removeEventListener('resize', syncViewportAndInsets);
+      window.removeEventListener('orientationchange', syncViewportAndInsets);
+    };
   }, [editMode, loadLayoutForViewport]);
 
   // Listen for external layout changes (e.g. saved in another component/tab)
   useEffect(() => {
     const sync = () => {
-      const fresh = loadLayoutForViewport(window.innerWidth, window.innerHeight);
+      const fresh = loadLayoutForViewport(
+        window.innerWidth,
+        window.innerHeight,
+        safeAreaRef.current
+      );
       setSavedLayout(fresh);
       if (!editMode) {
         setDraftLayout(fresh);
@@ -451,7 +692,10 @@ export function DungeonTouchControls({
   // Refresh draft snapshot whenever entering editMode
   useEffect(() => {
     if (editMode) {
-      const fresh = loadLayoutForViewport(window.innerWidth, window.innerHeight);
+      const freshInsets = readCssSafeAreaInsets();
+      safeAreaRef.current = freshInsets;
+      setSafeArea(freshInsets);
+      const fresh = loadLayoutForViewport(window.innerWidth, window.innerHeight, freshInsets);
       setSavedLayout(fresh);
       setDraftLayout({
         ...fresh,
@@ -460,10 +704,11 @@ export function DungeonTouchControls({
         ) as Record<AnyTouchControlId, TouchControlSlot>,
       });
       setSelectedId('joystick');
+      setActivePresetId(presetOverride ?? null);
       setToolbarAtBottom(false);
       setEditorNotice(null);
     }
-  }, [editMode, loadLayoutForViewport]);
+  }, [editMode, loadLayoutForViewport, presetOverride]);
 
   // ESC cancels edit mode cleanly
   useEffect(() => {
@@ -512,9 +757,16 @@ export function DungeonTouchControls({
 
   useEffect(() => {
     const handleBlur = () => resetStick();
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        resetStick();
+      }
+    };
     window.addEventListener('blur', handleBlur);
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('visibilitychange', handleVisibility);
       stickPointerIdRef.current = null;
       const prev = lastDirsRef.current;
       if (prev.left || prev.right || prev.up || prev.down) {
@@ -597,10 +849,18 @@ export function DungeonTouchControls({
     if (stickPointerIdRef.current !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore capture release errors
+    }
     resetStick();
   };
 
   const handleDragMove = useCallback((id: AnyTouchControlId, nextSlot: TouchControlSlot) => {
+    setActivePresetId(null);
     setDraftLayout((prev) => {
       if (!prev.items[id]) return prev;
       return {
@@ -618,6 +878,7 @@ export function DungeonTouchControls({
     const clamped =
       Math.round(clampNumber(nextScale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX) * 100) /
       100;
+    setActivePresetId(null);
     setDraftLayout((prev) => {
       const cur = prev.items[selectedId];
       if (!cur) return prev;
@@ -637,17 +898,19 @@ export function DungeonTouchControls({
       const metaMap = mode === 'dorm' ? DORM_CONTROL_META : DUNGEON_CONTROL_META;
       const meta = metaMap[selectedId as keyof typeof metaMap] as TouchControlMeta | undefined;
       if (!meta) return;
+      setActivePresetId(null);
       setDraftLayout((prev) => {
         const cur = prev.items[selectedId];
         if (!cur) return prev;
-        const resolved = resolveSlotCenterPx(cur, meta, viewport.w, viewport.h);
+        const resolved = resolveSlotCenterPx(cur, meta, viewport.w, viewport.h, safeArea);
         const nextSlot = buildAnchoredSlotFromPx(
           resolved.cx + dxPct * viewport.w,
           resolved.cy + dyPct * viewport.h,
           cur.scale,
           meta,
           viewport.w,
-          viewport.h
+          viewport.h,
+          safeArea
         );
         return {
           ...prev,
@@ -659,7 +922,7 @@ export function DungeonTouchControls({
         };
       });
     },
-    [mode, selectedId, viewport.w, viewport.h]
+    [mode, selectedId, viewport.w, viewport.h, safeArea]
   );
 
   const handleApplyPreset = (presetId: TouchLayoutPresetId) => {
@@ -670,17 +933,29 @@ export function DungeonTouchControls({
             presetId,
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>)
         : (createDungeonPresetLayout(
             presetId,
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>);
     setDraftLayout({ ...next, customized: true });
+    setActivePresetId(presetId);
     const presetMeta = TOUCH_LAYOUT_PRESETS.find((p) => p.id === presetId);
     setEditorNotice(`已套用预设「${presetMeta?.label ?? presetId}」，可继续拖动微调后点保存`);
+  };
+
+  const handleMirrorHorizontally = () => {
+    soundEngine.playClick();
+    setDraftLayout((prev) =>
+      mirrorTouchLayoutHorizontally(mode, prev, viewport.w, viewport.h, safeArea)
+    );
+    setActivePresetId(null);
+    setEditorNotice('已水平镜像全部摇杆与按键（左/右手互换），点击保存生效');
   };
 
   const handleResetSingle = () => {
@@ -691,16 +966,19 @@ export function DungeonTouchControls({
             'classic',
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>)
         : (createDungeonPresetLayout(
             'classic',
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>);
     const defSlot = defaults.items[selectedId];
     if (!defSlot) return;
+    setActivePresetId(null);
     setDraftLayout((prev) => ({
       ...prev,
       customized: true,
@@ -725,16 +1003,19 @@ export function DungeonTouchControls({
             'classic',
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>)
         : (createDungeonPresetLayout(
             'classic',
             viewport.w,
             viewport.h,
-            bottomOffsetPx
+            bottomOffsetPx,
+            safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>);
     setDraftLayout(defaults);
     setSavedLayout(defaults);
+    setActivePresetId('classic');
     setEditorNotice('已恢复全部摇杆与按键为默认布局');
   };
 
@@ -773,6 +1054,16 @@ export function DungeonTouchControls({
     activeLayout.items[selectedMeta.id] ?? { x: 0.5, y: 0.5, scale: 1 };
 
   const joystickSlot = activeLayout.items.joystick ?? { x: 0.12, y: 0.8, scale: 1 };
+  const dormActionsSlot = activeLayout.items.dormActions ?? { x: 0.88, y: 0.76, scale: 1 };
+  const dormActionsScale = resolveAccessibleControlScale(
+    DORM_CONTROL_META.dormActions,
+    dormActionsSlot.scale,
+    viewportScale
+  );
+  const dormMinButtonHeightPx = Math.max(
+    TOUCH_TARGET_MIN_PX,
+    Math.ceil(TOUCH_TARGET_MIN_PX / Math.max(0.5, dormActionsScale))
+  );
   const weaponArchetype = resolveTouchWeaponArchetype(activeWeaponShape, activeWeaponClass);
   const weaponRarityHex = getRarityGemColor(activeWeaponRarity);
   const effectiveDormActions: DormQuickAction[] =
@@ -789,6 +1080,12 @@ export function DungeonTouchControls({
     <div
       data-touch-controls-root="true"
       data-touch-edit-mode={editMode ? 'true' : 'false'}
+      style={{
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+      }}
       className={`game-no-select fixed inset-0 select-none ${
         editMode ? 'pointer-events-auto z-[92]' : 'pointer-events-none z-30'
       } ${className}`}
@@ -818,6 +1115,7 @@ export function DungeonTouchControls({
         slot={joystickSlot}
         viewport={viewport}
         viewportScale={viewportScale}
+        safeArea={safeArea}
         opacity={activeLayout.opacity}
         editMode={editMode}
         selected={selectedMeta.id === 'joystick'}
@@ -869,6 +1167,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.switchWeapon ?? { x: 0.76, y: 0.6, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'switchWeapon'}
@@ -879,8 +1178,9 @@ export function DungeonTouchControls({
               action="switchWeapon"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="切换武器"
-              className={`px-touch-pill ${
+              className={`px-touch-pill min-h-[44px] min-w-[84px] px-2.5 ${
                 hasMultipleWeapons ? 'px-touch-parchment' : 'px-touch-wood-dim'
               }`}
               activeClassName="px-touch-pressed"
@@ -902,6 +1202,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.heal ?? { x: 0.84, y: 0.6, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'heal'}
@@ -912,8 +1213,11 @@ export function DungeonTouchControls({
               action="heal"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="灵魂回血"
-              className={`px-touch-pill ${canHeal ? 'px-touch-herb' : 'px-touch-wood-dim'}`}
+              className={`px-touch-pill min-h-[44px] min-w-[72px] px-2.5 ${
+                canHeal ? 'px-touch-herb' : 'px-touch-wood-dim'
+              }`}
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -932,6 +1236,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.spell ?? { x: 0.92, y: 0.6, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'spell'}
@@ -942,8 +1247,11 @@ export function DungeonTouchControls({
               action="spell"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="灵魂冲击波"
-              className={`px-touch-pill ${canSpell ? 'px-touch-berry' : 'px-touch-wood-dim'}`}
+              className={`px-touch-pill min-h-[44px] min-w-[72px] px-2.5 ${
+                canSpell ? 'px-touch-berry' : 'px-touch-wood-dim'
+              }`}
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -962,6 +1270,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.dash ?? { x: 0.84, y: 0.72, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'dash'}
@@ -972,8 +1281,9 @@ export function DungeonTouchControls({
               action="dash"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="暗影冲刺"
-              className="px-touch-key px-touch-berry h-[54px] w-[54px] gap-0.5 pb-1"
+              className="px-touch-key px-touch-berry h-[56px] w-[56px] gap-0.5 pb-1"
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -992,6 +1302,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.interact ?? { x: 0.92, y: 0.7, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'interact'}
@@ -1002,8 +1313,9 @@ export function DungeonTouchControls({
               action="interact"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="互动交互"
-              className="px-touch-key px-touch-honey h-[52px] w-[52px] gap-0.5 pb-1"
+              className="px-touch-key px-touch-honey h-[54px] w-[54px] gap-0.5 pb-1"
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -1022,6 +1334,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.jump ?? { x: 0.82, y: 0.87, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'jump'}
@@ -1032,8 +1345,9 @@ export function DungeonTouchControls({
               action="jump"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="跳跃或二段跳"
-              className="px-touch-key px-touch-sky h-[60px] w-[60px] gap-0.5 pb-1"
+              className="px-touch-key px-touch-sky h-[62px] w-[62px] gap-0.5 pb-1"
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -1052,6 +1366,7 @@ export function DungeonTouchControls({
             slot={activeLayout.items.attack ?? { x: 0.915, y: 0.86, scale: 1 }}
             viewport={viewport}
             viewportScale={viewportScale}
+            safeArea={safeArea}
             opacity={activeLayout.opacity}
             editMode={editMode}
             selected={selectedMeta.id === 'attack'}
@@ -1062,8 +1377,9 @@ export function DungeonTouchControls({
               action="attack"
               onActionChange={onActionChange}
               disabledInteraction={editMode}
+              reducedMotion={reducedMotion}
               ariaLabel="武器攻击（支持长按蓄力与连射）"
-              className="px-touch-key px-touch-carmine h-[74px] w-[74px] gap-0.5 pb-1"
+              className="px-touch-key px-touch-carmine h-[76px] w-[76px] gap-0.5 pb-1"
               activeClassName="px-touch-pressed"
             >
               {() => (
@@ -1088,9 +1404,10 @@ export function DungeonTouchControls({
         <DraggableControlWrapper
           id="dormActions"
           meta={DORM_CONTROL_META.dormActions}
-          slot={activeLayout.items.dormActions ?? { x: 0.88, y: 0.76, scale: 1 }}
+          slot={dormActionsSlot}
           viewport={viewport}
           viewportScale={viewportScale}
+          safeArea={safeArea}
           opacity={activeLayout.opacity}
           editMode={editMode}
           selected={selectedMeta.id === 'dormActions'}
@@ -1099,25 +1416,13 @@ export function DungeonTouchControls({
         >
           <div className="flex flex-col items-end gap-2">
             {effectiveDormActions.map((act) => (
-              <button
+              <TapActionButton
                 key={act.id}
-                type="button"
-                disabled={act.disabled}
-                onPointerDown={(e) => {
-                  if (editMode || act.disabled) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  act.onPress();
-                }}
-                onContextMenu={(e) => e.preventDefault()}
-                style={{ touchAction: 'none' }}
-                className={`px-touch-pill px-touch-honey touch-none px-3 py-2 text-xs active:translate-y-[2px] disabled:opacity-45 ${
-                  editMode ? 'pointer-events-none' : ''
-                }`}
-              >
-                <PixelUiIcon name={resolveDormQuickActionIcon(act)} size={14} />
-                <span>{act.label}</span>
-              </button>
+                action={act}
+                disabledInteraction={editMode}
+                reducedMotion={reducedMotion}
+                minButtonHeightPx={dormMinButtonHeightPx}
+              />
             ))}
           </div>
         </DraggableControlWrapper>
@@ -1129,9 +1434,13 @@ export function DungeonTouchControls({
           data-touch-layout-editor="true"
           data-px-theme="cabin"
           onPointerDown={(e) => e.stopPropagation()}
-          className={`stardew-wood pointer-events-auto fixed left-1/2 z-[96] max-h-[calc(100dvh-14px)] w-[min(600px,calc(100vw-16px))] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2 ${
-            toolbarAtBottom ? 'bottom-2' : 'top-2'
-          }`}
+          style={{
+            top: toolbarAtBottom ? undefined : 'calc(8px + env(safe-area-inset-top, 0px))',
+            bottom: toolbarAtBottom ? 'calc(8px + env(safe-area-inset-bottom, 0px))' : undefined,
+            width: 'min(600px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
+            maxHeight: 'calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+          }}
+          className="stardew-wood pointer-events-auto fixed left-1/2 z-[96] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
         >
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1">
@@ -1314,17 +1623,32 @@ export function DungeonTouchControls({
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] font-black text-[#754a26]">快捷预设:</span>
-              {TOUCH_LAYOUT_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.desc}
-                  onClick={() => handleApplyPreset(preset.id)}
-                  className="px-btn !min-h-[24px] !px-2 !py-0.5 text-[10px]"
-                >
-                  <span>{preset.label}</span>
-                </button>
-              ))}
+              {TOUCH_LAYOUT_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    title={preset.desc}
+                    data-active={isActive ? 'true' : undefined}
+                    onClick={() => handleApplyPreset(preset.id)}
+                    className={`px-btn !min-h-[26px] !px-2 !py-0.5 text-[10px] ${
+                      isActive ? 'px-btn-accent' : ''
+                    }`}
+                  >
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
+                onClick={handleMirrorHorizontally}
+                className="px-btn !min-h-[26px] !px-2 !py-0.5 text-[10px]"
+              >
+                <ArrowLeftRight className="h-3 w-3" />
+                <span>左右镜像</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-1.5">

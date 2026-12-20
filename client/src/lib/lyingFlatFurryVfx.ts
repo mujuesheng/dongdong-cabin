@@ -288,8 +288,8 @@ export function drawHiResFurrySpecialtyTower(
     for (let i = 0; i < 4; i++) {
       const a = rot + (i * Math.PI) / 4;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * -15, Math.sin(a) * -15);
-      ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15);
+      ctx.moveTo(Math.round(Math.cos(a) * -15), Math.round(Math.sin(a) * -15));
+      ctx.lineTo(Math.round(Math.cos(a) * 15), Math.round(Math.sin(a) * 15));
       ctx.stroke();
     }
     ctx.restore();
@@ -376,7 +376,7 @@ export function drawHiResFurrySpecialtyTower(
     ctx.globalAlpha = (1 - rp) * 0.55;
     ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.arc(0, 0, 14 + rp * 26, 0, Math.PI * 2);
+    ctx.arc(0, 0, Math.round(14 + rp * 26), 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
     // Crimson lacquered torii crossbar
@@ -519,7 +519,7 @@ export function drawHiResFurryProjectile(
       ctx.globalAlpha = 0.95 - w * 0.22;
       ctx.lineWidth = 3 - w * 0.6;
       ctx.beginPath();
-      ctx.arc(-3 - w * 3.5, 0, 7 + w * 4.5, -0.95, 0.95);
+      ctx.arc(Math.round(-3 - w * 3.5), 0, Math.round(7 + w * 4.5), -0.95, 0.95);
       ctx.stroke();
     }
     ctx.restore();
@@ -532,6 +532,7 @@ export function drawHiResFurryProjectile(
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     const flick = Math.floor(now / 50) % 2;
     px2(ctx, -20 - flick * 4, -6, 16, 12, '#dc2626');
     px2(ctx, -12, -10, 22, 20, '#f97316');
@@ -549,6 +550,7 @@ export function drawHiResFurryProjectile(
     ctx.translate(x, y);
     ctx.rotate(now * 0.015);
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     box2(ctx, -10, -10, 20, 20, '#f59e0b', '#451a03', '#fef08a');
     px2(ctx, -6, -6, 8, 6, '#fef9c3');
     px2(ctx, -5, -5, 4, 3, '#ffffff');
@@ -559,19 +561,19 @@ export function drawHiResFurryProjectile(
 
   if (p.style === 'lightning') {
     // Branching fractal cyan-white cat-ear Tesla bolt!
-    const backX = x - Math.cos(angle) * 24;
-    const backY = y - Math.sin(angle) * 24;
+    const backX = Math.round(x - Math.cos(angle) * 24);
+    const backY = Math.round(y - Math.sin(angle) * 24);
     const nx = -Math.sin(angle);
     const ny = Math.cos(angle);
     const j1 = Math.sin(now * 0.06 + x) * 6;
     const j2 = Math.cos(now * 0.07 + y) * 5;
-    const m1x = backX + (x - backX) * 0.35 + nx * j1;
-    const m1y = backY + (y - backY) * 0.35 + ny * j1;
-    const m2x = backX + (x - backX) * 0.72 + nx * j2;
-    const m2y = backY + (y - backY) * 0.72 + ny * j2;
+    const m1x = Math.round(backX + (x - backX) * 0.35 + nx * j1);
+    const m1y = Math.round(backY + (y - backY) * 0.35 + ny * j1);
+    const m2x = Math.round(backX + (x - backX) * 0.72 + nx * j2);
+    const m2y = Math.round(backY + (y - backY) * 0.72 + ny * j2);
     ctx.save();
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(backX, backY);
     ctx.lineTo(m1x, m1y);
@@ -579,14 +581,14 @@ export function drawHiResFurryProjectile(
     ctx.lineTo(x, y);
     ctx.stroke();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 2;
     ctx.stroke();
     // Side fork
     ctx.strokeStyle = '#a5f3fc';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(m1x, m1y);
-    ctx.lineTo(m1x + nx * 10, m1y + ny * 10);
+    ctx.lineTo(Math.round(m1x + nx * 10), Math.round(m1y + ny * 10));
     ctx.stroke();
     ctx.restore();
     return true;
@@ -619,6 +621,7 @@ export function drawHiResFurryProjectile(
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     if (p.style === 'broom') {
       ctx.rotate(now * 0.02);
       box2(ctx, -8, -6, 16, 12, '#92400e', '#291002', '#d97706');
@@ -742,11 +745,11 @@ export function drawDormDarknessAndFlashlights(
 
   // Align world coordinates into the half-res offscreen light mask
   lctx.translate(
-    (viewW / 2 + shakeX) * 0.5,
-    (viewH / 2 + shakeY) * 0.5
+    Math.round((viewW / 2 + shakeX) * 0.5),
+    Math.round((viewH / 2 + shakeY) * 0.5)
   );
   lctx.scale(zoom * 0.5, zoom * 0.5);
-  lctx.translate(-camX, -camY);
+  lctx.translate(-Math.round(camX), -Math.round(camY));
 
   lctx.globalCompositeOperation = 'destination-out';
 
@@ -877,14 +880,16 @@ export function drawDormDarknessAndFlashlights(
     ctx.translate(Math.round(viewW / 2 + shakeX), Math.round(viewH / 2 + shakeY));
     ctx.scale(zoom, zoom);
     ctx.translate(-Math.round(camX), -Math.round(camY));
-    const beamGrad = ctx.createRadialGradient(player.x, player.y - 4, 8, player.x, player.y - 4, 220);
+    const px = Math.round(player.x);
+    const py = Math.round(player.y - 4);
+    const beamGrad = ctx.createRadialGradient(px, py, 8, px, py, 220);
     beamGrad.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
     beamGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.09)');
     beamGrad.addColorStop(1, 'rgba(253, 224, 71, 0)');
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.moveTo(player.x, player.y - 4);
-    ctx.arc(player.x, player.y - 4, 220, flashlightAngle - 0.44, flashlightAngle + 0.44);
+    ctx.moveTo(px, py);
+    ctx.arc(px, py, 220, flashlightAngle - 0.44, flashlightAngle + 0.44);
     ctx.closePath();
     ctx.fill();
 
@@ -893,9 +898,9 @@ export function drawDormDarknessAndFlashlights(
     for (let i = 0; i < 8; i++) {
       const dist = 34 + ((i * 29 + now * 0.025) % 160);
       const da = Math.sin(now * 0.002 + i * 2.1) * 0.34;
-      const mx = Math.round(player.x + Math.cos(flashlightAngle + da) * dist);
-      const my = Math.round(player.y - 4 + Math.sin(flashlightAngle + da) * dist);
-      ctx.globalAlpha = 0.28 + 0.35 * Math.sin(now * 0.008 + i);
+      const mx = Math.round(px + Math.cos(flashlightAngle + da) * dist);
+      const my = Math.round(py + Math.sin(flashlightAngle + da) * dist);
+      ctx.globalAlpha = Math.max(0.06, 0.28 + 0.35 * Math.sin(now * 0.008 + i));
       ctx.fillRect(mx, my, 2, 2);
     }
     ctx.restore();
@@ -951,6 +956,7 @@ export function drawHauntedHallwayProps(
     ctx.save();
     ctx.translate(lx, ly);
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Double steel locker bank (44×28 sub-pixels = 22×14 world px)
     box2(ctx, 0, -8, 44, 28, '#334155', '#0b0f1e', '#64748b');
     px2(ctx, 21, -6, 2, 24, '#0f172a'); // center seam
@@ -994,6 +1000,7 @@ export function drawHauntedHallwayProps(
     ctx.save();
     ctx.translate(sx, sy);
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     box2(ctx, -18, -7, 36, 14, '#7f1d1d', '#1c0508', '#f87171');
     px2(ctx, -15, -4, 30, 8, '#dc2626');
     // Crisp pixel "EXIT" glyphs
@@ -1013,12 +1020,14 @@ export function drawHauntedHallwayProps(
   ];
   ctx.save();
   for (const cl of claws) {
+    const clx = Math.round(cl.x);
+    const cly = Math.round(cl.y);
     ctx.strokeStyle = 'rgba(225, 29, 72, 0.36)';
     ctx.lineWidth = 1.4;
     for (let s = -1; s <= 1; s++) {
       ctx.beginPath();
-      ctx.moveTo(cl.x - 8 + s * 3, cl.y - 5 + s * 2);
-      ctx.lineTo(cl.x + 8 + s * 3, cl.y + 5 + s * 2);
+      ctx.moveTo(clx - 8 + s * 3, cly - 5 + s * 2);
+      ctx.lineTo(clx + 8 + s * 3, cly + 5 + s * 2);
       ctx.stroke();
     }
   }
@@ -1043,6 +1052,7 @@ export function drawHauntedHallwayProps(
     ctx.save();
     ctx.translate(Math.round(pl.x), Math.round(pl.y));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Terracotta pot
     box2(ctx, -8, 2, 16, 12, '#9a3412', '#2b0d05', '#ea580c');
     px2(ctx, -10, 0, 20, 4, '#c2410c');
@@ -1072,6 +1082,7 @@ export function drawHeldFlashlight(
   ctx.translate(Math.round(wx), Math.round(wy - 4));
   ctx.rotate(angle);
   ctx.scale(0.5, 0.5);
+  ctx.imageSmoothingEnabled = false;
 
   // Cylindrical aluminum flashlight body held forward from paw
   box2(ctx, 8, -4, 14, 8, isPlayer ? '#475569' : '#334155', '#0f172a', '#94a3b8');
@@ -1107,26 +1118,27 @@ export function drawHoneyPuddles(
     if (pd.lifeMs <= 0) continue;
     const ratio = Math.max(0, Math.min(1, pd.lifeMs / pd.maxLifeMs));
     const fade = ratio < 0.25 ? ratio / 0.25 : 1;
-    const r = pd.radius * (0.92 + 0.08 * Math.sin(now * 0.008 + pd.x));
+    const r = Math.round(pd.radius * (0.92 + 0.08 * Math.sin(now * 0.008 + pd.x)));
 
     ctx.save();
     ctx.globalAlpha = 0.78 * fade;
     ctx.translate(Math.round(pd.x), Math.round(pd.y));
+    ctx.imageSmoothingEnabled = false;
 
     // Warm golden honey splash pool
     ctx.fillStyle = '#b45309';
     ctx.beginPath();
-    ctx.ellipse(0, 2, r + 2, (r + 2) * 0.58, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, r + 2, Math.round((r + 2) * 0.58), 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
-    ctx.ellipse(0, 1, r, r * 0.54, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, r, Math.round(r * 0.54), 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#fde047';
     ctx.beginPath();
-    ctx.ellipse(-r * 0.18, -1, r * 0.56, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.ellipse(Math.round(-r * 0.18), -1, Math.round(r * 0.56), Math.round(r * 0.28), 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Animated rising sticky honey bubbles (2x pixel dots)
@@ -1162,8 +1174,8 @@ export function drawHiResFurrySupportBuilding(
       ctx.strokeStyle = `rgba(52, 211, 153, ${pulse.toFixed(2)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(cx, cy - 4);
-      ctx.lineTo(dp.x, dp.y);
+      ctx.moveTo(Math.round(cx), Math.round(cy - 4));
+      ctx.lineTo(Math.round(dp.x), Math.round(dp.y));
       ctx.stroke();
       ctx.strokeStyle = '#d1fae5';
       ctx.lineWidth = 1.2;
@@ -1173,6 +1185,7 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Steel workbench base
     box2(ctx, -22, 4, 44, 18, '#065f46', '#022c22', '#34d399');
     px2(ctx, -18, 8, 36, 4, '#10b981');
@@ -1203,6 +1216,7 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Red lacquered velvet cushion plinth
     box2(ctx, -22, 8, 44, 14, '#b91c1c', '#450a0a', '#f87171');
     px2(ctx, -20, 12, 40, 3, '#facc15');
@@ -1239,6 +1253,7 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     const bristle = Math.sin(now * 0.01 + b.tx) > 0 ? 2 : 0;
     // Wooden stump base
     box2(ctx, -20, 6, 40, 14, '#78350f', '#271103', '#b45309');
@@ -1272,11 +1287,12 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Crisp frost aura ring
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.42)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 2, 24 + Math.sin(now * 0.008) * 2, 0, Math.PI * 2);
+    ctx.arc(0, 2, Math.round(24 + Math.sin(now * 0.008) * 2), 0, Math.PI * 2);
     ctx.stroke();
     // Rounded arctic chiller body (looks like a chubby penguin!)
     box2(ctx, -18, -22, 36, 44, '#0284c7', '#082f49', '#38bdf8');
@@ -1301,6 +1317,7 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     const oreCol = b.level >= 3 ? '#facc15' : b.level === 2 ? '#e2e8f0' : '#ea580c';
     const oreHi = b.level >= 3 ? '#fef9c3' : b.level === 2 ? '#ffffff' : '#fdba74';
     // Iron rails + minecart tub
@@ -1332,6 +1349,7 @@ export function drawHiResFurrySupportBuilding(
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(0.5, 0.5);
+    ctx.imageSmoothingEnabled = false;
     // Expanding hex energy aura
     ctx.strokeStyle = active ? 'rgba(34, 211, 238, 0.85)' : 'rgba(56, 189, 248, 0.35)';
     ctx.lineWidth = active ? 3 : 2;
@@ -1355,4 +1373,433 @@ export function drawHiResFurrySupportBuilding(
   }
 
   return false;
+}
+
+// ===========================================================================
+// 7. CRISP INTEGER-PIXEL TACTICAL TELEGRAPHS & CRISIS VFX (STRICT ZERO BLUR!)
+//    - drawHunterSkillTelegraph: Bresenham segmented ring + 4 cardinal chevrons
+//    - drawDormDoorCrisisPing: Compact pixel `!` warning chevron & crimson bracket
+//    - drawTurretUpgradeSparkle: Expanding 8-pixel diamond sparkle burst
+// ===========================================================================
+
+const TWO_PI = Math.PI * 2;
+
+function drawBresenhamSegmentedCircle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  dashCount: number,
+  dutyCycle: number,
+  phaseRad: number,
+  color: string
+) {
+  const r = Math.max(2, Math.round(radius));
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+
+  ctx.fillStyle = color;
+
+  const plotIfActive = (ox: number, oy: number, angleRad: number) => {
+    if (dashCount > 0 && dutyCycle < 1) {
+      let norm = ((angleRad + phaseRad) % TWO_PI) / TWO_PI;
+      if (norm < 0) norm += 1;
+      const segPhase = (norm * dashCount) % 1;
+      if (segPhase >= dutyCycle) return;
+    }
+    ctx.fillRect(icx + ox, icy + oy, 1, 1);
+  };
+
+  let dx = r;
+  let dy = 0;
+  let err = 1 - r;
+
+  while (dx >= dy) {
+    const a = Math.atan2(dy, dx);
+    if (dy === 0) {
+      plotIfActive(dx, 0, 0);
+      plotIfActive(0, dx, Math.PI * 0.5);
+      plotIfActive(-dx, 0, Math.PI);
+      plotIfActive(0, -dx, Math.PI * 1.5);
+    } else if (dx === dy) {
+      plotIfActive(dx, dy, a);
+      plotIfActive(-dx, dy, Math.PI - a);
+      plotIfActive(-dx, -dy, Math.PI + a);
+      plotIfActive(dx, -dy, TWO_PI - a);
+    } else {
+      plotIfActive(dx, dy, a);
+      plotIfActive(dy, dx, Math.PI * 0.5 - a);
+      plotIfActive(-dy, dx, Math.PI * 0.5 + a);
+      plotIfActive(-dx, dy, Math.PI - a);
+      plotIfActive(-dx, -dy, Math.PI + a);
+      plotIfActive(-dy, -dx, Math.PI * 1.5 - a);
+      plotIfActive(dy, -dx, Math.PI * 1.5 + a);
+      plotIfActive(dx, -dy, TWO_PI - a);
+    }
+
+    dy += 1;
+    if (err < 0) {
+      err += 2 * dy + 1;
+    } else {
+      dx -= 1;
+      err += 2 * (dy - dx + 1);
+    }
+  }
+}
+
+function drawPixelDangerChevron(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  dir: 'up' | 'down' | 'left' | 'right',
+  span: number,
+  fillColor: string,
+  highlightColor: string
+) {
+  const tx = Math.round(tipX);
+  const ty = Math.round(tipY);
+  const steps = Math.max(2, Math.round(span));
+
+  const stampChevron = (color: string, pad: number) => {
+    ctx.fillStyle = color;
+    const s = 1 + pad * 2;
+    for (let i = 0; i <= steps; i++) {
+      if (dir === 'down') {
+        ctx.fillRect(tx - i - pad, ty - i - pad, s, s + 1);
+        if (i > 0) ctx.fillRect(tx + i - pad, ty - i - pad, s, s + 1);
+      } else if (dir === 'up') {
+        ctx.fillRect(tx - i - pad, ty + i - 1 - pad, s, s + 1);
+        if (i > 0) ctx.fillRect(tx + i - pad, ty + i - 1 - pad, s, s + 1);
+      } else if (dir === 'right') {
+        ctx.fillRect(tx - i - 1 - pad, ty - i - pad, s + 1, s);
+        if (i > 0) ctx.fillRect(tx - i - 1 - pad, ty + i - pad, s + 1, s);
+      } else {
+        ctx.fillRect(tx + i - pad, ty - i - pad, s + 1, s);
+        if (i > 0) ctx.fillRect(tx + i - pad, ty + i - pad, s + 1, s);
+      }
+    }
+  };
+
+  // Crisp 1px dark contrast backing so chevrons pop over any dark/lit tile
+  stampChevron('#090d16', 1);
+  stampChevron(fillColor, 0);
+
+  // Bright highlight tip core
+  ctx.fillStyle = highlightColor;
+  if (dir === 'down') {
+    ctx.fillRect(tx, ty, 1, 2);
+    ctx.fillRect(tx - 1, ty - 1, 1, 1);
+    ctx.fillRect(tx + 1, ty - 1, 1, 1);
+  } else if (dir === 'up') {
+    ctx.fillRect(tx, ty - 1, 1, 2);
+    ctx.fillRect(tx - 1, ty + 1, 1, 1);
+    ctx.fillRect(tx + 1, ty + 1, 1, 1);
+  } else if (dir === 'right') {
+    ctx.fillRect(tx - 1, ty, 2, 1);
+    ctx.fillRect(tx - 2, ty - 1, 1, 1);
+    ctx.fillRect(tx - 2, ty + 1, 1, 1);
+  } else {
+    ctx.fillRect(tx, ty, 2, 1);
+    ctx.fillRect(tx + 2, ty - 1, 1, 1);
+    ctx.fillRect(tx + 2, ty + 1, 1, 1);
+  }
+}
+
+function drawPixelDiamondSpark(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  coreColor: string
+) {
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const r = Math.max(1, Math.round(radius));
+
+  ctx.fillStyle = color;
+  for (let dy = -r; dy <= r; dy++) {
+    const span = r - Math.abs(dy);
+    ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+  }
+
+  const rCore = Math.max(0, r - 2);
+  ctx.fillStyle = coreColor;
+  if (rCore === 0) {
+    ctx.fillRect(icx, icy, 1, 1);
+  } else {
+    for (let dy = -rCore; dy <= rCore; dy++) {
+      const span = rCore - Math.abs(dy);
+      ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+    }
+  }
+}
+
+/**
+ * Renders a crisp segmented Bresenham integer-pixel warning circle + 4 cardinal danger
+ * chevrons pulsing around the Dream Hunter during skill windup/cast (Rage/Shockwave/EMP).
+ * Strictly zero ctx.shadowBlur and 100% integer-pixel aligned.
+ */
+export function drawHunterSkillTelegraph(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radiusPx: number,
+  progress01: number,
+  skillColorHex: string,
+  timeMs: number
+): void {
+  if (!Number.isFinite(radiusPx) || radiusPx <= 2) return;
+  const p = Math.max(0, Math.min(1, Number.isFinite(progress01) ? progress01 : 0));
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  const rOuter = Math.max(6, Math.round(radiusPx));
+  const skillCol = skillColorHex || '#f43f5e';
+  const imminent = p >= 0.78;
+  const flashBright = imminent && Math.floor(timeMs / 65) % 2 === 0;
+  const ringCol = flashBright ? '#fffbeb' : skillCol;
+  const phase = timeMs * (imminent ? 0.0042 : 0.0022);
+  const dashCount = rOuter >= 44 ? 12 : 8;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Subtle integer-pixel scanline danger fill inside the blast radius (zero blur, zero overdraw)
+  ctx.globalAlpha = 0.1 + p * 0.14;
+  ctx.fillStyle = skillCol;
+  const scanStep = rOuter >= 56 ? 3 : 2;
+  const rFill = Math.max(2, rOuter - 2);
+  const rFillSq = rFill * rFill;
+  for (let dy = -rFill; dy <= rFill; dy += scanStep) {
+    const halfW = Math.round(Math.sqrt(Math.max(0, rFillSq - dy * dy)));
+    if (halfW > 0) {
+      ctx.fillRect(cx - halfW, cy + dy, halfW * 2, 1);
+    }
+  }
+
+  // 2. Crisp dark backing + 2px-thick segmented Bresenham outer warning ring
+  ctx.globalAlpha = 0.82;
+  drawBresenhamSegmentedCircle(ctx, cx, cy, rOuter + 1, dashCount, 0.64, phase, '#090d16');
+  ctx.globalAlpha = 0.96;
+  drawBresenhamSegmentedCircle(ctx, cx, cy, rOuter, dashCount, 0.62, phase, ringCol);
+  if (rOuter >= 10) {
+    drawBresenhamSegmentedCircle(ctx, cx, cy, rOuter - 1, dashCount, 0.62, phase, ringCol);
+  }
+
+  // 3. Expanding inner windup charge ring tracking exact progress01 -> 1.0
+  const rCharge = Math.max(4, Math.round(rOuter * (0.22 + 0.78 * p)));
+  if (rCharge < rOuter - 2) {
+    ctx.globalAlpha = 0.55 + 0.35 * p;
+    drawBresenhamSegmentedCircle(
+      ctx,
+      cx,
+      cy,
+      rCharge,
+      dashCount * 2,
+      0.52,
+      -phase * 1.4,
+      flashBright ? '#ffffff' : skillCol
+    );
+  }
+
+  // 4. 4 Cardinal danger chevrons pulsing inward toward the Hunter along N/S/E/W
+  const pulseOffset = Math.round(Math.sin(timeMs * 0.016) * 2.5 - p * 3);
+  const chevDist = Math.max(rOuter + 2, rOuter + 5 + pulseOffset);
+  const chevHighlight = flashBright ? '#ffffff' : '#fef08a';
+  ctx.globalAlpha = 0.98;
+  drawPixelDangerChevron(ctx, cx, cy - chevDist, 'down', 4, ringCol, chevHighlight);
+  drawPixelDangerChevron(ctx, cx, cy + chevDist, 'up', 4, ringCol, chevHighlight);
+  drawPixelDangerChevron(ctx, cx - chevDist, cy, 'right', 4, ringCol, chevHighlight);
+  drawPixelDangerChevron(ctx, cx + chevDist, cy, 'left', 4, ringCol, chevHighlight);
+
+  ctx.restore();
+}
+
+/**
+ * Renders an urgent compact pixel `!` warning chevron & segmented crimson bracket over a
+ * roommate's or player's door when `hpRatio < 0.35`, giving unmistakable spatial awareness
+ * of which dorm is under siege. Strictly zero ctx.shadowBlur.
+ */
+export function drawDormDoorCrisisPing(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  hpRatio: number,
+  timeMs: number
+): void {
+  if (!Number.isFinite(hpRatio) || hpRatio <= 0 || hpRatio >= 0.35) return;
+
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  const urgency = Math.max(0, Math.min(1, (0.35 - hpRatio) / 0.35));
+  const blinkPeriod = urgency > 0.55 ? 160 : 250;
+  const flashOn = Math.floor(timeMs / blinkPeriod) % 2 === 0;
+  const bobY = Math.round(Math.sin(timeMs * (0.011 + urgency * 0.006)) * 2);
+
+  const half = Math.round(TILE_SIZE * 0.5) + 2;
+  const bHalf = half + (flashOn ? 1 : 0);
+  const arm = Math.max(6, Math.round(TILE_SIZE * 0.28));
+  const mainCol = flashOn ? '#fb7185' : '#e11d48';
+  const darkCol = '#140308';
+  const hiCol = flashOn ? '#ffffff' : '#fef08a';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Segmented crimson corner brackets framing the besieged door tile
+  const drawCorner = (bx: number, by: number, sx: 1 | -1, sy: 1 | -1) => {
+    const hx = sx > 0 ? bx : bx - arm;
+    const hy = sy > 0 ? by : by - 2;
+    const vx = sx > 0 ? bx : bx - 2;
+    const vy = sy > 0 ? by : by - arm;
+
+    // 1px dark contrast backing
+    ctx.fillStyle = darkCol;
+    ctx.fillRect(hx - 1, hy - 1, arm + 2, 4);
+    ctx.fillRect(vx - 1, vy - 1, 4, arm + 2);
+
+    // 2px crisp crimson bracket bars
+    ctx.fillStyle = mainCol;
+    ctx.fillRect(hx, hy, arm, 2);
+    ctx.fillRect(vx, vy, 2, arm);
+
+    // Bright corner vertex tick on flash beat
+    if (flashOn) {
+      ctx.fillStyle = '#fff1f2';
+      ctx.fillRect(sx > 0 ? bx : bx - 2, sy > 0 ? by : by - 2, 2, 2);
+    }
+  };
+
+  ctx.globalAlpha = 0.94;
+  drawCorner(cx - bHalf, cy - bHalf, 1, 1);
+  drawCorner(cx + bHalf, cy - bHalf, -1, 1);
+  drawCorner(cx - bHalf, cy + bHalf, 1, -1);
+  drawCorner(cx + bHalf, cy + bHalf, -1, -1);
+
+  // Mid-edge segmented crimson dashes along all 4 sides
+  ctx.globalAlpha = flashOn ? 0.82 : 0.52;
+  ctx.fillStyle = darkCol;
+  ctx.fillRect(cx - 4, cy - bHalf - 1, 8, 4);
+  ctx.fillRect(cx - 4, cy + bHalf - 3, 8, 4);
+  ctx.fillRect(cx - bHalf - 1, cy - 4, 4, 8);
+  ctx.fillRect(cx + bHalf - 3, cy - 4, 4, 8);
+  ctx.fillStyle = mainCol;
+  ctx.fillRect(cx - 3, cy - bHalf, 6, 2);
+  ctx.fillRect(cx - 3, cy + bHalf - 2, 6, 2);
+  ctx.fillRect(cx - bHalf, cy - 3, 2, 6);
+  ctx.fillRect(cx + bHalf - 2, cy - 3, 2, 6);
+
+  // 2. Floating compact pixel `!` warning badge + downward warning chevron above the door
+  const badgeX = cx;
+  const badgeY = cy - half - 14 + bobY;
+  ctx.globalAlpha = 0.98;
+
+  // Beveled 13x13 pixel warning plaque with 1px dark outline
+  ctx.fillStyle = darkCol;
+  ctx.fillRect(badgeX - 5, badgeY - 7, 11, 15);
+  ctx.fillRect(badgeX - 7, badgeY - 5, 15, 11);
+
+  ctx.fillStyle = flashOn ? '#f43f5e' : '#be123c';
+  ctx.fillRect(badgeX - 4, badgeY - 6, 9, 13);
+  ctx.fillRect(badgeX - 6, badgeY - 4, 13, 9);
+
+  // Top highlight bevel
+  ctx.fillStyle = '#fda4af';
+  ctx.fillRect(badgeX - 4, badgeY - 6, 9, 1);
+
+  // Crisp pixel `!` glyph (dark drop-shadow + high-contrast ivory/gold core)
+  ctx.fillStyle = '#4c0519';
+  ctx.fillRect(badgeX - 1, badgeY - 3, 3, 5);
+  ctx.fillRect(badgeX - 1, badgeY + 3, 3, 2);
+  ctx.fillStyle = hiCol;
+  ctx.fillRect(badgeX - 1, badgeY - 4, 3, 5);
+  ctx.fillRect(badgeX - 1, badgeY + 2, 3, 2);
+
+  // Compact downward pixel chevron pointing directly at the threatened door
+  drawPixelDangerChevron(ctx, badgeX, badgeY + 11, 'down', 3, mainCol, hiCol);
+
+  ctx.restore();
+}
+
+/**
+ * Renders a crisp expanding 8-pixel diamond sparkle burst when placing or upgrading a
+ * turret or dormitory building. Strictly zero ctx.shadowBlur and integer-pixel aligned.
+ */
+export function drawTurretUpgradeSparkle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  progress01: number,
+  accentHex: string
+): void {
+  if (!Number.isFinite(progress01) || progress01 < 0 || progress01 >= 1) return;
+
+  const p = Math.max(0, Math.min(1, progress01));
+  const easeOut = 1 - (1 - p) * (1 - p);
+  const fade = p < 0.24 ? 1 : Math.max(0, 1 - (p - 0.24) / 0.76);
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  const accent = accentHex || '#facc15';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Expanding integer-pixel diamond shock ring (zero overdraw along all 4 edges)
+  const rRing = Math.max(4, Math.round(5 + easeOut * (TILE_SIZE * 0.56)));
+  ctx.globalAlpha = fade * 0.88;
+  ctx.fillStyle = accent;
+  for (let k = 0; k < rRing; k++) {
+    ctx.fillRect(cx + k, cy - (rRing - k), 1, 1);
+    ctx.fillRect(cx + (rRing - k), cy + k, 1, 1);
+    ctx.fillRect(cx - k, cy + (rRing - k), 1, 1);
+    ctx.fillRect(cx - (rRing - k), cy - k, 1, 1);
+  }
+  if (p < 0.55 && rRing > 5) {
+    const rInner = rRing - 1;
+    ctx.fillStyle = '#fffbeb';
+    ctx.globalAlpha = fade * 0.65;
+    for (let k = 0; k < rInner; k += 2) {
+      ctx.fillRect(cx + k, cy - (rInner - k), 1, 1);
+      ctx.fillRect(cx + (rInner - k), cy + k, 1, 1);
+      ctx.fillRect(cx - k, cy + (rInner - k), 1, 1);
+      ctx.fillRect(cx - (rInner - k), cy - k, 1, 1);
+    }
+  }
+
+  // 2. Early-pop central pixel star glint
+  if (p < 0.38) {
+    const flashT = 1 - p / 0.38;
+    const arm = Math.max(2, Math.round(flashT * 10));
+    ctx.globalAlpha = flashT * 0.92;
+    ctx.fillStyle = accent;
+    ctx.fillRect(cx - arm, cy - 1, arm * 2 + 1, 3);
+    ctx.fillRect(cx - 1, cy - arm, 3, arm * 2 + 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - arm + 1, cy, Math.max(1, arm * 2 - 1), 1);
+    ctx.fillRect(cx, cy - arm + 1, 1, Math.max(1, arm * 2 - 1));
+  }
+
+  // 3. 8 Expanding pixel-diamond sparkles (4 cardinal 8-px diamonds + 4 diagonal 6-px diamonds)
+  ctx.globalAlpha = Math.min(1, fade * 1.05);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    const isCardinal = i % 2 === 0;
+    const dist =
+      (isCardinal ? 7 : 5) + easeOut * (TILE_SIZE * (isCardinal ? 0.66 : 0.5));
+    const sx = Math.round(cx + Math.cos(angle) * dist);
+    const sy = Math.round(cy + Math.sin(angle) * dist);
+    const maxR = isCardinal ? 4 : 3;
+    const rSpark = Math.max(1, Math.round(maxR * (1 - p * 0.72)));
+    drawPixelDiamondSpark(ctx, sx, sy, rSpark, accent, '#ffffff');
+
+    // Trailing micro pixel dust along diagonal rays
+    if (!isCardinal && p > 0.12 && p < 0.82) {
+      const tx = Math.round(cx + Math.cos(angle) * (dist * 0.54));
+      const ty = Math.round(cy + Math.sin(angle) * (dist * 0.54));
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(tx, ty, 2, 2);
+    }
+  }
+
+  ctx.restore();
 }

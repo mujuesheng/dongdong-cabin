@@ -62,6 +62,74 @@ export const TOUCH_CONTROL_SCALE_MIN = 0.65;
 export const TOUCH_CONTROL_SCALE_MAX = 1.85;
 export const TOUCH_CONTROL_OPACITY_MIN = 0.35;
 export const TOUCH_CONTROL_OPACITY_MAX = 1.0;
+export const TOUCH_TARGET_MIN_PX = 44;
+
+export interface TouchSafeAreaInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const ZERO_SAFE_AREA_INSETS: TouchSafeAreaInsets = {
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+};
+
+export function normalizeSafeAreaInsets(
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchSafeAreaInsets {
+  if (!safeArea) return ZERO_SAFE_AREA_INSETS;
+  return {
+    top: clampNumber(typeof safeArea.top === 'number' ? safeArea.top : 0, 0, 120),
+    right: clampNumber(typeof safeArea.right === 'number' ? safeArea.right : 0, 0, 120),
+    bottom: clampNumber(typeof safeArea.bottom === 'number' ? safeArea.bottom : 0, 0, 120),
+    left: clampNumber(typeof safeArea.left === 'number' ? safeArea.left : 0, 0, 120),
+  };
+}
+
+/**
+ * Measures CSS env(safe-area-inset-*) values in logical pixels on browser viewports.
+ * Safe to call in SSR / Node environments (returns zero insets).
+ */
+export function readCssSafeAreaInsets(): TouchSafeAreaInsets {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !document.body) {
+    return ZERO_SAFE_AREA_INSETS;
+  }
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.position = 'fixed';
+  probe.style.top = '0';
+  probe.style.left = '0';
+  probe.style.width = '0';
+  probe.style.height = '0';
+  probe.style.visibility = 'hidden';
+  probe.style.pointerEvents = 'none';
+  probe.style.paddingTop = 'env(safe-area-inset-top, 0px)';
+  probe.style.paddingRight = 'env(safe-area-inset-right, 0px)';
+  probe.style.paddingBottom = 'env(safe-area-inset-bottom, 0px)';
+  probe.style.paddingLeft = 'env(safe-area-inset-left, 0px)';
+  document.body.appendChild(probe);
+  try {
+    const cs = window.getComputedStyle(probe);
+    const parsePx = (v: string) => {
+      const n = Number.parseFloat(v);
+      return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
+    };
+    return normalizeSafeAreaInsets({
+      top: parsePx(cs.paddingTop),
+      right: parsePx(cs.paddingRight),
+      bottom: parsePx(cs.paddingBottom),
+      left: parsePx(cs.paddingLeft),
+    });
+  } catch {
+    return ZERO_SAFE_AREA_INSETS;
+  } finally {
+    probe.remove();
+  }
+}
 
 export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMeta> = {
   joystick: {
@@ -87,8 +155,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '跳跃键',
     shortLabel: '跳跃',
     emoji: '▲',
-    baseWidth: 60,
-    baseHeight: 60,
+    baseWidth: 62,
+    baseHeight: 62,
     accentHex: '#38bdf8',
   },
   dash: {
@@ -96,8 +164,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '冲刺键',
     shortLabel: '冲刺',
     emoji: '»',
-    baseWidth: 54,
-    baseHeight: 54,
+    baseWidth: 56,
+    baseHeight: 56,
     accentHex: '#e879f9',
   },
   interact: {
@@ -105,8 +173,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '互动键',
     shortLabel: '互动',
     emoji: '◆',
-    baseWidth: 50,
-    baseHeight: 50,
+    baseWidth: 54,
+    baseHeight: 54,
     accentHex: '#fbbf24',
   },
   switchWeapon: {
@@ -114,8 +182,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '切换武器',
     shortLabel: '切武',
     emoji: '⇄',
-    baseWidth: 74,
-    baseHeight: 28,
+    baseWidth: 84,
+    baseHeight: 44,
     accentHex: '#7dd3fc',
   },
   heal: {
@@ -123,8 +191,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂回血',
     shortLabel: '回血',
     emoji: '+',
-    baseWidth: 64,
-    baseHeight: 28,
+    baseWidth: 72,
+    baseHeight: 44,
     accentHex: '#34d399',
   },
   spell: {
@@ -132,8 +200,8 @@ export const DUNGEON_CONTROL_META: Record<DungeonTouchControlId, TouchControlMet
     label: '灵魂冲击波',
     shortLabel: '魂波',
     emoji: '★',
-    baseWidth: 64,
-    baseHeight: 28,
+    baseWidth: 72,
+    baseHeight: 44,
     accentHex: '#a78bfa',
   },
 };
@@ -198,18 +266,57 @@ export function getViewportMetricScale(vw: number, vh: number): number {
   return 1;
 }
 
+/**
+ * Computes the rendered scale for a touch control while strictly guaranteeing that
+ * both rendered width and height meet >= TOUCH_TARGET_MIN_PX (44px) for touch ergonomics.
+ */
+export function resolveAccessibleControlScale(
+  meta: TouchControlMeta,
+  slotScale: number,
+  viewportScale: number
+): number {
+  const cleanScale = clampNumber(slotScale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX);
+  const rawCombined = cleanScale * viewportScale;
+  const minDimension = Math.max(1, Math.min(meta.baseWidth, meta.baseHeight));
+  const minAccessibleScale = TOUCH_TARGET_MIN_PX / minDimension;
+  return Math.max(rawCombined, minAccessibleScale);
+}
+
+export function getEffectiveControlSizePx(
+  meta: TouchControlMeta,
+  slotScale: number,
+  vw: number,
+  vh: number
+): { width: number; height: number; scale: number } {
+  const safeW = Math.max(320, vw || 1024);
+  const safeH = Math.max(320, vh || 640);
+  const vScale = getViewportMetricScale(safeW, safeH);
+  const scale = resolveAccessibleControlScale(meta, slotScale, vScale);
+  return {
+    width: meta.baseWidth * scale,
+    height: meta.baseHeight * scale,
+    scale,
+  };
+}
+
 export function clampControlCenterPx(
   cx: number,
   cy: number,
   widthPx: number,
   heightPx: number,
   vw: number,
-  vh: number
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): { cx: number; cy: number; x: number; y: number } {
-  const padX = Math.max(10, Math.min(vw * 0.25, widthPx * 0.5 + 8));
-  const padY = Math.max(10, Math.min(vh * 0.25, heightPx * 0.5 + 8));
-  const clampedX = clampNumber(cx, padX, Math.max(padX, vw - padX));
-  const clampedY = clampNumber(cy, padY, Math.max(padY, vh - padY));
+  const insets = normalizeSafeAreaInsets(safeArea);
+  const halfW = widthPx * 0.5;
+  const halfH = heightPx * 0.5;
+  const padLeft = Math.max(10, Math.min(vw * 0.3, halfW + 8 + insets.left));
+  const padRight = Math.max(10, Math.min(vw * 0.3, halfW + 8 + insets.right));
+  const padTop = Math.max(10, Math.min(vh * 0.3, halfH + 8 + insets.top));
+  const padBottom = Math.max(10, Math.min(vh * 0.3, halfH + 8 + insets.bottom));
+  const clampedX = clampNumber(cx, padLeft, Math.max(padLeft, vw - padRight));
+  const clampedY = clampNumber(cy, padTop, Math.max(padTop, vh - padBottom));
   return {
     cx: clampedX,
     cy: clampedY,
@@ -224,16 +331,18 @@ export function buildAnchoredSlotFromPx(
   scale: number,
   meta: TouchControlMeta,
   vw: number,
-  vh: number
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchControlSlot {
   const safeW = Math.max(320, vw || 1024);
   const safeH = Math.max(320, vh || 640);
   const vScale = getViewportMetricScale(safeW, safeH);
   const cleanScale =
     Math.round(clampNumber(scale, TOUCH_CONTROL_SCALE_MIN, TOUCH_CONTROL_SCALE_MAX) * 100) / 100;
-  const w = meta.baseWidth * vScale * cleanScale;
-  const h = meta.baseHeight * vScale * cleanScale;
-  const clamped = clampControlCenterPx(cx, cy, w, h, safeW, safeH);
+  const effScale = resolveAccessibleControlScale(meta, cleanScale, vScale);
+  const w = meta.baseWidth * effScale;
+  const h = meta.baseHeight * effScale;
+  const clamped = clampControlCenterPx(cx, cy, w, h, safeW, safeH, safeArea);
   const anchorX: 'left' | 'right' = clamped.cx <= safeW * 0.5 ? 'left' : 'right';
   const anchorY: 'top' | 'bottom' = clamped.cy <= safeH * 0.5 ? 'top' : 'bottom';
   const rawOffX = anchorX === 'left' ? clamped.cx : safeW - clamped.cx;
@@ -253,14 +362,15 @@ export function resolveSlotCenterPx(
   slot: TouchControlSlot,
   meta: TouchControlMeta,
   vw: number,
-  vh: number
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): { cx: number; cy: number; x: number; y: number } {
   const safeW = Math.max(320, vw || 1024);
   const safeH = Math.max(320, vh || 640);
   const vScale = getViewportMetricScale(safeW, safeH);
-  const comb = slot.scale * vScale;
-  const effW = meta.baseWidth * comb;
-  const effH = meta.baseHeight * comb;
+  const effScale = resolveAccessibleControlScale(meta, slot.scale, vScale);
+  const effW = meta.baseWidth * effScale;
+  const effH = meta.baseHeight * effScale;
 
   let rawCx = slot.x * safeW;
   let rawCy = slot.y * safeH;
@@ -276,7 +386,7 @@ export function resolveSlotCenterPx(
     rawCy = slot.anchorY === 'top' ? slot.offsetY * vScale : safeH - slot.offsetY * vScale;
   }
 
-  return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH);
+  return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH, safeArea);
 }
 
 function makeSlotFromPx(
@@ -285,47 +395,60 @@ function makeSlotFromPx(
   scale: number,
   meta: TouchControlMeta,
   vw: number,
-  vh: number
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchControlSlot {
-  return buildAnchoredSlotFromPx(px, py, scale, meta, vw, vh);
+  return buildAnchoredSlotFromPx(px, py, scale, meta, vw, vh, safeArea);
 }
 
 export function createDungeonPresetLayout(
   preset: TouchLayoutPresetId,
   vw: number,
   vh: number,
-  bottomOffsetPx = 14
+  bottomOffsetPx = 14,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchLayoutConfig<DungeonTouchControlId> {
   const safeW = Math.max(320, vw || 1024);
   const safeH = Math.max(320, vh || 640);
+  const insets = normalizeSafeAreaInsets(safeArea);
   const vScale = getViewportMetricScale(safeW, safeH);
   const scaleMult =
     preset === 'tabletLarge' ? 1.24 : preset === 'compactPro' ? 0.88 : 1.0;
   const opacity = preset === 'compactPro' ? 0.76 : 0.92;
-  const edgePadX = (preset === 'tabletLarge' ? 28 : 16) * vScale;
-  const edgePadY = (Math.max(12, bottomOffsetPx) + (preset === 'tabletLarge' ? 16 : 6)) * vScale;
+  const baseEdgePadX = (preset === 'tabletLarge' ? 28 : 16) * vScale;
+  const edgePadLeft = baseEdgePadX + (preset === 'leftHanded' ? insets.right : insets.left);
+  const edgePadRight = baseEdgePadX + (preset === 'leftHanded' ? insets.left : insets.right);
+  const edgePadY =
+    (Math.max(12, bottomOffsetPx) + (preset === 'tabletLarge' ? 16 : 6)) * vScale + insets.bottom;
 
-  const stickHalf = (DUNGEON_CONTROL_META.joystick.baseWidth * vScale * scaleMult) * 0.5;
-  const atkHalf = (DUNGEON_CONTROL_META.attack.baseWidth * vScale * scaleMult) * 0.5;
+  const stickHalf =
+    DUNGEON_CONTROL_META.joystick.baseWidth *
+    resolveAccessibleControlScale(DUNGEON_CONTROL_META.joystick, scaleMult, vScale) *
+    0.5;
+  const atkHalf =
+    DUNGEON_CONTROL_META.attack.baseWidth *
+    resolveAccessibleControlScale(DUNGEON_CONTROL_META.attack, scaleMult, vScale) *
+    0.5;
 
-  const stickCx = edgePadX + stickHalf + 4;
+  const stickCx = edgePadLeft + stickHalf + 4;
   const stickCy = safeH - edgePadY - stickHalf - 2;
 
-  const atkCx = safeW - edgePadX - atkHalf - 4;
+  const atkCx = safeW - edgePadRight - atkHalf - 4;
   const atkCy = safeH - edgePadY - atkHalf - 2;
 
   const gap = vScale * scaleMult;
-  const jumpCx = atkCx - 88 * gap;
+  const pillScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.spell, scaleMult, vScale);
+  const jumpCx = atkCx - 90 * gap;
   const jumpCy = atkCy + 2 * gap;
-  const dashCx = atkCx - 72 * gap;
-  const dashCy = atkCy - 80 * gap;
+  const dashCx = atkCx - 74 * gap;
+  const dashCy = atkCy - 82 * gap;
   const interactCx = atkCx + 2 * gap;
-  const interactCy = atkCy - 86 * gap;
+  const interactCy = atkCy - 88 * gap;
 
-  const pillY = interactCy - 54 * gap;
+  const pillY = interactCy - Math.max(60 * gap, 58 * pillScale);
   const spellCx = atkCx - 2 * gap;
-  const healCx = spellCx - 74 * gap;
-  const switchCx = healCx - 80 * gap;
+  const healCx = spellCx - 80 * pillScale;
+  const switchCx = healCx - 86 * pillScale;
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
 
@@ -334,14 +457,14 @@ export function createDungeonPresetLayout(
     opacity,
     customized: preset !== 'classic',
     items: {
-      joystick: makeSlotFromPx(mirror(stickCx), stickCy, scaleMult, DUNGEON_CONTROL_META.joystick, safeW, safeH),
-      attack: makeSlotFromPx(mirror(atkCx), atkCy, scaleMult, DUNGEON_CONTROL_META.attack, safeW, safeH),
-      jump: makeSlotFromPx(mirror(jumpCx), jumpCy, scaleMult, DUNGEON_CONTROL_META.jump, safeW, safeH),
-      dash: makeSlotFromPx(mirror(dashCx), dashCy, scaleMult, DUNGEON_CONTROL_META.dash, safeW, safeH),
-      interact: makeSlotFromPx(mirror(interactCx), interactCy, scaleMult, DUNGEON_CONTROL_META.interact, safeW, safeH),
-      switchWeapon: makeSlotFromPx(mirror(switchCx), pillY, scaleMult, DUNGEON_CONTROL_META.switchWeapon, safeW, safeH),
-      heal: makeSlotFromPx(mirror(healCx), pillY, scaleMult, DUNGEON_CONTROL_META.heal, safeW, safeH),
-      spell: makeSlotFromPx(mirror(spellCx), pillY, scaleMult, DUNGEON_CONTROL_META.spell, safeW, safeH),
+      joystick: makeSlotFromPx(mirror(stickCx), stickCy, scaleMult, DUNGEON_CONTROL_META.joystick, safeW, safeH, insets),
+      attack: makeSlotFromPx(mirror(atkCx), atkCy, scaleMult, DUNGEON_CONTROL_META.attack, safeW, safeH, insets),
+      jump: makeSlotFromPx(mirror(jumpCx), jumpCy, scaleMult, DUNGEON_CONTROL_META.jump, safeW, safeH, insets),
+      dash: makeSlotFromPx(mirror(dashCx), dashCy, scaleMult, DUNGEON_CONTROL_META.dash, safeW, safeH, insets),
+      interact: makeSlotFromPx(mirror(interactCx), interactCy, scaleMult, DUNGEON_CONTROL_META.interact, safeW, safeH, insets),
+      switchWeapon: makeSlotFromPx(mirror(switchCx), pillY, scaleMult, DUNGEON_CONTROL_META.switchWeapon, safeW, safeH, insets),
+      heal: makeSlotFromPx(mirror(healCx), pillY, scaleMult, DUNGEON_CONTROL_META.heal, safeW, safeH, insets),
+      spell: makeSlotFromPx(mirror(spellCx), pillY, scaleMult, DUNGEON_CONTROL_META.spell, safeW, safeH, insets),
     },
   };
 }
@@ -350,24 +473,38 @@ export function createDormPresetLayout(
   preset: TouchLayoutPresetId,
   vw: number,
   vh: number,
-  bottomOffsetPx = 88
+  bottomOffsetPx = 88,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchLayoutConfig<DormTouchControlId> {
   const safeW = Math.max(320, vw || 1024);
   const safeH = Math.max(320, vh || 640);
+  const insets = normalizeSafeAreaInsets(safeArea);
   const vScale = getViewportMetricScale(safeW, safeH);
   const scaleMult =
     preset === 'tabletLarge' ? 1.22 : preset === 'compactPro' ? 0.88 : 1.0;
   const opacity = preset === 'compactPro' ? 0.78 : 0.92;
-  const edgePadX = (preset === 'tabletLarge' ? 28 : 16) * vScale;
-  const effBottom = safeH <= 460 ? Math.min(bottomOffsetPx, 68) : bottomOffsetPx;
+  const baseEdgePadX = (preset === 'tabletLarge' ? 28 : 16) * vScale;
+  const edgePadLeft = baseEdgePadX + (preset === 'leftHanded' ? insets.right : insets.left);
+  const edgePadRight = baseEdgePadX + (preset === 'leftHanded' ? insets.left : insets.right);
+  const effBottom =
+    (safeH <= 460 ? Math.min(bottomOffsetPx, 68) : bottomOffsetPx) + insets.bottom;
 
-  const stickHalf = (DORM_CONTROL_META.joystick.baseWidth * vScale * scaleMult) * 0.5;
-  const actHalfW = (DORM_CONTROL_META.dormActions.baseWidth * vScale * scaleMult) * 0.5;
-  const actHalfH = (DORM_CONTROL_META.dormActions.baseHeight * vScale * scaleMult) * 0.5;
+  const stickHalf =
+    DORM_CONTROL_META.joystick.baseWidth *
+    resolveAccessibleControlScale(DORM_CONTROL_META.joystick, scaleMult, vScale) *
+    0.5;
+  const actHalfW =
+    DORM_CONTROL_META.dormActions.baseWidth *
+    resolveAccessibleControlScale(DORM_CONTROL_META.dormActions, scaleMult, vScale) *
+    0.5;
+  const actHalfH =
+    DORM_CONTROL_META.dormActions.baseHeight *
+    resolveAccessibleControlScale(DORM_CONTROL_META.dormActions, scaleMult, vScale) *
+    0.5;
 
-  const stickCx = edgePadX + stickHalf + 4;
+  const stickCx = edgePadLeft + stickHalf + 4;
   const stickCy = safeH - effBottom - stickHalf;
-  const actionsCx = safeW - edgePadX - actHalfW;
+  const actionsCx = safeW - edgePadRight - actHalfW;
   const actionsCy = safeH - effBottom - actHalfH;
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
@@ -377,9 +514,54 @@ export function createDormPresetLayout(
     opacity,
     customized: preset !== 'classic',
     items: {
-      joystick: makeSlotFromPx(mirror(stickCx), stickCy, scaleMult, DORM_CONTROL_META.joystick, safeW, safeH),
-      dormActions: makeSlotFromPx(mirror(actionsCx), actionsCy, scaleMult, DORM_CONTROL_META.dormActions, safeW, safeH),
+      joystick: makeSlotFromPx(mirror(stickCx), stickCy, scaleMult, DORM_CONTROL_META.joystick, safeW, safeH, insets),
+      dormActions: makeSlotFromPx(mirror(actionsCx), actionsCy, scaleMult, DORM_CONTROL_META.dormActions, safeW, safeH, insets),
     },
+  };
+}
+
+/**
+ * Mirrors every control in a layout across the horizontal center axis (left-handed <-> right-handed),
+ * preserving each control's custom scale, vertical position, and safe-area clamping.
+ */
+export function mirrorTouchLayoutHorizontally<TId extends AnyTouchControlId>(
+  mode: TouchLayoutMode,
+  layout: TouchLayoutConfig<TId>,
+  vw: number,
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchLayoutConfig<TId> {
+  const safeW = Math.max(320, vw || 1024);
+  const safeH = Math.max(320, vh || 640);
+  const metaMap = mode === 'dorm' ? DORM_CONTROL_META : DUNGEON_CONTROL_META;
+  const nextItems = {} as Record<TId, TouchControlSlot>;
+
+  for (const [id, slot] of Object.entries(layout.items) as Array<[TId, TouchControlSlot]>) {
+    const meta = metaMap[id as keyof typeof metaMap] as TouchControlMeta | undefined;
+    if (!meta) {
+      nextItems[id] = {
+        ...slot,
+        x: Math.round((1 - slot.x) * 10000) / 10000,
+        anchorX: slot.anchorX === 'left' ? 'right' : slot.anchorX === 'right' ? 'left' : undefined,
+      };
+      continue;
+    }
+    const resolved = resolveSlotCenterPx(slot, meta, safeW, safeH, safeArea);
+    nextItems[id] = buildAnchoredSlotFromPx(
+      safeW - resolved.cx,
+      resolved.cy,
+      slot.scale,
+      meta,
+      safeW,
+      safeH,
+      safeArea
+    );
+  }
+
+  return {
+    ...layout,
+    customized: true,
+    items: nextItems,
   };
 }
 
@@ -430,9 +612,10 @@ function sanitizeSlot(slot: Partial<TouchControlSlot> | undefined, fallback: Tou
 export function loadDungeonTouchLayout(
   vw: number,
   vh: number,
-  bottomOffsetPx = 14
+  bottomOffsetPx = 14,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchLayoutConfig<DungeonTouchControlId> {
-  const defaults = createDungeonPresetLayout('classic', vw, vh, bottomOffsetPx);
+  const defaults = createDungeonPresetLayout('classic', vw, vh, bottomOffsetPx, safeArea);
   const stored = readRawStored().dungeon;
   if (!stored || !stored.customized || !stored.items) {
     return defaults;
@@ -456,9 +639,10 @@ export function loadDungeonTouchLayout(
 export function loadDormTouchLayout(
   vw: number,
   vh: number,
-  bottomOffsetPx = 88
+  bottomOffsetPx = 88,
+  safeArea?: Partial<TouchSafeAreaInsets>
 ): TouchLayoutConfig<DormTouchControlId> {
-  const defaults = createDormPresetLayout('classic', vw, vh, bottomOffsetPx);
+  const defaults = createDormPresetLayout('classic', vw, vh, bottomOffsetPx, safeArea);
   const stored = readRawStored().dorm;
   if (!stored || !stored.customized || !stored.items) {
     return defaults;
@@ -477,6 +661,42 @@ export function loadDormTouchLayout(
     customized: true,
     items,
   };
+}
+
+export function applyTouchLayoutPreset(
+  mode: 'dungeon',
+  preset: TouchLayoutPresetId,
+  vw: number,
+  vh: number,
+  bottomOffsetPx?: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchLayoutConfig<DungeonTouchControlId>;
+export function applyTouchLayoutPreset(
+  mode: 'dorm',
+  preset: TouchLayoutPresetId,
+  vw: number,
+  vh: number,
+  bottomOffsetPx?: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchLayoutConfig<DormTouchControlId>;
+export function applyTouchLayoutPreset(
+  mode: TouchLayoutMode,
+  preset: TouchLayoutPresetId,
+  vw: number,
+  vh: number,
+  bottomOffsetPx?: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchLayoutConfig<DungeonTouchControlId> | TouchLayoutConfig<DormTouchControlId> {
+  if (mode === 'dorm') {
+    const next = createDormPresetLayout(preset, vw, vh, bottomOffsetPx ?? 88, safeArea);
+    const persisted: TouchLayoutConfig<DormTouchControlId> = { ...next, customized: true };
+    saveTouchLayout('dorm', persisted);
+    return persisted;
+  }
+  const next = createDungeonPresetLayout(preset, vw, vh, bottomOffsetPx ?? 14, safeArea);
+  const persisted: TouchLayoutConfig<DungeonTouchControlId> = { ...next, customized: true };
+  saveTouchLayout('dungeon', persisted);
+  return persisted;
 }
 
 export function saveTouchLayout(
