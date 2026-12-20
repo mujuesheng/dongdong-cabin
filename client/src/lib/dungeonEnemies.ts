@@ -9,7 +9,6 @@ import {
   drawBiomeEliteAuraRing,
   drawBiomeEnemyBackLayer,
   drawBiomeEnemyFrontLayer,
-  drawBiomeTelegraphRuneWarning,
   getBiomeEnemySpecById,
   getFloorDifficultyProfile,
   updateBiomeEnemySignatureSkill,
@@ -1911,6 +1910,244 @@ function updateEnemyAICore(params: {
 // ============================================================================
 const INK = '#0d0a14';
 
+// Pre-allocated lookup tables for zero-allocation 60 FPS enemy telegraphs & animations
+const STRIDE_LEG_TABLE: readonly number[] = [-2, -1, 0, 1, 2, 1, 0, -1];
+const RAINBOW_TAG_COLS: readonly string[] = ['#f472b6', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+const TEL_STAR_PULSE: readonly number[] = [0, 1, 2, 1, 0, 1, 2, 1];
+const TEL_EXCL_BOUNCE: readonly number[] = [0, 1, 2, 1, 0, 0, 1, 2];
+const ELITE_CROWN_BOB: readonly number[] = [0, 0, -1, -1, 0, 0, 1, 0];
+const ELITE_RIM_SHIFT: readonly number[] = [0, 1, 1, 0, 0, -1, -1, 0];
+const BOSS_FALLBACK_PULSE: readonly number[] = [0, -1, -2, -1, 0, 1, 2, 1];
+
+/**
+ * Pure-integer-pixel (zero shadowBlur, zero per-frame allocations) Attack Wind-Up
+ * Telegraph Glint for Hollow Knight-style 50ms combat readability:
+ * 1) High-contrast 4-point crimson-gold pixel star glint snapped to weapon tip / attack focus.
+ * 2) Crisp dark-ink-outlined `!` pixel indicator above enemy (or above weapon tip when
+ *    biome front rune already renders the overhead chevron marker).
+ */
+export function drawEnemyTelegraphGlint(
+  ctx: CanvasRenderingContext2D,
+  en: ActiveEnemy,
+  now: number,
+  includeHeadMarker = true
+): void {
+  if (en.isTrainingDummy || en.hp <= 0) return;
+  const isWindUp =
+    en.aiState === 'telegraph' ||
+    (en.kind === 'spiralWeaver' && en.aiState === 'orbCast');
+  if (!isWindUp) return;
+
+  const ix = Math.round(en.x);
+  const iy = Math.round(en.y);
+  const f = en.facing;
+  const seed = en.id.length > 0 ? en.id.charCodeAt(en.id.length - 1) & 7 : 0;
+  const tick = (Math.floor(now / 48) + seed) & 7;
+  const urgent = en.aiTimer <= 170;
+  const flashWhite = urgent && (tick & 1) === 0;
+  const isBoss = en.kind === 'boss';
+
+  // Resolve exact integer weapon-tip / attack focal point (zero object allocations)
+  let gx: number;
+  let gy: number;
+
+  if (
+    en.aimAngle !== undefined &&
+    (en.kind === 'furryCrossbow' ||
+      en.kind === 'chalkSniper' ||
+      en.kind === 'laserTurret' ||
+      en.kind === 'candyBazooka' ||
+      en.kind === 'flamethrowerImp' ||
+      en.kind === 'sawDrone')
+  ) {
+    const ang = en.aimAngle;
+    const muzzleDist =
+      en.kind === 'chalkSniper'
+        ? 20
+        : en.kind === 'candyBazooka'
+        ? 18
+        : en.kind === 'furryCrossbow'
+        ? 16
+        : 14;
+    const muzzleBaseY =
+      en.kind === 'furryCrossbow' ||
+      en.kind === 'chalkSniper' ||
+      en.kind === 'candyBazooka'
+        ? iy - 18
+        : iy - Math.round(en.h * 0.54);
+    gx = Math.round(ix + Math.cos(ang) * muzzleDist);
+    gy = Math.round(muzzleBaseY + Math.sin(ang) * muzzleDist);
+  } else {
+    switch (en.kind) {
+      case 'furryMerc':
+      case 'skeletonWarrior':
+        gx = ix - f * 10;
+        gy = iy - Math.round(en.h) - 5;
+        break;
+      case 'mantisAssassin':
+        gx = ix + f * 9;
+        gy = iy - Math.round(en.h) - 2;
+        break;
+      case 'shieldKnight':
+        gx = ix + f * 14;
+        gy = iy - Math.round(en.h * 0.54);
+        break;
+      case 'boarCharger':
+        gx = ix + f * 18;
+        gy = iy - 13;
+        break;
+      case 'crawler':
+        gx = ix + f * 13;
+        gy = iy - 9;
+        break;
+      case 'goblin':
+        gx = ix + f * 9;
+        gy = iy - 28;
+        break;
+      case 'boomerangFox':
+        gx = ix - f * 9;
+        gy = iy - 23;
+        break;
+      case 'yetiCrusher':
+      case 'crystalGolem':
+      case 'magmaElemental':
+        gx = ix + f * 14;
+        gy = iy - Math.round(en.h) - 4;
+        break;
+      case 'mortarTurtle':
+        gx = ix + f * 7;
+        gy = iy - 29;
+        break;
+      case 'necroAcolyte':
+      case 'astralMage':
+        gx = ix + f * 12;
+        gy = iy - Math.round(en.h * 0.65);
+        break;
+      case 'mimicBox':
+        gx = ix;
+        gy = iy - Math.round(en.h) - 8;
+        break;
+      case 'boss':
+        gx = ix + f * 22;
+        gy = iy - Math.round(en.h * 0.78);
+        break;
+      default:
+        gx = ix + f * Math.round(en.w * 0.42);
+        gy = iy - Math.round(en.h * 0.72);
+        break;
+    }
+  }
+
+  const baseR = isBoss ? 9 : 6;
+  const r = baseR + (urgent ? 2 + (tick & 1) : TEL_STAR_PULSE[tick]);
+  const innerR = Math.max(2, Math.round(r * 0.52));
+  const outerCol = flashWhite ? '#fef08a' : '#ff2e55';
+  const midCol = flashWhite ? '#ff2e55' : '#facc15';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1) Sharp high-contrast 4-point crimson-gold pixel star glint at weapon tip
+  // Dark ink backing guarantees 50ms readability over snow/candy/sakura & dark caves alike
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(gx - r - 1, gy - 1, r * 2 + 3, 3);
+  ctx.fillRect(gx - 1, gy - r - 1, 3, r * 2 + 3);
+  ctx.fillRect(gx - 2, gy - 2, 5, 5);
+
+  // Crimson outer 1px needle rays
+  ctx.fillStyle = outerCol;
+  ctx.fillRect(gx - r, gy, r * 2 + 1, 1);
+  ctx.fillRect(gx, gy - r, 1, r * 2 + 1);
+
+  // Gold tapered inner rays & cross shoulders
+  ctx.fillStyle = midCol;
+  ctx.fillRect(gx - innerR, gy, innerR * 2 + 1, 1);
+  ctx.fillRect(gx, gy - innerR, 1, innerR * 2 + 1);
+  ctx.fillRect(gx - 2, gy - 1, 5, 3);
+  ctx.fillRect(gx - 1, gy - 2, 3, 5);
+
+  // Blazing pure-white core cross
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(gx - 1, gy, 3, 1);
+  ctx.fillRect(gx, gy - 1, 1, 3);
+
+  // Four dark-backed diagonal crimson-gold pixel sparks
+  const diag = urgent ? 3 + (tick & 1) : 2 + ((tick >> 1) & 1);
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(gx - diag - 1, gy - diag - 1, 3, 3);
+  ctx.fillRect(gx + diag - 1, gy - diag - 1, 3, 3);
+  ctx.fillRect(gx - diag - 1, gy + diag - 1, 3, 3);
+  ctx.fillRect(gx + diag - 1, gy + diag - 1, 3, 3);
+  ctx.fillStyle = urgent ? '#fef08a' : '#f43f5e';
+  ctx.fillRect(gx - diag, gy - diag, 1, 1);
+  ctx.fillRect(gx + diag, gy - diag, 1, 1);
+  ctx.fillRect(gx - diag, gy + diag, 1, 1);
+  ctx.fillRect(gx + diag, gy + diag, 1, 1);
+
+  // 2) Crisp high-contrast `!` pixel indicator above enemy or weapon tip
+  if (includeHeadMarker) {
+    const hasHpBar = !isBoss && en.hp < en.maxHp;
+    const hasEliteCrown = Boolean(en.isElite && !isBoss);
+    const hasTopBadge = (en.vulnMs ?? 0) > 0 || (en.whipTagMs ?? 0) > 0;
+    const stackOffset =
+      (isBoss ? 18 : 13) +
+      (hasHpBar ? 8 : 0) +
+      (hasEliteCrown ? 9 : 0) +
+      (hasTopBadge ? 10 : 0);
+    const ex = ix;
+    const ey = Math.round(en.y - en.h - stackOffset) - TEL_EXCL_BOUNCE[tick];
+    const stemCol = flashWhite ? '#ffffff' : urgent ? '#ff2e55' : '#facc15';
+    const dotCol = flashWhite ? '#fef08a' : '#ff2e55';
+    const chevCol = urgent ? '#ff2e55' : '#facc15';
+    const chevGap = urgent ? 5 + (tick & 1) : 7 - ((tick >> 1) & 1);
+
+    // Dark ink outline around `!` stem & dot
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(ex - 2, ey - 7, 4, 8);
+    ctx.fillRect(ex - 2, ey + 2, 4, 4);
+
+    // Crimson-gold `!` stem with crisp white top glint + dot
+    ctx.fillStyle = stemCol;
+    ctx.fillRect(ex - 1, ey - 6, 2, 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ex - 1, ey - 6, 1, 2);
+    ctx.fillStyle = dotCol;
+    ctx.fillRect(ex - 1, ey + 3, 2, 2);
+
+    // Converging integer pixel `<` and `>` danger chevrons
+    const lx = ex - chevGap;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(lx - 1, ey - 4, 4, 7);
+    ctx.fillStyle = chevCol;
+    ctx.fillRect(lx, ey - 2, 1, 3);
+    ctx.fillRect(lx + 1, ey - 3, 1, 1);
+    ctx.fillRect(lx + 1, ey + 1, 1, 1);
+
+    const rx = ex + chevGap - 2;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(rx - 1, ey - 4, 4, 7);
+    ctx.fillStyle = chevCol;
+    ctx.fillRect(rx + 1, ey - 2, 1, 3);
+    ctx.fillRect(rx, ey - 3, 1, 1);
+    ctx.fillRect(rx, ey + 1, 1, 1);
+  } else if (Math.abs(gx - ix) >= 6) {
+    // Compact crisp `!` pixel badge above weapon tip when biome front rune already occupies overhead center
+    const wx = gx;
+    const wy = gy - r - 5 - (tick & 1);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(wx - 2, wy - 5, 4, 6);
+    ctx.fillRect(wx - 2, wy + 2, 4, 3);
+    ctx.fillStyle = flashWhite ? '#ffffff' : urgent ? '#ff2e55' : '#facc15';
+    ctx.fillRect(wx - 1, wy - 4, 2, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx - 1, wy - 4, 1, 1);
+    ctx.fillStyle = '#ff2e55';
+    ctx.fillRect(wx - 1, wy + 2, 2, 2);
+  }
+
+  ctx.restore();
+}
+
 function drawMiniHpBar(ctx: CanvasRenderingContext2D, en: ActiveEnemy) {
   if (en.isTrainingDummy || en.kind === 'boss' || en.hp >= en.maxHp || en.hp <= 0) return;
   const barW = Math.max(20, Math.min(34, en.w + 4));
@@ -1967,15 +2204,128 @@ function drawEliteAura(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: numb
   const accentColor = biomeSpec?.skin.accent ?? biomeSpec?.skin.glow ?? '#facc15';
   drawBiomeEliteAuraRing(ctx, en, now, accentColor);
 
-  // Rising 8-step purple/amber elite aura pixel sparkles (strictly zero shadowBlur)
+  // Subtle crisp pixel elite aura silhouette rim (integer fillRect, zero shadowBlur, zero allocations)
   const cx = Math.round(en.x);
+  const iy = Math.round(en.y);
+  const hw = Math.max(9, Math.round(en.w * 0.5) + 2);
+  const topY = iy - Math.round(en.h) - 1;
+  const botY = iy - 3;
   const step8 = Math.floor(now / 96) & 7;
+  const rimShift = ELITE_RIM_SHIFT[step8];
+  const rimPrimary = (step8 & 1) === 0 ? '#facc15' : '#c084fc';
+  const rimBright = (step8 & 2) === 0 ? '#fef08a' : '#e879f9';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 4 subtle crisp pixel corner rim ticks with dark-ink backing framing the elite silhouette
+  const leftX = cx - hw;
+  const rightX = cx + hw - 1;
+
+  // Top-left & top-right shoulder rim corners
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(leftX - 1, topY - 1, 5, 2);
+  ctx.fillRect(leftX - 1, topY - 1, 2, 5);
+  ctx.fillRect(rightX - 3, topY - 1, 5, 2);
+  ctx.fillRect(rightX, topY - 1, 2, 5);
+
+  ctx.fillStyle = rimPrimary;
+  ctx.fillRect(leftX, topY, 3, 1);
+  ctx.fillRect(leftX, topY, 1, 3);
+  ctx.fillRect(rightX - 2, topY, 3, 1);
+  ctx.fillRect(rightX, topY, 1, 3);
+
+  // Subtle vertical shimmering mid-flank rim pips
+  const midY = Math.round((topY + botY) * 0.5) + rimShift;
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(leftX - 1, midY - 3, 2, 6);
+  ctx.fillRect(rightX, midY - 3, 2, 6);
+  ctx.fillStyle = rimBright;
+  ctx.fillRect(leftX, midY - 2, 1, 4);
+  ctx.fillRect(rightX, midY - 2, 1, 4);
+
+  // Bottom-left & bottom-right anchor ticks
+  ctx.fillStyle = rimPrimary;
+  ctx.fillRect(leftX, botY - 2, 1, 3);
+  ctx.fillRect(leftX, botY, 3, 1);
+  ctx.fillRect(rightX, botY - 2, 1, 3);
+  ctx.fillRect(rightX - 2, botY, 3, 1);
+
+  ctx.restore();
+
+  // Rising 8-step purple/amber elite aura pixel sparkles (strictly zero shadowBlur)
   for (let i = 0; i < 3; i++) {
-    const phase = ((step8 / 8) + i * 0.34) % 1;
-    const sx = Math.round(cx + Math.sin((step8 * 0.785) + i * 2.1) * (en.w * 0.52));
+    const phase = (step8 / 8 + i * 0.34) % 1;
+    const sx = Math.round(cx + Math.sin(step8 * 0.785 + i * 2.1) * (en.w * 0.52));
     const sy = Math.round(en.y - 2 - phase * (en.h + 10));
     rect(ctx, sx, sy, 2, 2, i % 2 === 0 ? '#facc15' : '#c084fc');
   }
+}
+
+/** Pure-integer-pixel Whip Tag status badge (replaces raw OS emoji fillText). */
+function drawWhipTagPixelBadge(
+  ctx: CanvasRenderingContext2D,
+  kind: 'prism' | 'fire' | 'dark',
+  bx: number,
+  by: number,
+  now: number
+): void {
+  const ix = Math.round(bx);
+  const iy = Math.round(by);
+  const tick = Math.floor(now / 100) & 3;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Crisp 9x9 octagonal dark-ink pixel medallion backing
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(ix - 3, iy - 4, 7, 9);
+  ctx.fillRect(ix - 4, iy - 3, 9, 7);
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(ix - 2, iy - 3, 5, 7);
+  ctx.fillRect(ix - 3, iy - 2, 7, 5);
+
+  if (kind === 'prism') {
+    // Crisp 5-color rainbow prism crystal diamond
+    ctx.fillStyle = RAINBOW_TAG_COLS[tick % RAINBOW_TAG_COLS.length];
+    ctx.fillRect(ix - 2, iy - 1, 5, 1);
+    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 1) % RAINBOW_TAG_COLS.length];
+    ctx.fillRect(ix - 2, iy, 5, 1);
+    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 2) % RAINBOW_TAG_COLS.length];
+    ctx.fillRect(ix - 1, iy + 1, 3, 1);
+    ctx.fillStyle = RAINBOW_TAG_COLS[(tick + 3) % RAINBOW_TAG_COLS.length];
+    ctx.fillRect(ix - 1, iy - 2, 3, 1);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ix, iy - 1, 1, 2);
+  } else if (kind === 'fire') {
+    // Crisp flickering pixel flame icon
+    const tipShift = (tick & 1) === 0 ? 0 : -1;
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(ix - 2, iy - 1, 5, 3);
+    ctx.fillRect(ix - 1, iy - 3 + tipShift, 3, 2);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(ix - 1, iy - 2 + tipShift, 3, 3);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(ix, iy - 1, 1, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ix, iy + 1, 1, 1);
+  } else {
+    // Crisp violet-gold eclipse crescent moon icon
+    ctx.fillStyle = '#a855f7';
+    ctx.fillRect(ix - 2, iy - 2, 4, 5);
+    ctx.fillStyle = '#e879f9';
+    ctx.fillRect(ix - 2, iy - 1, 2, 3);
+    ctx.fillRect(ix - 1, iy - 2, 2, 1);
+    ctx.fillRect(ix - 1, iy + 2, 2, 1);
+    // Dark inner eclipse bite
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ix, iy - 1, 2, 3);
+    // Tiny gleaming star pip
+    ctx.fillStyle = (tick & 1) === 0 ? '#fef08a' : '#ffffff';
+    ctx.fillRect(ix + 2, iy - 2, 1, 1);
+  }
+
+  ctx.restore();
 }
 
 function drawBurnFlames(ctx: CanvasRenderingContext2D, en: ActiveEnemy, now: number) {
@@ -1994,14 +2344,24 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
   const hasHpBar = en.kind !== 'boss' && en.hp < en.maxHp && en.hp > 0;
   const topAnchorY = hasHpBar ? Math.round(en.y - en.h - 13) : Math.round(en.y - en.h - 6);
 
-  // Elite crown shimmer above enemy
+  // Crisp outlined pixel Elite Crown shimmer above enemy (integer fillRect, zero shadowBlur)
   if (en.isElite && en.kind !== 'boss') {
-    const crownY = topAnchorY - 6 + Math.round(Math.sin(now * 0.006) * 1);
+    const crownStep = Math.floor(now / 110) & 7;
+    const crownY = topAnchorY - 6 + ELITE_CROWN_BOB[crownStep];
+    // Dark ink 1px outline backing so crown pops cleanly over bright biomes
+    rect(ctx, x - 6, crownY + 1, 12, 5, '#090d16');
+    rect(ctx, x - 5, crownY - 1, 4, 3, '#090d16');
+    rect(ctx, x - 2, crownY - 2, 4, 4, '#090d16');
+    rect(ctx, x + 1, crownY - 1, 4, 3, '#090d16');
+    // Royal violet-gold crown base band
     rect(ctx, x - 5, crownY + 2, 10, 3, '#a855f7');
     rect(ctx, x - 4, crownY + 3, 8, 2, '#facc15');
+    // Three golden royal prongs with gleaming highlight tips
     rect(ctx, x - 4, crownY, 2, 3, '#facc15');
     rect(ctx, x - 1, crownY - 1, 2, 4, '#fef08a');
     rect(ctx, x + 2, crownY, 2, 3, '#facc15');
+    // Central sparkling ruby-white crown jewel
+    rect(ctx, x - 1, crownY + 3, 2, 1, (crownStep & 1) === 0 ? '#ff2e55' : '#ffffff');
   }
 
   // Slow (Frost Whip chill): subtle cyan ice crystal glint at feet
@@ -2058,17 +2418,16 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
 
   // Whip Tag: glowing pulsing crosshair / claw target mark centered on enemy
   const hasWhipTag = (en.whipTagMs ?? 0) > 0;
-  const whipBadge = en.prismCrit
-    ? '🌈'
+  const whipBadgeKind: 'prism' | 'fire' | 'dark' | null = en.prismCrit
+    ? 'prism'
     : en.firecrackerReady
-    ? '🔥'
+    ? 'fire'
     : en.darkHarvestReady
-    ? '🌑'
-    : '';
+    ? 'dark'
+    : null;
   if (hasWhipTag) {
-    const rainbowCols = ['#f472b6', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
     const tagCol = en.prismCrit
-      ? rainbowCols[Math.floor(now / 110) % rainbowCols.length]
+      ? RAINBOW_TAG_COLS[Math.floor(now / 110) % RAINBOW_TAG_COLS.length]
       : en.whipTagColor || '#facc15';
     const pulse = Math.sin(now * 0.012);
     const r = Math.max(8, Math.min(20, Math.round(en.w * 0.46))) + pulse * 1.6;
@@ -2108,11 +2467,11 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     ctx.restore();
   }
 
-  // Top compact status row above HP bar: Cracked orange shield (vulnMs) + Whip tag badge
+  // Top compact status row above HP bar: Cracked orange shield (vulnMs) + Whip tag pixel badge
   const hasVuln = (en.vulnMs ?? 0) > 0;
   const badgeY = (en.isElite && en.kind !== 'boss' ? topAnchorY - 9 : topAnchorY) - 2;
   if (hasVuln) {
-    const sx = hasWhipTag && whipBadge ? x - 10 : x - 4;
+    const sx = hasWhipTag && whipBadgeKind ? x - 10 : x - 4;
     const sy = badgeY - 8;
     // Tiny cracked orange shield
     rect(ctx, sx, sy, 9, 7, '#090d16');
@@ -2127,20 +2486,10 @@ function drawEnemyStatusEffects(ctx: CanvasRenderingContext2D, en: ActiveEnemy, 
     rect(ctx, sx + 3, sy + 5, 1, 2, '#090d16');
   }
 
-  if (hasWhipTag && whipBadge) {
+  if (hasWhipTag && whipBadgeKind) {
     const bx = hasVuln ? x + 6 : x;
-    const by = badgeY - 3 + Math.round(Math.sin(now * 0.01) * 1);
-    ctx.save();
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
-    ctx.beginPath();
-    ctx.arc(bx, by, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(whipBadge, bx, by + 0.5);
-    ctx.restore();
+    const by = badgeY - 3 + ELITE_CROWN_BOB[Math.floor(now / 100) & 7];
+    drawWhipTagPixelBadge(ctx, whipBadgeKind, bx, by, now);
   }
 }
 
@@ -2151,20 +2500,14 @@ function drawEnemyOverlays(
   skipBiomeFrontProps = false
 ) {
   const biomeSpec = getBiomeEnemySpecById(en.biomeSpecId);
-  if (!skipBiomeFrontProps && biomeSpec) {
+  const drewBiomeFront = Boolean(!skipBiomeFrontProps && biomeSpec);
+  if (drewBiomeFront && biomeSpec) {
     drawBiomeEnemyFrontLayer(ctx, en, biomeSpec, now);
-  } else if (en.aiState === 'telegraph') {
-    const telAccent =
-      biomeSpec?.skin.accent ??
-      biomeSpec?.skin.glow ??
-      en.biomeBoss?.accentColor ??
-      en.biomeBoss?.projectileColor ??
-      '#f43f5e';
-    drawBiomeTelegraphRuneWarning(ctx, en, now, telAccent);
   }
   drawBurnFlames(ctx, en, now);
   drawMiniHpBar(ctx, en);
   drawEnemyStatusEffects(ctx, en, now);
+  drawEnemyTelegraphGlint(ctx, en, now, !drewBiomeFront);
 }
 
 export function drawEnemy(
@@ -2180,12 +2523,11 @@ export function drawEnemy(
   const speedScale = Math.max(0.7, Math.min(2.0, Math.abs(en.vx) / 1.35));
   const walkStep8 = Math.floor(now / Math.round(95 / speedScale)) & 7;
   const walkStep = walkStep8 >> 1;
-  const strideLegTable = [-2, -1, 0, 1, 2, 1, 0, -1];
-  const legA = Math.abs(en.vx) > 0.2 ? strideLegTable[walkStep8] : 0;
+  const legA = Math.abs(en.vx) > 0.2 ? STRIDE_LEG_TABLE[walkStep8] : 0;
   const legB = -legA;
 
   // --------------------------------------------------------------------------
-  // 0. TRAINING DUMMY: Cute Pixel-Art 🐶 柯基稻草人木桩 (Zero shadowBlur!)
+  // 0. TRAINING DUMMY: Cute Pixel-Art Corgi Scarecrow 柯基稻草人木桩 (Zero shadowBlur!)
   // --------------------------------------------------------------------------
   if (en.isTrainingDummy) {
     drawFallbackContactShadow(
@@ -2319,7 +2661,7 @@ export function drawEnemy(
       biomeSpec?.skin.accent ??
       biomeSpec?.skin.glow ??
       (en.isElite ? '#facc15' : '#38bdf8');
-    const phaseSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 7);
+    const phaseSeed = hashString(en.id) & 0x3ff;
     const monsterKinetic: ModularKineticOpts = {
       timeMs: now,
       aiState: en.aiState,
@@ -2852,7 +3194,7 @@ export function drawEnemy(
     const bossAltPx = Math.max(0, en.homeFloorY - en.y);
 
     if (en.biomeBoss) {
-      const bossSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 13);
+      const bossSeed = hashString(en.id) & 0x3ff;
       const biomeBossKinetic: ModularKineticOpts = {
         timeMs: now,
         aiState: en.aiState,
@@ -2896,7 +3238,7 @@ export function drawEnemy(
         : 'final_abyss_watcher';
     const fallbackAccent =
       bv === 'forestWolf' ? '#4ade80' : bv === 'crystalQueen' ? '#f472b6' : '#38bdf8';
-    const fallbackBossSeed = en.id.split('').reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) & 0x3ff, 19);
+    const fallbackBossSeed = hashString(en.id) & 0x3ff;
     const fallbackBossKinetic: ModularKineticOpts = {
       timeMs: now,
       aiState: en.aiState,
@@ -2925,7 +3267,7 @@ export function drawEnemy(
       fallbackAccent,
       en.aiState === 'telegraph'
     );
-    const pulse = [0, -1, -2, -1, 0, 1, 2, 1][Math.floor(now / 110) & 7];
+    const pulse = BOSS_FALLBACK_PULSE[Math.floor(now / 110) & 7];
     const isTel = en.aiState === 'telegraph';
 
     if (bv === 'forestWolf') {

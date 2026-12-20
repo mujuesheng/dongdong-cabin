@@ -1,6 +1,6 @@
 import type { FurryClassId, FurryWeaponId, WeaponRarity } from './furryWeapons';
 import type { DungeonRelicId } from './dungeonRelics';
-import type { DungeonBindingId } from './dungeonBindings';
+import { resolveBindingRules, type DungeonBindingId } from './dungeonBindings';
 import type { RunTalents } from '../components/InstructorUpgradeModal';
 
 export interface ClearedWeaponSnapshot {
@@ -101,4 +101,138 @@ export function formatClearDate(ts: number): string {
   } catch {
     return '';
   }
+}
+
+export type DungeonRunGradeTier = 'S+' | 'S' | 'A' | 'B';
+
+export interface DungeonRunGrade {
+  grade: DungeonRunGradeTier;
+  label: string;
+  colorHex: string;
+  badgeBg: string;
+  reason: string;
+}
+
+const ULTRA_SPEED_MS = 6 * 60 * 1000;
+const FAST_SPEED_MS = 8 * 60 * 1000;
+const SOLID_SPEED_MS = 12 * 60 * 1000;
+
+/**
+ * Pure run-mastery medal grader derived strictly from existing DungeonClearRecord fields
+ * so 100% of persisted clear history grades cleanly without any schema migration.
+ */
+export function computeDungeonRunGrade(record: DungeonClearRecord): DungeonRunGrade {
+  const bindingRules = resolveBindingRules(record.bindings ?? []);
+  const bindingCount = bindingRules.count;
+  const elapsedMs =
+    typeof record.elapsedMs === 'number' &&
+    Number.isFinite(record.elapsedMs) &&
+    record.elapsedMs > 0
+      ? record.elapsedMs
+      : Number.POSITIVE_INFINITY;
+  const maxCombo =
+    typeof record.maxCombo === 'number' && Number.isFinite(record.maxCombo)
+      ? record.maxCombo
+      : 0;
+  const enemiesDefeated =
+    typeof record.enemiesDefeated === 'number' && Number.isFinite(record.enemiesDefeated)
+      ? record.enemiesDefeated
+      : 0;
+  const roomsCleared =
+    typeof record.roomsCleared === 'number' && Number.isFinite(record.roomsCleared)
+      ? record.roomsCleared
+      : 0;
+
+  const isUltraSpeed = elapsedMs <= ULTRA_SPEED_MS;
+  const isFastSpeed = elapsedMs <= FAST_SPEED_MS;
+  const isSolidSpeed = elapsedMs <= SOLID_SPEED_MS;
+
+  if (
+    bindingRules.isRadiant ||
+    bindingRules.isMasteryGlow ||
+    bindingCount >= 3 ||
+    (bindingCount >= 2 && isFastSpeed) ||
+    (isUltraSpeed && maxCombo >= 30)
+  ) {
+    let reason: string;
+    if (bindingRules.isRadiant && bindingRules.isMasteryGlow) {
+      reason = '辐辉 1 血无伤叠加多重束缚共鸣登顶';
+    } else if (bindingRules.isRadiant) {
+      reason = '辐辉之锁 1 血一击必杀无伤通关';
+    } else if (bindingRules.isMasteryGlow) {
+      reason = `${bindingCount} 重深渊束缚触发大师共鸣通关`;
+    } else if (bindingCount >= 3) {
+      reason = `携 ${bindingCount} 重深渊束缚突破三层秘境`;
+    } else if (bindingCount >= 2 && isFastSpeed) {
+      reason = `${bindingCount} 重束缚叠加 8 分钟内疾速登顶`;
+    } else {
+      reason = `6 分钟内极速登顶并达成 ${maxCombo} 连击`;
+    }
+    return {
+      grade: 'S+',
+      label: 'S+ · 传奇无双',
+      colorHex: '#fde047',
+      badgeBg: 'rgba(113, 63, 18, 0.72)',
+      reason,
+    };
+  }
+
+  if (
+    bindingCount >= 1 ||
+    isFastSpeed ||
+    (maxCombo >= 25 && enemiesDefeated >= 35)
+  ) {
+    let reason: string;
+    if (bindingCount >= 1 && isFastSpeed) {
+      reason = `携 ${bindingCount} 重深渊束缚并在 8 分钟内速通`;
+    } else if (bindingCount >= 1) {
+      reason = `携 ${bindingCount} 重深渊束缚攻克全部地牢层`;
+    } else if (isFastSpeed) {
+      reason = '8 分钟内疾风突破全部三层地牢';
+    } else {
+      reason = `达成 ${maxCombo} 连击并击溃 ${enemiesDefeated} 名强敌`;
+    }
+    return {
+      grade: 'S',
+      label: 'S · 疾风精锐',
+      colorHex: '#38bdf8',
+      badgeBg: 'rgba(12, 74, 110, 0.72)',
+      reason,
+    };
+  }
+
+  if (
+    isSolidSpeed ||
+    maxCombo >= 15 ||
+    enemiesDefeated >= 40 ||
+    roomsCleared >= 18
+  ) {
+    let reason: string;
+    if (isSolidSpeed && maxCombo >= 15) {
+      reason = `12 分钟内稳健登顶且达成 ${maxCombo} 连击`;
+    } else if (isSolidSpeed) {
+      reason = '12 分钟内节奏紧凑、顺利凯旋';
+    } else if (maxCombo >= 15) {
+      reason = `攻势行云流水，最高达成 ${maxCombo} 连击`;
+    } else if (enemiesDefeated >= 40) {
+      reason = `彻底清剿 ${enemiesDefeated} 名深渊强敌`;
+    } else {
+      reason = `深度探索 ${roomsCleared} 间秘境房间并凯旋`;
+    }
+    return {
+      grade: 'A',
+      label: 'A · 勇者凯旋',
+      colorHex: '#34d399',
+      badgeBg: 'rgba(6, 78, 59, 0.72)',
+      reason,
+    };
+  }
+
+  return {
+    grade: 'B',
+    label: 'B · 秘境试炼',
+    colorHex: '#cbd5e1',
+    badgeBg: 'rgba(30, 41, 59, 0.72)',
+    reason: '稳扎稳打完成全部三层深渊试炼',
+  };
 }

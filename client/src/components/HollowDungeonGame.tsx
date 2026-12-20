@@ -1729,7 +1729,7 @@ function createInitialSim() {
       maxR: number;
       color: string;
       coreColor: string;
-      kind: 'parry' | 'pogo' | 'secret';
+      kind: 'parry' | 'pogo' | 'secret' | 'crit';
       life: number;
       maxLife: number;
     }>,
@@ -3092,7 +3092,7 @@ export function HollowDungeonGame({
     maxR: number,
     color: string,
     coreColor: string,
-    kind: 'parry' | 'pogo' | 'secret',
+    kind: 'parry' | 'pogo' | 'secret' | 'crit',
     maxLife = 195
   ) => {
     const arr = simRef.current.impactFlashRings;
@@ -3145,7 +3145,9 @@ export function HollowDungeonGame({
   };
 
   const spawnText = (x: number, y: number, rawText: string, color: string, big = false) => {
-    const text = stripUiEmojis(rawText);
+    const hasSparkPrefix = rawText.trimStart().startsWith('✦ ');
+    const cleanedText = stripUiEmojis(rawText);
+    const text = cleanedText ? (hasSparkPrefix ? `✦ ${cleanedText}` : cleanedText) : '';
     if (!text) return;
     const sim = simRef.current;
     const list = sim.floatingTexts;
@@ -7513,6 +7515,17 @@ export function HollowDungeonGame({
       }
       if (!quietHit || killed) {
         spawnRing(hitX, hitY, killed ? 52 : isCrit ? 38 : lightHit ? 18 : 28, isCrit ? '#facc15' : weaponColor, killed ? 310 : 195);
+        if (isCrit) {
+          spawnImpactFlashRing(
+            hitX,
+            hitY,
+            killed ? 40 : isFinisherHit ? 36 : 30,
+            '#facc15',
+            '#fef9c3',
+            'crit',
+            killed ? 210 : 180
+          );
+        }
       }
 
       // Directional Hit-Spray Sparks blasting away along the strike vector (capped globally for smooth FPS!)
@@ -13513,6 +13526,7 @@ export function HollowDungeonGame({
         sim.perfectDodgeCounterMs = 1800;
         sim.didDodgeThisDash = true;
         sim.soul = Math.min(100, sim.soul + 10);
+        while (sim.perfectDodgeRings.length >= 6) sim.perfectDodgeRings.shift();
         sim.perfectDodgeRings.push(
           {
             x: sim.px,
@@ -13547,8 +13561,8 @@ export function HollowDungeonGame({
             maxLife: 140,
           });
         }
-        spawnParticles(x, y, '#e0f2fe', 12, 3.5, 0, 'spark', '#38bdf8');
-        spawnText(sim.px, sim.py - 52, '极限闪避 · 反击就绪!', '#7dd3fc', true);
+        spawnParticles(x, y, '#7dd3fc', 12, 3.5, 0, 'spark', '#fde047');
+        spawnText(sim.px, sim.py - 52, '✦ 极限闪避!', '#7dd3fc', true);
         return true;
       };
 
@@ -13581,7 +13595,6 @@ export function HollowDungeonGame({
         if (sim.dashInvulnMs > 0) {
           if (
             !isParkourHazard &&
-            sim.dashSlashWindowMs > 0 &&
             sim.perfectDodgeCooldownMs <= 0
           ) {
             triggerPerfectDodge(sim.px, sim.py - 18);
@@ -13951,7 +13964,6 @@ export function HollowDungeonGame({
         } else if (
           !en.isTrainingDummy &&
           sim.dashInvulnMs > 0 &&
-          sim.dashSlashWindowMs > 0 &&
           sim.perfectDodgeCooldownMs <= 0 &&
           (en.kind === 'boss' || en.aiState !== 'patrol') &&
           aabbOverlap(
@@ -14464,7 +14476,6 @@ export function HollowDungeonGame({
         const forgivingHitR = Math.max(8, hitR - 3.5);
         if (
           sim.dashInvulnMs > 0 &&
-          sim.dashSlashWindowMs > 0 &&
           sim.perfectDodgeCooldownMs <= 0 &&
           projDist < forgivingHitR + 7
         ) {
@@ -16083,36 +16094,59 @@ export function HollowDungeonGame({
         ctx.stroke();
         ctx.restore();
       }
-      // Wave 13: Perfect Dash Dodge cyan-silver stepped pixel shockwave rings + cardinal diamond glints
+      // Wave 13 + Round 22: Perfect Dash Dodge cyan-gold stepped pixel spark rings + golden cardinal diamonds (ZERO shadowBlur!)
       if (sim.perfectDodgeRings.length > 0) {
         ctx.save();
         const rf = reduceFlashRef.current;
         for (const dr of sim.perfectDodgeRings) {
           const t = Math.max(0, dr.life / Math.max(1, dr.maxLife));
-          const steps = 28;
+          const cx = Math.round(dr.x);
+          const cy = Math.round(dr.y);
+          const steps = 24;
           const pxSz = t > 0.45 ? 3 : 2;
-          ctx.globalAlpha = (rf ? 0.5 : 0.92) * Math.min(1, t * 1.25);
+          const halfPx = pxSz >> 1;
+          ctx.globalAlpha = (rf ? 0.52 : 0.94) * Math.min(1, t * 1.25);
           for (let i = 0; i < steps; i++) {
             const ang = (i / steps) * Math.PI * 2;
-            const rx = Math.round(dr.x + Math.cos(ang) * dr.r);
-            const ry = Math.round(dr.y + Math.sin(ang) * dr.r);
-            ctx.fillStyle = i % 2 === 0 ? '#7dd3fc' : rf ? '#bae6fd' : '#f1f5f9';
-            ctx.fillRect(rx - Math.floor(pxSz / 2), ry - Math.floor(pxSz / 2), pxSz, pxSz);
+            const rx = Math.round(cx + Math.cos(ang) * dr.r);
+            const ry = Math.round(cy + Math.sin(ang) * dr.r);
+            ctx.fillStyle =
+              i % 3 === 0
+                ? rf
+                  ? '#eab308'
+                  : '#fde047'
+                : i % 2 === 0
+                ? '#38bdf8'
+                : rf
+                ? '#7dd3fc'
+                : '#e0f2fe';
+            ctx.fillRect(rx - halfPx, ry - halfPx, pxSz, pxSz);
           }
-          // 4 crisp cardinal pixel diamonds
+          // 4 crisp cardinal golden pixel diamonds
           const dR = dr.r * 1.08;
-          ctx.fillStyle = rf ? '#7dd3fc' : '#ffffff';
+          ctx.fillStyle = rf ? '#facc15' : '#fef08a';
           for (let c = 0; c < 4; c++) {
             const ca = (c * Math.PI) / 2;
-            const dx = Math.round(dr.x + Math.cos(ca) * dR);
-            const dy = Math.round(dr.y + Math.sin(ca) * dR);
+            const dx = Math.round(cx + Math.cos(ca) * dR);
+            const dy = Math.round(cy + Math.sin(ca) * dR);
             ctx.fillRect(dx - 2, dy - 1, 4, 2);
             ctx.fillRect(dx - 1, dy - 2, 2, 4);
+          }
+          // 4 diagonal cyan spark pixels
+          if (t > 0.25) {
+            const gR = dr.r * 0.84;
+            ctx.fillStyle = rf ? '#38bdf8' : '#7dd3fc';
+            for (let c = 0; c < 4; c++) {
+              const ca = Math.PI * 0.25 + (c * Math.PI) / 2;
+              const gx = Math.round(cx + Math.cos(ca) * gR);
+              const gy = Math.round(cy + Math.sin(ca) * gR);
+              ctx.fillRect(gx - 1, gy - 1, 2, 2);
+            }
           }
         }
         ctx.restore();
       }
-      // Sharp Pixel Impact Ring Flash for Parry (斩弹/格挡) & Pogo Bounce (弹刀) contact frames (ZERO shadowBlur!)
+      // Sharp Pixel Impact Ring Flash for Parry (斩弹/格挡), Pogo Bounce (弹刀), Secret Wall & Crit Starburst contact frames (ZERO shadowBlur!)
       if (sim.impactFlashRings.length > 0) {
         ctx.save();
         const rf = reduceFlashRef.current;
@@ -16120,6 +16154,66 @@ export function HollowDungeonGame({
           const t = Math.max(0, ir.life / Math.max(1, ir.maxLife));
           const cx = Math.round(ir.x);
           const cy = Math.round(ir.y);
+          if (ir.kind === 'crit') {
+            // Sharp golden 4-point pixel diamond starburst on crit contact frame
+            const starReach = Math.max(6, Math.round(ir.r * 1.32));
+            const midReach = Math.max(4, Math.round(starReach * 0.62));
+            const coreReach = Math.max(2, Math.round(starReach * 0.3));
+            const fade = Math.min(1, t * 1.4);
+
+            const ringSteps = 16;
+            const ringPx = t > 0.5 ? 2 : 1;
+            const ringHalf = ringPx >> 1;
+            ctx.globalAlpha = (rf ? 0.42 : 0.82) * fade;
+            for (let i = 0; i < ringSteps; i++) {
+              const ang = (i / ringSteps) * Math.PI * 2;
+              const rx = Math.round(cx + Math.cos(ang) * ir.r);
+              const ry = Math.round(cy + Math.sin(ang) * ir.r);
+              ctx.fillStyle = i % 2 === 0 ? ir.color : rf ? '#eab308' : ir.coreColor;
+              ctx.fillRect(rx - ringHalf, ry - ringHalf, ringPx, ringPx);
+            }
+
+            // 4-point tapering golden pixel starburst rays (integer fillRect only)
+            ctx.globalAlpha = (rf ? 0.52 : 0.96) * fade;
+            ctx.fillStyle = rf ? '#eab308' : '#f59e0b';
+            ctx.fillRect(cx - starReach, cy - 1, starReach * 2, 2);
+            ctx.fillRect(cx - 1, cy - starReach, 2, starReach * 2);
+
+            ctx.fillStyle = ir.color;
+            ctx.fillRect(cx - midReach, cy - 2, midReach * 2, 4);
+            ctx.fillRect(cx - 2, cy - midReach, 4, midReach * 2);
+
+            const sh = Math.max(3, Math.round(coreReach * 0.9));
+            ctx.fillRect(cx - sh, cy - sh, sh * 2, sh * 2);
+
+            if (t > 0.35) {
+              ctx.globalAlpha = (rf ? 0.45 : 0.98) * Math.min(1, (t - 0.35) * 2.1);
+              ctx.fillStyle = rf ? '#fde047' : ir.coreColor;
+              ctx.fillRect(cx - coreReach, cy - 1, coreReach * 2, 2);
+              ctx.fillRect(cx - 1, cy - coreReach, 2, coreReach * 2);
+              if (!rf && t > 0.6) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx - 2, cy - 2, 4, 4);
+              }
+            }
+
+            // Cardinal starburst tips + 4 diagonal golden pixel glints
+            ctx.globalAlpha = (rf ? 0.45 : 0.9) * t;
+            ctx.fillStyle = rf ? ir.color : ir.coreColor;
+            const tipD = starReach + 2;
+            ctx.fillRect(cx - tipD - 1, cy - 1, 2, 2);
+            ctx.fillRect(cx + tipD - 1, cy - 1, 2, 2);
+            ctx.fillRect(cx - 1, cy - tipD - 1, 2, 2);
+            ctx.fillRect(cx - 1, cy + tipD - 1, 2, 2);
+
+            const diagR = Math.round(ir.r * 0.68);
+            ctx.fillStyle = ir.color;
+            ctx.fillRect(cx - diagR - 1, cy - diagR - 1, 2, 2);
+            ctx.fillRect(cx + diagR - 1, cy - diagR - 1, 2, 2);
+            ctx.fillRect(cx - diagR - 1, cy + diagR - 1, 2, 2);
+            ctx.fillRect(cx + diagR - 1, cy + diagR - 1, 2, 2);
+            continue;
+          }
           const steps = 20;
           const pxSz = t > 0.5 ? 3 : 2;
           ctx.globalAlpha = (rf ? 0.55 : 0.96) * Math.min(1, t * 1.35);

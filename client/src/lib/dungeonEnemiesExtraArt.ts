@@ -8,6 +8,8 @@ import type { ActiveEnemy } from './dungeonEnemies';
 // ============================================================================
 
 const INK = '#0f172a';
+const CANDY_CHARGE_COLS: readonly string[] = ['#f472b6', '#34d399', '#facc15', '#38bdf8'];
+const SPIRAL_ORB_COLS: readonly string[] = ['#c084fc', '#38bdf8', '#fde047', '#f472b6', '#38bdf8', '#c084fc'];
 
 const GROUNDED_EXTRA = new Set<string>([
   'boarCharger',
@@ -53,7 +55,7 @@ function drawGroundShadow(
   ctx.restore();
 }
 
-/** Crisp 4-point pixel sparkle glint (no blur). */
+/** Crisp dark-ink-backed 4-point pixel sparkle glint (pure integer pixels, zero blur/allocations). */
 function drawGlintStar(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -64,9 +66,19 @@ function drawGlintStar(
   const ix = Math.round(cx);
   const iy = Math.round(cy);
   const ir = Math.max(2, Math.round(r));
+  const mid = Math.max(1, Math.round(ir * 0.5));
+  // 1px dark ink outline backing for instant 50ms contrast on bright snow/candy/sakura floors
+  rect(ctx, ix - ir - 1, iy - 1, ir * 2 + 3, 3, '#090d16');
+  rect(ctx, ix - 1, iy - ir - 1, 3, ir * 2 + 3, '#090d16');
+  // Outer crimson/accent needle rays
   rect(ctx, ix - ir, iy, ir * 2 + 1, 1, col);
   rect(ctx, ix, iy - ir, 1, ir * 2 + 1, col);
-  rect(ctx, ix - 1, iy - 1, 3, 3, '#ffffff');
+  // Gold tapered inner flare + blazing white cross core
+  rect(ctx, ix - mid, iy, mid * 2 + 1, 1, '#facc15');
+  rect(ctx, ix, iy - mid, 1, mid * 2 + 1, '#facc15');
+  rect(ctx, ix - 1, iy - 1, 3, 3, '#facc15');
+  rect(ctx, ix - 1, iy, 3, 1, '#ffffff');
+  rect(ctx, ix, iy - 1, 1, 3, '#ffffff');
 }
 
 /** Pulsing dashed crimson/white laser lock-on sightline for sniper & turret. */
@@ -950,8 +962,7 @@ function drawCandyBazooka(
   // Telegraph: giant pulsing rainbow gumdrop bomb charging in muzzle!
   if (isTel) {
     const p = 1 + Math.sin(now * 0.03) * 0.25;
-    const cols = ['#f472b6', '#34d399', '#facc15', '#38bdf8'];
-    const cCol = cols[Math.floor(now / 65) % cols.length];
+    const cCol = CANDY_CHARGE_COLS[Math.floor(now / 65) % CANDY_CHARGE_COLS.length];
     ctx.fillStyle = cCol;
     ctx.beginPath();
     ctx.arc(20, 0, 5.5 * p, 0, Math.PI * 2);
@@ -967,6 +978,16 @@ function drawCandyBazooka(
     ctx.fill();
   }
   ctx.restore();
+
+  if (isTel) {
+    drawGlintStar(
+      ctx,
+      x + f * recoil + Math.cos(aim) * 20,
+      y - 20 + bob + Math.sin(aim) * 20,
+      5,
+      '#ff2e55'
+    );
+  }
 }
 
 // ============================================================================
@@ -1241,6 +1262,10 @@ function drawFlamethrowerImp(
     rect(ctx, 21, -1, 2, 2, flameB);
   }
   ctx.restore();
+
+  if (isTel) {
+    drawGlintStar(ctx, x + Math.cos(aim) * 18, cy + Math.sin(aim) * 18, 5, '#ff2e55');
+  }
 }
 
 // ============================================================================
@@ -1507,12 +1532,11 @@ function drawSpiralWeaver(
   }
 
   // 6 orbiting arcane orbs
-  const orbCols = ['#c084fc', '#38bdf8', '#fde047', '#f472b6', '#38bdf8', '#c084fc'];
   for (let i = 0; i < 6; i++) {
     const a = (i * Math.PI) / 3;
     const ox = Math.cos(a) * orbR;
     const oy = Math.sin(a) * orbR;
-    bevelRect(ctx, ox - 2.5, oy - 2.5, 5, 5, isTel ? '#ffffff' : orbCols[i], INK);
+    bevelRect(ctx, ox - 2.5, oy - 2.5, 5, 5, isTel ? '#ffffff' : SPIRAL_ORB_COLS[i], INK);
     rect(ctx, ox - 1, oy - 1, 2, 2, isTel ? '#fde047' : '#ffffff');
   }
   ctx.restore();
@@ -1549,6 +1573,10 @@ function drawSpiralWeaver(
   rect(ctx, x + 2, hy + 4, 3, 3, INK);
   rect(ctx, x - 4, hy + 4, 2, 2, isTel ? '#ffffff' : '#fde047');
   rect(ctx, x + 2, hy + 4, 2, 2, isTel ? '#ffffff' : '#fde047');
+
+  if (isTel || isCast) {
+    drawGlintStar(ctx, x, hy - 3, 5, '#ff2e55');
+  }
 }
 
 // ============================================================================
@@ -1650,6 +1678,10 @@ function drawFrostWisp(
     const sy = Math.round(cy + Math.sin(a) * (shardR * 0.72));
     bevelRect(ctx, sx - 2, sy - 3, 4, 6, i % 2 === 0 ? iceHi : iceBase, INK);
     rect(ctx, sx - 1, sy - 2, 1, 2, '#ffffff');
+  }
+
+  if (isTel) {
+    drawGlintStar(ctx, x, cy - 11, 5, '#ff2e55');
   }
 }
 
@@ -1825,6 +1857,10 @@ function drawAcidPuffer(
   rect(ctx, ex + 3 + (f === 1 ? 0 : -1), -3, 2, 2, isTel ? '#ef4444' : INK);
   rect(ctx, ex, 1, 3, 2, '#042f2e');
   ctx.restore();
+
+  if (isTel) {
+    drawGlintStar(ctx, x, cy - 16, 5, '#ff2e55');
+  }
 }
 
 // ============================================================================
@@ -1900,6 +1936,10 @@ function drawNecroAcolyte(
     const ey = Math.round(skY + 3 + Math.sin(a) * (orbRad * 0.65));
     rect(ctx, ex - 2, ey - 2, 4, 4, i % 2 === 0 ? '#4ade80' : '#c084fc');
     rect(ctx, ex - 1, ey - 1, 2, 2, '#ffffff');
+  }
+
+  if (isTel) {
+    drawGlintStar(ctx, stX, skY + 2, 5, '#ff2e55');
   }
 }
 
@@ -1979,6 +2019,11 @@ function drawMagmaElemental(
   bevelRect(ctx, x + 14 - orbit + shake, fistY, 9, 12, rock, INK);
   rect(ctx, x + 16 - orbit + shake, fistY + 3, 5, 3, lava);
   rect(ctx, x + 17 - orbit + shake, fistY + 4, 3, 2, lavaCore);
+
+  if (isTel) {
+    drawGlintStar(ctx, x - 18 + orbit + shake, fistY - 2, 4, '#ff2e55');
+    drawGlintStar(ctx, x + 18 - orbit + shake, fistY - 2, 4, '#ff2e55');
+  }
 }
 
 // ============================================================================
@@ -2093,6 +2138,7 @@ function drawCyberHacker(
     // Horizontal digital glitch bars
     const gy = by - 28 + (Math.floor(now / 40) % 24);
     rect(ctx, x - 14, gy, 28, 2, Math.floor(now / 50) % 2 === 0 ? cyan : '#f43f5e');
+    drawGlintStar(ctx, x + f * 6, hy + 5, 5, '#ff2e55');
   }
 }
 

@@ -79,6 +79,202 @@ const TALENT_META: Array<{ id: TalentKey; icon: PixelUiIconName; name: string }>
   { id: 'agility', icon: 'sparkle', name: '疾风身法' },
 ];
 
+type CertificateGradeId = 'S+' | 'S' | 'A' | 'B';
+
+interface CertificateGradeBadge {
+  grade: CertificateGradeId;
+  title: string;
+  sublabel: string;
+  accentHex: string;
+  borderHex: string;
+  bgHex: string;
+  rimHex: string;
+  score: number;
+}
+
+/**
+ * Self-contained run mastery grade computation using only persisted DungeonClearRecord fields.
+ */
+function resolveCertificateGrade(record: DungeonClearRecord): CertificateGradeBadge {
+  const bindings = record.bindings ?? [];
+  const bindingCount = bindings.length;
+  const hasRadiant = bindings.includes('radiant');
+  const elapsedSec = Math.max(1, Math.floor((record.elapsedMs || 0) / 1000));
+  const maxCombo = Math.max(0, record.maxCombo || 0);
+  const enemies = Math.max(0, record.enemiesDefeated || 0);
+  const chests = Math.max(0, record.chestsOpened || 0);
+  const totalTalentLv = Object.values(record.talents ?? {}).reduce(
+    (sum, lv) => sum + (Number.isFinite(lv) ? Number(lv) : 0),
+    0
+  );
+
+  let score = 0;
+  if (elapsedSec <= 300) score += 38;
+  else if (elapsedSec <= 480) score += 32;
+  else if (elapsedSec <= 720) score += 25;
+  else if (elapsedSec <= 1080) score += 18;
+  else score += 10;
+
+  if (maxCombo >= 30) score += 26;
+  else if (maxCombo >= 20) score += 21;
+  else if (maxCombo >= 12) score += 15;
+  else if (maxCombo >= 6) score += 9;
+  else score += 4;
+
+  score += Math.min(14, Math.floor(enemies / 4));
+  score += Math.min(8, chests * 2);
+
+  if (hasRadiant) score += 32;
+  score += Math.min(28, bindingCount * 9);
+  if (totalTalentLv === 0) score += 10;
+
+  if (hasRadiant || bindingCount >= 3 || score >= 92) {
+    return {
+      grade: 'S+',
+      title: '星穹神话',
+      sublabel: hasRadiant ? '辐辉无伤级' : bindingCount >= 3 ? '多锁征服' : '至臻速通',
+      accentHex: '#fef08a',
+      borderHex: '#f59e0b',
+      bgHex: '#2f1910',
+      rimHex: '#fbbf24',
+      score,
+    };
+  }
+  if (score >= 74) {
+    return {
+      grade: 'S',
+      title: '深渊大师',
+      sublabel: bindingCount > 0 ? '束缚佳绩' : '行云流水',
+      accentHex: '#fde68a',
+      borderHex: '#d97706',
+      bgHex: '#271718',
+      rimHex: '#f59e0b',
+      score,
+    };
+  }
+  if (score >= 54) {
+    return {
+      grade: 'A',
+      title: '精锐勇者',
+      sublabel: '稳健克敌',
+      accentHex: '#bae6fd',
+      borderHex: '#38bdf8',
+      bgHex: '#102133',
+      rimHex: '#7dd3fc',
+      score,
+    };
+  }
+  return {
+    grade: 'B',
+    title: '初登星穹',
+    sublabel: '荣耀登顶',
+    accentHex: '#bbf7d0',
+    borderHex: '#34d399',
+    bgHex: '#10261f',
+    rimHex: '#6ee7b7',
+    score,
+  };
+}
+
+function PixelHonorGradeStampSvg({
+  badge,
+  size = 24,
+}: {
+  badge: CertificateGradeBadge;
+  size?: number;
+}) {
+  const renderLetter = (ox: number, oy: number, fill: string) => {
+    switch (badge.grade) {
+      case 'S+':
+        return (
+          <>
+            <rect x={8 + ox} y={9 + oy} width="6" height="2" fill={fill} />
+            <rect x={7 + ox} y={10 + oy} width="2" height="3" fill={fill} />
+            <rect x={8 + ox} y={13 + oy} width="5" height="2" fill={fill} />
+            <rect x={12 + ox} y={15 + oy} width="2" height="3" fill={fill} />
+            <rect x={7 + ox} y={17 + oy} width="6" height="2" fill={fill} />
+            <rect x={18 + ox} y={11 + oy} width="2" height="6" fill={fill} />
+            <rect x={16 + ox} y={13 + oy} width="6" height="2" fill={fill} />
+          </>
+        );
+      case 'S':
+        return (
+          <>
+            <rect x={11 + ox} y={9 + oy} width="6" height="2" fill={fill} />
+            <rect x={10 + ox} y={10 + oy} width="2" height="3" fill={fill} />
+            <rect x={11 + ox} y={13 + oy} width="6" height="2" fill={fill} />
+            <rect x={16 + ox} y={15 + oy} width="2" height="3" fill={fill} />
+            <rect x={10 + ox} y={17 + oy} width="7" height="2" fill={fill} />
+          </>
+        );
+      case 'A':
+        return (
+          <>
+            <rect x={12 + ox} y={9 + oy} width="4" height="2" fill={fill} />
+            <rect x={10 + ox} y={11 + oy} width="2" height="8" fill={fill} />
+            <rect x={16 + ox} y={11 + oy} width="2" height="8" fill={fill} />
+            <rect x={12 + ox} y={14 + oy} width="4" height="2" fill={fill} />
+          </>
+        );
+      case 'B':
+      default:
+        return (
+          <>
+            <rect x={10 + ox} y={9 + oy} width="2" height="10" fill={fill} />
+            <rect x={12 + ox} y={9 + oy} width="5" height="2" fill={fill} />
+            <rect x={12 + ox} y={13 + oy} width="5" height="2" fill={fill} />
+            <rect x={12 + ox} y={17 + oy} width="5" height="2" fill={fill} />
+            <rect x={16 + ox} y={10 + oy} width="2" height="3" fill={fill} />
+            <rect x={16 + ox} y={15 + oy} width="2" height="3" fill={fill} />
+          </>
+        );
+    }
+  };
+
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      width={size}
+      height={size}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className="pointer-events-none inline-block shrink-0"
+    >
+      {/* Stepped octagonal dark ink silhouette */}
+      <rect x="6" y="1" width="16" height="26" fill="#140c1c" />
+      <rect x="3" y="3" width="22" height="22" fill="#140c1c" />
+      <rect x="1" y="6" width="26" height="16" fill="#140c1c" />
+      {/* Metallic enamel seal rim */}
+      <rect x="7" y="2" width="14" height="24" fill={badge.borderHex} />
+      <rect x="4" y="4" width="20" height="20" fill={badge.borderHex} />
+      <rect x="2" y="7" width="24" height="14" fill={badge.borderHex} />
+      {/* Top-left pixel bevel highlight */}
+      <rect x="7" y="3" width="14" height="1" fill={badge.accentHex} />
+      <rect x="4" y="5" width="3" height="1" fill={badge.accentHex} />
+      <rect x="3" y="7" width="1" height="12" fill={badge.accentHex} />
+      {/* Dark inner wax/enamel face */}
+      <rect x="7" y="5" width="14" height="18" fill={badge.bgHex} />
+      <rect x="5" y="7" width="18" height="14" fill={badge.bgHex} />
+      {/* 4 corner pixel rivets */}
+      <rect x="6" y="6" width="2" height="2" fill={badge.rimHex} />
+      <rect x="20" y="6" width="2" height="2" fill={badge.rimHex} />
+      <rect x="6" y="20" width="2" height="2" fill={badge.rimHex} />
+      <rect x="20" y="20" width="2" height="2" fill={badge.rimHex} />
+      {/* Top crest glint for S+ */}
+      {badge.grade === 'S+' && (
+        <>
+          <rect x="11" y="3" width="1" height="2" fill="#fef08a" />
+          <rect x="13" y="2" width="2" height="3" fill="#ffffff" />
+          <rect x="16" y="3" width="1" height="2" fill="#fef08a" />
+        </>
+      )}
+      {/* 1px dark drop shadow + crisp pixel-grid grade monogram */}
+      {renderLetter(1, 1, '#140c1c')}
+      {renderLetter(0, 0, badge.accentHex)}
+    </svg>
+  );
+}
+
 export interface DungeonVictoryCertificateModalProps {
   /** Primary record to showcase (e.g. just cleared 3-6!) */
   currentRecord: DungeonClearRecord;
@@ -132,6 +328,11 @@ export function DungeonVictoryCertificateModal({
         ? resolveBindingRules(activeRecord.bindings)
         : null,
     [activeRecord.bindings]
+  );
+
+  const activeGrade = useMemo(
+    () => resolveCertificateGrade(activeRecord),
+    [activeRecord]
   );
 
   useEffect(() => {
@@ -189,19 +390,45 @@ export function DungeonVictoryCertificateModal({
             )}
           </div>
 
-          {!isFreshVictory && onClose && (
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                onClose();
+          <div className="flex shrink-0 items-center gap-1.5">
+            {/* Compact Handcrafted Pixel Honor Grade Stamp Seal in Header */}
+            <div
+              title={`本局荣誉评级：${activeGrade.grade} · ${activeGrade.title}（${activeGrade.sublabel}）`}
+              style={{
+                borderColor: activeGrade.borderHex,
+                backgroundColor: activeGrade.bgHex,
+                boxShadow: `inset 0 0 0 1px ${activeGrade.rimHex}`,
               }}
-              aria-label="关闭通关证书"
-              className="px-close shrink-0"
+              className="inline-flex shrink-0 items-center gap-1.5 border-2 px-2 py-0.5"
             >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+              <PixelHonorGradeStampSvg badge={activeGrade} size={20} />
+              <div className="leading-none">
+                <div
+                  style={{ color: activeGrade.accentHex }}
+                  className="font-mono text-[11px] font-black tracking-wider"
+                >
+                  {activeGrade.grade} 印记
+                </div>
+                <div className="hidden text-[9px] font-black text-[var(--px-fg)]/85 sm:block">
+                  {activeGrade.title}
+                </div>
+              </div>
+            </div>
+
+            {!isFreshVictory && onClose && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onClose();
+                }}
+                aria-label="关闭通关证书"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Zero-Scroll 1280x610 Certificate Body & Celebratory Fullscreen Showcase */}
@@ -239,7 +466,7 @@ export function DungeonVictoryCertificateModal({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {activeSynergies.length > 0 && (
                   <span className="px-plate border-violet-400/70 px-2.5 py-1 text-xs text-violet-200">
                     <PixelUiIcon name="sparkle" size={12} />
@@ -250,6 +477,27 @@ export function DungeonVictoryCertificateModal({
                   <PixelUiIcon name="crown" size={12} />
                   <span>3-6 星穹荣耀</span>
                 </span>
+                <div
+                  style={{
+                    borderColor: activeGrade.borderHex,
+                    backgroundColor: activeGrade.bgHex,
+                    boxShadow: `inset 0 0 0 2px ${activeGrade.rimHex}`,
+                  }}
+                  className="inline-flex items-center gap-2 border-2 px-3 py-1"
+                >
+                  <PixelHonorGradeStampSvg badge={activeGrade} size={32} />
+                  <div className="leading-tight">
+                    <div
+                      style={{ color: activeGrade.accentHex }}
+                      className="font-mono text-sm font-black tracking-wider"
+                    >
+                      评级 {activeGrade.grade}
+                    </div>
+                    <div className="text-[10px] font-black text-[var(--px-fg)]">
+                      {activeGrade.title}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -261,6 +509,7 @@ export function DungeonVictoryCertificateModal({
                 </span>
                 {records.slice(0, 12).map((rec) => {
                   const active = rec.id === activeRecord.id;
+                  const recGrade = resolveCertificateGrade(rec);
                   return (
                     <button
                       key={rec.id}
@@ -276,6 +525,12 @@ export function DungeonVictoryCertificateModal({
                     >
                       <span>#{rec.runNumber}</span>
                       <PixelUiIcon name={getClassPixelIcon(rec.classId)} size={12} />
+                      <span
+                        style={{ color: active ? undefined : recGrade.accentHex }}
+                        className="font-mono text-[9px] font-black"
+                      >
+                        {recGrade.grade}
+                      </span>
                       <span className="font-mono text-[9px] opacity-85">
                         {formatRunDuration(rec.elapsedMs)}
                       </span>
@@ -326,8 +581,30 @@ export function DungeonVictoryCertificateModal({
               </div>
             )}
 
-            {/* Core Run Stats Strip (5 Columns — Single Compact Row) */}
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2.5">
+            {/* Core Run Stats & Honor Grade Stamp Strip (6 Columns — Single Compact Zero-Scroll Row) */}
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-6 [[data-px-fullscreen=true]_&]:gap-2.5">
+              <div
+                style={{
+                  borderColor: activeGrade.borderHex,
+                  backgroundColor: activeGrade.bgHex,
+                  boxShadow: `inset 0 0 0 1px ${activeGrade.rimHex}`,
+                }}
+                className="col-span-2 flex items-center justify-center gap-2 border-2 px-2 py-1 sm:col-span-1 [[data-px-fullscreen=true]_&]:py-2"
+              >
+                <PixelHonorGradeStampSvg badge={activeGrade} size={28} />
+                <div className="min-w-0 text-left leading-tight">
+                  <div className="text-[9px] font-bold text-[var(--px-muted)]">荣誉勋章</div>
+                  <div
+                    style={{ color: activeGrade.accentHex }}
+                    className="font-mono text-sm font-black tracking-wide [[data-px-fullscreen=true]_&]:text-base"
+                  >
+                    {activeGrade.grade}
+                  </div>
+                  <div className="truncate text-[9px] font-black text-[var(--px-fg)]">
+                    {activeGrade.title}
+                  </div>
+                </div>
+              </div>
               <div className="px-card px-2 py-1.5 text-center [[data-px-fullscreen=true]_&]:py-2.5">
                 <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-sky-300">
                   <PixelUiIcon name="clock" size={11} />
@@ -364,7 +641,7 @@ export function DungeonVictoryCertificateModal({
                   {activeRecord.chestsOpened}
                 </div>
               </div>
-              <div className="px-card col-span-2 px-2 py-1.5 text-center sm:col-span-1 [[data-px-fullscreen=true]_&]:py-2.5">
+              <div className="px-card px-2 py-1.5 text-center [[data-px-fullscreen=true]_&]:py-2.5">
                 <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-fuchsia-300">
                   <PixelUiIcon name="star" size={11} />
                   最高连击
