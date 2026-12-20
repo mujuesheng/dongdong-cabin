@@ -26,6 +26,7 @@ import {
   preloadNb3Pose,
   type Nb3ActionPose,
 } from './nb3SpriteEngine';
+import { FRIEND_KEEPSAKES } from './friendBonding';
 import {
   CUICUISHA_PROFILE,
   DONGDONG_PROFILE,
@@ -5428,6 +5429,324 @@ function buildAchievementReactiveLine(
   }
 }
 
+/**
+ * Builds Round 31–43 live milestone reactive dialogue lines (Crown Giant fish,
+ * Lv.5 Friend Keepsakes, Daily Fortune Micro-Blessings, 100% Outer-Town
+ * exploration, and S+ / S Abyss Dungeon clear medals) for outdoor NPCs.
+ */
+function buildMilestoneReactiveLines(
+  id: TownNpcId,
+  ctx: LivingDialogueContext
+): DialogueTemplate[] {
+  const ach = ctx.achievements;
+  const out: DialogueTemplate[] = [];
+  const primaryOuterZone = ach.outerExploreCompletedLabels[0] ?? '外域城镇';
+
+  switch (id) {
+    case 'fox_shopkeeper':
+      if (ach.unlockedKeepsakeCount > 0) {
+        out.push({
+          text: `★ 听说你已经集齐了 ${ach.unlockedKeepsakeCount} 位亲友亲手相赠的 Lv.5 金色羁绊信物！能在小镇攒下这份沉甸甸的真心，阿东打心底替你高兴～`,
+          actionLabel: '查看小镇游玩指南',
+          actionKey: 'guide',
+        });
+      }
+      if (ach.activeFortuneBlessingName) {
+        out.push({
+          text: `★ 今日签文带来的是「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '吉运加持'}）呀！趁着这股顺风好手气，今天逛小镇准保收获满满！`,
+          actionLabel: '打开小镇全景地图',
+          actionKey: 'map',
+        });
+      }
+      break;
+
+    case 'calico_gardener':
+      if (ach.activeFortuneBlessingId === 'farm_star') {
+        out.push({
+          text: `★ 今天求到了「${ach.activeFortuneBlessingName}」喵！连花坛边飘过的风都带着星露甜味，快去像素农场收获作物拿额外收益吧喵～`,
+          actionLabel: '打开地图去农场逛逛',
+          actionKey: 'map',
+        });
+      }
+      if (ach.unlockedKeepsakeCount >= 2) {
+        out.push({
+          text: `★ 你身上揣着 ${ach.unlockedKeepsakeCount} 枚亲友送的 Lv.5 金色信物呢喵～就像精心照料的花园终于迎来满园盛放一样暖心！`,
+        });
+      }
+      break;
+
+    case 'beaver_angler':
+      if (ach.hasCrownGiantFish) {
+        out.push({
+          text: `★ 哎哟喂！！你竟然从水里拉出了 ${ach.crownGiantFishTotalCount} 条带金冠的皇冠巨物（点亮 ${ach.crownGiantFishSpeciesCount} 种鱼王金冠）！老木守了一辈子木栈道，今天服得心服口服！`,
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        });
+      }
+      if (ach.activeFortuneBlessingId === 'fishing_tide') {
+        out.push({
+          text: `★ 今日签文正应了「${ach.activeFortuneBlessingName}」！池水波纹透着吉兆，稀有大鱼就贴在栈道下面转悠呢，赶紧甩竿莫错良机！`,
+          actionLabel: '查看锦鲤垂钓指南',
+          actionKey: 'guide',
+        });
+      }
+      break;
+
+    case 'otter_painter':
+      if (ach.hasCrownGiantFish) {
+        out.push({
+          text: `★ 你钓起来的皇冠巨物鱼王也太耀眼啦！那圈金色皇冠配水波高光简直绝美，我正打算拿它当压轴模特画一整幅水彩长卷！`,
+        });
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        out.push({
+          text: `★ 听说你已经把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域全部 100% 踏查完啦？回头一定给我指指哪儿的构图最出片，我想去实地写生！`,
+          actionLabel: '打开世界地图',
+          actionKey: 'map',
+        });
+      }
+      break;
+
+    case 'corgi_farmer':
+      if (ach.activeFortuneBlessingId === 'farm_star') {
+        out.push({
+          text: `★ 汪！！今日「${ach.activeFortuneBlessingName}」生效中（${ach.activeFortuneBlessingShortLabel ?? '农场收益加成'}）！田垄里每一棵萝卜和金麦都亮晶晶的，快趁吉运收割一波汪！`,
+          actionLabel: '燃放农场丰收烟花',
+          actionKey: 'fireworks',
+        });
+      }
+      break;
+
+    case 'collie_herder':
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        out.push({
+          text: `★ 深渊地牢拿下 ${ach.dungeonBestGrade} 级勋章啦！这冲刺爆发力和体能简直破表，下次绕风车塔拉练我可要拼尽全力才追得上你！`,
+          actionLabel: '再战像素地牢',
+          actionKey: 'dungeon',
+        });
+      }
+      break;
+
+    case 'corgi_instructor':
+      if (ach.hasDungeonSPlusClear) {
+        out.push({
+          text: `★ 最高敬礼！！深渊地牢「S+ · 传奇无双」勋章记录在案（${ach.dungeonBestGradeReason ?? '无双登顶'}）！这份战术素养与极限执行力，全站台为你起立鼓掌！`,
+          actionLabel: '再赴像素地牢试炼',
+          actionKey: 'dungeon',
+        });
+      } else if (ach.hasDungeonSClear) {
+        out.push({
+          text: '★ 报告！深渊地牢 S 级精锐勋章已录入荣誉档案！节奏果断、防线稳固，随时欢迎再赴秘境刷新极限纪录！',
+          actionLabel: '出发挑战像素地牢',
+          actionKey: 'dungeon',
+        });
+      }
+      break;
+
+    case 'bunny_newsie':
+      if (ach.outerExploreCompletedCount > 0) {
+        out.push({
+          text: `★ 独家头条！！《全境巡礼达人诞生：「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域达成 100% 完整探索》已经排上明日《小镇晨报》头版大图啦！`,
+          actionLabel: '打开地图直达各景点',
+          actionKey: 'map',
+        });
+      }
+      if (ach.hasDungeonSPlusClear) {
+        out.push({
+          text: '★ 紧急加印特刊！！深渊地牢惊现「S+ · 传奇无双」巅峰勋章！雪球把你的通关战报印成了金边典藏号外，全镇都在抢购呢！',
+          actionLabel: '翻阅小镇游玩指南',
+          actionKey: 'guide',
+        });
+      }
+      break;
+
+    case 'bear_scrub_master':
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        out.push({
+          text: `★ 哈哈！拿了深渊地牢 ${ach.dungeonBestGrade} 级勋章的狠角色来泡汤啦？连斩三层强敌肩背肯定酸胀，快下池子泡透，大熊师傅免费给你加套金牌推拿！`,
+          actionLabel: '再战像素地牢',
+          actionKey: 'dungeon',
+        });
+      }
+      break;
+
+    case 'redfox_okami':
+      if (ach.unlockedKeepsakeCount > 0) {
+        out.push({
+          text: `★ 观阁下随身携带的 ${ach.unlockedKeepsakeCount} 枚亲友金色羁绊信物，光华温润、情谊笃厚。愿这池四十二度的樱花暖泉，亦能长伴您与挚友岁岁安康。`,
+        });
+      }
+      break;
+
+    case 'raccoon_gacha':
+      if (ach.activeFortuneBlessingName) {
+        out.push({
+          text: `★ 咔哒咔哒～听说你今天启了「${ach.activeFortuneBlessingName}」的吉运签？趁欧气正旺，快进风语酒馆转颗幸运金蛋，没准直接响起金光大奖！`,
+          actionLabel: '去电玩城赢蜜罐币',
+          actionKey: 'arcade',
+        });
+      }
+      break;
+
+    case 'snowleopard_gamer':
+      if (ach.hasDungeonSPlusClear) {
+        out.push({
+          text: '★ 等等，深渊地牢「S+ · 传奇无双」勋章？！大佬这手速和闪避帧控制力简直降维打击，快来电玩城帮我测试下哪台街机能扛住你的连击！',
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        });
+      } else if (ach.hasDungeonSClear) {
+        out.push({
+          text: '★ 深渊地牢 S 级勋章到手了？这反应速度放街机厅也是稳居榜一的水准，来电玩城搓两局音游或赛车庆祝下吧！',
+          actionLabel: '启动像素电玩城',
+          actionKey: 'arcade',
+        });
+      }
+      if (ach.activeFortuneBlessingId === 'arcade_luck') {
+        out.push({
+          text: `★ 今日签文居然开出了「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '游艺奖励加成'}）！这不直接冲进像素电玩城把蜜罐币刷爆都对不起老天爷！`,
+          actionLabel: '进入电玩城热热身',
+          actionKey: 'arcade',
+        });
+      }
+      break;
+
+    case 'dongdong':
+      if (ach.unlockedKeepsakeIds.includes('dongdong')) {
+        out.push({
+          text: `★ 看见你随身珍藏着我送的「${FRIEND_KEEPSAKES.dongdong.name}」，耳朵上的蓝色音符都忍不住跟着节拍亮起来啦！今晚回小屋，咱们一起把 B 面黑胶从头听到尾吧～`,
+          actionLabel: '一起放场浪漫烟花',
+          actionKey: 'fireworks',
+        });
+      }
+      if (ach.activeFortuneBlessingName) {
+        out.push({
+          text: `★ 今天求到了「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '今日吉运'}）的好运签呀！顺着这份明朗节拍逛小镇，我和脆脆鲨全程陪着你～`,
+          actionLabel: '看看小镇地图去逛逛',
+          actionKey: 'map',
+        });
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        out.push({
+          text: `★ 你竟然把「${primaryOuterZone}」在内共 ${ach.outerExploreCompletedCount} 处外域都探索到 100% 啦！每一段旅途都像一首珍藏曲目，回头我要全记进小屋的旋律手账里！`,
+          actionLabel: '看看小镇地图去逛逛',
+          actionKey: 'map',
+        });
+      }
+      break;
+
+    case 'cuicuisha':
+      if (ach.hasCrownGiantFish) {
+        out.push({
+          text: `★ 哇啊啊！！听说你钓上来了 ${ach.crownGiantFishTotalCount} 条金光闪闪的皇冠巨物鱼获！大尾巴比我的浪花尾巴还拉风，待会儿必须回星穹观星展馆贴着玻璃看个够！`,
+          actionLabel: '一起放场庆祝烟花',
+          actionKey: 'fireworks',
+        });
+      }
+      if (ach.unlockedKeepsakeIds.includes('cuicuisha')) {
+        out.push({
+          text: `★ 嘿嘿，我的小蓝铃铛一听就认出你带着「${FRIEND_KEEPSAKES.cuicuisha.name}」啦！以后不管去哪座外域还是游艺厅，头号冒险搭档位置我都替你锁死咯～`,
+          actionLabel: '看看小镇地图去约会',
+          actionKey: 'map',
+        });
+      }
+      if (ach.activeFortuneBlessingId === 'arcade_luck') {
+        out.push({
+          text: `★ 今天签文是「${ach.activeFortuneBlessingName}」耶！游艺厅蜜罐币额外加码，快跟我一起去街机厅把榜单全刷满吧！`,
+          actionLabel: '前往像素电玩城',
+          actionKey: 'arcade',
+        });
+      }
+      break;
+
+    case 'mingsu':
+      if (ach.outerExploreCompletedCount > 0) {
+        out.push({
+          text: `★ 可以啊兄弟！连「${primaryOuterZone}」在内足足 ${ach.outerExploreCompletedCount} 处外域全被你 100% 踩点摸清了？走走走，巡完这么大一圈必须回夜市拉面馆嗦碗双倍叉烧豚骨面犒劳自己！`,
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        });
+      }
+      if (ach.unlockedKeepsakeIds.includes('mingsu')) {
+        out.push({
+          text: `★ 哟，那枚「${FRIEND_KEEPSAKES.mingsu.name}」还稳稳带着呢？行，凭这枚老票夹，往后夜市拉面馆和外域风口都有我替你兜底！`,
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        });
+      }
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        out.push({
+          text: `★ 深渊地牢斩获 ${ach.dungeonBestGrade} 级勋章？够狠！打完这种硬仗不赶紧补一碗滚烫拉面配黑糖波霸怎么行，我先去吧台替你占座！`,
+          actionLabel: '打开地图去福瑞夜市',
+          actionKey: 'map',
+        });
+      }
+      break;
+
+    case 'xiaoyu':
+      if (ach.hasDungeonSPlusClear) {
+        out.push({
+          text: '★ 听风声传扬，你在深渊地牢摘得了「S+ · 传奇无双」勋章……能在那样险峻的秘境里沉着走到终点，真的令人由衷钦佩',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        });
+      } else if (ach.hasDungeonSClear) {
+        out.push({
+          text: '★ 恭喜你赢得深渊地牢 S 级勋章！身法轻盈得如同掠过雪松林的风，有空一定要在极光雪镇与我分享那场试炼的见闻',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        });
+      }
+      if (ach.outerExploreCompletedZones.includes('aurora')) {
+        out.push({
+          text: '★ 你已经将极光雪镇的每一处角落都 100% 踏遍了呢……谢谢你和我一样温柔地记住了雪松湖与翡翠极光的每一道光影',
+          actionLabel: '打开大地图去极光雪镇',
+          actionKey: 'map',
+        });
+      } else if (ach.outerExploreCompletedCount > 0) {
+        out.push({
+          text: `★ 听说你已将「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域 100% 走遍了呢。与懂风景的旅伴同行，整片云海都显得更开阔了`,
+          actionLabel: '打开大地图去看看',
+          actionKey: 'map',
+        });
+      }
+      if (ach.unlockedKeepsakeIds.includes('xiaoyu')) {
+        out.push({
+          text: `★ 见你还妥帖收着「${FRIEND_KEEPSAKES.xiaoyu.name}」，连吹过羽翼的风都柔和了三分——有这抹归航微光在，我们总会在灯火下重逢的`,
+        });
+      }
+      break;
+
+    case 'lingxun':
+      if (ach.hasDungeonSPlusClear) {
+        out.push({
+          text: `★ 刚收到风声，你在深渊地牢打出了「S+ · 传奇无双」勋章（${ach.dungeonBestGradeReason ?? '无双破局'}）？漂亮。这种走位精度和节奏感，改天真该切磋一下全武器速通`,
+          actionLabel: '去地牢切磋全武器',
+          actionKey: 'dungeon',
+        });
+      } else if (ach.hasDungeonSClear) {
+        out.push({
+          text: '★ 深渊地牢 S 级勋章拿到了？出招利落、容错把控得挺稳，下次在风语酒馆碰上请你喝杯风薄荷麦芽庆祝',
+          actionLabel: '去地牢切磋全武器',
+          actionKey: 'dungeon',
+        });
+      }
+      if (ach.unlockedKeepsakeIds.includes('lingxun')) {
+        out.push({
+          text: `★ 「${FRIEND_KEEPSAKES.lingxun.name}」的清脆铃声隔老远就能辨出来。老友之间不必多客套，路上遇着棘手事招呼一声就行`,
+        });
+      }
+      if (ach.hasCrownGiantFish) {
+        out.push({
+          text: `★ 连 ${ach.crownGiantFishTotalCount} 条皇冠巨物都被你钓上来了？看来你的直觉不只在地牢管用，甩竿也稳得很`,
+        });
+      }
+      break;
+  }
+
+  return out;
+}
+
 function getNpcDialoguePool(
   id: TownNpcId,
   skyMode: 'day' | 'sunset' | 'night',
@@ -5436,9 +5755,10 @@ function getNpcDialoguePool(
   const basePool = getBaseNpcDialoguePool(id, skyMode);
   if (!ctx) return basePool;
 
+  const milestoneLines = buildMilestoneReactiveLines(id, ctx);
   const achievementLine = buildAchievementReactiveLine(id, ctx);
   const ambientLine = buildAmbientLivingLine(id, ctx);
-  const prefix: DialogueTemplate[] = [];
+  const prefix: DialogueTemplate[] = [...milestoneLines];
   if (achievementLine) prefix.push(achievementLine);
   if (ambientLine) prefix.push(ambientLine);
   if (prefix.length === 0) return basePool;

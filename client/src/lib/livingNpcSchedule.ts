@@ -19,6 +19,20 @@
 import type { TownNpcId, TownNpcZone } from './townNpcs';
 import type { Nb3ActionPose } from './nb3SpriteEngine';
 import { loadTownSeason, type TownSeason } from './townSeason';
+import {
+  FRIEND_KEEPSAKES,
+  getUnlockedFriendKeepsakeIds,
+  type FriendBondId,
+} from './friendBonding';
+import {
+  getActiveDailyFortuneBlessing,
+  type DailyFortuneBlessingId,
+} from './townGameplayLoop';
+import {
+  computeDungeonRunGrade,
+  loadDungeonClearRecords,
+  type DungeonRunGradeTier,
+} from './dungeonClearRecords';
 
 export type LivingSkyMode = 'day' | 'sunset' | 'night';
 
@@ -42,6 +56,22 @@ export interface PlayerWorldAchievements {
   readonly farmHarvests: number;
   readonly hotSpringSoaks: number;
   readonly gachaSpins: number;
+  /** Round 31–43 Live Milestone Telemetry */
+  readonly hasCrownGiantFish: boolean;
+  readonly crownGiantFishTotalCount: number;
+  readonly crownGiantFishSpeciesCount: number;
+  readonly unlockedKeepsakeIds: readonly FriendBondId[];
+  readonly unlockedKeepsakeCount: number;
+  readonly activeFortuneBlessingId: DailyFortuneBlessingId | null;
+  readonly activeFortuneBlessingName: string | null;
+  readonly activeFortuneBlessingShortLabel: string | null;
+  readonly outerExploreCompletedZones: readonly string[];
+  readonly outerExploreCompletedLabels: readonly string[];
+  readonly outerExploreCompletedCount: number;
+  readonly dungeonBestGrade: DungeonRunGradeTier | null;
+  readonly hasDungeonSPlusClear: boolean;
+  readonly hasDungeonSClear: boolean;
+  readonly dungeonBestGradeReason: string | null;
 }
 
 export interface LivingDialogueContext {
@@ -187,6 +217,108 @@ function safeReadJson(key: string): unknown {
   }
 }
 
+function countUniqueStringEntries(value: unknown): number {
+  if (!Array.isArray(value)) return 0;
+  return new Set(
+    value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+  ).size;
+}
+
+const DUNGEON_GRADE_ORDER: Readonly<Record<DungeonRunGradeTier, number>> = {
+  B: 1,
+  A: 2,
+  S: 3,
+  'S+': 4,
+};
+
+function readOuterExploreCompletions(): {
+  zones: readonly string[];
+  labels: readonly string[];
+} {
+  const zones: string[] = [];
+  const labels: string[] = [];
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { zones, labels };
+  }
+
+  const standaloneSpecs: readonly {
+    id: string;
+    label: string;
+    key: string;
+    primaryField: 'discoveredIds' | 'visited';
+    total: number;
+  }[] = [
+    {
+      id: 'seaside',
+      label: '潮汐海滨镇',
+      key: 'dongdong_outer_explore_seaside_v1',
+      primaryField: 'discoveredIds',
+      total: 7,
+    },
+    {
+      id: 'coral',
+      label: '珊瑚环礁岛',
+      key: 'dongdong_outer_explore_coral_v1',
+      primaryField: 'discoveredIds',
+      total: 7,
+    },
+    {
+      id: 'maple',
+      label: '赤枫古镇',
+      key: 'dongdong_outer_explore_maple_v1',
+      primaryField: 'visited',
+      total: 6,
+    },
+    {
+      id: 'aurora',
+      label: '极光雪镇',
+      key: 'dongdong_outer_explore_aurora_v1',
+      primaryField: 'visited',
+      total: 7,
+    },
+  ];
+
+  for (const spec of standaloneSpecs) {
+    try {
+      const parsed = safeReadJson(spec.key) as Record<string, unknown> | null;
+      if (!parsed || typeof parsed !== 'object') continue;
+      const list = parsed[spec.primaryField] ?? parsed.discoveredIds ?? parsed.visited;
+      if (countUniqueStringEntries(list) >= spec.total) {
+        zones.push(spec.id);
+        labels.push(spec.label);
+      }
+    } catch {
+      // ignore corrupted outer explore key
+    }
+  }
+
+  try {
+    const hub = safeReadJson('dongdong_outer_explore_hub_v1') as Record<
+      string,
+      { visited?: unknown; discoveredIds?: unknown } | undefined
+    > | null;
+    if (hub && typeof hub === 'object') {
+      const hubSpecs: readonly { id: 'school' | 'zhaosheng' | 'fortress'; label: string }[] = [
+        { id: 'school', label: '绒谷第一学园' },
+        { id: 'zhaosheng', label: '昭盛大厦' },
+        { id: 'fortress', label: '雾岭老宅' },
+      ];
+      for (const h of hubSpecs) {
+        const entry = hub[h.id];
+        if (!entry || typeof entry !== 'object') continue;
+        if (countUniqueStringEntries(entry.visited ?? entry.discoveredIds) >= 5) {
+          zones.push(h.id);
+          labels.push(h.label);
+        }
+      }
+    }
+  } catch {
+    // ignore corrupted hub explore storage
+  }
+
+  return { zones, labels };
+}
+
 export function readPlayerWorldAchievements(): PlayerWorldAchievements {
   const k404 = safeReadJson('dongdong_anomaly_train_v1') as Record<string, unknown> | null;
   const k404Endings = Array.isArray(k404?.unlockedEndings) ? k404.unlockedEndings : [];
@@ -217,14 +349,40 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
 
   const dungeonRaw = safeReadJson('dongdong_dungeon_clear_records_v1');
   const dungeonList = Array.isArray(dungeonRaw) ? dungeonRaw : [];
-  const dungeonClears = dungeonList.length;
-  const dungeonHasBindingClear = dungeonList.some(
+  let dungeonClears = dungeonList.length;
+  let dungeonHasBindingClear = dungeonList.some(
     (rec) =>
       rec &&
       typeof rec === 'object' &&
       Array.isArray((rec as Record<string, unknown>).bindings) &&
       ((rec as Record<string, unknown>).bindings as unknown[]).length > 0
   );
+  let dungeonBestGrade: DungeonRunGradeTier | null = null;
+  let dungeonBestGradeReason: string | null = null;
+  try {
+    const records = loadDungeonClearRecords();
+    if (records.length > dungeonClears) {
+      dungeonClears = records.length;
+    }
+    let bestRank = 0;
+    for (const rec of records) {
+      if (Array.isArray(rec.bindings) && rec.bindings.length > 0) {
+        dungeonHasBindingClear = true;
+      }
+      const graded = computeDungeonRunGrade(rec);
+      const rank = DUNGEON_GRADE_ORDER[graded.grade] ?? 0;
+      if (rank > bestRank) {
+        bestRank = rank;
+        dungeonBestGrade = graded.grade;
+        dungeonBestGradeReason = graded.reason;
+      }
+    }
+  } catch {
+    dungeonBestGrade = null;
+    dungeonBestGradeReason = null;
+  }
+  const hasDungeonSPlusClear = dungeonBestGrade === 'S+';
+  const hasDungeonSClear = dungeonBestGrade === 'S+' || dungeonBestGrade === 'S';
 
   const meta = safeReadJson('dongdong_town_meta_v1') as Record<string, unknown> | null;
   const caughtFish =
@@ -248,6 +406,56 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
     }
   }
 
+  let crownGiantFishTotalCount = 0;
+  let crownGiantFishSpeciesCount = 0;
+  try {
+    const crownMap =
+      meta?.fishCrownCounts &&
+      typeof meta.fishCrownCounts === 'object' &&
+      !Array.isArray(meta.fishCrownCounts)
+        ? (meta.fishCrownCounts as Record<string, unknown>)
+        : {};
+    for (const count of Object.values(crownMap)) {
+      if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+        crownGiantFishTotalCount += Math.floor(count);
+        crownGiantFishSpeciesCount += 1;
+      }
+    }
+  } catch {
+    crownGiantFishTotalCount = 0;
+    crownGiantFishSpeciesCount = 0;
+  }
+  const hasCrownGiantFish = crownGiantFishTotalCount > 0;
+
+  let unlockedKeepsakeIds: FriendBondId[] = [];
+  try {
+    const ids = getUnlockedFriendKeepsakeIds();
+    if (Array.isArray(ids)) {
+      unlockedKeepsakeIds = ids;
+    }
+  } catch {
+    unlockedKeepsakeIds = [];
+  }
+  const unlockedKeepsakeCount = unlockedKeepsakeIds.length;
+
+  let activeFortuneBlessingId: DailyFortuneBlessingId | null = null;
+  let activeFortuneBlessingName: string | null = null;
+  let activeFortuneBlessingShortLabel: string | null = null;
+  try {
+    const blessing = getActiveDailyFortuneBlessing();
+    if (blessing) {
+      activeFortuneBlessingId = blessing.id;
+      activeFortuneBlessingName = blessing.name;
+      activeFortuneBlessingShortLabel = blessing.shortLabel;
+    }
+  } catch {
+    activeFortuneBlessingId = null;
+    activeFortuneBlessingName = null;
+    activeFortuneBlessingShortLabel = null;
+  }
+
+  const outerExplore = readOuterExploreCompletions();
+
   const discoveredStarsCount = Array.isArray(meta?.discoveredStars) ? meta.discoveredStars.length : 0;
   const farmHarvests = typeof meta?.farmHarvests === 'number' ? Math.max(0, Math.floor(meta.farmHarvests)) : 0;
   const hotSpringSoaks = typeof meta?.hotSpringSoaks === 'number' ? Math.max(0, Math.floor(meta.hotSpringSoaks)) : 0;
@@ -269,6 +477,21 @@ export function readPlayerWorldAchievements(): PlayerWorldAchievements {
     farmHarvests,
     hotSpringSoaks,
     gachaSpins,
+    hasCrownGiantFish,
+    crownGiantFishTotalCount,
+    crownGiantFishSpeciesCount,
+    unlockedKeepsakeIds,
+    unlockedKeepsakeCount,
+    activeFortuneBlessingId,
+    activeFortuneBlessingName,
+    activeFortuneBlessingShortLabel,
+    outerExploreCompletedZones: outerExplore.zones,
+    outerExploreCompletedLabels: outerExplore.labels,
+    outerExploreCompletedCount: outerExplore.zones.length,
+    dungeonBestGrade,
+    hasDungeonSPlusClear,
+    hasDungeonSClear,
+    dungeonBestGradeReason,
   };
 }
 
@@ -702,6 +925,7 @@ function buildDynamicPatronDialogue(
   const { timePhase, season, weather, achievements: ach } = ctx;
   let greeting = baseGreeting;
   const extra: string[] = [];
+  const primaryOuterZone = ach.outerExploreCompletedLabels[0] ?? '外域城镇';
 
   switch (patronId) {
     case 'npc_lingxun': {
@@ -716,10 +940,33 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'dawn') {
         greeting = '早。趁人少来酒馆翻一眼今天的悬赏板，顺手喝杯低度风薄荷麦芽提提神——早起的风确实更清透些';
       }
-      if (ach.dungeonHasBindingClear) {
+      if (ach.hasDungeonSPlusClear) {
+        extra.push(
+          `刚在委托板边听说你打出了深渊地牢「S+ · 传奇无双」勋章（${ach.dungeonBestGradeReason ?? '巅峰无双战绩'}）？漂亮。这种操作精度和临场决策，放整个冒险工会里都够写进教科书了`
+        );
+      } else if (ach.hasDungeonSClear) {
+        extra.push(
+          '深渊地牢已经拿下 S 级精锐勋章了吧？出手干脆利落不拖泥带水，今晚吧台这杯冰风薄荷麦芽算我敬你'
+        );
+      } else if (ach.dungeonHasBindingClear) {
         extra.push('听说你开着自限束缚把像素地牢打穿了？硬核。连我平时都得挑顺手武器，这操作和容错率确实够稳');
       } else if (ach.dungeonClears > 0) {
         extra.push(`地牢已经通关 ${ach.dungeonClears} 次了吧？实战手感练出来了，回头有空聊聊不同武器的连招配重也挺有意思`);
+      }
+      if (ach.unlockedKeepsakeIds.includes('lingxun')) {
+        extra.push(
+          `那枚「${FRIEND_KEEPSAKES.lingxun.name}」戴着还顺手吧？平时我不爱客套，老友之间靠这声清脆风铃对暗号，比长篇寒暄舒服得多`
+        );
+      }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          `听说你连 ${ach.crownGiantFishTotalCount} 条带金冠的皇冠巨物都拽出水面了？收竿时机掐得这么准，连老木刚才在吧台都在夸你`
+        );
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `已经把「${primaryOuterZone}」在内共 ${ach.outerExploreCompletedCount} 处外域探索到 100% 了？这份地图覆盖率，比我写全路径遍历脚本还扎实`
+        );
       }
       if (ach.k404Cleared) {
         extra.push('K404 午夜专列的事我也听说了。一堆互相矛盾的守则还能把真相摸透，感觉比熬夜 debug 状态机还考验定力');
@@ -747,8 +994,35 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'dawn') {
         greeting = '早呀！别笑我一大早就来拉面馆报道——早汤鲜得很，吃饱了才有力气绕东东小镇慢悠悠晃一天！';
       }
-      if (ach.dungeonClears > 0) {
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `好家伙，连「${primaryOuterZone}」在内足足 ${ach.outerExploreCompletedCount} 处外域地标都被你 100% 摸透啦？比我戴着红 M 帽满世界巡风还利索，这碗叉烧溏心蛋拉面算为你接风！`
+        );
+      }
+      if (ach.unlockedKeepsakeIds.includes('mingsu')) {
+        extra.push(
+          `哟，我送你的「${FRIEND_KEEPSAKES.mingsu.name}」还妥帖揣着呢？凭这件信物，拉面馆吧台最暖和的黄金座永远替你占着，今晚汤头管够！`
+        );
+      }
+      if (ach.hasDungeonSPlusClear) {
+        extra.push(
+          '深渊地牢直接干出了「S+ · 传奇无双」勋章？够顶！这身法比流云掠过夜市屋檐还快，必须来碗双倍叉烧豚骨面配波霸庆功！'
+        );
+      } else if (ach.hasDungeonSClear) {
+        extra.push(
+          '听说你拿下深渊地牢 S 级精锐勋章啦？硬仗打得漂亮，快趁热把这碗浓汤拉面嗦干抹净回回元气！'
+        );
+      } else if (ach.dungeonClears > 0) {
         extra.push('听说你刚从像素地牢凯旋？打完硬仗必须用一碗滚烫豚骨拉面回满体力，今天这顿算我替你向拉面店长喊加面！');
+      }
+      if (ach.activeFortuneBlessingId === 'kitchen_hearth') {
+        extra.push(
+          `今天签运居然是「${ach.activeFortuneBlessingName}」？难怪刚掀帘进拉面馆就觉得这锅豚骨汤比平时还香三分，厨神运势直接拉满！`
+        );
+      } else if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `听说你今日启了「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '吉运加持'}）？趁好运当头多逛几圈，饿了随时来吧台找我碰碗！`
+        );
       }
       if (ach.k404Cleared) {
         extra.push('居然真敢坐 K404 午夜专列还平安回来啦？够胆！压压惊别客气，热汤配波霸奶茶包治一切半夜惊魂');
@@ -774,6 +1048,30 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '黄昏的光洒进酒馆窗格子超温柔！刚逛完街进来歇歇脚，要不要坐我们旁边一起聊今天的小镇见闻？';
       }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          `哇啊啊！！听说你拉上来了 ${ach.crownGiantFishTotalCount} 条金灿灿的皇冠巨物鱼获（集齐 ${ach.crownGiantFishSpeciesCount} 种鱼王金冠）！大尾巴比我还神气，必须给它星穹展馆最亮的一盏聚光灯！`
+        );
+      }
+      if (ach.unlockedKeepsakeIds.includes('cuicuisha')) {
+        extra.push(
+          `嘿嘿，你身上那枚「${FRIEND_KEEPSAKES.cuicuisha.name}」一晃我就听见啦！不管是游艺厅冲榜还是逛风语酒馆，头号搭档位置永远只给你留着～`
+        );
+      }
+      if (ach.activeFortuneBlessingId === 'arcade_luck') {
+        extra.push(
+          `今天签文开了「${ach.activeFortuneBlessingName}」！游艺厅结算额外加码，喝完这杯海盐气泡饮咱们快去把街机高分榜全刷成咱俩的名字！`
+        );
+      } else if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `今天抽到了「${ach.activeFortuneBlessingName}」的好彩头呀！感觉右耳小蓝铃铛都在跟着沾喜气，今天做什么都会超顺利的～`
+        );
+      }
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        extra.push(
+          `连深渊地牢都拿下了 ${ach.dungeonBestGrade} 级勋章？！不愧是本大侠认证的王牌冒险搭档，这杯海盐星蓝特调必须跟你狠狠碰一杯！`
+        );
+      }
       if (ach.k404Cleared) {
         extra.push('听说你把 K404 午夜列车的谜团都解开啦？我之前听车站风声还有点紧张呢，平安回来太厉害了，必须夸夸！');
       }
@@ -796,6 +1094,26 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '傍晚的橘色晚霞配风语酒馆的暖灯刚好合拍！我和脆脆鲨刚点好特调，要不要一起来聊两句？';
       }
+      if (ach.unlockedKeepsakeIds.includes('dongdong')) {
+        extra.push(
+          `每次看见你把「${FRIEND_KEEPSAKES.dongdong.name}」带在身边，我就觉得小屋留声机的 33 转旋律一直跟着咱们满小镇走呢～今晚回家放那张私藏 B 面黑胶好不好？`
+        );
+      }
+      if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `今天求到的「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '今日吉运'}）正闪着好运呢！趁着运势这么合拍，我和脆脆鲨陪你把小镇逛个痛快～`
+        );
+      }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          `听大伙说你钓上了 ${ach.crownGiantFishTotalCount} 条破纪录的皇冠巨物鱼获！简直像在绒溪水面奏出一记最亮眼的强音符，太帅啦！`
+        );
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `你已经把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域探索到 100% 啦！每一程旅途回忆都值得写成一首温暖民谣收进小屋歌单里呢～`
+        );
+      }
       if (ach.dungeonClears > 0) {
         extra.push('听说你把像素地牢打通了！冒险回来随时回东东的小屋听唱片歇脚，英雄归来值得放一首最燃的胜利主题曲！');
       }
@@ -814,6 +1132,34 @@ function buildDynamicPatronDialogue(
         greeting = '深夜的风语酒馆比极光雪镇多一分烟火暖意。歇够了我就顺着星夜气流滑翔回去，今晚的夜空很清朗呢';
       } else if (timePhase === 'sunset') {
         greeting = '夕阳染红云层的时候最适合收起翅膀落地歇脚～刚从高空俯瞰完小镇晚霞，进来喝杯热可可正好';
+      }
+      if (ach.hasDungeonSPlusClear) {
+        extra.push(
+          '听说你在深渊地牢斩获了「S+ · 传奇无双」勋章……能在那样险峻的秘境里守住锋芒与步伐，连极光下的风雪都会向你致敬呢'
+        );
+      } else if (ach.hasDungeonSClear) {
+        extra.push(
+          '恭喜你拿下深渊地牢 S 级勋章！能以如此从容的节奏闯过三层试炼，喝完这杯热可可真想听你讲讲那段精彩瞬间'
+        );
+      }
+      if (ach.outerExploreCompletedZones.includes('aurora')) {
+        extra.push(
+          '你竟然把极光雪镇的每一处风景都 100% 走遍了呢……谢谢你愿意放慢脚步，和我一样珍惜那片翡翠极光下的静谧'
+        );
+      } else if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `听风声说你已经将「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域 100% 踏遍了呢，真正的旅人总能发现地图之外的温柔风景`
+        );
+      }
+      if (ach.unlockedKeepsakeIds.includes('xiaoyu')) {
+        extra.push(
+          `见你还把「${FRIEND_KEEPSAKES.xiaoyu.name}」珍藏在身边，我心里便踏实了许多。无论飞去多远的云海，这抹微光总能指引我回到你所在的灯火处`
+        );
+      }
+      if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `今日求得的「${ach.activeFortuneBlessingName}」如同一缕温柔顺风，愿这份清朗好运陪你走过今天的小镇旅程`
+        );
       }
       if (ach.snowstormCleared) {
         extra.push('暴风雪山庄那桩尘封旧案竟然被你厘清了……雪镇的旅人们都在传颂你的名字，连极光下那阵寒风都显得温柔了些');
@@ -837,7 +1183,11 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '傍晚交完班最舒坦！刚给客人们搓完一轮背，趁晚霞还没落干净先来风语酒馆占个吧台位！';
       }
-      if (ach.dungeonClears > 0) {
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        extra.push(
+          `哈哈！拿下深渊地牢 ${ach.dungeonBestGrade} 级勋章的大英雄驾到！高强度鏖战下来肩背肯定发紧，明儿去温泉师傅免费给你加一套深层熊掌推拿！`
+        );
+      } else if (ach.dungeonClears > 0) {
         extra.push('哟，瞧你这肩膀线条，刚在地牢里抡完家伙回来吧？下回进温泉师傅免费给你加钟松松斜方肌！');
       }
       if (ach.hotSpringSoaks >= 3) {
@@ -855,6 +1205,16 @@ function buildDynamicPatronDialogue(
         greeting = '黄昏盘完小屋账本就溜出来透气啦！风语酒馆刚点起吊灯的这半小时，气氛最微醺、聊起天来最松弛';
       } else if (timePhase === 'late_night') {
         greeting = '嘘，后半夜酒馆里流传的小镇秘闻才是最保真的！刚听路过旅人讲了不少外域城镇的趣闻呢';
+      }
+      if (ach.unlockedKeepsakeCount > 0) {
+        extra.push(
+          `听说你已经珍藏了 ${ach.unlockedKeepsakeCount} 位亲友亲手相赠的 Lv.5 金色羁绊信物啦！全小镇能攒下这份深厚情谊的旅人可不多见，阿东敬你一杯！`
+        );
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `外域商旅都在传你把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处地界 100% 走透了，杂货铺的旅行图册都该请你来做特约顾问咯！`
+        );
       }
       if (ach.k404Cleared) {
         extra.push('全镇都在传你把 K404 午夜专列给摸透并破局了——连森林车站半夜的汽笛声听着都安稳不少，真有你的！');
@@ -878,10 +1238,23 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '夕阳一落，夜市霓虹马上就要亮起来啦！提前在酒馆喝口冰饮润润手，今晚电玩城不刷出 S 级不回家';
       }
-      if (ach.dungeonHasBindingClear) {
+      if (ach.hasDungeonSPlusClear) {
+        extra.push(
+          '深渊地牢「S+ · 传奇无双」勋章直接拿下？！这手速和闪避帧精度简直是非人类级别，今晚这杯蓝莓气旋零度敬真正的大神！'
+        );
+      } else if (ach.hasDungeonSClear) {
+        extra.push(
+          '深渊地牢 S 级勋章到手了？这操作搁街机厅排行榜绝对能霸榜半年，回头跟我交流下哪套武器清房最快！'
+        );
+      } else if (ach.dungeonHasBindingClear) {
         extra.push('等下，你居然开着束缚把像素地牢打通了？！大神请受零度一拜，这操作搁街机厅排行榜绝对霸榜半年！');
       } else if (ach.dungeonClears > 0) {
         extra.push(`像素地牢都通关 ${ach.dungeonClears} 轮啦？难怪看你走位这么轻快，改天跟我交流下哪把武器清房最快！`);
+      }
+      if (ach.activeFortuneBlessingId === 'arcade_luck') {
+        extra.push(
+          `今天居然抽出了「${ach.activeFortuneBlessingName}」？！别坐着啦，喝完这口咱俩立刻回街机厅把结算蜜罐币加成吃满！`
+        );
       }
       if (ach.k404Cleared) {
         extra.push('你把 K404 午夜列车推平了？那压迫感比恐怖解谜速通还刺激，今晚这杯蓝莓气旋算我请大佬！');
@@ -898,6 +1271,16 @@ function buildDynamicPatronDialogue(
         greeting = '收竿收竿！夕阳斜照水面晃得浮标都看不清了，趁天色擦黑先来橡木桌暖暖手脚';
       } else if (timePhase === 'late_night') {
         greeting = '老木平时睡得早，今晚酒馆暖和、故事聊上头了才多坐了一会儿。小年轻也别夜钓太晚，小心受凉喽';
+      }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          `哎哟不得了！你居然真从绒溪提起了 ${ach.crownGiantFishTotalCount} 条带金冠的皇冠巨物鱼获！老木钓了大半辈子鱼，今晚这杯热姜汁苹果酒必须敬你这号真钓神！`
+        );
+      }
+      if (ach.activeFortuneBlessingId === 'fishing_tide') {
+        extra.push(
+          `今日签文带「${ach.activeFortuneBlessingName}」啊！难怪白天水里大鱼频频翻花，趁这股好水势甩竿绝对事半功倍！`
+        );
       }
       if (ach.hasLegendaryFish) {
         extra.push(`听鱼塘那边传疯了，你居然真把「${ach.legendaryFishName ?? '传说大鱼'}」给拉出水了？！老木修了一辈子栈道都没见过几次，佩服佩服！`);
@@ -916,6 +1299,16 @@ function buildDynamicPatronDialogue(
         greeting = '刚才在河边抢画完黄金一小时的晚霞，颜料还没干透就跑来酒馆喝杯青柠苏打缓口气～';
       } else if (timePhase === 'late_night') {
         greeting = '深夜酒馆的吊灯明暗反差最迷人啦！我正在偷偷把壁炉火星子画进夜景水彩稿里呢';
+      }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          '你钓起来的皇冠巨物鳞片光泽太震撼了！我已经在速写本里留了整整两页对开，就等着把那抹流光金画下来呢！'
+        );
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `你居然把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域全部 100% 探索完啦？回头一定要把沿途最美的取景角度分享给墨点写生呀！`
+        );
       }
       if (ach.lighthouseCleared) {
         extra.push('海滨灯塔重新亮起的那一束光我早就想去写生了！听说是你解开了灯塔的秘密，回头画完第一张明信片送你！');
@@ -937,7 +1330,30 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '晚市开锅前偷闲十分钟！溟溯估计过会儿就要踩点来嗦面了，我先喝口柚子气泡给味觉清清零～';
       }
-      if (ach.dungeonClears > 0) {
+      if (ach.unlockedKeepsakeIds.includes('ramian')) {
+        extra.push(
+          `哟！揣着我送的「${FRIEND_KEEPSAKES.ramian.name}」来酒馆串门啦？待会儿回隔壁拉面馆，VIP 黄金座和十二时辰头汤随时给你留着，双倍叉烧安排上！`
+        );
+      }
+      if (ach.activeFortuneBlessingId === 'kitchen_hearth') {
+        extra.push(
+          `哈哈今天签文开了「${ach.activeFortuneBlessingName}」对吧！难怪我在灶台前颠勺节奏丝滑了三成，今天出锅的料理保准香翻整条夜市街！`
+        );
+      } else if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `今天求到「${ach.activeFortuneBlessingName}」的好签运啦？沾沾你的好运气，回头请你试喝我新调的限定柚子波霸！`
+        );
+      }
+      if (ach.hasCrownGiantFish) {
+        extra.push(
+          '听说你钓上了稀世皇冠巨物？！连我这双厨师眼都看直了——放心，这么有排面的鱼王咱只供着鼓掌，绝不打鱼头汤的主意！'
+        );
+      }
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        extra.push(
+          `深渊地牢都拿下了 ${ach.dungeonBestGrade} 级勋章？！这爆发力比我大火爆炒还猛，打完硬仗回隔壁管够热汤和溏心蛋！`
+        );
+      } else if (ach.dungeonClears > 0) {
         extra.push('刚听说你地牢凯旋啦！硬核冒险完最耗碳水，等会儿回隔壁我给你多切两片厚切炙烤叉烧，管饱！');
       }
       if (ach.rareFishSpeciesCount >= 3) {
@@ -955,6 +1371,26 @@ function buildDynamicPatronDialogue(
         greeting = '暮色四合的时刻总像舞台幕布缓缓拉开～趁魔法铺晚场演出前，过来风语酒馆小酌半杯润润嗓子';
       } else if (timePhase === 'late_night') {
         greeting = '深夜是吟游诗人灵感最丰沛的钟点。风铃、壁炉与杯中星露，每一声都像是夜色递来的押韵';
+      }
+      if (ach.unlockedKeepsakeIds.includes('rf_cui')) {
+        extra.push(
+          `你佩戴着「${FRIEND_KEEPSAKES.rf_cui.name}」推开酒馆门的那一刻，我怀里的星弦琴便轻轻泛起了 104.2MHz 的温暖和声——知音重逢，合该浮一大白`
+        );
+      }
+      if (ach.activeFortuneBlessingName) {
+        extra.push(
+          `今日星象与签文共鸣出「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '吉运微光'}），连杯中蓝莓星露都在折射细碎的幸运星芒呢`
+        );
+      }
+      if (ach.outerExploreCompletedCount > 0) {
+        extra.push(
+          `听闻你已将「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域风物 100% 收入行纪，这般行吟诗人的壮游脚步，正适合写成新的星弦组曲`
+        );
+      }
+      if (ach.hasDungeonSPlusClear || ach.hasDungeonSClear) {
+        extra.push(
+          `深渊秘境斩获 ${ach.dungeonBestGrade} 级荣耀勋章！如此凌厉又优雅的破局之姿，今晚魔法铺的聚光灯舞台务必为你加演一曲凯旋咏叹调`
+        );
       }
       if (ach.lighthouseCleared) {
         extra.push('「海雾散尽，老灯塔重燃金光」——你解开海滨灯塔谜案的故事，已经被我谱进下一首星弦叙事诗的主歌里啦');
@@ -997,8 +1433,17 @@ function resolveCabinRoomGreeting(
   const { weather, timePhase, season, achievements: ach } = ctx;
 
   if (who === 'cuicuisha') {
+    if (room === 'sunroom' && ach.hasCrownGiantFish) {
+      return `星穹观星展馆今天简直像海底皇宫！你钓上来的 ${ach.crownGiantFishTotalCount} 条皇冠巨物摆在玻璃光影里闪得我护目镜都在反光，快来一起看！`;
+    }
     if (room === 'sunroom' && ach.hasLegendaryFish) {
       return `星穹观星展馆今天闪闪发亮呢！你钓回来的「${ach.legendaryFishName ?? '传说鱼获'}」摆在光影里超梦幻，快来跟我一起看！`;
+    }
+    if (room === 'living' && ach.unlockedKeepsakeIds.includes('cuicuisha')) {
+      return `右耳小蓝铃铛一响就知道你带着「${FRIEND_KEEPSAKES.cuicuisha.name}」回家啦！抱枕已经拍得软呼呼的，快过来跟脆脆鲨贴贴！`;
+    }
+    if (room === 'loft' && ach.activeFortuneBlessingId === 'arcade_luck') {
+      return `今天签文开了「${ach.activeFortuneBlessingName}」耶！我在阁楼把游戏手柄都擦亮啦，待会儿一起冲去游艺厅刷榜吧！`;
     }
     if (weather === 'rain') {
       if (room === 'living') return '外面下起雨啦，还好我们窝在干爽暖和的一楼客厅～我把海盐热牛奶温好了，快过来一起听雨贴贴！';
@@ -1027,6 +1472,12 @@ function resolveCabinRoomGreeting(
   }
 
   // Dongdong
+  if (room === 'living' && ach.unlockedKeepsakeIds.includes('dongdong')) {
+    return `你带着「${FRIEND_KEEPSAKES.dongdong.name}」回小屋啦！客厅留声机刚好转到最暖和的 B 面旋律，快跟脆脆鲨一起坐下喝杯柑橘热茶吧～`;
+  }
+  if (room === 'living' && ach.activeFortuneBlessingName) {
+    return `听说你今天求到了「${ach.activeFortuneBlessingName}」（${ach.activeFortuneBlessingShortLabel ?? '今日吉运'}）！趁着吉运正旺，我和脆脆鲨在客厅备好了热茶，随时陪你出门逛小镇～`;
+  }
   if (room === 'sunroom' && ach.discoveredStarsCount >= 3) {
     return `星穹展馆已经点亮 ${ach.discoveredStarsCount} 座星座啦！我和脆脆鲨正数着星图哼曲子，要不要一起来听？`;
   }

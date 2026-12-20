@@ -47,6 +47,11 @@ import {
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { getAchievementSummary } from '../lib/townAchievements';
+import {
+  GAMEPLAY_LOOP_CHANGED_EVENT,
+  getActiveDailyFortuneBlessing,
+  type DailyFortuneBlessingDef,
+} from '../lib/townGameplayLoop';
 import { loadStoryTheaterSave } from '../lib/storyTheaterTypes';
 import {
   cycleTownSeason,
@@ -666,6 +671,9 @@ export function PixelRoomInterior({
   const [wishMessage, setWishMessage] = useState<string | null>(null);
   const [wishClaimedToday, setWishClaimedToday] = useState(false);
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
+  const [activeBlessing, setActiveBlessing] = useState<DailyFortuneBlessingDef | null>(
+    () => getActiveDailyFortuneBlessing()
+  );
   const [cozyToast, setCozyToast] = useState<string | null>(null);
   const cozyToastTimerRef = useRef<number | null>(null);
 
@@ -914,12 +922,23 @@ export function PixelRoomInterior({
   }, []);
 
   useEffect(() => {
+    setActiveBlessing(getActiveDailyFortuneBlessing());
+  }, [dailyFortuneReady, room]);
+
+  useEffect(() => {
     const syncSeason = () => setSeason(loadTownSeason());
+    const syncBlessing = () => setActiveBlessing(getActiveDailyFortuneBlessing());
     window.addEventListener('dongdong:season-changed', syncSeason);
+    window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
     window.addEventListener('storage', syncSeason);
+    window.addEventListener('storage', syncBlessing);
+    window.addEventListener('focus', syncBlessing);
     return () => {
       window.removeEventListener('dongdong:season-changed', syncSeason);
+      window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
       window.removeEventListener('storage', syncSeason);
+      window.removeEventListener('storage', syncBlessing);
+      window.removeEventListener('focus', syncBlessing);
     };
   }, []);
 
@@ -3442,6 +3461,35 @@ export function PixelRoomInterior({
           <PixelUiIcon name={roomIcon} size={13} />
           <span>{roomTitle}</span>
         </span>
+
+        {activeBlessing &&
+          (onOpenDailyFortune ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenDailyFortune();
+              }}
+              title={`今日运势加持 · ${activeBlessing.name}: ${activeBlessing.effectDesc}`}
+              aria-label={`今日运势加持 · ${activeBlessing.name}`}
+              className="px-plate hidden lg:inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-[#c88c2a] bg-[#3b2210] px-2 py-0.5 text-[10.5px] text-[#fde68a] transition-transform hover:-translate-y-px hover:border-[#f5c451] hover:bg-[#4e2d14] active:translate-y-0"
+            >
+              <PixelUiIcon name="sparkle" size={11} />
+              <span className="text-[#fbbf24]">加持</span>
+              <span className="opacity-45">·</span>
+              <span>{activeBlessing.shortLabel}</span>
+            </button>
+          ) : (
+            <span
+              title={`今日运势加持 · ${activeBlessing.name}: ${activeBlessing.effectDesc}`}
+              className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-[#c88c2a] bg-[#3b2210] px-2 py-0.5 text-[10.5px] text-[#fde68a]"
+            >
+              <PixelUiIcon name="sparkle" size={11} />
+              <span className="text-[#fbbf24]">加持</span>
+              <span className="opacity-45">·</span>
+              <span>{activeBlessing.shortLabel}</span>
+            </span>
+          ))}
       </div>
 
       {/* ========== DESKTOP SLIM PIXEL TOP-RIGHT HUD (>= 768px) ========== */}

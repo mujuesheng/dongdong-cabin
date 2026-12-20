@@ -97,8 +97,10 @@ import { resolveFriendBondId } from '../lib/friendBonding';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
+  getActiveDailyFortuneBlessing,
   getDynamicFriendCongratLine,
   loadGameplayLoopState,
+  type DailyFortuneBlessingDef,
   type ProsperityProjectId,
 } from '../lib/townGameplayLoop';
 import {
@@ -1472,6 +1474,9 @@ export function PixelOutdoorWorld({
   const [builtProjects, setBuiltProjects] = useState<ProsperityProjectId[]>(
     () => loadGameplayLoopState().builtProjects
   );
+  const [activeBlessing, setActiveBlessing] = useState<DailyFortuneBlessingDef | null>(
+    () => getActiveDailyFortuneBlessing()
+  );
   const [garlandMode, setGarlandMode] = useState<0 | 1 | 2>(0);
   const garlandModeRef = useRef<0 | 1 | 2>(0);
   garlandModeRef.current = garlandMode;
@@ -1538,6 +1543,7 @@ export function PixelOutdoorWorld({
     setZooCleared(isMidnightZooCleared());
     setRailwayPurified(isRailwayUnlocked());
     setBuiltProjects(loadGameplayLoopState().builtProjects);
+    setActiveBlessing(getActiveDailyFortuneBlessing());
   }, [unclaimedAchievements, dailyFortuneReady, zone]);
 
   useEffect(() => {
@@ -1549,6 +1555,7 @@ export function PixelOutdoorWorld({
     };
     const syncGameplayLoop = () => {
       setBuiltProjects(loadGameplayLoopState().builtProjects);
+      setActiveBlessing(getActiveDailyFortuneBlessing());
     };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('dongdong:season-changed', syncSeason);
@@ -5883,6 +5890,35 @@ export function PixelOutdoorWorld({
             <span>{honeyCoins}</span>
           </span>
         </span>
+
+        {activeBlessing &&
+          (onOpenDailyFortune ? (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onOpenDailyFortune();
+              }}
+              title={`今日运势加持 · ${activeBlessing.name}: ${activeBlessing.effectDesc}`}
+              aria-label={`今日运势加持 · ${activeBlessing.name}`}
+              className="px-plate hidden lg:inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-[#c88c2a] bg-[#3b2210] px-2 py-0.5 text-[10.5px] text-[#fde68a] transition-transform hover:-translate-y-px hover:border-[#f5c451] hover:bg-[#4e2d14] active:translate-y-0"
+            >
+              <PixelUiIcon name="sparkle" size={11} />
+              <span className="text-[#fbbf24]">加持</span>
+              <span className="opacity-45">·</span>
+              <span>{activeBlessing.shortLabel}</span>
+            </button>
+          ) : (
+            <span
+              title={`今日运势加持 · ${activeBlessing.name}: ${activeBlessing.effectDesc}`}
+              className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-[#c88c2a] bg-[#3b2210] px-2 py-0.5 text-[10.5px] text-[#fde68a]"
+            >
+              <PixelUiIcon name="sparkle" size={11} />
+              <span className="text-[#fbbf24]">加持</span>
+              <span className="opacity-45">·</span>
+              <span>{activeBlessing.shortLabel}</span>
+            </span>
+          ))}
       </div>
 
       {/* ========== DESKTOP SLIM PIXEL TOP-RIGHT HUD (>= 768px) ========== */}
