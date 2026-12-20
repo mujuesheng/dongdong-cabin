@@ -47,7 +47,7 @@ export interface DormMapMeta {
 export const DORM_MAPS: readonly DormMapMeta[] = [
   {
     id: 'classic_dorm',
-    emoji: '🏫',
+    emoji: '◆',
     name: '午夜经典宿舍楼',
     subtitle: '8间南北对称寝室 · 中央血泉庭院 · 新手友好',
     badge: '经典均衡',
@@ -55,7 +55,7 @@ export const DORM_MAPS: readonly DormMapMeta[] = [
   },
   {
     id: 'twin_manor',
-    emoji: '🏚️',
+    emoji: '◈',
     name: '阴森旧宿·回廊豪宅',
     subtitle: '8间东西+角落异形大房 · 十字幽闭回廊 · 进阶布防挑战',
     badge: '进阶十字回廊',
@@ -63,7 +63,7 @@ export const DORM_MAPS: readonly DormMapMeta[] = [
   },
   {
     id: 'grand_campus',
-    emoji: '🏛️',
+    emoji: '★',
     name: '午夜学院·十室大宿',
     subtitle: '10间超大异形套房（含东西双翼19格巨房）· 留空2间自由探房！',
     badge: '十室超大地图',
@@ -252,7 +252,7 @@ const ROOM_BLUEPRINTS: readonly RoomBlueprint[] = [
 ];
 
 /**
- * Map 2: `twin_manor` (🏚️ 阴森旧宿·回廊豪宅)
+ * Map 2: `twin_manor` (◈ 阴森旧宿·回廊豪宅)
  * Dramatic Cross-Corridor (North/South Spine tx 13..20 + West/East Wings ty 10..13)
  * surrounding the Central Blood Fountain Courtyard (tx 15..18, ty 10..13).
  * 8 non-overlapping heteromorphic rooms (13..20 buildable tiles each) with all 4 door orientations!
@@ -472,7 +472,7 @@ const TWIN_MANOR_BLUEPRINTS: readonly RoomBlueprint[] = [
 ];
 
 /**
- * Map 3: `grand_campus` (🏛️ 午夜学院·十室大宿)
+ * Map 3: `grand_campus` (★ 午夜学院·十室大宿)
  * 10 rooms total (4 North Wing + 4 South Wing + 2 HUGE 19-tile West/East Side-Wing Suites),
  * leaving 2 strategic spare rooms so flashlight room-hunting in the dark truly rewards scouting!
  */
@@ -1005,7 +1005,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_fox_naitang',
     name: '奶糖狐',
-    emoji: '🦊',
+    emoji: '◆',
     species: 'fox',
     furColor: '#F4A261',
     shirtColor: '#FF6B9D',
@@ -1013,7 +1013,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_corgi_xiaopang',
     name: '柯基小胖',
-    emoji: '🐶',
+    emoji: '◈',
     species: 'corgi',
     furColor: '#E9A95B',
     shirtColor: '#4EA8DE',
@@ -1021,7 +1021,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_cat_tuanzi',
     name: '橘猫团子',
-    emoji: '🐱',
+    emoji: '✦',
     species: 'cat',
     furColor: '#F7B267',
     shirtColor: '#2EC4B6',
@@ -1029,7 +1029,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_bunny_chui',
     name: '垂耳兔兔',
-    emoji: '🐰',
+    emoji: '★',
     species: 'bunny',
     furColor: '#F3EAE8',
     shirtColor: '#C77DFF',
@@ -1037,7 +1037,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_wolf_aku',
     name: '霜狼阿酷',
-    emoji: '🐺',
+    emoji: '◈',
     species: 'wolf',
     furColor: '#8D99AE',
     shirtColor: '#4361EE',
@@ -1045,7 +1045,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_shiba_awang',
     name: '柴柴阿旺',
-    emoji: '🐕',
+    emoji: '◆',
     species: 'shiba',
     furColor: '#E09F3E',
     shirtColor: '#52B788',
@@ -1053,7 +1053,7 @@ export const AI_ROOMMATE_PRESETS: readonly AIRoommatePreset[] = [
   {
     id: 'ai_cat_buou',
     name: '奶牛布偶',
-    emoji: '🐾',
+    emoji: '✦',
     species: 'cat',
     furColor: '#D8DCE3',
     shirtColor: '#FF9F1C',

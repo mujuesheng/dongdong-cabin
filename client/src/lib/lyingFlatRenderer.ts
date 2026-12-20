@@ -15,7 +15,6 @@ import {
   TILE_SIZE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
-  tileToWorldCenter,
   type DormMapId,
 } from './lyingFlatMap';
 import {
@@ -1514,9 +1513,10 @@ function drawInteractiveHighlights(
       ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
       for (let i = 0; i < state.hunter.path.length; i++) {
         const pt = state.hunter.path[i];
-        const c = tileToWorldCenter(pt.tx, pt.ty);
+        const cx = pt.tx * TILE_SIZE + TILE_SIZE / 2;
+        const cy = pt.ty * TILE_SIZE + TILE_SIZE / 2;
         const sz = i === state.hunter.path.length - 1 ? 6 : 3;
-        ctx.fillRect(Math.round(c.x - sz / 2), Math.round(c.y - sz / 2), sz, sz);
+        ctx.fillRect(Math.round(cx - sz / 2), Math.round(cy - sz / 2), sz, sz);
       }
     }
     if (state.hoverTile) {
@@ -1589,15 +1589,13 @@ function drawInteractiveHighlights(
     }
   }
 
-  // Selected tile bracket & range ring
+  // Selected tile ground wash, stepped pixel range coverage fill & empty-tile build prompt
   if (state.selectedTile) {
     const { tx, ty } = state.selectedTile;
     const x = tx * TILE_SIZE;
     const y = ty * TILE_SIZE;
-    const pulse = 0.72 + 0.28 * Math.sin(now * 0.01);
-    const col = pulse > 0.86 ? '#ffffff' : '#fde047';
 
-    // Range preview circle if a ranged building sits here
+    // Stepped integer-pixel range coverage tint beneath buildings & doors (zero arc, zero alloc)
     const b = lookups.buildingByTile.get(`${tx},${ty}`);
     if (b) {
       let rangeTiles = 0;
@@ -1607,35 +1605,15 @@ function drawInteractiveHighlights(
         rangeTiles = SPECIAL_BUILDINGS[b.kind].rangeTiles ?? 0;
       }
       if (rangeTiles > 0) {
-        const c = tileToWorldCenter(tx, ty);
-        const radius = rangeTiles * TILE_SIZE;
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.06)';
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.save();
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 5]);
-        ctx.beginPath();
-        ctx.arc(c.x, c.y, radius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
+        const cx = x + TILE_SIZE / 2;
+        const cy = y + TILE_SIZE / 2;
+        const radius = Math.round(rangeTiles * TILE_SIZE);
+        fillSteppedPixelDisc(ctx, cx, cy, radius, 'rgba(250, 204, 21, 0.075)', 4);
       }
     }
 
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.13)';
     ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-    // Bold pixel corner brackets
-    const L = 8;
-    rect(ctx, x, y, L, 2, col);
-    rect(ctx, x, y, 2, L, col);
-    rect(ctx, x + TILE_SIZE - L, y, L, 2, col);
-    rect(ctx, x + TILE_SIZE - 2, y, 2, L, col);
-    rect(ctx, x, y + TILE_SIZE - 2, L, 2, col);
-    rect(ctx, x, y + TILE_SIZE - L, 2, L, col);
-    rect(ctx, x + TILE_SIZE - L, y + TILE_SIZE - 2, L, 2, col);
-    rect(ctx, x + TILE_SIZE - 2, y + TILE_SIZE - L, 2, L, col);
 
     // Build "+" prompt if empty tile in player's room
     if (
@@ -1648,6 +1626,199 @@ function drawInteractiveHighlights(
       rect(ctx, x + 10, y + 14, 12, 4, '#fef08a');
     }
   }
+}
+
+/**
+ * Pure integer-pixel horizontal scanline disc for turret coverage area.
+ * Zero ctx.arc, zero Gaussian blur, zero per-frame allocations.
+ */
+function fillSteppedPixelDisc(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string,
+  bandStep = 4
+) {
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const r = Math.max(4, Math.round(radius));
+  const rSq = r * r;
+  ctx.fillStyle = color;
+  for (let dy = -r; dy < r; dy += bandStep) {
+    const midY = dy + bandStep * 0.5;
+    const rem = rSq - midY * midY;
+    if (rem <= 0) continue;
+    const halfW = Math.round(Math.sqrt(rem) * 0.5) * 2;
+    if (halfW <= 0) continue;
+    const h = dy + bandStep > r ? r - dy : bandStep;
+    ctx.fillRect(icx - halfW, icy + dy, halfW * 2, h);
+  }
+}
+
+/**
+ * Crisp 2px-stepped integer-pixel dashed turret attack range ring using a pure integer
+ * Midpoint / Bresenham circle with seamless CCW marching dashes and 4 cardinal ticks.
+ * Zero ctx.arc, zero ctx.setLineDash, zero Gaussian blur, zero per-frame allocations.
+ */
+function drawSteppedDashedPixelRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  dashColor: string,
+  shadowColor: string,
+  now: number
+) {
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const step = 2;
+  const rGrid = Math.max(4, Math.round(radius / step));
+  const octLen = Math.max(1, Math.round(rGrid * Math.SQRT1_2));
+  const period = 6;
+  const dashOn = 3;
+  const phase = Math.floor(now / 150) % period;
+
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.fillStyle = pass === 0 ? shadowColor : dashColor;
+    const off = pass === 0 ? 1 : 0;
+
+    let x = rGrid;
+    let y = 0;
+    let err = 1 - x;
+    let idx = 0;
+
+    while (y <= x) {
+      const pxX = x * step;
+      const pxY = y * step;
+
+      // Octant 0 (0..45) & Octant 4 (180..225)
+      if (((idx + phase) % period + period) % period < dashOn) {
+        ctx.fillRect(icx + pxX - 1 + off, icy + pxY - 1 + off, step, step);
+        ctx.fillRect(icx - pxX - 1 + off, icy - pxY - 1 + off, step, step);
+      }
+      // Octant 2 (90..135) & Octant 6 (270..315)
+      if (((octLen * 2 + idx + phase) % period + period) % period < dashOn) {
+        ctx.fillRect(icx - pxY - 1 + off, icy + pxX - 1 + off, step, step);
+        ctx.fillRect(icx + pxY - 1 + off, icy - pxX - 1 + off, step, step);
+      }
+      // Mirrored octants (1, 5, 3, 7) with reversed index for seamless CCW march
+      if (y > 0 && y < x) {
+        if (((octLen * 2 - idx + phase) % period + period) % period < dashOn) {
+          ctx.fillRect(icx + pxY - 1 + off, icy + pxX - 1 + off, step, step);
+          ctx.fillRect(icx - pxY - 1 + off, icy - pxX - 1 + off, step, step);
+        }
+        if (((octLen * 4 - idx + phase) % period + period) % period < dashOn) {
+          ctx.fillRect(icx - pxX - 1 + off, icy + pxY - 1 + off, step, step);
+          ctx.fillRect(icx + pxX - 1 + off, icy - pxY - 1 + off, step, step);
+        }
+      }
+
+      y++;
+      idx++;
+      if (err < 0) {
+        err += 2 * y + 1;
+      } else {
+        x--;
+        err += 2 * (y - x) + 1;
+      }
+    }
+  }
+
+  // 4 crisp integer-pixel cardinal range crosshair ticks (N / S / E / W)
+  const rPx = rGrid * step;
+  ctx.fillStyle = shadowColor;
+  ctx.fillRect(icx - 2, icy - rPx - 2, 5, 5);
+  ctx.fillRect(icx - 2, icy + rPx - 2, 5, 5);
+  ctx.fillRect(icx - rPx - 2, icy - 2, 5, 5);
+  ctx.fillRect(icx + rPx - 2, icy - 2, 5, 5);
+
+  ctx.fillStyle = dashColor;
+  ctx.fillRect(icx - 2, icy - rPx - 1, 4, 2);
+  ctx.fillRect(icx - 2, icy + rPx - 1, 4, 2);
+  ctx.fillRect(icx - rPx - 1, icy - 2, 2, 4);
+  ctx.fillRect(icx + rPx - 1, icy - 2, 2, 4);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(icx - 1, icy - rPx - 2, 2, 4);
+  ctx.fillRect(icx - 1, icy + rPx - 2, 2, 4);
+  ctx.fillRect(icx - rPx - 2, icy - 1, 4, 2);
+  ctx.fillRect(icx + rPx - 2, icy - 1, 4, 2);
+}
+
+/**
+ * Draws the tactical selected-tile highlight border and stepped integer-pixel dashed
+ * turret range ring above darkness/doors/buildings so corridor & door firing coverage
+ * is immediately legible. Zero Gaussian blur, zero per-frame allocations.
+ */
+function drawSelectedTileTacticalOverlay(
+  ctx: CanvasRenderingContext2D,
+  state: LyingFlatRenderState,
+  lookups: RoomLookup,
+  now: number
+) {
+  if (state.isHunterMode || !state.selectedTile) return;
+
+  const { tx, ty } = state.selectedTile;
+  const x = tx * TILE_SIZE;
+  const y = ty * TILE_SIZE;
+  const b = lookups.buildingByTile.get(`${tx},${ty}`);
+
+  if (b) {
+    let rangeTiles = 0;
+    let ringColor = '#fde047';
+    if (b.kind === 'turret') {
+      rangeTiles = getTurretSpec(b.level).rangeTiles;
+    } else if (b.kind !== 'console') {
+      const spec = SPECIAL_BUILDINGS[b.kind];
+      rangeTiles = spec.rangeTiles ?? 0;
+      if (spec.glowColor) ringColor = spec.glowColor;
+    }
+    if (rangeTiles > 0) {
+      const cx = x + TILE_SIZE / 2;
+      const cy = y + TILE_SIZE / 2;
+      const radius = Math.round(rangeTiles * TILE_SIZE);
+      drawSteppedDashedPixelRing(
+        ctx,
+        cx,
+        cy,
+        radius,
+        ringColor,
+        'rgba(9, 11, 20, 0.82)',
+        now
+      );
+    }
+  }
+
+  // Subtle crisp 1px pixel highlight border around the selected tile (dark outer rim + lit inner edge)
+  const pulseHigh = Math.floor(now / 260) % 2 === 0;
+  const borderCol = pulseHigh ? 'rgba(254, 240, 138, 0.72)' : 'rgba(253, 224, 71, 0.46)';
+  const bracketCol = pulseHigh ? '#ffffff' : '#fde047';
+
+  // 1px dark contrast outer hairline
+  ctx.fillStyle = 'rgba(9, 11, 20, 0.72)';
+  ctx.fillRect(x - 1, y - 1, TILE_SIZE + 2, 1);
+  ctx.fillRect(x - 1, y + TILE_SIZE, TILE_SIZE + 2, 1);
+  ctx.fillRect(x - 1, y, 1, TILE_SIZE);
+  ctx.fillRect(x + TILE_SIZE, y, 1, TILE_SIZE);
+
+  // Subtle 1px crisp pixel highlight perimeter
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(x, y, TILE_SIZE, 1);
+  ctx.fillRect(x, y + TILE_SIZE - 1, TILE_SIZE, 1);
+  ctx.fillRect(x, y + 1, 1, TILE_SIZE - 2);
+  ctx.fillRect(x + TILE_SIZE - 1, y + 1, 1, TILE_SIZE - 2);
+
+  // Crisp 2px pixel corner brackets
+  const L = 7;
+  rect(ctx, x, y, L, 2, bracketCol);
+  rect(ctx, x, y, 2, L, bracketCol);
+  rect(ctx, x + TILE_SIZE - L, y, L, 2, bracketCol);
+  rect(ctx, x + TILE_SIZE - 2, y, 2, L, bracketCol);
+  rect(ctx, x, y + TILE_SIZE - 2, L, 2, bracketCol);
+  rect(ctx, x, y + TILE_SIZE - L, 2, L, bracketCol);
+  rect(ctx, x + TILE_SIZE - L, y + TILE_SIZE - 2, L, 2, bracketCol);
+  rect(ctx, x + TILE_SIZE - 2, y + TILE_SIZE - L, 2, L, bracketCol);
 }
 
 function drawDottedPixelFrame(
@@ -1931,12 +2102,46 @@ function drawRoomDoor(
   const barH = 5;
   const barX = x + 1;
   const barY = y - 1;
-  const hpColor = hpRatio > 0.55 ? '#22c55e' : hpRatio > 0.28 ? '#f59e0b' : '#f43f5e';
+  const isLowHp = hpRatio > 0 && hpRatio < 0.3;
+  const warnPulse = isLowHp && Math.floor(now / 180) % 2 === 0;
+  const hpColor = hpRatio > 0.55 ? '#22c55e' : hpRatio >= 0.3 ? '#f59e0b' : '#f43f5e';
+
+  if (isLowHp) {
+    // Crisp pulsing crimson outer frame around critical-HP bar (<30% HP)
+    rect(ctx, barX - 1, barY - 1, barW + 2, barH + 2, warnPulse ? '#fb7185' : '#881337');
+  }
   rect(ctx, barX, barY, barW, barH, '#090b14');
-  rect(ctx, barX + 1, barY + 1, barW - 2, barH - 2, '#1e293b');
-  const fillW = Math.max(hpRatio > 0 ? 1 : 0, Math.round((barW - 2) * hpRatio));
-  rect(ctx, barX + 1, barY + 1, fillW, barH - 2, hpColor);
+  rect(ctx, barX + 1, barY + 1, barW - 2, barH - 2, isLowHp ? '#2a0f1c' : '#1e293b');
+  const innerW = barW - 2;
+  const innerH = barH - 2;
+  const fillW = Math.max(hpRatio > 0 ? 1 : 0, Math.round(innerW * hpRatio));
+  rect(ctx, barX + 1, barY + 1, fillW, innerH, hpColor);
   rect(ctx, barX + 1, barY + 1, fillW, 1, shadeHex(hpColor, 0.35));
+
+  // Clear low-HP warning bar shimmer + crisp integer-pixel '!' beacon below 30% HP
+  if (isLowHp) {
+    const shimmerW = 4;
+    const sweepSpan = innerW + shimmerW;
+    const sweepOff = Math.floor(now / 45) % sweepSpan - shimmerW;
+    const sStart = Math.max(0, sweepOff);
+    const sEnd = Math.min(innerW, sweepOff + shimmerW);
+    if (sEnd > sStart) {
+      // Shimmer band across warning trough
+      rect(ctx, barX + 1 + sStart, barY + 1, sEnd - sStart, innerH, 'rgba(251, 113, 133, 0.45)');
+      // Bright white-rose specular highlight where shimmer crosses remaining HP fill
+      const fEnd = Math.min(fillW, sEnd);
+      if (fEnd > sStart) {
+        rect(ctx, barX + 1 + sStart, barY + 1, fEnd - sStart, innerH, '#ffe4e6');
+        rect(ctx, barX + 1 + sStart, barY + 1, fEnd - sStart, 1, '#ffffff');
+      }
+    }
+    // Crisp 3x7 pixel '!' warning beacon on the left side of the bar
+    const pipX = barX - 4;
+    const pipY = barY - 1;
+    rect(ctx, pipX, pipY, 3, 7, '#090b14');
+    rect(ctx, pipX + 1, pipY + 1, 1, 3, warnPulse ? '#ffffff' : '#fb7185');
+    px(ctx, pipX + 1, pipY + 5, warnPulse ? '#ffffff' : '#f43f5e');
+  }
 
   // Numeric HP when damaged or owned by player, plus door Lv tag
   const showNumeric = isPlayerRoom || room.doorHp < room.doorMaxHp;
@@ -1946,7 +2151,7 @@ function drawRoomDoor(
       `Lv.${room.doorLevel} ${formatCompactNum(room.doorHp)}`,
       x + TILE_SIZE / 2,
       barY - 5,
-      hpRatio < 0.3 ? '#fda4af' : isPlayerRoom ? '#fef08a' : '#e2e8f0',
+      isLowHp ? (warnPulse ? '#ffffff' : '#fda4af') : isPlayerRoom ? '#fef08a' : '#e2e8f0',
       'bold 7px monospace'
     );
   } else if (room.doorLevel > 1) {
@@ -2706,9 +2911,9 @@ function drawDreamHunter(
     rect(ctx, barX + 1, barY + 1, fillW, barH - 2, enraged ? '#fb923c' : '#e11d48');
     rect(ctx, barX + 1, barY + 1, fillW, 1, '#fda4af');
 
-    const statusTag = enraged ? ' 🔥' : slowed ? ' ❄️' : '';
+    const statusTag = enraged ? ' [!]' : slowed ? ' ✦' : '';
     const title = isHunterMode
-      ? `👹 Lv.${hunter.level} 你${statusTag}`
+      ? `◈ Lv.${hunter.level} 你${statusTag}`
       : `Lv.${hunter.level} 猎梦者${statusTag}`;
     drawOutlinedText(
       ctx,
@@ -3165,7 +3370,7 @@ export function drawLyingFlatWorld(
   drawHauntedHallwayProps(ctx, activeMapId, now);
   drawRoomPlaques(ctx, state.rooms, state.playerRoomId);
 
-  // 5.5 Sticky Amber Honeycomb Slow-Puddles from 🐻 熊熊蜂蜜炮!
+  // 5.5 Sticky Amber Honeycomb Slow-Puddles from 熊熊蜂蜜炮!
   if (state.honeyPuddles && state.honeyPuddles.length > 0) {
     drawHoneyPuddles(ctx, state.honeyPuddles, now);
   }
@@ -3233,6 +3438,17 @@ export function drawLyingFlatWorld(
     isHunterMode: state.isHunterMode,
     now,
   });
+
+  // 10.75 Tactical Selection Highlight & Stepped Integer-Pixel Turret Range Ring (above darkness/doors)
+  if (!state.isHunterMode && state.selectedTile) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(Math.round(viewW / 2 + shakeX), Math.round(viewH / 2 + shakeY));
+    ctx.scale(zoom, zoom);
+    ctx.translate(-camX, -camY);
+    drawSelectedTileTacticalOverlay(ctx, state, lookups, now);
+    ctx.restore();
+  }
 
   // 11. Screen-space Midnight / Approaching Dawn Atmosphere Vignette
   drawAtmosphereVignette(ctx, viewW, viewH, state.dawnProgress);
