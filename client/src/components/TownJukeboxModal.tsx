@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import {
+  ListMusic,
+  Pause,
+  Play,
+  Repeat1,
+  Search,
+  Shuffle,
+  SkipBack,
+  SkipForward,
+  X,
+} from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { SkyMode } from './PixelCabinExterior';
 import { soundEngine } from '../lib/sound';
@@ -7,6 +17,7 @@ import {
   TOWN_AMBIENCE_OPTIONS,
   WORLD_BGM_CATALOG,
   worldBgmEngine,
+  type JukeboxPlaybackMode,
   type TownAmbienceId,
   type WorldBgmCatalogItem,
   type WorldBgmSky,
@@ -139,6 +150,75 @@ const SKY_OPTIONS: readonly {
   { id: 'night', label: '星夜', shortDesc: '微风细雨 · 2.1kHz' },
 ];
 
+type TrackCategoryId = 'all' | 'cozy' | 'scenic' | 'jazz' | 'upbeat';
+
+const ZONE_CATEGORIES: Record<WorldBgmZone, Exclude<TrackCategoryId, 'all'>> = {
+  yard: 'cozy',
+  living: 'cozy',
+  sunroom: 'cozy',
+  pond: 'scenic',
+  hotspring: 'scenic',
+  station: 'scenic',
+  loft: 'jazz',
+  market: 'jazz',
+  arcade: 'upbeat',
+  farm: 'upbeat',
+  seaside: 'upbeat',
+};
+
+const TRACK_CATEGORY_TABS: readonly {
+  readonly id: TrackCategoryId;
+  readonly label: string;
+  readonly icon: PixelUiIconName;
+}[] = [
+  { id: 'all', label: '全部', icon: 'jukebox' },
+  { id: 'cozy', label: '温馨小屋', icon: 'decor' },
+  { id: 'scenic', label: '静谧风景', icon: 'spring' },
+  { id: 'jazz', label: '夜色爵士', icon: 'star' },
+  { id: 'upbeat', label: '轻快燃曲', icon: 'arcade' },
+];
+
+const PLAYBACK_MODE_OPTIONS: readonly {
+  readonly id: JukeboxPlaybackMode;
+  readonly label: string;
+  readonly lcdTag: string;
+  readonly desc: string;
+}[] = [
+  {
+    id: 'single',
+    label: '单曲循环',
+    lcdTag: 'LOOP',
+    desc: '单曲循环播放当前黑胶唱片',
+  },
+  {
+    id: 'sequence',
+    label: '顺序连播',
+    lcdTag: 'SEQ',
+    desc: '曲终后按曲库顺序自动连播下一首',
+  },
+  {
+    id: 'shuffle',
+    label: '随心漫播',
+    lcdTag: 'SHUF',
+    desc: '曲终后在全镇黑胶中随机漫游切歌',
+  },
+];
+
+function formatDuration(sec: number | undefined): string {
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return '0:00';
+  const total = Math.max(0, Math.floor(sec));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
 const CANVAS_W = 560;
 const CANVAS_H = 156;
 const BAR_COUNT = 16;
@@ -240,7 +320,13 @@ export function TownJukeboxModal({
     soundEngine.getSfxVolume()
   );
   const [sfxPreviewHint, setSfxPreviewHint] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<TrackCategoryId>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [progress, setProgress] = useState<{ currentTime: number; duration: number }>(() =>
+    worldBgmEngine.getPlaybackProgress()
+  );
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgmStatusRef = useRef<WorldBgmStatus>(bgmStatus);
   const bgmVolumeRef = useRef<number>(bgmVolume);
@@ -267,15 +353,23 @@ export function TownJukeboxModal({
   // Subscribe to live World BGM status changes & sync volumes when opened
   useEffect(() => {
     if (!open) return;
+    setBgmStatus(worldBgmEngine.getStatus());
     setBgmVolume(worldBgmEngine.getVolume());
     setAmbienceVolume(worldBgmEngine.getAmbienceVolume());
     setSfxVolume(soundEngine.getSfxVolume());
+    setProgress(worldBgmEngine.getPlaybackProgress());
     const unsub = worldBgmEngine.subscribe((next) => {
       setBgmStatus(next);
       setBgmVolume(next.volume);
       setAmbienceVolume(next.ambienceVolume);
     });
-    return unsub;
+    const progressTimer = window.setInterval(() => {
+      setProgress(worldBgmEngine.getPlaybackProgress());
+    }, 500);
+    return () => {
+      unsub();
+      window.clearInterval(progressTimer);
+    };
   }, [open]);
 
   // Cleanup hint timer on unmount
@@ -292,18 +386,106 @@ export function TownJukeboxModal({
     onClose();
   }, [onClose]);
 
-  // ESC dismissal
+  const categoryCounts = useMemo<Record<TrackCategoryId, number>>(() => {
+    const counts: Record<TrackCategoryId, number> = {
+      all: WORLD_BGM_CATALOG.length,
+      cozy: 0,
+      scenic: 0,
+      jazz: 0,
+      upbeat: 0,
+    };
+    for (const item of WORLD_BGM_CATALOG) {
+      counts[ZONE_CATEGORIES[item.id]] += 1;
+    }
+    return counts;
+  }, []);
+
+  const filteredCatalog = useMemo<readonly WorldBgmCatalogItem[]>(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return WORLD_BGM_CATALOG.filter((track) => {
+      if (activeCategory !== 'all' && ZONE_CATEGORIES[track.id] !== activeCategory) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = `${track.title} ${track.zoneLabel} ${track.instruments} ${track.moodDesc} ${track.sourceTitle ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [activeCategory, searchQuery]);
+
+  const activePool = useMemo<readonly WorldBgmZone[] | undefined>(() => {
+    if (filteredCatalog.length > 1) {
+      return filteredCatalog.map((item) => item.id);
+    }
+    return undefined;
+  }, [filteredCatalog]);
+
+  const handleTogglePlayPause = useCallback(() => {
+    worldBgmEngine.togglePlayPause();
+    soundEngine.playClick();
+  }, []);
+
+  const handlePrevTrack = useCallback(() => {
+    soundEngine.playClick();
+    worldBgmEngine.prevTrack(activePool);
+  }, [activePool]);
+
+  const handleNextTrack = useCallback(() => {
+    soundEngine.playClick();
+    worldBgmEngine.nextTrack(activePool);
+  }, [activePool]);
+
+  const handleSelectPlaybackMode = useCallback((mode: JukeboxPlaybackMode) => {
+    soundEngine.playClick();
+    worldBgmEngine.setPlaybackMode(mode);
+  }, []);
+
+  // Keyboard shortcuts: Fullscreen-first Escape, Space play/pause, ArrowLeft/ArrowRight prev/next
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            modalEl.removeAttribute('data-px-fullscreen');
+          }
+          return;
+        }
         e.preventDefault();
         handleClose();
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (isEditableTarget(e.target)) return;
+
+      if (e.code === 'Space' || e.key === ' ') {
+        if (e.repeat) return;
+        e.preventDefault();
+        handleTogglePlayPause();
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handlePrevTrack();
+        return;
+      }
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNextTrack();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, handleClose]);
+  }, [open, handleClose, handleTogglePlayPause, handlePrevTrack, handleNextTrack]);
 
   const activeCatalogItem = useMemo<WorldBgmCatalogItem>(() => {
     const zoneId = bgmStatus.zone ?? bgmStatus.lockedZone ?? 'yard';
@@ -595,8 +777,15 @@ export function TownJukeboxModal({
 
       ctx.fillStyle = isSpinning ? '#fde68a' : '#a8845c';
       ctx.font = 'bold 12px monospace';
+      const modeOpt =
+        PLAYBACK_MODE_OPTIONS.find((m) => m.id === status.playbackMode) ??
+        PLAYBACK_MODE_OPTIONS[0];
       ctx.fillText(
-        isSpinning ? 'HI-FI STEREO' : status.muted ? 'MUTED' : 'STANDBY',
+        isSpinning
+          ? `HI-FI · ${modeOpt.lcdTag}`
+          : status.muted
+            ? 'MUTED'
+            : 'STANDBY',
         ampX + 22,
         24
       );
@@ -803,6 +992,10 @@ export function TownJukeboxModal({
     ? WORLD_BGM_CATALOG.find((t) => t.id === bgmStatus.lockedZone) ?? null
     : null;
   const activeTheme = ZONE_THEMES[activeCatalogItem.id];
+  const activeModeMeta =
+    PLAYBACK_MODE_OPTIONS.find((m) => m.id === bgmStatus.playbackMode) ??
+    PLAYBACK_MODE_OPTIONS[0];
+  const isAudiblyPlaying = bgmStatus.playing && !bgmStatus.muted && bgmVolume > 0.001;
 
   return (
     <div
@@ -817,8 +1010,11 @@ export function TownJukeboxModal({
       aria-modal="true"
       aria-label="全局音量调音台与小镇黑胶点唱机"
     >
-      <div className="px-modal w-full max-w-[52rem] max-h-[96dvh] select-none">
-        {/* ==================== Retro Oak & Brass Header ==================== */}
+      <div
+        ref={modalRef}
+        className="px-modal w-full max-w-[56rem] max-h-[94dvh] select-none"
+      >
+        {/* ==================== Retro Oak & Brass Header (Strictly Single-Line) ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 !px-3.5 !py-2">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
@@ -826,7 +1022,7 @@ export function TownJukeboxModal({
             </div>
 
             <div className="flex min-w-0 items-center gap-2">
-              <h2 className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
+              <h2 className="shrink-0 whitespace-nowrap text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
                 黑胶点唱机
               </h2>
               <span className="px-plate hidden max-w-[260px] truncate !py-0.5 text-xs sm:inline-flex">
@@ -885,27 +1081,106 @@ export function TownJukeboxModal({
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-4">
-          {/* 1. Spinning Pixel Vinyl Record + 16-Bar Live Pixel Visualizer Deck */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3.5">
+          {/* 1. Spinning Pixel Vinyl Record + Integrated Transport & Playback Mode Deck */}
           <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas
               ref={canvasRef}
               width={CANVAS_W}
               height={CANVAS_H}
-              className="mx-auto block h-auto w-full max-w-[640px] [[data-px-fullscreen=true]_&]:max-w-[780px]"
+              className="mx-auto block h-auto w-full max-w-[540px] [[data-px-fullscreen=true]_&]:max-w-[760px]"
               style={{ imageRendering: 'pixelated' }}
               aria-label="旋转像素黑胶唱片与16段实时音频频谱"
             />
+
+            {/* Integrated Brass Transport & Playback Mode Strip */}
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#5c3114] bg-[#1a0c06] px-2.5 py-1.5">
+              {/* Left: Prev / Play-Pause / Next + Progress */}
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handlePrevTrack}
+                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px]"
+                  title="上一曲 (←)"
+                  aria-label="上一曲"
+                >
+                  <SkipBack className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTogglePlayPause}
+                  className="px-btn px-btn-accent !min-h-[28px] !px-2.5 !py-0.5 text-xs"
+                  title={isAudiblyPlaying ? '暂停播放 (Space)' : '继续播放 (Space)'}
+                  aria-label={isAudiblyPlaying ? '暂停播放' : '继续播放'}
+                >
+                  {isAudiblyPlaying ? (
+                    <Pause className="h-3.5 w-3.5" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isAudiblyPlaying ? '暂停' : '播放'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNextTrack}
+                  className="px-btn px-btn-icon !h-7 !w-7 !min-w-[28px]"
+                  title="下一曲 (→)"
+                  aria-label="下一曲"
+                >
+                  <SkipForward className="h-3.5 w-3.5" />
+                </button>
+
+                <span className="px-plate ml-1 !py-0.5 text-[11px] font-mono tabular-nums text-[#fde68a]">
+                  {formatDuration(progress.currentTime)} /{' '}
+                  {formatDuration(progress.duration || activeCatalogItem.durationSec)}
+                </span>
+
+                <span className="hidden xl:inline-flex items-center gap-1 text-[10.5px] font-bold text-[#c9a87c] ml-1">
+                  <span>Space 播停 · ←/→ 切歌</span>
+                </span>
+              </div>
+
+              {/* Right: Playback Mode Selector (单曲循环 / 顺序连播 / 随心漫播) */}
+              <div
+                className="flex flex-wrap items-center gap-1"
+                role="group"
+                aria-label="播放模式切换"
+              >
+                {PLAYBACK_MODE_OPTIONS.map((opt) => {
+                  const active = bgmStatus.playbackMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={active ? 'true' : 'false'}
+                      aria-pressed={active}
+                      onClick={() => handleSelectPlaybackMode(opt.id)}
+                      title={opt.desc}
+                      className="px-tab !px-2 !py-1 text-[11px]"
+                    >
+                      {opt.id === 'single' ? (
+                        <Repeat1 className="h-3.5 w-3.5 shrink-0" />
+                      ) : opt.id === 'sequence' ? (
+                        <ListMusic className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Shuffle className="h-3.5 w-3.5 shrink-0" />
+                      )}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* 2. Triple Mixer Sliders (BGM + SFX + Cozy Ambience) */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
             {/* BGM Volume Mixer */}
-            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                  <PixelUiIcon name="music" size={16} />
-                  <span>场景 BGM 音量</span>
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
+                  <PixelUiIcon name="music" size={15} />
+                  <span className="truncate">场景 BGM 音量</span>
                 </div>
                 <span className="px-badge">
                   {bgmStatus.muted ? '静音' : `${Math.round(bgmVolume * 100)}%`}
@@ -950,11 +1225,11 @@ export function TownJukeboxModal({
             </div>
 
             {/* SFX Volume Mixer */}
-            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                  <PixelUiIcon name="volume" size={16} />
-                  <span>互动音效 SFX 音量</span>
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
+                  <PixelUiIcon name="volume" size={15} />
+                  <span className="truncate">互动音效 SFX</span>
                 </div>
                 <span className="px-badge">
                   {sfxVolume <= 0.001 ? '静音' : `${Math.round(sfxVolume * 100)}%`}
@@ -997,11 +1272,11 @@ export function TownJukeboxModal({
             </div>
 
             {/* Cozy Ambience Volume Mixer */}
-            <div className="px-card p-2.5 sm:p-3 flex flex-col justify-between gap-2">
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                  <PixelUiIcon name="musicbox" size={16} />
-                  <span>氛围音量</span>
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)] min-w-0">
+                  <PixelUiIcon name="musicbox" size={15} />
+                  <span className="truncate">氛围白噪音</span>
                 </div>
                 <span className="px-badge">
                   {bgmStatus.ambience === 'off'
@@ -1041,13 +1316,14 @@ export function TownJukeboxModal({
             </div>
           </div>
 
-          {/* 2.5 Cozy Ambient Soundscape Mixer Layer Preset Bar */}
-          <div className="px-card p-2.5 sm:p-3 flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+          {/* 2.5 Compact 2-Column Acoustic Bar (Ambience Presets + Sky Tone Filter) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+            {/* Cozy Ambient Soundscape Mixer Layer Preset Bar */}
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 lg:col-span-7 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                  <PixelUiIcon name="musicbox" size={16} />
-                  <span>氛围白噪音混音层</span>
+                  <PixelUiIcon name="musicbox" size={15} />
+                  <span>氛围混音层</span>
                 </span>
                 <span
                   className={`px-badge ${
@@ -1057,110 +1333,104 @@ export function TownJukeboxModal({
                   }`}
                 >
                   {bgmStatus.ambience === 'off' ? (
-                    '未叠加 · 纯净原声'
+                    '纯净原声'
                   ) : (
                     <>
                       <PixelUiIcon name={AMBIENCE_ICONS[activeAmbienceOption.id]} size={12} />
-                      <span>混音中 · {activeAmbienceOption.label}</span>
+                      <span>{activeAmbienceOption.label}</span>
                     </>
                   )}
                 </span>
               </div>
-              <span className="text-[11px] font-bold text-[var(--px-muted)]">
-                {activeAmbienceOption.desc}
-              </span>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {TOWN_AMBIENCE_OPTIONS.map((opt) => {
+                  const active = bgmStatus.ambience === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={active ? 'true' : 'false'}
+                      onClick={() => handleSelectAmbience(opt.id)}
+                      aria-pressed={active}
+                      title={opt.desc}
+                      className="px-tab !px-2 !py-1 text-[11px]"
+                    >
+                      <PixelUiIcon name={AMBIENCE_ICONS[opt.id]} size={12} />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              {TOWN_AMBIENCE_OPTIONS.map((opt) => {
-                const active = bgmStatus.ambience === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-active={active ? 'true' : 'false'}
-                    onClick={() => handleSelectAmbience(opt.id)}
-                    aria-pressed={active}
-                    title={opt.desc}
-                    className="px-tab text-xs"
-                  >
-                    <PixelUiIcon name={AMBIENCE_ICONS[opt.id]} size={13} />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. Sky Tone Acoustic Preview Bar */}
-          <div className="px-card p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <div className="text-xs font-black text-[var(--px-fg)] flex items-center gap-1.5">
-                <PixelUiIcon name="sun" size={16} />
-                <span>天色声学滤镜预览</span>
+            {/* Sky Tone Acoustic Preview Bar */}
+            <div className="px-card p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 lg:col-span-5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="text-xs font-black text-[var(--px-fg)] flex items-center gap-1.5">
+                  <PixelUiIcon name="sun" size={15} />
+                  <span>天色声学滤镜</span>
+                </div>
                 <span className="px-badge !bg-[#fef3c7] !text-[#5c2c0e]">
-                  实时真空管调色
+                  真空管调色
                 </span>
               </div>
-              <p className="text-[11px] font-bold text-[var(--px-muted)] mt-0.5">
-                不同天色会动态改变温暖低通截止频率、大厅回响与星夜微风细雨底噪
-              </p>
-            </div>
 
-            <div className="flex items-center gap-1.5">
-              {SKY_OPTIONS.map((opt) => {
-                const active = bgmStatus.sky === opt.id;
-                const isWorldSky = currentSky === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-active={active ? 'true' : 'false'}
-                    onClick={() => handleSelectSkyTone(opt.id)}
-                    className="px-tab text-xs"
-                    title={opt.shortDesc}
-                  >
-                    {opt.id === 'day' ? (
-                      <PixelUiIcon name="sun" size={15} />
-                    ) : opt.id === 'sunset' ? (
-                      <PixelUiIcon name="sunset" size={15} />
-                    ) : (
-                      <PixelUiIcon name="star" size={15} />
-                    )}
-                    <span>{opt.label}</span>
-                    {isWorldSky && (
-                      <span
-                        className={`px-1 text-[9px] font-black border border-[var(--px-ink)] ${
-                          active
-                            ? 'bg-[#462410] text-[#fde59c]'
-                            : 'bg-[#fae094] text-[#381e0c]'
-                        }`}
-                      >
-                        当前
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <div className="flex flex-wrap items-center gap-1">
+                {SKY_OPTIONS.map((opt) => {
+                  const active = bgmStatus.sky === opt.id;
+                  const isWorldSky = currentSky === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-active={active ? 'true' : 'false'}
+                      onClick={() => handleSelectSkyTone(opt.id)}
+                      className="px-tab !px-2 !py-1 text-[11px]"
+                      title={opt.shortDesc}
+                    >
+                      {opt.id === 'day' ? (
+                        <PixelUiIcon name="sun" size={13} />
+                      ) : opt.id === 'sunset' ? (
+                        <PixelUiIcon name="sunset" size={13} />
+                      ) : (
+                        <PixelUiIcon name="star" size={13} />
+                      )}
+                      <span>{opt.label}</span>
+                      {isWorldSky && (
+                        <span
+                          className={`px-1 text-[9px] font-black border border-[var(--px-ink)] ${
+                            active
+                              ? 'bg-[#462410] text-[#fde59c]'
+                              : 'bg-[#fae094] text-[#381e0c]'
+                          }`}
+                        >
+                          当前
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          {/* 4. Full Town Vinyl Catalog */}
-          <div className="space-y-2.5">
+          {/* 4. Full Town Vinyl Catalog with Genre Category Filter & Search */}
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <h3 className="inline-flex items-center gap-1.5 text-sm font-black text-[var(--px-fg)]">
-                  <PixelUiIcon name="jukebox" size={17} />
-                  <span>全镇 {WORLD_BGM_CATALOG.length} 大生态原声黑胶曲库</span>
+                  <PixelUiIcon name="jukebox" size={16} />
+                  <span>全镇黑胶曲库 ({filteredCatalog.length}/{WORLD_BGM_CATALOG.length})</span>
                 </h3>
                 {isLocked && lockedTrack ? (
-                  <span className="px-badge !bg-[#b45309] !text-[#fef3c7]">
-                    <PixelUiIcon name="lock" size={13} />
-                    已锁定：{lockedTrack.title}
+                  <span className="px-badge !bg-[#b45309] !text-[#fef3c7] max-w-[240px] truncate">
+                    <PixelUiIcon name="lock" size={12} />
+                    <span className="truncate">已锁定：{lockedTrack.title}</span>
                   </span>
                 ) : (
                   <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
-                    <PixelUiIcon name="map" size={13} />
+                    <PixelUiIcon name="map" size={12} />
                     <span>随地图自动切换</span>
                   </span>
                 )}
@@ -1170,143 +1440,226 @@ export function TownJukeboxModal({
                 <button
                   type="button"
                   onClick={handleUnlockAutoSwitch}
-                  className="px-btn text-xs"
+                  className="px-btn !min-h-[26px] !px-2.5 !py-0.5 text-[11px]"
                 >
-                  <PixelUiIcon name="unlock" size={14} />
-                  <span>恢复随地图自动切换</span>
+                  <PixelUiIcon name="unlock" size={13} />
+                  <span>恢复随地图切换</span>
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 gap-2.5">
-              {WORLD_BGM_CATALOG.map((track) => {
-                const theme = ZONE_THEMES[track.id];
-                const isTrackLocked = bgmStatus.lockedZone === track.id;
-                const isTrackPlaying = bgmStatus.zone === track.id;
+            {/* Category Filter Tabs + Compact Search Input */}
+            <div className="px-card p-2 flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="flex flex-wrap items-center gap-1"
+                role="tablist"
+                aria-label="曲风分类筛选"
+              >
+                {TRACK_CATEGORY_TABS.map((cat) => {
+                  const active = activeCategory === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-active={active ? 'true' : 'false'}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setActiveCategory(cat.id);
+                      }}
+                      className="px-tab !px-2 !py-1 text-[11px]"
+                    >
+                      <PixelUiIcon name={cat.icon} size={12} />
+                      <span>{cat.label}</span>
+                      <span className="opacity-80 tabular-nums text-[10px]">
+                        {categoryCounts[cat.id]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-                return (
+              <div className="relative flex items-center w-full sm:w-52 shrink-0">
+                <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#754a26]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索曲目..."
+                  aria-label="搜索曲目"
+                  className="w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] pl-7 pr-7 py-1 text-xs font-bold text-[#3b210e] placeholder:text-[#9c7852] focus:outline-none focus:bg-white shadow-[inset_0_2px_0_rgba(42,23,11,0.14)]"
+                />
+                {searchQuery.length > 0 && (
                   <button
-                    key={track.id}
                     type="button"
-                    onClick={() => handleSelectTrack(track)}
-                    className={`px-card group text-left p-2.5 transition-transform duration-75 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-1.5 ${
-                      isTrackLocked
-                        ? '!bg-[#4a210f] !text-[#fef3c7] !shadow-[inset_0_0_0_2px_#f59e0b,3px_3px_0_rgba(10,6,4,0.45)]'
-                        : isTrackPlaying
-                          ? '!bg-[#fef3c7] !text-[#3b210e] !shadow-[inset_0_0_0_2px_#d97706,3px_3px_0_rgba(10,6,4,0.36)]'
-                          : 'hover:!bg-[#fffbeb]'
-                    }`}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSearchQuery('');
+                    }}
+                    aria-label="清空搜索"
+                    title="清空搜索"
+                    className="absolute right-1.5 flex h-4 w-4 items-center justify-center border border-[var(--px-ink)] bg-[#f6e6c4] text-[#3b210e] hover:bg-[#fde68a] cursor-pointer"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {/* Mini Pixel Vinyl Sleeve Emblem */}
-                          <span
-                            className="w-6 h-6 flex items-center justify-center border-2 shrink-0 text-[11px]"
-                            style={{
-                              backgroundColor: '#18181b',
-                              borderColor: theme.labelMain,
-                            }}
-                          >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {filteredCatalog.length === 0 ? (
+              <div className="px-card p-5 flex flex-col items-center justify-center gap-2 text-center">
+                <div className="text-xs font-black text-[var(--px-fg)]">
+                  没有找到匹配「{searchQuery.trim()}」的黑胶唱片
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveCategory('all');
+                    setSearchQuery('');
+                  }}
+                  className="px-btn px-btn-accent text-xs"
+                >
+                  重置曲风与搜索筛选
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4 gap-2">
+                {filteredCatalog.map((track) => {
+                  const theme = ZONE_THEMES[track.id];
+                  const isTrackLocked = bgmStatus.lockedZone === track.id;
+                  const isTrackPlaying = bgmStatus.zone === track.id;
+
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => handleSelectTrack(track)}
+                      className={`px-card group text-left p-2.5 transition-transform duration-75 hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-1.5 min-w-0 ${
+                        isTrackLocked
+                          ? '!bg-[#4a210f] !text-[#fef3c7] !shadow-[inset_0_0_0_2px_#f59e0b,3px_3px_0_rgba(10,6,4,0.45)]'
+                          : isTrackPlaying
+                            ? '!bg-[#fef3c7] !text-[#3b210e] !shadow-[inset_0_0_0_2px_#d97706,3px_3px_0_rgba(10,6,4,0.36)]'
+                            : 'hover:!bg-[#fffbeb]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {/* Mini Pixel Vinyl Sleeve Emblem */}
                             <span
-                              className="w-3 h-3 block border border-black/40"
-                              style={{ backgroundColor: theme.labelAccent }}
-                            />
-                          </span>
+                              className="w-6 h-6 flex items-center justify-center border-2 shrink-0 text-[11px]"
+                              style={{
+                                backgroundColor: '#18181b',
+                                borderColor: theme.labelMain,
+                              }}
+                            >
+                              <span
+                                className="w-3 h-3 block border border-black/40"
+                                style={{ backgroundColor: theme.labelAccent }}
+                              />
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--px-ink)] text-[10px] font-black truncate"
+                              style={
+                                isTrackLocked
+                                  ? {
+                                      backgroundColor: '#2a120a',
+                                      color: '#fde68a',
+                                    }
+                                  : {
+                                      backgroundColor: theme.badgeBg,
+                                      color: theme.badgeText,
+                                    }
+                              }
+                            >
+                              <PixelUiIcon name={theme.icon} size={12} />
+                              <span className="truncate">{track.zoneLabel}</span>
+                            </span>
+                          </div>
+
                           <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--px-ink)] text-[10px] font-black truncate"
-                            style={
+                            className={`text-[10px] font-black tabular-nums px-1.5 py-0.5 border border-[var(--px-ink)] shrink-0 ${
                               isTrackLocked
-                                ? {
-                                    backgroundColor: '#2a120a',
-                                    color: '#fde68a',
-                                  }
-                                : {
-                                    backgroundColor: theme.badgeBg,
-                                    color: theme.badgeText,
-                                  }
-                            }
+                                ? 'bg-[#2a120a] text-[#fde68a]'
+                                : 'bg-[#f6e6c4] text-[#5c2c0e]'
+                            }`}
                           >
-                            <PixelUiIcon name={theme.icon} size={12} />
-                            <span className="truncate">{track.zoneLabel}</span>
+                            {track.bpm} BPM
                           </span>
                         </div>
 
-                        <span
-                          className={`text-[10px] font-black tabular-nums px-1.5 py-0.5 border border-[var(--px-ink)] shrink-0 ${
-                            isTrackLocked
-                              ? 'bg-[#2a120a] text-[#fde68a]'
-                              : 'bg-[#f6e6c4] text-[#5c2c0e]'
+                        <div
+                          className={`mt-1.5 text-[13px] font-black leading-snug truncate ${
+                            isTrackLocked ? 'text-[#fef3c7]' : 'text-[#3b210e]'
+                          }`}
+                          title={track.title}
+                        >
+                          {track.title}
+                        </div>
+
+                        <div
+                          className={`text-[11px] font-bold mt-0.5 truncate ${
+                            isTrackLocked ? 'text-[#fcd34d]' : 'text-[#8c4a1c]'
                           }`}
                         >
-                          {track.bpm} BPM
-                        </span>
+                          {track.instruments}
+                        </div>
+
+                        <p
+                          className={`text-[10.5px] leading-relaxed mt-1 line-clamp-2 ${
+                            isTrackLocked ? 'text-[#f3d9b1]' : 'text-[#754a26]'
+                          }`}
+                        >
+                          {track.moodDesc}
+                        </p>
                       </div>
 
-                      <div
-                        className={`mt-1.5 text-[13px] font-black leading-snug ${
-                          isTrackLocked ? 'text-[#fef3c7]' : 'text-[#3b210e]'
-                        }`}
-                      >
-                        {track.title}
+                      <div className="pt-1 border-t-2 border-dashed border-current/20 flex items-center justify-between text-[10.5px] font-black">
+                        {isTrackLocked ? (
+                          <span className="inline-flex items-center gap-1 text-[#fde047]">
+                            <PixelUiIcon name="lock" size={12} />
+                            <span>已锁定此曲目</span>
+                          </span>
+                        ) : isTrackPlaying ? (
+                          <span className="inline-flex items-center gap-1 text-[#15803d]">
+                            <PixelUiIcon name="play" size={12} />
+                            <span>当前场景原声</span>
+                          </span>
+                        ) : (
+                          <span className="text-[#8c4a1c] group-hover:text-[#3b210e]">
+                            点击试听并锁定
+                          </span>
+                        )}
+                        <span className="opacity-75 tabular-nums">
+                          {formatDuration(track.durationSec ?? 120)}
+                        </span>
                       </div>
-
-                      <div
-                        className={`text-[11px] font-bold mt-0.5 ${
-                          isTrackLocked ? 'text-[#fcd34d]' : 'text-[#8c4a1c]'
-                        }`}
-                      >
-                        {track.instruments}
-                      </div>
-
-                      <p
-                        className={`text-[10.5px] leading-relaxed mt-1 line-clamp-2 ${
-                          isTrackLocked ? 'text-[#f3d9b1]' : 'text-[#754a26]'
-                        }`}
-                      >
-                        {track.moodDesc}
-                      </p>
-                    </div>
-
-                    <div className="pt-1 border-t-2 border-dashed border-current/20 flex items-center justify-between text-[10.5px] font-black">
-                      {isTrackLocked ? (
-                        <span className="inline-flex items-center gap-1 text-[#fde047]">
-                          <PixelUiIcon name="lock" size={12} />
-                          <span>已锁定此曲目</span>
-                        </span>
-                      ) : isTrackPlaying ? (
-                        <span className="inline-flex items-center gap-1 text-[#15803d]">
-                          <PixelUiIcon name="play" size={12} />
-                          <span>当前场景原声</span>
-                        </span>
-                      ) : (
-                        <span className="text-[#8c4a1c] group-hover:text-[#3b210e]">
-                          点击试听并锁定
-                        </span>
-                      )}
-                      <span className="opacity-75 tabular-nums">~2:00</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
 
         {/* ==================== Compact Footer Bar ==================== */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2 text-[var(--px-head-fg)] sm:px-5">
-          <div className="flex items-center gap-1.5 text-xs font-bold">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1.5 text-[var(--px-head-fg)] sm:px-4">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold">
             <PixelUiIcon name="music" size={14} />
-            <span>{isLocked ? '全镇已锁定当前曲目' : '点击黑胶试听并锁定循环'}</span>
+            <span className="truncate">
+              {activeModeMeta.label} · {isLocked ? '全镇已锁定播放列表' : '点击黑胶试听并锁定'}
+            </span>
           </div>
 
           {onOpenMusicBox && (
             <button
               type="button"
               onClick={handleOpenMusicBoxWorkshop}
-              className="px-btn px-btn-accent text-xs"
+              className="px-btn px-btn-accent !min-h-[28px] text-xs shrink-0"
             >
-              <PixelUiIcon name="musicbox" size={15} />
+              <PixelUiIcon name="musicbox" size={14} />
               <span>八音盒作曲工坊</span>
             </button>
           )}

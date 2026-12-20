@@ -4129,7 +4129,7 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 1: 🏮 狐狸拉面与奶茶铺 (hitbox x: 88..428, y: 244..476)
+  // STALL 1: 狐狸拉面与奶茶铺 (hitbox x: 88..428, y: 244..476)
   // =========================================================================
   {
     const sx = 88;
@@ -4351,7 +4351,7 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 2: 🍺 风语酒馆 · Windwhisper Tavern (hitbox x: 484..772, y: 204..476)
+  // STALL 2: 风语酒馆 · Windwhisper Tavern (hitbox x: 484..772, y: 204..476)
   // Full Studio-Craft Medieval-Fantasy Wind-Dragon Tavern replacing old Gacha!
   // =========================================================================
   {
@@ -4498,7 +4498,7 @@ export function drawNightMarketScene(
     rect(ctx, gx + gw - 38, 454, 4, 14, '#5c3317');
     rect(ctx, gx + gw - 22, 454, 4, 14, '#5c3317');
 
-    // 7. Grand Glowing Carved Tavern Signboard (`🍺 风语酒馆`) above Entrance (y: 304..352)
+    // 7. Grand Glowing Carved Tavern Signboard (`风语酒馆`) above Entrance (y: 304..352)
     bevelRect(ctx, midX - 88, 304, 176, 44, '#0f2933', '#042f2e');
     rect(ctx, midX - 84, 308, 168, 36, '#134e4a');
     rect(ctx, midX - 84, 308, 168, 2, '#2dd4bf');
@@ -4528,7 +4528,7 @@ export function drawNightMarketScene(
   }
 
   // =========================================================================
-  // STALL 3: 🔮 星弦魔法杂货铺 · RF崔铭哲 (hitbox x: 832..1168, y: 204..476)
+  // STALL 3: 星弦魔法杂货铺 · RF崔铭哲 (hitbox x: 832..1168, y: 204..476)
   // Full Studio-Craft Wizard-Bard Apothecary Building replacing old Arcade Booth!
   // =========================================================================
   {
@@ -4612,7 +4612,7 @@ export function drawNightMarketScene(
     rect(ctx, midX + 4, 179, 4, 4, '#fef08a'); // inner star spark
     px(ctx, midX + 5, 180, '#ffffff');
 
-    // Ornate Carved Walnut & Gold Fascia Signboard (`🔮 星弦魔法杂货铺`)
+    // Ornate Carved Walnut & Gold Fascia Signboard (`星弦魔法杂货铺`)
     bevelRect(ctx, ax + 48, 258, aw - 96, 36, '#1e1b4b', '#facc15');
     rect(ctx, ax + 52, 262, aw - 104, 28, '#17153b');
     rect(ctx, ax + 52, 262, aw - 104, 2, '#fde047');

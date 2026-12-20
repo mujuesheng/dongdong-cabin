@@ -1743,7 +1743,7 @@ export function drawHiResLoftScene(
     rect(ctx, ax + aw - 10, ay + 38, 2, ah - 46, '#67e8f9');
     px(ctx, ax + aw - 10, ay + 40, '#ffffff');
 
-    // Grand Overhead Glowing Marquee Crown ("🕹️ 游艺厅 · ARCADE")
+    // Grand Overhead Glowing Marquee Crown ("游艺厅 · ARCADE")
     bevelRect(ctx, ax - 8, ay, aw + 16, 42, '#4c1d95', '#16072d');
     rect(ctx, ax - 4, ay + 4, aw + 8, 34, '#1b0d38');
     rect(ctx, ax - 2, ay + 6, aw + 4, 30, '#2e1065');
@@ -2614,7 +2614,7 @@ function drawZodiacCompassRug(
 
 /**
  * Landmark 1 (Left x=148..388, y=166..398):
- * ⚔️ 传奇兵器与奖杯红丝绒展柜 (Mahogany & Crimson Velvet Trophy & Legendary Weapon Cabinet)
+ * 传奇兵器与奖杯红丝绒展柜 (Mahogany & Crimson Velvet Trophy & Legendary Weapon Cabinet)
  */
 function drawTrophyVelvetCabinet(
   ctx: CanvasRenderingContext2D,
@@ -2645,7 +2645,7 @@ function drawTrophyVelvetCabinet(
     const hasMoshi = cleared.includes('moshi');
     const tw = 0.5 + 0.5 * Math.sin(timeMs / 360);
 
-    // Left Cornice Pedestal: 🏅 723分反杀状元匾 (《重启高三》)
+    // Left Cornice Pedestal: 723分反杀状元匾 (《重启高三》)
     const lx = x + 32;
     const ly = y - 2;
     bevelRect(ctx, lx - 18, ly - 5, 36, 6, '#3b1e0a', '#1c0f07');
@@ -2661,7 +2661,7 @@ function drawTrophyVelvetCabinet(
       rect(ctx, lx - 8, ly - 15, 16, 3, '#57534e');
     }
 
-    // Center Pediment Crown Pedestal: 👑 昭盛控股金印 (《真假千金》)
+    // Center Pediment Crown Pedestal: 昭盛控股金印 (《真假千金》)
     const cx = x + w / 2;
     const cy = y - 20;
     if (hasZhenjia) {
@@ -2674,7 +2674,7 @@ function drawTrophyVelvetCabinet(
       if (tw > 0.5) drawSparkle4(ctx, cx + 10, cy - 18, 3, '#e9d5ff', '#ffffff', tw);
     }
 
-    // Right Cornice Pedestal: 🛡️ 曙光钢铁盾 (《末世重生》)
+    // Right Cornice Pedestal: 曙光钢铁盾 (《末世重生》)
     const rx = x + w - 32;
     const ry = y - 2;
     bevelRect(ctx, rx - 18, ry - 5, 36, 6, '#3b1e0a', '#1c0f07');
@@ -2941,7 +2941,7 @@ function drawTrophyVelvetCabinet(
 
 /**
  * Landmark 2 (Center-Left x=400..582, y=182..398):
- * 🐚 海洋贝壳与水族标本展柜 (Illuminated Turquoise Marine Shell & Koi Specimen Vitrine)
+ * 海洋贝壳与水族标本展柜 (Illuminated Turquoise Marine Shell & Koi Specimen Vitrine)
  */
 function drawMarineSpecimenCabinet(
   ctx: CanvasRenderingContext2D,
@@ -3137,7 +3137,7 @@ function drawMarineSpecimenCabinet(
 
 /**
  * Landmark 3 (Hero Center x=572..776, y=264..520):
- * 🔭 穹顶黄铜天文望远镜与旋转星象仪 (Hero Equatorial Brass Telescope + Rotating Golden Planetary Orrery)
+ * 穹顶黄铜天文望远镜与旋转星象仪 (Hero Equatorial Brass Telescope + Rotating Golden Planetary Orrery)
  */
 function drawHeroTelescopeAndOrrery(
   ctx: CanvasRenderingContext2D,
@@ -3314,7 +3314,7 @@ function drawHeroTelescopeAndOrrery(
 
 /**
  * Landmark 4 (Center-Right x=792..992, y=156..398):
- * 🗂️ 怪谈密封档案柜与像素画廊墙 (3 Framed Miniature Pixel Artworks + Sealed K404 Steel Archive Cabinet & Celestial Globe)
+ * 怪谈密封档案柜与像素画廊墙 (3 Framed Miniature Pixel Artworks + Sealed K404 Steel Archive Cabinet & Celestial Globe)
  */
 function drawArchiveAndGalleryWall(
   ctx: CanvasRenderingContext2D,
@@ -3495,7 +3495,7 @@ function drawArchiveAndGalleryWall(
 
 /**
  * Landmark 5 (Far-Right x=1010..1224, y=168..520):
- * 🍵 星夜观星茶座与天象古籍架 (Celestial Ancient Bookcase + Star-Map Tea Desk + Brass Armillary Lamp + Velvet Armchair)
+ * 星夜观星茶座与天象古籍架 (Celestial Ancient Bookcase + Star-Map Tea Desk + Brass Armillary Lamp + Velvet Armchair)
  */
 function drawStarTeaAndBookcase(
   ctx: CanvasRenderingContext2D,
@@ -4000,19 +4000,19 @@ export function drawHiResSunroomScene(
   // -------------------------------------------------------------------------
   // 4E. Five Handcrafted Koi-Fish-Density Exhibition Landmarks
   // -------------------------------------------------------------------------
-  // Landmark 1 (Left x=148..388): ⚔️ 传奇兵器与奖杯红丝绒展柜
+  // Landmark 1 (Left x=148..388): 传奇兵器与奖杯红丝绒展柜
   drawTrophyVelvetCabinet(ctx, 148, 168, 240, 230, timeMs);
 
-  // Landmark 2 (Center-Left x=400..582): 🐚 海洋贝壳与水族标本展柜
+  // Landmark 2 (Center-Left x=400..582): 海洋贝壳与水族标本展柜
   drawMarineSpecimenCabinet(ctx, 400, 182, 182, 216, timeMs);
 
-  // Landmark 4 (Center-Right x=792..992): 🗂️ 怪谈密封档案柜与像素画廊墙
+  // Landmark 4 (Center-Right x=792..992): 怪谈密封档案柜与像素画廊墙
   drawArchiveAndGalleryWall(ctx, 792, 156, 200, timeMs);
 
-  // Landmark 5 (Far-Right x=1010..1224): 🍵 星夜观星茶座与天象古籍架
+  // Landmark 5 (Far-Right x=1010..1224): 星夜观星茶座与天象古籍架
   drawStarTeaAndBookcase(ctx, timeMs);
 
-  // Landmark 3 (Hero Foreground-Center x=572..776): 🔭 穹顶黄铜天文望远镜与旋转星象仪
+  // Landmark 3 (Hero Foreground-Center x=572..776): 穹顶黄铜天文望远镜与旋转星象仪
   drawHeroTelescopeAndOrrery(ctx, timeMs);
 
   // -------------------------------------------------------------------------

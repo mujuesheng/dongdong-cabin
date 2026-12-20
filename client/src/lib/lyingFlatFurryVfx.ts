@@ -91,7 +91,7 @@ export function drawHiResFurryTurret(
   ctx.translate(Math.round(-recoilPx * 2), 0);
 
   if (b.level === 1) {
-    // Lv.1 🐾 绒爪松果炮: Carved oak stump with cute pointed fox-ears & pinecone chute!
+    // Lv.1 绒爪松果炮: Carved oak stump with cute pointed fox-ears & pinecone chute!
     box2(ctx, -12, -12, 24, 24, '#92400e', '#1c0f06', '#d97706');
     // Fox ears perched on turret sides
     box2(ctx, -8, -17, 8, 6, '#b45309', '#1c0f06', '#fbbf24');
@@ -103,7 +103,7 @@ export function drawHiResFurryTurret(
     box2(ctx, 22, -7, 8, 14, '#a16207', '#1c0f06', '#fde68a');
     px2(ctx, -4, -4, 8, 8, '#fde68a'); // paw badge
   } else if (b.level === 2) {
-    // Lv.2 🦴 柴犬骨叉弩: Shiba-eared heavy crossbow with taut crimson bowstring & bone bolt!
+    // Lv.2 柴犬骨叉弩: Shiba-eared heavy crossbow with taut crimson bowstring & bone bolt!
     box2(ctx, -12, -11, 24, 22, '#d97706', '#291002', '#fde68a');
     // Shiba triangular ears
     box2(ctx, -9, -16, 7, 6, '#f59e0b', '#291002', '#fef3c7');
@@ -115,7 +115,7 @@ export function drawHiResFurryTurret(
     box2(ctx, 2, -4, 26, 8, '#f8fafc', '#1e293b', '#ffffff');
     px2(ctx, 25, -6, 5, 12, '#e2e8f0');
   } else if (b.level === 3) {
-    // Lv.3 🐟 猫爪鱼干炮: Sleek blue-steel cat-ear launcher firing silver sardine harpoons!
+    // Lv.3 猫爪鱼干炮: Sleek blue-steel cat-ear launcher firing silver sardine harpoons!
     box2(ctx, -13, -12, 26, 24, '#3b82f6', '#0f172a', '#93c5fd');
     // Pointed cat ears
     box2(ctx, -8, -18, 7, 7, '#60a5fa', '#0f172a', '#dbeafe');
@@ -127,7 +127,7 @@ export function drawHiResFurryTurret(
     box2(ctx, 26, -8, 9, 16, '#38bdf8', '#082f49', '#e0f2fe');
     px2(ctx, 32, -3, 5, 6, '#ffffff');
   } else if (b.level === 4) {
-    // Lv.4 🫧 水獭泡泡机: Brass-and-aqua otter dome with dual foaming bubble blowers!
+    // Lv.4 水獭泡泡机: Brass-and-aqua otter dome with dual foaming bubble blowers!
     box2(ctx, -13, -13, 26, 26, '#0891b2', '#083344', '#67e8f9');
     // Cute rounded otter ears
     box2(ctx, -7, -17, 7, 5, '#0e7490', '#083344', '#a5f3fc');
@@ -138,7 +138,7 @@ export function drawHiResFurryTurret(
     px2(ctx, -5, -5, 10, 10, '#cffafe');
     px2(ctx, -3, -3, 4, 4, '#ffffff');
   } else if (b.level === 5) {
-    // Lv.5 🦊 狐火射线塔: Kitsune-mask crimson emitter with twin ruby focusing prisms!
+    // Lv.5 狐火射线塔: Kitsune-mask crimson emitter with twin ruby focusing prisms!
     box2(ctx, -14, -13, 28, 26, '#f8fafc', '#1f0711', '#ffffff');
     // Crimson kitsune forehead markings + tall fox ears
     box2(ctx, -10, -20, 9, 8, '#e11d48', '#1f0711', '#fda4af');
@@ -150,7 +150,7 @@ export function drawHiResFurryTurret(
     px2(ctx, 11, -3, 21, 6, '#ffe4e6');
     px2(ctx, 14, -1, 18, 2, '#ffffff');
   } else if (b.level === 6) {
-    // Lv.6 🌊 河狸水压炮: Twin-tank pressurized beaver hydro cannon with pulsing pressure gauge!
+    // Lv.6 河狸水压炮: Twin-tank pressurized beaver hydro cannon with pulsing pressure gauge!
     box2(ctx, -14, -14, 26, 28, '#0284c7', '#082f49', '#38bdf8');
     // Twin side water tanks
     box2(ctx, -10, -19, 18, 6, '#0ea5e9', '#082f49', '#bae6fd');
@@ -160,7 +160,7 @@ export function drawHiResFurryTurret(
     box2(ctx, 28, -9, 7, 18, '#38bdf8', '#082f49', '#ffffff');
     px2(ctx, -4, -4, 8, 8, '#facc15');
   } else if (b.level === 7) {
-    // Lv.7 ⚡ 雷猫轨道炮: Cat-ear electromagnetic twin-railgun with glowing plasma core!
+    // Lv.7 雷猫轨道炮: Cat-ear electromagnetic twin-railgun with glowing plasma core!
     box2(ctx, -14, -14, 28, 28, '#1e3a8a', '#090d16', '#3b82f6');
     // Electrified cat-ear antennae
     box2(ctx, -8, -20, 8, 7, '#38bdf8', '#090d16', '#e0f2fe');
@@ -173,7 +173,7 @@ export function drawHiResFurryTurret(
     px2(ctx, 10, -2, 22, 4, '#ffffff');
     box2(ctx, -6, -6, 12, 12, '#67e8f9', '#090d16', '#ffffff');
   } else if (b.level === 8) {
-    // Lv.8 🌙 银狼月脉冲: Crescent-crowned silver-wolf emitter with violet lunar core!
+    // Lv.8 银狼月脉冲: Crescent-crowned silver-wolf emitter with violet lunar core!
     box2(ctx, -14, -14, 28, 28, '#4c1d95', '#120726', '#8b5cf6');
     // Tall swept wolf ears
     box2(ctx, -10, -21, 10, 8, '#cbd5e1', '#120726', '#ffffff');
@@ -184,7 +184,7 @@ export function drawHiResFurryTurret(
     px2(ctx, 14, -2, 17, 4, '#ffffff');
     px2(ctx, -5, -5, 10, 10, '#e879f9');
   } else if (b.level === 9) {
-    // Lv.9 🌈 虹羽棱镜塔: Rotating rainbow-feather crystal prism cannon!
+    // Lv.9 虹羽棱镜塔: Rotating rainbow-feather crystal prism cannon!
     const c1 = RAINBOW[shift];
     const c2 = RAINBOW[(shift + 2) % RAINBOW.length];
     const c3 = RAINBOW[(shift + 4) % RAINBOW.length];
@@ -198,7 +198,7 @@ export function drawHiResFurryTurret(
     px2(ctx, 14, -3, 18, 6, '#ffffff');
     box2(ctx, -6, -6, 12, 12, '#ffffff', '#0b0820');
   } else {
-    // Lv.10 ☀️ 九尾星穹炮: Ornate golden nine-tail twin-cannon with radiant solar core!
+    // Lv.10 九尾星穹炮: Ornate golden nine-tail twin-cannon with radiant solar core!
     box2(ctx, -16, -16, 32, 32, '#b45309', '#2b1304', '#facc15');
     // Fanned golden nine-tail crest behind turret
     for (let t = -2; t <= 2; t++) {
@@ -269,7 +269,7 @@ export function drawHiResFurrySpecialtyTower(
   ctx.imageSmoothingEnabled = false;
 
   if (kind === 'console' && b.level === 1) {
-    // 🐹 仓鼠跑轮发电 (Live spinning brass wheel with running cute pixel hamster!)
+    // 仓鼠跑轮发电 (Live spinning brass wheel with running cute pixel hamster!)
     box2(ctx, -20, 12, 40, 10, '#78350f', '#1c0f06', '#b45309');
     // Spinning wheel rim & spokes
     const rot = now * 0.012 + b.tx;
@@ -309,7 +309,7 @@ export function drawHiResFurrySpecialtyTower(
   }
 
   if (kind === 'honeyMortar') {
-    // 🍯 熊熊蜂蜜炮: Carved wooden bear-faced honey pot with dripping amber honey & orbiting bee!
+    // 熊熊蜂蜜炮: Carved wooden bear-faced honey pot with dripping amber honey & orbiting bee!
     box2(ctx, -18, 8, 36, 14, '#78350f', '#1c0f06', '#b45309');
     // Plump golden honey barrel with cute bear ears
     box2(ctx, -15, -16, 8, 8, '#92400e', '#1c0f06', '#d97706');
@@ -332,7 +332,7 @@ export function drawHiResFurrySpecialtyTower(
     px2(ctx, bx - 1, by - 2, 2, 4, '#0f172a');
     px2(ctx, bx - 1, by - 5, 3, 3, '#e0f2fe');
   } else if (kind === 'flameDragon') {
-    // 🔥 幼龙喷火炉: Chubby pixel dragon-head brazier rotating toward target with glowing throat embers!
+    // 幼龙喷火炉: Chubby pixel dragon-head brazier rotating toward target with glowing throat embers!
     box2(ctx, -18, 8, 36, 14, '#450a0a', '#090d16', '#7f1d1d');
     ctx.rotate(b.aimAngle);
     const kick = Math.round(b.recoil * 6);
@@ -353,7 +353,7 @@ export function drawHiResFurrySpecialtyTower(
     px2(ctx, 22, -6, 6, 12, flick ? '#fef08a' : '#fb923c');
     px2(ctx, 25, -3, 4, 6, '#ffffff');
   } else if (kind === 'sakuraBlade') {
-    // 🌸 樱狼飞刃塔: Ornate dark-cherry shrine pedestal with high-RPM 4-blade sakura shuriken mill!
+    // 樱狼飞刃塔: Ornate dark-cherry shrine pedestal with high-RPM 4-blade sakura shuriken mill!
     box2(ctx, -18, 8, 36, 14, '#831843', '#1f0711', '#db2777');
     px2(ctx, -12, 12, 24, 4, '#fbcfe8');
     // High-speed rotating 4-petal sakura steel windmill
@@ -368,7 +368,7 @@ export function drawHiResFurrySpecialtyTower(
     box2(ctx, -6, -6, 12, 12, '#fde047', '#451a03', '#ffffff');
     ctx.restore();
   } else if (kind === 'koiBell') {
-    // 🐟 锦鲤声波钟: Golden temple bell under crimson torii beam with swaying tassel & resonance rings!
+    // 锦鲤声波钟: Golden temple bell under crimson torii beam with swaying tassel & resonance rings!
     const sway = Math.sin(now * 0.008 + b.tx) * (b.recoil > 0.2 ? 0.35 : 0.08);
     // Resonance aura ring pulsing smoothly (shows +16% room haste buff!)
     const rp = (now * 0.0014 + b.tx * 0.2) % 1;
@@ -393,7 +393,7 @@ export function drawHiResFurrySpecialtyTower(
     px2(ctx, -2, 23, 4, 7, '#ef4444'); // red silk clapper tassel
     ctx.restore();
   } else if (kind === 'iceTower') {
-    // ❄️ 霜狐冰晶塔: Floating faceted crystal fox-mask spire with orbiting snowflakes!
+    // 霜狐冰晶塔: Floating faceted crystal fox-mask spire with orbiting snowflakes!
     box2(ctx, -18, 8, 36, 14, '#164e63', '#08202c', '#0891b2');
     const bob = Math.round(Math.sin(now * 0.007 + b.tx) * 3);
     // Crystal fox ears
@@ -413,7 +413,7 @@ export function drawHiResFurrySpecialtyTower(
       px2(ctx, sx - 1, sy - 3, 2, 6, '#ffffff');
     }
   } else if (kind === 'lightningTower') {
-    // ⚡ 猫耳电弧塔: Twin copper cat-ear Tesla coils crackling with live cyan-white arcs!
+    // 猫耳电弧塔: Twin copper cat-ear Tesla coils crackling with live cyan-white arcs!
     box2(ctx, -18, 8, 36, 14, '#312e81', '#0b0820', '#4f46e5');
     // Twin angled cat-ear copper Tesla spires
     box2(ctx, -14, -18, 10, 28, '#4338ca', '#0b0820', '#818cf8');
@@ -437,7 +437,7 @@ export function drawHiResFurrySpecialtyTower(
     ctx.lineWidth = 1.4;
     ctx.stroke();
   } else if (kind === 'spellAltar') {
-    // 🦊 灵狐镇魂灯: Floating kitsune lantern shrine with rotating crimson seal & twin orbiting wisps!
+    // 灵狐镇魂灯: Floating kitsune lantern shrine with rotating crimson seal & twin orbiting wisps!
     ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -1096,7 +1096,7 @@ export function drawHeldFlashlight(
 }
 
 /**
- * Draws lingering glowing amber honeycomb puddles splashed on corridor floors by 🐻 熊熊蜂蜜炮!
+ * Draws lingering glowing amber honeycomb puddles splashed on corridor floors by 熊熊蜂蜜炮!
  */
 export function drawHoneyPuddles(
   ctx: CanvasRenderingContext2D,
@@ -1141,7 +1141,7 @@ export function drawHoneyPuddles(
 
 // ===========================================================================
 // 6. 2x FURRY-THEMED UTILITY & DEFENSE BUILDINGS (All 6 Support Buildings!)
-//    🦝 浣熊维修台 / 🐱 招财猫金库 / 🦔 刺猬反伤桩 / 🐧 企鹅制冷柜 / 🐹 鼹鼠矿车 / 🐢 玄龟星盾仪
+//    浣熊维修台 / 招财猫金库 / 刺猬反伤桩 / 企鹅制冷柜 / 鼹鼠矿车 / 玄龟星盾仪
 // ===========================================================================
 
 export function drawHiResFurrySupportBuilding(
@@ -1152,7 +1152,7 @@ export function drawHiResFurrySupportBuilding(
   cy: number,
   now: number
 ): boolean {
-  // 1. 🦝 浣熊维修台 (Raccoon Mechanic Station + live green laser repair beam to damaged door!)
+  // 1. 浣熊维修台 (Raccoon Mechanic Station + live green laser repair beam to damaged door!)
   if (b.kind === 'repair') {
     const doorNeedsHeal = room.doorClosed && !room.isBreached && room.doorHp < room.doorMaxHp;
     if (doorNeedsHeal) {
@@ -1198,7 +1198,7 @@ export function drawHiResFurrySupportBuilding(
     return true;
   }
 
-  // 2. 🐱 招财猫金库 (Lucky Maneki-Neko Vault with waving golden paw!)
+  // 2. 招财猫金库 (Lucky Maneki-Neko Vault with waving golden paw!)
   if (b.kind === 'atm') {
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
@@ -1234,7 +1234,7 @@ export function drawHiResFurrySupportBuilding(
     return true;
   }
 
-  // 3. 🦔 刺猬反伤桩 (Hedgehog Crystal-Quill Reflector!)
+  // 3. 刺猬反伤桩 (Hedgehog Crystal-Quill Reflector!)
   if (b.kind === 'thorns') {
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
@@ -1267,7 +1267,7 @@ export function drawHiResFurrySupportBuilding(
     return true;
   }
 
-  // 4. 🐧 企鹅制冷柜 (Penguin Cryo-Chiller Cabinet with mist!)
+  // 4. 企鹅制冷柜 (Penguin Cryo-Chiller Cabinet with mist!)
   if (b.kind === 'fridge') {
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
@@ -1296,7 +1296,7 @@ export function drawHiResFurrySupportBuilding(
     return true;
   }
 
-  // 5. 🐹 鼹鼠矿车 (Mole Miner Cart with animated pickaxe & copper/silver/gold ore!)
+  // 5. 鼹鼠矿车 (Mole Miner Cart with animated pickaxe & copper/silver/gold ore!)
   if (b.kind === 'mine') {
     ctx.save();
     ctx.translate(Math.round(cx), Math.round(cy));
@@ -1326,7 +1326,7 @@ export function drawHiResFurrySupportBuilding(
     return true;
   }
 
-  // 6. 🐢 玄龟星盾仪 (Celestial Turtle-Shell Hex Shield Emitter!)
+  // 6. 玄龟星盾仪 (Celestial Turtle-Shell Hex Shield Emitter!)
   if (b.kind === 'shield') {
     const active = room.shieldActiveMs > 0;
     ctx.save();

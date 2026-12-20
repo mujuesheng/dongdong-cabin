@@ -3398,7 +3398,7 @@ function drawSteppedCornerBrackets(
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderState): void {
-  // Default-hidden hint boxes: pure uncluttered 1280×720 pixel art unless 🔍 提示框 is toggled ON!
+  // Default-hidden hint boxes: pure uncluttered 1280×720 pixel art unless 提示框 is toggled ON!
   if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
@@ -3533,7 +3533,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     }
   }
 
-  // Interactive Physical Mechanism & Taboo Trap Hint Brackets (only when 🔍 提示框 is ON!)
+  // Interactive Physical Mechanism & Taboo Trap Hint Brackets (only when 提示框 is ON!)
   const mechList: {
     id: string;
     rect: ZooRect;
@@ -3551,7 +3551,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       rect: ZOO_MECHANISM_RECTS.sonar_breaker,
       label: engaged ? '✓ 声呐总闸已合' : '◆ 拉下声呐总闸',
       engaged,
-      // Place cleanly below the bronze breaker box so it NEVER overlaps 💬 询问 · 蔚蓝 or 📡 深海声呐黑匣子!
+      // Place cleanly below the bronze breaker box so it NEVER overlaps 询问 · 蔚蓝 or 深海声呐黑匣子!
       labelBelow: true,
       labelOffsetX: -4,
     });
@@ -3562,7 +3562,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
         label: '▲ 紧急泄压阀(禁忌)',
         engaged: false,
         danger: true,
-        // Stagger slightly up-left so it never crowds 📡 深海声呐黑匣子
+        // Stagger slightly up-left so it never crowds 深海声呐黑匣子
         labelOffsetX: -14,
         labelOffsetY: -22,
       });

@@ -595,7 +595,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '异色瞳蓝熊猫 · 护目镜+闪电纹',
     buildTag: '专属限定',
-    detailNote: '舍友限定 · 冰蓝宝石熊猫 · 颊边金色闪电⚡',
+    detailNote: '舍友限定 · 冰蓝宝石熊猫 · 颊边金色闪电',
   },
   rf_cui: {
     id: 'rf_cui',
@@ -653,7 +653,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '蓝金红瞳风系龙 · 红角羽尾+全武器精通',
     buildTag: '舍友限定',
-    detailNote: '舍友限定 · 风系龙法师(0x) · 风语酒馆常客🐉',
+    detailNote: '舍友限定 · 风系龙法师(0x) · 风语酒馆常客',
   },
   cuicuisha: {
     id: 'cuicuisha',
@@ -682,7 +682,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '星空蓝瞳深蓝狐 · 左耳护目镜+右耳蓝铃铛',
     buildTag: '伴侣限定',
-    detailNote: '东东的专属对象 · 住在东东的小屋 · 浪花尾深蓝小狐狸🦈💙',
+    detailNote: '东东的专属对象 · 住在东东的小屋 · 浪花尾深蓝小狐狸',
   },
   xiaoyu: {
     id: 'xiaoyu',
@@ -711,7 +711,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '霜翼蓝角幻兽 · 双羽翼+冰蓝渐变围巾',
     buildTag: '霜翼旅客',
-    detailNote: '来自极光雪域的霜翼旅客 · 漫游极光雪镇与东东小镇🪽❄️',
+    detailNote: '来自极光雪域的霜翼旅客 · 漫游极光雪镇与东东小镇',
   },
   dongdong: {
     id: 'dongdong',
@@ -740,7 +740,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '橙色翠瞳音符狐 · 四分休止符+蓝16分音符耳饰',
     buildTag: '小屋主人',
-    detailNote: '《东东的小屋》主人 · 与脆脆鲨形影不离的橙色音符小狐狸🦊🎵',
+    detailNote: '《东东的小屋》主人 · 与脆脆鲨形影不离的橙色音符小狐狸',
   },
   mingsu: {
     id: 'mingsu',
@@ -769,7 +769,7 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '炭灰金白流云狼 · 红M帽+金白弯月额纹',
     buildTag: '拉面常客',
-    detailNote: '爱逛东东小镇、常去拉面馆嗦豚骨面的流云狼溟溯🐺🍜',
+    detailNote: '爱逛东东小镇、常去拉面馆嗦豚骨面的流云狼溟溯',
   },
 };
 

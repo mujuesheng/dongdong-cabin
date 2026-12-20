@@ -41,6 +41,10 @@ export type WorldBgmSky = 'day' | 'sunset' | 'night';
 
 export type TownAmbienceId = 'off' | 'rain' | 'fireplace' | 'breeze' | 'windchime';
 
+export type JukeboxPlaybackMode = 'single' | 'sequence' | 'shuffle';
+
+export const JUKEBOX_MODE_STORAGE_KEY = 'dongdong_jukebox_mode_v1';
+
 export const TOWN_AMBIENCE_OPTIONS: readonly {
   id: TownAmbienceId;
   emoji: string;
@@ -86,6 +90,7 @@ export interface WorldBgmCatalogItem {
   readonly instruments: string;
   readonly moodDesc: string;
   readonly bpm: number;
+  readonly durationSec?: number;
   readonly sourceTitle?: string;
   readonly composer?: string;
   readonly license?: string;
@@ -103,6 +108,7 @@ export interface WorldBgmStatus {
   playing: boolean;
   ambience: TownAmbienceId;
   ambienceVolume: number;
+  playbackMode: JukeboxPlaybackMode;
   attribution?: string;
 }
 
@@ -113,6 +119,19 @@ const DEFAULT_VOLUME = 0.75;
 const DEFAULT_AMBIENCE: TownAmbienceId = 'off';
 const DEFAULT_AMBIENCE_VOLUME = 0.45;
 const AMBIENCE_GAIN_CEILING = 0.48;
+
+const VALID_PLAYBACK_MODES: readonly JukeboxPlaybackMode[] = [
+  'single',
+  'sequence',
+  'shuffle',
+];
+
+function isValidPlaybackMode(value: unknown): value is JukeboxPlaybackMode {
+  return (
+    typeof value === 'string' &&
+    (VALID_PLAYBACK_MODES as readonly string[]).includes(value)
+  );
+}
 
 const VALID_AMBIENCE_IDS: readonly TownAmbienceId[] = [
   'off',
@@ -165,6 +184,7 @@ function toCatalogItem(zone: WorldBgmZone): WorldBgmCatalogItem {
     instruments: tr.instruments,
     moodDesc: tr.moodDesc,
     bpm: tr.bpm,
+    durationSec: tr.durationSec,
     sourceTitle: tr.sourceTitle,
     composer: tr.composer,
     license: tr.license,
@@ -224,6 +244,12 @@ class WorldBgmEngine {
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
   private gestureHooked = false;
+  private playbackMode: JukeboxPlaybackMode = 'single';
+  private trackHistory: WorldBgmZone[] = [];
+  private autoAdvanceTimer: number | null = null;
+  private lastObservedTime = 0;
+  private lastObservedTrackId: string | null = null;
+  private autoAdvanceCooldownUntil = 0;
   private listeners = new Set<(status: WorldBgmStatus) => void>();
 
   constructor() {
@@ -246,6 +272,27 @@ class WorldBgmEngine {
 
   private loadPersistence(): void {
     if (typeof window === 'undefined') return;
+    try {
+      const modeRaw = window.localStorage.getItem(JUKEBOX_MODE_STORAGE_KEY);
+      if (modeRaw) {
+        const trimmed = modeRaw.trim();
+        if (isValidPlaybackMode(trimmed)) {
+          this.playbackMode = trimmed;
+        } else {
+          try {
+            const parsedMode = JSON.parse(trimmed);
+            if (isValidPlaybackMode(parsedMode)) {
+              this.playbackMode = parsedMode;
+            }
+          } catch {
+            // Ignore malformed mode storage
+          }
+        }
+      }
+    } catch {
+      // Ignore restricted storage
+    }
+
     try {
       const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
       if (raw) {
@@ -317,6 +364,15 @@ class WorldBgmEngine {
     }
   }
 
+  private savePlaybackModePersistence(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(JUKEBOX_MODE_STORAGE_KEY, this.playbackMode);
+    } catch {
+      // Ignore restricted storage
+    }
+  }
+
   // --------------------------------------------------------------------------
   // Subscription & Status
   // --------------------------------------------------------------------------
@@ -379,8 +435,49 @@ class WorldBgmEngine {
       playing: this.isPlaying && !this.muted && this.volume > 0.001 && this.currentZone !== null,
       ambience: this.ambience,
       ambienceVolume: this.ambienceVolume,
+      playbackMode: this.playbackMode,
       attribution: STUDIO_MUSIC_ATTRIBUTION,
     };
+  }
+
+  public getPlaybackMode(): JukeboxPlaybackMode {
+    return this.playbackMode;
+  }
+
+  public setPlaybackMode(mode: JukeboxPlaybackMode): void {
+    if (!isValidPlaybackMode(mode) || this.playbackMode === mode) return;
+    this.playbackMode = mode;
+    this.savePlaybackModePersistence();
+    this.syncAutoAdvanceTimer();
+    this.emit();
+  }
+
+  public getPlaybackProgress(): { currentTime: number; duration: number } {
+    if (!this.currentZone) {
+      return { currentTime: 0, duration: 0 };
+    }
+    const { track } = this.resolveActiveTrack(this.currentZone);
+    let rawTime = 0;
+    let rawDur = 0;
+    try {
+      rawTime = this.player.getCurrentTime();
+      rawDur = this.player.getDuration();
+    } catch {
+      // Guard HTMLAudioElement access errors
+    }
+    const duration =
+      Number.isFinite(rawDur) && rawDur > 0
+        ? rawDur
+        : Number.isFinite(track.durationSec) && track.durationSec > 0
+          ? track.durationSec
+          : 0;
+    const currentTime =
+      Number.isFinite(rawTime) && rawTime >= 0
+        ? duration > 0
+          ? Math.min(rawTime, duration)
+          : rawTime
+        : 0;
+    return { currentTime, duration };
   }
 
   public getVolume(): number {
@@ -413,11 +510,15 @@ class WorldBgmEngine {
 
     let ambienceEnergy = 0;
     if (this.analyser && this.analyserBins && this.ctx?.state === 'running') {
-      this.analyser.getByteFrequencyData(this.analyserBins);
-      for (let i = 0; i < Math.min(16, this.analyserBins.length); i++) {
-        ambienceEnergy += this.analyserBins[i] / 255;
+      try {
+        this.analyser.getByteFrequencyData(this.analyserBins);
+        for (let i = 0; i < Math.min(16, this.analyserBins.length); i++) {
+          ambienceEnergy += this.analyserBins[i] / 255;
+        }
+        ambienceEnergy = Math.min(0.28, (ambienceEnergy / 16) * 0.5);
+      } catch {
+        ambienceEnergy = 0;
       }
-      ambienceEnergy = Math.min(0.28, (ambienceEnergy / 16) * 0.5);
     }
 
     for (let i = 0; i < barCount; i++) {
@@ -437,17 +538,21 @@ class WorldBgmEngine {
   // Web Audio Ambience Context Initialization & Autoplay-Safe `.unlock()`
   // --------------------------------------------------------------------------
 
+  private resetAmbienceContextRefs(): void {
+    this.ctx = null;
+    this.ambienceGain = null;
+    this.nightMasterGain = null;
+    this.compressor = null;
+    this.analyser = null;
+    this.analyserBins = null;
+    this.whiteNoiseBuffer = null;
+    this.pinkNoiseBuffer = null;
+  }
+
   private ensureAmbienceAudio(): boolean {
     if (typeof window === 'undefined') return false;
     if (this.ctx && this.ctx.state === 'closed') {
-      this.ctx = null;
-      this.ambienceGain = null;
-      this.nightMasterGain = null;
-      this.compressor = null;
-      this.analyser = null;
-      this.analyserBins = null;
-      this.whiteNoiseBuffer = null;
-      this.pinkNoiseBuffer = null;
+      this.resetAmbienceContextRefs();
     }
     if (this.ctx) return true;
 
@@ -462,39 +567,54 @@ class WorldBgmEngine {
     } catch {
       return false;
     }
-    this.ctx = ctx;
-    const now = ctx.currentTime;
 
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.setValueAtTime(-17, now);
-    comp.knee.setValueAtTime(20, now);
-    comp.ratio.setValueAtTime(3.0, now);
-    comp.attack.setValueAtTime(0.012, now);
-    comp.release.setValueAtTime(0.22, now);
-    this.compressor = comp;
+    try {
+      const now = ctx.currentTime;
 
-    const nightMaster = ctx.createGain();
-    nightMaster.gain.setValueAtTime(this.getEffectiveNightGain(), now);
-    this.nightMasterGain = nightMaster;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-17, now);
+      comp.knee.setValueAtTime(20, now);
+      comp.ratio.setValueAtTime(3.0, now);
+      comp.attack.setValueAtTime(0.012, now);
+      comp.release.setValueAtTime(0.22, now);
 
-    const ambienceGain = ctx.createGain();
-    ambienceGain.gain.setValueAtTime(this.getEffectiveAmbienceGain(), now);
-    this.ambienceGain = ambienceGain;
+      const nightMaster = ctx.createGain();
+      nightMaster.gain.setValueAtTime(this.getEffectiveNightGain(), now);
 
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 64;
-    analyser.smoothingTimeConstant = 0.76;
-    this.analyser = analyser;
-    this.analyserBins = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+      const ambienceGain = ctx.createGain();
+      ambienceGain.gain.setValueAtTime(this.getEffectiveAmbienceGain(), now);
 
-    nightMaster.connect(comp);
-    ambienceGain.connect(comp);
-    comp.connect(analyser);
-    comp.connect(ctx.destination);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 64;
+      analyser.smoothingTimeConstant = 0.76;
+      const analyserBins = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
 
-    this.whiteNoiseBuffer = this.createWhiteNoiseBuffer(ctx, 2.0);
-    this.pinkNoiseBuffer = this.createPinkNoiseBuffer(ctx, 4.0);
-    return true;
+      nightMaster.connect(comp);
+      ambienceGain.connect(comp);
+      comp.connect(analyser);
+      comp.connect(ctx.destination);
+
+      const whiteNoiseBuffer = this.createWhiteNoiseBuffer(ctx, 2.0);
+      const pinkNoiseBuffer = this.createPinkNoiseBuffer(ctx, 4.0);
+
+      this.ctx = ctx;
+      this.compressor = comp;
+      this.nightMasterGain = nightMaster;
+      this.ambienceGain = ambienceGain;
+      this.analyser = analyser;
+      this.analyserBins = analyserBins;
+      this.whiteNoiseBuffer = whiteNoiseBuffer;
+      this.pinkNoiseBuffer = pinkNoiseBuffer;
+      return true;
+    } catch {
+      this.resetAmbienceContextRefs();
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // Ignore close errors
+      }
+      return false;
+    }
   }
 
   private safeResumeAmbienceContext(onRunning?: () => void): void {
@@ -525,13 +645,15 @@ class WorldBgmEngine {
   }
 
   private smoothGainTo(param: AudioParam, target: number, rampSec: number): void {
-    if (!this.ctx || this.ctx.state === 'closed') return;
+    if (!this.ctx || this.ctx.state === 'closed' || !Number.isFinite(target)) return;
     const now = this.ctx.currentTime;
-    const safeTarget = Math.max(0.0001, target);
-    const dur = Math.max(0.018, rampSec);
+    const safeTarget = clamp(target, 0.0001, 2.0);
+    const dur = Math.max(0.02, Number.isFinite(rampSec) ? rampSec : 0.08);
     const tc = Math.max(0.006, dur / 3);
     try {
-      const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
+      const current = Number.isFinite(param.value)
+        ? clamp(param.value, 0.0001, 2.0)
+        : safeTarget;
       const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
       if (typeof holdable.cancelAndHoldAtTime === 'function') {
         holdable.cancelAndHoldAtTime(now);
@@ -550,12 +672,14 @@ class WorldBgmEngine {
   }
 
   private rampGainLinearTo(param: AudioParam, target: number, rampSec: number): void {
-    if (!this.ctx || this.ctx.state === 'closed') return;
+    if (!this.ctx || this.ctx.state === 'closed' || !Number.isFinite(target)) return;
     const now = this.ctx.currentTime;
-    const safeTarget = Math.max(0.0001, target);
-    const dur = Math.max(0.025, rampSec);
+    const safeTarget = clamp(target, 0.0001, 2.0);
+    const dur = Math.max(0.025, Number.isFinite(rampSec) ? rampSec : 0.12);
     try {
-      const current = Number.isFinite(param.value) ? Math.max(0.0001, param.value) : safeTarget;
+      const current = Number.isFinite(param.value)
+        ? clamp(param.value, 0.0001, 2.0)
+        : safeTarget;
       const holdable = param as AudioParam & { cancelAndHoldAtTime?: (cancelTime: number) => AudioParam };
       if (typeof holdable.cancelAndHoldAtTime === 'function') {
         holdable.cancelAndHoldAtTime(now);
@@ -647,7 +771,11 @@ class WorldBgmEngine {
   }
 
   public unlock(): void {
-    this.player.unlock();
+    try {
+      this.player.unlock();
+    } catch {
+      // Guard HTML5 audio unlock errors
+    }
     if (this.ambience !== 'off' || this.currentSky === 'night') {
       if (this.ensureAmbienceAudio() && this.ctx) {
         this.safeResumeAmbienceContext(() => {
@@ -658,6 +786,197 @@ class WorldBgmEngine {
       }
     }
     this.emit();
+  }
+
+  // --------------------------------------------------------------------------
+  // Jukebox Track Cycling & Auto-Advance (Single / Sequence / Shuffle)
+  // --------------------------------------------------------------------------
+
+  private sanitizeTrackPool(pool?: readonly WorldBgmZone[]): WorldBgmZone[] {
+    if (!pool || pool.length === 0) return [...VALID_BGM_ZONES];
+    const unique: WorldBgmZone[] = [];
+    for (const zone of pool) {
+      if (isValidBgmZone(zone) && !unique.includes(zone)) {
+        unique.push(zone);
+      }
+    }
+    return unique.length > 0 ? unique : [...VALID_BGM_ZONES];
+  }
+
+  private recordHistory(zone: WorldBgmZone | null): void {
+    if (!zone) return;
+    if (this.trackHistory[this.trackHistory.length - 1] === zone) return;
+    this.trackHistory.push(zone);
+    if (this.trackHistory.length > 32) {
+      this.trackHistory.shift();
+    }
+  }
+
+  private pickNextZone(
+    current: WorldBgmZone | null,
+    pool: readonly WorldBgmZone[],
+    mode: JukeboxPlaybackMode
+  ): WorldBgmZone {
+    if (pool.length === 1) return pool[0];
+    if (mode === 'shuffle') {
+      const candidates = current ? pool.filter((z) => z !== current) : pool;
+      const list = candidates.length > 0 ? candidates : pool;
+      return list[Math.floor(Math.random() * list.length)];
+    }
+    const idx = current ? pool.indexOf(current) : -1;
+    return pool[(idx + 1 + pool.length) % pool.length];
+  }
+
+  public nextTrack(pool?: readonly WorldBgmZone[]): WorldBgmZone | null {
+    const list = this.sanitizeTrackPool(pool);
+    if (list.length === 0) return null;
+    const current = this.currentZone ?? this.lockedZone ?? this.mapZone;
+    const nextZone = this.pickNextZone(current, list, this.playbackMode);
+    if (current && current !== nextZone) {
+      this.recordHistory(current);
+    }
+    this.unlock();
+    if (this.volume <= 0.001) {
+      this.setVolume(DEFAULT_VOLUME);
+    }
+    if (this.muted) {
+      this.setMuted(false);
+    }
+    this.lockZone(nextZone);
+    return nextZone;
+  }
+
+  public prevTrack(pool?: readonly WorldBgmZone[]): WorldBgmZone | null {
+    const list = this.sanitizeTrackPool(pool);
+    if (list.length === 0) return null;
+    const current = this.currentZone ?? this.lockedZone ?? this.mapZone;
+
+    let prevZone: WorldBgmZone | null = null;
+    if (this.playbackMode === 'shuffle') {
+      while (this.trackHistory.length > 0) {
+        const candidate = this.trackHistory.pop() ?? null;
+        if (candidate && candidate !== current && list.includes(candidate)) {
+          prevZone = candidate;
+          break;
+        }
+      }
+    }
+
+    if (!prevZone) {
+      const idx = current ? list.indexOf(current) : 0;
+      const safeIdx = idx < 0 ? 0 : idx;
+      prevZone = list[(safeIdx - 1 + list.length) % list.length];
+    }
+
+    this.unlock();
+    if (this.volume <= 0.001) {
+      this.setVolume(DEFAULT_VOLUME);
+    }
+    if (this.muted) {
+      this.setMuted(false);
+    }
+    this.lockZone(prevZone);
+    return prevZone;
+  }
+
+  public togglePlayPause(): boolean {
+    const currentlyAudible =
+      this.isPlaying && !this.muted && this.volume > 0.001 && this.currentZone !== null;
+    if (currentlyAudible) {
+      this.setMuted(true);
+      return false;
+    }
+
+    this.unlock();
+    if (this.volume <= 0.001) {
+      this.setVolume(DEFAULT_VOLUME);
+    }
+    if (this.muted) {
+      this.setMuted(false);
+    }
+    if (!this.isPlaying || this.currentZone === null) {
+      const target = this.lockedZone ?? this.currentZone ?? this.mapZone ?? 'yard';
+      this.playEffectiveZone(target);
+    }
+    return true;
+  }
+
+  private clearAutoAdvanceTimer(): void {
+    if (this.autoAdvanceTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.autoAdvanceTimer);
+      this.autoAdvanceTimer = null;
+    }
+  }
+
+  private syncAutoAdvanceTimer(): void {
+    const shouldWatch =
+      typeof window !== 'undefined' &&
+      this.isPlaying &&
+      !this.muted &&
+      this.volume > 0.001 &&
+      this.currentZone !== null &&
+      this.playbackMode !== 'single';
+
+    if (!shouldWatch) {
+      this.clearAutoAdvanceTimer();
+      return;
+    }
+
+    if (this.autoAdvanceTimer !== null) return;
+    this.autoAdvanceTimer = window.setInterval(() => {
+      this.checkAutoAdvance();
+    }, 500);
+  }
+
+  private checkAutoAdvance(): void {
+    if (
+      !this.isPlaying ||
+      this.muted ||
+      this.volume <= 0.001 ||
+      !this.currentZone ||
+      this.playbackMode === 'single'
+    ) {
+      this.clearAutoAdvanceTimer();
+      return;
+    }
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs < this.autoAdvanceCooldownUntil) return;
+
+    let trackId: string | null = null;
+    try {
+      trackId = this.player.getTrackId();
+    } catch {
+      return;
+    }
+    const { currentTime, duration } = this.getPlaybackProgress();
+    if (!trackId) return;
+
+    if (trackId !== this.lastObservedTrackId) {
+      this.lastObservedTrackId = trackId;
+      this.lastObservedTime = currentTime;
+      return;
+    }
+
+    const nearEnd = duration > 6 && currentTime >= duration - 1.15 && currentTime > 2;
+    const wrappedLoop = this.lastObservedTime > 6 && currentTime < this.lastObservedTime - 3;
+    this.lastObservedTime = currentTime;
+
+    if (!nearEnd && !wrappedLoop) return;
+
+    this.autoAdvanceCooldownUntil = nowMs + 3000;
+    this.lastObservedTime = 0;
+
+    const prev = this.currentZone;
+    const nextZone = this.pickNextZone(prev, VALID_BGM_ZONES, this.playbackMode);
+    if (nextZone === prev) return;
+    this.recordHistory(prev);
+
+    if (this.lockedZone !== null) {
+      this.lockZone(nextZone);
+    } else {
+      this.playEffectiveZone(nextZone);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -677,7 +996,11 @@ class WorldBgmEngine {
 
     if (sky && sky !== this.currentSky) {
       this.currentSky = sky;
-      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.45);
+      try {
+        this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.45);
+      } catch {
+        // Guard HTML5 audio volume errors
+      }
     }
 
     const effectiveZone = this.lockedZone ?? zone;
@@ -712,16 +1035,20 @@ class WorldBgmEngine {
     this.isPlaying = true;
 
     if (!alreadyActive) {
-      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.12);
-      this.player.setMuted(this.muted, 0.12);
-      this.player.play(
-        {
-          id: playerTrackId,
-          primaryUrl: track.localPath,
-          fallbackUrl: EDITION.allowExternalAudio ? track.remoteUrl : undefined,
-        },
-        CROSSFADE_SEC
-      );
+      this.lastObservedTime = 0;
+      this.lastObservedTrackId = null;
+      try {
+        this.player.play(
+          {
+            id: playerTrackId,
+            primaryUrl: track.localPath,
+            fallbackUrl: EDITION.allowExternalAudio ? track.remoteUrl : undefined,
+          },
+          CROSSFADE_SEC
+        );
+      } catch {
+        // Guard synchronous media playback errors
+      }
     }
 
     if (this.ambience !== 'off' || this.currentSky === 'night') {
@@ -737,13 +1064,18 @@ class WorldBgmEngine {
 
     this.syncNightAmbience();
     this.syncAmbienceLayer();
+    this.syncAutoAdvanceTimer();
     this.emit();
   }
 
   public setSky(sky: WorldBgmSky): void {
     if (this.currentSky === sky) return;
     this.currentSky = sky;
-    this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.55);
+    try {
+      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.55);
+    } catch {
+      // Guard HTML5 audio volume errors
+    }
     if (sky === 'night' && this.isPlaying) {
       this.ensureAmbienceAudio();
       if (this.ctx?.state === 'suspended') {
@@ -758,8 +1090,13 @@ class WorldBgmEngine {
 
   public stop(fadeSec = 0.65): void {
     this.isPlaying = false;
+    this.clearAutoAdvanceTimer();
     const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.65;
-    this.player.stop(dur);
+    try {
+      this.player.stop(dur);
+    } catch {
+      // Guard HTML5 audio stop errors
+    }
     this.stopNightAmbience(dur);
     this.stopAmbienceLayer(dur);
     this.emit();
@@ -773,21 +1110,30 @@ class WorldBgmEngine {
   public setMuted(muted: boolean): void {
     this.muted = Boolean(muted);
     this.savePersistence();
-    this.player.setMuted(this.muted, 0.12);
-    setInstanceAmbientMuted(this.muted);
+    try {
+      this.player.setMuted(this.muted, 0.12);
+    } catch {
+      // Guard HTML5 audio mute errors
+    }
+    try {
+      setInstanceAmbientMuted(this.muted);
+    } catch {
+      // Guard external ambient mute sync
+    }
     if (!this.muted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
       this.ensureAmbienceAudio();
       if (this.ctx?.state === 'suspended') {
         this.safeResumeAmbienceContext(() => {
-          this.syncNightAmbience(0.035);
-          this.syncAmbienceLayer(0.035);
+          this.syncNightAmbience(0.12);
+          this.syncAmbienceLayer(0.12);
         });
       }
     }
-    this.applyNightGain(0.035);
-    this.applyAmbienceGain(0.035);
-    this.syncNightAmbience(0.035);
-    this.syncAmbienceLayer(0.035);
+    this.applyNightGain(0.12);
+    this.applyAmbienceGain(0.12);
+    this.syncNightAmbience(0.12);
+    this.syncAmbienceLayer(0.12);
+    this.syncAutoAdvanceTimer();
     this.emit();
   }
 
@@ -795,9 +1141,14 @@ class WorldBgmEngine {
     if (!Number.isFinite(v)) return;
     this.volume = clamp(v, 0, 1);
     this.savePersistence();
-    this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.08);
-    this.applyNightGain(0.03);
-    this.syncNightAmbience(0.03);
+    try {
+      this.player.setVolume(this.volume * SKY_VOLUME_SCALE[this.currentSky], 0.08);
+    } catch {
+      // Guard HTML5 audio volume errors
+    }
+    this.applyNightGain(0.08);
+    this.syncNightAmbience(0.08);
+    this.syncAutoAdvanceTimer();
     this.emit();
   }
 
@@ -823,9 +1174,13 @@ class WorldBgmEngine {
     if (!Number.isFinite(vol)) return;
     this.ambienceVolume = clamp(vol, 0, 1);
     this.savePersistence();
-    syncInstanceAmbientVolume(this.ambienceVolume);
-    this.applyAmbienceGain(0.03);
-    this.syncAmbienceLayer(0.03);
+    try {
+      syncInstanceAmbientVolume(this.ambienceVolume);
+    } catch {
+      // Guard external ambient volume sync
+    }
+    this.applyAmbienceGain(0.06);
+    this.syncAmbienceLayer(0.06);
     this.emit();
   }
 
@@ -860,9 +1215,16 @@ class WorldBgmEngine {
   }
 
   private startNightAmbience(): void {
-    if (!this.ctx || !this.nightMasterGain || !this.pinkNoiseBuffer) return;
+    if (
+      !this.ctx ||
+      this.ctx.state !== 'running' ||
+      !this.nightMasterGain ||
+      !this.pinkNoiseBuffer
+    ) {
+      return;
+    }
 
-    if (this.nightBedStopTimer !== null) {
+    if (this.nightBedStopTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(this.nightBedStopTimer);
       this.nightBedStopTimer = null;
     }
@@ -873,48 +1235,52 @@ class WorldBgmEngine {
       return;
     }
 
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.pinkNoiseBuffer;
-    src.loop = true;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.pinkNoiseBuffer;
+      src.loop = true;
 
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(320, now);
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(320, now);
 
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1150, now);
-    lp.Q.setValueAtTime(0.65, now);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1150, now);
+      lp.Q.setValueAtTime(0.65, now);
 
-    const lfo = this.ctx.createOscillator();
-    const lfoGain = this.ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(0.14, now);
-    lfoGain.gain.setValueAtTime(260, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(lp.frequency);
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.14, now);
+      lfoGain.gain.setValueAtTime(260, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(lp.frequency);
 
-    const bedGain = this.ctx.createGain();
-    bedGain.gain.setValueAtTime(0.0001, now);
-    bedGain.gain.linearRampToValueAtTime(0.055, now + 1.4);
+      const bedGain = this.ctx.createGain();
+      bedGain.gain.setValueAtTime(0.0001, now);
+      bedGain.gain.linearRampToValueAtTime(0.055, now + 1.4);
 
-    src.connect(hp);
-    hp.connect(lp);
-    lp.connect(bedGain);
-    bedGain.connect(this.nightMasterGain);
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(bedGain);
+      bedGain.connect(this.nightMasterGain);
 
-    src.start(now);
-    lfo.start(now);
+      src.start(now);
+      lfo.start(now);
 
-    this.nightBedSource = src;
-    this.nightBedLfo = lfo;
-    this.nightBedGain = bedGain;
+      this.nightBedSource = src;
+      this.nightBedLfo = lfo;
+      this.nightBedGain = bedGain;
+    } catch {
+      // Guard AudioContext state races during night ambience startup
+    }
   }
 
   private stopNightAmbience(fadeSec: number): void {
     if (!this.nightBedSource || !this.nightBedGain || !this.ctx) return;
 
-    if (this.nightBedStopTimer !== null) {
+    if (this.nightBedStopTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(this.nightBedStopTimer);
       this.nightBedStopTimer = null;
     }
@@ -926,7 +1292,7 @@ class WorldBgmEngine {
 
     this.rampGainLinearTo(gain.gain, 0.0001, dur);
 
-    this.nightBedStopTimer = window.setTimeout(() => {
+    const finalize = () => {
       this.nightBedStopTimer = null;
       if (this.nightBedSource === src) {
         try {
@@ -950,7 +1316,13 @@ class WorldBgmEngine {
         this.nightBedLfo = null;
         this.nightBedGain = null;
       }
-    }, Math.ceil((dur + 0.08) * 1000));
+    };
+
+    if (typeof window === 'undefined') {
+      finalize();
+      return;
+    }
+    this.nightBedStopTimer = window.setTimeout(finalize, Math.ceil((dur + 0.08) * 1000));
   }
 
   // --------------------------------------------------------------------------
@@ -1019,7 +1391,9 @@ class WorldBgmEngine {
     rig.disposed = true;
 
     for (const timerId of rig.timers) {
-      window.clearTimeout(timerId);
+      if (typeof window !== 'undefined') {
+        window.clearTimeout(timerId);
+      }
     }
     rig.timers.length = 0;
 
@@ -1028,7 +1402,7 @@ class WorldBgmEngine {
       this.rampGainLinearTo(rig.rigGain.gain, 0.0001, dur);
     }
 
-    window.setTimeout(() => {
+    const cleanup = () => {
       for (const src of rig.sources) {
         try {
           src.stop();
@@ -1055,19 +1429,38 @@ class WorldBgmEngine {
       }
       rig.sources.length = 0;
       rig.nodes.length = 0;
-    }, Math.ceil((dur + 0.08) * 1000));
+    };
+
+    if (typeof window === 'undefined') {
+      cleanup();
+      return;
+    }
+    window.setTimeout(cleanup, Math.ceil((dur + 0.08) * 1000));
   }
 
   private createAmbienceRig(preset: Exclude<TownAmbienceId, 'off'>): ActiveAmbienceRig | null {
     const ctx = this.ctx;
     const bus = this.ambienceGain;
-    if (!ctx || !bus || !this.pinkNoiseBuffer || !this.whiteNoiseBuffer) return null;
+    if (
+      !ctx ||
+      ctx.state !== 'running' ||
+      !bus ||
+      !this.pinkNoiseBuffer ||
+      !this.whiteNoiseBuffer
+    ) {
+      return null;
+    }
 
     const now = ctx.currentTime;
-    const rigGain = ctx.createGain();
-    rigGain.gain.setValueAtTime(0.0001, now);
-    rigGain.gain.linearRampToValueAtTime(1.0, now + 0.65);
-    rigGain.connect(bus);
+    let rigGain: GainNode;
+    try {
+      rigGain = ctx.createGain();
+      rigGain.gain.setValueAtTime(0.0001, now);
+      rigGain.gain.linearRampToValueAtTime(1.0, now + 0.65);
+      rigGain.connect(bus);
+    } catch {
+      return null;
+    }
 
     const rig: ActiveAmbienceRig = {
       preset,
@@ -1079,16 +1472,21 @@ class WorldBgmEngine {
     };
 
     const scheduleRigTimer = (delayMs: number, fn: () => void) => {
-      if (rig.disposed) return;
+      if (rig.disposed || typeof window === 'undefined') return;
       const id = window.setTimeout(() => {
         const idx = rig.timers.indexOf(id);
         if (idx !== -1) rig.timers.splice(idx, 1);
         if (rig.disposed || !this.ctx || this.ctx.state !== 'running') return;
-        fn();
+        try {
+          fn();
+        } catch {
+          // Guard Web Audio timer callback state races
+        }
       }, delayMs);
       rig.timers.push(id);
     };
 
+    try {
     if (preset === 'rain') {
       const rainSrc = ctx.createBufferSource();
       rainSrc.buffer = this.pinkNoiseBuffer;
@@ -1492,6 +1890,10 @@ class WorldBgmEngine {
     }
 
     return rig;
+    } catch {
+      this.teardownAmbienceRig(rig, 0.04);
+      return null;
+    }
   }
 }
 

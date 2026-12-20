@@ -104,7 +104,7 @@ export const MURAL_TEMPLATES: readonly MuralTemplate[] = [
   {
     id: 'little_fox',
     name: '小赤狐',
-    emoji: '🦊',
+    emoji: '✦',
     grid: buildTemplateGrid(
       [
         '..K..........K..',
@@ -140,7 +140,7 @@ export const MURAL_TEMPLATES: readonly MuralTemplate[] = [
   {
     id: 'pixel_heart',
     name: '像素甜心',
-    emoji: '❤️',
+    emoji: '♡',
     grid: buildTemplateGrid(
       [
         '.Y..............',
@@ -173,7 +173,7 @@ export const MURAL_TEMPLATES: readonly MuralTemplate[] = [
   {
     id: 'sakura_petal',
     name: '樱花瓣',
-    emoji: '🌸',
+    emoji: '✿',
     grid: buildTemplateGrid(
       [
         '.....MM..MM.....',
@@ -208,7 +208,7 @@ export const MURAL_TEMPLATES: readonly MuralTemplate[] = [
   {
     id: 'starlight_sword',
     name: '星穹宝剑',
-    emoji: '⚔️',
+    emoji: '★',
     grid: buildTemplateGrid(
       [
         '............KKK.',
