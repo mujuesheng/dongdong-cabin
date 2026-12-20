@@ -1041,7 +1041,7 @@ function renderFramedPolaroid({
       ctx.fillRect(x, 456, 6, 3);
     }
 
-    const sakuraZoneText = `✦ ${zoneBadge}`;
+    const sakuraZoneText = `◆ ${zoneBadge}`;
     ctx.fillStyle = '#be185d';
     ctx.font = 'bold 14px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(sakuraZoneText, photoX + 4, 464, 300);
@@ -1051,7 +1051,7 @@ function renderFramedPolaroid({
     ctx.fillStyle = '#db2777';
     ctx.font = '600 13px "JetBrains Mono", "Microsoft YaHei", monospace';
     ctx.fillText(
-      `${dates.display}  ★  ${characterName} & ${petName}  ·  樱花限定纪念`,
+      `${dates.display}  ·  ${characterName} & ${petName}  ·  樱花限定纪念`,
       photoX + 4,
       488,
       585
@@ -1446,6 +1446,7 @@ export function PixelPhotoStudioModal({
 
   const seasonMeta = useMemo(() => getTownSeasonMeta(townSeason), [townSeason]);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const [imageVersion, setImageVersion] = useState(0);
@@ -1603,11 +1604,19 @@ export function PixelPhotoStudioModal({
     animTimeMs,
   ]);
 
-  // Clean ESC dismissal: blur focused input first, then close lightbox, then modal
+  // Fullscreen-first ESC dismissal: exit fullscreen first, then blur focused input, then close lightbox, then modal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing) return;
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        modalEl.removeAttribute('data-px-fullscreen');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLInputElement ||
@@ -1628,9 +1637,9 @@ export function PixelPhotoStudioModal({
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [open, lightboxPhoto, onClose]);
 
@@ -1755,11 +1764,12 @@ export function PixelPhotoStudioModal({
       aria-label={EDITION.isPureGame ? '福瑞小镇像素拍立得相册与留念相机' : '东东小镇像素拍立得相册与留念相机'}
     >
       <div
+        ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        {/* ==================== Cozy Camera Studio Header ==================== */}
-        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+        {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           {/* Title */}
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#462410]">
@@ -1770,7 +1780,7 @@ export function PixelPhotoStudioModal({
                 像素拍立得
               </h2>
               <span
-                className="px-plate shrink-0 !py-0.5 text-xs"
+                className="px-plate hidden shrink-0 !py-0.5 text-xs sm:inline-flex"
                 title={`当前地点：${cleanZoneName} · 季节邮戳：${seasonMeta.desc}`}
               >
                 <PixelUiIcon name={townSeason} size={12} />
@@ -1780,7 +1790,7 @@ export function PixelPhotoStudioModal({
           </div>
 
           {/* Tab Switcher + Close */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="flex items-center gap-1">
               <button
                 type="button"
@@ -1846,12 +1856,12 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5 lg:overflow-hidden'
-              : 'flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4'
+              : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5'
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-3 items-start lg:h-full lg:min-h-0 lg:items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 items-start lg:h-full lg:min-h-0 lg:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
               <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
                 <div className="relative flex flex-col p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] lg:flex-1 lg:min-h-0">
@@ -1949,9 +1959,9 @@ export function PixelPhotoStudioModal({
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+              <div className="flex flex-col gap-2 [[data-px-fullscreen=true]_&]:gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
                 {/* 1. Frame Picker */}
-                <section className="px-card p-2.5">
+                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                   <div className="flex items-center justify-between mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="decor" size={14} />
@@ -2005,7 +2015,7 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 2. Editable Short Caption Input */}
-                <section className="px-card p-2.5">
+                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="polaroid-caption-input"
@@ -2058,7 +2068,7 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 3. Cute Corner Pixel Sticker Stamp Toggle */}
-                <section className="px-card p-2.5">
+                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                   <div className="flex items-center justify-between mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="paw" size={14} />
@@ -2100,7 +2110,7 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 4. True 8-Frame Pose Overlay & Friend Group Photo Picker */}
-                <section className="px-card p-2.5">
+                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="emote" size={14} />
@@ -2257,7 +2267,7 @@ export function PixelPhotoStudioModal({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:lg:grid-cols-4 gap-3.5">
                   {album.map((item) => (
                     <article
                       key={item.id}
@@ -2356,7 +2366,7 @@ export function PixelPhotoStudioModal({
               data-no-fullscreen="true"
               className="px-modal max-h-[90dvh] w-full max-w-2xl lg:h-[min(90dvh,640px)]"
             >
-              <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2">
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="px-plate !py-0.5 !text-[11px] shrink-0">
                     <PixelUiIcon name="map" size={11} />

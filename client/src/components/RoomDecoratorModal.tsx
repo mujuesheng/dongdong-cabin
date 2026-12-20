@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Undo2, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
+  COZY_ROOM_PRESETS,
   THEME_SETS,
+  applyCozyRoomPreset,
+  cloneRoomDecor,
+  findMatchingCozyPreset,
   getCompleteFurnitureSet,
+  isRoomDecorEqual,
   makeThemeDecor,
+  type CozyRoomPreset,
+  type CozyRoomPresetId,
   type FurnitureStyleId,
   type RoomDecorConfig,
 } from '../lib/world';
@@ -16,6 +23,8 @@ interface RoomDecoratorModalProps {
   decor: RoomDecorConfig;
   onChangeDecor: (next: RoomDecorConfig) => void;
   onClose: () => void;
+  /** Optional unlocked furniture style set (defaults to all catalog styles unlocked). */
+  unlockedStyles?: ReadonlySet<FurnitureStyleId>;
 }
 
 interface ThemeVisualMeta {
@@ -27,6 +36,19 @@ interface ThemeVisualMeta {
   tagText: string;
   dotColor: string;
 }
+
+interface PresetUndoEntry {
+  snapshot: RoomDecorConfig;
+  label: string;
+}
+
+const MAX_UNDO_STEPS = 12;
+
+const PRESET_VISUAL_ICON: Record<CozyRoomPresetId, PixelUiIconName> = {
+  'warm-vinyl-cabin': 'music',
+  'aurora-starry-study': 'star',
+  'sakura-teahouse': 'spring',
+};
 
 const THEME_VISUAL_META: Record<FurnitureStyleId, ThemeVisualMeta> = {
   stardew: {
@@ -151,8 +173,13 @@ const HARMONIOUS_MIX_RECIPES: {
 
 function buildHarmoniousMix(
   current: RoomDecorConfig,
-  lastRecipeIndex: number | null
+  lastRecipeIndex: number | null,
+  unlockedStyles?: ReadonlySet<FurnitureStyleId>
 ): { next: RoomDecorConfig; recipeIndex: number; label: string } {
+  const isAllowed = (id: FurnitureStyleId) => !unlockedStyles || unlockedStyles.has(id);
+  const availableThemes = THEME_SETS.map((t) => t.id).filter(isAllowed);
+  const fallbackStyle = availableThemes[0] ?? current.wallFloor;
+
   const candidateIndices = HARMONIOUS_MIX_RECIPES.map((_, i) => i).filter(
     (i) => i !== lastRecipeIndex
   );
@@ -160,22 +187,32 @@ function buildHarmoniousMix(
     candidateIndices[Math.floor(Math.random() * candidateIndices.length)] ?? 0;
   const recipe = HARMONIOUS_MIX_RECIPES[recipeIndex];
 
+  const allowedWallPool = recipe.wallPool.filter(isAllowed);
+  const allowedAccentPool = recipe.accentPool.filter(isAllowed);
+  const effectiveWallPool = allowedWallPool.length > 0 ? allowedWallPool : [fallbackStyle];
+  const effectiveAccentPool =
+    allowedAccentPool.length > 0
+      ? allowedAccentPool
+      : availableThemes.length > 0
+        ? availableThemes
+        : [fallbackStyle];
+
   const generateOnce = (): RoomDecorConfig => {
     const wallFloor =
-      recipe.wallPool[Math.floor(Math.random() * recipe.wallPool.length)] ?? recipe.accentPool[0];
+      effectiveWallPool[Math.floor(Math.random() * effectiveWallPool.length)] ?? fallbackStyle;
 
-    // Guarantee all 3 harmonious themes appear across the 7 furniture slots
+    // Guarantee available harmonious themes appear across the 7 furniture slots
     const shuffledSlots = [...FURNITURE_SLOTS].sort(() => Math.random() - 0.5);
     const assigned = {} as Record<keyof RoomDecorConfig, FurnitureStyleId>;
     assigned.wallFloor = wallFloor;
 
     shuffledSlots.forEach((slot, idx) => {
-      if (idx < recipe.accentPool.length) {
-        assigned[slot] = recipe.accentPool[idx];
+      if (idx < effectiveAccentPool.length) {
+        assigned[slot] = effectiveAccentPool[idx];
       } else {
         assigned[slot] =
-          recipe.accentPool[Math.floor(Math.random() * recipe.accentPool.length)] ??
-          recipe.accentPool[0];
+          effectiveAccentPool[Math.floor(Math.random() * effectiveAccentPool.length)] ??
+          fallbackStyle;
       }
     });
 
@@ -192,12 +229,11 @@ function buildHarmoniousMix(
   };
 
   let next = generateOnce();
-  const isSameConfig = (a: RoomDecorConfig, b: RoomDecorConfig) =>
-    SINGLE_ITEMS.every((item) => a[item.key] === b[item.key]);
 
-  if (isSameConfig(next, current)) {
+  if (isRoomDecorEqual(next, current) && effectiveAccentPool.length > 1) {
     // Rotate one slot to ensure visible change
-    const rotated = recipe.accentPool.find((style) => style !== next.bed) ?? recipe.accentPool[0];
+    const rotated =
+      effectiveAccentPool.find((style) => style !== next.bed) ?? effectiveAccentPool[0];
     next = { ...next, bed: rotated };
   }
 
@@ -209,21 +245,57 @@ export function RoomDecoratorModal({
   decor,
   onChangeDecor,
   onClose,
+  unlockedStyles,
 }: RoomDecoratorModalProps) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [lastRecipeIndex, setLastRecipeIndex] = useState<number | null>(null);
-  const [mixToast, setMixToast] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [undoStack, setUndoStack] = useState<PresetUndoEntry[]>([]);
+
+  useEffect(() => {
+    if (!open) {
+      setUndoStack([]);
+      setStatusToast(null);
+    }
+  }, [open]);
+
+  const handleUndoPreset = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const latest = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    soundEngine.playClick();
+    setStatusToast(`已撤销「${latest.label}」，恢复先前布局`);
+    onChangeDecor(cloneRoomDecor(latest.snapshot));
+  }, [onChangeDecor, undoStack]);
 
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.setAttribute('aria-pressed', 'false');
+          }
+          soundEngine.playClick();
+          return;
+        }
         e.preventDefault();
+        soundEngine.playClick();
         onClose();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoStack.length > 0) {
+        e.preventDefault();
+        handleUndoPreset();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, undoStack.length, handleUndoPreset]);
 
   const decorSummary = useMemo(() => {
     const counts = new Map<FurnitureStyleId, number>();
@@ -236,49 +308,125 @@ export function RoomDecoratorModal({
     const matchedFullTheme = completeSet
       ? THEME_SETS.find((t) => t.id === completeSet) ?? null
       : null;
+    const matchedCozyPreset = findMatchingCozyPreset(decor);
     const activeCabinTrack = completeSet
       ? STUDIO_CABIN_THEME_TRACKS[completeSet]
       : STUDIO_WORLD_TRACKS.living;
-    return { counts, distinctCount, completeSet, matchedFullTheme, activeCabinTrack };
+    return {
+      counts,
+      distinctCount,
+      completeSet,
+      matchedFullTheme,
+      matchedCozyPreset,
+      activeCabinTrack,
+    };
   }, [decor]);
 
   if (!open) return null;
 
-  const applyTheme = (id: FurnitureStyleId) => {
+  const isStyleUnlocked = (id: FurnitureStyleId) => !unlockedStyles || unlockedStyles.has(id);
+  const unlockedStyleCount = unlockedStyles
+    ? THEME_SETS.filter((t) => unlockedStyles.has(t.id)).length
+    : THEME_SETS.length;
+
+  const pushUndoSnapshot = (label: string) => {
+    const snapshot = cloneRoomDecor(decor);
+    setUndoStack((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), { snapshot, label }]);
+  };
+
+  const applyCozyPreset = (preset: CozyRoomPreset) => {
+    const { next, appliedCount, lockedCount, totalCount } = applyCozyRoomPreset(
+      decor,
+      preset,
+      unlockedStyles
+    );
+    if (appliedCount === 0) {
+      soundEngine.playClick();
+      setStatusToast(`「${preset.name}」所需系列暂未解锁`);
+      return;
+    }
+    if (isRoomDecorEqual(decor, next)) {
+      soundEngine.playClick();
+      setStatusToast(
+        lockedCount > 0
+          ? `已应用「${preset.name}」全部已解锁部件（${appliedCount}/${totalCount}）`
+          : `当前已是「${preset.name}」布局`
+      );
+      return;
+    }
+    pushUndoSnapshot(preset.name);
     soundEngine.playSecretUnlock();
-    setMixToast(null);
-    onChangeDecor(makeThemeDecor(id));
+    setStatusToast(
+      lockedCount > 0
+        ? `已套用「${preset.name}」${appliedCount}/${totalCount} 件（${lockedCount} 件待解锁）`
+        : `已套用「${preset.name}」（点撤销可还原）`
+    );
+    onChangeDecor(next);
+  };
+
+  const applyTheme = (id: FurnitureStyleId) => {
+    if (!isStyleUnlocked(id)) {
+      soundEngine.playClick();
+      setStatusToast('该家具系列暂未解锁');
+      return;
+    }
+    const next = makeThemeDecor(id);
+    const theme = THEME_SETS.find((t) => t.id === id);
+    if (isRoomDecorEqual(decor, next)) {
+      soundEngine.playClick();
+      setStatusToast(`当前已是「${theme?.name ?? id}」整套主题`);
+      return;
+    }
+    pushUndoSnapshot(theme?.name ?? id);
+    soundEngine.playSecretUnlock();
+    setStatusToast(`已整套换装「${theme?.name ?? id}」`);
+    onChangeDecor(next);
   };
 
   const applySingle = (key: keyof RoomDecorConfig, style: FurnitureStyleId) => {
+    if (!isStyleUnlocked(style)) {
+      soundEngine.playClick();
+      setStatusToast('该家具系列暂未解锁');
+      return;
+    }
     soundEngine.playClick();
-    setMixToast(null);
+    setStatusToast(null);
     onChangeDecor({ ...decor, [key]: style });
   };
 
   const applyRandomMix = () => {
-    const { next, recipeIndex, label } = buildHarmoniousMix(decor, lastRecipeIndex);
+    const { next, recipeIndex, label } = buildHarmoniousMix(
+      decor,
+      lastRecipeIndex,
+      unlockedStyles
+    );
+    if (!isRoomDecorEqual(decor, next)) {
+      pushUndoSnapshot(`随机混搭·${label}`);
+    }
     soundEngine.playSecretUnlock();
     setLastRecipeIndex(recipeIndex);
-    setMixToast(`「${label}」混搭灵感已生效！`);
+    setStatusToast(`「${label}」混搭灵感已生效`);
     onChangeDecor(next);
   };
+
+  const latestUndoEntry = undoStack.length > 0 ? undoStack[undoStack.length - 1] : null;
 
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1 sm:p-1.5"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-decorator-title"
     >
       <div
-        className="px-modal max-h-[96dvh] w-full max-w-6xl"
+        ref={modalRef}
+        className="px-modal max-h-[97dvh] w-full max-w-6xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Single-line Header (zero <p> subtitle) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 sm:!py-2">
+        {/* Strictly Single-Line Header (zero <p> subtitle) */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="decor" size={16} />
             <h2
@@ -287,7 +435,15 @@ export function RoomDecoratorModal({
             >
               小屋家具工坊
             </h2>
-            {decorSummary.matchedFullTheme ? (
+            {decorSummary.matchedCozyPreset ? (
+              <span className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c] sm:inline-flex">
+                <PixelUiIcon
+                  name={PRESET_VISUAL_ICON[decorSummary.matchedCozyPreset.id]}
+                  size={12}
+                />
+                <span>精选预设 · {decorSummary.matchedCozyPreset.name}</span>
+              </span>
+            ) : decorSummary.matchedFullTheme ? (
               <span className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[10px] font-black text-[#381e0c] sm:inline-flex">
                 <PixelUiIcon
                   name={THEME_VISUAL_META[decorSummary.matchedFullTheme.id].icon}
@@ -301,10 +457,10 @@ export function RoomDecoratorModal({
                 <span>自由混搭 · {decorSummary.distinctCount} 种风格</span>
               </span>
             )}
-            {mixToast && (
-              <span className="px-plate hidden shrink-0 text-[10px] md:inline-flex">
+            {statusToast && (
+              <span className="px-plate hidden max-w-[260px] shrink-0 truncate text-[10px] lg:inline-flex">
                 <PixelUiIcon name="sparkle" size={11} />
-                <span>{mixToast}</span>
+                <span className="truncate">{statusToast}</span>
               </span>
             )}
           </div>
@@ -313,7 +469,7 @@ export function RoomDecoratorModal({
             <button
               type="button"
               onClick={applyRandomMix}
-              className="px-btn !min-h-[26px] !px-2.5 !py-1 text-[11px]"
+              className="px-btn !min-h-[26px] !px-2.5 !py-0.5 text-[11px]"
               title="跨主题智能搭配各部位家具"
             >
               <PixelUiIcon name="sparkle" size={13} />
@@ -321,7 +477,10 @@ export function RoomDecoratorModal({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
               aria-label="关闭装修工坊"
               className="px-close"
             >
@@ -330,14 +489,13 @@ export function RoomDecoratorModal({
           </div>
         </div>
 
-        {/* Compact Zero-Scroll Studio Body at 1280×610 + Generous Fullscreen Breathing Room */}
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-2 text-[#3b210e] sm:p-2.5 [[data-px-fullscreen=true]_&]:space-y-3.5 [[data-px-fullscreen=true]_&]:p-4">
-          {/* Compact Single-Row Live Swatch & BGM Linkage Strip */}
-          <div className="px-card flex flex-wrap items-center justify-between gap-1.5 px-2.5 py-1.5 lg:flex-nowrap [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2.5">
-            {/* 8-slot mini live swatch indicator */}
+        {/* Compact Zero-Overflow Body at 1280×610 + Generous Fullscreen Breathing Room */}
+        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-1.5 text-[#3b210e] sm:p-2 [[data-px-fullscreen=true]_&]:space-y-3 [[data-px-fullscreen=true]_&]:p-4">
+          {/* Strip 1: Compact Single-Row Live Swatch & BGM Linkage */}
+          <div className="px-card flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 lg:flex-nowrap [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
             <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
-              <span className="mr-0.5 hidden items-center gap-1 text-[11px] font-black text-[#3b210e] xl:inline-flex">
-                <PixelUiIcon name="decor" size={13} />
+              <span className="mr-0.5 hidden items-center gap-1 text-[10px] font-black text-[#3b210e] xl:inline-flex">
+                <PixelUiIcon name="decor" size={12} />
                 <span>配色：</span>
               </span>
               {SINGLE_ITEMS.map((item) => {
@@ -360,7 +518,6 @@ export function RoomDecoratorModal({
               })}
             </div>
 
-            {/* Live Complete-Set BGM Linkage Pill */}
             <div
               className={`flex min-w-0 items-center gap-1.5 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-bold ${
                 decorSummary.completeSet && decorSummary.completeSet !== 'stardew'
@@ -380,7 +537,7 @@ export function RoomDecoratorModal({
                 </span>
               ) : (
                 <span className="truncate leading-tight">
-                  混搭默认曲（集齐同系列 8 件触发专属配乐）
+                  混搭默认曲（同系列 8 件触发专属配乐）
                 </span>
               )}
               <span className="hidden shrink-0 border-l border-[#2a170b]/30 pl-1.5 text-[10px] font-semibold opacity-80 xl:inline">
@@ -389,52 +546,181 @@ export function RoomDecoratorModal({
             </div>
           </div>
 
-          {/* 2-Column Workbench on Desktop (1280×610 Zero-Scroll) */}
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-12 lg:gap-2.5 [[data-px-fullscreen=true]_&]:gap-4">
+          {/* Strip 2: 3 Curated 1-Click Cozy Theme Presets + Undo Safety Buffer */}
+          <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="crown" size={13} />
+                <span className="text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-xs">
+                  精选一键温馨预设
+                </span>
+                <span className="hidden items-center gap-1 border border-[#2a170b] bg-[#f6e6c4] px-1.5 py-0 text-[9px] font-black text-[#593318] sm:inline-flex [[data-px-fullscreen=true]_&]:text-[10px]">
+                  <PixelUiIcon
+                    name={unlockedStyleCount === THEME_SETS.length ? 'unlock' : 'lock'}
+                    size={10}
+                  />
+                  <span>
+                    {unlockedStyleCount === THEME_SETS.length
+                      ? '全系列 8/8 免费已解锁'
+                      : `已解锁 ${unlockedStyleCount}/${THEME_SETS.length} 系列`}
+                  </span>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleUndoPreset}
+                disabled={!latestUndoEntry}
+                title={
+                  latestUndoEntry
+                    ? `恢复到应用「${latestUndoEntry.label}」前的布局（Ctrl+Z，共 ${undoStack.length} 步可撤销）`
+                    : '应用任意预设或主题后，可在此 1 键恢复原布局'
+                }
+                className={`px-btn !min-h-[23px] !px-2 !py-0.5 text-[10px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-3 [[data-px-fullscreen=true]_&]:text-[11px] ${
+                  latestUndoEntry
+                    ? 'px-btn-accent'
+                    : 'cursor-not-allowed opacity-55'
+                }`}
+              >
+                <Undo2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  撤销上一步预设
+                  {undoStack.length > 1 ? ` (${undoStack.length})` : ''}
+                </span>
+              </button>
+            </div>
+
+            <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2.5">
+              {COZY_ROOM_PRESETS.map((preset) => {
+                const isActive = decorSummary.matchedCozyPreset?.id === preset.id;
+                const { appliedCount, lockedCount, totalCount } = applyCozyRoomPreset(
+                  decor,
+                  preset,
+                  unlockedStyles
+                );
+                const isFullyLocked = appliedCount === 0;
+
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyCozyPreset(preset)}
+                    disabled={isFullyLocked}
+                    title={
+                      lockedCount > 0
+                        ? `${preset.name}：${preset.subtitle}（当前可应用 ${appliedCount}/${totalCount} 件，${lockedCount} 件待解锁）`
+                        : `一键套用「${preset.name}」：${preset.subtitle}（自动备份当前布局，随时可撤销）`
+                    }
+                    className={`group flex flex-col justify-between gap-1 border-2 border-[#2a170b] px-2 py-1 text-left transition-transform [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-2 ${
+                      isFullyLocked
+                        ? 'cursor-not-allowed bg-[#e8d6b3] opacity-60'
+                        : isActive
+                          ? 'cursor-pointer bg-[#fae094] shadow-[inset_0_0_0_1px_#b47822,inset_0_2px_0_0_#fff7d6,2px_2px_0_0_#2a170b]'
+                          : 'cursor-pointer bg-[#fffaf0] shadow-[2px_2px_0_0_#2a170b] hover:-translate-y-0.5 hover:bg-[#fff3d1] active:translate-y-0.5'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex min-w-0 items-center gap-1 text-[11px] font-black text-[#2a170b] [[data-px-fullscreen=true]_&]:text-xs">
+                        <PixelUiIcon name={PRESET_VISUAL_ICON[preset.id]} size={13} />
+                        <span className="truncate">{preset.name}</span>
+                      </div>
+                      {isActive ? (
+                        <span className="px-plate shrink-0 !px-1.5 !py-0 text-[9px] leading-tight">
+                          <PixelUiIcon name="check" size={9} />
+                          <span>生效</span>
+                        </span>
+                      ) : lockedCount > 0 ? (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                          <PixelUiIcon name="lock" size={9} />
+                          <span>{appliedCount}/{totalCount}</span>
+                        </span>
+                      ) : (
+                        <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                          {preset.badge}
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className="grid h-1.5 w-full grid-cols-4 overflow-hidden border border-[#2a170b] [[data-px-fullscreen=true]_&]:h-2.5"
+                      aria-hidden="true"
+                    >
+                      {preset.swatch4.map((hex, idx) => (
+                        <span
+                          key={idx}
+                          style={{ backgroundColor: hex }}
+                          className={idx < 3 ? 'border-r border-[#2a170b]/45' : ''}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:text-[11px]">
+                      <span className="truncate">{preset.subtitle}</span>
+                      <span className="shrink-0 text-[9px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
+                        套用 →
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2-Column Workbench on Desktop (1280×610 Zero-Overflow) */}
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-12 [[data-px-fullscreen=true]_&]:gap-4">
             {/* Left Column: One-click full theme palette swatch cards (3×2 grid) */}
             <div className="flex flex-col lg:col-span-5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
-                  <PixelUiIcon name="sparkle" size={14} />
+                <div className="flex items-center gap-1.5 text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
+                  <PixelUiIcon name="sparkle" size={13} />
                   <span>一键替换整套主题</span>
                 </div>
-                <span className="px-plate !py-0.5 text-[10px]">
+                <span className="px-plate !py-0 text-[9px] [[data-px-fullscreen=true]_&]:!py-0.5 [[data-px-fullscreen=true]_&]:text-[10px]">
                   共 {THEME_SETS.length} 套色板
                 </span>
               </div>
 
-              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:mt-2.5 [[data-px-fullscreen=true]_&]:gap-2.5">
+              <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2.5">
                 {THEME_SETS.map((theme) => {
                   const meta = THEME_VISUAL_META[theme.id];
                   const themeTrack = STUDIO_CABIN_THEME_TRACKS[theme.id];
                   const matchedSlots = decorSummary.counts.get(theme.id) ?? 0;
                   const isFullMatch = matchedSlots === SINGLE_ITEMS.length;
+                  const unlocked = isStyleUnlocked(theme.id);
 
                   return (
                     <button
                       key={theme.id}
                       type="button"
                       onClick={() => applyTheme(theme.id)}
+                      disabled={!unlocked}
                       title={`${theme.name}：${theme.desc}`}
-                      className={`px-card group flex cursor-pointer flex-col justify-between gap-1 p-2 text-left transition-transform hover:-translate-y-0.5 active:translate-y-0.5 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:p-3 ${
-                        isFullMatch
-                          ? '!bg-[#fae094] shadow-[inset_0_0_0_2px_#b47822,inset_0_3px_0_0_#fff7d6,3px_3px_0_0_#2a170b]'
-                          : 'hover:!bg-[#fffaf0]'
+                      className={`px-card group flex flex-col justify-between gap-0.5 p-1.5 text-left transition-transform [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:p-3 ${
+                        !unlocked
+                          ? 'cursor-not-allowed opacity-55'
+                          : isFullMatch
+                            ? 'cursor-pointer !bg-[#fae094] shadow-[inset_0_0_0_2px_#b47822,inset_0_3px_0_0_#fff7d6,3px_3px_0_0_#2a170b]'
+                            : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fffaf0] active:translate-y-0.5'
                       }`}
                     >
                       {/* Card top row: title + status badge */}
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex min-w-0 items-center gap-1 text-xs font-black text-[#2a170b] [[data-px-fullscreen=true]_&]:text-sm">
-                          <PixelUiIcon name={meta.icon} size={14} />
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="flex min-w-0 items-center gap-1 text-[11px] font-black text-[#2a170b] [[data-px-fullscreen=true]_&]:text-sm">
+                          <PixelUiIcon name={meta.icon} size={13} />
                           <span className="truncate">{theme.name}</span>
                         </div>
-                        {isFullMatch ? (
+                        {!unlocked ? (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                            <PixelUiIcon name="lock" size={9} />
+                            <span>未解锁</span>
+                          </span>
+                        ) : isFullMatch ? (
                           <span className="px-plate shrink-0 !px-1.5 !py-0 text-[9px] leading-tight">
-                            <PixelUiIcon name="check" size={10} />
+                            <PixelUiIcon name="check" size={9} />
                             <span>生效</span>
                           </span>
                         ) : matchedSlots > 0 ? (
-                          <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1.5 py-0 text-[9px] font-black text-[#593318]">
+                          <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
                             {matchedSlots}/8
                           </span>
                         ) : null}
@@ -442,7 +728,7 @@ export function RoomDecoratorModal({
 
                       {/* Crisp 4-color mini pixel swatch strip */}
                       <div
-                        className="grid h-3.5 w-full grid-cols-4 overflow-hidden border-2 border-[#2a170b] bg-[#2a170b]/20 [[data-px-fullscreen=true]_&]:h-5"
+                        className="grid h-2.5 w-full grid-cols-4 overflow-hidden border-2 border-[#2a170b] bg-[#2a170b]/20 [[data-px-fullscreen=true]_&]:h-5"
                         aria-label={`${theme.name} 四色主题色板`}
                       >
                         {meta.swatch4.map((hex, idx) => (
@@ -468,7 +754,7 @@ export function RoomDecoratorModal({
                           }}
                           className="inline-flex items-center gap-0.5 border px-1 py-0 text-[9px] leading-tight font-black"
                         >
-                          <PixelUiIcon name={meta.icon} size={10} />
+                          <PixelUiIcon name={meta.icon} size={9} />
                           <span>{meta.tag}</span>
                         </span>
                         <span className="text-[9px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
@@ -476,19 +762,19 @@ export function RoomDecoratorModal({
                         </span>
                       </div>
 
-                      <div className="truncate text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
+                      <div className="truncate text-[9px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
                         {theme.desc}
                       </div>
 
                       <div
-                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0.5 text-[9px] leading-tight font-bold [[data-px-fullscreen=true]_&]:text-[10px] ${
+                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0 text-[9px] leading-tight font-bold [[data-px-fullscreen=true]_&]:py-0.5 [[data-px-fullscreen=true]_&]:text-[10px] ${
                           isFullMatch
                             ? 'bg-[#fff7d6] text-[#2a170b]'
                             : 'bg-[#f6e6c4] text-[#593318]'
                         }`}
                         title={`8件套专属配乐：${themeTrack.title}`}
                       >
-                        <PixelUiIcon name="music" size={11} />
+                        <PixelUiIcon name="music" size={10} />
                         <span className="truncate">
                           {theme.id === 'stardew' ? '初始曲：' : '专属曲：'}
                           {themeTrack.title}
@@ -503,21 +789,21 @@ export function RoomDecoratorModal({
             {/* Right Column: Per-furniture individual customization (8 crisp rows) */}
             <div className="flex flex-col lg:col-span-7">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
-                  <PixelUiIcon name="wand" size={14} />
+                <div className="flex items-center gap-1.5 text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-sm">
+                  <PixelUiIcon name="wand" size={13} />
                   <span>自由混搭单个家具样式</span>
                 </div>
                 <button
                   type="button"
                   onClick={applyRandomMix}
-                  className="px-btn !min-h-[22px] !px-2 !py-0.5 text-[10px]"
+                  className="px-btn !min-h-[20px] !px-2 !py-0 text-[10px] [[data-px-fullscreen=true]_&]:!min-h-[24px] [[data-px-fullscreen=true]_&]:!py-0.5"
                 >
                   <PixelUiIcon name="sparkle" size={11} />
                   <span>换一组混搭灵感</span>
                 </button>
               </div>
 
-              <div className="mt-1.5 space-y-[5px] [[data-px-fullscreen=true]_&]:mt-2.5 [[data-px-fullscreen=true]_&]:space-y-2">
+              <div className="mt-1 space-y-[4px] [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:space-y-2">
                 {SINGLE_ITEMS.map((item) => {
                   const activeStyle = decor[item.key];
                   const activeMeta = THEME_VISUAL_META[activeStyle];
@@ -525,10 +811,10 @@ export function RoomDecoratorModal({
                     <div
                       key={item.key}
                       title={item.label}
-                      className="px-card flex flex-col gap-1.5 px-2.5 py-1 sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2"
+                      className="px-card flex flex-col gap-1 px-2 py-[3px] sm:flex-row sm:items-center sm:justify-between [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2"
                     >
-                      <div className="flex min-w-0 items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                        <PixelUiIcon name={item.icon} size={14} />
+                      <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-xs">
+                        <PixelUiIcon name={item.icon} size={13} />
                         <span className="truncate [[data-px-fullscreen=true]_&]:hidden">{item.midLabel}</span>
                         <span className="hidden truncate [[data-px-fullscreen=true]_&]:inline">{item.label}</span>
                         <span
@@ -540,14 +826,20 @@ export function RoomDecoratorModal({
                         {THEME_SETS.map((t) => {
                           const isSelected = activeStyle === t.id;
                           const tMeta = THEME_VISUAL_META[t.id];
+                          const unlocked = isStyleUnlocked(t.id);
                           return (
                             <button
                               key={t.id}
                               type="button"
                               onClick={() => applySingle(item.key, t.id)}
+                              disabled={!unlocked}
                               data-active={isSelected ? 'true' : undefined}
-                              className={`px-btn !min-h-[25px] !px-1.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-2.5 ${
-                                isSelected ? 'px-btn-accent' : ''
+                              className={`px-btn !min-h-[23px] !px-1.5 !py-0 text-[10px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-2.5 [[data-px-fullscreen=true]_&]:text-[11px] ${
+                                !unlocked
+                                  ? 'cursor-not-allowed opacity-50'
+                                  : isSelected
+                                    ? 'px-btn-accent'
+                                    : ''
                               }`}
                             >
                               <span
@@ -569,23 +861,30 @@ export function RoomDecoratorModal({
         </div>
 
         {/* Compact Footer */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:py-2.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#593318]">
-            <PixelUiIcon name="guide" size={13} />
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[#2a170b] bg-[#e9ce9c] px-3 py-1 sm:px-4 [[data-px-fullscreen=true]_&]:py-2.5">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#593318] sm:text-[11px]">
+            <PixelUiIcon name="guide" size={12} />
             <span>
-              所有装修改动实时生效并自动保存，按{' '}
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
+              变动实时保存 · 预设支持一键撤销（
+              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[9px] font-black text-[#3b210e]">
+                Ctrl+Z
+              </kbd>
+              ），按{' '}
+              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[9px] font-black text-[#3b210e]">
                 Esc
               </kbd>{' '}
-              随时关闭
+              退出全屏/关闭
             </span>
           </span>
           <button
             type="button"
-            onClick={onClose}
-            className="px-btn px-btn-accent !min-h-[26px] !px-4 !py-1 text-xs"
+            onClick={() => {
+              soundEngine.playClick();
+              onClose();
+            }}
+            className="px-btn px-btn-accent !min-h-[24px] !px-3.5 !py-0.5 text-[11px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:text-xs"
           >
-            <PixelUiIcon name="check" size={13} />
+            <PixelUiIcon name="check" size={12} />
             <span>装修完成，欣赏小屋！</span>
           </button>
         </div>

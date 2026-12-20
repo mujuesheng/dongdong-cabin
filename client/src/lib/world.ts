@@ -155,6 +155,120 @@ export function getCompleteFurnitureSet(decor: RoomDecorConfig): FurnitureStyleI
   return first;
 }
 
+export type CozyRoomPresetId =
+  | 'warm-vinyl-cabin'
+  | 'aurora-starry-study'
+  | 'sakura-teahouse';
+
+export interface CozyRoomPreset {
+  id: CozyRoomPresetId;
+  name: string;
+  subtitle: string;
+  badge: string;
+  swatch4: [string, string, string, string];
+  decor: RoomDecorConfig;
+}
+
+export const COZY_ROOM_PRESETS: readonly CozyRoomPreset[] = [
+  {
+    id: 'warm-vinyl-cabin',
+    name: '暖木黑胶小屋',
+    subtitle: '橡木壁炉·黑胶书架·暖纸灯笼',
+    badge: '原木6+樱灯2',
+    swatch4: ['#f3dfc0', '#c98e5b', '#7c4d2b', '#f472b6'],
+    decor: {
+      wallFloor: 'stardew',
+      bed: 'stardew',
+      rug: 'stardew',
+      bookshelf: 'stardew',
+      curtains: 'stardew',
+      fireplace: 'stardew',
+      desk: 'sakura',
+      lamp: 'sakura',
+    },
+  },
+  {
+    id: 'aurora-starry-study',
+    name: '极光星穹书房',
+    subtitle: '星云舷窗·全息星图·古堡典籍',
+    badge: '魔法4+星舰4',
+    swatch4: ['#2e1a47', '#0f172a', '#22d3ee', '#eab308'],
+    decor: {
+      wallFloor: 'magic',
+      bed: 'magic',
+      bookshelf: 'magic',
+      fireplace: 'magic',
+      curtains: 'space',
+      rug: 'space',
+      lamp: 'space',
+      desk: 'space',
+    },
+  },
+  {
+    id: 'sakura-teahouse',
+    name: '樱花和风茶室',
+    subtitle: '障子榻榻米·禅意石炉·东瀛茶禅',
+    badge: '8/8 专属曲',
+    swatch4: ['#f7ecd8', '#f472b6', '#9bb56c', '#dc2626'],
+    decor: makeThemeDecor('sakura'),
+  },
+];
+
+export function cloneRoomDecor(decor: RoomDecorConfig): RoomDecorConfig {
+  return {
+    wallFloor: decor.wallFloor,
+    bed: decor.bed,
+    rug: decor.rug,
+    bookshelf: decor.bookshelf,
+    curtains: decor.curtains,
+    lamp: decor.lamp,
+    desk: decor.desk,
+    fireplace: decor.fireplace,
+  };
+}
+
+export function isRoomDecorEqual(a: RoomDecorConfig, b: RoomDecorConfig): boolean {
+  return ROOM_DECOR_KEYS.every((key) => a[key] === b[key]);
+}
+
+export function findMatchingCozyPreset(decor: RoomDecorConfig): CozyRoomPreset | null {
+  return COZY_ROOM_PRESETS.find((preset) => isRoomDecorEqual(decor, preset.decor)) ?? null;
+}
+
+export function applyCozyRoomPreset(
+  current: RoomDecorConfig,
+  preset: CozyRoomPreset,
+  unlockedStyles?: ReadonlySet<FurnitureStyleId>
+): {
+  next: RoomDecorConfig;
+  appliedCount: number;
+  lockedCount: number;
+  totalCount: number;
+} {
+  const next = cloneRoomDecor(current);
+  let appliedCount = 0;
+  let lockedCount = 0;
+
+  for (const key of ROOM_DECOR_KEYS) {
+    const targetStyle = preset.decor[key];
+    const isValid = VALID_FURNITURE_STYLES.includes(targetStyle);
+    const isUnlocked = !unlockedStyles || unlockedStyles.has(targetStyle);
+    if (isValid && isUnlocked) {
+      next[key] = targetStyle;
+      appliedCount += 1;
+    } else {
+      lockedCount += 1;
+    }
+  }
+
+  return {
+    next,
+    appliedCount,
+    lockedCount,
+    totalCount: ROOM_DECOR_KEYS.length,
+  };
+}
+
 export function loadRoomDecor(): RoomDecorConfig {
   try {
     const raw = localStorage.getItem(DECOR_STORAGE_KEY);

@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import {
   MURAL_CELL_COUNT,
-  MURAL_PALETTE,
   MURAL_PALETTE_LABELS,
   MURAL_REWARD_STORAGE_KEY,
   MURAL_SIZE,
@@ -31,6 +30,121 @@ import { addTownHoneyCoins } from '../lib/townEconomy';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 type CanvasTool = 'brush' | 'fill' | 'eraser' | 'eyedropper';
+type CuratedPaletteId = 'warm_cabin' | 'neon_arcade' | 'sakura_wa' | 'abyss_star';
+
+interface CuratedPaletteDef {
+  readonly id: CuratedPaletteId;
+  readonly name: string;
+  readonly icon: PixelUiIconName;
+  readonly preview: readonly [string, string, string];
+  readonly colors: readonly { readonly hex: string; readonly label: string }[];
+}
+
+const CURATED_PALETTES: readonly CuratedPaletteDef[] = [
+  {
+    id: 'warm_cabin',
+    name: '暖木小屋',
+    icon: 'decor',
+    preview: ['#6b3d1e', '#f97316', '#facc15'],
+    colors: [
+      { hex: '#18181b', label: '墨炭黑' },
+      { hex: '#3b1e0a', label: '深胡桃木' },
+      { hex: '#6b3d1e', label: '暖橡木棕' },
+      { hex: '#a96736', label: '焦糖木纹' },
+      { hex: '#d99b52', label: '蜂蜜琥珀' },
+      { hex: '#f5cd6e', label: '麦穗奶油金' },
+      { hex: '#fef3c7', label: '暖羊皮纸' },
+      { hex: '#ffffff', label: '纯雪白' },
+      { hex: '#991b1b', label: '红酒浆果' },
+      { hex: '#ef4444', label: '炉火绯红' },
+      { hex: '#f97316', label: '小赤狐橘' },
+      { hex: '#facc15', label: '蜜罐金黄' },
+      { hex: '#f472b6', label: '颊红樱粉' },
+      { hex: '#15803d', label: '松林深绿' },
+      { hex: '#4ade80', label: '苔原嫩绿' },
+      { hex: '#38bdf8', label: '窗外晴空' },
+    ],
+  },
+  {
+    id: 'neon_arcade',
+    name: '霓虹街机',
+    icon: 'arcade',
+    preview: ['#1e113a', '#ff2a85', '#00f5ff'],
+    colors: [
+      { hex: '#090514', label: '暗夜街机黑' },
+      { hex: '#1e113a', label: 'CRT深靛' },
+      { hex: '#3b1d6e', label: '电子暗紫' },
+      { hex: '#6d28d9', label: '脉冲霓紫' },
+      { hex: '#a855f7', label: '荧光薰衣紫' },
+      { hex: '#e879f9', label: '全息粉紫' },
+      { hex: '#ff2a85', label: '霓虹桃红' },
+      { hex: '#ff5e3a', label: '街机烈焰橘' },
+      { hex: '#facc15', label: '投币金黄' },
+      { hex: '#fef08a', label: '激光亮黄' },
+      { hex: '#00f59b', label: '矩阵翠绿' },
+      { hex: '#00f5ff', label: '赛博霓虹青' },
+      { hex: '#38bdf8', label: '电流天蓝' },
+      { hex: '#2563eb', label: '街机钴蓝' },
+      { hex: '#94a3b8', label: '金属银灰' },
+      { hex: '#ffffff', label: '高光纯白' },
+    ],
+  },
+  {
+    id: 'sakura_wa',
+    name: '樱雪和风',
+    icon: 'spring',
+    preview: ['#dc2626', '#f472b6', '#fff1f5'],
+    colors: [
+      { hex: '#1c1418', label: '墨染砚黑' },
+      { hex: '#4a2530', label: '枯枝梅棕' },
+      { hex: '#881337', label: '绯樱暗红' },
+      { hex: '#dc2626', label: '鸟居朱漆' },
+      { hex: '#f43f5e', label: '椿花嫣红' },
+      { hex: '#f472b6', label: '八重樱粉' },
+      { hex: '#fbcfe8', label: '落瓣浅樱' },
+      { hex: '#fff1f5', label: '初雪樱白' },
+      { hex: '#ffffff', label: '富士雪白' },
+      { hex: '#f59e0b', label: '绘马金箔' },
+      { hex: '#fde68a', label: '和纸暖黄' },
+      { hex: '#166534', label: '宇治深抹茶' },
+      { hex: '#4d7c0f', label: '竹影青苔' },
+      { hex: '#86efac', label: '团子嫩绿' },
+      { hex: '#1e3a5f', label: '蓝染靛青' },
+      { hex: '#7dd3fc', label: '晴雪冰蓝' },
+    ],
+  },
+  {
+    id: 'abyss_star',
+    name: '深渊星穹',
+    icon: 'star',
+    preview: ['#13112b', '#7c3aed', '#fde047'],
+    colors: [
+      { hex: '#070612', label: '虚空墨黑' },
+      { hex: '#13112b', label: '深渊玄靛' },
+      { hex: '#231d4f', label: '星尘暗紫' },
+      { hex: '#3730a3', label: '穹顶宝蓝' },
+      { hex: '#4f46e5', label: '星轨靛紫' },
+      { hex: '#7c3aed', label: '星穹紫罗兰' },
+      { hex: '#c084fc', label: '星云幻紫' },
+      { hex: '#f472b6', label: '彗尾玫光' },
+      { hex: '#0f766e', label: '幽海深青' },
+      { hex: '#14b8a6', label: '极光碧青' },
+      { hex: '#38bdf8', label: '苍穹星蓝' },
+      { hex: '#bae6fd', label: '冰星浅蓝' },
+      { hex: '#f59e0b', label: '秘境古金' },
+      { hex: '#fde047', label: '晨星辉金' },
+      { hex: '#cbd5e1', label: '月华银灰' },
+      { hex: '#f8fafc', label: '恒星纯白' },
+    ],
+  },
+] as const;
+
+const CURATED_COLOR_LABELS: Record<string, string> = {
+  ...MURAL_PALETTE_LABELS,
+  ...Object.fromEntries(
+    CURATED_PALETTES.flatMap((p) => p.colors.map((c) => [c.hex.toLowerCase(), c.label]))
+  ),
+};
 
 const MAX_UNDO_STEPS = 20;
 const EDITOR_CELL_PX = 20;
@@ -148,6 +262,7 @@ export function PixelCanvasStudioModal({
   onClose: () => void;
 }) {
   const [grid, setGrid] = useState<string[]>(() => createEmptyMuralGrid());
+  const [activePaletteId, setActivePaletteId] = useState<CuratedPaletteId>('warm_cabin');
   const [activeColor, setActiveColor] = useState<string>('#f97316');
   const [tool, setTool] = useState<CanvasTool>('brush');
   const [mirrorMode, setMirrorMode] = useState<boolean>(false);
@@ -162,6 +277,7 @@ export function PixelCanvasStudioModal({
     icon: PixelUiIconName;
   } | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const editorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -234,22 +350,61 @@ export function PixelCanvasStudioModal({
     });
   }, []);
 
-  // ESC to close & Ctrl+Z / Cmd+Z to Undo
+  const toggleMirrorMode = useCallback(() => {
+    setMirrorMode((prev) => {
+      const next = !prev;
+      showToast(
+        next
+          ? '镜像对称已开启 [M] · 画笔与橡皮将沿中轴水平镜像'
+          : '镜像对称已关闭 [M]',
+        'info',
+        'decor'
+      );
+      return next;
+    });
+    soundEngine.playClick();
+  }, [showToast]);
+
+  // Fullscreen-first ESC, Ctrl/Cmd+Z Undo & M hotkey for Horizontal Mirror Symmetry
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          soundEngine.playClick();
+          return;
+        }
+        e.preventDefault();
+        soundEngine.playClick();
         onClose();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'm') {
+        const target = e.target as HTMLElement | null;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement ||
+          Boolean(target?.isContentEditable)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        toggleMirrorMode();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleUndo]);
+  }, [open, onClose, handleUndo, toggleMirrorMode]);
 
   // Render the main 16×16 interactive pixel editor canvas (zero shadowBlur!)
   useEffect(() => {
@@ -288,15 +443,25 @@ export function PixelCanvasStudioModal({
       }
     }
 
-    // 3. Center vertical symmetry axis guide when Mirror Mode is ON
+    // 3. Crisp subtle vertical center symmetry guide line when Mirror Mode is ON
     if (mirrorMode) {
       const midX = (MURAL_SIZE / 2) * EDITOR_CELL_PX;
-      for (let y = 2; y < EDITOR_CANVAS_PX; y += 10) {
+      // Subtle translucent center wash so the axis reads cleanly on both light & dark pixels
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.14)';
+      ctx.fillRect(midX - 2, 0, 4, EDITOR_CANVAS_PX);
+      for (let y = 3; y < EDITOR_CANVAS_PX - 2; y += 10) {
         ctx.fillStyle = '#e11d48';
         ctx.fillRect(midX - 1, y, 2, 5);
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(midX, y, 1, 5);
       }
+      // Crisp top & bottom center alignment ticks
+      ctx.fillStyle = '#2a170b';
+      ctx.fillRect(midX - 4, 0, 8, 3);
+      ctx.fillRect(midX - 4, EDITOR_CANVAS_PX - 3, 8, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(midX - 3, 0, 6, 2);
+      ctx.fillRect(midX - 3, EDITOR_CANVAS_PX - 2, 6, 2);
     }
 
     // 4. Crisp hover cursor preview (and mirrored counterpart when symmetry is ON)
@@ -738,9 +903,15 @@ export function PixelCanvasStudioModal({
     return count;
   }, [grid]);
 
+  const activePalette = useMemo(
+    () => CURATED_PALETTES.find((p) => p.id === activePaletteId) ?? CURATED_PALETTES[0],
+    [activePaletteId]
+  );
+
   if (!open) return null;
 
-  const activeColorName = MURAL_PALETTE_LABELS[activeColor.toLowerCase()] ?? activeColor.toUpperCase();
+  const activeColorName =
+    CURATED_COLOR_LABELS[activeColor.toLowerCase()] ?? activeColor.toUpperCase();
 
   return (
     <div
@@ -756,11 +927,12 @@ export function PixelCanvasStudioModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Warm Artist-Easel Header */}
-        <div className="px-modal-head shrink-0 gap-2 px-3.5 py-2 sm:px-4">
+        {/* Warm Artist-Easel Header (strictly single-line) */}
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="decor" size={16} />
@@ -774,6 +946,12 @@ export function PixelCanvasStudioModal({
                   <PixelUiIcon name="sparkle" size={12} />
                   <span>首画 +15</span>
                   <PixelUiIcon name="honey" size={12} />
+                </span>
+              )}
+              {mirrorMode && (
+                <span className="px-plate hidden shrink-0 !border-[#881337] !bg-[#4c0519] !py-0.5 text-[10px] !text-[#fecdd3] sm:inline-flex">
+                  <FlipHorizontal2 className="h-3 w-3" />
+                  <span>镜像对称中</span>
                 </span>
               )}
             </div>
@@ -791,7 +969,7 @@ export function PixelCanvasStudioModal({
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            className={`flex shrink-0 items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-4 py-1.5 text-xs font-black ${
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-4 py-1 text-xs font-black ${
               statusToast.tone === 'gold'
                 ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
@@ -805,12 +983,12 @@ export function PixelCanvasStudioModal({
         )}
 
         {/* Main Easel Studio Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2.5 text-[var(--px-fg)] sm:p-3 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
-          <div className="grid grid-cols-1 gap-3 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_308px] [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_348px]">
-            {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Palette */}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
+          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
+            {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
             <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
-              <div className="px-card flex shrink-0 flex-wrap items-center gap-1.5 p-1.5">
+              <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -834,7 +1012,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'fill' ? 'px-btn-accent' : ''}`}
                 >
                   <PaintBucket className="h-3.5 w-3.5" />
-                  <span>油漆桶填充</span>
+                  <span>填充</span>
                 </button>
 
                 <button
@@ -847,7 +1025,7 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'eraser' ? 'px-btn-accent' : ''}`}
                 >
                   <Eraser className="h-3.5 w-3.5" />
-                  <span>橡皮擦</span>
+                  <span>橡皮</span>
                 </button>
 
                 <button
@@ -860,27 +1038,35 @@ export function PixelCanvasStudioModal({
                   className={`px-btn text-xs ${tool === 'eyedropper' ? 'px-btn-accent' : ''}`}
                 >
                   <Pipette className="h-3.5 w-3.5" />
-                  <span>吸管取色</span>
+                  <span>吸管</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setMirrorMode((m) => !m);
-                    soundEngine.playClick();
-                  }}
+                  onClick={toggleMirrorMode}
+                  aria-pressed={mirrorMode}
+                  title="水平镜像对称绘制与擦除 (快捷键 M)"
                   data-active={mirrorMode ? 'true' : undefined}
                   className={`px-btn text-xs ${
                     mirrorMode
-                      ? '!border-[#881337] !bg-[#fecdd3] !text-[#881337]'
+                      ? '!border-[#881337] !bg-[#fecdd3] !bg-none !text-[#881337]'
                       : ''
                   }`}
                 >
                   <FlipHorizontal2 className="h-3.5 w-3.5" />
-                  <span>左右镜像{mirrorMode ? '：开' : ''}</span>
+                  <span>镜像对称</span>
+                  <span
+                    className={`border px-1 text-[10px] leading-tight ${
+                      mirrorMode
+                        ? 'border-[#881337] bg-[#881337] text-[#fff1f2]'
+                        : 'border-[var(--px-ink)] bg-[#381e0c]/15 text-[var(--px-btn-fg)]'
+                    }`}
+                  >
+                    M
+                  </span>
                 </button>
 
-                <div className="ml-auto flex items-center gap-1.5">
+                <div className="ml-auto flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -888,6 +1074,8 @@ export function PixelCanvasStudioModal({
                       soundEngine.playClick();
                     }}
                     title="显示/隐藏网格线"
+                    aria-label="显示或隐藏像素网格线"
+                    aria-pressed={showGridLines}
                     data-active={showGridLines ? 'true' : undefined}
                     className={`px-btn px-btn-icon ${showGridLines ? 'px-btn-accent' : ''}`}
                   >
@@ -923,13 +1111,13 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Wooden Easel Canvas Stage */}
-              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2.5 sm:p-3">
+              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
                 <div
-                  className="relative flex min-h-[256px] w-full flex-1 items-center justify-center lg:min-h-0"
+                  className="relative flex min-h-[240px] w-full flex-1 items-center justify-center lg:min-h-0"
                   style={{ containerType: 'size' }}
                 >
                   <div
-                    className="px-fs-expand aspect-square max-h-[340px] max-w-[340px] border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
+                    className="px-fs-expand aspect-square max-h-[336px] max-w-[336px] border-4 border-[var(--px-ink)] bg-[#8b522c] p-1.5 shadow-[inset_0_2px_0_#c98a52,4px_4px_0_rgba(42,23,11,0.55)]"
                     style={{
                       width: 'min(100cqw, 100cqh)',
                       height: 'min(100cqw, 100cqh)',
@@ -952,26 +1140,59 @@ export function PixelCanvasStudioModal({
                     />
                   </div>
                 </div>
-                <div className="mt-1.5 flex w-full max-w-[420px] shrink-0 items-center justify-between text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
-                  <span>
+                <div className="mt-1.5 flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2 text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
+                  <span className="truncate">
                     {hoverCell
-                      ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})`
-                      : '左键按住拖拽绘制 · 右键快速擦除'}
+                      ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})${
+                          mirrorMode && tool !== 'eyedropper'
+                            ? ` · 镜像 (${MURAL_SIZE - hoverCell.col}, ${hoverCell.row + 1})`
+                            : ''
+                        }`
+                      : '左键拖拽绘制 · 右键速擦 · 按 M 切换镜像对称'}
                   </span>
-                  <span>
-                    已绘 {paintedPixelCount} / {MURAL_CELL_COUNT} 像素
+                  <span className="shrink-0 tabular-nums">
+                    已绘 {paintedPixelCount} / {MURAL_CELL_COUNT}
                   </span>
                 </div>
               </div>
 
-              {/* 24-Color Stardew / Neon Palette */}
-              <div className="px-card shrink-0 p-2 sm:p-2.5">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                    <Palette className="h-3.5 w-3.5 text-amber-800" />
-                    <span>24 色绒谷·霓虹调色盘</span>
+              {/* 4 Curated Retro Pixel Palettes Quick-Switcher + 16-Color Swatch Strip */}
+              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#3b210e]">
+                      <Palette className="h-3.5 w-3.5 text-amber-800" />
+                    </span>
+                    {CURATED_PALETTES.map((pal) => {
+                      const isCurrent = pal.id === activePalette.id;
+                      return (
+                        <button
+                          key={pal.id}
+                          type="button"
+                          data-active={isCurrent ? 'true' : undefined}
+                          aria-pressed={isCurrent}
+                          onClick={() => {
+                            setActivePaletteId(pal.id);
+                            soundEngine.playClick();
+                          }}
+                          className={`px-tab !px-2 !py-1 !text-[11px]`}
+                        >
+                          <PixelUiIcon name={pal.icon} size={11} />
+                          <span>{pal.name}</span>
+                          <span className="hidden items-center gap-0.5 sm:inline-flex">
+                            {pal.preview.map((hex, i) => (
+                              <span
+                                key={i}
+                                className="inline-block h-2 w-2 border border-[#2a170b]"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#6b4222]">
+                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[#6b4222]">
                     <span
                       className="inline-block h-4 w-4 border-2 border-[var(--px-ink)]"
                       style={{ backgroundColor: activeColor }}
@@ -982,14 +1203,16 @@ export function PixelCanvasStudioModal({
                     </span>
                   </div>
                 </div>
-                <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-12">
-                  {MURAL_PALETTE.map((hex) => {
+                <div className="grid grid-cols-8 gap-1 sm:grid-cols-[repeat(16,minmax(0,1fr))] [[data-px-fullscreen=true]_&]:gap-1.5">
+                  {activePalette.colors.map(({ hex, label }) => {
                     const selected = activeColor.toLowerCase() === hex.toLowerCase();
                     return (
                       <button
-                        key={hex}
+                        key={`${activePalette.id}-${hex}`}
                         type="button"
-                        title={`${MURAL_PALETTE_LABELS[hex] ?? hex} (${hex.toUpperCase()})`}
+                        title={`${label} (${hex.toUpperCase()})`}
+                        aria-label={`选择颜色 ${label} ${hex.toUpperCase()}`}
+                        aria-pressed={selected}
                         onClick={() => {
                           setActiveColor(hex);
                           if (tool === 'eraser' || tool === 'eyedropper') {
@@ -998,10 +1221,10 @@ export function PixelCanvasStudioModal({
                           soundEngine.playClick();
                         }}
                         style={{ backgroundColor: hex }}
-                        className={`h-6 w-full cursor-pointer border-2 transition-transform [[data-px-fullscreen=true]_&]:h-7 ${
+                        className={`h-6 w-full cursor-pointer border-2 transition-transform sm:h-7 [[data-px-fullscreen=true]_&]:h-8 ${
                           selected
-                            ? 'scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
-                            : 'border-[#593318]/50 hover:scale-105 hover:border-[var(--px-ink)]'
+                            ? 'z-10 scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
+                            : 'border-[#593318]/55 hover:scale-105 hover:border-[var(--px-ink)]'
                         }`}
                       />
                     );
@@ -1011,16 +1234,16 @@ export function PixelCanvasStudioModal({
             </div>
 
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Actions */}
-            <div className="flex flex-col gap-2.5 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
+            <div className="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
               {/* Live Miniature Living Room Wall Preview */}
-              <div className="px-card shrink-0 p-2.5">
-                <div className="mb-1.5 flex items-center justify-between">
+              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+                <div className="mb-1 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                     <PixelUiIcon name="decor" size={14} />
                     <span>客厅墙面挂画实时预览</span>
                   </div>
                   <span
-                    className={`border-2 border-[var(--px-ink)] px-2 py-0.5 text-[10px] font-black ${
+                    className={`border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
                       hasSavedOnWall
                         ? 'bg-[#dcfce7] text-[#14532d]'
                         : 'bg-[#fef3c7] text-[#78350f]'
@@ -1034,23 +1257,23 @@ export function PixelCanvasStudioModal({
                     ref={previewCanvasRef}
                     width={224}
                     height={148}
-                    className="block h-auto max-h-[136px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[210px]"
+                    className="block h-auto max-h-[120px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[210px]"
                     style={{ imageRendering: 'pixelated' }}
                   />
                 </div>
-                <p className="mt-1.5 text-[11px] font-semibold text-[#6b4222]">
+                <p className="mt-1 text-[10.5px] leading-snug font-semibold text-[#6b4222]">
                   保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
                 </p>
               </div>
 
               {/* 4 Built-in Starter Templates */}
-              <div className="px-card shrink-0 p-2.5">
-                <div className="mb-1.5 flex items-center justify-between">
+              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+                <div className="mb-1 flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                     <PixelUiIcon name="sparkle" size={14} />
-                    <span>4 款可爱像素入门模板</span>
+                    <span>4 款像素入门模板</span>
                   </span>
-                  <span className="text-[10px] font-bold text-[#754a26]">点击一键载入</span>
+                  <span className="text-[10px] font-bold text-[#754a26]">点击载入</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {MURAL_TEMPLATES.map((tpl) => (
@@ -1058,7 +1281,7 @@ export function PixelCanvasStudioModal({
                       key={tpl.id}
                       type="button"
                       onClick={() => handleApplyTemplate(tpl)}
-                      className="flex cursor-pointer items-center gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1.5 text-left transition-all hover:bg-[#fae094]"
+                      className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1.5 text-left transition-all hover:bg-[#fae094]"
                     >
                       <TemplateThumb template={tpl} />
                       <div className="min-w-0">
@@ -1077,7 +1300,7 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className="px-btn px-btn-accent w-full py-2.5 text-sm"
+                  className="px-btn px-btn-accent w-full py-2 text-sm"
                 >
                   <PixelUiIcon name="save" size={16} />
                   <span>挂到客厅墙上 (保存)</span>
@@ -1086,7 +1309,7 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleExportPng}
-                  className="px-btn w-full py-2 text-xs"
+                  className="px-btn w-full py-1.5 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>导出高清 256×256 PNG</span>
@@ -1096,7 +1319,7 @@ export function PixelCanvasStudioModal({
                   <button
                     type="button"
                     onClick={handleUnhangWall}
-                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3 py-1.5 text-[11px] font-bold text-[#6b4222] hover:bg-[#ebd1a1] hover:text-[#3b210e]"
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#f6e6c4] px-3 py-1 text-[11px] font-bold text-[#6b4222] hover:bg-[#ebd1a1] hover:text-[#3b210e]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>暂时取下客厅墙面挂画</span>
