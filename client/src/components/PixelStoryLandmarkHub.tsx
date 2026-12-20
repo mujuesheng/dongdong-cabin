@@ -323,6 +323,7 @@ export function PixelStoryLandmarkHub({
   const petConfigRef = useRef<PetConfig>(pet);
   const gaokaoClearedRef = useRef<boolean>(storySave.clearedBooks.includes('gaokao'));
   const onChangeZoneRef = useRef(onChangeZone);
+  const onOpenMapRef = useRef(onOpenMap);
   const toastTimerRef = useRef<number | null>(null);
 
   hoveredIdRef.current = hoveredId;
@@ -338,6 +339,7 @@ export function PixelStoryLandmarkHub({
   petConfigRef.current = pet;
   gaokaoClearedRef.current = storySave.clearedBooks.includes('gaokao');
   onChangeZoneRef.current = onChangeZone;
+  onOpenMapRef.current = onOpenMap;
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -519,9 +521,19 @@ export function PixelStoryLandmarkHub({
       window.removeEventListener('dongdong:story-theater-changed', onStoryChanged);
       window.removeEventListener('focus', onStoryChanged);
       window.clearInterval(interval);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-      if (pendingModalTimerRef.current !== null) window.clearTimeout(pendingModalTimerRef.current);
-      if (fountainPromptTimerRef.current !== null) window.clearTimeout(fountainPromptTimerRef.current);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (pendingModalTimerRef.current !== null) {
+        window.clearTimeout(pendingModalTimerRef.current);
+        pendingModalTimerRef.current = null;
+      }
+      if (fountainPromptTimerRef.current !== null) {
+        window.clearTimeout(fountainPromptTimerRef.current);
+        fountainPromptTimerRef.current = null;
+      }
+      vfxRef.current.clear();
     };
   }, []);
 
@@ -865,14 +877,33 @@ export function PixelStoryLandmarkHub({
     soundEngine.playClick();
   };
 
-  // Keyboard WASD/Arrows + E/Enter interact + Escape close/stand-up
+  // Keyboard WASD/Arrows + E/Enter interact + M/T/Q quick navigation + fullscreen-first Escape
   useEffect(() => {
+    const clearHeldKeys = () => {
+      keysRef.current.clear();
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
       if (theaterOpenRef.current) return;
 
       if (e.key === 'Escape') {
-        if (e.defaultPrevented || document.querySelector('.px-modal[data-px-fullscreen="true"]')) {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
           return;
         }
         if (activeModalRef.current) {
@@ -897,9 +928,31 @@ export function PixelStoryLandmarkHub({
         return;
       }
 
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+
+      if (k === 'q' && !activeModalRef.current && !emoteBarOpenRef.current) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setMoreMenuOpen((v) => !v);
+        return;
+      }
+
       if (activeModalRef.current || moreMenuOpenRef.current || emoteBarOpenRef.current) return;
 
-      const k = e.key.toLowerCase();
+      if (k === 'm') {
+        e.preventDefault();
+        soundEngine.playClick();
+        onOpenMapRef.current();
+        return;
+      }
+      if (k === 't') {
+        e.preventDefault();
+        soundEngine.playClick();
+        setShowAllTags((v) => !v);
+        return;
+      }
+
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
         clearPlayerActionRef.current();
@@ -907,6 +960,13 @@ export function PixelStoryLandmarkHub({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter') {
+        const activeEl = document.activeElement;
+        const focusedInteractive =
+          activeEl instanceof HTMLButtonElement ||
+          activeEl instanceof HTMLAnchorElement ||
+          (activeEl instanceof HTMLElement && activeEl.getAttribute('role') === 'button');
+        if (k === 'enter' && focusedInteractive) return;
+
         const av = avatarRef.current;
         const curLandmark = landmarkRef.current;
         const spots = STORY_LANDMARK_HOTSPOTS[curLandmark];
@@ -944,9 +1004,12 @@ export function PixelStoryLandmarkHub({
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearHeldKeys);
     return () => {
+      keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearHeldKeys);
     };
   }, []);
 
@@ -1301,8 +1364,17 @@ export function PixelStoryLandmarkHub({
   const gaokaoCheckpoint = storySave.checkpointAct.gaokao ?? 0;
   const zhenjiaCleared = storySave.clearedBooks.includes('zhenjiaqianjin');
   const zhenjiaDeathsCount = storySave.discoveredDeaths.zhenjiaqianjin?.length ?? 0;
+  const zhenjiaCheckpoint = storySave.checkpointAct.zhenjiaqianjin ?? 0;
   const moshiCleared = storySave.clearedBooks.includes('moshi');
   const moshiDeathsCount = storySave.discoveredDeaths.moshi?.length ?? 0;
+  const moshiCheckpoint = storySave.checkpointAct.moshi ?? 0;
+
+  const interiorEntryMeta: { zone: WorldZone; label: string } =
+    landmark === 'school'
+      ? { zone: 'school_interior', label: '进教学楼' }
+      : landmark === 'zhaosheng'
+        ? { zone: 'zhaosheng_interior', label: '晶辉大堂' }
+        : { zone: 'fortress_interior', label: '安全屋内部' };
 
   const seasonMeta = getTownSeasonMeta(season);
   const musicOn = !bgmStatus.muted && bgmStatus.playing;
@@ -1611,7 +1683,7 @@ export function PixelStoryLandmarkHub({
                     setFountainWishPrompt(false);
                     setActiveModal('fountain');
                   }}
-                  className="px-btn px-btn-accent inline-flex items-center gap-1"
+                  className="px-btn px-btn-accent inline-flex items-center gap-1 tabular-nums"
                 >
                   <PixelUiIcon name="sparkle" size={13} />
                   <span>每日打卡 +10</span>
@@ -1653,15 +1725,15 @@ export function PixelStoryLandmarkHub({
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
       <div className="pointer-events-none fixed top-[max(0.5rem,env(safe-area-inset-top))] right-2 left-2 z-20 flex items-center justify-between gap-1.5 md:top-3 md:right-3 md:left-3 [@media(max-height:460px)]:top-1.5">
-        <div className="px-hud-bar pointer-events-auto min-w-0">
+        <div className="px-hud-bar pointer-events-auto min-w-0 flex-nowrap">
           <button
             type="button"
             onClick={() => {
               soundEngine.playClick();
               onOpenMap();
             }}
-            title="世界地图"
-            className="px-btn"
+            title="世界地图 (M)"
+            className="px-btn shrink-0"
           >
             <PixelUiIcon name="map" size={14} />
             <span>地图</span>
@@ -1674,7 +1746,7 @@ export function PixelStoryLandmarkHub({
               onChangeZone('yard');
             }}
             title={EDITION.isPureGame ? '返回福瑞小镇' : '返回东东的小屋'}
-            className="px-btn"
+            className="px-btn shrink-0"
           >
             <PixelUiIcon name="door" size={14} />
             <span>回小屋</span>
@@ -1692,7 +1764,7 @@ export function PixelStoryLandmarkHub({
               <span className="truncate">{meta.shortName}</span>
             </span>
             <span className="shrink-0 opacity-45">·</span>
-            <span className="inline-flex shrink-0 items-center gap-1">
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span>{coins}</span>
             </span>
@@ -1706,16 +1778,16 @@ export function PixelStoryLandmarkHub({
             }
             className={
               exploreComplete
-                ? 'px-plate shrink-0 border-amber-400 bg-amber-950/90 text-amber-200'
-                : 'px-plate shrink-0'
+                ? 'px-plate shrink-0 border-amber-400 bg-amber-950/90 text-amber-200 tabular-nums'
+                : 'px-plate shrink-0 tabular-nums'
             }
           >
             <PixelUiIcon name={exploreComplete ? 'star' : 'compass'} size={12} />
-            <span>{exploreComplete ? '★ 探索圆满' : `探索 ${exploreCount}/${exploreTotal}`}</span>
+            <span>{exploreComplete ? `★ ${exploreCount}/${exploreTotal} 圆满` : `探索 ${exploreCount}/${exploreTotal}`}</span>
           </span>
         </div>
 
-        <div className="px-hud-bar pointer-events-auto shrink-0">
+        <div className="px-hud-bar pointer-events-auto shrink-0 flex-nowrap">
           <button
             type="button"
             onClick={() => {
@@ -1739,8 +1811,9 @@ export function PixelStoryLandmarkHub({
               setShowAllTags((v) => !v);
             }}
             data-active={showAllTags ? 'true' : undefined}
-            title={showAllTags ? '隐藏广场标签' : '显示广场标签'}
-            aria-label={showAllTags ? '隐藏广场标签' : '显示广场标签'}
+            aria-pressed={showAllTags}
+            title={showAllTags ? '隐藏广场标签 (T)' : '显示广场标签 (T)'}
+            aria-label={showAllTags ? '隐藏广场标签 (T)' : '显示广场标签 (T)'}
             className="px-btn px-btn-icon"
           >
             <PixelUiIcon name="compass" size={14} />
@@ -1758,6 +1831,7 @@ export function PixelStoryLandmarkHub({
               }
             }}
             data-active={musicOn ? 'true' : undefined}
+            aria-pressed={musicOn}
             title={`黑胶点唱机：${bgmStatus.title}`}
             aria-label="切换背景音乐或点唱机"
             className="px-btn px-btn-icon"
@@ -1777,8 +1851,9 @@ export function PixelStoryLandmarkHub({
               setMoreMenuOpen((v) => !v);
             }}
             data-active={moreMenuOpen ? 'true' : undefined}
-            title={moreMenuOpen ? '收起菜单' : '更多工具'}
-            aria-label={moreMenuOpen ? '收起菜单' : '更多工具'}
+            aria-expanded={moreMenuOpen}
+            title={moreMenuOpen ? '收起菜单 (Q)' : '更多工具与快捷传送 (Q)'}
+            aria-label={moreMenuOpen ? '收起菜单 (Q)' : '更多工具与快捷传送 (Q)'}
             className="px-btn px-btn-icon"
           >
             {moreMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
@@ -1789,6 +1864,9 @@ export function PixelStoryLandmarkHub({
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="角色气泡表情"
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
           onClick={() => setEmoteBarOpen(false)}
         >
@@ -1797,16 +1875,16 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
-                <PixelUiIcon name="emote" size={14} />
-                <span className="truncate">角色气泡表情</span>
+                <PixelUiIcon name="emote" size={14} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">角色气泡表情</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEmoteBarOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1831,6 +1909,9 @@ export function PixelStoryLandmarkHub({
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
       {moreMenuOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${meta.name} 快捷工具与地标传送`}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={() => setMoreMenuOpen(false)}
         >
@@ -1839,16 +1920,16 @@ export function PixelStoryLandmarkHub({
             className="px-modal safe-pb max-h-[96dvh] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="sparkle" size={15} />
-                <span className="truncate">{meta.name} · 快捷工具</span>
+                <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">{meta.name} · 快捷工具</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1966,7 +2047,20 @@ export function PixelStoryLandmarkHub({
                 </button>
               )}
 
-              {/* Quick Travel between the 3 Story Landmarks */}
+              {/* Direct Interior Entry + Quick Travel between the 3 Story Landmarks */}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  soundEngine.playDoorOpen();
+                  onChangeZone(interiorEntryMeta.zone);
+                }}
+                className="px-btn px-btn-accent flex min-h-[48px] flex-col gap-0.5 px-2 py-1.5"
+              >
+                <PixelUiIcon name="door" size={15} />
+                <span className="max-w-full truncate">{interiorEntryMeta.label}</span>
+              </button>
+
               {(['school', 'zhaosheng', 'fortress'] as const)
                 .filter((z) => z !== landmark)
                 .map((z) => {
@@ -2002,6 +2096,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 苏晴 · 《重启高三》入口对话 ---------- */}
       {landmark === 'school' && activeModal === 'story_npc' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="苏晴 · 《重启高三》"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2009,26 +2106,32 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="book" size={16} />
-                <h3 className="truncate text-sm font-black">苏晴 · 《重启高三》</h3>
-                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
-                  <PixelUiIcon name={gaokaoCleared ? 'trophy' : 'sparkle'} size={11} />
-                  <span>{gaokaoCleared ? '已通关' : '11幕'}</span>
+                <PixelUiIcon name="book" size={16} className="shrink-0" />
+                <h3 className="truncate whitespace-nowrap text-sm font-black">苏晴 · 《重启高三》</h3>
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                  <PixelUiIcon name={gaokaoCleared ? 'trophy' : 'sparkle'} size={11} className="shrink-0" />
+                  <span>
+                    {gaokaoCleared
+                      ? '已通关'
+                      : gaokaoCheckpoint > 0
+                        ? `第 ${Math.min(GAOKAO_STORY_BOOK.acts.length, gaokaoCheckpoint + 1)}/${GAOKAO_STORY_BOOK.acts.length} 幕`
+                        : `${GAOKAO_STORY_BOOK.acts.length} 幕`}
+                  </span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card px-3 py-2.5 leading-relaxed font-bold">
                 「你也能看见我身旁这道蓝光书页裂隙吗？离高考只剩最后十四天了……上一世我莫名其妙遭遇的离奇变故，至今仍像迷雾一样笼罩在心头。这一次，要和我一起走进考前之夜、揭开真相吗？」
               </div>
@@ -2082,7 +2185,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">沙雕死法图鉴</div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300 tabular-nums">
                     <PixelUiIcon name="skull" size={12} />
                     <span>
                       {gaokaoDeathsCount} / {gaokaoAllDeaths.length}
@@ -2091,7 +2194,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">最高幕数</div>
-                  <div className="text-xs font-black text-sky-300">
+                  <div className="text-xs font-black text-sky-300 tabular-nums">
                     第 {Math.min(GAOKAO_STORY_BOOK.acts.length, gaokaoCheckpoint + 1)} / {GAOKAO_STORY_BOOK.acts.length} 幕
                   </div>
                 </div>
@@ -2115,6 +2218,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 高考倒计时牌 ---------- */}
       {landmark === 'school' && activeModal === 'countdown_board' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="绒谷第一学园 · 高考倒计时牌"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2123,31 +2229,31 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
-              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="notes" size={15} />
-                <span className="truncate">绒谷第一学园 · 距高考仅剩 30 天</span>
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black tabular-nums">
+                <PixelUiIcon name="notes" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">绒谷第一学园 · 距高考仅剩 30 天</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-3 text-center">
                 <div className="text-[11px] font-bold tracking-widest text-rose-300">COUNTDOWN TO GAOKAO</div>
-                <div className="my-1 font-mono text-3xl font-black text-[var(--px-accent)]">30 DAYS</div>
+                <div className="my-1 font-mono text-3xl font-black text-[var(--px-accent)] tabular-nums">30 DAYS</div>
                 <div className="text-[11px] text-[var(--px-muted)]">「乾坤未定，你我皆是绒毛状元！」</div>
               </div>
 
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-2.5 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300 tabular-nums">
                     {checkinBanner.rewarded ? (
                       <>
                         <PixelUiIcon name="firework" size={12} />
@@ -2175,7 +2281,7 @@ export function PixelStoryLandmarkHub({
                     '#fb923c'
                   )
                 }
-                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs"
+                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs tabular-nums"
               >
                 <PixelUiIcon name="firework" size={13} />
                 <span>每日励志打卡（每日首签 +8</span>
@@ -2190,6 +2296,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 学园光荣榜 ---------- */}
       {landmark === 'school' && activeModal === 'honor_roll' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="学园光荣榜 · 荣誉展示柜"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2198,10 +2307,10 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-1.5">
-                <PixelUiIcon name="trophy" size={15} />
-                <h3 className="truncate text-sm font-black">学园光荣榜 · 荣誉展示柜</h3>
+                <PixelUiIcon name="trophy" size={15} className="shrink-0" />
+                <h3 className="truncate whitespace-nowrap text-sm font-black">学园光荣榜 · 荣誉展示柜</h3>
                 <span className="px-plate shrink-0 text-[10px]">
                   {gaokaoCleared ? '已点亮' : '待解锁'}
                 </span>
@@ -2210,22 +2319,22 @@ export function PixelStoryLandmarkHub({
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               {gaokaoCleared ? (
                 <div className="px-card border-[var(--px-accent)] p-3 text-center">
                   <div className="flex justify-center">
                     <PixelUiIcon name="trophy" size={26} />
                   </div>
-                  <div className="mt-1 text-base font-black text-[var(--px-accent)]">《723分反杀状元匾》</div>
+                  <div className="mt-1 text-base font-black text-[var(--px-accent)] tabular-nums">《723分反杀状元匾》</div>
                   <div className="mt-0.5 text-[11px] font-bold text-[var(--px-fg)]">
                     全校总分第一名 · 银耳雪狐「苏晴」 · 已点亮金匾！
                   </div>
-                  <div className="px-plate mt-2 inline-flex items-center gap-1">
+                  <div className="px-plate mt-2 inline-flex items-center gap-1 tabular-nums">
                     <PixelUiIcon name="skull" size={12} />
                     <span>
                       沙雕死法图鉴：{gaokaoDeathsCount} / {gaokaoAllDeaths.length}
@@ -2237,7 +2346,7 @@ export function PixelStoryLandmarkHub({
                   <div className="flex justify-center opacity-75">
                     <PixelUiIcon name="lock" size={26} />
                   </div>
-                  <div className="mt-1 text-sm font-black text-[var(--px-accent)]">《723分反杀状元匾》待解锁</div>
+                  <div className="mt-1 text-sm font-black text-[var(--px-accent)] tabular-nums">《723分反杀状元匾》待解锁</div>
                   <div className="mt-1 text-[11px] text-[var(--px-muted)]">
                     前往广场右侧与银耳雪狐「苏晴」对话，通关《重启高三》11幕剧情剧场后，这里将高悬你的金字状元匾！
                   </div>
@@ -2260,6 +2369,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- SCHOOL: 校门公交站牌 ---------- */}
       {landmark === 'school' && activeModal === 'back_map' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="校门 404 路公交站牌"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2268,16 +2380,16 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
-              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="compass" size={15} />
-                <span className="truncate">校门 404 路公交站牌</span>
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black tabular-nums">
+                <PixelUiIcon name="compass" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">校门 404 路公交站牌</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2341,6 +2453,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 沈昭宁 · 《真假千金》剧情副本档案 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'story_npc' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="沈昭宁 · 《真假千金》"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2348,26 +2463,32 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="crown" size={16} />
-                <h3 className="truncate text-sm font-black">沈昭宁 · 《真假千金》</h3>
-                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
-                  <PixelUiIcon name={zhenjiaCleared ? 'crown' : 'sparkle'} size={11} />
-                  <span>{zhenjiaCleared ? '已通关' : '11幕'}</span>
+                <PixelUiIcon name="crown" size={16} className="shrink-0" />
+                <h3 className="truncate whitespace-nowrap text-sm font-black">沈昭宁 · 《真假千金》</h3>
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                  <PixelUiIcon name={zhenjiaCleared ? 'crown' : 'sparkle'} size={11} className="shrink-0" />
+                  <span>
+                    {zhenjiaCleared
+                      ? '已通关'
+                      : zhenjiaCheckpoint > 0
+                        ? `第 ${Math.min(ZHENJIA_STORY_BOOK.acts.length, zhenjiaCheckpoint + 1)}/${ZHENJIA_STORY_BOOK.acts.length} 幕`
+                        : `${ZHENJIA_STORY_BOOK.acts.length} 幕`}
+                  </span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card px-3 py-2 leading-relaxed font-bold">
                 「你好，旅人。我是沈昭宁。流落在外二十年后，我终于重新站在这座昭盛大楼与沈宅门前。灯光璀璨的豪门背后究竟藏着什么风波——要随我一起踏入这场迷局吗？」
               </div>
@@ -2421,7 +2542,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">沙雕死法图鉴</div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300 tabular-nums">
                     <PixelUiIcon name="skull" size={12} />
                     <span>
                       {zhenjiaDeathsCount} / {zhenjiaAllDeaths.length}
@@ -2430,7 +2551,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">首通奖励</div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-amber-300">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-amber-300 tabular-nums">
                     <span>+150</span>
                     <PixelUiIcon name="honey" size={12} />
                   </div>
@@ -2475,6 +2596,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 星光许愿喷泉 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'fountain' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="昭盛星光许愿喷泉"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2483,28 +2607,28 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="sparkle" size={15} />
-                <span className="truncate">昭盛星光许愿喷泉</span>
+                <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">昭盛星光许愿喷泉</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <p className="px-card p-3 leading-relaxed font-bold">
                 层叠大理石喷泉在星辉下泛起碎钻般的水弧。据说在绒海金融港抛下一枚好运签，今日眼光都会像黑豹总裁一样精准！
               </p>
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-2.5 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300 tabular-nums">
                     {checkinBanner.rewarded ? (
                       <>
                         <PixelUiIcon name="firework" size={12} />
@@ -2533,7 +2657,7 @@ export function PixelStoryLandmarkHub({
                     true
                   );
                 }}
-                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs"
+                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs tabular-nums"
               >
                 <PixelUiIcon name="sparkle" size={13} />
                 <span>金融港每日许愿打卡（首签 +10</span>
@@ -2548,6 +2672,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 星穹总裁专车 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'luxury_car' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="星穹紫金总裁专车 · Z-404"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2556,23 +2683,23 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
-              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="star" size={15} />
-                <span className="truncate">星穹紫金总裁专车 · Z-404</span>
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black tabular-nums">
+                <PixelUiIcon name="star" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">星穹紫金总裁专车 · Z-404</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-3">
-                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--px-accent)]">
+                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--px-accent)] tabular-nums">
                   <span>ZHAOSHENG STARLIGHT V12</span>
                   <span>PLATE: Z-404</span>
                 </div>
@@ -2581,7 +2708,7 @@ export function PixelStoryLandmarkHub({
                 </p>
               </div>
               {carHornCount > 0 && (
-                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
+                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)] tabular-nums">
                   <PixelUiIcon name="music" size={13} />
                   <span>滴嘟——星穹和弦礼宾灯闪烁！（已测试 {carHornCount} 次，保安大叔敬了个礼）</span>
                 </div>
@@ -2606,6 +2733,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- ZHAOSHENG: 昭盛大厅股权公示屏 ---------- */}
       {landmark === 'zhaosheng' && activeModal === 'tower_lobby' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="昭盛大厅 · 实时股权与商战线索"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2614,21 +2744,21 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="news" size={15} />
-                <span className="truncate">昭盛大厅 · 实时股权与商战线索</span>
+                <PixelUiIcon name="news" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">昭盛大厅 · 实时股权与商战线索</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card p-2.5 font-mono text-[11px] text-emerald-300">
                 <div>ZHAOSHENG 昭盛绒光 ▲ 今日领涨绒海金融港</div>
                 <div className="mt-1 text-[var(--px-accent)]">STATUS: 年度股东盛典筹备中 · 敬请期待</div>
@@ -2680,6 +2810,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 林越与爷爷 · 《末世重生》剧情副本档案 ---------- */}
       {landmark === 'fortress' && activeModal === 'story_npc' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="林越与爷爷 · 《末世重生》"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2687,26 +2820,32 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="shield" size={16} />
-                <h3 className="truncate text-sm font-black">林越与爷爷 · 《末世重生》</h3>
-                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
-                  <PixelUiIcon name={moshiCleared ? 'shield' : 'sparkle'} size={11} />
-                  <span>{moshiCleared ? '已通关' : '11幕'}</span>
+                <PixelUiIcon name="shield" size={16} className="shrink-0" />
+                <h3 className="truncate whitespace-nowrap text-sm font-black">林越与爷爷 · 《末世重生》</h3>
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                  <PixelUiIcon name={moshiCleared ? 'shield' : 'sparkle'} size={11} className="shrink-0" />
+                  <span>
+                    {moshiCleared
+                      ? '已通关'
+                      : moshiCheckpoint > 0
+                        ? `第 ${Math.min(MOSHI_STORY_BOOK.acts.length, moshiCheckpoint + 1)}/${MOSHI_STORY_BOOK.acts.length} 幕`
+                        : `${MOSHI_STORY_BOOK.acts.length} 幕`}
+                  </span>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card px-3 py-2 leading-relaxed font-bold">
                 「林越：手机日历跳回了灾变降临前的整整 72 小时……趁现在天色还亮、街道尚且平静，我必须立刻赶回雾岭老宅陪伴爷爷！你愿意陪我一起度过这惊心动魄的三天倒计时吗？」
               </div>
@@ -2750,7 +2889,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">沙雕死法图鉴</div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-rose-300 tabular-nums">
                     <PixelUiIcon name="skull" size={12} />
                     <span>
                       {moshiDeathsCount} / {moshiAllDeaths.length}
@@ -2759,7 +2898,7 @@ export function PixelStoryLandmarkHub({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">首通奖励</div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-amber-300">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-amber-300 tabular-nums">
                     <span>+150</span>
                     <PixelUiIcon name="honey" size={12} />
                   </div>
@@ -2806,6 +2945,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 72小时物资囤积箱 ---------- */}
       {landmark === 'fortress' && activeModal === 'supply_crates' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="72小时物资囤积箱"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2814,28 +2956,28 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
-              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="chest" size={15} />
-                <span className="truncate">72小时物资囤积箱</span>
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+              <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black tabular-nums">
+                <PixelUiIcon name="chest" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">72小时物资囤积箱</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <p className="px-card p-3 leading-relaxed font-bold">
                 院子里码得整整齐齐的军绿木箱、成排矿泉水、红十字急救箱和午餐肉罐头山——强迫症看了都极度舒适！
               </p>
               {checkinBanner && (
                 <div className="px-card border-[var(--px-accent)] p-2.5 text-center">
                   <div className="font-bold text-[var(--px-fg)]">{checkinBanner.message}</div>
-                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300">
+                  <div className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] font-black text-emerald-300 tabular-nums">
                     {checkinBanner.rewarded ? (
                       <>
                         <PixelUiIcon name="firework" size={12} />
@@ -2862,7 +3004,7 @@ export function PixelStoryLandmarkHub({
                     '#f59e0b'
                   )
                 }
-                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs"
+                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1 py-2 text-xs tabular-nums"
               >
                 <PixelUiIcon name="notes" size={13} />
                 <span>帮林越每日清点物资（首签 +10</span>
@@ -2877,6 +3019,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 屋顶太阳能菜园 ---------- */}
       {landmark === 'fortress' && activeModal === 'solar_garden' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="屋顶太阳能菜园监控终端"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2885,32 +3030,32 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="spring" size={15} />
-                <span className="truncate">屋顶太阳能菜园监控终端</span>
+                <PixelUiIcon name="spring" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">屋顶太阳能菜园监控终端</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card grid grid-cols-2 gap-2 p-2.5">
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">光伏储能电量</div>
-                  <div className="inline-flex items-center gap-1 font-mono text-base font-black text-[var(--px-accent)]">
+                  <div className="inline-flex items-center gap-1 font-mono text-base font-black text-[var(--px-accent)] tabular-nums">
                     <PixelUiIcon name="sparkle" size={14} />
                     <span>{solarPowerPct}%</span>
                   </div>
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">温室恒温状态</div>
-                  <div className="text-xs font-black text-emerald-300">{solarTempC}</div>
+                  <div className="text-xs font-black text-emerald-300 tabular-nums">{solarTempC}</div>
                 </div>
               </div>
               <div className="px-card flex items-start gap-1.5 p-2.5 text-[11px] font-bold">
@@ -2944,6 +3089,9 @@ export function PixelStoryLandmarkHub({
       {/* ---------- FORTRESS: 焊死钢铁大门 ---------- */}
       {landmark === 'fortress' && activeModal === 'gate_barricade' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="焊死钢铁大门 · 堡垒防御读数"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2952,22 +3100,22 @@ export function PixelStoryLandmarkHub({
             className="px-modal max-h-[96dvh] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-black">
-                <PixelUiIcon name="shield" size={15} />
-                <span className="truncate">焊死钢铁大门 · 堡垒防御读数</span>
+                <PixelUiIcon name="shield" size={15} className="shrink-0" />
+                <span className="truncate whitespace-nowrap">焊死钢铁大门 · 堡垒防御读数</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveModal(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)]">
-              <div className="px-card space-y-1.5 p-2.5 font-mono text-[11px]">
+            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+              <div className="px-card space-y-1.5 p-2.5 font-mono text-[11px] tabular-nums">
                 <div className="flex justify-between">
                   <span className="text-[var(--px-muted)]">主门防御评级</span>
                   <span className="font-black text-emerald-400">998 / 1000（SSS级）</span>
@@ -2982,7 +3130,7 @@ export function PixelStoryLandmarkHub({
                 </div>
               </div>
               {gateKnockCount > 0 && (
-                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)]">
+                <div className="px-card inline-flex w-full items-center justify-center gap-1.5 border-[var(--px-accent)] px-3 py-2 text-center font-black text-[var(--px-accent)] tabular-nums">
                   <PixelUiIcon name="shield" size={13} />
                   <span>咚！咚！纹丝不动！（已敲击测试 {gateKnockCount} 次，手稍微有点震麻哈哈）</span>
                 </div>

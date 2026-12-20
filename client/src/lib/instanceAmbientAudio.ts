@@ -2,12 +2,12 @@
 // 《东东的小屋》 Procedural Web Audio Instance Ambient Soundscape Engine
 // ============================================================================
 // • Zero external audio assets — 100% Web Audio API procedural synthesis
-// • 11 bespoke atmospheric ambient beds for Mystery Instances, Dorm Defense,
-//   and all 24 Dungeon Biomes
+// • 15 bespoke atmospheric ambient beds for Mystery Instances, Dorm Defense,
+//   all 24 Dungeon Biomes, and Town Overworld Zones
 // • Single lazy AudioContext unlocked safely on first user gesture (zero
 //   "AudioContext was not allowed to start" console warnings)
-// • Click-free 0.55s fade-in, 0.4s fade-out, and deterministic node/timer
-//   teardown (zero leaked oscillators or timers)
+// • Click-free 0.55s fade-in, 0.4s fade-out, smooth dialogue ducking (~42%),
+//   and deterministic node/timer teardown (zero leaked oscillators or timers)
 // • Subtle master ceiling (<= 0.14) so ambient beds enrich BGM & SFX without
 //   ever overpowering dialogue or combat
 // ============================================================================
@@ -33,9 +33,12 @@ export type InstanceAmbientId =
 
 const MAX_MASTER_GAIN = 0.14;
 const BASE_AMBIENT_GAIN = 0.115;
+const DUCKED_GAIN_MULTIPLIER = 0.42;
 const DEFAULT_FADE_IN_SEC = 0.55;
 const DEFAULT_FADE_OUT_SEC = 0.4;
 const MUTE_RAMP_SEC = 0.18;
+const DUCK_ATTACK_RAMP_SEC = 0.24;
+const DUCK_RELEASE_RAMP_SEC = 0.36;
 const NOISE_DURATION_SEC = 4.0;
 const NOISE_CROSSFADE_SEC = 0.16;
 
@@ -198,6 +201,7 @@ interface AmbientVoiceGraph {
   busGain: GainNode;
   nodes: AudioNode[];
   sources: AudioScheduledSourceNode[];
+  transients: Set<{ source: AudioScheduledSourceNode; nodes: AudioNode[] }>;
   timers: number[];
   disposed: boolean;
   cleanupTimer: number | null;
@@ -227,18 +231,42 @@ class InstanceAmbientAudioEngine {
   private desiredId: InstanceAmbientId | null = null;
   private volumeScale = 1.0;
   private muted = false;
+  private ducked = false;
   private userGestureSeen = false;
   private gestureListenersBound = false;
+  private volumeListenerBound = false;
+  private volumeChangedHandlerRef: (() => void) | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.muted = readPersistedGlobalMuted();
       this.userGestureSeen = hasBrowserUserActivation();
       this.bindGestureListeners();
-      window.addEventListener('dongdong:sfx-volume-changed', () => {
-        this.syncVolume();
-      });
+      this.bindVolumeListener();
     }
+  }
+
+  private bindVolumeListener(): void {
+    if (typeof window === 'undefined' || this.volumeListenerBound) return;
+    this.volumeListenerBound = true;
+    const onVolumeChanged = () => {
+      this.syncVolume();
+    };
+    this.volumeChangedHandlerRef = onVolumeChanged;
+    window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+  }
+
+  private unbindVolumeListener(): void {
+    if (
+      typeof window === 'undefined' ||
+      !this.volumeListenerBound ||
+      !this.volumeChangedHandlerRef
+    ) {
+      return;
+    }
+    window.removeEventListener('dongdong:sfx-volume-changed', this.volumeChangedHandlerRef);
+    this.volumeListenerBound = false;
+    this.volumeChangedHandlerRef = null;
   }
 
   private bindGestureListeners(): void {
@@ -318,22 +346,50 @@ class InstanceAmbientAudioEngine {
     if (this.muted) return 0.0001;
     const sfxVol = soundEngine.getSfxVolume();
     if (sfxVol <= 0.001) return 0.0001;
-    const scaled = BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5) * (0.45 + 0.55 * sfxVol);
-    return clamp(scaled, 0.0001, MAX_MASTER_GAIN);
+    const baseScaled = clamp(
+      BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5) * (0.45 + 0.55 * sfxVol),
+      0.0001,
+      MAX_MASTER_GAIN
+    );
+    const duckFactor = this.ducked ? DUCKED_GAIN_MULTIPLIER : 1.0;
+    return clamp(baseScaled * duckFactor, 0.0001, MAX_MASTER_GAIN);
+  }
+
+  private rampGainSmoothly(
+    param: AudioParam,
+    target: number,
+    now: number,
+    rampSec: number,
+    minVal = 0.0001,
+    maxVal = 1.0
+  ): void {
+    const safeTarget = clamp(target, minVal, maxVal);
+    const safeRamp = Math.max(0.02, rampSec);
+    try {
+      const paramWithHold = param as AudioParam & {
+        cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+      };
+      if (typeof paramWithHold.cancelAndHoldAtTime === 'function') {
+        paramWithHold.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(clamp(param.value, minVal, maxVal), now);
+      }
+      param.linearRampToValueAtTime(safeTarget, now + safeRamp);
+    } catch {
+      try {
+        param.setTargetAtTime(safeTarget, now, Math.max(0.015, safeRamp / 3));
+      } catch {
+        // Ignore if AudioContext is already closing/closed
+      }
+    }
   }
 
   private applyMasterGain(rampSec = MUTE_RAMP_SEC): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     const target = this.computeTargetMasterGain();
-    const g = this.masterGain.gain;
-    try {
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(clamp(g.value, 0.0001, MAX_MASTER_GAIN), now);
-      g.linearRampToValueAtTime(target, now + Math.max(0.02, rampSec));
-    } catch {
-      g.value = target;
-    }
+    this.rampGainSmoothly(this.masterGain.gain, target, now, rampSec, 0.0001, MAX_MASTER_GAIN);
   }
 
   /**
@@ -364,6 +420,22 @@ class InstanceAmbientAudioEngine {
     return this.muted;
   }
 
+  public isDucked(): boolean {
+    return this.ducked;
+  }
+
+  /**
+   * Smoothly attenuates the ambient bed to ~42% during intense dialogue or
+   * cutscenes and restores smoothly to 100% afterwards, always respecting
+   * user mute and volume settings.
+   */
+  public setDucked(ducked: boolean): void {
+    const next = Boolean(ducked);
+    if (this.ducked === next) return;
+    this.ducked = next;
+    this.applyMasterGain(next ? DUCK_ATTACK_RAMP_SEC : DUCK_RELEASE_RAMP_SEC);
+  }
+
   public setMuted(muted: boolean): void {
     const next = Boolean(muted);
     if (this.muted === next) {
@@ -385,6 +457,7 @@ class InstanceAmbientAudioEngine {
   }
 
   public start(id: InstanceAmbientId, volumeScale?: number): void {
+    this.bindVolumeListener();
     if (readPersistedGlobalMuted()) {
       this.muted = true;
     }
@@ -419,6 +492,84 @@ class InstanceAmbientAudioEngine {
     }
   }
 
+  /**
+   * Deterministic full teardown of all active & retiring graphs, timers,
+   * transient voices, listeners, and the underlying AudioContext.
+   */
+  public dispose(): void {
+    this.desiredId = null;
+    this.ducked = false;
+    this.unbindGestureListeners();
+    this.unbindVolumeListener();
+
+    if (this.activeGraph) {
+      const active = this.activeGraph;
+      this.activeGraph = null;
+      this.clearGraphTimers(active);
+      active.disposed = true;
+      this.finalizeGraphCleanup(active);
+    }
+
+    for (const retiring of Array.from(this.retiringGraphs)) {
+      this.clearGraphTimers(retiring);
+      retiring.disposed = true;
+      this.finalizeGraphCleanup(retiring);
+    }
+    this.retiringGraphs.clear();
+
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // Already disconnected
+      }
+      this.masterGain = null;
+    }
+
+    if (this.ctx) {
+      const ctx = this.ctx;
+      this.ctx = null;
+      if (ctx.state !== 'closed') {
+        ctx.close().catch(() => {});
+      }
+    }
+
+    this.pinkBuffer = null;
+    this.brownBuffer = null;
+  }
+
+  private clearGraphTimers(graph: AmbientVoiceGraph): void {
+    for (const timerId of graph.timers) {
+      window.clearTimeout(timerId);
+      window.clearInterval(timerId);
+    }
+    graph.timers.length = 0;
+
+    if (graph.cleanupTimer !== null) {
+      window.clearTimeout(graph.cleanupTimer);
+      graph.cleanupTimer = null;
+    }
+  }
+
+  private trackTransient(
+    graph: AmbientVoiceGraph,
+    source: AudioScheduledSourceNode,
+    nodes: AudioNode[]
+  ): void {
+    const entry = { source, nodes };
+    graph.transients.add(entry);
+    source.onended = () => {
+      graph.transients.delete(entry);
+      for (const node of nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      }
+    };
+  }
+
   private activateGraph(id: InstanceAmbientId, fadeInSec: number): void {
     const ctx = this.ensureContext(false);
     if (!ctx || !this.masterGain) return;
@@ -443,6 +594,7 @@ class InstanceAmbientAudioEngine {
       busGain,
       nodes: [busGain],
       sources: [],
+      transients: new Set(),
       timers: [],
       disposed: false,
       cleanupTimer: null,
@@ -458,23 +610,12 @@ class InstanceAmbientAudioEngine {
     graph.disposed = true;
 
     // Immediately clear periodic transient schedulers so nothing new fires during fade-out
-    for (const timerId of graph.timers) {
-      window.clearTimeout(timerId);
-      window.clearInterval(timerId);
-    }
-    graph.timers.length = 0;
+    this.clearGraphTimers(graph);
 
     const safeFade = Math.max(0.04, fadeOutSec);
     if (this.ctx) {
       const now = this.ctx.currentTime;
-      const g = graph.busGain.gain;
-      try {
-        g.cancelScheduledValues(now);
-        g.setValueAtTime(clamp(g.value, 0.0001, 1.0), now);
-        g.linearRampToValueAtTime(0.0001, now + safeFade);
-      } catch {
-        // Ignore parameter automation races
-      }
+      this.rampGainSmoothly(graph.busGain.gain, 0.0001, now, safeFade, 0.0001, 1.0);
     }
 
     this.retiringGraphs.add(graph);
@@ -485,7 +626,26 @@ class InstanceAmbientAudioEngine {
   }
 
   private finalizeGraphCleanup(graph: AmbientVoiceGraph): void {
+    this.clearGraphTimers(graph);
     this.retiringGraphs.delete(graph);
+
+    for (const entry of Array.from(graph.transients)) {
+      entry.source.onended = null;
+      try {
+        entry.source.stop();
+      } catch {
+        // Already stopped
+      }
+      for (const node of entry.nodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      }
+    }
+    graph.transients.clear();
+
     for (const src of graph.sources) {
       try {
         src.stop();
@@ -611,6 +771,7 @@ class InstanceAmbientAudioEngine {
 
   private triggerNoiseBurst(
     ctx: AudioContext,
+    graph: AmbientVoiceGraph,
     dest: AudioNode,
     kind: 'pink' | 'brown',
     filterType: BiquadFilterType,
@@ -621,8 +782,10 @@ class InstanceAmbientAudioEngine {
     delaySec = 0
   ): void {
     const buffer = kind === 'pink' ? this.pinkBuffer : this.brownBuffer;
-    if (!buffer) return;
+    if (!buffer || graph.disposed) return;
     const now = ctx.currentTime + delaySec;
+    const safePeak = Math.max(0.0002, peakGain);
+    const safeDur = Math.max(0.012, durationSec);
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const filter = ctx.createBiquadFilter();
@@ -632,24 +795,16 @@ class InstanceAmbientAudioEngine {
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peakGain, now + Math.min(0.008, durationSec * 0.25));
-    env.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    env.gain.linearRampToValueAtTime(safePeak, now + Math.min(0.008, safeDur * 0.25));
+    env.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
 
     src.connect(filter);
     filter.connect(env);
     env.connect(dest);
 
-    const offset = Math.random() * Math.max(0.1, NOISE_DURATION_SEC - durationSec - 0.1);
-    src.start(now, offset, durationSec + 0.03);
-    src.onended = () => {
-      try {
-        src.disconnect();
-        filter.disconnect();
-        env.disconnect();
-      } catch {
-        // ignore
-      }
-    };
+    const offset = Math.random() * Math.max(0.1, NOISE_DURATION_SEC - safeDur - 0.1);
+    this.trackTransient(graph, src, [src, filter, env]);
+    src.start(now, offset, safeDur + 0.03);
   }
 
   // --------------------------------------------------------------------------
@@ -739,6 +894,7 @@ class InstanceAmbientAudioEngine {
       // Soft muffled metallic click
       this.triggerNoiseBurst(
         ctx,
+        graph,
         clackLp,
         'pink',
         'bandpass',
@@ -759,16 +915,9 @@ class InstanceAmbientAudioEngine {
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
       osc.connect(env);
       env.connect(clackLp);
+      this.trackTransient(graph, osc, [osc, env]);
       osc.start(now);
       osc.stop(now + 0.09);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          env.disconnect();
-        } catch {
-          // ignore
-        }
-      };
     };
 
     // ~1.35s rail joint cycle: clack-clack ... pause ... clack-clack
@@ -817,10 +966,11 @@ class InstanceAmbientAudioEngine {
         const freq = randomBetween(1850, 3400);
         const dur = randomBetween(0.014, 0.032);
         const vol = randomBetween(0.05, 0.13);
-        this.triggerNoiseBurst(ctx, graph.busGain, 'pink', 'bandpass', freq, 2.8, vol, dur);
+        this.triggerNoiseBurst(ctx, graph, graph.busGain, 'pink', 'bandpass', freq, 2.8, vol, dur);
         if (Math.random() < 0.35) {
           this.triggerNoiseBurst(
             ctx,
+            graph,
             graph.busGain,
             'pink',
             'bandpass',
@@ -914,17 +1064,9 @@ class InstanceAmbientAudioEngine {
         osc.connect(bp);
         bp.connect(env);
         env.connect(graph.busGain);
+        this.trackTransient(graph, osc, [osc, bp, env]);
         osc.start(now);
         osc.stop(now + dur + 0.04);
-        osc.onended = () => {
-          try {
-            osc.disconnect();
-            bp.disconnect();
-            env.disconnect();
-          } catch {
-            // ignore
-          }
-        };
       },
       1800,
       3400
@@ -978,20 +1120,12 @@ class InstanceAmbientAudioEngine {
         osc2.connect(env2);
         env2.connect(graph.busGain);
 
+        this.trackTransient(graph, osc1, [osc1, env1]);
+        this.trackTransient(graph, osc2, [osc2, env2]);
         osc1.start(now);
         osc2.start(now);
         osc1.stop(now + decay + 0.04);
         osc2.stop(now + decay * 0.5 + 0.04);
-        osc1.onended = () => {
-          try {
-            osc1.disconnect();
-            env1.disconnect();
-            osc2.disconnect();
-            env2.disconnect();
-          } catch {
-            // ignore
-          }
-        };
       },
       1200,
       2400
@@ -1074,16 +1208,9 @@ class InstanceAmbientAudioEngine {
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
       osc.connect(env);
       env.connect(tickLp);
+      this.trackTransient(graph, osc, [osc, env]);
       osc.start(now);
       osc.stop(now + 0.045);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          env.disconnect();
-        } catch {
-          // ignore
-        }
-      };
     }, 1050);
     graph.timers.push(id);
   }
@@ -1122,16 +1249,9 @@ class InstanceAmbientAudioEngine {
       env.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
       osc.connect(env);
       env.connect(graph.busGain);
+      this.trackTransient(graph, osc, [osc, env]);
       osc.start(now);
       osc.stop(now + 0.14);
-      osc.onended = () => {
-        try {
-          osc.disconnect();
-          env.disconnect();
-        } catch {
-          // ignore
-        }
-      };
     };
 
     // Occasional echoing water droplet plink
@@ -1202,6 +1322,7 @@ class InstanceAmbientAudioEngine {
       () => {
         this.triggerNoiseBurst(
           ctx,
+          graph,
           graph.busGain,
           'pink',
           'bandpass',
@@ -1222,16 +1343,9 @@ class InstanceAmbientAudioEngine {
           env.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
           osc.connect(env);
           env.connect(graph.busGain);
+          this.trackTransient(graph, osc, [osc, env]);
           osc.start(now);
           osc.stop(now + 0.095);
-          osc.onended = () => {
-            try {
-              osc.disconnect();
-              env.disconnect();
-            } catch {
-              // ignore
-            }
-          };
         }
       },
       300,
@@ -1295,16 +1409,9 @@ class InstanceAmbientAudioEngine {
           env.gain.exponentialRampToValueAtTime(0.0001, now + 0.048);
           osc.connect(env);
           env.connect(graph.busGain);
+          this.trackTransient(graph, osc, [osc, env]);
           osc.start(now);
           osc.stop(now + 0.06);
-          osc.onended = () => {
-            try {
-              osc.disconnect();
-              env.disconnect();
-            } catch {
-              // ignore
-            }
-          };
         };
         playBlip(f1, 0);
         playBlip(f2, 0.065);
@@ -1346,16 +1453,9 @@ class InstanceAmbientAudioEngine {
         env.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
         osc.connect(env);
         env.connect(graph.busGain);
+        this.trackTransient(graph, osc, [osc, env]);
         osc.start(now);
         osc.stop(now + 0.58);
-        osc.onended = () => {
-          try {
-            osc.disconnect();
-            env.disconnect();
-          } catch {
-            // ignore
-          }
-        };
       },
       1800,
       4000
@@ -1413,16 +1513,9 @@ class InstanceAmbientAudioEngine {
         env.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
         osc.connect(env);
         env.connect(graph.busGain);
+        this.trackTransient(graph, osc, [osc, env]);
         osc.start(now);
         osc.stop(now + 0.1);
-        osc.onended = () => {
-          try {
-            osc.disconnect();
-            env.disconnect();
-          } catch {
-            // ignore
-          }
-        };
       },
       700,
       1600
@@ -1447,6 +1540,7 @@ class InstanceAmbientAudioEngine {
       () => {
         this.triggerNoiseBurst(
           ctx,
+          graph,
           graph.busGain,
           'pink',
           'bandpass',
@@ -1490,4 +1584,16 @@ export function getActiveInstanceAmbient(): InstanceAmbientId | null {
 
 export function isInstanceAmbientMuted(): boolean {
   return instanceAmbientAudio.isMuted();
+}
+
+export function setInstanceAmbientDucked(ducked: boolean): void {
+  instanceAmbientAudio.setDucked(ducked);
+}
+
+export function isInstanceAmbientDucked(): boolean {
+  return instanceAmbientAudio.isDucked();
+}
+
+export function disposeInstanceAmbient(): void {
+  instanceAmbientAudio.dispose();
 }

@@ -569,6 +569,66 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 }
 
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
+  if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
+    modalEl.removeAttribute('data-px-fullscreen');
+    const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+    fsBtn?.setAttribute('aria-pressed', 'false');
+    soundEngine.playClick();
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return true;
+  }
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
+}
+
+function useSafeTimeouts() {
+  const timersRef = useRef<number[]>([]);
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) {
+        window.clearTimeout(id);
+      }
+      timersRef.current = [];
+    };
+  }, []);
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+  const clearAllTimeouts = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+  return { scheduleTimeout, clearAllTimeouts };
+}
+
 // ============================================================================
 // 1. ghost_helm_wheel — 星潮方向舵 (FLAGSHIP)
 // ============================================================================
@@ -598,6 +658,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
   const stageIdxRef = useRef<number>(0);
   const completedRef = useRef<boolean>(false);
   const holdDirRef = useRef<number>(0);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   wheelAngleRef.current = wheelAngle;
   stageIdxRef.current = stageIdx;
@@ -643,7 +704,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
             setLockProgress(0);
             soundEngine.playSecretUnlock();
             setLockedFlash(true);
-            window.setTimeout(() => setLockedFlash(false), 380);
+            scheduleTimeout(() => setLockedFlash(false), 380);
             if (stageIdxRef.current >= HELM_STAGES.length - 1) {
               completedRef.current = true;
               onSuccess();
@@ -663,7 +724,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [applyDelta, onSuccess]);
+  }, [applyDelta, onSuccess, scheduleTimeout]);
 
   const getPointerAngle = (clientX: number, clientY: number): number => {
     const svg = svgRef.current;
@@ -728,8 +789,8 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
                   : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
               }`}
             >
-              {done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" /> : <span>{idx + 1}</span>}
-              <span>{st.targetDeg}°</span>
+              {done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" /> : <span className="tabular-nums">{idx + 1}</span>}
+              <span className="tabular-nums">{st.targetDeg}°</span>
             </div>
           );
         })}
@@ -743,11 +804,12 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
             : 'bg-slate-900/70 border-cyan-400/30 text-cyan-100'
         }`}
       >
-        <div className="text-sm font-semibold tracking-wide">{currentStage.label}</div>
-        <div className="text-xs mt-0.5 flex items-center justify-center gap-2 text-amber-200/90">
+        <div className="text-sm font-semibold tracking-wide tabular-nums">{currentStage.label}</div>
+        <div className="text-xs mt-0.5 flex items-center justify-center gap-2 text-amber-200/90 tabular-nums">
           {inZone ? (
-            <span className="animate-pulse font-semibold text-amber-200">
-              ✦ 已进入星潮航向！保持稳定锁定 ({Math.round(lockProgress * 100)}%)
+            <span className="animate-pulse inline-flex items-center gap-1 font-semibold text-amber-200">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span>已进入星潮航向！保持稳定锁定 ({Math.round(lockProgress * 100)}%)</span>
             </span>
           ) : delta > 0 ? (
             <span>↻ 顺时针划动方向舵（当前 {displayDeg}°）</span>
@@ -919,7 +981,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           <RotateCcw className="w-3.5 h-3.5" />
           逆时针拨动
         </button>
-        <div className="px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[74px] text-center">
+        <div className="px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[74px] text-center tabular-nums">
           {String(displayDeg).padStart(3, '0')}°
         </div>
         <button
@@ -963,6 +1025,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
   const lastAngRef = useRef<number | null>(null);
   const anglesRef = useRef<number[]>(angles);
   const completedRef = useRef<boolean>(false);
+  const { scheduleTimeout } = useSafeTimeouts();
   anglesRef.current = angles;
 
   const updateRingAngle = useCallback(
@@ -980,7 +1043,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
           soundEngine.playSecretUnlock();
           if (updated.every(Boolean) && !completedRef.current) {
             completedRef.current = true;
-            window.setTimeout(() => onSuccess(), 320);
+            scheduleTimeout(() => onSuccess(), 320);
           }
           return updated;
         }
@@ -990,7 +1053,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
         return prevLocked;
       });
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -1042,7 +1105,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="text-xs text-amber-200/90 bg-amber-950/40 border border-amber-400/30 rounded-full px-3.5 py-1">
+      <div className="text-xs text-amber-200/90 bg-amber-950/40 border border-amber-400/30 rounded-full px-3.5 py-1 tabular-nums">
         已对齐天顶星环：{lockedCount} / 3 {lockedCount === 3 ? '· 珍珠罗盘已苏醒！' : '· 将三枚珍珠旋至正上方金标'}
       </div>
 
@@ -1158,7 +1221,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
                 }}
                 className="flex-1 accent-amber-400 cursor-pointer disabled:opacity-50"
               />
-              <span className="w-11 text-right font-mono text-xs text-amber-200/80">
+              <span className="w-11 text-right font-mono text-xs text-amber-200/80 tabular-nums">
                 {isLocked ? '锁定' : `${Math.round(angles[idx])}°`}
               </span>
             </div>
@@ -1186,6 +1249,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
   const railRef = useRef<SVGSVGElement | null>(null);
   const pendulumRef = useRef<number>(0);
   const completedRef = useRef<boolean>(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   // Stage 2 pendulum swing loop
   useEffect(() => {
@@ -1240,7 +1304,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         if (next >= 3) {
           completedRef.current = true;
           setFeedback('铜齿 60-BPM 稳频恢复！灯塔主轴开始平稳旋转');
-          window.setTimeout(() => onSuccess(), 320);
+          scheduleTimeout(() => onSuccess(), 320);
         } else {
           setFeedback(`精准咬合！已完成 ${next}/3 组铜齿稳频`);
         }
@@ -1250,12 +1314,24 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       soundEngine.playClick();
       setFeedback('稍早或稍晚了些——待钟摆摆入绿色中心区再点击！');
     }
-  }, [onSuccess, stage]);
+  }, [onSuccess, scheduleTimeout, stage]);
 
-  // Keyboard Space support in Stage 2
+  // Keyboard Space support in Stage 2 (guarded against editable inputs, modifiers & IME)
   useEffect(() => {
     if (stage !== 2) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        isEditableKeyboardTarget(e.target)
+      ) {
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         handleEngageRatchet();
@@ -1282,7 +1358,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         </span>
         <span className="text-slate-500">→</span>
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-medium'
               : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
@@ -1292,7 +1368,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         </span>
       </div>
 
-      <div className="w-full max-w-md rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
+      <div className="w-full max-w-md rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
         {feedback}
       </div>
 
@@ -1301,7 +1377,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           <svg
             ref={railRef}
             viewBox="0 0 180 230"
-            className="w-[170px] h-[220px] touch-none select-none cursor-ns-resize"
+            className="w-[min(170px,28vh)] h-[min(220px,36vh)] touch-none select-none cursor-ns-resize"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingWeight(true);
@@ -1370,13 +1446,13 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
             <div className="rounded-none bg-slate-900/70 border border-amber-500/30 p-3 text-center">
               <div className="text-[11px] text-slate-400">当前张力</div>
               <div
-                className={`text-2xl font-mono font-bold mt-0.5 ${
+                className={`text-2xl font-mono font-bold mt-0.5 tabular-nums ${
                   weightPct >= 75 && weightPct <= 95 ? 'text-amber-300' : 'text-slate-200'
                 }`}
               >
                 {weightPct}%
               </div>
-              <div className="text-[11px] text-amber-200/80 mt-1">目标：75%–95%</div>
+              <div className="text-[11px] text-amber-200/80 mt-1 tabular-nums">目标：75%–95%</div>
             </div>
             <button
               type="button"
@@ -1394,7 +1470,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 w-full">
-          <svg viewBox="0 0 280 185" className="w-[270px] h-[178px] select-none">
+          <svg viewBox="0 0 280 185" className="w-[min(270px,46vh)] h-[min(178px,30vh)] select-none">
             <rect x="8" y="8" width="264" height="169" rx="14" fill="#13161c" stroke="#926b32" strokeWidth="2" />
 
             {/* Decorative Spinning Brass Gears */}
@@ -1440,13 +1516,13 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-bold transition-all ${
+                className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-bold tabular-nums transition-all ${
                   i < hits
                     ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100 scale-105'
                     : 'bg-slate-900/70 border-slate-600 text-slate-500'
                 }`}
               >
-                {i < hits ? '✓' : i + 1}
+                {i < hits ? <PixelUiIcon name="check" size={12} /> : i + 1}
               </div>
             ))}
           </div>
@@ -1492,6 +1568,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   const holdStartRef = useRef<number | null>(null);
   const holdTriggeredRef = useRef<boolean>(false);
   const completedRef = useRef<boolean>(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const alignedFlags = prismAngles.map((ang, i) => Math.abs(ang - PRISM_CONFIGS[i].targetDeg) <= 10);
   const allAligned = alignedFlags.every(Boolean);
@@ -1523,7 +1600,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
           setHornMessage('长鸣归航信号响彻雾海！「星潮号」已安全入港');
           if (!completedRef.current) {
             completedRef.current = true;
-            window.setTimeout(() => onSuccess(), 360);
+            scheduleTimeout(() => onSuccess(), 360);
           }
           return;
         }
@@ -1532,7 +1609,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [holdingHorn, hornStep, onSuccess]);
+  }, [holdingHorn, hornStep, onSuccess, scheduleTimeout]);
 
   const handleHornDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (completedRef.current || hornStep >= HORN_PATTERN.length) return;
@@ -1574,7 +1651,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         setHornMessage('长鸣归航信号响彻雾海！');
         if (!completedRef.current) {
           completedRef.current = true;
-          window.setTimeout(() => onSuccess(), 350);
+          scheduleTimeout(() => onSuccess(), 350);
         }
       } else {
         setHornMessage('第三步是长鸣，请按住按钮约 0.5 秒直至金色气柱蓄满！');
@@ -1687,8 +1764,15 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
                   }}
                   className="flex-1 accent-teal-300 cursor-pointer"
                 />
-                <span className={`w-14 text-right text-xs font-mono ${ok ? 'text-emerald-300 font-bold' : 'text-slate-400'}`}>
-                  {ok ? '✓ 聚光' : `${prismAngles[idx]}°`}
+                <span className={`w-14 text-right text-xs font-mono tabular-nums inline-flex items-center justify-end gap-1 ${ok ? 'text-emerald-300 font-bold' : 'text-slate-400'}`}>
+                  {ok ? (
+                    <>
+                      <PixelUiIcon name="check" size={10} />
+                      <span>聚光</span>
+                    </>
+                  ) : (
+                    `${prismAngles[idx]}°`
+                  )}
                 </span>
               </div>
             );
@@ -1706,7 +1790,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               return (
                 <div
                   key={i}
-                  className={`px-3.5 py-1.5 rounded-none border-2 text-xs font-semibold transition-all ${
+                  className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-none border-2 text-xs font-semibold transition-all ${
                     done
                       ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
                       : current
@@ -1714,8 +1798,8 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
                       : 'bg-slate-900/60 border-slate-700 text-slate-500'
                   }`}
                 >
-                  {done ? '✓ ' : ''}
-                  {kind === 'short' ? '短鸣 · 轻点' : '长鸣 · 按住'}
+                  {done && <PixelUiIcon name="check" size={11} />}
+                  <span>{kind === 'short' ? '短鸣 · 轻点' : '长鸣 · 按住'}</span>
                 </div>
               );
             })}
@@ -1844,7 +1928,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           金色波：蓝鲸歌声 ｜ 青色波：你的声呐
         </span>
         <span
-          className={`font-mono font-bold px-2.5 py-0.5 rounded-full border ${
+          className={`font-mono font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
             matchPct >= 88
               ? 'bg-emerald-500/25 border-emerald-300/70 text-emerald-200'
               : 'bg-slate-900/80 border-sky-400/35 text-sky-200'
@@ -1938,7 +2022,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
             onChange={(e) => setFreq(Number(e.target.value))}
             className="flex-1 accent-cyan-400 cursor-pointer"
           />
-          <span className="w-14 text-right font-mono text-xs text-cyan-200">{freq.toFixed(2)} Hz</span>
+          <span className="w-14 text-right font-mono text-xs text-cyan-200 tabular-nums">{freq.toFixed(2)} Hz</span>
         </div>
         <div className="rounded-none bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
           <span className="w-20 text-xs text-sky-100 font-medium">振幅 Amp</span>
@@ -1951,14 +2035,19 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
             onChange={(e) => setAmp(Number(e.target.value))}
             className="flex-1 accent-amber-400 cursor-pointer"
           />
-          <span className="w-14 text-right font-mono text-xs text-amber-200">{amp} dB</span>
+          <span className="w-14 text-right font-mono text-xs text-amber-200 tabular-nums">{amp} dB</span>
         </div>
       </div>
 
-      <div className="text-[11px] text-sky-300/80">
-        {matchPct >= 88
-          ? `✦ 声波共振锁定中 (${Math.round(lockProgress * 100)}%)，保持稳定！`
-          : '提示：当匹配度达到 88% 以上并维持 1 秒，即可唤醒星海蓝鲸全息影像'}
+      <div className="text-[11px] text-sky-300/80 tabular-nums flex items-center justify-center gap-1">
+        {matchPct >= 88 ? (
+          <>
+            <PixelUiIcon name="sparkle" size={11} />
+            <span>声波共振锁定中 ({Math.round(lockProgress * 100)}%)，保持稳定！</span>
+          </>
+        ) : (
+          <span>提示：当匹配度达到 88% 以上并维持 1 秒，即可唤醒星海蓝鲸全息影像</span>
+        )}
       </div>
     </div>
   );
@@ -2009,6 +2098,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
   const parchmentRef = useRef<SVGSVGElement | null>(null);
   const swipeStartYRef = useRef<Record<number, number>>({});
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const checkUvReveal = useCallback((x: number, y: number) => {
     setRevealed((prev) => {
@@ -2055,19 +2145,19 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
         if (next.every((d, i) => d === TARGET_ZOO_CODE[i]) && !completedRef.current) {
           completedRef.current = true;
           soundEngine.playSecretUnlock();
-          window.setTimeout(() => onSuccess(), 320);
+          scheduleTimeout(() => onSuccess(), 320);
         }
         return next;
       });
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       <div className="flex items-center gap-2 text-xs">
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
               : 'bg-violet-500/25 border-violet-300/60 text-violet-100 font-medium'
@@ -2143,7 +2233,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                   />
                   {isLit ? (
                     <text x={item.x + 12} y={item.y + 21} fill="#67e8f9" fontSize="11.5" fontWeight="bold">
-                      ✦ {item.truth}
+                      [显影] {item.truth}
                     </text>
                   ) : (
                     <>
@@ -2169,7 +2259,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
         <div className="flex flex-col items-center gap-3.5 w-full py-1">
           <div className="px-4 py-1.5 rounded-none bg-cyan-950/50 border border-cyan-400/40 text-xs text-cyan-200 flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-cyan-300" />
-            紫外线线索：建园档案室密码为 <strong className="text-amber-300 font-mono text-sm">0 - 4 - 0 - 4</strong>
+            紫外线线索：建园档案室密码为 <strong className="text-amber-300 font-mono text-sm tabular-nums">0 - 4 - 0 - 4</strong>
           </div>
 
           <div className="flex items-center justify-center gap-3 sm:gap-4 p-4 rounded-none bg-[#1a1410] border-2 border-amber-500/45">
@@ -2185,7 +2275,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                     ▲
                   </button>
                   <div
-                    className={`w-14 h-16 rounded-none border-2 flex items-center justify-center font-mono text-3xl font-extrabold select-none touch-none cursor-ns-resize transition-colors ${
+                    className={`w-14 h-16 rounded-none border-2 flex items-center justify-center font-mono text-3xl font-extrabold tabular-nums select-none touch-none cursor-ns-resize transition-colors ${
                       matched
                         ? 'bg-emerald-950/60 border-emerald-400 text-emerald-200'
                         : 'bg-gradient-to-b from-[#2b2016] via-[#1c150e] to-[#2b2016] border-amber-400/50 text-amber-100'
@@ -2257,6 +2347,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const [petals, setPetals] = useState<MaplePetalBurst[]>([]);
   const completedRef = useRef(false);
   const petalIdRef = useRef(0);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const targetHoleId = FLUTE_MELODY[Math.min(step, FLUTE_MELODY.length - 1)];
 
@@ -2264,7 +2355,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
     const hole = FLUTE_HOLES[holeId];
     minigameAudio.playFluteNote(hole.freq, 0.48);
     setLastPlayedHole(holeId);
-    window.setTimeout(() => setLastPlayedHole((cur) => (cur === holeId ? null : cur)), 240);
+    scheduleTimeout(() => setLastPlayedHole((cur) => (cur === holeId ? null : cur)), 240);
 
     if (completedRef.current) return;
 
@@ -2275,7 +2366,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
       setStep(nextStep);
       if (nextStep >= FLUTE_MELODY.length) {
         completedRef.current = true;
-        window.setTimeout(() => {
+        scheduleTimeout(() => {
           soundEngine.playSecretUnlock();
           onSuccess();
         }, 360);
@@ -2307,7 +2398,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         })}
       </div>
 
-      <div className="text-xs text-rose-100/90 flex items-center gap-1.5">
+      <div className="text-xs text-rose-100/90 flex items-center gap-1.5 tabular-nums">
         <Music className="w-3.5 h-3.5 text-amber-300" />
         {step >= FLUTE_MELODY.length
           ? '赤枫竹笛清音回荡夜街，百鬼灯队为你们让出归途！'
@@ -2451,6 +2542,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const svgRef = useRef<SVGSVGElement | null>(null);
   const litRef = useRef(0);
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
   litRef.current = litCount;
 
   const checkPoint = useCallback(
@@ -2468,11 +2560,11 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         if (next >= SEAL_NODES.length) {
           completedRef.current = true;
           soundEngine.playSecretUnlock();
-          window.setTimeout(() => onSuccess(), 380);
+          scheduleTimeout(() => onSuccess(), 380);
         }
       }
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   const toSvgCoords = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -2519,7 +2611,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
 
   return (
     <div className="flex flex-col items-center gap-2.5">
-      <div className="text-xs text-amber-200 flex items-center gap-1.5">
+      <div className="text-xs text-amber-200 flex items-center gap-1.5 tabular-nums">
         <Flame className="w-3.5 h-3.5 text-red-400" />
         {litCount >= 6
           ? '狐火归途符已成！红纸灯笼燃起温暖归路光'
@@ -2636,26 +2728,39 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                 stroke={done || next ? '#ffffff' : '#fcd34d'}
                 strokeWidth="2"
               />
-              <text
-                x={node.x}
-                y={node.y + 4}
-                textAnchor="middle"
-                fill={done || next ? '#450a0a' : '#fef3c7'}
-                fontSize="12"
-                fontWeight="bold"
-              >
-                {done ? '✓' : node.id}
-              </text>
+              {done ? (
+                <path
+                  d={`M ${node.x - 4.5} ${node.y} L ${node.x - 1.2} ${node.y + 3.4} L ${node.x + 4.8} ${node.y - 3.4}`}
+                  fill="none"
+                  stroke="#450a0a"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              ) : (
+                <text
+                  x={node.x}
+                  y={node.y + 4}
+                  textAnchor="middle"
+                  fill={next ? '#450a0a' : '#fef3c7'}
+                  fontSize="12"
+                  fontWeight="bold"
+                >
+                  {node.id}
+                </text>
+              )}
             </g>
           );
         })}
       </svg>
 
-      <div className="flex items-center gap-3 text-[11px] text-rose-200/80">
+      <div className="flex items-center gap-3 text-[11px] text-rose-200/80 tabular-nums">
         <span>已完成星点：{litCount} / 6</span>
         <button
           type="button"
           onClick={() => {
+            soundEngine.playClick();
+            litRef.current = 0;
             setBrushTrail([]);
             setLitCount(0);
           }}
@@ -2906,7 +3011,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                 <Radio className="w-3.5 h-3.5 text-amber-300" />
                 目标救援频段：104.2 MHz
               </span>
-              <span className={`font-mono font-bold text-sm ${inLockBand ? 'text-emerald-300' : 'text-amber-100'}`}>
+              <span className={`font-mono font-bold text-sm tabular-nums ${inLockBand ? 'text-emerald-300' : 'text-amber-100'}`}>
                 {freqMhz.toFixed(1)} MHz
               </span>
             </div>
@@ -2926,7 +3031,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
           {/* Decoded Rescue Telegram Box */}
           <div className="w-full rounded-none bg-[#0d121a] border border-indigo-400/35 p-3 min-h-[78px] space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-indigo-300">
+            <div className="flex items-center justify-between text-[11px] text-indigo-300 tabular-nums">
               <span>短波解码电文</span>
               <span>{inLockBand ? `解码中 ${Math.round(decodeProgress * 100)}%` : '沙沙电流杂音……'}</span>
             </div>
@@ -2993,6 +3098,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
   const clockRef = useRef<SVGSVGElement | null>(null);
   const lastHandDegRef = useRef<number | null>(null);
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const totalMinutes = 17 + minutesAdded; // 17 .. 60
   const isMidnight = totalMinutes >= 60;
@@ -3008,11 +3114,11 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
       }
       if (next >= 43 && prev < 43) {
         minigameAudio.playClockChime();
-        window.setTimeout(() => setStage(2), 680);
+        scheduleTimeout(() => setStage(2), 680);
       }
       return next;
     });
-  }, []);
+  }, [scheduleTimeout]);
 
   const getClockAngle = (e: React.PointerEvent<SVGSVGElement>): number => {
     const svg = clockRef.current;
@@ -3063,7 +3169,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
         if (doneCount >= 3 && !completedRef.current) {
           completedRef.current = true;
           setDeductionHint('真相水落石出！暴风雪山庄的伪装时间线已彻底还原');
-          window.setTimeout(() => onSuccess(), 420);
+          scheduleTimeout(() => onSuccess(), 420);
         } else {
           setDeductionHint(`推理无误！已拼合 ${doneCount}/3 条核心时间线`);
         }
@@ -3072,7 +3178,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
         setDeductionHint('该物证与这个时段不符，再结合物证描述想想看！');
       }
     },
-    [assigned, onSuccess]
+    [assigned, onSuccess, scheduleTimeout]
   );
 
   const usedCards = useMemo(() => new Set(Object.values(assigned).filter(Boolean)), [assigned]);
@@ -3103,7 +3209,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
 
       {stage === 1 ? (
         <div className="flex flex-col items-center gap-2.5">
-          <div className="text-xs text-amber-200 text-center">
+          <div className="text-xs text-amber-200 text-center tabular-nums">
             {!hairpinRemoved
               ? '齿轮被一枚「鎏金发簪」卡死了！请点击发簪将其拔出'
               : isMidnight
@@ -3114,7 +3220,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
           <svg
             ref={clockRef}
             viewBox="0 0 240 240"
-            className={`w-[224px] h-[224px] touch-none select-none ${
+            className={`w-[min(224px,36vh)] h-[min(224px,36vh)] touch-none select-none ${
               hairpinRemoved ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
             }`}
             onPointerDown={handleClockPointerDown}
@@ -3202,7 +3308,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
           </svg>
 
           <div className="flex items-center gap-3">
-            <div className="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-amber-500/35 font-mono text-sm font-bold text-amber-200 flex items-center gap-1.5">
+            <div className="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-amber-500/35 font-mono text-sm font-bold text-amber-200 flex items-center gap-1.5 tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               {displayTime}
             </div>
@@ -3219,7 +3325,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
         </div>
       ) : (
         <div className="w-full max-w-lg flex flex-col gap-3">
-          <div className="rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100">
+          <div className="rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
             {deductionHint}
           </div>
 
@@ -3251,13 +3357,14 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                   }`}
                 >
                   <div>
-                    <div className="text-xs font-mono text-amber-300 font-bold">{slot.time}</div>
+                    <div className="text-xs font-mono text-amber-300 font-bold tabular-nums">{slot.time}</div>
                     <div className="text-xs text-slate-200 mt-0.5">{slot.label}</div>
                   </div>
                   <div className="shrink-0">
                     {placedCard ? (
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-xs font-semibold">
-                        ✓ {placedCard.title}
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-xs font-semibold">
+                        <PixelUiIcon name="check" size={11} />
+                        <span>{placedCard.title}</span>
                       </span>
                     ) : (
                       <span className="px-2.5 py-1 rounded-lg border border-dashed border-amber-400/40 text-amber-200/70 text-[11px]">
@@ -3331,6 +3438,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
   const lockedPinsRef = useRef(0);
   const completedRef = useRef(false);
   const holdTimerRef = useRef<number | null>(null);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   progressRef.current = rewindProgress;
 
@@ -3382,11 +3490,11 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
           }
           minigameAudio.playClockChime();
           soundEngine.playSecretUnlock();
-          window.setTimeout(() => onSuccess(), 450);
+          scheduleTimeout(() => onSuccess(), 450);
         }
       }
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   const getPointerDeg = (e: React.PointerEvent<SVGSVGElement>): number => {
@@ -3462,14 +3570,14 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
           return (
             <span
               key={pin.id}
-              className={`px-2.5 py-1 rounded-full border transition-all ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border tabular-nums transition-all ${
                 locked
                   ? 'bg-amber-500/25 border-amber-300 text-amber-100 font-semibold'
                   : 'bg-slate-900/70 border-red-500/30 text-red-200/70'
               }`}
             >
-              {locked ? '✦ ' : '○ '}
-              {pin.label}
+              {locked ? <PixelUiIcon name="sparkle" size={10} /> : <span>○</span>}
+              <span>{pin.label}</span>
             </span>
           );
         })}
@@ -3636,7 +3744,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
       {/* Live Watch Digital Readout + Tactile Hold Button */}
       <div className="flex items-center justify-center gap-3 flex-wrap">
         <div
-          className={`px-3.5 py-1.5 rounded-none border-2 font-mono text-sm font-bold flex items-center gap-1.5 ${
+          className={`px-3.5 py-1.5 rounded-none border-2 font-mono text-sm font-bold flex items-center gap-1.5 tabular-nums ${
             isBroken
               ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200'
               : 'bg-slate-950/80 border-red-500/45 text-red-200'
@@ -3691,6 +3799,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
   const leverSvgRef = useRef<SVGSVGElement | null>(null);
   const lastNotchRef = useRef(0);
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const alignedIdx = K404_TICKET_HOLES.findIndex(
     (h, idx) => !punched[idx] && Math.abs(puncherX - h.x) <= 22
@@ -3702,7 +3811,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
       if (stage !== 1) return;
       const targetIdx = forceIdx !== undefined ? forceIdx : alignedIdx;
       setJawClosed(true);
-      window.setTimeout(() => setJawClosed(false), 180);
+      scheduleTimeout(() => setJawClosed(false), 180);
 
       if (targetIdx >= 0 && !punched[targetIdx]) {
         minigameAudio.playPunchSnap();
@@ -3712,13 +3821,13 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
         setPuncherX(K404_TICKET_HOLES[targetIdx].x);
         if (next.every(Boolean)) {
           soundEngine.playDoorOpen();
-          window.setTimeout(() => setStage(2), 540);
+          scheduleTimeout(() => setStage(2), 540);
         }
       } else {
         minigameAudio.playRatchet(0.7);
       }
     },
-    [stage, alignedIdx, punched]
+    [stage, alignedIdx, punched, scheduleTimeout]
   );
 
   const updatePuncherFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -3744,10 +3853,10 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
         setThrottle(100);
         minigameAudio.playFoghorn(true);
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 450);
+        scheduleTimeout(() => onSuccess(), 450);
       }
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   const updateThrottleFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -3765,7 +3874,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
       {/* 2-Stage Stepper */}
       <div className="flex items-center gap-2 text-xs">
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
               : 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
@@ -3931,20 +4040,25 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
           <button
             type="button"
             onClick={() => triggerPunch()}
-            className={`px-5 py-2 rounded-none border-2 text-xs font-bold transition-all active:scale-95 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-none border-2 text-xs font-bold transition-all active:scale-95 ${
               alignedIdx >= 0
                 ? 'bg-amber-500/35 border-amber-300 text-amber-50 shadow-lg'
                 : 'bg-slate-900/75 border-amber-500/35 text-amber-200/80 hover:bg-amber-950/50'
             }`}
           >
-            {alignedIdx >= 0
-              ? `✦ 压合验票钳 · 穿孔「${K404_TICKET_HOLES[alignedIdx].code}」`
-              : '请先将验票钳拖至星码正下方'}
+            {alignedIdx >= 0 ? (
+              <>
+                <PixelUiIcon name="sparkle" size={12} />
+                <span>压合验票钳 · 穿孔「{K404_TICKET_HOLES[alignedIdx].code}」</span>
+              </>
+            ) : (
+              <span>请先将验票钳拖至星码正下方</span>
+            )}
           </button>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2.5 w-full">
-          <div className="text-xs text-amber-200 text-center">
+          <div className="text-xs text-amber-200 text-center tabular-nums">
             {throttle >= 100
               ? '黄金推进闸满载轰鸣！K404 冲破午夜黑雾驶向黎明！'
               : `按住右侧黄金推进闸向上推满至 100%（当前推力：${Math.round(throttle)}%）`}
@@ -4112,6 +4226,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const foundRef = useRef<string[]>([]);
   const sealHpRef = useRef(100);
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   foundRef.current = foundIds;
   sealHpRef.current = sealHp;
@@ -4131,10 +4246,10 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
       minigameAudio.playSonarPing(merged.length / 3);
       if (merged.length >= OMR_SMUDGES.length) {
         soundEngine.playDoorOpen();
-        window.setTimeout(() => setStage(2), 620);
+        scheduleTimeout(() => setStage(2), 620);
       }
     }
-  }, []);
+  }, [scheduleTimeout]);
 
   const toSvgCoords = (e: React.PointerEvent<SVGSVGElement>, svg: SVGSVGElement | null) => {
     if (!svg) return { x: 180, y: 115 };
@@ -4165,10 +4280,10 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         completedRef.current = true;
         minigameAudio.playShatterChime();
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 500);
+        scheduleTimeout(() => onSuccess(), 500);
       }
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   return (
@@ -4176,7 +4291,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
       {/* 2-Stage Pills */}
       <div className="flex items-center gap-2 text-xs">
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
               : 'bg-violet-500/25 border-violet-300/60 text-violet-100 font-medium'
@@ -4204,14 +4319,14 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               return (
                 <span
                   key={s.id}
-                  className={`px-2.5 py-0.5 rounded-full border ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${
                     found
                       ? 'bg-violet-500/30 border-violet-300 text-violet-100 font-semibold'
                       : 'bg-slate-900/70 border-slate-700 text-slate-400'
                   }`}
                 >
-                  {found ? '✓ ' : '○ '}
-                  {s.label}
+                  {found ? <PixelUiIcon name="check" size={10} /> : <span>○</span>}
+                  <span>{s.label}</span>
                 </span>
               );
             })}
@@ -4332,7 +4447,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                     <>
                       <circle cx={s.x} cy={s.y} r="17" fill="none" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 2" />
                       <text x={s.x} y={s.y + 3} textAnchor="middle" fill="#5b21b6" fontSize="9.5" fontWeight="bold">
-                        ✓ {s.label}
+                        [已检] {s.label}
                       </text>
                     </>
                   )}
@@ -4366,7 +4481,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2.5 w-full">
-          <div className="text-xs text-fuchsia-200 text-center">
+          <div className="text-xs text-fuchsia-200 text-center tabular-nums">
             {sealHp <= 0
               ? '换分伪符彻底碎裂！723 分原卷实考真相重见天日！'
               : `在中央发光紫符上快速来回滑动擦拭，将其击碎（伪符残余：${Math.round(sealHp)}%）`}
@@ -4496,9 +4611,10 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               <button
                 type="button"
                 onClick={() => applyScrubDamage(22, 180, 115)}
-                className="shrink-0 px-3 py-1 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/50 text-fuchsia-100 text-xs font-medium active:scale-95"
+                className="shrink-0 inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-fuchsia-500/25 hover:bg-fuchsia-500/35 border border-fuchsia-300/50 text-fuchsia-100 text-xs font-medium active:scale-95"
               >
-                ✦ 抹除伪符
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>抹除伪符</span>
               </button>
             )}
           </div>
@@ -4535,6 +4651,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
   const stepIdxRef = useRef(0);
   const lastSparkStepRef = useRef(0);
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   dialValRef.current = dialVal;
   stepIdxRef.current = stepIdx;
@@ -4572,7 +4689,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             stepIdxRef.current = nextIdx;
             setStepIdx(nextIdx);
             if (nextIdx >= VAULT_TARGETS.length) {
-              window.setTimeout(() => setStage(2), 540);
+              scheduleTimeout(() => setStage(2), 540);
               return;
             }
           }
@@ -4587,7 +4704,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
 
     rafId = window.requestAnimationFrame(loop);
     return () => window.cancelAnimationFrame(rafId);
-  }, [stage]);
+  }, [stage, scheduleTimeout]);
 
   const spinDialBy = (deltaUnits: number) => {
     const next = normalizeDial(dialValRef.current + deltaUnits);
@@ -4626,10 +4743,10 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
         setBreakerPull(100);
         minigameAudio.playHeavyThunk();
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 480);
+        scheduleTimeout(() => onSuccess(), 480);
       }
     },
-    [onSuccess]
+    [onSuccess, scheduleTimeout]
   );
 
   const updateBreakerFromEvent = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -4651,7 +4768,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
       {/* 2-Stage Header */}
       <div className="flex items-center gap-2 text-xs">
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
               : 'bg-yellow-500/25 border-yellow-300/60 text-yellow-100 font-medium'
@@ -4690,15 +4807,16 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                   }`}
                 >
                   <div className="text-[10px] opacity-80">{VAULT_LABELS[idx]}</div>
-                  <div className="font-mono text-sm font-extrabold">
-                    {done ? `✓ ${String(num).padStart(2, '0')}` : String(num).padStart(2, '0')}
+                  <div className="inline-flex items-center justify-center gap-1 font-mono text-sm font-extrabold tabular-nums">
+                    {done && <PixelUiIcon name="check" size={11} />}
+                    <span>{String(num).padStart(2, '0')}</span>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div className="text-xs text-yellow-200/90 text-center">
+          <div className="text-xs text-yellow-200/90 text-center tabular-nums">
             {stepIdx >= 3
               ? '三道黑金锁舌弹开！昭盛 51% 控股证据匣已开启！'
               : isNearTarget
@@ -4988,7 +5106,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             <button
               type="button"
               onClick={() => applyBreakerPull(breakerPull + 35)}
-              className="px-4 py-1.5 rounded-none bg-red-600/35 hover:bg-red-600/45 border border-red-400/60 text-red-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95"
+              className="px-4 py-1.5 rounded-none bg-red-600/35 hover:bg-red-600/45 border border-red-400/60 text-red-100 text-xs font-semibold flex items-center gap-1.5 tabular-nums active:scale-95"
             >
               <Power className="w-3.5 h-3.5" />
               向下拉动全城直播红闸 ({Math.round(breakerPull)}%)
@@ -5031,6 +5149,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
   const boltsRef = useRef<number[]>([0, 0, 0]);
   const fadersRef = useRef<number[]>(SOLAR_CHANNELS.map((c) => c.init));
   const completedRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   boltsRef.current = bolts;
   fadersRef.current = faders;
@@ -5042,10 +5161,10 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       if (boltsRef.current.every((v) => v >= 100)) return;
       setHordeBang(true);
       minigameAudio.playHeavyThunk();
-      window.setTimeout(() => setHordeBang(false), 260);
+      scheduleTimeout(() => setHordeBang(false), 260);
     }, 2400);
     return () => window.clearInterval(id);
-  }, [stage]);
+  }, [stage, scheduleTimeout]);
 
   // Stage 2 stabilization check when all 3 faders are in 65%..85%
   useEffect(() => {
@@ -5101,10 +5220,10 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       setActiveBolt(null);
       if (updated.every((v) => v >= 100)) {
         soundEngine.playDoorOpen();
-        window.setTimeout(() => setStage(2), 560);
+        scheduleTimeout(() => setStage(2), 560);
       }
     }
-  }, []);
+  }, [scheduleTimeout]);
 
   const updateBoltFromPointer = (e: React.PointerEvent<SVGSVGElement>, boltIdx: number) => {
     const svg = doorSvgRef.current;
@@ -5137,7 +5256,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
       {/* 2-Stage Stepper */}
       <div className="flex items-center gap-2 text-xs">
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
               : 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
@@ -5147,7 +5266,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         </span>
         <span className="text-slate-500">→</span>
         <span
-          className={`px-2.5 py-1 rounded-full border ${
+          className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-100 font-medium'
               : 'bg-slate-900/60 border-slate-700 text-slate-400'
@@ -5260,7 +5379,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     fontSize="9"
                     fontWeight="bold"
                   >
-                    {locked ? '✓ 已焊封' : '绿光装甲槽'}
+                    {locked ? '已焊封' : '绿光装甲槽'}
                   </text>
 
                   {/* Sliding Heavy Steel Hydraulic Bolt */}
@@ -5291,18 +5410,25 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
             {BUNKER_BOLTS.map((b, idx) => {
               const locked = bolts[idx] >= 100;
               return (
-                <button
+                  <button
                   key={b.id}
                   type="button"
                   disabled={locked}
                   onClick={() => setBoltVal(idx, 100)}
-                  className={`px-3 py-1 rounded-lg border text-xs font-medium transition-all ${
+                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-xs font-medium transition-all ${
                     locked
                       ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 cursor-default'
                       : 'bg-slate-900/80 hover:bg-emerald-950/60 border-emerald-500/40 text-emerald-100 active:scale-95'
                   }`}
                 >
-                  {locked ? `✓ ${b.label}` : `推锁${b.label} →`}
+                  {locked ? (
+                    <>
+                      <PixelUiIcon name="check" size={11} />
+                      <span>{b.label}</span>
+                    </>
+                  ) : (
+                    <span>推锁{b.label} →</span>
+                  )}
                 </button>
               );
             })}
@@ -5310,7 +5436,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 w-full max-w-md">
-          <div className="text-xs text-emerald-200 flex items-center gap-1.5 text-center">
+          <div className="text-xs text-emerald-200 flex items-center gap-1.5 text-center tabular-nums">
             <Sliders className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
             {safeChannelsCount >= 3
               ? `全系统进入绿区稳态！堡垒锁定中 ${Math.round(stabilizeProg * 100)}%`
@@ -5318,13 +5444,13 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           </div>
 
           {/* 3 Illuminated Solar Bunker Power Faders */}
-          <div className="w-full grid grid-cols-3 gap-3 rounded-none bg-[#0e1513] border-2 border-emerald-500/35 p-3.5">
+          <div className="w-full grid grid-cols-3 gap-3 rounded-none bg-[#0e1513] border-2 border-emerald-500/35 p-3">
             {SOLAR_CHANNELS.map((ch, idx) => {
               const val = faders[idx];
               const isSafe = val >= 65 && val <= 85;
               const isOverload = val > 85;
               return (
-                <div key={ch.id} className="flex flex-col items-center gap-2">
+                <div key={ch.id} className="flex flex-col items-center gap-1.5">
                   <div className="text-center">
                     <div className="inline-flex items-center justify-center gap-1 text-xs font-bold text-emerald-100">
                       <PixelUiIcon name={ch.icon} size={13} />
@@ -5335,7 +5461,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
                   {/* Interactive Vertical Fader Rail (Pointer-Captured Drag) */}
                   <div
-                    className="relative w-12 h-36 rounded-none bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
+                    className="relative w-12 h-[min(136px,24vh)] min-h-[104px] rounded-none bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -5380,11 +5506,12 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                   </div>
 
                   <div
-                    className={`font-mono text-xs font-bold ${
+                    className={`inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums ${
                       isSafe ? 'text-emerald-300' : isOverload ? 'text-red-300' : 'text-amber-300'
                     }`}
                   >
-                    {val}% {isSafe ? '✓' : isOverload ? '过载' : '偏低'}
+                    <span>{val}%</span>
+                    {isSafe ? <PixelUiIcon name="check" size={11} /> : <span>{isOverload ? '过载' : '偏低'}</span>}
                   </div>
 
                   {/* Fine +/- Tap Buttons */}
@@ -5418,7 +5545,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                 style={{ width: `${Math.round(stabilizeProg * 100)}%` }}
               />
             </div>
-            <span className="font-mono w-10 text-right">{Math.round(stabilizeProg * 100)}%</span>
+            <span className="font-mono w-10 text-right tabular-nums">{Math.round(stabilizeProg * 100)}%</span>
           </div>
         </div>
       )}
@@ -5441,6 +5568,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const [selected, setSelected] = useState<string[]>([]);
   const [wrongFlash, setWrongFlash] = useState<string | null>(null);
   const doneRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const handlePick = (plaque: (typeof RHYME_PLAQUES)[number]) => {
     if (doneRef.current || selected.includes(plaque.id)) return;
@@ -5457,7 +5585,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
     } else {
       minigameAudio.playErrorBuzz();
       setWrongFlash(plaque.id);
-      window.setTimeout(() => {
+      scheduleTimeout(() => {
         setWrongFlash(null);
         setSelected([]);
       }, 460);
@@ -5466,11 +5594,11 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
 
   return (
     <div className="flex flex-col items-center gap-2.5">
-      <div className="flex items-center gap-2 text-xs text-rose-200/90">
+      <div className="flex items-center gap-2 text-xs text-rose-200/90 tabular-nums">
         {[1, 2, 3, 4].map((n) => (
           <span
             key={n}
-            className={`px-2.5 py-0.5 rounded-full border font-mono ${
+            className={`px-2.5 py-0.5 rounded-full border font-mono tabular-nums ${
               selected.length >= n
                 ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                 : 'bg-slate-900/70 border-rose-500/30 text-slate-400'
@@ -5505,8 +5633,9 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                   <span>{pl.tag}</span>
                 </span>
                 {isPicked && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-400/25 text-emerald-200 text-[10px] font-black">
-                    ✓ 第 {idx + 1} 序
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-400/25 text-emerald-200 text-[10px] font-black tabular-nums">
+                    <PixelUiIcon name="check" size={10} />
+                    <span>第 {idx + 1} 序</span>
                   </span>
                 )}
               </div>
@@ -5516,8 +5645,15 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         })}
       </div>
 
-      <div className="text-[11px] text-rose-200/80">
-        {wrongFlash ? '✕ 童谣顺序错乱，铜锁弹回！请重新按 一→二→三→四 排布' : '按童谣数字与案发先后顺序依次按下四枚黄铜铭牌'}
+      <div className="text-[11px] text-rose-200/80 flex items-center justify-center gap-1">
+        {wrongFlash ? (
+          <>
+            <PixelUiIcon name="warning" size={11} />
+            <span>童谣顺序错乱，铜锁弹回！请重新按 一→二→三→四 排布</span>
+          </>
+        ) : (
+          <span>按童谣数字与案发先后顺序依次按下四枚黄铜铭牌</span>
+        )}
       </div>
     </div>
   );
@@ -5532,10 +5668,12 @@ const MIRROR_TARGETS = [1, 3, 1] as const; // 0=0°, 1=45°(\), 2=90°, 3=135°(
 export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [angles, setAngles] = useState<[number, number, number]>([0, 2, 0]);
   const doneRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const m1Ok = angles[0] === MIRROR_TARGETS[0];
   const m2Ok = m1Ok && angles[1] === MIRROR_TARGETS[1];
   const m3Ok = m2Ok && angles[2] === MIRROR_TARGETS[2];
+  const alignedCount = angles.filter((a, i) => a === MIRROR_TARGETS[i]).length;
 
   const rotateMirror = (idx: 0 | 1 | 2) => {
     if (doneRef.current) return;
@@ -5550,7 +5688,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
       ) {
         doneRef.current = true;
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 380);
+        scheduleTimeout(() => onSuccess(), 380);
       }
       return next;
     });
@@ -5564,8 +5702,11 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
   return (
     <div className="flex flex-col items-center gap-2.5">
+      <div className="text-xs text-fuchsia-200/90 bg-fuchsia-950/45 border border-fuchsia-400/35 rounded-full px-3.5 py-1 tabular-nums">
+        已校准折射镜：{alignedCount} / 3 {m3Ok ? '· 光路已贯通！' : '· 点击旋转三枚黄铜棱镜'}
+      </div>
       <div className="w-full max-w-md rounded-none border-2 border-fuchsia-400/35 bg-[#090814] p-2">
-        <svg viewBox="0 0 360 205" className="w-full h-[min(200px,38vh)] min-h-[140px] select-none">
+        <svg viewBox="0 0 360 205" className="w-full h-[min(200px,36vh)] min-h-[136px] select-none">
           {/* Optical guide grid */}
           <line x1="25" y1="60" x2="110" y2="60" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
           <line x1="110" y1="60" x2="110" y2="155" stroke="#3b0764" strokeWidth="2" strokeDasharray="4 4" />
@@ -5585,7 +5726,7 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           {/* Target Photoreceptor */}
           <circle cx="250" cy="48" r="15" fill={m3Ok ? '#065f46' : '#1e1b4b'} stroke={m3Ok ? '#34d399' : '#f0abfc'} strokeWidth="2.5" />
           <text x="250" y="25" textAnchor="middle" fill={m3Ok ? '#6ee7b7' : '#f5d0fe'} fontSize="10" fontWeight="bold">
-            {m3Ok ? '✓ 密档已开' : '密档光眼'}
+            {m3Ok ? '密档已开' : '密档光眼'}
           </text>
 
           {/* Three Clickable Rotating Brass Mirrors */}
@@ -5643,11 +5784,12 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
   const [lampLit, setLampLit] = useState<'none' | '.' | '-'>('none');
   const [errorFlash, setErrorFlash] = useState(false);
   const doneRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
 
   const sendSignal = (sig: '.' | '-') => {
     if (doneRef.current) return;
     setLampLit(sig);
-    window.setTimeout(() => setLampLit('none'), sig === '.' ? 140 : 280);
+    scheduleTimeout(() => setLampLit('none'), sig === '.' ? 140 : 280);
 
     if (MORSE_PATTERN[step] === sig) {
       minigameAudio.playNote(sig === '.' ? 880 : 620, sig === '.' ? 0.1 : 0.24, 'sine');
@@ -5656,13 +5798,13 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
       if (next >= MORSE_PATTERN.length) {
         doneRef.current = true;
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 320);
+        scheduleTimeout(() => onSuccess(), 320);
       }
     } else {
       minigameAudio.playErrorBuzz();
       setErrorFlash(true);
       setStep(0);
-      window.setTimeout(() => setErrorFlash(false), 420);
+      scheduleTimeout(() => setErrorFlash(false), 420);
     }
   };
 
@@ -5679,7 +5821,7 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
         }`}
       >
         <Radio className="w-8 h-8" />
-        <span className="text-[11px] font-black mt-1">
+        <span className="text-[11px] font-black mt-1 tabular-nums">
           {lampLit === '.' ? '短闪 ·' : lampLit === '-' ? '长闪 —' : `进度 ${step}/${MORSE_PATTERN.length}`}
         </span>
       </div>
@@ -5744,6 +5886,9 @@ const DIR_ARROWS = ['▲ 北', '► 东', '▼ 南', '◄ 西'] as const;
 export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [dirs, setDirs] = useState<[number, number, number, number]>([0, 1, 2, 3]);
   const doneRef = useRef(false);
+  const { scheduleTimeout } = useSafeTimeouts();
+
+  const alignedCount = TALISMAN_STONES.filter((st, i) => dirs[i] === st.targetDir).length;
 
   const rotateStone = (idx: 0 | 1 | 2 | 3) => {
     if (doneRef.current) return;
@@ -5755,7 +5900,7 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
       if (allAligned) {
         doneRef.current = true;
         soundEngine.playSecretUnlock();
-        window.setTimeout(() => onSuccess(), 360);
+        scheduleTimeout(() => onSuccess(), 360);
       }
       return next;
     });
@@ -5763,6 +5908,9 @@ export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess 
 
   return (
     <div className="flex flex-col items-center gap-2.5">
+      <div className="text-xs text-amber-200/90 bg-amber-950/45 border border-amber-400/35 rounded-full px-3.5 py-1 tabular-nums">
+        已镇印符石：{alignedCount} / 4 {alignedCount === 4 ? '· 四象阵眼已合！' : '· 旋转石碑令箭头指向阵眼'}
+      </div>
       <div className="grid grid-cols-3 gap-2 w-full max-w-xs items-center justify-items-center">
         <div />
         {/* North stone (idx 0) */}
@@ -5859,84 +6007,129 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const [completedBanner, setCompletedBanner] = useState(false);
   const [showAssist, setShowAssist] = useState(false);
   const [showTip, setShowTip] = useState(false);
+  const [resetNonce, setResetNonce] = useState(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const firedRef = useRef(false);
+  const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
 
   // Reset per game open & reveal subtle accessibility assist after 12s
   useEffect(() => {
+    clearAllTimeouts();
     firedRef.current = false;
     setCompletedBanner(false);
     setShowAssist(false);
     setShowTip(false);
+    setResetNonce(0);
     if (!gameId) return;
     const t = window.setTimeout(() => setShowAssist(true), 12000);
     return () => window.clearTimeout(t);
-  }, [gameId]);
+  }, [gameId, clearAllTimeouts]);
 
-  // Escape closes modal cleanly
+  // Fullscreen-first Escape & H hint toggle (guarded against editable inputs, modifiers & IME)
   useEffect(() => {
     if (!gameId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !completedBanner) {
-        onClose();
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (exitActiveModalFullscreen(modalRef.current)) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (document.fullscreenElement) {
+          return;
+        }
+        if (!completedBanner) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          onClose();
+        }
+        return;
+      }
+      if (
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        isEditableKeyboardTarget(e.target)
+      ) {
+        return;
+      }
+      if (!completedBanner && (e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setShowTip((v) => !v);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [gameId, completedBanner, onClose]);
 
   const handleSuccess = useCallback(() => {
     if (!gameId || firedRef.current) return;
     firedRef.current = true;
     setCompletedBanner(true);
-    window.setTimeout(() => {
+    scheduleTimeout(() => {
       onComplete(gameId);
     }, 850);
-  }, [gameId, onComplete]);
+  }, [gameId, onComplete, scheduleTimeout]);
+
+  const handleResetGame = useCallback(() => {
+    if (!gameId || completedBanner || firedRef.current) return;
+    soundEngine.playClick();
+    setResetNonce((n) => n + 1);
+  }, [gameId, completedBanner]);
 
   if (!gameId) return null;
 
   const meta = MYSTERY_MINIGAME_META[gameId];
+  const instanceKey = `${gameId}-${resetNonce}`;
 
   const renderGame = () => {
     switch (gameId) {
       case 'ghost_helm_wheel':
-        return <GhostHelmWheelGame onSuccess={handleSuccess} />;
+        return <GhostHelmWheelGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'ghost_astrolabe_dial':
-        return <GhostAstrolabeDialGame onSuccess={handleSuccess} />;
+        return <GhostAstrolabeDialGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'lighthouse_clockwork':
-        return <LighthouseClockworkGame onSuccess={handleSuccess} />;
+        return <LighthouseClockworkGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'lighthouse_fresnel':
-        return <LighthouseFresnelGame onSuccess={handleSuccess} />;
+        return <LighthouseFresnelGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'zoo_whale_sonar':
-        return <ZooWhaleSonarGame onSuccess={handleSuccess} />;
+        return <ZooWhaleSonarGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'zoo_uv_keypad':
-        return <ZooUvKeypadGame onSuccess={handleSuccess} />;
+        return <ZooUvKeypadGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'maple_bamboo_flute':
-        return <MapleBambooFluteGame onSuccess={handleSuccess} />;
+        return <MapleBambooFluteGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'maple_lantern_seal':
-        return <MapleLanternSealGame onSuccess={handleSuccess} />;
+        return <MapleLanternSealGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'manor_radio_tuner':
-        return <ManorRadioTunerGame onSuccess={handleSuccess} />;
+        return <ManorRadioTunerGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'manor_clock_deduction':
-        return <ManorClockDeductionGame onSuccess={handleSuccess} />;
+        return <ManorClockDeductionGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'k404_pocketwatch_rewind':
-        return <K404PocketwatchRewindGame onSuccess={handleSuccess} />;
+        return <K404PocketwatchRewindGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'k404_locomotive_breaker':
-        return <K404LocomotiveBreakerGame onSuccess={handleSuccess} />;
+        return <K404LocomotiveBreakerGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'gaokao_omr_decrypt':
-        return <GaokaoOmrDecryptGame onSuccess={handleSuccess} />;
+        return <GaokaoOmrDecryptGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'zhenjia_vault_equity':
-        return <ZhenjiaVaultEquityGame onSuccess={handleSuccess} />;
+        return <ZhenjiaVaultEquityGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'moshi_bunker_seal':
-        return <MoshiBunkerSealGame onSuccess={handleSuccess} />;
+        return <MoshiBunkerSealGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'manor_rhyme_cipher':
-        return <ManorRhymeCipherGame onSuccess={handleSuccess} />;
+        return <ManorRhymeCipherGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'zoo_mirror_maze':
-        return <ZooMirrorMazeGame onSuccess={handleSuccess} />;
+        return <ZooMirrorMazeGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'ship_morse_lamp':
-        return <ShipMorseLampGame onSuccess={handleSuccess} />;
+        return <ShipMorseLampGame key={instanceKey} onSuccess={handleSuccess} />;
       case 'maple_talisman_seal':
-        return <MapleTalismanSealGame onSuccess={handleSuccess} />;
+        return <MapleTalismanSealGame key={instanceKey} onSuccess={handleSuccess} />;
     }
   };
 
@@ -5971,16 +6164,17 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       aria-label={meta.title}
     >
       <div
-        className="px-modal relative w-full max-w-xl max-h-[96dvh] text-slate-100"
+        ref={modalRef}
+        className="px-modal relative flex w-full max-w-xl max-h-[min(96dvh,calc(100dvh-16px))] flex-col overflow-hidden text-slate-100"
       >
-        {/* Single-line Header */}
-        <div className="px-modal-head items-center gap-2 px-3.5 py-2">
+        {/* Strictly Single-Line Header */}
+        <div className="px-modal-head shrink-0 flex-nowrap items-center gap-2 px-3.5 py-2 [@media(max-height:640px)]:py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className={`shrink-0 px-1.5 py-0.5 border-2 text-[10px] font-black leading-none ${meta.accentBadge}`}>
+            <span className={`shrink-0 whitespace-nowrap px-1.5 py-0.5 border-2 text-[10px] font-black leading-none ${meta.accentBadge}`}>
               {meta.chapterTag}
             </span>
-            <PixelUiIcon name="sparkle" size={13} />
-            <h3 className="truncate text-sm font-black tracking-wide text-amber-50">{meta.title}</h3>
+            <PixelUiIcon name="sparkle" size={13} className="shrink-0" />
+            <h3 className="min-w-0 truncate text-sm font-black tracking-wide text-amber-50">{meta.title}</h3>
           </div>
           <button
             type="button"
@@ -5996,24 +6190,55 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         </div>
 
         {/* Interactive Stage Body */}
-        <div className={`min-h-0 flex-1 overflow-y-auto bg-gradient-to-b ${meta.accentGlow} px-3 py-2 [@media(min-height:520px)]:px-5 [@media(min-height:520px)]:py-2.5`}>
+        <div className={`min-h-0 flex-1 overflow-y-auto bg-gradient-to-b ${meta.accentGlow} px-3 py-2 [@media(min-height:520px)]:px-4 [@media(min-height:520px)]:py-2.5`}>
           <div className="mb-2 text-center text-[11px] font-medium leading-snug text-slate-300/90">
             {meta.subtitle}
           </div>
           {renderGame()}
         </div>
 
-        {/* Footer with gentle tip & delayed accessibility assist */}
+        {/* Collapsible Strategy Hint Banner */}
+        {showTip && !completedBanner && (
+          <div className="shrink-0 flex items-start gap-2 border-t-2 border-amber-400/40 bg-amber-950/55 px-3.5 py-1.5 text-[11px] leading-snug text-amber-100">
+            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+            <span className="min-w-0 flex-1">{meta.helperTip}</span>
+          </div>
+        )}
+
+        {/* Footer with Strategy Hint Toggle Pill, Reset Mechanism, Delayed Assist & Leave */}
         <div className="shrink-0 px-3.5 py-1.5 border-t-2 border-[var(--px-ink)] bg-[#140f24] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <button
-            type="button"
-            onClick={() => setShowTip((v) => !v)}
-            className="text-amber-300 hover:text-amber-200 flex items-center gap-1 font-bold cursor-pointer"
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            {showTip ? meta.helperTip : '操作提示'}
-          </button>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={completedBanner}
+              aria-pressed={showTip}
+              onClick={() => {
+                soundEngine.playClick();
+                setShowTip((v) => !v);
+              }}
+              className={`px-btn min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] disabled:opacity-45 ${
+                showTip ? 'px-btn-accent' : ''
+              }`}
+              title="切换思路提示 (快捷键 H)"
+            >
+              <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+              <span>思路提示</span>
+              <kbd className="hidden border border-current/40 px-1 font-mono text-[9px] leading-tight opacity-85 sm:inline">
+                H
+              </kbd>
+            </button>
+            <button
+              type="button"
+              disabled={completedBanner}
+              onClick={handleResetGame}
+              className="px-btn min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] disabled:opacity-45"
+              title="重置当前机关至初始状态"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>重置机关</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-1.5">
             {showAssist && !completedBanner && (
               <button
                 type="button"
@@ -6021,14 +6246,18 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
                   soundEngine.playSecretUnlock();
                   handleSuccess();
                 }}
-                className="px-btn px-btn-accent min-h-0 px-2.5 py-1 text-[11px]"
+                className="px-btn px-btn-accent min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
               >
-                ✦ 自动辅助校准
+                <PixelUiIcon name="sparkle" size={11} />
+                <span>自动辅助校准</span>
               </button>
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                soundEngine.playClick();
+                onClose();
+              }}
               className="px-btn min-h-0 px-2.5 py-1 text-[11px]"
             >
               暂离

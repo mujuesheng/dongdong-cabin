@@ -43,9 +43,93 @@ export interface HorrorChaseState {
   roarCd: number;
   proximity: number; // 0 (far) -> 1 (right behind player)
   bannerText: string;
+  /** Pre-allocated blood drop pool (active entries are [0..bloodDropCount-1]) */
   bloodDrops: BloodDrop[];
+  /** Number of active entries currently used in `bloodDrops` */
+  bloodDropCount: number;
   /** Brief flash/tremor when monster bursts out */
   burstShake: number;
+  /** Current pursuer-to-player pixel distance */
+  lastDist: number;
+  /** Previous frame player X for zero-boilerplate panic-sprint velocity detection */
+  lastPlayerX: number;
+  /** Smoothed player horizontal speed (px/s) */
+  playerSpeed: number;
+  /** Last horizontal movement direction (-1 left, 0 idle, 1 right) */
+  lastMoveDir: -1 | 0 | 1;
+  /** Whether the player is currently panic-sprinting */
+  isSprinting: boolean;
+  /** Panic-sprint stamina ratio (0..1) */
+  stamina: number;
+}
+
+export interface ChaseStepOpts {
+  /** Optional explicit sprint flag from host game */
+  sprinting?: boolean;
+  /** Optional explicit stamina ratio (0..1) from host game */
+  stamina?: number;
+}
+
+export interface ChaseRenderOpts {
+  /** Optional explicit sprint flag override */
+  sprinting?: boolean;
+  /** Optional explicit stamina ratio (0..1) override */
+  stamina?: number;
+}
+
+const MAX_BLOOD_DROPS = 36;
+const SIDES: readonly (-1 | 1)[] = [-1, 1];
+const BLOOD_DROP_MAIN_STYLE = 'rgba(136, 19, 55, 0.82)';
+const BLOOD_DROP_HI_STYLE = 'rgba(220, 38, 38, 0.55)';
+const FONT_HUD_BOLD = 'bold 11px "Microsoft YaHei", monospace';
+const FONT_HUD_MICRO = 'bold 9px "Microsoft YaHei", monospace';
+
+// Precomputed static RGBA & label tables (STRICT ZERO per-frame string/gradient allocations)
+const DARK_OUTER_STYLES: readonly string[] = Array.from({ length: 16 }, (_, i) => {
+  const a = 0.54 + (i / 15) * 0.36;
+  return `rgba(5, 1, 6, ${a.toFixed(3)})`;
+});
+
+const DARK_MID_STYLES: readonly string[] = Array.from({ length: 16 }, (_, i) => {
+  const a = 0.24 + (i / 15) * 0.24;
+  return `rgba(10, 2, 8, ${a.toFixed(3)})`;
+});
+
+const PULSE_RED_STYLES: readonly string[] = Array.from({ length: 16 }, (_, i) => {
+  const a = 0.08 + (i / 15) * 0.58;
+  return `rgba(185, 28, 28, ${a.toFixed(3)})`;
+});
+
+const EMERALD_FG_STYLES: readonly string[] = Array.from({ length: 12 }, (_, i) => {
+  const a = 0.48 + (i / 11) * 0.48;
+  return `rgba(52, 211, 153, ${a.toFixed(3)})`;
+});
+
+const EMERALD_BG_STYLES: readonly string[] = Array.from({ length: 12 }, (_, i) => {
+  const a = 0.62 + (i / 11) * 0.26;
+  return `rgba(4, 24, 18, ${a.toFixed(3)})`;
+});
+
+const DIST_METER_LABELS: readonly string[] = Array.from(
+  { length: 100 },
+  (_, i) => `${(i / 10).toFixed(1)}m`
+);
+
+const _stalkDrawOpts: HorrorFurryDrawOpts = {
+  kind: 'fireplace_wraith',
+  facing: 1,
+  t: 0,
+  scale: 1,
+  emergeFrac: 1,
+  mode: 'stalk',
+};
+
+function createBloodDropPool(): BloodDrop[] {
+  const pool: BloodDrop[] = new Array<BloodDrop>(MAX_BLOOD_DROPS);
+  for (let i = 0; i < MAX_BLOOD_DROPS; i++) {
+    pool[i] = { x: 0, y: 0, w: 0, h: 0, alpha: 0.82 };
+  }
+  return pool;
 }
 
 export function createHorrorChaseState(): HorrorChaseState {
@@ -65,8 +149,15 @@ export function createHorrorChaseState(): HorrorChaseState {
     roarCd: 0,
     proximity: 0,
     bannerText: '',
-    bloodDrops: [],
+    bloodDrops: createBloodDropPool(),
+    bloodDropCount: 0,
     burstShake: 0,
+    lastDist: 280,
+    lastPlayerX: -1,
+    playerSpeed: 0,
+    lastMoveDir: 0,
+    isSprinting: false,
+    stamina: 1,
   };
 }
 
@@ -176,10 +267,9 @@ function playProximityHeartbeat(proximity: number): void {
   const now = ctx.currentTime;
   const vol = Math.max(0.16, Math.min(1, soundEngine.getSfxVolume())) * (0.26 + proximity * 0.36);
 
-  for (const [offset, amp] of [
-    [0, vol],
-    [0.14, vol * 0.68],
-  ] as const) {
+  for (let i = 0; i < 2; i++) {
+    const offset = i === 0 ? 0 : 0.14;
+    const amp = i === 0 ? vol : vol * 0.68;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'sine';
@@ -263,8 +353,14 @@ export function spawnHorrorChaser(
   chase.proximity = 0.3;
   chase.bannerText =
     opts.bannerText ?? '! 诡异破壁而出！快逃向左右房门离开当前场景！';
-  chase.bloodDrops = [];
+  chase.bloodDropCount = 0;
   chase.burstShake = 1.0;
+  chase.lastDist = Math.abs(opts.playerX - opts.originX);
+  chase.lastPlayerX = opts.playerX;
+  chase.playerSpeed = 0;
+  chase.lastMoveDir = 0;
+  chase.isSprinting = false;
+  chase.stamina = 1;
 
   playMonsterSpawnRoar();
   return true;
@@ -283,7 +379,13 @@ export function resetHorrorChase(
   chase.elapsed = 0;
   chase.proximity = 0;
   chase.burstShake = 0;
-  chase.bloodDrops = [];
+  chase.bloodDropCount = 0;
+  chase.lastDist = 280;
+  chase.lastPlayerX = -1;
+  chase.playerSpeed = 0;
+  chase.lastMoveDir = 0;
+  chase.isSprinting = false;
+  chase.stamina = 1;
   if (wasActive && playEscapeSound) {
     playChaseEscapeSlam();
   }
@@ -299,7 +401,8 @@ export function stepHorrorChase(
   rawDt: number,
   playerX: number,
   playerY: number,
-  currentRoomId: string
+  currentRoomId: string,
+  opts?: ChaseStepOpts
 ): 'idle' | 'emerging' | 'chasing' | 'caught' {
   if (chase.phase === 'idle' || chase.phase === 'caught') {
     return chase.phase;
@@ -315,9 +418,35 @@ export function stepHorrorChase(
   chase.elapsed += dt;
   chase.burstShake = Math.max(0, chase.burstShake - dt * 1.6);
 
+  // Track player sprint velocity & stamina with zero per-frame allocations
+  if (chase.lastPlayerX >= 0) {
+    const moveDelta = playerX - chase.lastPlayerX;
+    const instSpeed = Math.abs(moveDelta) / dt;
+    chase.playerSpeed += (instSpeed - chase.playerSpeed) * Math.min(1, dt * 12);
+    if (moveDelta > 0.35) {
+      chase.lastMoveDir = 1;
+    } else if (moveDelta < -0.35) {
+      chase.lastMoveDir = -1;
+    } else if (chase.playerSpeed < 18) {
+      chase.lastMoveDir = 0;
+    }
+  }
+  chase.lastPlayerX = playerX;
+
+  const sprinting = opts?.sprinting !== undefined ? opts.sprinting : chase.playerSpeed > 115;
+  chase.isSprinting = sprinting;
+  if (opts?.stamina !== undefined) {
+    chase.stamina = opts.stamina < 0 ? 0 : opts.stamina > 1 ? 1 : opts.stamina;
+  } else if (sprinting) {
+    chase.stamina = Math.max(0.14, chase.stamina - dt * 0.24);
+  } else {
+    chase.stamina = Math.min(1, chase.stamina + dt * 0.36);
+  }
+
   const dx = playerX - chase.x;
   const dy = playerY - chase.y;
   const dist = Math.hypot(dx, dy);
+  chase.lastDist = dist;
   chase.facing = dx >= 0 ? 1 : -1;
   chase.proximity = Math.max(0, Math.min(1, 1 - dist / 280));
 
@@ -336,24 +465,29 @@ export function stepHorrorChase(
   const rubberSpeed =
     dist > 180 ? chase.speed * 1.18 : dist < 72 ? chase.speed * 0.94 : chase.speed;
   // Uncanny stutter-lunge cadence (surges forward on jerky half-second beats!)
-  const lungePulse = 0.78 + 0.44 * Math.pow(Math.max(0, Math.sin(chase.elapsed * 7.5)), 2);
+  const lungeSin = Math.sin(chase.elapsed * 7.5);
+  const lungePos = lungeSin > 0 ? lungeSin : 0;
+  const lungePulse = 0.78 + 0.44 * lungePos * lungePos;
   const stepDist = rubberSpeed * lungePulse * dt;
 
   if (dist > 1) {
     chase.x += (dx / dist) * stepDist;
     // Align gently to player's walkway Y
-    chase.y += ((playerY - chase.y) / Math.max(1, Math.abs(playerY - chase.y))) * Math.min(Math.abs(playerY - chase.y), 48 * dt);
+    const dyAbs = Math.abs(playerY - chase.y);
+    if (dyAbs > 0.01) {
+      chase.y += ((playerY - chase.y) / dyAbs) * Math.min(dyAbs, 48 * dt);
+    }
   }
 
-  // Drip crimson blood drops along the floor behind the stalker
-  if (Math.random() < dt * 8.5 && chase.bloodDrops.length < 36) {
-    chase.bloodDrops.push({
-      x: Math.round(chase.x + (Math.random() - 0.5) * 20),
-      y: Math.round(chase.y + 8 + (Math.random() - 0.5) * 10),
-      w: 3 + Math.floor(Math.random() * 5),
-      h: 2 + Math.floor(Math.random() * 2),
-      alpha: 0.82,
-    });
+  // Drip crimson blood drops along the floor behind the stalker (zero-allocation pool reuse)
+  if (Math.random() < dt * 8.5 && chase.bloodDropCount < chase.bloodDrops.length) {
+    const slot = chase.bloodDrops[chase.bloodDropCount];
+    slot.x = Math.round(chase.x + (Math.random() - 0.5) * 20);
+    slot.y = Math.round(chase.y + 8 + (Math.random() - 0.5) * 10);
+    slot.w = 3 + Math.floor(Math.random() * 5);
+    slot.h = 2 + Math.floor(Math.random() * 2);
+    slot.alpha = 0.82;
+    chase.bloodDropCount += 1;
   }
 
   // Accelerating heartbeat + occasional roar
@@ -445,7 +579,9 @@ export function drawKoiHorrorFurryWraith(
 
   ctx.save();
   ctx.translate(Math.round(cx + twitchX), Math.round(footY));
-  ctx.scale(sc, sc);
+  if (sc !== 1) {
+    ctx.scale(sc, sc);
+  }
 
   if (emergeFrac < 0.99) {
     ctx.beginPath();
@@ -514,7 +650,8 @@ export function drawKoiHorrorFurryWraith(
   const armY = torsoY + 5;
   if (mode === 'execute_grab' || mode === 'execute_loom') {
     const spread = mode === 'execute_loom' ? 18 : 14;
-    for (const side of [-1, 1]) {
+    for (let si = 0; si < 2; si++) {
+      const side = SIDES[si];
       const ax = side * spread;
       p(ctx, ax - 4, armY, 8, 22, '#09040a');
       p(ctx, ax - 3, armY + 1, 6, 18, coatMid);
@@ -594,7 +731,8 @@ export function drawKoiHorrorFurryWraith(
   p(ctx, hx + 12, hy + 15, 5, 3, furMid);
 
   // 6d. Deep Hollow Shadow Eye Sockets + Burning Crimson Pinpricks + Wet Blood Tears!
-  for (const side of [-1, 1]) {
+  for (let si = 0; si < 2; si++) {
+    const side = SIDES[si];
     const ex = hx + side * 6;
     const ey = hy + 7;
     // Furrowed angry brow ridge
@@ -637,9 +775,136 @@ export function drawKoiHorrorFurryWraith(
   ctx.restore();
 }
 
+/** Draw a crisp integer-pixel stepped flashlight aperture (ZERO gradient/string allocations). */
+function drawSteppedFlashlightDarkness(
+  ctx: CanvasRenderingContext2D,
+  rw: number,
+  rh: number,
+  cx: number,
+  cy: number,
+  innerR: number,
+  outerR: number,
+  outerStyle: string,
+  midStyle: string
+): void {
+  const step = 4;
+  const topY = Math.max(0, Math.floor((cy - outerR) / step) * step);
+  const botY = Math.min(rh, Math.ceil((cy + outerR) / step) * step);
+
+  // Solid outer darkness above and below the vertical aperture span
+  if (topY > 0) {
+    ctx.fillStyle = outerStyle;
+    ctx.fillRect(0, 0, rw, topY);
+  }
+  if (botY < rh) {
+    ctx.fillStyle = outerStyle;
+    ctx.fillRect(0, botY, rw, rh - botY);
+  }
+
+  const innerR2 = innerR * innerR;
+  const outerR2 = outerR * outerR;
+
+  for (let y = topY; y < botY; y += step) {
+    const bandH = y + step > rh ? rh - y : step;
+    const dy = y + 2 - cy;
+    const dy2 = dy * dy;
+    const outerRem = outerR2 - dy2;
+    if (outerRem <= 0) {
+      ctx.fillStyle = outerStyle;
+      ctx.fillRect(0, y, rw, bandH);
+      continue;
+    }
+
+    const rxOuter = (Math.floor(Math.sqrt(outerRem)) & ~1);
+    const outLeft = cx - rxOuter;
+    const outRight = cx + rxOuter;
+
+    ctx.fillStyle = outerStyle;
+    if (outLeft > 0) {
+      ctx.fillRect(0, y, outLeft, bandH);
+    }
+    if (outRight < rw) {
+      ctx.fillRect(outRight, y, rw - outRight, bandH);
+    }
+
+    const innerRem = innerR2 - dy2;
+    ctx.fillStyle = midStyle;
+    if (innerRem <= 0) {
+      const spanL = outLeft < 0 ? 0 : outLeft;
+      const spanR = outRight > rw ? rw : outRight;
+      if (spanR > spanL) {
+        ctx.fillRect(spanL, y, spanR - spanL, bandH);
+      }
+    } else {
+      const rxInner = (Math.floor(Math.sqrt(innerRem)) & ~1);
+      const inLeft = cx - rxInner;
+      const inRight = cx + rxInner;
+
+      const penLL = outLeft < 0 ? 0 : outLeft;
+      const penLR = inLeft > rw ? rw : inLeft;
+      if (penLR > penLL) {
+        ctx.fillRect(penLL, y, penLR - penLL, bandH);
+      }
+
+      const penRL = inRight < 0 ? 0 : inRight;
+      const penRR = outRight > rw ? rw : outRight;
+      if (penRR > penRL) {
+        ctx.fillRect(penRL, y, penRR - penRL, bandH);
+      }
+    }
+  }
+}
+
+/** Crisp integer-pixel chevron glyph (`left` = -1, `right` = 1) drawn solely via fillRect. */
+function drawPixelChevron(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  dir: -1 | 1,
+  color: string
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  ctx.fillStyle = color;
+  if (dir < 0) {
+    ctx.fillRect(rx, ry, 2, 2);
+    ctx.fillRect(rx + 2, ry - 2, 2, 2);
+    ctx.fillRect(rx + 2, ry + 2, 2, 2);
+    ctx.fillRect(rx + 4, ry - 4, 2, 2);
+    ctx.fillRect(rx + 4, ry + 4, 2, 2);
+  } else {
+    ctx.fillRect(rx + 4, ry, 2, 2);
+    ctx.fillRect(rx + 2, ry - 2, 2, 2);
+    ctx.fillRect(rx + 2, ry + 2, 2, 2);
+    ctx.fillRect(rx, ry - 4, 2, 2);
+    ctx.fillRect(rx, ry + 4, 2, 2);
+  }
+}
+
+/** Crisp integer-pixel `!` danger glyph above the stalker. */
+function drawPixelDangerBang(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  critical: boolean
+): void {
+  const rx = Math.round(cx);
+  const ry = Math.round(cy);
+  ctx.fillStyle = '#090206';
+  ctx.fillRect(rx - 6, ry - 8, 12, 16);
+  ctx.fillStyle = critical ? '#ef4444' : '#f59e0b';
+  ctx.fillRect(rx - 5, ry - 7, 10, 14);
+  ctx.fillStyle = '#090206';
+  ctx.fillRect(rx - 4, ry - 6, 8, 12);
+  ctx.fillStyle = critical ? '#fef2f2' : '#fef3c7';
+  ctx.fillRect(rx - 1, ry - 5, 2, 6);
+  ctx.fillRect(rx - 1, ry + 3, 2, 2);
+}
+
 /**
  * Render the blood trail, roaring Koi-grade horror Furry stalker, classic pixel-horror
- * restricted flashlight cone darkness, proximity red pulse, and escape cue!
+ * stepped flashlight aperture, proximity red pulse, sprint/stamina/danger-distance HUD,
+ * and escape cues — with ZERO per-frame allocations and STRICT ZERO ctx.shadowBlur!
  */
 export function renderHorrorChaseOverlay(
   ctx: CanvasRenderingContext2D,
@@ -648,94 +913,274 @@ export function renderHorrorChaseOverlay(
   t: number,
   chase: HorrorChaseState,
   playerX: number,
-  playerY: number
+  playerY: number,
+  opts?: ChaseRenderOpts
 ): void {
   // Hide live chase overlay once caught so the in-scene execution takes over cleanly (zero duplicate monster!)
   if (chase.phase === 'idle' || chase.phase === 'caught') return;
 
-  ctx.save();
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const pxCenter = Math.round(playerX);
+  const pyCenter = Math.round(playerY);
+  const chaseX = Math.round(chase.x);
+  const chaseY = Math.round(chase.y + 14);
+  const sprinting = opts?.sprinting !== undefined ? opts.sprinting : chase.isSprinting;
+  const staminaRaw = opts?.stamina !== undefined ? opts.stamina : chase.stamina;
+  const stamina = staminaRaw < 0 ? 0 : staminaRaw > 1 ? 1 : staminaRaw;
 
-  // 1. Floor crimson blood-trail drops left by the pursuer
-  for (const drop of chase.bloodDrops) {
-    ctx.fillStyle = `rgba(136, 19, 55, ${drop.alpha.toFixed(2)})`;
-    ctx.fillRect(drop.x, drop.y, drop.w, drop.h);
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.55)';
-    ctx.fillRect(drop.x + 1, drop.y, Math.max(1, drop.w - 2), 1);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Floor crimson blood-trail drops left by the pursuer (zero-allocation pool iteration)
+  const dropCount =
+    chase.bloodDropCount < chase.bloodDrops.length
+      ? chase.bloodDropCount
+      : chase.bloodDrops.length;
+  for (let i = 0; i < dropCount; i++) {
+    const drop = chase.bloodDrops[i];
+    const dx = Math.round(drop.x);
+    const dy = Math.round(drop.y);
+    const dw = Math.max(1, Math.round(drop.w));
+    const dh = Math.max(1, Math.round(drop.h));
+    ctx.fillStyle = BLOOD_DROP_MAIN_STYLE;
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.fillStyle = BLOOD_DROP_HI_STYLE;
+    ctx.fillRect(dx + 1, dy, dw > 2 ? dw - 2 : 1, 1);
   }
 
-  // 2. Render the Koi-grade Corrupted Horror Furry Stag-Wolf Wraith
+  // 2. Crisp integer-pixel sprint speed lines trailing behind player boots while fleeing
+  if (sprinting && chase.lastMoveDir !== 0) {
+    const trailDir = -chase.lastMoveDir;
+    const phaseShift = Math.floor(t * 24) % 4;
+    ctx.fillStyle = '#a7f3d0';
+    for (let s = 0; s < 3; s++) {
+      const len = 8 - s * 2;
+      const sx =
+        trailDir > 0
+          ? pxCenter + 12 + s * 4 + phaseShift
+          : pxCenter - 12 - len - s * 4 - phaseShift;
+      const sy = pyCenter - 2 - s * 5;
+      ctx.fillRect(Math.round(sx), Math.round(sy), len, 1);
+    }
+  }
+
+  // 3. Render the Koi-grade Corrupted Horror Furry Stag-Wolf Wraith (integer 1:1 pixel scale)
   const emergeFrac =
     chase.phase === 'emerging'
       ? Math.min(1, chase.elapsed / Math.max(0.1, chase.emergeDur))
       : 1;
-  drawKoiHorrorFurryWraith(ctx, chase.x, chase.y + 14, {
-    kind: chase.kind,
-    facing: chase.facing,
-    t,
-    scale: 1.04,
-    emergeFrac,
-    mode: 'stalk',
-  });
+  _stalkDrawOpts.kind = chase.kind;
+  _stalkDrawOpts.facing = chase.facing;
+  _stalkDrawOpts.t = t;
+  _stalkDrawOpts.scale = 1;
+  _stalkDrawOpts.emergeFrac = emergeFrac;
+  _stalkDrawOpts.mode = 'stalk';
+  drawKoiHorrorFurryWraith(ctx, chaseX, chaseY, _stalkDrawOpts);
 
-  // 3. Classic Indie Pixel Horror Restricted Flashlight Cone Darkness!
-  const flicker =
-    Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 0.16 : 0;
-  const coneRadius = Math.max(
-    78,
-    132 - chase.proximity * 38 - flicker * 42
+  // 4. Diegetic danger indicator above the pursuer & directional threat bracket beside player
+  if (chase.phase === 'emerging' || chase.proximity > 0.48) {
+    const bob = Math.floor(t * 8) % 2 === 0 ? 0 : -2;
+    drawPixelDangerBang(ctx, chaseX, chaseY - 110 + bob, chase.proximity > 0.68);
+  }
+  if (chase.proximity > 0.45) {
+    const threatSide: -1 | 1 = chaseX < pxCenter ? -1 : 1;
+    const bracketX = pxCenter + threatSide * 24;
+    const bracketY = pyCenter - 24;
+    const flash = Math.floor(t * (8 + chase.proximity * 8)) % 2 === 0;
+    drawPixelChevron(
+      ctx,
+      bracketX - (threatSide > 0 ? 0 : 6),
+      bracketY,
+      threatSide,
+      chase.proximity > 0.72 && flash ? '#fef2f2' : '#ef4444'
+    );
+  }
+
+  // 5. Classic 16-Bit Indie Pixel Horror Stepped Flashlight Aperture (ZERO RadialGradient allocation)
+  const flicker = Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
+  const innerR = Math.round(Math.max(54, 92 - chase.proximity * 24 - flicker * 16));
+  const outerR = Math.round(Math.max(118, 178 - chase.proximity * 38 - flicker * 24));
+  const darkLevel = Math.min(
+    15,
+    Math.max(0, Math.round((chase.proximity * 0.72 + flicker * 0.28) * 15))
   );
-  const darkAlpha = Math.min(0.88, 0.62 + chase.proximity * 0.22 + flicker);
-
-  const grad = ctx.createRadialGradient(
-    Math.round(playerX),
-    Math.round(playerY - 14),
-    Math.round(coneRadius * 0.34),
-    Math.round(playerX),
-    Math.round(playerY - 14),
-    Math.round(coneRadius * 2.15)
+  drawSteppedFlashlightDarkness(
+    ctx,
+    rw,
+    rh,
+    pxCenter,
+    pyCenter - 14,
+    innerR,
+    outerR,
+    DARK_OUTER_STYLES[darkLevel],
+    DARK_MID_STYLES[darkLevel]
   );
-  grad.addColorStop(0, 'rgba(6, 2, 8, 0)');
-  grad.addColorStop(0.55, `rgba(10, 2, 8, ${(darkAlpha * 0.52).toFixed(3)})`);
-  grad.addColorStop(1, `rgba(5, 1, 6, ${darkAlpha.toFixed(3)})`);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
 
-  // 4. Proximity blood-edge panic pulse
-  const pulse =
-    (0.18 + chase.proximity * 0.48) * (0.65 + 0.35 * Math.sin(t * (7 + chase.proximity * 10)));
-  const edgeW = 18 + Math.round(chase.proximity * 18);
-  ctx.fillStyle = `rgba(185, 28, 28, ${pulse.toFixed(3)})`;
-  ctx.fillRect(0, 0, w, edgeW);
-  ctx.fillRect(0, h - edgeW, w, edgeW);
-  ctx.fillRect(0, edgeW, edgeW, h - edgeW * 2);
-  ctx.fillRect(w - edgeW, edgeW, edgeW, h - edgeW * 2);
+  // 6. Proximity blood-edge panic pulse (quantized static RGBA LUT, integer edges)
+  const pulseNorm =
+    (0.18 + chase.proximity * 0.82) *
+    (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
+  const pulseIdx = Math.min(15, Math.max(0, Math.round(pulseNorm * 15)));
+  const edgeW = 14 + Math.round(chase.proximity * 16);
+  ctx.fillStyle = PULSE_RED_STYLES[pulseIdx];
+  ctx.fillRect(0, 0, rw, edgeW);
+  ctx.fillRect(0, rh - edgeW, rw, edgeW);
+  ctx.fillRect(0, edgeW, edgeW, rh - edgeW * 2);
+  ctx.fillRect(rw - edgeW, edgeW, edgeW, rh - edgeW * 2);
 
-  // 5. Pulsing Escape Door Arrows at far left & far right edges
-  const arrowPulse = 0.55 + 0.45 * Math.sin(t * 10);
-  ctx.fillStyle = `rgba(16, 185, 129, ${(0.88 * arrowPulse).toFixed(3)})`;
-  ctx.font = 'bold 11px "Microsoft YaHei", monospace';
+  // 7. Pulsing Framed Pixel Escape Door Cues at far left & far right edges
+  const arrowPulse = 0.5 + 0.5 * Math.sin(t * 10);
+  const arrowIdx = Math.min(11, Math.max(0, Math.round(arrowPulse * 11)));
+  const arrowFg = EMERALD_FG_STYLES[arrowIdx];
+  const arrowBg = EMERALD_BG_STYLES[arrowIdx];
+  const arrowMidY = Math.round(rh * 0.56);
+  const badgeW = 74;
+  const badgeH = 22;
+  const badgeTop = arrowMidY - 11;
+  const leftShift = Math.floor(t * 6) % 2 === 0 ? 0 : -2;
+  const rightShift = -leftShift;
+
+  // Left escape badge
+  const lx = 10 + leftShift;
+  ctx.fillStyle = arrowBg;
+  ctx.fillRect(lx, badgeTop, badgeW, badgeH);
+  ctx.fillStyle = arrowFg;
+  ctx.fillRect(lx, badgeTop, badgeW, 1);
+  ctx.fillRect(lx, badgeTop + badgeH - 1, badgeW, 1);
+  ctx.fillRect(lx, badgeTop, 2, badgeH);
+  ctx.fillRect(lx + badgeW - 1, badgeTop, 1, badgeH);
+  drawPixelChevron(ctx, lx + 6, arrowMidY - 1, -1, arrowFg);
+  ctx.font = FONT_HUD_BOLD;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('← 逃离房门!', 12, Math.round(h * 0.56));
-  ctx.textAlign = 'right';
-  ctx.fillText('逃离房门! →', w - 12, Math.round(h * 0.56));
+  ctx.fillStyle = arrowFg;
+  ctx.fillText('逃离房门', lx + 16, arrowMidY);
 
-  // 6. Urgent top-center panic strip
-  const bw = 348;
-  const bx = Math.round((w - bw) / 2);
-  ctx.fillStyle = 'rgba(28, 4, 10, 0.92)';
-  ctx.fillRect(bx, 10, bw, 26);
+  // Right escape badge
+  const rx = rw - 10 - badgeW + rightShift;
+  ctx.fillStyle = arrowBg;
+  ctx.fillRect(rx, badgeTop, badgeW, badgeH);
+  ctx.fillStyle = arrowFg;
+  ctx.fillRect(rx, badgeTop, badgeW, 1);
+  ctx.fillRect(rx, badgeTop + badgeH - 1, badgeW, 1);
+  ctx.fillRect(rx, badgeTop, 1, badgeH);
+  ctx.fillRect(rx + badgeW - 2, badgeTop, 2, badgeH);
+  drawPixelChevron(ctx, rx + badgeW - 12, arrowMidY - 1, 1, arrowFg);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = arrowFg;
+  ctx.fillText('逃离房门', rx + badgeW - 16, arrowMidY);
+
+  // 8. Urgent top-center panic strip (integer coordinates, 2px stepped border)
+  const bw = 360;
+  const bx = Math.round((rw - bw) / 2);
+  ctx.fillStyle = 'rgba(24, 4, 10, 0.94)';
+  ctx.fillRect(bx, 10, bw, 24);
   ctx.fillStyle = '#ef4444';
   ctx.fillRect(bx, 10, bw, 2);
-  ctx.fillRect(bx, 34, bw, 2);
-  ctx.fillRect(bx, 10, 2, 26);
-  ctx.fillRect(bx + bw - 2, 10, 2, 26);
+  ctx.fillRect(bx, 32, bw, 2);
+  ctx.fillRect(bx, 10, 2, 24);
+  ctx.fillRect(bx + bw - 2, 10, 2, 24);
+  // Pulsing pixel alarm beacon left of headline
+  const beaconBright = Math.floor(t * 10) % 2 === 0;
+  ctx.fillStyle = beaconBright ? '#fef2f2' : '#dc2626';
+  ctx.fillRect(bx + 8, 19, 6, 6);
 
   ctx.fillStyle = '#fecaca';
-  ctx.font = 'bold 11px "Microsoft YaHei", monospace';
+  ctx.font = FONT_HUD_BOLD;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(chase.bannerText, w / 2, 23);
+  ctx.fillText(chase.bannerText, Math.round(rw / 2) + 4, 22);
+
+  // 9. Crisp Integer-Pixel Chase Telemetry Strip: Sprint/Stamina + Danger Distance
+  const hudY = 38;
+  const hudH = 20;
+  ctx.fillStyle = 'rgba(9, 4, 10, 0.9)';
+  ctx.fillRect(bx, hudY, bw, hudH);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(bx, hudY, bw, 1);
+  ctx.fillRect(bx, hudY + hudH - 1, bw, 1);
+  ctx.fillRect(bx, hudY, 1, hudH);
+  ctx.fillRect(bx + bw - 1, hudY, 1, hudH);
+  // Center divider
+  const midX = bx + 178;
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(midX, hudY + 3, 2, hudH - 6);
+
+  // 9a. Left half: Sprint state + 10-segment integer-pixel stamina bar
+  ctx.font = FONT_HUD_MICRO;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const staminaColor =
+    stamina > 0.5 ? '#10b981' : stamina > 0.25 ? '#f59e0b' : '#ef4444';
+  ctx.fillStyle = sprinting ? '#6ee7b7' : '#cbd5e1';
+  ctx.fillText(sprinting ? '冲刺中' : '体力', bx + 8, hudY + 10);
+
+  // Crisp pixel sprint chevron when actively fleeing
+  if (sprinting) {
+    const chColor = Math.floor(t * 12) % 2 === 0 ? '#6ee7b7' : '#10b981';
+    drawPixelChevron(ctx, bx + 44, hudY + 9, 1, chColor);
+  }
+
+  const barX = bx + 56;
+  const barY = hudY + 6;
+  const segCount = 10;
+  const segW = 8;
+  const segGap = 2;
+  const filledSegs = Math.round(stamina * segCount);
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(barX - 1, barY - 1, segCount * (segW + segGap), 10);
+  for (let i = 0; i < segCount; i++) {
+    ctx.fillStyle = i < filledSegs ? staminaColor : '#1e293b';
+    ctx.fillRect(barX + i * (segW + segGap), barY, segW, 8);
+  }
+
+  // 9b. Right half: Danger distance readout + 8-segment proximity bar + threat tier
+  const rawDist = chase.lastDist > 0 ? chase.lastDist : Math.hypot(playerX - chase.x, playerY - chase.y);
+  const meterTenths = Math.min(99, Math.max(0, Math.round((rawDist / 36) * 10)));
+  const distLabel = DIST_METER_LABELS[meterTenths];
+  const dangerCritical = chase.proximity > 0.68;
+  const dangerWarn = chase.proximity > 0.38;
+  const dangerColor = dangerCritical
+    ? Math.floor(t * 14) % 2 === 0
+      ? '#fef2f2'
+      : '#ef4444'
+    : dangerWarn
+      ? '#f97316'
+      : '#f59e0b';
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillText('距敌', midX + 8, hudY + 10);
+  ctx.fillStyle = dangerColor;
+  ctx.fillText(distLabel, midX + 34, hudY + 10);
+
+  const dBarX = midX + 68;
+  const dSegCount = 8;
+  const dSegW = 7;
+  const dSegGap = 2;
+  const dFilled = Math.min(dSegCount, Math.max(1, Math.ceil(chase.proximity * dSegCount)));
+  ctx.fillStyle = '#020617';
+  ctx.fillRect(dBarX - 1, barY - 1, dSegCount * (dSegW + dSegGap), 10);
+  for (let i = 0; i < dSegCount; i++) {
+    ctx.fillStyle =
+      i < dFilled
+        ? i >= 5
+          ? '#ef4444'
+          : i >= 3
+            ? '#f97316'
+            : '#f59e0b'
+        : '#1e293b';
+    ctx.fillRect(dBarX + i * (dSegW + dSegGap), barY, dSegW, 8);
+  }
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = dangerColor;
+  ctx.fillText(
+    dangerCritical ? '极危' : dangerWarn ? '逼近' : '警戒',
+    bx + bw - 8,
+    hudY + 10
+  );
 
   ctx.restore();
 }

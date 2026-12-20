@@ -9,6 +9,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Lightbulb, RotateCcw } from 'lucide-react';
 import type {
   CompassAlignPuzzleSpec,
   EvidenceDeductionPuzzleSpec,
@@ -26,6 +27,54 @@ export interface MainStoryPuzzleStageProps {
   onSolved: () => void;
 }
 
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
+  if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
+    modalEl.removeAttribute('data-px-fullscreen');
+    const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+    fsBtn?.setAttribute('aria-pressed', 'false');
+    soundEngine.playClick();
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    return true;
+  }
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
+}
+
+function getPuzzleHintMessage(puzzle: StoryPuzzleSpec): string {
+  switch (puzzle.kind) {
+    case 'oscilloscope_tune':
+      return `${puzzle.hintText}（参考刻度：${puzzle.targetFreq} / ${puzzle.targetPhase} / ${puzzle.targetAmp}）`;
+    case 'compass_align':
+      return `${puzzle.hintText}（将外、中、内三环发光宝石全部旋转至正上方金色三角处）`;
+    case 'evidence_deduction':
+      return `逐项核对「${puzzle.witnessName}」证言中的时间、地点与物证细节，选中与之直接矛盾的关键证物并点击指证。`;
+    case 'lantern_lights_out':
+      return puzzle.hintText;
+    case 'rhythm_chime':
+      return `${puzzle.hintText}（参考音序：${puzzle.sequence.map((b) => b + 1).join(' → ')}）`;
+  }
+}
+
 // ============================================================================
 // 1. Star-Rail Oscilloscope Harmonic Tuner
 // ============================================================================
@@ -33,17 +82,20 @@ export interface MainStoryPuzzleStageProps {
 const OscilloscopePuzzle: React.FC<{
   spec: OscilloscopePuzzleSpec;
   onSolved: () => void;
-}> = ({ spec, onSolved }) => {
+  onSolvedStateChange: (solved: boolean) => void;
+}> = ({ spec, onSolved, onSolvedStateChange }) => {
   const [freq, setFreq] = useState(() => (spec.targetFreq >= 5 ? 2 : 7));
   const [phase, setPhase] = useState(() => (spec.targetPhase >= 5 ? 1 : 8));
   const [amp, setAmp] = useState(() => (spec.targetAmp >= 5 ? 3 : 7));
-  const [showHint, setShowHint] = useState(false);
+  const [moves, setMoves] = useState(0);
   const [solved, setSolved] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const freqDiff = Math.abs(freq - spec.targetFreq);
   const phaseDiff = Math.abs(phase - spec.targetPhase);
   const ampDiff = Math.abs(amp - spec.targetAmp);
+  const lockedChannels =
+    (freqDiff === 0 ? 1 : 0) + (phaseDiff === 0 ? 1 : 0) + (ampDiff === 0 ? 1 : 0);
   const syncPct = Math.max(
     0,
     Math.min(100, Math.round(100 - (freqDiff * 14 + phaseDiff * 13 + ampDiff * 13))),
@@ -59,6 +111,7 @@ const OscilloscopePuzzle: React.FC<{
   ) => {
     if (solved || nextVal === current) return;
     setter(nextVal);
+    setMoves((m) => m + 1);
     if (nextVal === target && !otherMatched) {
       soundEngine.playEasterEggChime();
     } else if (nextVal !== target) {
@@ -137,20 +190,24 @@ const OscilloscopePuzzle: React.FC<{
   useEffect(() => {
     if (isLocked && !solved) {
       setSolved(true);
+      onSolvedStateChange(true);
       soundEngine.playSecretUnlock();
     }
-  }, [isLocked, solved]);
+  }, [isLocked, solved, onSolvedStateChange]);
 
   return (
     <div className="space-y-2 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 border border-[#0284c7] bg-[#082f49] px-2 py-0.5 font-mono text-[10.5px] font-black text-[#bae6fd]">
+        <span className="inline-flex items-center gap-1 border border-[#0284c7] bg-[#082f49] px-2 py-0.5 font-mono text-[10.5px] font-black text-[#bae6fd] tabular-nums">
           <PixelUiIcon name="sparkle" size={11} />
           <span>{spec.frequencyLabel}</span>
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="hidden font-mono text-[9.5px] font-bold text-[#754a26] sm:inline">
             虚线: 目标 · 实线: 当前
+          </span>
+          <span className="border border-[#b88246] bg-[#fff8e7] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#5c3518] tabular-nums">
+            通道 {lockedChannels}/3 · 调校 {moves} 次
           </span>
           <span
             className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10.5px] font-black tabular-nums ${
@@ -302,23 +359,9 @@ const OscilloscopePuzzle: React.FC<{
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-[#754a26]">
-          <span>
-            {showHint
-              ? `提示：${spec.hintText}（参考刻度：${spec.targetFreq} / ${spec.targetPhase} / ${spec.targetAmp}）`
-              : '调整三组刻度使蓝线与金色虚线完全重合'}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              setShowHint(true);
-            }}
-            className="cursor-pointer underline decoration-[#b88246] underline-offset-2 hover:text-[#3b210e]"
-          >
-            查看校准提示
-          </button>
-        </div>
+        <p className="text-[10.5px] font-bold text-[#754a26]">
+          调整三组刻度使蓝线与金色虚线完全重合，可随时按 H 或点击上方「思路提示」查看校准思路。
+        </p>
       )}
     </div>
   );
@@ -333,13 +376,14 @@ const COMPASS_DIRS = ['北 0°', '东北 45°', '东 90°', '东南 135°', '南
 const CompassAlignPuzzle: React.FC<{
   spec: CompassAlignPuzzleSpec;
   onSolved: () => void;
-}> = ({ spec, onSolved }) => {
+  onSolvedStateChange: (solved: boolean) => void;
+}> = ({ spec, onSolved, onSolvedStateChange }) => {
   const [steps, setSteps] = useState<[number, number, number]>([
     spec.initialSteps[0],
     spec.initialSteps[1],
     spec.initialSteps[2],
   ]);
-  const [showHint, setShowHint] = useState(false);
+  const [moves, setMoves] = useState(0);
   const [solved, setSolved] = useState(false);
   const [justLockedRing, setJustLockedRing] = useState<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
@@ -360,9 +404,10 @@ const CompassAlignPuzzle: React.FC<{
   useEffect(() => {
     if (allAligned && !solved) {
       setSolved(true);
+      onSolvedStateChange(true);
       soundEngine.playSecretUnlock();
     }
-  }, [allAligned, solved]);
+  }, [allAligned, solved, onSolvedStateChange]);
 
   const rotateRing = (idx: 0 | 1 | 2, delta: number) => {
     if (solved) return;
@@ -382,6 +427,7 @@ const CompassAlignPuzzle: React.FC<{
     } else if (!willSolveAll) {
       soundEngine.playClick();
     }
+    setMoves((m) => m + 1);
     setSteps(next);
   };
 
@@ -458,11 +504,11 @@ const CompassAlignPuzzle: React.FC<{
         {/* 3 Ring Controls */}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-[10px] font-black text-[#78350f]">
+            <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-[10px] font-black text-[#78350f] tabular-nums">
               目标方位：{spec.bearingBadge}
             </span>
             <span className="font-mono text-[10.5px] font-black text-[#5c3518] tabular-nums">
-              已对齐 {aligned.filter(Boolean).length} / 3 环
+              已对齐 {aligned.filter(Boolean).length} / 3 环 · 步数 {moves}
             </span>
           </div>
 
@@ -482,7 +528,7 @@ const CompassAlignPuzzle: React.FC<{
                   {aligned[idx] && <PixelUiIcon name="check" size={10} />}
                   <span className="truncate">{spec.ringLabels[idx]}</span>
                 </div>
-                <div className="font-mono text-[10px] font-bold text-[#754a26]">
+                <div className="font-mono text-[10px] font-bold text-[#754a26] tabular-nums">
                   当前：{COMPASS_DIRS[steps[idx]]}
                   {aligned[idx] ? ' · 咔嗒咬合！' : ''}
                 </div>
@@ -526,23 +572,9 @@ const CompassAlignPuzzle: React.FC<{
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-[#754a26]">
-          <span>
-            {showHint
-              ? `提示：${spec.hintText}（将三环发光宝石全部旋转至正上方金色三角处）`
-              : '旋转外/中/内三环，使三颗星辰宝石同时咬合在正上方校准指针处'}
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              setShowHint(true);
-            }}
-            className="cursor-pointer underline decoration-[#b88246] underline-offset-2 hover:text-[#3b210e]"
-          >
-            查看罗盘提示
-          </button>
-        </div>
+        <p className="text-[10.5px] font-bold text-[#754a26]">
+          旋转外/中/内三环，使三颗星辰宝石同时咬合在正上方金色校准指针处。
+        </p>
       )}
     </div>
   );
@@ -555,9 +587,11 @@ const CompassAlignPuzzle: React.FC<{
 const EvidenceDeductionPuzzle: React.FC<{
   spec: EvidenceDeductionPuzzleSpec;
   onSolved: () => void;
-}> = ({ spec, onSolved }) => {
+  onSolvedStateChange: (solved: boolean) => void;
+}> = ({ spec, onSolved, onSolvedStateChange }) => {
   const [selectedClueId, setSelectedClueId] = useState<string>(spec.clues[0]?.id ?? '');
   const [wrongClueIds, setWrongClueIds] = useState<string[]>([]);
+  const [attempts, setAttempts] = useState(0);
   const [shakeClueId, setShakeClueId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'error' | 'ok' } | null>(
     null,
@@ -576,9 +610,11 @@ const EvidenceDeductionPuzzle: React.FC<{
 
   const handlePresent = () => {
     if (solved) return;
+    setAttempts((a) => a + 1);
     if (selectedClueId === spec.correctClueId) {
       soundEngine.playSecretUnlock();
       setSolved(true);
+      onSolvedStateChange(true);
       setFeedback({ text: spec.solvedMessage, tone: 'ok' });
     } else {
       soundEngine.playStoryBeatCue('miss');
@@ -705,10 +741,13 @@ const EvidenceDeductionPuzzle: React.FC<{
       )}
 
       {!solved && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] font-bold text-[#754a26]">
-            当前选中证物：{selectedClue?.title}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold text-[#754a26]">
+            <span>当前选中：{selectedClue?.title}</span>
+            <span className="border border-[#b88246] bg-[#fff8e7] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#5c3518] tabular-nums">
+              已排除 {wrongClueIds.length}/{Math.max(0, spec.clues.length - 1)} · 举证 {attempts} 次
+            </span>
+          </div>
           <button
             type="button"
             onClick={handlePresent}
@@ -730,12 +769,12 @@ const EvidenceDeductionPuzzle: React.FC<{
 const LanternMatrixPuzzle: React.FC<{
   spec: LanternMatrixPuzzleSpec;
   onSolved: () => void;
-}> = ({ spec, onSolved }) => {
+  onSolvedStateChange: (solved: boolean) => void;
+}> = ({ spec, onSolved, onSolvedStateChange }) => {
   const [grid, setGrid] = useState<boolean[]>(() =>
     spec.initialGrid.slice(0, 9).concat(Array(9).fill(true)).slice(0, 9),
   );
   const [moves, setMoves] = useState(0);
-  const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [lastFlipped, setLastFlipped] = useState<number[]>([]);
@@ -784,18 +823,12 @@ const LanternMatrixPuzzle: React.FC<{
       }
       if (next.every(Boolean)) {
         setSolved(true);
+        onSolvedStateChange(true);
         soundEngine.playSecretUnlock();
       }
       return next;
     });
     setMoves((m) => m + 1);
-  };
-
-  const resetGrid = () => {
-    soundEngine.playClick();
-    setGrid(spec.initialGrid.slice(0, 9).concat(Array(9).fill(true)).slice(0, 9));
-    setMoves(0);
-    setLastFlipped([]);
   };
 
   return (
@@ -838,40 +871,19 @@ const LanternMatrixPuzzle: React.FC<{
 
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-xs font-black text-[#3b210e]">
-            <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5">
+            <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono tabular-nums">
               已点亮：{litCount} / 9 盏
             </span>
-            <span className="border border-[#b88246] bg-[#fff8e7] px-2 py-0.5 font-mono text-[10.5px]">
+            <span className="border border-[#b88246] bg-[#fff8e7] px-2 py-0.5 font-mono text-[10.5px] tabular-nums">
               步数：{moves}
             </span>
           </div>
           <p className="text-[11px] leading-relaxed font-semibold text-[#5c3518]">
-            点击任意一盏镇魂红灯，会同时翻转它自身与上下左右相邻灯笼的明暗。将全部九宫灯笼点亮即可稳固古社结界！
+            点击任意一盏镇魂红灯，会同时翻转它自身与上下左右相邻灯笼的明暗。悬停可预览十字翻转范围，将全部九宫灯笼点亮即可稳固古社结界！
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={solved}
-              onClick={resetGrid}
-              className="px-btn !min-h-[26px] !px-2.5 text-[10.5px]"
-            >
-              重置灯阵
-            </button>
-            <button
-              type="button"
-              disabled={solved}
-              onClick={() => {
-                soundEngine.playClick();
-                setShowHint(true);
-              }}
-              className="cursor-pointer text-[10.5px] font-bold text-[#7c370f] underline"
-            >
-              查看解法口诀
-            </button>
-          </div>
-          {showHint && !solved && (
-            <p className="border border-[#b88246] bg-[#fff8e7] px-2 py-1 text-[10.5px] font-bold text-[#7c370f]">
-              口诀：{spec.hintText}
+          {!solved && (
+            <p className="text-[10.5px] font-bold text-[#754a26]">
+              若走偏可点击右上角「重置机关」，或按 H 打开「思路提示」查看解法口诀。
             </p>
           )}
         </div>
@@ -905,6 +917,8 @@ const BELL_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
 
 function playChimeTone(bellIdx: number): void {
   try {
+    const sfxVol = soundEngine.getSfxVolume();
+    if (sfxVol <= 0.001) return;
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
@@ -912,7 +926,7 @@ function playChimeTone(bellIdx: number): void {
     const gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
-    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+    gain.gain.setValueAtTime(Math.max(0.001, 0.16 * sfxVol), ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -927,7 +941,8 @@ function playChimeTone(bellIdx: number): void {
 const RhythmChimePuzzle: React.FC<{
   spec: RhythmChimePuzzleSpec;
   onSolved: () => void;
-}> = ({ spec, onSolved }) => {
+  onSolvedStateChange: (solved: boolean) => void;
+}> = ({ spec, onSolved, onSolvedStateChange }) => {
   const [litBell, setLitBell] = useState<number | null>(null);
   const [bellFeedback, setBellFeedback] = useState<{
     idx: number;
@@ -995,6 +1010,7 @@ const RhythmChimePuzzle: React.FC<{
       setInputSeq(next);
       if (next.length >= spec.sequence.length) {
         setSolved(true);
+        onSolvedStateChange(true);
         soundEngine.playSecretUnlock();
       }
     } else {
@@ -1066,7 +1082,7 @@ const RhythmChimePuzzle: React.FC<{
                       : 'border-[#7c4a1d] bg-[#fff8e7] text-[#3b210e] hover:bg-[#fef3c7]'
               }`}
             >
-              <span className="font-mono text-xs font-black">{idx + 1}</span>
+              <span className="font-mono text-xs font-black tabular-nums">{idx + 1}</span>
               <PixelUiIcon name={fb === 'wrong' ? 'warning' : fb === 'ok' ? 'check' : 'music'} size={14} />
               <span className="max-w-full truncate text-[10px] font-black">{label}</span>
             </button>
@@ -1097,7 +1113,9 @@ const RhythmChimePuzzle: React.FC<{
           </button>
         </div>
       ) : (
-        <p className="text-[10.5px] font-bold text-[#754a26]">{spec.hintText}</p>
+        <p className="text-[10.5px] font-bold text-[#754a26]">
+          按上方高亮编号依次敲击五枚星铃，可随时点击「重听示范」或按 H 查看思路提示。
+        </p>
       )}
     </div>
   );
@@ -1111,49 +1129,191 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
   puzzle,
   onSolved,
 }) => {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [showHint, setShowHint] = useState(false);
+  const [resetNonce, setResetNonce] = useState(0);
+  const [isSolved, setIsSolved] = useState(false);
+
+  const puzzleKey = `${puzzle.kind}:${puzzle.title}`;
+
+  useEffect(() => {
+    setShowHint(false);
+    setResetNonce(0);
+    setIsSolved(false);
+  }, [puzzleKey]);
+
+  const handleToggleHint = useCallback(() => {
+    if (isSolved) return;
+    soundEngine.playClick();
+    setShowHint((prev) => !prev);
+  }, [isSolved]);
+
+  const handleReset = useCallback(() => {
+    if (isSolved) return;
+    soundEngine.playClick();
+    setResetNonce((n) => n + 1);
+  }, [isSolved]);
+
+  // Fullscreen-first Escape + H shortcut for hint toggle (guarded against editable inputs & IME)
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
+        return;
+      }
+      if (ev.key === 'Escape') {
+        if (ev.repeat) return;
+        if (exitActiveModalFullscreen(stageRef.current)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
+        if (document.fullscreenElement) {
+          return;
+        }
+        return;
+      }
+      if (
+        ev.repeat ||
+        ev.altKey ||
+        ev.ctrlKey ||
+        ev.metaKey ||
+        isEditableKeyboardTarget(ev.target)
+      ) {
+        return;
+      }
+      if (!isSolved && (ev.key === 'h' || ev.key === 'H')) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        soundEngine.playClick();
+        setShowHint((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isSolved]);
+
+  const hintMessage = getPuzzleHintMessage(puzzle);
+
   return (
     <div
+      ref={stageRef}
       data-no-fullscreen="true"
-      className="mx-auto max-h-[min(96dvh,calc(100dvh-60px))] w-full max-w-[680px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf5e0]/97 p-3 text-[#3b210e] sm:p-3.5"
-      style={{
-        boxShadow:
-          'inset 0 0 0 2px #b87c47, inset 0 2px 0 2px #fffbeb, 0 6px 0 rgba(10,6,3,0.78)',
-      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`机关互动 · ${puzzle.title}`}
+      className="px-modal mx-auto flex max-h-[min(92dvh,calc(100dvh-64px))] w-full max-w-[680px] flex-col overflow-hidden text-[#3b210e]"
+      style={
+        {
+          '--px-ink': '#2a170b',
+          '--px-head-bg': '#6b3818',
+          '--px-head-fg': '#fef3c7',
+          '--px-frame': '#b87c47',
+          '--px-frame-hi': '#f6d59f',
+          '--px-frame-lo': '#4a240e',
+          '--px-bg': '#fdf5e0',
+          '--px-bg-2': '#f5e6c4',
+          '--px-fg': '#3b210e',
+          '--px-rivet': '#fde047',
+        } as React.CSSProperties
+      }
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fde047]">
-            <PixelUiIcon name="sparkle" size={13} />
+      {/* Strictly Single-Line Modal Header */}
+      <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fde047] text-[#2a170b]">
+            <PixelUiIcon name="sparkle" size={12} />
           </span>
-          <div className="min-w-0">
-            <div className="truncate text-xs font-black text-[#2e1809] sm:text-sm">
-              机关互动 · {puzzle.title}
-            </div>
-            <div className="text-[10.5px] leading-snug font-semibold text-[#754a26]">
-              {puzzle.subtitle}
-            </div>
-          </div>
+          <h3 className="min-w-0 truncate text-xs font-black tracking-wide text-[#fef3c7] sm:text-sm">
+            机关互动 · {puzzle.title}
+          </h3>
         </div>
-        <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#7c370f]">
-          破解机关推进剧情
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <button
+            type="button"
+            disabled={isSolved}
+            aria-pressed={showHint}
+            onClick={handleToggleHint}
+            className={`px-btn !min-h-[24px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45 ${
+              showHint && !isSolved ? 'px-btn-accent' : ''
+            }`}
+            title="切换思路提示 (快捷键 H)"
+          >
+            <Lightbulb className="h-3 w-3 shrink-0" />
+            <span>思路提示</span>
+            <kbd className="hidden border border-current/40 px-1 font-mono text-[9px] leading-tight opacity-85 sm:inline">
+              H
+            </kbd>
+          </button>
+          <button
+            type="button"
+            disabled={isSolved}
+            onClick={handleReset}
+            className="px-btn !min-h-[24px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45"
+            title="将当前机关恢复至初始状态"
+          >
+            <RotateCcw className="h-3 w-3 shrink-0" />
+            <span>重置机关</span>
+          </button>
+        </div>
       </div>
 
-      {puzzle.kind === 'oscilloscope_tune' && (
-        <OscilloscopePuzzle spec={puzzle} onSolved={onSolved} />
+      {/* Collapsible Strategy Hint Banner */}
+      {showHint && !isSolved && (
+        <div className="flex shrink-0 items-start gap-2 border-b-2 border-[#b88246] bg-[#fef3c7] px-3 py-1.5 text-[11px] leading-snug font-bold text-[#78350f] sm:px-3.5">
+          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#b45309]" />
+          <span className="min-w-0 flex-1">{hintMessage}</span>
+        </div>
       )}
-      {puzzle.kind === 'compass_align' && (
-        <CompassAlignPuzzle spec={puzzle} onSolved={onSolved} />
-      )}
-      {puzzle.kind === 'evidence_deduction' && (
-        <EvidenceDeductionPuzzle spec={puzzle} onSolved={onSolved} />
-      )}
-      {puzzle.kind === 'lantern_lights_out' && (
-        <LanternMatrixPuzzle spec={puzzle} onSolved={onSolved} />
-      )}
-      {puzzle.kind === 'rhythm_chime' && (
-        <RhythmChimePuzzle spec={puzzle} onSolved={onSolved} />
-      )}
+
+      {/* Scrollable Interactive Puzzle Body (comfortable 1280x610 fit) */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 sm:px-3.5 sm:py-2.5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1.5">
+          <p className="text-[11px] leading-snug font-semibold text-[#754a26]">
+            {puzzle.subtitle}
+          </p>
+          <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#7c370f]">
+            {isSolved ? '机关已破解' : '破解机关推进剧情'}
+          </span>
+        </div>
+
+        <div key={`${puzzleKey}-${resetNonce}`}>
+          {puzzle.kind === 'oscilloscope_tune' && (
+            <OscilloscopePuzzle
+              spec={puzzle}
+              onSolved={onSolved}
+              onSolvedStateChange={setIsSolved}
+            />
+          )}
+          {puzzle.kind === 'compass_align' && (
+            <CompassAlignPuzzle
+              spec={puzzle}
+              onSolved={onSolved}
+              onSolvedStateChange={setIsSolved}
+            />
+          )}
+          {puzzle.kind === 'evidence_deduction' && (
+            <EvidenceDeductionPuzzle
+              spec={puzzle}
+              onSolved={onSolved}
+              onSolvedStateChange={setIsSolved}
+            />
+          )}
+          {puzzle.kind === 'lantern_lights_out' && (
+            <LanternMatrixPuzzle
+              spec={puzzle}
+              onSolved={onSolved}
+              onSolvedStateChange={setIsSolved}
+            />
+          )}
+          {puzzle.kind === 'rhythm_chime' && (
+            <RhythmChimePuzzle
+              spec={puzzle}
+              onSolved={onSolved}
+              onSolvedStateChange={setIsSolved}
+            />
+          )}
+        </div>
+      </div>
     </div>
   );
 };

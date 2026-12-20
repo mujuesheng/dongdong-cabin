@@ -34,6 +34,50 @@ export interface HorrorDeathSequenceModalProps {
 const STAGE_W = 640;
 const STAGE_H = 360;
 const TOTAL_DEATH_CODEX = Object.keys(HORROR_DEATH_DEFS).length;
+const HORROR_DEATHS_SEEN_KEY = 'dongdong_horror_deaths_seen_v1';
+
+function readSeenHorrorDeaths(): HorrorDeathId[] {
+  const merged = new Set<HorrorDeathId>(loadHorrorDeaths());
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(HORROR_DEATHS_SEEN_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (let i = 0; i < parsed.length; i++) {
+            const item = parsed[i];
+            if (typeof item === 'string' && item in HORROR_DEATH_DEFS) {
+              merged.add(item as HorrorDeathId);
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore storage read / JSON errors (private mode or blocked storage)
+  }
+  return Array.from(merged);
+}
+
+function recordSeenHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[]; isNew: boolean } {
+  const before = readSeenHorrorDeaths();
+  const wasSeenBefore = before.includes(id);
+  const theaterRec = recordHorrorDeath(id);
+  const merged = new Set<HorrorDeathId>(before);
+  for (let i = 0; i < theaterRec.deaths.length; i++) {
+    merged.add(theaterRec.deaths[i]);
+  }
+  merged.add(id);
+  const next = Array.from(merged);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(HORROR_DEATHS_SEEN_KEY, JSON.stringify(next));
+    }
+  } catch {
+    // ignore storage quota / private mode errors
+  }
+  return { deaths: next, isNew: !wasSeenBefore || theaterRec.isNew };
+}
 
 // ============================================================================
 // Crisp 16-Bit Pixel Toolkit (Strictly ZERO ctx.shadowBlur & ZERO ctx.strokeRect)
@@ -1205,7 +1249,7 @@ export function HorrorDeathSequenceModal({
   const lastRecordedRef = useRef<HorrorDeathId | null>(null);
   const revealTimerRef = useRef<number | null>(null);
 
-  const [codexCount, setCodexCount] = useState<number>(() => loadHorrorDeaths().length);
+  const [codexCount, setCodexCount] = useState<number>(() => readSeenHorrorDeaths().length);
   const [isNewCodex, setIsNewCodex] = useState<boolean>(false);
   const [showDeathCard, setShowDeathCard] = useState<boolean>(false);
   const [typedEpitaphLen, setTypedEpitaphLen] = useState<number>(0);
@@ -1279,7 +1323,7 @@ export function HorrorDeathSequenceModal({
     if (lastRecordedRef.current !== deathId) {
       lastRecordedRef.current = deathId;
       horrorAudio.playHeartbeat();
-      const rec = recordHorrorDeath(deathId);
+      const rec = recordSeenHorrorDeath(deathId);
       setCodexCount(rec.deaths.length);
       setIsNewCodex(rec.isNew);
     }
@@ -1425,7 +1469,6 @@ export function HorrorDeathSequenceModal({
       }
 
       if (e.key === 'r' || e.key === 'R' || e.code === 'KeyR') {
-        if (!showDeathCard) return;
         e.preventDefault();
         e.stopPropagation();
         onRetry();
@@ -1433,6 +1476,26 @@ export function HorrorDeathSequenceModal({
       }
 
       if (e.key === 'Escape') {
+        // Fullscreen-first Escape exit: exit native or pixel-modal fullscreen before leaving the death screen
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          e.preventDefault();
+          e.stopPropagation();
+          document.exitFullscreen?.().catch(() => {});
+          return;
+        }
+        const fsModal =
+          typeof document !== 'undefined'
+            ? document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
+            : null;
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.dispatchEvent(new Event('resize'));
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         if (onExit) {
@@ -1475,44 +1538,64 @@ export function HorrorDeathSequenceModal({
 
       {/* Subtle skip hint before epitaph card fades in */}
       {!showDeathCard && (
-        <div className="pointer-events-none absolute bottom-3 right-4 z-10 bg-black/55 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-300/80">
-          [Space / Enter] 跳过演出
+        <div className="pointer-events-none absolute bottom-3 right-4 z-10 bg-black/65 px-2.5 py-1 text-[11px] font-mono tracking-wider text-slate-200/85 whitespace-nowrap">
+          [Space / Enter] 跳过演出 · [R] 立即重试
         </div>
       )}
 
       {/* Frameless bottom crimson epitaph overlay (sibling of shaking canvas so UI never jitters or clips at 1280×610) */}
       <div
-        className={`absolute inset-0 flex flex-col justify-between overflow-hidden px-4 py-3 sm:px-6 sm:py-4 transition-opacity ${
+        className={`absolute inset-0 flex flex-col justify-between overflow-hidden px-4 py-2.5 sm:px-6 sm:py-3 transition-opacity ${
           reducedMotion ? 'duration-200' : 'duration-700'
         } ${
           showDeathCard
-            ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-black/45 via-transparent to-black/90'
+            ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-black/50 via-transparent to-black/90'
             : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-2 bg-black/65 px-2.5 py-1 border-l-2 border-rose-500">
-            <PixelUiIcon name="skull" size={14} />
-            <span className="font-mono text-xs font-bold tracking-[0.22em] text-rose-200">
-              {def.code}
-            </span>
-          </div>
-
-          <div className="inline-flex items-center gap-2 bg-black/65 px-2.5 py-1 text-xs font-medium text-slate-200">
-            <PixelUiIcon name="book" size={13} />
-            <span>
-              死局图鉴 ({codexCount}/{TOTAL_DEATH_CODEX})
+        <div
+          className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 !bg-none !bg-black/75 !border-b !border-rose-500/40 !px-3 !py-1.5 !shadow-none"
+          style={{ minHeight: 0 }}
+        >
+          <div className="min-w-0 flex items-center gap-2 whitespace-nowrap">
+            <span className="inline-flex shrink-0 items-center gap-1.5 border-l-2 border-rose-500 pl-2">
+              <PixelUiIcon name="skull" size={14} />
+              <span className="font-mono text-xs font-bold tracking-[0.18em] text-rose-200 tabular-nums">
+                {def.code}
+              </span>
             </span>
             {isNewCodex && (
               <span
-                className={`px-1.5 py-0.5 text-[10px] font-black tracking-wider text-black ${
+                className={`inline-flex shrink-0 items-center gap-1 border border-amber-300/75 bg-amber-950/90 px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-200 whitespace-nowrap ${
                   reducedMotion ? '' : 'animate-pulse'
                 }`}
-                style={{ backgroundColor: def.accentHex }}
               >
-                NEW
+                <span aria-hidden="true">★</span>
+                <span>新收录怪谈死法</span>
               </span>
             )}
+          </div>
+
+          <div className="shrink-0 inline-flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-200">
+            <PixelUiIcon name="book" size={13} />
+            <span className="whitespace-nowrap">
+              已收录死法{' '}
+              <span className="font-mono font-bold text-rose-200 tabular-nums">
+                {codexCount}/{TOTAL_DEATH_CODEX}
+              </span>
+            </span>
+            <span
+              className="hidden sm:inline-flex items-center w-16 h-2 bg-slate-950 border border-slate-600/80 overflow-hidden"
+              aria-hidden="true"
+            >
+              <span
+                className="block h-full"
+                style={{
+                  width: `${Math.round((codexCount / Math.max(1, TOTAL_DEATH_CODEX)) * 100)}%`,
+                  backgroundColor: def.accentHex,
+                }}
+              />
+            </span>
           </div>
         </div>
 
@@ -1581,11 +1664,11 @@ export function HorrorDeathSequenceModal({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-mono text-slate-300/75">
-            <span>
+          <div className="flex items-center justify-between gap-2 whitespace-nowrap px-1 text-[11px] font-mono text-slate-300/75">
+            <span className="truncate">
               {epitaphDone ? '[Space / Enter / R] 立即重试' : '[Space / Enter] 补全遗言 · [R] 立即重试'}
             </span>
-            <span>{onExit ? '[Esc] 退出副本' : '[Esc] 回到机关前重试'}</span>
+            <span className="shrink-0">{onExit ? '[Esc] 退出副本' : '[Esc] 回到机关前重试'}</span>
           </div>
         </div>
       </div>

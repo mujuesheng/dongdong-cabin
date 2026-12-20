@@ -1044,6 +1044,7 @@ export function K404LuxuryLoungeModal({
   onTravelTo,
   currentZone,
 }: K404LuxuryLoungeModalProps) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
@@ -1261,7 +1262,28 @@ export function K404LuxuryLoungeModal({
     }
   }, [loungeMuted]);
 
-  // Reset character cleanly when opening & bind WASD / Arrows / E / Escape
+  const handleSceneChangeRef = useRef(handleSceneChange);
+  handleSceneChangeRef.current = handleSceneChange;
+  const handleToggleLoungeMuteRef = useRef(handleToggleLoungeMute);
+  handleToggleLoungeMuteRef.current = handleToggleLoungeMute;
+  const pushToastRef = useRef(pushToast);
+  pushToastRef.current = pushToast;
+
+  // Guarantee zero audio/timer leaks if modal unmounts abruptly
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (loungePlayerRef.current) {
+        loungePlayerRef.current.stop(0.05);
+        loungePlayerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Reset character cleanly when opening & bind WASD / Arrows / E / 1-3 / M / Escape (fullscreen-first)
   useEffect(() => {
     if (!open) return;
     setCoins(getTownHoneyCoins());
@@ -1279,12 +1301,35 @@ export function K404LuxuryLoungeModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal =
+          modalRef.current?.getAttribute('data-px-fullscreen') === 'true'
+            ? modalRef.current
+            : document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
+        soundEngine.playClick();
         onClose();
         return;
       }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
@@ -1296,7 +1341,25 @@ export function K404LuxuryLoungeModal({
           actorRef.current.seated = null;
           setSeatedSpot(null);
         }
+      } else if (k === '1' || k === '2' || k === '3') {
+        const scene = WINDOW_SCENES[Number(k) - 1];
+        if (scene) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleSceneChangeRef.current(scene.id);
+          pushToastRef.current(`已切换车窗星穹景观：${scene.glyph} ${scene.label}`);
+        }
+      } else if (k === 'm') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleToggleLoungeMuteRef.current();
       } else if (k === 'e' || k === 'enter') {
+        const activeEl = document.activeElement;
+        const focusedInteractive =
+          activeEl instanceof HTMLButtonElement ||
+          activeEl instanceof HTMLAnchorElement ||
+          (activeEl instanceof HTMLElement && activeEl.getAttribute('role') === 'button');
+        if (k === 'enter' && focusedInteractive) return;
         const a = actorRef.current;
         let closest: LoungeHotspotDef | null = null;
         let best = 66;
@@ -1332,7 +1395,10 @@ export function K404LuxuryLoungeModal({
       window.removeEventListener('blur', clearHeldKeys);
       window.removeEventListener('pointerup', clearHeldKeys);
       window.removeEventListener('pointercancel', clearHeldKeys);
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, [open, onClose]);
 
@@ -1496,7 +1562,8 @@ export function K404LuxuryLoungeModal({
 
   if (!open) return null;
 
-  const activeSceneMeta = WINDOW_SCENES.find((s) => s.id === windowMode) ?? WINDOW_SCENES[0];
+  const activeSceneIdx = Math.max(0, WINDOW_SCENES.findIndex((s) => s.id === windowMode));
+  const activeSceneMeta = WINDOW_SCENES[activeSceneIdx] ?? WINDOW_SCENES[0];
 
   const holdMove = (key: string, down: boolean) => {
     if (down) {
@@ -1522,7 +1589,8 @@ export function K404LuxuryLoungeModal({
       onClick={onClose}
     >
       <div
-        className="px-modal game-no-select relative max-h-[96dvh] w-full max-w-4xl text-[var(--px-fg)]"
+        ref={modalRef}
+        className="px-modal game-no-select relative flex max-h-[96dvh] w-full max-w-4xl flex-col text-[var(--px-fg)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Koi Stardust Particle Overlay */}
@@ -1534,21 +1602,22 @@ export function K404LuxuryLoungeModal({
             <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#4a1013] shadow-[inset_0_2px_0_#c9473d,inset_0_-2px_0_#24090c]">
               <PixelUiIcon name="sparkle" size={16} />
             </span>
-            <h2 className="truncate text-xs font-black tracking-wide text-[var(--px-head-fg)] sm:text-sm">
+            <h2 className="truncate whitespace-nowrap text-xs font-black tracking-wide text-[var(--px-head-fg)] sm:text-sm">
               K404 星穹豪华观景车厢 · VIP 净化专列
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <span className="px-plate text-xs">
+            <span className="px-plate text-xs tabular-nums">
               <PixelUiIcon name="honey" size={14} />
               <span>{coins}</span>
             </span>
             <button
               type="button"
               onClick={handleToggleLoungeMute}
-              aria-label={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
-              title={loungeMuted ? '开启留声机爵士配乐' : '静音留声机配乐'}
-              className="px-btn px-btn-icon"
+              aria-pressed={!loungeMuted}
+              aria-label={loungeMuted ? '开启留声机爵士配乐 (M)' : '静音留声机配乐 (M)'}
+              title={loungeMuted ? '开启留声机爵士配乐 (M)' : '静音留声机配乐 (M)'}
+              className="px-btn px-btn-icon shrink-0"
             >
               {loungeMuted ? <VolumeX className="h-4 w-4 text-amber-200" /> : <Volume2 className="h-4 w-4 text-amber-300" />}
             </button>
@@ -1559,7 +1628,7 @@ export function K404LuxuryLoungeModal({
                 onClose();
               }}
               aria-label="离开观景车厢"
-              className="px-close"
+              className="px-close shrink-0"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1570,7 +1639,7 @@ export function K404LuxuryLoungeModal({
         <div className="min-h-0 flex-1 overflow-y-auto p-2.5 sm:p-3.5 [@media(max-height:660px)]:p-2">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 [@media(max-height:660px)]:gap-2">
             {/* Left / Top: 640x360 Walkable Koi-Density Lounge Canvas + Interactive Hitboxes */}
-            <div className="space-y-2 lg:col-span-7">
+            <div className="space-y-2 lg:col-span-7 [@media(max-height:660px)]:space-y-1.5">
               <div className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c0718] shadow-[inset_0_0_0_2px_var(--px-frame-hi),3px_3px_0_rgba(10,6,4,0.55)]">
                 <canvas
                   ref={canvasRef}
@@ -1684,9 +1753,11 @@ export function K404LuxuryLoungeModal({
                   })}
                 </svg>
 
-                <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#24090c]/92 px-2 py-0.5 text-[10px] font-black text-amber-200">
+                <div className="pointer-events-none absolute top-2 left-2 flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#24090c]/92 px-2 py-0.5 text-[10px] font-black text-amber-200 tabular-nums">
                   <PixelUiIcon name={activeSceneMeta.icon} size={12} />
-                  <span>窗景：{activeSceneMeta.label}</span>
+                  <span>
+                    窗景 {activeSceneIdx + 1}/{WINDOW_SCENES.length} · {activeSceneMeta.label}
+                  </span>
                 </div>
                 {loungeToast ? (
                   <div className="pointer-events-none absolute inset-x-2 bottom-2 flex justify-center">
@@ -1702,7 +1773,7 @@ export function K404LuxuryLoungeModal({
               </div>
 
               {/* Touch & Quick Walk Strip for Tablets / Phones + Desktop Hint */}
-              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
+              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [@media(max-height:660px)]:py-1">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -1758,10 +1829,11 @@ export function K404LuxuryLoungeModal({
                         LOUNGE_HOTSPOTS.find((s) => s.id === 'sofa')!;
                       handleHotspotClick(spot);
                     }}
+                    title="与附近地标互动 (E)"
                     className="px-btn px-btn-accent px-2.5 py-1 text-[11px]"
                   >
                     {nearbySpotId
-                      ? `互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label}`
+                      ? `互动：${LOUNGE_HOTSPOTS.find((s) => s.id === nearbySpotId)?.label} [E]`
                       : seatedSpot
                         ? '起身散步'
                         : '坐沙发赏景'}
@@ -1770,9 +1842,9 @@ export function K404LuxuryLoungeModal({
               </div>
 
               {/* 观景窗景模式切换 */}
-              <div className="px-card p-2.5">
+              <div className="px-card p-2.5 [@media(max-height:660px)]:p-2">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
+                  <div className="flex shrink-0 items-center gap-1.5 text-xs font-black text-amber-200">
                     <PixelUiIcon name="music" size={14} />
                     <span>全景观景窗景模式</span>
                   </div>
@@ -1781,7 +1853,7 @@ export function K404LuxuryLoungeModal({
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {WINDOW_SCENES.map((sc) => {
+                  {WINDOW_SCENES.map((sc, idx) => {
                     const active = sc.id === windowMode;
                     return (
                       <button
@@ -1789,10 +1861,13 @@ export function K404LuxuryLoungeModal({
                         type="button"
                         onClick={() => handleSceneChange(sc.id)}
                         data-active={active ? 'true' : undefined}
+                        aria-pressed={active}
+                        title={`切换窗景：${sc.label}（快捷键 ${idx + 1}）`}
                         className={`px-btn w-full py-1.5 text-xs ${active ? 'px-btn-accent' : ''}`}
                       >
                         <PixelUiIcon name={sc.icon} size={13} />
-                        <span>{sc.label}</span>
+                        <span className="truncate">{sc.label}</span>
+                        <span className="hidden text-[10px] opacity-70 tabular-nums sm:inline">[{idx + 1}]</span>
                       </button>
                     );
                   })}
@@ -1801,20 +1876,20 @@ export function K404LuxuryLoungeModal({
             </div>
 
             {/* Right / Bottom: Starlight Bar + Express Travel */}
-            <div className="flex flex-col justify-between gap-2.5 lg:col-span-5">
+            <div className="flex flex-col justify-between gap-2.5 lg:col-span-5 [@media(max-height:660px)]:gap-2">
               {/* 星穹海盐特调吧台 */}
-              <div className="px-card p-2.5 sm:p-3">
+              <div className="px-card p-2.5 sm:p-3 [@media(max-height:660px)]:p-2">
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-amber-200">
+                  <div className="flex min-w-0 items-center gap-1.5 text-xs font-black text-amber-200">
                     <PixelUiIcon name="honey" size={14} />
-                    <span>星穹海盐特调吧台</span>
+                    <span className="truncate">星穹海盐特调吧台</span>
                   </div>
-                  <span className="px-badge text-[10px]">
+                  <span className="px-badge shrink-0 text-[10px] tabular-nums">
                     {dailyRewardClaimed ? '免费无限续杯' : '每日首杯 +12 蜂蜜币'}
                   </span>
                 </div>
 
-                <div className="mt-2 space-y-1.5">
+                <div className="mt-2 space-y-1.5 [@media(max-height:660px)]:mt-1.5">
                   {K404_DRINKS.map((drink) => {
                     const selected = activeDrink?.id === drink.id;
                     return (
@@ -1822,7 +1897,7 @@ export function K404LuxuryLoungeModal({
                         key={drink.id}
                         type="button"
                         onClick={() => handleOrderDrink(drink)}
-                        className={`group flex w-full cursor-pointer items-center justify-between gap-2 border-2 p-2 text-left transition ${
+                        className={`group flex w-full cursor-pointer items-center justify-between gap-2 border-2 p-2 text-left transition [@media(max-height:660px)]:p-1.5 ${
                           selected
                             ? 'border-amber-300 bg-[#521d23] shadow-[inset_0_2px_0_rgba(253,224,71,0.22)]'
                             : 'border-[var(--px-ink)] bg-[#290f13] hover:border-amber-300/80 hover:bg-[#42181e]'
@@ -1830,7 +1905,7 @@ export function K404LuxuryLoungeModal({
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span
-                            className="flex h-8 w-8 shrink-0 items-center justify-center border-2"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center border-2 [@media(max-height:660px)]:h-7 [@media(max-height:660px)]:w-7"
                             style={{
                               borderColor: `${drink.accent}cc`,
                               backgroundColor: `${drink.accent}28`,
@@ -1857,32 +1932,32 @@ export function K404LuxuryLoungeModal({
 
                 {/* Tasting Feedback Box */}
                 {drinkBanner ? (
-                  <div className="mt-2 border-2 border-amber-400/70 bg-[#240b0e] p-2 text-[11px] leading-relaxed">
+                  <div className="mt-2 border-2 border-amber-400/70 bg-[#240b0e] p-2 text-[11px] leading-relaxed [@media(max-height:660px)]:mt-1.5 [@media(max-height:660px)]:p-1.5">
                     <div className="flex items-center justify-between gap-1 font-black text-amber-200">
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex min-w-0 items-center gap-1">
                         <PixelUiIcon name={drinkBanner.drink.icon} size={13} />
-                        <span>已奉上「{drinkBanner.drink.name}」</span>
+                        <span className="truncate">已奉上「{drinkBanner.drink.name}」</span>
                       </span>
                       {drinkBanner.rewarded ? (
-                        <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004]">
+                        <span className="inline-flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004] tabular-nums">
                           <PixelUiIcon name="honey" size={11} />
                           <span>+12 蜂蜜币</span>
                         </span>
                       ) : (
-                        <span className="text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
+                        <span className="shrink-0 text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>
                       )}
                     </div>
                     <p className="mt-0.5 text-[#ffefd4]/95">{drinkBanner.drink.tasteNote}</p>
                   </div>
                 ) : (
-                  <div className="mt-2 border-2 border-[var(--px-ink)] bg-[#240b0e] px-2.5 py-2 text-[11px] font-semibold text-[#f0d0ba]">
+                  <div className="mt-2 border-2 border-[var(--px-ink)] bg-[#240b0e] px-2.5 py-2 text-[11px] font-semibold text-[#f0d0ba] [@media(max-height:660px)]:mt-1.5 [@media(max-height:660px)]:py-1.5">
                     净化后的 K404 列车不再有规则压迫，挑一杯星穹特调听着留声机小憩吧～
                   </div>
                 )}
               </div>
 
               {/* 快捷发车按钮 */}
-              <div className="px-card p-2.5">
+              <div className="px-card p-2.5 [@media(max-height:660px)]:p-2">
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-black text-amber-200">
                   <TrainFront className="h-3.5 w-3.5 text-amber-300" />
                   <span>K404 星穹专列 · 快捷直达</span>
