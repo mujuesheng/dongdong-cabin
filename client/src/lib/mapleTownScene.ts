@@ -88,7 +88,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
     emoji: '🍡',
     label: '团子丸鲷鱼烧抹茶摊 · 团子丸',
     shortLabel: '鲷鱼烧摊',
-    subLabel: '品热抹茶鲷鱼烧 +10🍯',
+    subLabel: '品热抹茶鲷鱼烧 +10 蜜罐币',
     accent: '#f43f5e',
     x: 128,
     y: 168,
@@ -136,7 +136,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
     emoji: '🎋',
     label: '古社绘马祈愿架',
     shortLabel: '绘马祈愿',
-    subLabel: '挂上心愿绘马祈福 ✨',
+    subLabel: '挂上心愿绘马祈福',
     accent: '#fde047',
     x: 444,
     y: 172,
@@ -4001,19 +4001,370 @@ export const drawMapleTeaStool = drawMapleTaiyakiStool;
 export const drawMapleBench = drawMapleViewingBench;
 
 // ============================================================================
-// 10. Drifting Layered Crimson & Gold Maple Leaves + Tree-Shake Shower
+// 10. Drifting Multi-Depth Crimson/Amber/Gold Maple Leaves, Sky Shimmer & Lantern Halos
+//     (Strictly ZERO shadowBlur, pure integer-pixel snapping, ZERO per-frame allocations)
 // ============================================================================
 
+const MAPLE_FAR_LEAF_COLORS: readonly string[] = ['#dc2626', '#ea580c', '#f59e0b', '#ef4444'];
+const MAPLE_FAR_LEAF_HIS: readonly string[] = ['#f87171', '#fb923c', '#fde047', '#fca5a5'];
+
+const MAPLE_FG_LEAF_PAIRS: readonly (readonly [string, string])[] = [
+  ['#dc2626', '#fca5a5'],
+  ['#ea580c', '#fdba74'],
+  ['#f59e0b', '#fef08a'],
+  ['#b91c1c', '#f87171'],
+  ['#d97706', '#fde68a'],
+];
+
+const MAPLE_MOTE_COLORS: readonly string[] = ['#fef08a', '#fb923c', '#fdba74'];
+
+interface MapleLeafSeed {
+  readonly x0: number;
+  readonly y0: number;
+  readonly speedY: number;
+  readonly speedX: number;
+  readonly swayAmp: number;
+  readonly swayFreq: number;
+  readonly phase: number;
+  readonly colIdx: number;
+  readonly size: number;
+  readonly gustWeight: number;
+}
+
+const MAPLE_FAR_LEAF_SEEDS: readonly MapleLeafSeed[] = Array.from({ length: 28 }, (_, i) => ({
+  x0: hash2d(i, 503) * HIRES_W,
+  y0: hash2d(i, 521) * 490,
+  speedY: 16 + hash2d(i, 509) * 16,
+  speedX: 18 + hash2d(i, 541) * 10,
+  swayAmp: 18 + hash2d(i, 547) * 14,
+  swayFreq: 1.15 + hash2d(i, 557) * 0.55,
+  phase: i * 1.5,
+  colIdx: i % 4,
+  size: i % 3 === 0 ? 2 : 1,
+  gustWeight: 0.45 + hash2d(i, 563) * 0.25,
+}));
+
+const MAPLE_MID_HD_LEAF_SEEDS: readonly MapleLeafSeed[] = Array.from({ length: 20 }, (_, i) => ({
+  x0: hash2d(i, 571) * MAPLE_W,
+  y0: hash2d(i, 577) * 290,
+  speedY: 11 + hash2d(i, 587) * 11,
+  speedX: 13 + hash2d(i, 593) * 9,
+  swayAmp: 12 + hash2d(i, 599) * 10,
+  swayFreq: 1.35 + hash2d(i, 601) * 0.65,
+  phase: i * 1.63 + 0.4,
+  colIdx: i % 5,
+  size: i % 3 === 0 ? 2 : 1,
+  gustWeight: 0.72 + hash2d(i, 605) * 0.28,
+}));
+
+const MAPLE_FG_LEAF_SEEDS: readonly MapleLeafSeed[] = Array.from({ length: 28 }, (_, i) => ({
+  x0: hash2d(i, 607) * HIRES_W,
+  y0: hash2d(i, 619) * HIRES_H,
+  speedY: 24 + hash2d(i, 613) * 24,
+  speedX: 26 + hash2d(i, 631) * 14,
+  swayAmp: 24 + hash2d(i, 641) * 18,
+  swayFreq: 1.7 + hash2d(i, 643) * 0.85,
+  phase: i * 1.72,
+  colIdx: i % 5,
+  size: i % 3 === 0 ? 2 : 1,
+  gustWeight: 0.95 + hash2d(i, 647) * 0.35,
+}));
+
+interface MapleMoteSeed {
+  readonly x0: number;
+  readonly y0: number;
+  readonly phase: number;
+  readonly colIdx: number;
+  readonly isCross: boolean;
+}
+
+const MAPLE_MOTE_SEEDS: readonly MapleMoteSeed[] = Array.from({ length: 24 }, (_, m) => ({
+  x0: hash2d(m, 701) * HIRES_W,
+  y0: hash2d(m, 709) * 380,
+  phase: m * 2.1,
+  colIdx: m % 3,
+  isCross: m % 5 === 0,
+}));
+
+interface MapleLanternHaloDef {
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly outerCol: string;
+  readonly midCol: string;
+  readonly coreCol: string;
+  readonly weight: number;
+  readonly phase: number;
+}
+
+const MAPLE_HD_LANTERN_POOLS_PURIFIED: readonly MapleLanternHaloDef[] = [
+  // Maple Station eaves & warm ticket window
+  { x: 82, y: 214, rx: 32, ry: 20, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.82, phase: 0.4 },
+  // Taiyaki & Matcha Stall eaves paper lanterns + counter warm spill
+  { x: 138, y: 198, rx: 22, ry: 16, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.9, phase: 1.1 },
+  { x: 218, y: 198, rx: 22, ry: 16, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.9, phase: 2.3 },
+  { x: 178, y: 226, rx: 36, ry: 22, outerCol: '#f59e0b', midCol: '#fde047', coreCol: '#fef9c3', weight: 0.92, phase: 1.7 },
+  // Stone tōrō lanterns along flagstone wall promenade
+  { x: 156, y: 294, rx: 26, ry: 14, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.88, phase: 2.9 },
+  { x: 438, y: 294, rx: 26, ry: 14, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.88, phase: 3.6 },
+  // Vermilion Drum Bridge flanking lanterns
+  { x: 272, y: 256, rx: 22, ry: 15, outerCol: '#fb923c', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.84, phase: 4.1 },
+  { x: 364, y: 256, rx: 22, ry: 15, outerCol: '#fb923c', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.84, phase: 4.8 },
+  // Umbrella Stall & Ema Prayer Rack shrine eaves
+  { x: 398, y: 206, rx: 26, ry: 17, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.82, phase: 5.2 },
+  { x: 479, y: 206, rx: 26, ry: 17, outerCol: '#f59e0b', midCol: '#fde047', coreCol: '#fef9c3', weight: 0.88, phase: 5.9 },
+  // Grand Shrine Torii overhanging paper lanterns (purified warm gold!)
+  { x: 540, y: 168, rx: 26, ry: 18, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.96, phase: 6.4 },
+  { x: 604, y: 168, rx: 26, ry: 18, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.96, phase: 7.1 },
+  { x: 572, y: 204, rx: 40, ry: 24, outerCol: '#f97316', midCol: '#fde047', coreCol: '#fffbeb', weight: 0.9, phase: 7.7 },
+];
+
+const MAPLE_HD_LANTERN_POOLS_CURSED: readonly MapleLanternHaloDef[] = [
+  ...MAPLE_HD_LANTERN_POOLS_PURIFIED.slice(0, 10),
+  // Grand Shrine Torii overhanging crimson-amber spirit lanterns (cursed state!)
+  { x: 540, y: 168, rx: 26, ry: 18, outerCol: '#ef4444', midCol: '#fb923c', coreCol: '#fde68a', weight: 0.96, phase: 6.4 },
+  { x: 604, y: 168, rx: 26, ry: 18, outerCol: '#ef4444', midCol: '#fb923c', coreCol: '#fde68a', weight: 0.96, phase: 7.1 },
+  { x: 572, y: 204, rx: 38, ry: 24, outerCol: '#dc2626', midCol: '#f97316', coreCol: '#fef08a', weight: 0.86, phase: 7.7 },
+];
+
+interface MapleSkyLanternSpark {
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly phase: number;
+}
+
+const MAPLE_TWILIGHT_SKY_LANTERNS: readonly MapleSkyLanternSpark[] = [
+  { x: 176, y: 18, r: 10, phase: 0.3 },
+  { x: 206, y: 36, r: 9, phase: 1.4 },
+  { x: 299, y: 8, r: 9, phase: 2.2 },
+  { x: 252, y: 66, r: 11, phase: 3.1 },
+  { x: 306, y: 76, r: 12, phase: 4.0 },
+  { x: 358, y: 92, r: 10, phase: 4.9 },
+  { x: 496, y: 94, r: 10, phase: 5.7 },
+  { x: 578, y: 34, r: 11, phase: 6.5 },
+];
+
+const MAPLE_TWILIGHT_SHIMMER_SPARKS: readonly (readonly [number, number, number])[] = Array.from(
+  { length: 18 },
+  (_, i) => [
+    Math.round(24 + hash2d(i, 733) * (MAPLE_W - 48)),
+    Math.round(10 + hash2d(i, 739) * 86),
+    i * 1.93,
+  ] as const
+);
+
+const MAPLE_HD_BG_TREES: readonly (readonly [number, number, number, { phase: number; swayAmp: number; flipX: boolean }])[] = [
+  [24, 217, 90, { phase: 0.2, swayAmp: 0.034, flipX: false }],
+  [121, 215, 80, { phase: 1.3, swayAmp: 0.034, flipX: true }],
+  [246, 222, 95, { phase: 2.4, swayAmp: 0.034, flipX: false }],
+  [361, 215, 82, { phase: 3.3, swayAmp: 0.034, flipX: true }],
+  [508, 214, 88, { phase: 4.1, swayAmp: 0.034, flipX: false }],
+  [622, 206, 92, { phase: 5.0, swayAmp: 0.034, flipX: true }],
+];
+
+const MAPLE_HD_STEAM_NORMAL = [
+  { x: 26, y: 207, spreadX: 4, riseH: 22, count: 3, color: '#f8fafc', speed: 0.00042 },
+] as const;
+const MAPLE_HD_STEAM_EXPRESS = [
+  { x: 26, y: 207, spreadX: 4, riseH: 22, count: 3, color: '#e879f9', speed: 0.00042 },
+] as const;
+const MAPLE_HD_STEAM_CURSED = [
+  { x: 26, y: 207, spreadX: 4, riseH: 22, count: 3, color: '#c084fc', speed: 0.00042 },
+] as const;
+
+const MAPLE_SHIBA_DRAW_OPTS = {
+  facing: 'right' as const,
+  moving: false,
+  timeMs: 0,
+  scale: 0.72,
+  drawShadow: false,
+  entityKey: 'maple_shiba_chef',
+};
+
+const MAPLE_LIVE_OPTS_PURIFIED = { cursed: false } as const;
+const MAPLE_LIVE_OPTS_CURSED = { cursed: true } as const;
+
+/** Crisp stepped-pixel elliptical halo (3 integer-snapped bands, zero shadowBlur, zero allocations) */
+function drawSteppedPixelHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  outerCol: string,
+  midCol: string,
+  coreCol: string,
+  intensity: number
+): void {
+  if (intensity <= 0.005 || rx <= 2 || ry <= 2) return;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+
+  // Band 1: Outer warm diffused pixel halo (2px vertical scanline steps)
+  ctx.globalAlpha = intensity * 0.14;
+  ctx.fillStyle = outerCol;
+  const irx1 = Math.round(rx);
+  const iry1 = Math.round(ry);
+  const ry1Sq = iry1 * iry1 + 0.4;
+  for (let dy = -iry1; dy <= iry1; dy += 2) {
+    const t = 1 - (dy * dy) / ry1Sq;
+    if (t <= 0) continue;
+    const span = (Math.round(irx1 * Math.sqrt(t)) >> 1) << 1;
+    if (span > 0) ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+
+  // Band 2: Mid golden lantern halo
+  ctx.globalAlpha = intensity * 0.2;
+  ctx.fillStyle = midCol;
+  const irx2 = Math.max(2, Math.round(rx * 0.62));
+  const iry2 = Math.max(2, Math.round(ry * 0.62));
+  const ry2Sq = iry2 * iry2 + 0.4;
+  for (let dy = -iry2; dy <= iry2; dy += 2) {
+    const t = 1 - (dy * dy) / ry2Sq;
+    if (t <= 0) continue;
+    const span = (Math.round(irx2 * Math.sqrt(t)) >> 1) << 1;
+    if (span > 0) ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+
+  // Band 3: Bright paper-lantern core bloom
+  ctx.globalAlpha = intensity * 0.24;
+  ctx.fillStyle = coreCol;
+  const irx3 = Math.max(2, Math.round(rx * 0.3));
+  const iry3 = Math.max(2, Math.round(ry * 0.3));
+  const ry3Sq = iry3 * iry3 + 0.4;
+  for (let dy = -iry3; dy <= iry3; dy += 2) {
+    const t = 1 - (dy * dy) / ry3Sq;
+    if (t <= 0) continue;
+    const span = Math.max(2, Math.round(irx3 * Math.sqrt(t)));
+    ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+}
+
+/** Subtle warm autumn twilight sky shimmer strictly in the upper sky behind trees & roofs */
+function drawMapleTwilightSkyShimmer(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode
+): void {
+  const skyStrength = skyMode === 'sunset' ? 1.0 : skyMode === 'night' ? 0.78 : 0.3;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // 1. Subtle warm horizontal twilight horizon shimmer bands (y = 66..114, strictly sky band)
+  const waveA = 0.72 + 0.28 * Math.sin(t * 0.75);
+  const waveB = 0.72 + 0.28 * Math.sin(t * 0.62 + 1.8);
+  ctx.fillStyle = skyMode === 'night' ? '#f59e0b' : '#fb923c';
+  ctx.globalAlpha = 0.048 * skyStrength * waveA;
+  ctx.fillRect(140, 88, 360, 10);
+  ctx.fillStyle = '#fde68a';
+  ctx.globalAlpha = 0.055 * skyStrength * waveB;
+  ctx.fillRect(216, 98, 208, 12);
+  // Subtle warm breathing aura around the autumn twilight sun/moon disc at (320, 102)
+  drawSteppedPixelHalo(ctx, 320, 102, 54, 24, '#fb923c', '#fbbf24', '#fef08a', 0.34 * skyStrength * waveA);
+
+  // 2. Pulsing warm stepped-pixel halos around rising sky lanterns in the twilight sky
+  if (skyMode !== 'day') {
+    for (let i = 0; i < MAPLE_TWILIGHT_SKY_LANTERNS.length; i++) {
+      const ln = MAPLE_TWILIGHT_SKY_LANTERNS[i]!;
+      const pulse = 0.8 + 0.2 * Math.sin(t * 2.4 + ln.phase);
+      const ly = Math.round(ln.y + Math.sin(t * 0.9 + ln.phase) * 1.2);
+      drawSteppedPixelHalo(
+        ctx,
+        ln.x,
+        ly,
+        ln.r,
+        ln.r,
+        '#f97316',
+        '#fbbf24',
+        '#fef08a',
+        0.52 * skyStrength * pulse
+      );
+    }
+  }
+
+  // 3. Delicate twinkling twilight sky shimmer motes (strictly upper sky y = 10..96)
+  for (let i = 0; i < MAPLE_TWILIGHT_SHIMMER_SPARKS.length; i++) {
+    const sp = MAPLE_TWILIGHT_SHIMMER_SPARKS[i]!;
+    const tw = Math.sin(t * 2.2 + sp[2]);
+    if (tw <= 0.38) continue;
+    ctx.globalAlpha = (tw - 0.38) * 0.62 * skyStrength;
+    ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#fed7aa';
+    ctx.fillRect(sp[0], sp[1], 1, 1);
+    if (tw > 0.78) {
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(sp[0] - 1, sp[1], 3, 1);
+      ctx.fillRect(sp[0], sp[1] - 1, 1, 3);
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Warm paper-lantern golden stepped-pixel halo pools along shrine, eaves, bridge & tōrō at dusk/night */
+function drawMapleEavesLanternPools(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  mapleParadeCleared: boolean
+): void {
+  const modeStrength = skyMode === 'night' ? 0.94 : skyMode === 'sunset' ? 0.64 : 0.14;
+  const pools = mapleParadeCleared ? MAPLE_HD_LANTERN_POOLS_PURIFIED : MAPLE_HD_LANTERN_POOLS_CURSED;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < pools.length; i++) {
+    const p = pools[i]!;
+    const flicker = 0.88 + 0.12 * Math.sin(t * 3.1 + p.phase) + 0.04 * Math.sin(t * 7.3 + p.phase * 1.7);
+    drawSteppedPixelHalo(
+      ctx,
+      p.x,
+      p.y,
+      p.rx,
+      p.ry,
+      p.outerCol,
+      p.midCol,
+      p.coreCol,
+      modeStrength * p.weight * flicker
+    );
+  }
+  ctx.restore();
+}
+
+/** Mid-depth integer-pixel drifting crimson/amber/gold maple leaves with gentle wind-gust sine sway */
+function drawMidHdMapleLeavesLayer(ctx: CanvasRenderingContext2D, t: number): void {
+  const windGust = Math.sin(t * 0.42) * 16 + Math.sin(t * 1.07 + 0.8) * 6;
+  for (let i = 0; i < MAPLE_MID_HD_LEAF_SEEDS.length; i++) {
+    const lf = MAPLE_MID_HD_LEAF_SEEDS[i]!;
+    const rawX = lf.x0 - t * lf.speedX + windGust * lf.gustWeight + Math.sin(t * lf.swayFreq + lf.phase) * lf.swayAmp;
+    const x = Math.round(((rawX % MAPLE_W) + MAPLE_W) % MAPLE_W);
+    const y = Math.round((lf.y0 + t * lf.speedY) % 296);
+    const pair = MAPLE_FG_LEAF_PAIRS[lf.colIdx]!;
+    const flip = Math.sin(t * 3.2 + lf.phase) > 0;
+    if (lf.size === 2) {
+      ctx.fillStyle = pair[0];
+      ctx.fillRect(x, y, 3, 2);
+      ctx.fillRect(x + (flip ? 1 : 0), y - 1, 2, 1);
+      ctx.fillStyle = pair[1];
+      ctx.fillRect(x + 1, y, 1, 1);
+    } else {
+      ctx.fillStyle = pair[0];
+      ctx.fillRect(x, y, 2, 1);
+      ctx.fillStyle = pair[1];
+      ctx.fillRect(x + (flip ? 1 : 0), y - 1, 1, 1);
+    }
+  }
+}
+
 function drawFarMapleLeavesLayer(ctx: CanvasRenderingContext2D, t: number): void {
-  const colors = ['#dc2626', '#ea580c', '#f59e0b', '#ef4444'];
-  for (let i = 0; i < 28; i++) {
-    const seedX = hash2d(i, 503) * HIRES_W;
-    const speedY = 18 + hash2d(i, 509) * 18;
-    const x = (seedX - t * 22 + Math.sin(t * 1.4 + i * 1.5) * 26 + HIRES_W * 4) % HIRES_W;
-    const y = (hash2d(i, 521) * 490 + t * speedY) % 490;
-    const col = colors[i % colors.length]!;
-    rect(ctx, x, y, 4, 3, col);
-    px(ctx, x + 1, y - 1, shadeHex(col, 0.28));
+  const windGust = Math.sin(t * 0.42) * 28 + Math.sin(t * 1.07 + 0.8) * 10;
+  for (let i = 0; i < MAPLE_FAR_LEAF_SEEDS.length; i++) {
+    const lf = MAPLE_FAR_LEAF_SEEDS[i]!;
+    const rawX = lf.x0 - t * lf.speedX + windGust * lf.gustWeight + Math.sin(t * lf.swayFreq + lf.phase) * lf.swayAmp;
+    const x = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
+    const y = Math.round((lf.y0 + t * lf.speedY) % 490);
+    rect(ctx, x, y, 4, 3, MAPLE_FAR_LEAF_COLORS[lf.colIdx]!);
+    px(ctx, x + 1, y - 1, MAPLE_FAR_LEAF_HIS[lf.colIdx]!);
   }
 }
 
@@ -4024,54 +4375,51 @@ export function renderMapleForegroundParticles(
   burstLeaves?: readonly MapleBurstLeaf[]
 ): void {
   const t = timeMs / 1000;
+  const windGust = Math.sin(t * 0.42) * 34 + Math.sin(t * 1.07 + 0.8) * 12;
   beginHiRes(ctx);
 
-  // Foreground swirling crimson, scarlet & gold 5-lobe pixel maple leaves!
-  const fgPairs: readonly [string, string][] = [
-    ['#dc2626', '#fca5a5'],
-    ['#ea580c', '#fdba74'],
-    ['#f59e0b', '#fef08a'],
-    ['#b91c1c', '#f87171'],
-  ];
-  for (let i = 0; i < 28; i++) {
-    const seedX = hash2d(i, 607) * HIRES_W;
-    const speedY = 26 + hash2d(i, 613) * 26;
-    const x = (seedX - t * 30 + Math.sin(t * 2.1 + i * 1.7) * 34 + HIRES_W * 6) % HIRES_W;
-    const y = (hash2d(i, 619) * HIRES_H + t * speedY) % HIRES_H;
-    const tilt = Math.sin(t * 3.8 + i * 2.2);
-    const [col, hi] = fgPairs[i % fgPairs.length]!;
-    drawHiResMapleLeaf(ctx, x, y, col, hi, i % 3 === 0 ? 1.5 : 1, tilt);
+  // Foreground swirling crimson, amber & gold 5-lobe pixel maple leaves (zero per-frame allocs!)
+  for (let i = 0; i < MAPLE_FG_LEAF_SEEDS.length; i++) {
+    const lf = MAPLE_FG_LEAF_SEEDS[i]!;
+    const rawX = lf.x0 - t * lf.speedX + windGust * lf.gustWeight + Math.sin(t * lf.swayFreq + lf.phase) * lf.swayAmp;
+    const x = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
+    const y = Math.round((lf.y0 + t * lf.speedY) % HIRES_H);
+    const tilt = Math.sin(t * 3.6 + lf.phase);
+    const pair = MAPLE_FG_LEAF_PAIRS[lf.colIdx]!;
+    drawHiResMapleLeaf(ctx, x, y, pair[0], pair[1], lf.size === 2 ? 1.5 : 1, tilt);
   }
 
   // Interactive 24-leaf tree-shake maple shower!
   if (burstLeaves && burstLeaves.length > 0) {
-    for (const lf of burstLeaves) {
+    ctx.save();
+    for (let i = 0; i < burstLeaves.length; i++) {
+      const lf = burstLeaves[i]!;
       const p = Math.min(1, lf.life / lf.maxLife);
       const alpha = Math.max(0, 1 - p * p);
-      ctx.save();
       ctx.globalAlpha = alpha;
       const tilt = Math.sin(t * 5.2 + lf.phase);
       drawHiResMapleLeaf(ctx, lf.x * 2, lf.y * 2, lf.color, lf.hiColor, Math.max(1, lf.size), tilt);
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   // Warm golden lantern motes & autumn fireflies drifting over the bridge & courtyard
   const moteCount = skyMode === 'night' ? 24 : skyMode === 'sunset' ? 16 : 8;
+  ctx.save();
   for (let m = 0; m < moteCount; m++) {
-    const mx = (hash2d(m, 701) * HIRES_W + Math.sin(t * 0.8 + m * 2.1) * 26 + HIRES_W) % HIRES_W;
-    const my = 310 + ((hash2d(m, 709) * 380 - t * 10 + 380) % 380);
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.6 + m * 2.5));
-    const col = m % 3 === 0 ? '#fef08a' : m % 3 === 1 ? '#fb923c' : '#fdba74';
-    ctx.save();
+    const mt = MAPLE_MOTE_SEEDS[m]!;
+    const mx = Math.round((((mt.x0 + Math.sin(t * 0.8 + mt.phase) * 26) % HIRES_W) + HIRES_W) % HIRES_W);
+    const my = Math.round(310 + (((mt.y0 - t * 10) % 380) + 380) % 380);
+    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.6 + mt.phase * 1.19));
+    const col = MAPLE_MOTE_COLORS[mt.colIdx]!;
     ctx.globalAlpha = tw * 0.86;
     rect(ctx, mx, my, 3, 3, col);
-    if (m % 5 === 0 && tw > 0.74) {
+    if (mt.isCross && tw > 0.74) {
       rect(ctx, mx - 3, my + 1, 9, 1, col);
       rect(ctx, mx + 1, my - 3, 1, 9, col);
     }
-    ctx.restore();
   }
+  ctx.restore();
 
   endHiRes(ctx);
 }
@@ -4095,33 +4443,28 @@ export function renderMapleTownScene(
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
   const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
+  const t = timeMs / 1000;
   if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
+    // L0.5: Subtle warm autumn twilight sky shimmer & rising sky-lantern halos strictly behind trees/roofs
+    drawMapleTwilightSkyShimmer(ctx, t, skyMode);
+
     // L1a: Independent swaying crimson autumn maple trees (ZERO background drag!)
-    const bgMaples: readonly [number, number, number, number, boolean][] = [
-      [24, 217, 90, 0.2, false],
-      [121, 215, 80, 1.3, true],
-      [246, 222, 95, 2.4, false],
-      [361, 215, 82, 3.3, true],
-      [508, 214, 88, 4.1, false],
-      [622, 206, 92, 5.0, true],
-    ];
-    for (const [tx, ty, sz, ph, flip] of bgMaples) {
-      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tx, ty, sz, sz, timeMs, {
-        phase: ph,
-        swayAmp: 0.034,
-        flipX: flip,
-      });
+    for (let i = 0; i < MAPLE_HD_BG_TREES.length; i++) {
+      const tr = MAPLE_HD_BG_TREES[i]!;
+      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tr[0], tr[1], tr[2], tr[2], timeMs, tr[3]);
     }
 
     // L1b: Canonical 3-livery parked express train flush on LOWER front steel rail (behind Maple Station!)
     const trainVis = resolveCanonicalTrainVisuals(skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 17, 249, 73, 49);
-    drawRisingSteamPlumes(
-      ctx,
-      [{ x: 26, y: 207, spreadX: 4, riseH: 22, count: 3, color: trainVis.steamColor, speed: 0.00042 }],
-      timeMs
-    );
+    const steamSrc =
+      trainVis.variant === 'k404_cursed'
+        ? MAPLE_HD_STEAM_CURSED
+        : trainVis.variant === 'k404_express'
+          ? MAPLE_HD_STEAM_EXPRESS
+          : MAPLE_HD_STEAM_NORMAL;
+    drawRisingSteamPlumes(ctx, steamSrc, timeMs);
 
     // L2: Independent Buildings, Stalls & Swappable Cursed/Purified Grand Torii Gate!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_maple_station', 82, 256, 98, 99);
@@ -4131,14 +4474,8 @@ export function renderMapleTownScene(
     ctx.beginPath();
     ctx.rect(139, 206, 78, 26);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, {
-      facing: 'right',
-      moving: false,
-      timeMs,
-      scale: 0.72,
-      drawShadow: false,
-      entityKey: 'maple_shiba_chef',
-    });
+    MAPLE_SHIBA_DRAW_OPTS.timeMs = timeMs;
+    drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, MAPLE_SHIBA_DRAW_OPTS);
     ctx.restore();
 
     drawModularSpriteBottom(ctx, 'buildings', 'bld_umbrella_stall', 398, 256, 94, 86);
@@ -4153,11 +4490,20 @@ export function renderMapleTownScene(
       145
     );
 
-    // L4: Koi stream sparkles & drifting autumn maple leaves!
-    drawHdSceneLiveMotion(ctx, mapleSceneId, timeMs, skyMode, { cursed: !mapleParadeCleared });
+    // L3: Warm paper-lantern golden stepped-pixel halo pools along shrine, eaves, bridge & stone tōrō!
+    drawMapleEavesLanternPools(ctx, t, skyMode, mapleParadeCleared);
+
+    // L4: Koi stream sparkles & mid-depth wind-swayed autumn maple leaves!
+    drawHdSceneLiveMotion(
+      ctx,
+      mapleSceneId,
+      timeMs,
+      skyMode,
+      mapleParadeCleared ? MAPLE_LIVE_OPTS_PURIFIED : MAPLE_LIVE_OPTS_CURSED
+    );
+    drawMidHdMapleLeavesLayer(ctx, t);
     return;
   }
-  const t = timeMs / 1000;
 
   beginHiRes(ctx);
 

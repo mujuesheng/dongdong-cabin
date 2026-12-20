@@ -198,6 +198,400 @@ function drawPixelSparkle(
   ctx.restore();
 }
 
+/**
+ * Stepped concentric chamfered rectangular pixel light pool (pure integer fillRect,
+ * zero shadowBlur, zero per-frame allocations) for warm evening window & streetlamp pools.
+ */
+function drawSteppedRectLightPool(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  color: string,
+  peakAlpha: number
+): void {
+  if (peakAlpha <= 0.005) return;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const hw = Math.max(4, Math.round(halfW));
+  const hh = Math.max(2, Math.round(halfH));
+  const prevAlpha = ctx.globalAlpha;
+  ctx.fillStyle = color;
+
+  for (let band = 0; band < 3; band++) {
+    const scale = band === 0 ? 1.0 : band === 1 ? 0.68 : 0.38;
+    const bandAlpha = band === 0 ? 0.24 : band === 1 ? 0.38 : 0.54;
+    const bw = Math.max(2, Math.round(hw * scale));
+    const bh = Math.max(1, Math.round(hh * scale));
+    const ch = Math.max(1, Math.min(4, Math.round(bh * 0.35)));
+    ctx.globalAlpha = prevAlpha * peakAlpha * bandAlpha;
+    // Chamfered 3-slice stepped integer rectangle (crisp pixel silhouette)
+    ctx.fillRect(icx - bw + ch, icy - bh, Math.max(2, (bw - ch) * 2), bh * 2);
+    if (bh > ch) {
+      ctx.fillRect(icx - bw, icy - bh + ch, bw * 2, (bh - ch) * 2);
+    }
+  }
+  ctx.globalAlpha = prevAlpha;
+}
+
+/**
+ * Integer-snapped stepped pixel ellipse ring outline (zero anti-aliased ctx.stroke()).
+ */
+function drawSteppedPixelEllipseRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string,
+  alpha: number
+): void {
+  if (alpha <= 0.005) return;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.max(2, Math.round(rx));
+  const iry = Math.max(1, Math.round(ry));
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = prevAlpha * alpha;
+  ctx.fillStyle = color;
+  let prevHalf = -1;
+  for (let dy = -iry; dy <= iry; dy++) {
+    const ny = dy / iry;
+    const rem = 1 - ny * ny;
+    if (rem <= 0) continue;
+    const hw = Math.round(irx * Math.sqrt(rem));
+    const y = icy + dy;
+    if (dy === -iry || dy === iry || prevHalf < 0) {
+      ctx.fillRect(icx - hw, y, Math.max(2, hw * 2), 2);
+    } else {
+      const span = Math.max(2, Math.abs(hw - prevHalf) + 2);
+      const edgeL = Math.min(hw, prevHalf);
+      ctx.fillRect(icx - edgeL - span + 2, y, span, 2);
+      ctx.fillRect(icx + edgeL - 2, y, span, 2);
+    }
+    prevHalf = hw;
+  }
+  ctx.globalAlpha = prevAlpha;
+}
+
+/** Crisp pixel-art fox crest emblem (replaces raw OS emoji on Fox Ramen noren curtain). */
+function drawPixelFoxCrest(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const x = Math.round(cx);
+  const y = Math.round(cy);
+  // Pointed fox ears
+  rect(ctx, x - 9, y - 9, 4, 5, '#9a3412');
+  rect(ctx, x - 8, y - 8, 2, 4, '#ea580c');
+  rect(ctx, x + 5, y - 9, 4, 5, '#9a3412');
+  rect(ctx, x + 6, y - 8, 2, 4, '#ea580c');
+  // Face diamond
+  rect(ctx, x - 8, y - 4, 16, 7, '#ea580c');
+  rect(ctx, x - 6, y + 3, 12, 3, '#ea580c');
+  rect(ctx, x - 3, y + 6, 6, 2, '#9a3412');
+  // Fluffy white cheeks & muzzle
+  rect(ctx, x - 8, y, 5, 3, '#fff7ed');
+  rect(ctx, x + 3, y, 5, 3, '#fff7ed');
+  rect(ctx, x - 4, y + 2, 8, 4, '#fff7ed');
+  // Eyes & button nose
+  rect(ctx, x - 5, y - 2, 2, 2, '#1c1917');
+  rect(ctx, x + 3, y - 2, 2, 2, '#1c1917');
+  rect(ctx, x - 1, y + 4, 2, 2, '#1c1917');
+}
+
+/** Crisp pixel-art foaming tavern ale mug icon (replaces raw OS emoji on Windwhisper Tavern signboard). */
+function drawPixelTavernMugIcon(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  // Dark outline & amber mug body
+  rect(ctx, ix - 1, iy + 2, 14, 16, '#1c0f08');
+  rect(ctx, ix, iy + 3, 12, 14, '#d97706');
+  rect(ctx, ix + 1, iy + 4, 4, 12, '#facc15');
+  rect(ctx, ix + 8, iy + 4, 3, 12, '#b45309');
+  // Mug handle on right
+  rect(ctx, ix + 12, iy + 5, 4, 9, '#1c0f08');
+  rect(ctx, ix + 12, iy + 6, 3, 7, '#fde047');
+  rect(ctx, ix + 12, iy + 8, 1, 3, '#134e4a');
+  // Frothy white beer foam crown
+  rect(ctx, ix - 1, iy - 1, 13, 5, '#e2e8f0');
+  rect(ctx, ix, iy - 2, 11, 4, '#ffffff');
+  rect(ctx, ix + 2, iy + 3, 3, 4, '#ffffff');
+}
+
+/** Crisp pixel-art glowing crystal orb icon (replaces raw OS emoji on Starstring Magic Shop signboard). */
+function drawPixelCrystalOrbIcon(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  // Pedestal base
+  rect(ctx, ix - 6, iy + 5, 12, 3, '#b45309');
+  rect(ctx, ix - 4, iy + 3, 8, 2, '#facc15');
+  // Orb sphere
+  drawOutlinedEllipse(ctx, ix, iy - 2, 6, 6, '#7c3aed', '#1e1b4b');
+  fillPixelEllipse(ctx, ix - 1, iy - 3, 4, 4, '#c084fc');
+  rect(ctx, ix - 3, iy - 5, 2, 2, '#ffffff');
+  px(ctx, ix + 2, iy, '#67e8f9');
+}
+
+/** Crisp integer-pixel musical note glyph (replaces raw fillText ♪/♫ glyphs). */
+function drawPixelMusicNote(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  isDouble: boolean,
+  color: string
+): void {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  // First notehead + stem
+  rect(ctx, ix, iy, 4, 3, color);
+  rect(ctx, ix + 3, iy - 9, 2, 10, color);
+  if (isDouble) {
+    // Connecting beam + second stem & notehead
+    rect(ctx, ix + 3, iy - 10, 9, 2, color);
+    rect(ctx, ix + 10, iy - 9, 2, 9, color);
+    rect(ctx, ix + 7, iy - 1, 4, 3, color);
+  } else {
+    // Single note flag
+    rect(ctx, ix + 5, iy - 8, 3, 2, color);
+    rect(ctx, ix + 6, iy - 6, 2, 2, color);
+  }
+}
+
+// Module-level static lighting tables for zero per-frame allocations
+const HOT_SPRING_EVENING_POOLS: readonly (readonly [number, number, number, number, string, number, number])[] = [
+  // [cx, cy, halfW, halfH, color, baseAlpha, phase]
+  [276, 434, 42, 14, '#fde047', 0.22, 0.2],
+  [440, 436, 48, 15, '#fef08a', 0.24, 1.4],
+  [604, 434, 42, 14, '#fde047', 0.22, 2.7],
+  [744, 476, 46, 30, '#fbbf24', 0.16, 1.1],
+  [940, 378, 52, 14, '#fde68a', 0.14, 2.1],
+  [276, 602, 46, 10, '#fbbf24', 0.14, 0.5],
+  [440, 602, 52, 10, '#fde047', 0.16, 1.7],
+  [604, 602, 46, 10, '#fbbf24', 0.14, 3.0],
+  [1092, 594, 64, 14, '#fb923c', 0.2, 0.8],
+];
+
+const NIGHT_MARKET_STREET_POOLS: readonly (readonly [number, number, number, number, string, number, number])[] = [
+  // [cx, cy, halfW, halfH, color, baseAlpha, phase] — crisp stepped warm street/window pools within 1280×610
+  [96, 492, 44, 14, '#fde047', 0.22, 0.4],
+  [258, 514, 118, 28, '#fbbf24', 0.22, 1.1],
+  [420, 492, 44, 14, '#fde047', 0.22, 2.2],
+  [456, 490, 32, 12, '#fcd34d', 0.18, 2.8],
+  [542, 498, 42, 14, '#fbbf24', 0.22, 0.7],
+  [628, 516, 66, 22, '#fde047', 0.24, 1.6],
+  [714, 498, 42, 14, '#fbbf24', 0.22, 2.4],
+  [804, 490, 32, 12, '#fcd34d', 0.18, 3.3],
+  [903, 502, 48, 16, '#93c5fd', 0.2, 0.9],
+  [1000, 512, 58, 20, '#fde047', 0.24, 1.9],
+  [1095, 502, 48, 16, '#6ee7b7', 0.18, 3.1],
+];
+
+const NIGHT_MARKET_UPPER_LAMPS: readonly (readonly [number, number, number, number, string, number])[] = [
+  // [cx, cy, halfW, halfH, color, phase] — Pagoda shoji & alley streetlamp warm stepped halos
+  [447, 169, 24, 12, '#fde047', 0.6],
+  [447, 209, 24, 12, '#fde047', 1.9],
+  [447, 249, 24, 12, '#fde047', 3.2],
+  [456, 386, 26, 20, '#fcd34d', 1.3],
+  [804, 386, 26, 20, '#fcd34d', 2.7],
+];
+
+/**
+ * Hot Spring golden-hour rim accents & evening warm stepped-pixel lantern/campfire pools.
+ */
+function drawHotSpringGoldenHourAndEveningLighting(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SceneSkyMode,
+  season: TownSeason,
+  timeMs: number
+): void {
+  const t = timeMs * 0.001;
+  ctx.save();
+
+  // 1. Subtle Golden-Hour Rim Accents (sunset only)
+  if (skyMode === 'sunset') {
+    // Soft stepped golden valley horizon glow band along foothills (zero blur)
+    ctx.globalAlpha = 0.08;
+    rect(ctx, 0, 362, W, 14, '#fed7aa');
+    ctx.globalAlpha = 0.05;
+    rect(ctx, 0, 376, W, 12, '#fb923c');
+
+    // Crisp 2px warm apricot-gold rim highlights catching the low sunset light on timber & railings
+    ctx.globalAlpha = 0.42;
+    rect(ctx, 186, 256, 510, 2, '#fde68a'); // Overhead lantern cross-beam rim
+    rect(ctx, 186, 300, 510, 2, '#fed7aa'); // Bamboo fence top rail rim
+    rect(ctx, 696, 414, 96, 2, '#fde68a'); // Hinoki cypress bathhouse deck top edge
+    rect(ctx, 704, 565, 80, 2, '#fed7aa'); // Bathhouse upper step rim
+    rect(ctx, 840, 344, 200, 2, '#fde68a'); // Observatory balustrade top rail rim
+    rect(ctx, 842, 378, 196, 2, '#fed7aa'); // Observatory deck edge rim
+    rect(ctx, 1006, 478, 86, 2, '#fde68a'); // Campfire rustic log bench top rim
+
+    // Subtle warm sunset sky specular bars shimmering across the mineral onsen water
+    for (let i = 0; i < 6; i++) {
+      const rx = Math.round(236 + ((i * 74 + Math.sin(t * 1.4 + i) * 14 + 410) % 390));
+      const ry = 414 + i * 24;
+      const rw = 26 + (i % 3) * 14;
+      ctx.globalAlpha = 0.24 + 0.1 * Math.sin(t * 2.6 + i * 1.5);
+      rect(ctx, rx, ry, rw, 2, i % 2 === 0 ? '#fde68a' : '#fdba74');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 2. Crisp Evening Warm Stepped-Pixel Lantern, Deck & Campfire Pools (sunset & night)
+  if (skyMode !== 'day') {
+    const modeScale = skyMode === 'night' ? 1.0 : 0.62;
+    const winterBoost = season === 'winter' ? 1.12 : 1.0;
+    for (let i = 0; i < HOT_SPRING_EVENING_POOLS.length; i++) {
+      const [cx, cy, hw, hh, col, baseA, ph] = HOT_SPRING_EVENING_POOLS[i];
+      const flick = 0.9 + 0.1 * Math.sin(t * 4.6 + ph) + 0.04 * Math.sin(t * 9.1 + ph * 1.6);
+      drawSteppedRectLightPool(ctx, cx, cy, hw, hh, col, baseA * modeScale * winterBoost * flick);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Gentle seasonal & sky-mood ambient pixel motes for Hot Spring Valley (crisp at 1280×610).
+ */
+function drawHotSpringAmbientMotes(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SceneSkyMode,
+  season: TownSeason,
+  timeMs: number
+): void {
+  const t = timeMs * 0.001;
+  ctx.save();
+
+  if (skyMode !== 'day' && season !== 'summer') {
+    // Evening lantern-attracted warm golden motes / moonlit frost glints (so every season glows at night!)
+    const moteCount = skyMode === 'night' ? 10 : 7;
+    for (let i = 0; i < moteCount; i++) {
+      const anchorX = i < 6 ? 210 + i * 86 : 1015 + (i - 6) * 44;
+      const anchorY = i < 6 ? 278 + (i % 3) * 58 : 448 + (i % 2) * 54;
+      const mx = Math.round(anchorX + Math.sin(t * 1.15 + i * 2.1) * 20);
+      const my = Math.round(anchorY + Math.cos(t * 1.35 + i * 1.7) * 14);
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.8 + i * 1.9));
+      const col = season === 'winter' && i % 3 === 0 ? '#bae6fd' : '#fef08a';
+      ctx.globalAlpha = pulse * (skyMode === 'night' ? 0.82 : 0.56);
+      rect(ctx, mx, my, 2, 2, col);
+      if (pulse > 0.78) {
+        ctx.globalAlpha = pulse * 0.45;
+        rect(ctx, mx - 1, my, 4, 2, col);
+      }
+    }
+  } else if (skyMode === 'day' || skyMode === 'sunset') {
+    // Subtle sunlit valley air motes drifting gently across the upper meadow & onsen steam air
+    const col = skyMode === 'sunset' ? '#fef3c7' : '#ffffff';
+    for (let i = 0; i < 8; i++) {
+      const mx = Math.round((hash2d(i, 641) * W + t * (10 + (i % 3) * 4)) % W);
+      const my = Math.round(230 + hash2d(i, 643) * 320 + Math.sin(t * 1.4 + i * 1.8) * 10);
+      const pulse = 0.3 + 0.7 * Math.abs(Math.sin(t * 2.2 + i * 2.3));
+      ctx.globalAlpha = pulse * (skyMode === 'sunset' ? 0.5 : 0.36);
+      rect(ctx, mx, my, 2, 2, col);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Night Market golden-hour rim accents & crisp stepped-pixel evening streetlamp/window light pools.
+ */
+function drawNightMarketGoldenHourAndEveningLighting(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SceneSkyMode,
+  season: TownSeason,
+  timeMs: number,
+  layer: 'ground' | 'rims'
+): void {
+  const t = timeMs * 0.001;
+  ctx.save();
+
+  if (layer === 'ground') {
+    // 1. Golden-hour curbstone rim & warm sunlit cobble bounce streaks (sunset)
+    if (skyMode === 'sunset') {
+      ctx.globalAlpha = 0.45;
+      rect(ctx, 0, 470, W, 2, '#fde68a');
+      for (let i = 0; i < 8; i++) {
+        const bx = Math.round(64 + i * 154 + Math.sin(t * 0.8 + i) * 10);
+        const by = 492 + (i % 4) * 26;
+        const bw = 42 + (i % 3) * 18;
+        ctx.globalAlpha = 0.11 + (i % 2) * 0.04;
+        rect(ctx, bx, by, bw, 2, i % 2 === 0 ? '#fde68a' : '#fdba74');
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 2. Stepped-pixel evening warm streetlamp & stall-window pools spilled onto cobblestones (y <= 590)
+    if (skyMode !== 'day') {
+      const modeScale = skyMode === 'night' ? 1.0 : 0.66;
+      const winterBoost = season === 'winter' ? 1.12 : 1.0;
+      for (let i = 0; i < NIGHT_MARKET_STREET_POOLS.length; i++) {
+        const [cx, cy, hw, hh, col, baseA, ph] = NIGHT_MARKET_STREET_POOLS[i];
+        const flick = 0.92 + 0.08 * Math.sin(t * 4.4 + ph);
+        drawSteppedRectLightPool(ctx, cx, cy, hw, hh, col, baseA * modeScale * winterBoost * flick);
+      }
+    }
+  } else {
+    // Upper layer: subtle golden-hour eave rims & evening pagoda/alley lamp halos
+    if (skyMode === 'sunset') {
+      ctx.globalAlpha = 0.34;
+      // Distant pagoda & gable sunset top-edge rims
+      rect(ctx, 394, 140, 106, 2, '#fde68a');
+      rect(ctx, 398, 180, 98, 2, '#fed7aa');
+      rect(ctx, 18, 178, 160, 2, '#fdba74');
+      rect(ctx, 514, 188, 212, 2, '#fdba74');
+      rect(ctx, 992, 172, 266, 2, '#fdba74');
+      ctx.globalAlpha = 1;
+    }
+
+    if (skyMode !== 'day') {
+      const modeScale = skyMode === 'night' ? 1.0 : 0.62;
+      for (let i = 0; i < NIGHT_MARKET_UPPER_LAMPS.length; i++) {
+        const [cx, cy, hw, hh, col, ph] = NIGHT_MARKET_UPPER_LAMPS[i];
+        const flick = 0.9 + 0.1 * Math.sin(t * 4.8 + ph);
+        drawSteppedRectLightPool(ctx, cx, cy, hw, hh, col, 0.24 * modeScale * flick);
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Gentle ambient pixel motes for Night Market across daytime breeze & winter lantern-lit snow glints.
+ */
+function drawNightMarketAmbientMotes(
+  ctx: CanvasRenderingContext2D,
+  skyMode: SceneSkyMode,
+  season: TownSeason,
+  timeMs: number
+): void {
+  const t = timeMs * 0.001;
+  ctx.save();
+
+  if (skyMode === 'day' && season !== 'winter') {
+    // Gentle sunlit breeze motes floating lazily past market eaves & cobblestone street
+    for (let i = 0; i < 10; i++) {
+      const mx = Math.round((hash2d(i, 661) * W + t * (12 + (i % 4) * 4)) % W);
+      const my = Math.round(180 + hash2d(i, 663) * 380 + Math.sin(t * 1.5 + i * 1.6) * 8);
+      const pulse = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.4 + i * 2.1));
+      ctx.globalAlpha = pulse * 0.42;
+      rect(ctx, mx, my, 2, 2, i % 3 === 0 ? '#fef9c3' : '#ffffff');
+    }
+  } else if (season === 'winter' && skyMode !== 'day') {
+    // Subtle warm golden lantern-lit snow-glint motes shimmering beneath the chochin garlands
+    for (let i = 0; i < 8; i++) {
+      const mx = Math.round(96 + i * 152 + Math.sin(t * 1.3 + i * 1.9) * 18);
+      const my = Math.round(230 + (i % 3) * 96 + Math.cos(t * 1.6 + i) * 14);
+      const pulse = 0.4 + 0.6 * Math.abs(Math.sin(t * 3.1 + i * 1.7));
+      ctx.globalAlpha = pulse * 0.68;
+      rect(ctx, mx, my, 2, 2, '#fef08a');
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawHiResCloud(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -2205,20 +2599,13 @@ export function drawHotSpringScene(
   drawOnsenRubberDuck(ctx, 314, 504, timeMs);
   drawFloatingSakeTray(ctx, 540, 486, timeMs, season);
 
-  // Interactive Soaking State: expanding water rings & rising cozy pixel hearts!
+  // Interactive Soaking State: expanding crisp stepped pixel water rings & rising cozy pixel hearts!
   if (soaking) {
     for (let ring = 0; ring < 2; ring++) {
       const pulse = ((timeMs / 1200 + ring * 0.5) % 1);
       const rx = Math.round(24 + pulse * 58);
       const ry = Math.round(10 + pulse * 24);
-      ctx.save();
-      ctx.globalAlpha = (1 - pulse) * 0.72;
-      ctx.strokeStyle = waterPal.spec;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(440, 488, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      drawSteppedPixelEllipseRing(ctx, 440, 488, rx, ry, waterPal.spec, (1 - pulse) * 0.72);
     }
     // Floating pixel hearts rising above soaking spot
     for (let h = 0; h < 2; h++) {
@@ -3146,6 +3533,10 @@ export function drawHotSpringScene(
     }
   }
 
+  // 8b. Golden-Hour Rim Accents, Stepped Evening Warm Lantern/Campfire Pools & Subtle Valley Ambient Motes
+  drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs);
+  drawHotSpringAmbientMotes(ctx, skyMode, season, timeMs);
+
   // 9. Subtle Sky Ambient Wash (Interactive edge signposts are rendered cleanly by PixelOutdoorWorld)
   if (waterPal.ambA > 0) {
     ctx.save();
@@ -3836,7 +4227,7 @@ export function drawNightMarketScene(
     drawNightMarketTerrainStatic(c, skyMode, season)
   );
 
-  // 4. Warm Lantern & Neon Reflection Pools spilled onto the Cobblestone Street
+  // 4. Warm Lantern, Golden-Hour Cobble Rim & Stepped Evening Streetlamp/Window Pools spilled onto Cobblestone Street
   drawPixelGlow(
     ctx,
     258,
@@ -3858,6 +4249,7 @@ export function drawNightMarketScene(
   drawPixelGlow(ctx, 628, 514, 96, 26, '#fde047', (season === 'winter' ? 0.24 : 0.16) * glowMult);
   drawPixelGlow(ctx, 926, 528, 96, 42, '#22d3ee', 0.24 * glowMult);
   drawPixelGlow(ctx, 1074, 528, 96, 42, '#f472b6', 0.22 * glowMult);
+  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs, 'ground');
 
   // 5. Festive Criss-Crossing Overhead Lantern Garlands, Pennants & Fairy-Light Bulbs
   const garlandY = (x: number, sag: number) =>
@@ -4035,7 +4427,7 @@ export function drawNightMarketScene(
     ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('狐狸拉面 · 奶茶铺', sx + sw / 2, 281);
+    ctx.fillText('狐狸拉面 · 奶茶铺', Math.round(sx + sw / 2), 281);
 
     // Crisp dark eaves cast shadow band under crimson roof overhang for 3D stall depth
     ctx.save();
@@ -4045,11 +4437,11 @@ export function drawNightMarketScene(
     rect(ctx, sx + 24, 315, sw - 48, 6, '#1a0a06');
     ctx.restore();
 
-    // Gently Fluttering Patterned Japanese Noren Curtains (拉面 / 🦊 / 奶茶)
+    // Gently Fluttering Patterned Japanese Noren Curtains (拉面 / Pixel Fox Crest / 奶茶)
     const norenPanels = [
-      { ox: 34, w: 68, bg: '#dc2626', trim: '#facc15', txt: '拉面', col: '#fef9c3', ph: 0 },
-      { ox: 110, w: 50, bg: '#fef3c7', trim: '#ea580c', txt: '🦊', col: '#9a3412', ph: 0.9 },
-      { ox: 236, w: 68, bg: '#0f766e', trim: '#5eead4', txt: '奶茶', col: '#fef9c3', ph: 1.8 },
+      { ox: 34, w: 68, bg: '#dc2626', trim: '#facc15', txt: '拉面', col: '#fef9c3', ph: 0, foxCrest: false },
+      { ox: 110, w: 50, bg: '#fef3c7', trim: '#ea580c', txt: '', col: '#9a3412', ph: 0.9, foxCrest: true },
+      { ox: 236, w: 68, bg: '#0f766e', trim: '#5eead4', txt: '奶茶', col: '#fef9c3', ph: 1.8, foxCrest: false },
     ];
     // Horizontal wooden noren rod
     rect(ctx, sx + 26, 302, sw - 52, 4, '#3b1d0c');
@@ -4062,10 +4454,14 @@ export function drawNightMarketScene(
       rect(ctx, nx + 6, ny + 3, 4, 30, shadeHex(np.bg, 0.14));
       rect(ctx, nx + np.w - 10, ny + 3, 4, 30, shadeHex(np.bg, -0.16));
       rect(ctx, nx + 2, ny + 31, np.w - 4, 3, np.trim);
-      ctx.fillStyle = np.col;
-      ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(np.txt, nx + np.w / 2, ny + 24);
+      if (np.foxCrest) {
+        drawPixelFoxCrest(ctx, nx + Math.floor(np.w / 2), ny + 17);
+      } else {
+        ctx.fillStyle = np.col;
+        ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(np.txt, Math.round(nx + np.w / 2), ny + 24);
+      }
     }
 
     // Warm Cedar Serving Counter with Woodgrain Slats (y: 406..476)
@@ -4283,11 +4679,12 @@ export function drawNightMarketScene(
     rect(ctx, midX - 82, 338, 4, 4, '#fde047');
     rect(ctx, midX + 78, 338, 4, 4, '#fde047');
     drawPixelGlow(ctx, midX, 326, 110, 24, '#2dd4bf', 0.24 * glowMult);
+    drawPixelTavernMugIcon(ctx, midX - 64, 318);
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('🍺 风语酒馆', midX, 334);
+    ctx.fillText('风语酒馆', midX + 10, 334);
 
     // 8. Swaying Cyan-Gold Wind-Chimes along Tavern Eaves + Seasonal Dressing
     drawSummerWindChime(ctx, gx + 48, 298, timeMs, 0.7, 'cyan');
@@ -4400,11 +4797,12 @@ export function drawNightMarketScene(
       px(ctx, rx + 1, ry + 1, '#ffffff');
     }
     drawPixelGlow(ctx, midX, 276, 128, 22, '#60a5fa', 0.24 * glowMult);
+    drawPixelCrystalOrbIcon(ctx, midX - 88, 276);
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 20px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText('🔮 星弦魔法杂货铺', midX, 283);
+    ctx.fillText('星弦魔法杂货铺', midX + 10, 283);
 
     // Wrought-Iron Hanging Celestial Lanterns flanking both eaves!
     for (const [lx, phase, glowCol] of [
@@ -4548,9 +4946,7 @@ export function drawNightMarketScene(
       const ny = Math.round(rwY + 34 - np * 52);
       ctx.save();
       ctx.globalAlpha = Math.sin(np * Math.PI) * 0.92;
-      ctx.fillStyle = ni % 2 === 0 ? '#fde047' : '#34d399';
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText(ni % 2 === 0 ? '♪' : '♫', nx, ny);
+      drawPixelMusicNote(ctx, nx, ny, ni % 2 !== 0, ni % 2 === 0 ? '#fde047' : '#34d399');
       ctx.restore();
     }
 
@@ -4623,8 +5019,8 @@ export function drawNightMarketScene(
     if (skyMode !== 'day') {
       const sparkCount = season === 'summer' ? 24 : 18;
       for (let i = 0; i < sparkCount; i++) {
-        const fx = 50 + i * 52 + Math.sin(timeMs / 920 + i * 1.4) * 28;
-        const fy = 436 + Math.cos(timeMs / 1060 + i * 2.1) * 48;
+        const fx = Math.round(50 + i * 52 + Math.sin(timeMs / 920 + i * 1.4) * 28);
+        const fy = Math.round(436 + Math.cos(timeMs / 1060 + i * 2.1) * 48);
         const pulse = 0.45 + 0.55 * Math.sin(timeMs / 340 + i * 1.7);
         const col =
           season === 'autumn'
@@ -4638,6 +5034,10 @@ export function drawNightMarketScene(
       }
     }
   }
+
+  // 6b. Upper Golden-Hour Eave Rims, Evening Pagoda/Alley Lamp Pools & Subtle Ambient Motes
+  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs, 'rims');
+  drawNightMarketAmbientMotes(ctx, skyMode, season, timeMs);
 
   // 7. Subtle Sky Ambient Wash (Interactive edge signposts rendered cleanly by PixelOutdoorWorld)
   if (ambA > 0) {

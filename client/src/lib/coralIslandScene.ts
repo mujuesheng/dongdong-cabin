@@ -90,7 +90,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
     emoji: '🥥',
     label: '彩羽椰汁吧 · 彩羽',
     shortLabel: '彩羽椰汁吧',
-    subLabel: '品冰镇椰汁 +10🍯',
+    subLabel: '品冰镇椰汁 +10 蜜罐币',
     accent: '#fb923c',
     x: 126,
     y: 160,
@@ -122,7 +122,7 @@ export const CORAL_HOTSPOTS: readonly CoralHotspotDef[] = [
     emoji: '🦪',
     label: '巨型珍珠贝壳拱门',
     shortLabel: '珍珠贝壳门',
-    subLabel: '唤醒星海珍珠微光 ✨',
+    subLabel: '唤醒星海珍珠微光',
     accent: '#f472b6',
     x: 344,
     y: 156,
@@ -4329,6 +4329,408 @@ function drawPixelHibiscusPetalHiRes(
   rect(ctx, x - Math.floor(s * 0.3), y - Math.floor(s * 0.3), Math.max(1, s), Math.max(1, s), hiColor);
 }
 
+// Hoisted module-level tables for Coral Island atmospheric lighting & particles
+// (Strictly ZERO shadowBlur, pure integer-pixel snapping, ZERO per-frame allocations)
+
+const CORAL_PETAL_PAIRS: readonly (readonly [string, string])[] = [
+  ['#f472b6', '#fbcfe8'],
+  ['#fb7185', '#ffe4e6'],
+  ['#ec4899', '#f9a8d4'],
+  ['#fda4af', '#fff1f2'],
+];
+
+interface CoralPetalSeed {
+  readonly x0: number;
+  readonly y0: number;
+  readonly speedY: number;
+  readonly speedX: number;
+  readonly swayAmp: number;
+  readonly phase: number;
+  readonly colIdx: number;
+  readonly size: number;
+}
+
+const CORAL_PETAL_SEEDS: readonly CoralPetalSeed[] = Array.from({ length: 22 }, (_, i) => ({
+  x0: hash2d(i, 641) * HIRES_W,
+  y0: hash2d(i, 653) * HIRES_H,
+  speedY: 20 + hash2d(i, 647) * 22,
+  speedX: 24 + hash2d(i, 659) * 10,
+  swayAmp: 28 + hash2d(i, 661) * 14,
+  phase: i * 1.6,
+  colIdx: i % 4,
+  size: i % 3 === 0 ? 1.6 : 1.15,
+}));
+
+interface CoralFireflySeed {
+  readonly x0: number;
+  readonly y0: number;
+  readonly phase: number;
+  readonly speed: number;
+  readonly isWarm: boolean;
+  readonly isCross: boolean;
+}
+
+const CORAL_FIREFLY_SEEDS: readonly CoralFireflySeed[] = Array.from({ length: 28 }, (_, m) => ({
+  x0: hash2d(m, 719) * HIRES_W,
+  y0: hash2d(m, 727) * 260,
+  phase: m * 2.1,
+  speed: 2.6 + hash2d(m, 733) * 1.6,
+  isWarm: m % 3 !== 2,
+  isCross: m % 5 === 0,
+}));
+
+interface CoralOceanGlintSeed {
+  readonly x: number;
+  readonly y: number;
+  readonly speed: number;
+  readonly phase: number;
+  readonly isSunPath: boolean;
+  readonly isLarge: boolean;
+}
+
+// 36 crisp tropical ocean diamond sun-glints strictly inside y = 162..216 (below horizon & behind palms!)
+const CORAL_OCEAN_GLINT_SEEDS: readonly CoralOceanGlintSeed[] = Array.from({ length: 36 }, (_, i) => {
+  const isSunPath = i < 16;
+  const x = isSunPath
+    ? Math.round(274 + hash2d(i, 809) * 94)
+    : Math.round(18 + hash2d(i, 811) * (CORAL_W - 36));
+  const y = isSunPath
+    ? Math.round(162 + hash2d(i, 821) * 52)
+    : Math.round(164 + hash2d(i, 823) * 50);
+  return {
+    x,
+    y,
+    speed: 2.2 + hash2d(i, 827) * 2.1,
+    phase: i * 1.73,
+    isSunPath,
+    isLarge: isSunPath ? i % 2 === 0 : i % 3 === 0,
+  };
+});
+
+interface CoralPearlMoteSeed {
+  readonly x: number;
+  readonly y: number;
+  readonly phase: number;
+  readonly speed: number;
+  readonly colIdx: number;
+}
+
+const CORAL_PEARL_MOTE_COLORS: readonly string[] = ['#fffbeb', '#fbcfe8', '#a5f3fc', '#fde68a'];
+
+// 12 delicate pearlescent shimmer motes tracing the Pearl Gate Arch rim (cx=384, cy=206)
+const CORAL_PEARL_ARCH_MOTES: readonly CoralPearlMoteSeed[] = Array.from({ length: 12 }, (_, i) => {
+  const ang = -Math.PI * 0.92 + (i / 11) * Math.PI * 1.84;
+  const rx = 34 + (i % 3) * 4;
+  const ry = 36 + ((i + 1) % 3) * 4;
+  return {
+    x: Math.round(384 + Math.cos(ang) * rx),
+    y: Math.round(204 + Math.sin(ang) * ry),
+    phase: i * 1.47,
+    speed: 2.0 + (i % 4) * 0.45,
+    colIdx: i % 4,
+  };
+});
+
+interface CoralLanternPoolDef {
+  readonly x: number;
+  readonly y: number;
+  readonly rx: number;
+  readonly ry: number;
+  readonly outerCol: string;
+  readonly midCol: string;
+  readonly coreCol: string;
+  readonly weight: number;
+  readonly phase: number;
+}
+
+const CORAL_EVENING_POOLS_PURIFIED: readonly CoralLanternPoolDef[] = [
+  // Sailboat dock hanging brass lantern
+  { x: 99, y: 214, rx: 22, ry: 16, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.84, phase: 0.4 },
+  // Boardwalk tiki torch #1 + warm sand spill
+  { x: 122, y: 236, rx: 22, ry: 16, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.88, phase: 1.2 },
+  { x: 122, y: 266, rx: 28, ry: 10, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.56, phase: 1.2 },
+  // Coconut Tiki Bar cozy thatch eaves & counter glow + warm sand patio spill
+  { x: 177, y: 218, rx: 36, ry: 22, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef9c3', weight: 0.92, phase: 2.1 },
+  { x: 177, y: 266, rx: 44, ry: 13, outerCol: '#f59e0b', midCol: '#fde047', coreCol: '#fef9c3', weight: 0.62, phase: 2.1 },
+  // Boardwalk tiki torch #2 + warm sand spill
+  { x: 332, y: 236, rx: 22, ry: 16, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.88, phase: 3.1 },
+  { x: 332, y: 266, rx: 28, ry: 10, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.56, phase: 3.1 },
+  // Boardwalk tiki torch #3 + warm sand spill
+  { x: 454, y: 236, rx: 22, ry: 16, outerCol: '#f97316', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.88, phase: 4.0 },
+  { x: 454, y: 266, rx: 28, ry: 10, outerCol: '#f59e0b', midCol: '#fbbf24', coreCol: '#fef08a', weight: 0.56, phase: 4.0 },
+  // Restored Golden Galleon warm deck lantern glow (additive halo only; ship coordinates untouched!)
+  { x: 563, y: 186, rx: 38, ry: 22, outerCol: '#f59e0b', midCol: '#fde047', coreCol: '#fffbeb', weight: 0.78, phase: 4.9 },
+];
+
+const CORAL_EVENING_POOLS_CURSED: readonly CoralLanternPoolDef[] = [
+  ...CORAL_EVENING_POOLS_PURIFIED.slice(0, 9),
+  // Ghost Ship spectral cyan deck lantern glow (additive halo only; ship coordinates untouched!)
+  { x: 563, y: 186, rx: 38, ry: 22, outerCol: '#06b6d4', midCol: '#22d3ee', coreCol: '#a5f3fc', weight: 0.8, phase: 4.9 },
+];
+
+const CORAL_HD_WATER_RECT = {
+  x: 0,
+  y: 160,
+  w: CORAL_W,
+  h: 66,
+  archetype: 'coral' as const,
+  swashHeight: 7,
+  pxSize: 2,
+  flowDir: 1 as const,
+};
+
+const CORAL_LIVE_OPTS_PURIFIED = { cursed: false } as const;
+const CORAL_LIVE_OPTS_CURSED = { cursed: true } as const;
+
+// Exact boat/ship configs hoisted to module level (100% identical coordinates & waterline clips!)
+const CORAL_SAILBOAT_OPTS_PURIFIED = {
+  phase: 0.4,
+  bobAmp: 1.6,
+  tiltAmp: 0.02,
+  clipBottomY: 224,
+  waterlineY: 224,
+  foamWidth: 48,
+  foamColor: 'rgba(224, 247, 255, 0.72)',
+} as const;
+
+const CORAL_SAILBOAT_OPTS_CURSED = {
+  phase: 0.4,
+  bobAmp: 1.6,
+  tiltAmp: 0.02,
+  clipBottomY: 224,
+  waterlineY: 224,
+  foamWidth: 48,
+  foamColor: 'rgba(103, 232, 249, 0.64)',
+} as const;
+
+const CORAL_GHOSTSHIP_OPTS_PURIFIED = {
+  phase: 2.1,
+  bobAmp: 1.8,
+  tiltAmp: 0.014,
+  clipBottomY: 231,
+  waterlineY: 231,
+  foamWidth: 116,
+  foamColor: 'rgba(224, 247, 255, 0.78)',
+} as const;
+
+const CORAL_GHOSTSHIP_OPTS_CURSED = {
+  phase: 2.1,
+  bobAmp: 1.8,
+  tiltAmp: 0.014,
+  clipBottomY: 231,
+  waterlineY: 231,
+  foamWidth: 116,
+  foamColor: 'rgba(103, 232, 249, 0.74)',
+} as const;
+
+const CORAL_PALM_MID_1 = { phase: 0.3, swayAmp: 0.04 } as const;
+const CORAL_PALM_MID_2 = { phase: 1.6, swayAmp: 0.042, flipX: true } as const;
+const CORAL_PALM_MID_3 = { phase: 2.9, swayAmp: 0.04 } as const;
+const CORAL_PALM_FG_LEFT = { phase: 0.9, swayAmp: 0.038 } as const;
+const CORAL_PALM_FG_RIGHT = { phase: 2.3, swayAmp: 0.038, flipX: true } as const;
+
+const CORAL_PARROT_DRAW_OPTS = {
+  facing: 'right' as const,
+  moving: false,
+  timeMs: 0,
+  scale: 0.72,
+  drawShadow: false,
+  entityKey: 'coral_parrot_bartender',
+};
+
+/** Stepped-pixel 3-band elliptical halo (zero shadowBlur, integer snapped, zero allocs) */
+function drawCoralSteppedHalo(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  outerCol: string,
+  midCol: string,
+  coreCol: string,
+  intensity: number
+): void {
+  if (intensity <= 0.005 || rx <= 2 || ry <= 2) return;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+
+  ctx.globalAlpha = intensity * 0.14;
+  ctx.fillStyle = outerCol;
+  const irx1 = Math.round(rx);
+  const iry1 = Math.round(ry);
+  const ry1Sq = iry1 * iry1 + 0.4;
+  for (let dy = -iry1; dy <= iry1; dy += 2) {
+    const u = 1 - (dy * dy) / ry1Sq;
+    if (u <= 0) continue;
+    const span = (Math.round(irx1 * Math.sqrt(u)) >> 1) << 1;
+    if (span > 0) ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+
+  ctx.globalAlpha = intensity * 0.2;
+  ctx.fillStyle = midCol;
+  const irx2 = Math.max(2, Math.round(rx * 0.62));
+  const iry2 = Math.max(2, Math.round(ry * 0.62));
+  const ry2Sq = iry2 * iry2 + 0.4;
+  for (let dy = -iry2; dy <= iry2; dy += 2) {
+    const u = 1 - (dy * dy) / ry2Sq;
+    if (u <= 0) continue;
+    const span = (Math.round(irx2 * Math.sqrt(u)) >> 1) << 1;
+    if (span > 0) ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+
+  ctx.globalAlpha = intensity * 0.24;
+  ctx.fillStyle = coreCol;
+  const irx3 = Math.max(2, Math.round(rx * 0.3));
+  const iry3 = Math.max(2, Math.round(ry * 0.3));
+  const ry3Sq = iry3 * iry3 + 0.4;
+  for (let dy = -iry3; dy <= iry3; dy += 2) {
+    const u = 1 - (dy * dy) / ry3Sq;
+    if (u <= 0) continue;
+    const span = Math.max(2, Math.round(irx3 * Math.sqrt(u)));
+    ctx.fillRect(icx - span, icy + dy, span * 2, 2);
+  }
+}
+
+/**
+ * Crisp tropical sun-sparkle diamond glints rendered STRICTLY inside L0.5 ocean water band
+ * (below horizon islands y=162..216, strictly BEHIND all boats and coconut palm trunks/canopies!).
+ */
+function drawCoralOceanSunDiamondGlints(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  ghostShipCleared: boolean
+): void {
+  const isDay = skyMode === 'day';
+  const isSunset = skyMode === 'sunset';
+  const armCol = isDay
+    ? '#fef9c3'
+    : isSunset
+      ? '#fde68a'
+      : ghostShipCleared
+        ? '#bae6fd'
+        : '#67e8f9';
+  const coreCol = isDay ? '#ffffff' : isSunset ? '#fffbeb' : '#e0f2fe';
+  const strength = isDay ? 1.0 : isSunset ? 0.85 : 0.62;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < CORAL_OCEAN_GLINT_SEEDS.length; i++) {
+    const gl = CORAL_OCEAN_GLINT_SEEDS[i]!;
+    const tw = Math.sin(t * gl.speed + gl.phase);
+    if (tw <= 0.44) continue;
+
+    const drift = Math.round(Math.sin(t * 1.15 + gl.phase) * 2);
+    const gx = gl.x + drift;
+    const gy = gl.y;
+    const intensity = Math.min(1, (tw - 0.44) / 0.56) * strength;
+
+    if (tw > 0.72 && (gl.isLarge || isDay)) {
+      // Crisp 4-point pixel diamond star glint on sparkling tropical water!
+      const arm = tw > 0.88 && gl.isSunPath ? 3 : 2;
+      ctx.globalAlpha = intensity * 0.78;
+      ctx.fillStyle = armCol;
+      ctx.fillRect(gx - arm, gy, arm * 2 + 1, 1);
+      ctx.fillRect(gx, gy - arm, 1, arm * 2 + 1);
+      if (arm === 3) {
+        ctx.fillRect(gx - 1, gy - 1, 3, 3);
+      }
+      ctx.globalAlpha = Math.min(1, intensity * 0.96);
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(gx, gy, 1, 1);
+    } else {
+      // Crisp horizontal sunlit wavelet diamond micro-glint
+      ctx.globalAlpha = intensity * 0.72;
+      ctx.fillStyle = armCol;
+      ctx.fillRect(gx - 1, gy, 3, 1);
+      ctx.globalAlpha = intensity * 0.9;
+      ctx.fillStyle = coreCol;
+      ctx.fillRect(gx, gy, 1, 1);
+    }
+  }
+  ctx.restore();
+}
+
+/** Subtle warm pearlescent shimmer around the Pearl Gate Arch (cx=384, cy=206) */
+function drawPearlArchShimmer(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  pearlGlowElapsedSec: number | null
+): void {
+  const boost = pearlGlowElapsedSec !== null && pearlGlowElapsedSec < 5 ? 1.45 : 1.0;
+  const baseStrength = (skyMode === 'day' ? 0.34 : skyMode === 'sunset' ? 0.58 : 0.72) * boost;
+  const breathe = 0.86 + 0.14 * Math.sin(t * 2.1);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  // Soft warm ivory / rose-pearl stepped-pixel glow centered on the pearl arch crest
+  drawCoralSteppedHalo(
+    ctx,
+    384,
+    204,
+    40,
+    38,
+    '#fbcfe8',
+    '#fde68a',
+    '#fffbeb',
+    Math.min(1.0, baseStrength * 0.52 * breathe)
+  );
+
+  // Delicate twinkling integer-pixel pearlescent diamond motes hugging the clam-arch contour
+  for (let i = 0; i < CORAL_PEARL_ARCH_MOTES.length; i++) {
+    const mt = CORAL_PEARL_ARCH_MOTES[i]!;
+    const tw = Math.sin(t * mt.speed + mt.phase);
+    if (tw <= 0.32) continue;
+    const mx = mt.x;
+    const my = Math.round(mt.y + Math.sin(t * 1.4 + mt.phase) * 1.5);
+    const alpha = Math.min(0.95, (tw - 0.32) * 1.15 * baseStrength);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = CORAL_PEARL_MOTE_COLORS[mt.colIdx]!;
+    ctx.fillRect(mx, my, 1, 1);
+    if (tw > 0.74) {
+      ctx.fillRect(mx - 1, my, 3, 1);
+      ctx.fillRect(mx, my - 1, 1, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(mx, my, 1, 1);
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Gentle evening warm lantern & tiki-torch stepped-pixel pools on boardwalk & sand */
+function drawCoralEveningLanternPools(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  ghostShipCleared: boolean
+): void {
+  if (skyMode === 'day') return;
+  const modeStrength = skyMode === 'night' ? 0.9 : 0.56;
+  const pools = ghostShipCleared ? CORAL_EVENING_POOLS_PURIFIED : CORAL_EVENING_POOLS_CURSED;
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < pools.length; i++) {
+    const p = pools[i]!;
+    const flicker = 0.88 + 0.12 * Math.sin(t * 4.2 + p.phase) + 0.04 * Math.sin(t * 8.6 + p.phase * 1.4);
+    drawCoralSteppedHalo(
+      ctx,
+      p.x,
+      p.y,
+      p.rx,
+      p.ry,
+      p.outerCol,
+      p.midCol,
+      p.coreCol,
+      modeStrength * p.weight * flicker
+    );
+  }
+  ctx.restore();
+}
+
 export function renderCoralForegroundParticles(
   ctx: CanvasRenderingContext2D,
   timeMs: number,
@@ -4336,31 +4738,27 @@ export function renderCoralForegroundParticles(
   burstPetals?: readonly CoralBurstPetal[]
 ): void {
   const t = timeMs / 1000;
+  const seaBreeze = Math.sin(t * 0.45) * 20;
   beginHiRes(ctx);
 
-  // 1. Ambient drifting pink hibiscus petals & sea-breeze blossoms!
-  const petalPairs: readonly [string, string][] = [
-    ['#f472b6', '#fbcfe8'],
-    ['#fb7185', '#ffe4e6'],
-    ['#ec4899', '#f9a8d4'],
-    ['#fda4af', '#fff1f2'],
-  ];
-  for (let i = 0; i < 22; i++) {
-    const seedX = hash2d(i, 641) * HIRES_W;
-    const speedY = 20 + hash2d(i, 647) * 22;
-    const x = (seedX - t * 28 + Math.sin(t * 2.0 + i * 1.6) * 34 + HIRES_W * 6) % HIRES_W;
-    const y = (hash2d(i, 653) * HIRES_H + t * speedY) % HIRES_H;
-    const tilt = Math.sin(t * 3.5 + i * 2.1);
-    const [col, hi] = petalPairs[i % petalPairs.length]!;
-    drawPixelHibiscusPetalHiRes(ctx, x, y, i % 3 === 0 ? 1.6 : 1.15, col, hi, tilt);
+  // 1. Ambient drifting pink hibiscus petals & sea-breeze blossoms (zero per-frame allocs!)
+  for (let i = 0; i < CORAL_PETAL_SEEDS.length; i++) {
+    const pt = CORAL_PETAL_SEEDS[i]!;
+    const rawX = pt.x0 - t * pt.speedX + seaBreeze + Math.sin(t * 2.0 + pt.phase) * pt.swayAmp;
+    const x = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
+    const y = Math.round((pt.y0 + t * pt.speedY) % HIRES_H);
+    const tilt = Math.sin(t * 3.5 + pt.phase * 1.3);
+    const pair = CORAL_PETAL_PAIRS[pt.colIdx]!;
+    drawPixelHibiscusPetalHiRes(ctx, x, y, pt.size, pair[0], pair[1], tilt);
   }
 
   // 2. Interactive palm-shake hibiscus petals & golden tropical sparkles!
   if (burstPetals && burstPetals.length > 0) {
-    for (const pt of burstPetals) {
+    ctx.save();
+    for (let i = 0; i < burstPetals.length; i++) {
+      const pt = burstPetals[i]!;
       const p = Math.min(1, pt.life / pt.maxLife);
       const alpha = Math.max(0, 1 - p * p);
-      ctx.save();
       ctx.globalAlpha = alpha;
       if (pt.isSparkle) {
         drawPixelSparkleHiRes(ctx, pt.x * 2, pt.y * 2, (pt.size + 0.6) * 2, pt.color);
@@ -4368,30 +4766,48 @@ export function renderCoralForegroundParticles(
         const tilt = Math.sin(t * 5.2 + pt.phase);
         drawPixelHibiscusPetalHiRes(ctx, pt.x * 2, pt.y * 2, pt.size, pt.color, pt.hiColor, tilt);
       }
-      ctx.restore();
     }
+    ctx.restore();
   }
 
-  // 3. Floating bioluminescent sea-mist motes & golden island fireflies
-  const moteCount = skyMode === 'night' ? 28 : skyMode === 'sunset' ? 18 : 10;
+  // 3. Gentle evening beach-fireflies & bioluminescent sea-mist motes (zero string allocs!)
+  const moteCount = skyMode === 'night' ? 28 : skyMode === 'sunset' ? 18 : 8;
+  ctx.save();
   for (let m = 0; m < moteCount; m++) {
-    const mx = (hash2d(m, 719) * HIRES_W + Math.sin(t * 0.85 + m * 2.1) * 32 + HIRES_W) % HIRES_W;
-    const my = 304 + ((hash2d(m, 727) * 392 - t * 11.2 + 392) % 392);
-    const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 3.6 + m * 2.4));
+    const mt = CORAL_FIREFLY_SEEDS[m]!;
+    const rawX = mt.x0 + Math.sin(t * 0.82 + mt.phase) * 32;
+    const mx = Math.round(((rawX % HIRES_W) + HIRES_W) % HIRES_W);
+    const my = Math.round(448 + (((mt.y0 - t * 9.5) % 260) + 260) % 260);
+    const tw = 0.22 + 0.78 * Math.abs(Math.sin(t * mt.speed + mt.phase * 1.14));
+
+    // Warm golden beach-fireflies at sunset/night + subtle bioluminescent aqua sea-mist sparkles
     const col =
       skyMode === 'night'
-        ? m % 2 === 0
-          ? `rgba(34, 211, 238, ${(tw * 0.9).toFixed(2)})`
-          : `rgba(165, 243, 252, ${(tw * 0.85).toFixed(2)})`
-        : m % 2 === 0
-          ? `rgba(254, 240, 138, ${(tw * 0.82).toFixed(2)})`
-          : `rgba(251, 113, 133, ${(tw * 0.76).toFixed(2)})`;
+        ? mt.isWarm
+          ? '#fef08a'
+          : '#67e8f9'
+        : skyMode === 'sunset'
+          ? mt.isWarm
+            ? '#fde047'
+            : '#fdba74'
+          : mt.isWarm
+            ? '#fef08a'
+            : '#fbcfe8';
+
+    // Subtle stepped warm halo around peaking evening beach-fireflies
+    if (skyMode !== 'day' && tw > 0.62) {
+      ctx.globalAlpha = (tw - 0.5) * 0.36;
+      rect(ctx, mx - 3, my - 3, 9, 9, mt.isWarm ? '#fbbf24' : '#22d3ee');
+    }
+
+    ctx.globalAlpha = tw * (skyMode === 'day' ? 0.65 : 0.88);
     rect(ctx, mx, my, 3, 3, col);
-    if (m % 5 === 0 && tw > 0.74) {
+    if (mt.isCross && tw > 0.76) {
       rect(ctx, mx - 3, my + 1, 9, 1, col);
       rect(ctx, mx + 1, my - 3, 1, 9, col);
     }
   }
+  ctx.restore();
 
   endHiRes(ctx);
 }
@@ -4418,7 +4834,7 @@ export function renderCoralIslandScene(
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
-    // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water sparkles rendered STRICTLY UNDER
+    // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water/sun diamond glints rendered STRICTLY UNDER
     //       all boats, coconut palms, Tiki Bar, Pearl Arch, and Dolphin (zero water-bleed over foreground!).
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -4428,33 +4844,28 @@ export function renderCoralIslandScene(
     ctx.rect(0, 160, CORAL_W, 62);
     ctx.rect(110, 222, 368, 4);
     ctx.clip();
-    drawSteppedPixelWaterSurface(
+    drawSteppedPixelWaterSurface(ctx, CORAL_HD_WATER_RECT, t);
+    drawHdSceneLiveMotion(
       ctx,
-      {
-        x: 0,
-        y: 160,
-        w: CORAL_W,
-        h: 66,
-        archetype: 'coral',
-        swashHeight: 7,
-        pxSize: 2,
-        flowDir: 1,
-      },
-      t
+      coralSceneId,
+      timeMs,
+      skyMode,
+      ghostShipCleared ? CORAL_LIVE_OPTS_PURIFIED : CORAL_LIVE_OPTS_CURSED
     );
-    drawHdSceneLiveMotion(ctx, coralSceneId, timeMs, skyMode, { cursed: !ghostShipCleared });
+    drawCoralOceanSunDiamondGlints(ctx, t, skyMode, ghostShipCleared);
     ctx.restore();
 
     // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
-    drawIndependentBobbingBoat(ctx, 'prop_coral_sailboat', 45, 232, 66, 62, timeMs, {
-      phase: 0.4,
-      bobAmp: 1.6,
-      tiltAmp: 0.02,
-      clipBottomY: 224,
-      waterlineY: 224,
-      foamWidth: 48,
-      foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.72)' : 'rgba(103, 232, 249, 0.64)',
-    });
+    drawIndependentBobbingBoat(
+      ctx,
+      'prop_coral_sailboat',
+      45,
+      232,
+      66,
+      62,
+      timeMs,
+      ghostShipCleared ? CORAL_SAILBOAT_OPTS_PURIFIED : CORAL_SAILBOAT_OPTS_CURSED
+    );
     // Raised proud hull waterline (3px keel draft instead of 16px) aligned flush with the grey
     // gangplank staircase top (y=231) so all 3 lower cabin windows, lanterns & figurehead float proudly!
     drawIndependentBobbingBoat(
@@ -4465,22 +4876,14 @@ export function renderCoralIslandScene(
       142,
       116,
       timeMs,
-      {
-        phase: 2.1,
-        bobAmp: 1.8,
-        tiltAmp: 0.014,
-        clipBottomY: 231,
-        waterlineY: 231,
-        foamWidth: 116,
-        foamColor: ghostShipCleared ? 'rgba(224, 247, 255, 0.78)' : 'rgba(103, 232, 249, 0.74)',
-      }
+      ghostShipCleared ? CORAL_GHOSTSHIP_OPTS_PURIFIED : CORAL_GHOSTSHIP_OPTS_CURSED
     );
 
     // L2a: Live Lagoon Dolphin Guide 泡泡 + 3 Independent Swaying Midground Coconut Palms!
     drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, timeMs, { phase: 0.3, swayAmp: 0.04 });
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, timeMs, { phase: 1.6, swayAmp: 0.042, flipX: true });
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, timeMs, { phase: 2.9, swayAmp: 0.04 });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, timeMs, CORAL_PALM_MID_1);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, timeMs, CORAL_PALM_MID_2);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, timeMs, CORAL_PALM_MID_3);
 
     // L2b: Independent Coconut Tiki Bar (+ Parrot Bartender!) & Independent Transparent Pearl-Clam Arch!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
@@ -4488,21 +4891,19 @@ export function renderCoralIslandScene(
     ctx.beginPath();
     ctx.rect(141, 202, 72, 28);
     ctx.clip();
-    drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, {
-      facing: 'right',
-      moving: false,
-      timeMs,
-      scale: 0.72,
-      drawShadow: false,
-      entityKey: 'coral_parrot_bartender',
-    });
+    CORAL_PARROT_DRAW_OPTS.timeMs = timeMs;
+    drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, CORAL_PARROT_DRAW_OPTS);
     ctx.restore();
 
     drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_pearl_arch', 384, 262, 98, 112);
 
+    // L2.5: Subtle warm pearlescent shimmer around Pearl Gate Arch & evening warm lantern/tiki pools
+    drawPearlArchShimmer(ctx, t, skyMode, pearlGlowElapsedSec);
+    drawCoralEveningLanternPools(ctx, t, skyMode, ghostShipCleared);
+
     // L3: 2 Foreground Corner Swaying Coconut Palms (rooted cleanly on beach corners!)
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, timeMs, { phase: 0.9, swayAmp: 0.038 });
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, timeMs, { phase: 2.3, swayAmp: 0.038, flipX: true });
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, timeMs, CORAL_PALM_FG_LEFT);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, timeMs, CORAL_PALM_FG_RIGHT);
     return;
   }
 

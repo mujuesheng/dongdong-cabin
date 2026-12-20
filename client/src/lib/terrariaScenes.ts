@@ -13,7 +13,14 @@ import type { RoomDecorConfig } from './world';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import { getLivingWorldSnapshot } from './livingNpcSchedule';
-import type { TownSeason } from './townSeason';
+import {
+  drawEveningLanternPools,
+  drawGoldenHourRimPass,
+  drawPixelLanternPool,
+  drawSeasonalWeatherParticles,
+  type LanternPoolAnchor,
+  type TownSeason,
+} from './townSeason';
 import { hash2d, px, rect } from './pixelRenderer';
 import {
   drawThemedBed,
@@ -53,6 +60,77 @@ const BAYER4 = [
   [15, 7, 13, 5],
 ];
 
+// Static cloud puff geometry (hoisted to avoid per-frame allocations)
+const CLOUD_PUFFS: readonly (readonly [number, number, number, number])[] = [
+  [-22, 6, 11, 7],
+  [-12, 2, 14, 10],
+  [-2, -4, 15, 12],
+  [10, -2, 14, 11],
+  [22, 4, 12, 8],
+  [30, 7, 8, 5],
+];
+
+const FARM_BED_COLS = [244, 320, 396] as const;
+const FARM_BED_ROWS = [228, 258] as const;
+const MARKET_BUNTING_COLORS = ['#e11d48', '#f59e0b', '#7c3aed', '#0d9488'] as const;
+
+const INDOOR_WINDOW_SKY: Readonly<Record<SkyMode, { s1: string; s2: string }>> = {
+  day: { s1: '#3b82f6', s2: '#bae6fd' },
+  sunset: { s1: '#5b21b6', s2: '#fb923c' },
+  night: { s1: '#0c1328', s2: '#1e1b4b' },
+};
+
+// Pixel-accurate outdoor lantern & warm window pool anchors (zero per-frame allocations)
+const OUTDOOR_ZONE_LANTERN_POOLS: Readonly<Record<OutdoorZone, readonly LanternPoolAnchor[]>> = {
+  yard: [
+    [348, 186, 20, 0.30], // Cabin porch lantern
+    [348, 224, 22, 0.14], // Porch ground spill
+    [435, 192, 24, 0.34], // Garden lamppost
+    [435, 246, 26, 0.16], // Stone-path light spill
+    [254, 190, 18, 0.22], // Cabin left window warmth
+    [372, 190, 18, 0.22], // Cabin right window warmth
+  ],
+  pond: [
+    [355, 196, 24, 0.34], // Wooden fishing pier hanging lantern
+    [355, 236, 20, 0.16], // Warm lantern reflection on pond surface
+  ],
+  farm: [
+    [62, 178, 18, 0.26],  // Red barn left lamp/window
+    [156, 178, 18, 0.26], // Red barn right lamp/window
+    [110, 152, 16, 0.24], // Red barn hayloft window
+    [512, 206, 18, 0.24], // Windmill doorway lantern
+  ],
+  station: [
+    [175, 162, 20, 0.28], // West platform lamp
+    [356, 162, 20, 0.28], // East platform lamp
+    [231, 188, 22, 0.26], // Ticket booth arched window glow
+    [418, 206, 22, 0.28], // Platform post lantern
+  ],
+  hotspring: [
+    [135, 142, 20, 0.30], // Bamboo fence left lantern
+    [218, 142, 20, 0.30], // Bamboo fence center lantern
+    [302, 142, 20, 0.30], // Bamboo fence right lantern
+    [70, 188, 16, 0.24],  // West stone path lantern
+    [364, 186, 16, 0.24], // Deck edge lantern
+    [566, 188, 16, 0.24], // East garden lantern
+    [546, 268, 28, 0.30], // Campfire ground warmth pool
+  ],
+  market: [
+    [124, 198, 28, 0.26], // Ramen stall counter pool
+    [318, 204, 28, 0.26], // Windwhisper tavern doorway pool
+    [519, 202, 28, 0.24], // Magic shop storefront pool
+  ],
+};
+
+const OUTDOOR_ZONE_PARTICLE_SEEDS: Readonly<Record<OutdoorZone, number>> = {
+  yard: 11,
+  pond: 29,
+  farm: 47,
+  station: 67,
+  hotspring: 89,
+  market: 113,
+};
+
 function drawDitherBand(
   ctx: CanvasRenderingContext2D,
   yStart: number,
@@ -60,12 +138,14 @@ function drawDitherBand(
   colorA: string,
   colorB: string
 ) {
-  for (let y = 0; y < height; y++) {
-    const ratio = y / Math.max(1, height - 1);
+  const y0 = yStart | 0;
+  const h = height | 0;
+  for (let y = 0; y < h; y++) {
+    const ratio = y / Math.max(1, h - 1);
     for (let x = 0; x < WORLD_W; x += 2) {
       const thresh = BAYER4[y & 3][(x >> 1) & 3] / 16;
       ctx.fillStyle = ratio > thresh ? colorB : colorA;
-      ctx.fillRect(x, yStart + y, 2, 1);
+      ctx.fillRect(x, (y0 + y) | 0, 2, 1);
     }
   }
 }
@@ -119,33 +199,27 @@ function drawShadedCloud(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
   const x0 = Math.round(cx * 2);
   const y0 = Math.round(cy * 2);
   const s = scale * 2;
-  // Organic billowy cumulus puffs: [ox, oy, rx, ry]
-  const puffs: readonly (readonly [number, number, number, number])[] = [
-    [-22, 6, 11, 7],
-    [-12, 2, 14, 10],
-    [-2, -4, 15, 12],
-    [10, -2, 14, 11],
-    [22, 4, 12, 8],
-    [30, 7, 8, 5],
-  ];
-
   // Flat shaded underside base (cool slate shadow)
   rect(ctx, x0 - 26 * s, y0 + 7 * s, 58 * s, 4 * s, '#94a3b8');
-  for (const [ox, oy, rx, ry] of puffs) {
+  for (let i = 0; i < CLOUD_PUFFS.length; i++) {
+    const [ox, oy, rx, ry] = CLOUD_PUFFS[i];
     drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s + 3 * s, rx * s, ry * s, '#94a3b8', true);
   }
   // Mid-shadow soft silver transition
   rect(ctx, x0 - 25 * s, y0 + 5 * s, 56 * s, 4 * s, '#cbd5e1');
-  for (const [ox, oy, rx, ry] of puffs) {
+  for (let i = 0; i < CLOUD_PUFFS.length; i++) {
+    const [ox, oy, rx, ry] = CLOUD_PUFFS[i];
     drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s + 1.5 * s, rx * s, ry * s, '#cbd5e1', true);
   }
   // Main billowy cloud body
   rect(ctx, x0 - 24 * s, y0 + 3 * s, 54 * s, 4 * s, '#f1f5f9');
-  for (const [ox, oy, rx, ry] of puffs) {
+  for (let i = 0; i < CLOUD_PUFFS.length; i++) {
+    const [ox, oy, rx, ry] = CLOUD_PUFFS[i];
     drawSteppedCloudPuff(ctx, x0 + ox * s, y0 + oy * s, rx * s, ry * s, '#f1f5f9', true);
   }
   // Sunlit cream-white rounded top highlight domes
-  for (const [ox, oy, rx, ry] of puffs) {
+  for (let i = 0; i < CLOUD_PUFFS.length; i++) {
+    const [ox, oy, rx, ry] = CLOUD_PUFFS[i];
     drawSteppedCloudPuff(
       ctx,
       x0 + (ox - 1) * s,
@@ -182,6 +256,7 @@ export interface OutdoorRenderState {
   gachaSpinning?: boolean;
   autoManaged?: boolean;
   season?: TownSeason;
+  reducedMotion?: boolean;
   timeMs: number;
 }
 
@@ -475,8 +550,6 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         rotation: bladeAngle,
       });
       // L2c: Live 4-stage HD pixel crops planted cleanly inside the 6 dark-soil planter beds
-      const bedCols = [244, 320, 396];
-      const bedRows = [228, 258];
       const cropCount = s.crops.length;
       for (let i = 0; i < Math.min(cropCount, 12); i++) {
         const stage = Math.max(0, Math.min(3, Math.floor(s.crops[i] ?? 0)));
@@ -485,8 +558,8 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         const col = cellIdx % 3;
         const row = Math.floor(cellIdx / 3);
         const subOffset = cropCount > 6 ? (i < 6 ? -16 : 16) : 0;
-        const cx = bedCols[col] + subOffset;
-        const by = bedRows[row];
+        const cx = FARM_BED_COLS[col] + subOffset;
+        const by = FARM_BED_ROWS[row];
         const sz = stage === 0 ? 18 : stage === 1 ? 24 : stage === 2 ? 30 : 34;
         const sway = stage >= 2 ? Math.round(Math.sin(s.timeMs / 680 + i * 1.1)) : 0;
         drawModularSpriteBottom(ctx, 'props', `farm_crop_stage${stage}`, cx + sway, by, sz, sz);
@@ -653,11 +726,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
         rect(ctx, wx, wy, 2, 1, '#1e1326');
         rect(ctx, wx, wy + 1, 2, 1, '#78350f');
       }
-      const buntingColors = ['#e11d48', '#f59e0b', '#7c3aed', '#0d9488'] as const;
       for (let f = 0; f < 15; f++) {
         const fx = Math.round(20 + f * 42.8);
         const fy = lowerCableY(fx) + 1;
-        const col = buntingColors[f % buntingColors.length]!;
+        const col = MARKET_BUNTING_COLORS[f % MARKET_BUNTING_COLORS.length]!;
         const flutter = Math.round(Math.sin(s.timeMs * 0.0034 + f * 0.9) * 1.1);
         ctx.save();
         ctx.fillStyle = '#241030';
@@ -686,23 +758,14 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       }
 
       // Hang 11 copies of our spotless single extracted red lantern, each pendulum-swinging smoothly from its hook!
+      const marketAnimMs = s.reducedMotion ? 0 : s.timeMs;
       for (let i = 0; i < 11; i++) {
         const lx = Math.round(32 + i * 57.6);
         const ly = upperCableY(lx);
-        const swing = Math.sin(s.timeMs * 0.0021 + i * 0.85) * 0.055;
-        const glowPulse = 0.88 + Math.sin(s.timeMs * 0.004 + i * 1.4) * 0.12;
+        const swing = s.reducedMotion ? 0 : Math.sin(s.timeMs * 0.0021 + i * 0.85) * 0.055;
 
-        // Soft warm radial glow behind each lantern (pure integer alpha circle, zero shadowBlur!)
-        ctx.save();
-        ctx.fillStyle = `rgba(251, 113, 45, ${(0.15 * glowPulse).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(lx, ly + 15, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(254, 240, 138, ${(0.14 * glowPulse).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(lx, ly + 15, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        // Stepped-pixel concentric warm gold dithered light pool behind each lantern (zero shadowBlur, zero ctx.arc, zero alloc!)
+        drawPixelLanternPool(ctx, lx, (ly + 15) | 0, 16, 0.32, marketAnimMs, i * 1.4);
 
         ctx.save();
         ctx.translate(lx, ly);
@@ -714,12 +777,26 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
 
     // L3b: Apply consistent Sunset / Moonlight atmospheric grading over terrain, buildings & trees
     // (leaves the real starry sky & sunset clouds pure AND leaves Layer 4 emissive windows/lamps/campfire brightly glowing!)
+    const effectivePhase = s.zone === 'market' ? 'night' : s.skyMode;
+    const reducedMotion = Boolean(s.reducedMotion);
     if (s.zone !== 'market') {
       applyOutdoorTerrainTimeGrade(ctx, WORLD_W, WORLD_H, s.skyMode);
+      // Crisp integer-pixel golden-hour rim warmth & subtle slanted light shafts
+      drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, reducedMotion);
     }
 
-    // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (campfire flames, glowing windows/lamps, steam, water glints, seasonal petals/fireflies/maple/snow!)
+    // L3c: Crisp stepped-pixel evening lantern & warm window glow pools (zero shadowBlur / zero gradient alloc)
+    drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], effectivePhase, s.timeMs, reducedMotion);
+
+    // L4: Pure-additive live atmospheric motion & warm emissive lights ON TOP (campfire flames, glowing windows/lamps, steam, water glints)
     drawHdSceneLiveMotion(ctx, outdoorSceneId, s.timeMs, s.skyMode, { season });
+
+    // L4b: Layered integer-pixel seasonal weather particles (2-tone sakura, blinking fireflies/sun-motes, 3x2/2x3 maple leaves, parallax snow)
+    drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, effectivePhase, s.timeMs, {
+      reducedMotion,
+      density: s.zone === 'market' ? 0.45 : 0.72,
+      seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
+    });
     return;
   }
 
@@ -809,10 +886,10 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     drawSteppedPixelCircle(ctx, sx - 3, sy - 3, Math.max(3, r - 10), '#ffffff');
   }
 
-  // Drifting Shaded Hi-Res Pixel Clouds
+  // Drifting Shaded Hi-Res Pixel Clouds (integer-snapped)
   const cAlpha = s.skyMode === 'night' ? 0.22 : 0.92;
-  const c1 = ((s.timeMs * 0.008) % (WORLD_W + 120)) - 60;
-  const c2 = ((s.timeMs * 0.005 + 340) % (WORLD_W + 120)) - 60;
+  const c1 = Math.round(((s.timeMs * 0.008) % (WORLD_W + 120)) - 60);
+  const c2 = Math.round(((s.timeMs * 0.005 + 340) % (WORLD_W + 120)) - 60);
   drawShadedCloud(ctx, c1, 44, 1.3, cAlpha);
   drawShadedCloud(ctx, c2, 74, 1.0, cAlpha * 0.9);
 
@@ -830,13 +907,21 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season, s.skyMode, Boolean(s.trainDocked));
   }
 
-  // 4. Ambient sky tint (seasonal rain, snow & fireflies are rendered by sceneHiResDetails.ts)
+  // 4. Ambient sky tint + crisp golden-hour rim warmth, evening lantern pools & layered seasonal weather particles
   if (pal.ambA > 0) {
     ctx.save();
     ctx.globalAlpha = pal.ambA;
     rect(ctx, 0, 0, WORLD_W, WORLD_H, pal.amb);
     ctx.restore();
   }
+  const fallbackReduced = Boolean(s.reducedMotion);
+  drawGoldenHourRimPass(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, fallbackReduced);
+  drawEveningLanternPools(ctx, OUTDOOR_ZONE_LANTERN_POOLS[s.zone], s.skyMode, s.timeMs, fallbackReduced);
+  drawSeasonalWeatherParticles(ctx, WORLD_W, WORLD_H, season, s.skyMode, s.timeMs, {
+    reducedMotion: fallbackReduced,
+    density: 0.95,
+    seedOffset: OUTDOOR_ZONE_PARTICLE_SEEDS[s.zone],
+  });
 }
 
 export interface IndoorRenderState {
@@ -1011,11 +1096,7 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
     return;
   }
 
-  const winSky = {
-    day: { s1: '#3b82f6', s2: '#bae6fd' },
-    sunset: { s1: '#5b21b6', s2: '#fb923c' },
-    night: { s1: '#0c1328', s2: '#1e1b4b' },
-  }[s.skyMode];
+  const winSky = INDOOR_WINDOW_SKY[s.skyMode];
 
   // ========== ROOM 3: SUNLIT BOTANICAL CONSERVATORY (Full Native 1280×720) ==========
   if (s.room === 'sunroom') {

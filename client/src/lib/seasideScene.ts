@@ -801,6 +801,277 @@ function fillR(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.fillRect(Math.round(x * 2) / 2, Math.round(y * 2) / 2, Math.round(w * 2) / 2, Math.round(h * 2) / 2);
 }
 
+/** Strictly integer-snapped pixel fillRect helper (zero subpixel blur, zero allocations). */
+function fillInt(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
+  const iw = Math.round(w);
+  const ih = Math.round(h);
+  if (iw <= 0 || ih <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), iw, ih);
+}
+
+/**
+ * Stepped concentric integer-pixel elliptical light pool (zero shadowBlur, zero anti-aliased arc,
+ * zero per-frame allocations). Builds a crisp flat-topped 3-band pixel glow using horizontal scan bars.
+ */
+function drawSteppedPixelPool(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  color: string,
+  peakAlpha: number
+) {
+  if (peakAlpha <= 0.006) return;
+  const icx = Math.round(cx);
+  const icy = Math.round(cy);
+  const irx = Math.max(2, Math.round(rx));
+  const iry = Math.max(1, Math.round(ry));
+
+  const prevAlpha = ctx.globalAlpha;
+  ctx.fillStyle = color;
+
+  // 3 stepped concentric integer-pixel bands: outer (100%), mid (68%), core (38%)
+  for (let band = 0; band < 3; band++) {
+    const scale = band === 0 ? 1.0 : band === 1 ? 0.68 : 0.38;
+    const bandAlpha = band === 0 ? 0.24 : band === 1 ? 0.38 : 0.56;
+    const brx = Math.max(1, Math.round(irx * scale));
+    const bry = Math.max(1, Math.round(iry * scale));
+    ctx.globalAlpha = prevAlpha * peakAlpha * bandAlpha;
+    for (let dy = -bry; dy <= bry; dy++) {
+      const ny = bry > 0 ? dy / bry : 0;
+      const rem = 1 - ny * ny;
+      if (rem <= 0) continue;
+      const hw = Math.max(1, Math.round(brx * Math.sqrt(rem)));
+      ctx.fillRect(icx - hw, icy + dy, hw * 2, 1);
+    }
+  }
+  ctx.globalAlpha = prevAlpha;
+}
+
+// Module-level static descriptors for zero-allocation Seaside atmosphere passes
+const SHORELINE_SPRAY_ANCHORS: readonly (readonly [number, number, number, number])[] = [
+  // [anchorX, anchorY, driftDirX, maxRisePx] — rocky headland cliff foot & surf rocks
+  [474, 256, -1, 12],
+  [478, 246, -1, 14],
+  [471, 236, -1, 11],
+  [482, 224, -1, 10],
+  [468, 260, -1, 13],
+  [486, 252, -1, 11],
+  // Left seawall / rocky beach transition & breaking surf stones
+  [148, 238, 1, 9],
+  [156, 234, 1, 10],
+  [164, 230, 1, 8],
+  [196, 226, 0, 7],
+  [246, 224, 0, 8],
+  [298, 228, 0, 7],
+  [330, 236, -1, 9],
+];
+
+const SEASIDE_PIER_GROUND_POOLS: readonly (readonly [number, number, number, number, number])[] = [
+  // [cx, cy, rx, ry, phase] — Pier deck, promenade boardwalk, station deck & café stone patio
+  [452, 242, 26, 7, 0.4],
+  [416, 242, 18, 5, 1.3],
+  [131, 294, 22, 6, 0.9],
+  [336, 294, 22, 6, 2.1],
+  [478, 294, 22, 6, 3.4],
+  [616, 294, 20, 6, 4.7],
+  [46, 244, 24, 6, 1.8],
+  [524, 264, 30, 8, 2.9],
+];
+
+const SEASIDE_LANTERN_HEAD_POOLS: readonly (readonly [number, number, number, number, number])[] = [
+  // [cx, cy, rx, ry, phase] — Pier tip lantern, promenade brass lamps, station lamp & café counter
+  [457, 212, 22, 18, 0.4],
+  [132, 269, 17, 14, 0.9],
+  [337, 269, 17, 14, 2.1],
+  [479, 269, 17, 14, 3.4],
+  [617, 269, 16, 13, 4.7],
+  [46, 218, 18, 15, 1.8],
+  [512, 236, 24, 16, 2.9],
+];
+
+/**
+ * Crisp integer-pixel moonlight / golden-hour / sunlight ocean shimmer bands
+ * clipped strictly to the open ocean water surface so nothing bleeds onto dry sand or piers.
+ */
+function drawSeasideOceanShimmerBands(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  lighthouseCleared: boolean
+) {
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.beginPath();
+  // Strictly clip to open ocean west of pier (x=144..332, y=160..226) + behind pier (x=332..476, y=160..214)
+  ctx.rect(144, 160, 188, 66);
+  ctx.rect(332, 160, 144, 54);
+  ctx.clip();
+
+  const isSunset = skyMode === 'sunset';
+  const isNight = skyMode === 'night';
+
+  // Horizon-to-foreground shimmer column tracking sun/moon azimuth
+  const pillarX = isSunset ? 308 : isNight ? 416 : 396;
+  const primaryCol = isSunset
+    ? '#fde68a'
+    : isNight
+      ? lighthouseCleared
+        ? '#bae6fd'
+        : '#99f6e4'
+      : '#ffffff';
+  const secondaryCol = isSunset
+    ? '#fdba74'
+    : isNight
+      ? lighthouseCleared
+        ? '#7dd3fc'
+        : '#5eead4'
+      : '#e0f2fe';
+  const basePeak = isSunset ? 0.44 : isNight ? 0.38 : 0.24;
+
+  // 1. Perspective horizontal shimmer pillar bands (16 crisp integer rows from horizon y=161..218)
+  for (let row = 0; row < 16; row++) {
+    const ry = 161 + row * 3 + (row > 9 ? row - 9 : 0);
+    if (ry > 224) break;
+    const wave = Math.sin(t * 2.4 + row * 1.15);
+    const pulse = 0.55 + 0.45 * Math.sin(t * 3.2 + row * 1.85);
+    const widthBase = 10 + row * 2;
+    const segW = Math.max(4, Math.round(widthBase * (0.52 + 0.48 * pulse)));
+    const driftX = Math.round(wave * (2 + row * 0.25));
+    const sx = Math.round(pillarX + driftX - segW / 2);
+    const falloff = 1 - row * 0.042;
+    const alpha = Math.max(0.06, basePeak * falloff * (0.65 + 0.35 * pulse));
+
+    ctx.globalAlpha = alpha;
+    fillInt(ctx, sx, ry, segW, row > 10 ? 2 : 1, row % 3 === 0 ? primaryCol : secondaryCol);
+
+    // Crisp bright center specular core on selected wave crests
+    if (pulse > 0.68) {
+      const coreW = Math.max(2, Math.round(segW * 0.42));
+      ctx.globalAlpha = Math.min(0.72, alpha * 1.35);
+      fillInt(ctx, Math.round(pillarX + driftX - coreW / 2), ry, coreW, 1, '#ffffff');
+    }
+  }
+
+  // 2. Wide subtle horizontal horizon-glow & cross-sea shimmer bands for golden hour & moonlight
+  if (isSunset || isNight) {
+    for (let b = 0; b < 5; b++) {
+      const by = 162 + b * 9;
+      const bw = 36 + (b % 3) * 18;
+      const bx = Math.round(154 + ((b * 79 + t * (5 + b * 1.4)) % 290));
+      const ba = (isSunset ? 0.2 : 0.16) * (0.55 + 0.45 * Math.sin(t * 2.1 + b * 1.7));
+      ctx.globalAlpha = ba;
+      fillInt(ctx, bx, by, bw, 1, b % 2 === 0 ? primaryCol : secondaryCol);
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Gentle integer-pixel sea-spray mist motes rising delicately near the headland rocks & surf line.
+ * Zero per-frame allocations, zero dense stippling.
+ */
+function drawShorelineSeaSprayMotes(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  lighthouseCleared: boolean
+) {
+  const mistCore =
+    skyMode === 'sunset'
+      ? '#fff7ed'
+      : skyMode === 'night'
+        ? lighthouseCleared
+          ? '#e0f2fe'
+          : '#ccfbf1'
+        : '#ffffff';
+  const mistSoft =
+    skyMode === 'sunset'
+      ? '#fed7aa'
+      : skyMode === 'night'
+        ? lighthouseCleared
+          ? '#93c5fd'
+          : '#5eead4'
+        : '#bae6fd';
+  const alphaBoost = skyMode === 'night' ? 0.42 : skyMode === 'sunset' ? 0.5 : 0.56;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < SHORELINE_SPRAY_ANCHORS.length; i++) {
+    const [ax, ay, dirX, maxRise] = SHORELINE_SPRAY_ANCHORS[i];
+    // Two staggered gentle spray motes per coastal rock anchor
+    for (let sub = 0; sub < 2; sub++) {
+      const seed = i * 2 + sub;
+      const speed = 0.34 + (seed % 4) * 0.07;
+      const phase = (t * speed + hash2d(seed, 701)) % 1;
+      const env = Math.sin(phase * Math.PI);
+      if (env <= 0.08) continue;
+
+      const rise = Math.round(phase * maxRise);
+      const sway = Math.round(Math.sin(t * 2.1 + seed * 1.9) * 2 + dirX * phase * 5);
+      const mx = Math.round(ax + sway + (sub === 1 ? dirX * 2 : 0));
+      const my = Math.round(ay - rise);
+
+      ctx.globalAlpha = env * alphaBoost * (sub === 0 ? 1 : 0.72);
+      const sizeW = sub === 0 && phase < 0.45 ? 2 : 1;
+      fillInt(ctx, mx, my, sizeW, 1, sub === 0 ? mistCore : mistSoft);
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * Warm stepped-pixel lantern light pools on pier deck, water beneath pier, promenade & café patio
+ * at dusk/night. Strictly zero shadowBlur, zero per-frame allocations.
+ */
+function drawSeasideSteppedLanternPools(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  skyMode: SkyMode,
+  layer: 'ground' | 'heads'
+) {
+  if (skyMode === 'day') return;
+  const isNight = skyMode === 'night';
+  const modeScale = isNight ? 1.0 : 0.62;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (layer === 'ground') {
+    // 1. Stepped warm golden pools on pier planks, boardwalk & stone patio (drawn under actors)
+    for (let i = 0; i < SEASIDE_PIER_GROUND_POOLS.length; i++) {
+      const [cx, cy, rx, ry, ph] = SEASIDE_PIER_GROUND_POOLS[i];
+      const flick = 0.9 + 0.1 * Math.sin(t * 4.8 + ph) + 0.04 * Math.sin(t * 9.3 + ph * 1.7);
+      const peak = (isNight ? 0.24 : 0.16) * modeScale * flick;
+      drawSteppedPixelPool(ctx, cx, cy, rx, ry, i === 0 || i === 7 ? '#fde68a' : '#fcd34d', peak);
+    }
+
+    // 2. Stepped horizontal golden lantern reflection bars on harbor water directly under pier tip
+    const pierFlick = 0.88 + 0.12 * Math.sin(t * 5.6 + 0.4);
+    for (let row = 0; row < 5; row++) {
+      const ry = 254 + row * 4;
+      const drift = Math.round(Math.sin(t * 2.9 + row * 1.5) * 2);
+      const rw = Math.max(4, Math.round((16 - row * 2) * (0.85 + 0.15 * Math.sin(t * 4.1 + row))));
+      const ra = (isNight ? 0.34 : 0.2) * (1 - row * 0.15) * pierFlick;
+      ctx.globalAlpha = ra;
+      fillInt(ctx, 456 + drift - Math.floor(rw / 2), ry, rw, 1, row < 2 ? '#fef08a' : '#fbbf24');
+    }
+  } else {
+    // Upper lantern-head stepped warm halos (drawn cleanly above structures)
+    for (let i = 0; i < SEASIDE_LANTERN_HEAD_POOLS.length; i++) {
+      const [cx, cy, rx, ry, ph] = SEASIDE_LANTERN_HEAD_POOLS[i];
+      const flick = 0.9 + 0.1 * Math.sin(t * 5.2 + ph) + 0.04 * Math.cos(t * 8.7 + ph);
+      const peak = (isNight ? 0.3 : 0.18) * modeScale * flick;
+      drawSteppedPixelPool(ctx, cx, cy, rx, ry, '#fde047', peak);
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawLayeredHalo(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -3951,6 +4222,9 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     );
     ctx.restore();
 
+    // L0.6: Crisp integer-pixel moonlight / golden-hour / sunlight ocean shimmer bands (clipped strictly to sea)
+    drawSeasideOceanShimmerBands(ctx, t, state.skyMode, lighthouseCleared);
+
     // L1: Canonical 3-livery parked express train flush on LOWER front steel rail (bottomY = 191)
     const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
     drawModularSpriteBottom(ctx, 'buildings', trainVis.car, 24, 191, 67, 46);
@@ -4004,7 +4278,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     });
     ctx.restore();
 
-    // L4: Ocean & tide-pool sparkles!
+    // L4: Ocean & tide-pool sparkles + shoreline sea-spray mist motes + warm stepped-pixel ground/pier lantern pools!
     drawHdSceneLiveMotion(
       ctx,
       lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
@@ -4012,12 +4286,15 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
       state.skyMode,
       { cursed: !lighthouseCleared }
     );
+    drawShorelineSeaSprayMotes(ctx, t, state.skyMode, lighthouseCleared);
+    drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'ground');
   } else {
     // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
     drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
 
-    // 2. Multi-Layer Ocean, Specular Glints & Leaping Fish
+    // 2. Multi-Layer Ocean, Specular Glints, Shimmer Bands & Leaping Fish
     drawOceanAndWaves(ctx, t, state.skyMode, pal);
+    drawSeasideOceanShimmerBands(ctx, t, state.skyMode, lighthouseCleared);
 
     // 3. Far-Right Cliff, Lighthouse (Cursed Slate Ghost-Fog vs Purified Red-White) + Rotating Beam & Sea-Breeze Café (阿浪)
     drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
@@ -4033,6 +4310,8 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
 
     // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
     drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
+    drawShorelineSeaSprayMotes(ctx, t, state.skyMode, lighthouseCleared);
+    drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'ground');
   }
 
   // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
@@ -4085,8 +4364,9 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     actor.draw();
   }
 
-  // 9. Gliding Seagulls, Seasonal Petals/Snowflakes/Fireflies & Foreground Sea Oats
+  // 9. Gliding Seagulls, Seasonal Petals/Snowflakes/Fireflies, Warm Stepped Lantern Halos & Foreground Sea Oats
   drawSeagullsAndSeasonParticles(ctx, t, state.skyMode, state.season);
+  drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'heads');
   drawForegroundCoastalProps(ctx, t, state.season);
 
   // 10. Pixelcore 2D Coastal Lighting: Lantern/Café warm pools & ocean/tide-pool specular shimmer
