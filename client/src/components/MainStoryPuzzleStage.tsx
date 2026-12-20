@@ -50,6 +50,22 @@ const OscilloscopePuzzle: React.FC<{
   );
   const isLocked = freqDiff === 0 && phaseDiff === 0 && ampDiff === 0;
 
+  const updateParam = (
+    setter: React.Dispatch<React.SetStateAction<number>>,
+    current: number,
+    nextVal: number,
+    target: number,
+    otherMatched: boolean,
+  ) => {
+    if (solved || nextVal === current) return;
+    setter(nextVal);
+    if (nextVal === target && !otherMatched) {
+      soundEngine.playEasterEggChime();
+    } else if (nextVal !== target) {
+      soundEngine.playClick();
+    }
+  };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -126,58 +142,72 @@ const OscilloscopePuzzle: React.FC<{
   }, [isLocked, solved]);
 
   return (
-    <div className="space-y-2.5 text-left">
+    <div className="space-y-2 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 border border-[#0284c7] bg-[#082f49] px-2 py-0.5 font-mono text-[10.5px] font-black text-[#bae6fd]">
           <PixelUiIcon name="sparkle" size={11} />
           <span>{spec.frequencyLabel}</span>
         </span>
-        <span
-          className={`border px-2 py-0.5 font-mono text-[10.5px] font-black ${
-            isLocked
-              ? 'border-[#16a34a] bg-[#dcfce7] text-[#14532d]'
-              : 'border-[#b45309] bg-[#fef3c7] text-[#78350f]'
-          }`}
-        >
-          波形同步度：{syncPct}%
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="hidden font-mono text-[9.5px] font-bold text-[#754a26] sm:inline">
+            虚线: 目标 · 实线: 当前
+          </span>
+          <span
+            className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10.5px] font-black tabular-nums ${
+              isLocked
+                ? 'border-[#16a34a] bg-[#dcfce7] text-[#14532d]'
+                : 'border-[#b45309] bg-[#fef3c7] text-[#78350f]'
+            }`}
+          >
+            {isLocked && <PixelUiIcon name="check" size={10} />}
+            <span>波形同步度：{syncPct}%</span>
+          </span>
+        </div>
       </div>
 
       <canvas
         ref={canvasRef}
         width={480}
-        height={112}
-        className="block h-[104px] w-full border-2 border-[#2a170b] bg-[#0a1418]"
+        height={104}
+        className={`block h-[96px] w-full border-2 bg-[#0a1418] transition-colors ${
+          isLocked ? 'border-[#16a34a]' : 'border-[#2a170b]'
+        }`}
         style={{ imageRendering: 'pixelated' }}
       />
 
       {/* 3 Tactile Frequency Controls */}
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-1.5 sm:grid-cols-3">
         {(
           [
             {
               label: '主频刻度',
               val: freq,
+              target: spec.targetFreq,
               set: setFreq,
               match: freqDiff === 0,
+              othersMatch: phaseDiff === 0 && ampDiff === 0,
             },
             {
               label: '相位偏移',
               val: phase,
+              target: spec.targetPhase,
               set: setPhase,
               match: phaseDiff === 0,
+              othersMatch: freqDiff === 0 && ampDiff === 0,
             },
             {
               label: '共振振幅',
               val: amp,
+              target: spec.targetAmp,
               set: setAmp,
               match: ampDiff === 0,
+              othersMatch: freqDiff === 0 && phaseDiff === 0,
             },
           ] as const
         ).map((ctrl) => (
           <div
             key={ctrl.label}
-            className={`border-2 p-2 ${
+            className={`border-2 p-1.5 transition-colors ${
               ctrl.match
                 ? 'border-[#15803d] bg-[#dcfce7]'
                 : 'border-[#b88246] bg-[#fff8e7]'
@@ -185,18 +215,26 @@ const OscilloscopePuzzle: React.FC<{
           >
             <div className="mb-1 flex items-center justify-between text-[10.5px] font-black text-[#3b210e]">
               <span>{ctrl.label}</span>
-              <span className="font-mono">
-                {ctrl.val} / 9 {ctrl.match ? '· 已锁定' : ''}
+              <span className="inline-flex items-center gap-0.5 font-mono tabular-nums">
+                <span>{ctrl.val}/9</span>
+                {ctrl.match && (
+                  <span className="text-[#15803d]">· 已锁定</span>
+                )}
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 disabled={solved || ctrl.val <= 1}
-                onClick={() => {
-                  soundEngine.playClick();
-                  ctrl.set((v) => Math.max(1, v - 1));
-                }}
+                onClick={() =>
+                  updateParam(
+                    ctrl.set,
+                    ctrl.val,
+                    Math.max(1, ctrl.val - 1),
+                    ctrl.target,
+                    ctrl.othersMatch,
+                  )
+                }
                 className="px-btn !min-h-[24px] !px-2 text-xs font-black disabled:opacity-40"
               >
                 -
@@ -207,11 +245,16 @@ const OscilloscopePuzzle: React.FC<{
                     key={n}
                     type="button"
                     disabled={solved}
-                    onClick={() => {
-                      soundEngine.playClick();
-                      ctrl.set(n);
-                    }}
-                    className={`h-4 flex-1 cursor-pointer border border-[#2a170b]/60 ${
+                    onClick={() =>
+                      updateParam(
+                        ctrl.set,
+                        ctrl.val,
+                        n,
+                        ctrl.target,
+                        ctrl.othersMatch,
+                      )
+                    }
+                    className={`h-4 flex-1 cursor-pointer border border-[#2a170b]/60 transition-colors ${
                       n <= ctrl.val
                         ? ctrl.match
                           ? 'bg-[#22c55e]'
@@ -225,10 +268,15 @@ const OscilloscopePuzzle: React.FC<{
               <button
                 type="button"
                 disabled={solved || ctrl.val >= 9}
-                onClick={() => {
-                  soundEngine.playClick();
-                  ctrl.set((v) => Math.min(9, v + 1));
-                }}
+                onClick={() =>
+                  updateParam(
+                    ctrl.set,
+                    ctrl.val,
+                    Math.min(9, ctrl.val + 1),
+                    ctrl.target,
+                    ctrl.othersMatch,
+                  )
+                }
                 className="px-btn !min-h-[24px] !px-2 text-xs font-black disabled:opacity-40"
               >
                 +
@@ -293,6 +341,8 @@ const CompassAlignPuzzle: React.FC<{
   ]);
   const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [justLockedRing, setJustLockedRing] = useState<number | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
 
   const aligned = [
     steps[0] === spec.targetSteps[0],
@@ -300,6 +350,12 @@ const CompassAlignPuzzle: React.FC<{
     steps[2] === spec.targetSteps[2],
   ];
   const allAligned = aligned[0] && aligned[1] && aligned[2];
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (allAligned && !solved) {
@@ -310,22 +366,60 @@ const CompassAlignPuzzle: React.FC<{
 
   const rotateRing = (idx: 0 | 1 | 2, delta: number) => {
     if (solved) return;
-    soundEngine.playClick();
-    setSteps((prev) => {
-      const next: [number, number, number] = [...prev] as [number, number, number];
-      next[idx] = (next[idx] + delta + 8) % 8;
-      return next;
-    });
+    const nextStep = (steps[idx] + delta + 8) % 8;
+    const next: [number, number, number] = [...steps] as [number, number, number];
+    next[idx] = nextStep;
+    const newlyAligned = nextStep === spec.targetSteps[idx];
+    const willSolveAll =
+      next[0] === spec.targetSteps[0] &&
+      next[1] === spec.targetSteps[1] &&
+      next[2] === spec.targetSteps[2];
+    if (newlyAligned && !willSolveAll) {
+      soundEngine.playEasterEggChime();
+      setJustLockedRing(idx);
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => setJustLockedRing(null), 320);
+    } else if (!willSolveAll) {
+      soundEngine.playClick();
+    }
+    setSteps(next);
   };
 
   return (
-    <div className="space-y-2.5 text-left">
-      <div className="grid items-center gap-3 sm:grid-cols-[152px_1fr]">
+    <div className="space-y-2 text-left">
+      <div className="grid items-center gap-2.5 sm:grid-cols-[144px_1fr]">
         {/* Concentric Pixel Brass Compass SVG */}
-        <div className="mx-auto flex h-[144px] w-[144px] items-center justify-center border-2 border-[#2a170b] bg-[#18110c] p-1">
+        <div
+          className={`mx-auto flex h-[136px] w-[136px] items-center justify-center border-2 bg-[#18110c] p-1 transition-colors ${
+            allAligned ? 'border-[#16a34a]' : 'border-[#2a170b]'
+          }`}
+        >
           <svg viewBox="0 0 120 120" className="h-full w-full">
+            {/* 8 subtle 45-degree cardinal brass tick marks */}
+            {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
+              <line
+                key={deg}
+                x1="60"
+                y1="4"
+                x2="60"
+                y2="8"
+                stroke={deg === 0 ? '#fde047' : 'rgba(253, 224, 71, 0.28)'}
+                strokeWidth={deg === 0 ? '2' : '1'}
+                transform={`rotate(${deg} 60 60)`}
+              />
+            ))}
+            {/* Faint golden top calibration axis */}
+            <line
+              x1="60"
+              y1="10"
+              x2="60"
+              y2="54"
+              stroke={allAligned ? 'rgba(74, 222, 128, 0.55)' : 'rgba(253, 224, 71, 0.28)'}
+              strokeWidth="1.2"
+              strokeDasharray="2 2"
+            />
             {/* Fixed golden calibration line at top (target pointer) */}
-            <polygon points="60,2 56,10 64,10" fill="#fde047" />
+            <polygon points="60,2 56,10 64,10" fill={allAligned ? '#4ade80' : '#fde047'} />
             {[
               { r: 50, idx: 0 as const, stroke: aligned[0] ? '#4ade80' : '#f59e0b' },
               { r: 35, idx: 1 as const, stroke: aligned[1] ? '#4ade80' : '#38bdf8' },
@@ -362,12 +456,12 @@ const CompassAlignPuzzle: React.FC<{
         </div>
 
         {/* 3 Ring Controls */}
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-[10px] font-black text-[#78350f]">
               目标方位：{spec.bearingBadge}
             </span>
-            <span className="text-[10.5px] font-black text-[#5c3518]">
+            <span className="font-mono text-[10.5px] font-black text-[#5c3518] tabular-nums">
               已对齐 {aligned.filter(Boolean).length} / 3 环
             </span>
           </div>
@@ -375,15 +469,18 @@ const CompassAlignPuzzle: React.FC<{
           {([0, 1, 2] as const).map((idx) => (
             <div
               key={idx}
-              className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 ${
-                aligned[idx]
-                  ? 'border-[#15803d] bg-[#dcfce7]'
-                  : 'border-[#b88246] bg-[#fff8e7]'
+              className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1 transition-all ${
+                justLockedRing === idx
+                  ? 'scale-[1.01] border-[#15803d] bg-[#bbf7d0]'
+                  : aligned[idx]
+                    ? 'border-[#15803d] bg-[#dcfce7]'
+                    : 'border-[#b88246] bg-[#fff8e7]'
               }`}
             >
               <div className="min-w-0">
-                <div className="text-[11px] font-black text-[#2e1809]">
-                  {spec.ringLabels[idx]}
+                <div className="flex items-center gap-1 text-[11px] font-black text-[#2e1809]">
+                  {aligned[idx] && <PixelUiIcon name="check" size={10} />}
+                  <span className="truncate">{spec.ringLabels[idx]}</span>
                 </div>
                 <div className="font-mono text-[10px] font-bold text-[#754a26]">
                   当前：{COMPASS_DIRS[steps[idx]]}
@@ -460,10 +557,19 @@ const EvidenceDeductionPuzzle: React.FC<{
   onSolved: () => void;
 }> = ({ spec, onSolved }) => {
   const [selectedClueId, setSelectedClueId] = useState<string>(spec.clues[0]?.id ?? '');
+  const [wrongClueIds, setWrongClueIds] = useState<string[]>([]);
+  const [shakeClueId, setShakeClueId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; tone: 'error' | 'ok' } | null>(
     null,
   );
   const [solved, setSolved] = useState(false);
+  const shakeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+    };
+  }, []);
 
   const selectedClue =
     spec.clues.find((c) => c.id === selectedClueId) ?? spec.clues[0];
@@ -475,15 +581,21 @@ const EvidenceDeductionPuzzle: React.FC<{
       setSolved(true);
       setFeedback({ text: spec.solvedMessage, tone: 'ok' });
     } else {
-      soundEngine.playClick();
+      soundEngine.playStoryBeatCue('miss');
+      setWrongClueIds((prev) =>
+        prev.includes(selectedClueId) ? prev : [...prev, selectedClueId],
+      );
+      setShakeClueId(selectedClueId);
+      if (shakeTimerRef.current !== null) window.clearTimeout(shakeTimerRef.current);
+      shakeTimerRef.current = window.setTimeout(() => setShakeClueId(null), 300);
       setFeedback({ text: spec.wrongFeedback, tone: 'error' });
     }
   };
 
   return (
-    <div className="space-y-2.5 text-left">
+    <div className="space-y-2 text-left">
       {/* Witness Testimony Banner */}
-      <div className="flex items-start gap-2.5 border-2 border-[#7c2d12] bg-[#fff1f2] p-2.5">
+      <div className="flex items-start gap-2 border-2 border-[#7c2d12] bg-[#fff1f2] p-2">
         {spec.witnessId && (
           <PixelPortrait
             npcId={spec.witnessId}
@@ -497,7 +609,7 @@ const EvidenceDeductionPuzzle: React.FC<{
             <PixelUiIcon name="warning" size={11} />
             <span>疑点证言 · {spec.witnessName}</span>
           </div>
-          <p className="text-xs leading-snug font-bold text-[#3b1b06]">
+          <p className="text-[11.5px] leading-snug font-bold text-[#3b1b06]">
             「{spec.testimony}」
           </p>
           <p className="text-[10.5px] font-black text-[#92400e]">{spec.questionPrompt}</p>
@@ -508,26 +620,47 @@ const EvidenceDeductionPuzzle: React.FC<{
       <div className="grid gap-1.5 sm:grid-cols-2">
         {spec.clues.map((clue) => {
           const active = clue.id === selectedClueId;
+          const isCorrectSolved = solved && clue.id === spec.correctClueId;
+          const isDismissed = !solved && wrongClueIds.includes(clue.id);
+          const isShaking = shakeClueId === clue.id;
           return (
             <button
               key={clue.id}
               type="button"
               disabled={solved}
+              aria-pressed={active}
               onClick={() => {
                 soundEngine.playClick();
                 setSelectedClueId(clue.id);
                 if (feedback?.tone === 'error') setFeedback(null);
               }}
-              className={`cursor-pointer border-2 p-2 text-left transition ${
-                active
-                  ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
-                  : 'border-[#b88246] bg-[#fff8e7] text-[#4a2810] hover:bg-[#fef3c7]'
+              className={`cursor-pointer border-2 p-1.5 text-left transition-all ${
+                isShaking
+                  ? 'translate-x-1 border-[#b91c1c] bg-[#fee2e2] text-[#7f1d1d]'
+                  : isCorrectSolved
+                    ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
+                    : active
+                      ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
+                      : isDismissed
+                        ? 'border-[#c8a26a] bg-[#f3e6cc] text-[#6b4624] opacity-80 hover:opacity-100'
+                        : 'border-[#b88246] bg-[#fff8e7] text-[#4a2810] hover:bg-[#fef3c7]'
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[11px] font-black">{clue.title}</span>
-                <span className="border border-[#7c370f] bg-[#fffbeb] px-1 text-[9px] font-black text-[#7c370f]">
-                  {clue.tag}
+                <span className="inline-flex min-w-0 items-center gap-1 text-[11px] font-black">
+                  {isCorrectSolved && <PixelUiIcon name="check" size={10} />}
+                  <span className="truncate">{clue.title}</span>
+                </span>
+                <span
+                  className={`shrink-0 border px-1 text-[9px] font-black ${
+                    isCorrectSolved
+                      ? 'border-[#15803d] bg-[#bbf7d0] text-[#14532d]'
+                      : isDismissed
+                        ? 'border-[#b91c1c] bg-[#fee2e2] text-[#991b1b]'
+                        : 'border-[#7c370f] bg-[#fffbeb] text-[#7c370f]'
+                  }`}
+                >
+                  {isCorrectSolved ? '关键铁证' : isDismissed ? '已排除' : clue.tag}
                 </span>
               </div>
               <p className="mt-0.5 text-[10px] leading-snug font-medium text-[#5c3518]">
@@ -541,13 +674,20 @@ const EvidenceDeductionPuzzle: React.FC<{
       {/* Feedback & Present Button */}
       {feedback && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border-2 px-3 py-2 text-xs font-black ${
+          className={`flex flex-wrap items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-xs font-black ${
             feedback.tone === 'ok'
               ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
               : 'border-[#b91c1c] bg-[#fee2e2] text-[#7f1d1d]'
           }`}
         >
-          <span className="flex-1">{feedback.text}</span>
+          <span className="inline-flex flex-1 items-start gap-1.5">
+            <PixelUiIcon
+              name={feedback.tone === 'ok' ? 'check' : 'warning'}
+              size={12}
+              className="mt-0.5 shrink-0"
+            />
+            <span>{feedback.text}</span>
+          </span>
           {solved && (
             <button
               type="button"
@@ -597,28 +737,50 @@ const LanternMatrixPuzzle: React.FC<{
   const [moves, setMoves] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [lastFlipped, setLastFlipped] = useState<number[]>([]);
+  const flipTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
+    };
+  }, []);
 
   const litCount = grid.filter(Boolean).length;
+
+  const getCrossIndices = (index: number): number[] => {
+    const r = Math.floor(index / 3);
+    const c = index % 3;
+    const coords = [
+      [r, c],
+      [r - 1, c],
+      [r + 1, c],
+      [r, c - 1],
+      [r, c + 1],
+    ];
+    const result: number[] = [];
+    for (const [nr, nc] of coords) {
+      if (nr >= 0 && nr < 3 && nc >= 0 && nc < 3) {
+        result.push(nr * 3 + nc);
+      }
+    }
+    return result;
+  };
+
+  const hoverCross = hoveredIdx !== null && !solved ? getCrossIndices(hoveredIdx) : [];
 
   const toggleAt = (index: number) => {
     if (solved) return;
     soundEngine.playClick();
-    const r = Math.floor(index / 3);
-    const c = index % 3;
+    const affected = getCrossIndices(index);
+    setLastFlipped(affected);
+    if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
+    flipTimerRef.current = window.setTimeout(() => setLastFlipped([]), 240);
     setGrid((prev) => {
       const next = [...prev];
-      const coords = [
-        [r, c],
-        [r - 1, c],
-        [r + 1, c],
-        [r, c - 1],
-        [r, c + 1],
-      ];
-      for (const [nr, nc] of coords) {
-        if (nr >= 0 && nr < 3 && nc >= 0 && nc < 3) {
-          const ni = nr * 3 + nc;
-          next[ni] = !next[ni];
-        }
+      for (const ni of affected) {
+        next[ni] = !next[ni];
       }
       if (next.every(Boolean)) {
         setSolved(true);
@@ -633,28 +795,45 @@ const LanternMatrixPuzzle: React.FC<{
     soundEngine.playClick();
     setGrid(spec.initialGrid.slice(0, 9).concat(Array(9).fill(true)).slice(0, 9));
     setMoves(0);
+    setLastFlipped([]);
   };
 
   return (
-    <div className="space-y-2.5 text-left">
-      <div className="grid items-center gap-3 sm:grid-cols-[176px_1fr]">
-        <div className="mx-auto grid grid-cols-3 gap-1.5 border-2 border-[#2a170b] bg-[#24130a] p-2">
-          {grid.map((lit, idx) => (
-            <button
-              key={idx}
-              type="button"
-              disabled={solved}
-              onClick={() => toggleAt(idx)}
-              className={`flex h-11 w-11 cursor-pointer items-center justify-center border-2 transition active:translate-y-[1px] ${
-                lit
-                  ? 'border-[#fde047] bg-gradient-to-b from-[#ef4444] to-[#b91c1c] text-[#fef08a] shadow-[0_0_8px_rgba(250,204,21,0.45)]'
-                  : 'border-[#573420] bg-[#3a2216] text-[#9a7b5c] hover:border-[#b88246]'
-              }`}
-              aria-label={`灯笼 ${idx + 1}（${lit ? '已点亮' : '熄灭'}）`}
-            >
-              <PixelUiIcon name={lit ? 'star' : 'lock'} size={15} />
-            </button>
-          ))}
+    <div className="space-y-2 text-left">
+      <div className="grid items-center gap-2.5 sm:grid-cols-[172px_1fr]">
+        <div
+          onMouseLeave={() => setHoveredIdx(null)}
+          className={`mx-auto grid grid-cols-3 gap-1.5 border-2 bg-[#24130a] p-2 transition-colors ${
+            solved ? 'border-[#16a34a]' : 'border-[#2a170b]'
+          }`}
+        >
+          {grid.map((lit, idx) => {
+            const inHoverCross = hoverCross.includes(idx);
+            const justFlipped = lastFlipped.includes(idx);
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={solved}
+                onMouseEnter={() => setHoveredIdx(idx)}
+                onFocus={() => setHoveredIdx(idx)}
+                onBlur={() => setHoveredIdx(null)}
+                onClick={() => toggleAt(idx)}
+                className={`flex h-11 w-11 cursor-pointer items-center justify-center border-2 transition active:translate-y-[1px] ${
+                  solved
+                    ? 'border-[#4ade80] bg-gradient-to-b from-[#ef4444] to-[#b91c1c] text-[#fef08a]'
+                    : lit
+                      ? 'border-[#fde047] bg-gradient-to-b from-[#ef4444] to-[#b91c1c] text-[#fef08a] shadow-[0_0_8px_rgba(250,204,21,0.45)]'
+                      : 'border-[#573420] bg-[#3a2216] text-[#9a7b5c] hover:border-[#b88246]'
+                } ${justFlipped ? 'scale-95 brightness-125' : ''} ${
+                  inHoverCross ? 'outline-2 outline-dashed outline-[#fde047]/80 -outline-offset-2' : ''
+                }`}
+                aria-label={`灯笼 ${idx + 1}（${lit ? '已点亮' : '熄灭'}）`}
+              >
+                <PixelUiIcon name={lit ? 'star' : 'lock'} size={15} />
+              </button>
+            );
+          })}
         </div>
 
         <div className="space-y-2">
@@ -750,6 +929,10 @@ const RhythmChimePuzzle: React.FC<{
   onSolved: () => void;
 }> = ({ spec, onSolved }) => {
   const [litBell, setLitBell] = useState<number | null>(null);
+  const [bellFeedback, setBellFeedback] = useState<{
+    idx: number;
+    tone: 'ok' | 'wrong';
+  } | null>(null);
   const [isDemoing, setIsDemoing] = useState(false);
   const [inputSeq, setInputSeq] = useState<number[]>([]);
   const [mistakeMsg, setMistakeMsg] = useState<string | null>(null);
@@ -767,6 +950,7 @@ const RhythmChimePuzzle: React.FC<{
     setIsDemoing(true);
     setInputSeq([]);
     setMistakeMsg(null);
+    setBellFeedback(null);
     spec.sequence.forEach((bellIdx, step) => {
       const t1 = window.setTimeout(() => {
         setLitBell(bellIdx);
@@ -790,13 +974,23 @@ const RhythmChimePuzzle: React.FC<{
 
   const handlePressBell = (bellIdx: number) => {
     if (solved || isDemoing) return;
-    playChimeTone(bellIdx);
     setLitBell(bellIdx);
-    window.setTimeout(() => setLitBell((cur) => (cur === bellIdx ? null : cur)), 200);
+    const tLit = window.setTimeout(
+      () => setLitBell((cur) => (cur === bellIdx ? null : cur)),
+      220,
+    );
+    timersRef.current.push(tLit);
 
     const expected = spec.sequence[inputSeq.length];
     if (bellIdx === expected) {
+      playChimeTone(bellIdx);
       setMistakeMsg(null);
+      setBellFeedback({ idx: bellIdx, tone: 'ok' });
+      const tFb = window.setTimeout(
+        () => setBellFeedback((cur) => (cur?.idx === bellIdx ? null : cur)),
+        240,
+      );
+      timersRef.current.push(tFb);
       const next = [...inputSeq, bellIdx];
       setInputSeq(next);
       if (next.length >= spec.sequence.length) {
@@ -804,29 +998,41 @@ const RhythmChimePuzzle: React.FC<{
         soundEngine.playSecretUnlock();
       }
     } else {
-      soundEngine.playClick();
+      soundEngine.playStoryBeatCue('miss');
+      setBellFeedback({ idx: bellIdx, tone: 'wrong' });
+      const tFb = window.setTimeout(
+        () => setBellFeedback((cur) => (cur?.idx === bellIdx ? null : cur)),
+        300,
+      );
+      timersRef.current.push(tFb);
       setInputSeq([]);
       setMistakeMsg('音律走偏了，请按「重听示范」重新跟奏星穹节拍！');
     }
   };
 
   return (
-    <div className="space-y-2.5 text-left">
+    <div className="space-y-2 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[11px] font-black text-[#4a2810]">
+        <span className="text-[11px] font-black text-[#4a2810] tabular-nums">
           进度：{inputSeq.length} / {spec.sequence.length} 音符（序列：
-          {spec.sequence.map((b, i) => (
-            <span
-              key={i}
-              className={`mx-0.5 inline-block px-1 font-mono ${
-                i < inputSeq.length
-                  ? 'bg-[#22c55e] text-white'
-                  : 'bg-[#e7d6b5] text-[#5c3010]'
-              }`}
-            >
-              {b + 1}
-            </span>
-          ))}
+          {spec.sequence.map((b, i) => {
+            const isDone = i < inputSeq.length;
+            const isNext = !solved && i === inputSeq.length;
+            return (
+              <span
+                key={i}
+                className={`mx-0.5 inline-block border px-1 font-mono ${
+                  isDone
+                    ? 'border-[#15803d] bg-[#22c55e] text-white'
+                    : isNext
+                      ? 'border-[#b45309] bg-[#fef08a] text-[#451a03]'
+                      : 'border-transparent bg-[#e7d6b5] text-[#5c3010]'
+                }`}
+              >
+                {b + 1}
+              </span>
+            );
+          })}
           ）
         </span>
         <button
@@ -840,31 +1046,39 @@ const RhythmChimePuzzle: React.FC<{
         </button>
       </div>
 
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {spec.bellLabels.map((label, idx) => {
           const isLit = litBell === idx;
+          const fb = bellFeedback?.idx === idx ? bellFeedback.tone : null;
           return (
             <button
               key={idx}
               type="button"
               disabled={solved || isDemoing}
               onClick={() => handlePressBell(idx)}
-              className={`flex cursor-pointer flex-col items-center gap-1 border-2 px-1.5 py-2.5 transition active:translate-y-[1px] ${
-                isLit
-                  ? 'border-[#2a170b] bg-[#fde047] text-[#2e1809] shadow-[0_0_10px_rgba(250,204,21,0.65)]'
-                  : 'border-[#7c4a1d] bg-[#fff8e7] text-[#3b210e] hover:bg-[#fef3c7]'
+              className={`flex cursor-pointer flex-col items-center gap-1 border-2 px-1.5 py-2 transition-all active:translate-y-[1px] ${
+                fb === 'wrong'
+                  ? 'translate-x-0.5 border-[#b91c1c] bg-[#fee2e2] text-[#7f1d1d]'
+                  : fb === 'ok'
+                    ? 'border-[#15803d] bg-[#bbf7d0] text-[#14532d]'
+                    : isLit
+                      ? 'border-[#2a170b] bg-[#fde047] text-[#2e1809] shadow-[0_0_10px_rgba(250,204,21,0.65)]'
+                      : 'border-[#7c4a1d] bg-[#fff8e7] text-[#3b210e] hover:bg-[#fef3c7]'
               }`}
             >
               <span className="font-mono text-xs font-black">{idx + 1}</span>
-              <PixelUiIcon name="music" size={14} />
-              <span className="truncate text-[10px] font-black">{label}</span>
+              <PixelUiIcon name={fb === 'wrong' ? 'warning' : fb === 'ok' ? 'check' : 'music'} size={14} />
+              <span className="max-w-full truncate text-[10px] font-black">{label}</span>
             </button>
           );
         })}
       </div>
 
       {mistakeMsg && !solved && (
-        <p className="text-[11px] font-black text-[#b91c1c]">{mistakeMsg}</p>
+        <div className="flex items-center gap-1.5 border-2 border-[#b91c1c] bg-[#fee2e2] px-2.5 py-1 text-[11px] font-black text-[#7f1d1d]">
+          <PixelUiIcon name="warning" size={11} />
+          <span>{mistakeMsg}</span>
+        </div>
       )}
 
       {solved ? (
@@ -899,27 +1113,28 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
 }) => {
   return (
     <div
-      className="mx-auto w-full max-w-[680px] border-2 border-[#2a170b] bg-[#fdf5e0]/97 p-3.5 text-[#3b210e] sm:p-4"
+      data-no-fullscreen="true"
+      className="mx-auto max-h-[min(96dvh,calc(100dvh-60px))] w-full max-w-[680px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf5e0]/97 p-3 text-[#3b210e] sm:p-3.5"
       style={{
         boxShadow:
           'inset 0 0 0 2px #b87c47, inset 0 2px 0 2px #fffbeb, 0 6px 0 rgba(10,6,3,0.78)',
       }}
     >
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 w-6 items-center justify-center border-2 border-[#2a170b] bg-[#fde047]">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fde047]">
             <PixelUiIcon name="sparkle" size={13} />
           </span>
-          <div>
-            <div className="text-xs font-black text-[#2e1809] sm:text-sm">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-black text-[#2e1809] sm:text-sm">
               机关互动 · {puzzle.title}
             </div>
-            <div className="text-[10.5px] font-semibold text-[#754a26]">
+            <div className="text-[10.5px] leading-snug font-semibold text-[#754a26]">
               {puzzle.subtitle}
             </div>
           </div>
         </div>
-        <span className="border border-[#7c370f] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#7c370f]">
+        <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#7c370f]">
           破解机关推进剧情
         </span>
       </div>

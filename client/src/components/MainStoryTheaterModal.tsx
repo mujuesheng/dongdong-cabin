@@ -46,6 +46,12 @@ export interface MainStoryTheaterModalProps {
   onNodeCompleted?: (result: CompleteStoryNodeResult) => void;
 }
 
+const OS_EMOJI_STRIP_RE = /[\u{1F300}-\u{1FAFF}\uFE0E\uFE0F\u200D]/gu;
+
+function sanitizeStoryText(text: string): string {
+  return text.replace(OS_EMOJI_STRIP_RE, '');
+}
+
 /**
  * Live Overworld Guardian-Tales Floating Speech Bubble Controller for all 36 Main Story Acts.
  * - Zero opaque black backdrop covering the world: the real animated town stays 100% live behind it!
@@ -167,7 +173,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       ? activeReply.replyText
       : (currentBeat?.text ?? '');
   const formattedText = useMemo(
-    () => formatStoryLine(rawText, playerName),
+    () => sanitizeStoryText(formatStoryLine(rawText, playerName)),
     [rawText, playerName],
   );
   const chapterBanner = activeReply ? undefined : currentBeat?.chapterBanner;
@@ -244,20 +250,24 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const bubblePos = useMemo(() => {
     void speakerPosTick;
     const worldSpot = STORY_NODE_WORLD_SPOTS[node.id];
+    const minBottom = waitingForChoice ? 8 : 18;
+    const maxBottom = waitingForChoice ? 20 : 46;
     const liveSpeaker = getCutsceneSpeakerAnchor(activeSpeakerId);
     if (liveSpeaker) {
       const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
-      const bottomPct = Math.max(24, Math.min(58, 100 - liveSpeaker.yPct + 16));
+      const bottomPct = Math.max(minBottom, Math.min(maxBottom, 100 - liveSpeaker.yPct + 14));
       const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
       return { leftPct: boxLeftPct, bottomPct, tailLeftPct };
     }
 
     const baseX = anchor?.xPct ?? (worldSpot ? (worldSpot.x / 640) * 100 : 50);
     const baseBottom = anchor
-      ? Math.max(24, Math.min(54, 100 - anchor.yPct + 12))
+      ? Math.max(minBottom, Math.min(maxBottom, 100 - anchor.yPct + 10))
       : worldSpot
-        ? Math.max(26, Math.min(54, ((360 - worldSpot.y) / 360) * 100 + 18))
-        : 34;
+        ? Math.max(minBottom, Math.min(maxBottom, ((360 - worldSpot.y) / 360) * 100 + 14))
+        : waitingForChoice
+          ? 14
+          : 30;
 
     if (!activeSpeakerId) {
       return { leftPct: 50, bottomPct: baseBottom, tailLeftPct: 50 };
@@ -271,7 +281,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     }
     const shiftedX = Math.max(24, Math.min(76, baseX + offset * 14));
     return { leftPct: shiftedX, bottomPct: baseBottom, tailLeftPct: 50 };
-  }, [anchor, node.id, activeSpeakerId, speakerPosTick]);
+  }, [anchor, node.id, activeSpeakerId, speakerPosTick, waitingForChoice]);
 
   // Broadcast live Cutscene Actor Staging & AI Freeze state while main story dialogue is open
   useEffect(() => {
@@ -477,15 +487,17 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setTitleEquipped(true);
   }, []);
 
-  // Keyboard shortcuts: Space/Enter advance, L toggle backlog, Esc close
+  // Keyboard shortcuts: Space/Enter advance, 1-4 choice pick, L toggle backlog, Esc close
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.isComposing) return;
       const target = ev.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
         return;
@@ -495,28 +507,41 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         return;
       }
       if (ev.key === 'Escape') {
+        if (ev.repeat) return;
         ev.preventDefault();
+        ev.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
       }
       if (ev.key === 'l' || ev.key === 'L') {
+        if (ev.repeat) return;
         ev.preventDefault();
+        ev.stopPropagation();
         soundEngine.playClick();
         setBacklogOpen(true);
         return;
       }
-      if (waitingForChoice && currentBeat?.choices && ['1', '2', '3', '4'].includes(ev.key)) {
+      if (
+        !puzzleOpen &&
+        !finished &&
+        waitingForChoice &&
+        currentBeat?.choices &&
+        ['1', '2', '3', '4'].includes(ev.key)
+      ) {
+        if (ev.repeat) return;
         const idx = Number(ev.key) - 1;
         const picked = currentBeat.choices[idx];
         if (picked) {
           ev.preventDefault();
+          ev.stopPropagation();
           handleSelectChoice(picked);
           return;
         }
       }
       if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {
         ev.preventDefault();
+        ev.stopPropagation();
         handleAdvance();
       }
     };
@@ -567,9 +592,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       )}
 
       {/* ========== SLIM FLOATING TOP STORY CONTROL RIBBON ========== */}
-      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-30 flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/92 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)]">
+      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-30 flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/92 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap">
         <span
-          className="inline-flex items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
+          className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
           style={{ backgroundColor: regionArc.themeAccent }}
         >
           <PixelUiIcon name={isGrandFinale ? 'crown' : 'star'} size={10} />
@@ -579,7 +604,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           {node.title}
         </span>
         {!finished && (
-          <span className="font-mono text-[10px] font-bold text-[#fde68a]">
+          <span className="shrink-0 font-mono text-[10px] font-bold text-[#fde68a] tabular-nums">
             {beatIndex + 1}/{node.beats.length}
           </span>
         )}
@@ -666,7 +691,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {puzzleOpen && node.puzzle && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-12 pb-3"
         >
           <MainStoryPuzzleStage puzzle={node.puzzle} onSolved={handlePuzzleSolved} />
         </div>
@@ -676,10 +701,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {finished && completionResult && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-12 pb-3"
         >
           <div
-            className="w-full max-w-[540px] border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
+            data-no-fullscreen="true"
+            className="max-h-[min(96dvh,calc(100dvh-64px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
             style={{
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
             }}
@@ -842,14 +868,15 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed z-20 cursor-pointer transition-all duration-200"
+          className="pointer-events-auto fixed z-20 flex max-h-[calc(96dvh-62px)] cursor-pointer flex-col transition-all duration-200"
           style={
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: chapterBanner ? '19%' : '14%',
+                  top: chapterBanner ? '16%' : '12%',
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88vw)',
+                  maxHeight: 'calc(96dvh - 96px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,
@@ -860,7 +887,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           }
         >
           <div
-            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+            className={`min-h-0 flex-1 overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
               beatPulse === 'shake'
                 ? 'translate-x-1.5 -translate-y-0.5'
                 : beatPulse === 'strike'
@@ -940,10 +967,16 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
           {/* Crisp Guardian-Tales downward speech bubble tail pointer aimed straight at active speaker */}
           {!isNarratorBeat && (
-            <div className="relative h-1.5 w-full">
+            <div className="relative h-1.5 w-full shrink-0">
               <div
                 style={{ left: `${bubblePos.tailLeftPct}%` }}
-                className="absolute -top-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+                className={`absolute -top-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 ${
+                  isStrikeReply
+                    ? 'border-[#f59e0b] bg-[#fefce8]'
+                    : isCrossExamBeat
+                      ? 'border-[#dc2626] bg-[#fff7ed]'
+                      : 'border-[#593318] bg-[#fffbeb]'
+                }`}
               />
             </div>
           )}
@@ -952,14 +985,14 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           {waitingForChoice && currentBeat.choices && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="mt-2.5 grid gap-1.5"
+              className="mt-2 grid shrink-0 gap-1.5"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
                   type="button"
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:-translate-y-0.5 hover:bg-[#fde68a]"
+                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-2.5 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:-translate-y-0.5 hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047]"
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#f59e0b] font-mono text-[10px] font-black text-[#2a170b]">
                     {idx + 1}
@@ -980,19 +1013,19 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto max-w-3xl cursor-pointer"
+          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96dvh-62px)] max-w-3xl cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="mb-2 grid gap-1.5"
+              className="mb-2 grid shrink-0 gap-1.5"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
                   type="button"
                   onClick={() => handleSelectChoice(choice)}
-                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a]"
+                  className="flex cursor-pointer items-center gap-2 border-2 border-[#2a170b] bg-[#fff7df]/97 px-3 py-1.5 text-left text-xs font-black text-[#3b210e] shadow-[3px_3px_0_rgba(12,7,3,0.72)] transition hover:bg-[#fde68a] focus-visible:outline-2 focus-visible:outline-[#fde047]"
                 >
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#f59e0b] font-mono text-[10px] font-black text-[#2a170b]">
                     {idx + 1}
@@ -1002,7 +1035,38 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               ))}
             </div>
           )}
-          <div className="border-2 border-amber-400/85 bg-[#0b1622]/94 px-3.5 py-2.5 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
+          <div
+            className={`min-h-0 overflow-y-auto border-2 px-3.5 py-2.5 text-amber-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)] ${
+              isStrikeReply
+                ? 'border-[#fde047] bg-[#2a1806]/95'
+                : isCrossExamBeat
+                  ? 'border-[#ef4444] bg-[#1f0d0f]/95'
+                  : 'border-amber-400/85 bg-[#0b1622]/94'
+            }`}
+          >
+            {isStrikeReply && (
+              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#f59e0b]/50 pb-1 text-[10px] font-black text-[#fef08a]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={10} />
+                  <span>破绽指证成功 · 证言击穿！</span>
+                </span>
+                <span className="text-[#fde68a]">真相推进</span>
+              </div>
+            )}
+            {isCrossExamBeat && (
+              <div className="mb-1.5 flex items-center justify-between gap-2 border-b border-[#ef4444]/45 pb-1 text-[10px] font-black text-[#fef08a]">
+                <span className="inline-flex items-center gap-1">
+                  <PixelUiIcon name="sparkle" size={10} />
+                  <span>举证对质 · 指出证言矛盾</span>
+                </span>
+                <span className="text-[#fecaca]">1-4 选证 · 选错将被反驳</span>
+              </div>
+            )}
+            {isCrossExamBeat && currentBeat.testimonyQuote && (
+              <div className="mb-1.5 border-l-4 border-[#ef4444] bg-[#450a0a]/75 px-2.5 py-1 text-[11px] font-black text-[#fee2e2]">
+                「{currentBeat.testimonyQuote}」
+              </div>
+            )}
             <div className="flex items-start gap-2.5">
               <StorySpeakerPortrait
                 speakerId={activeSpeakerId ?? undefined}
@@ -1020,10 +1084,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                     {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
                   </span>
                   <span className="text-[10px] text-amber-200/75">
-                    {waitingForChoice ? '请选择选项' : '点击 / Space 继续 ▼'}
+                    {waitingForChoice ? '按键 1-4 选择' : '点击 / Space 继续 · L 回放 ▼'}
                   </span>
                 </div>
-                <p className="mt-1 text-xs leading-relaxed font-bold sm:text-sm">
+                <p className="mt-1 text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-sm">
                   {visibleText}
                 </p>
               </div>

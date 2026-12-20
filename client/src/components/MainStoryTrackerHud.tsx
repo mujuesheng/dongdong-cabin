@@ -90,7 +90,7 @@ function persistWelcomeSeen(): void {
 }
 
 /**
- * Global Genshin-Style 6-Region × 24-Stage Main Story Tracker HUD + 1-Time Welcome Card.
+ * Global Genshin-Style 6-Region × 36-Stage Main Story Tracker HUD + 1-Time Welcome Card.
  * Tracks the active Archon Quest node across all 6 outdoor regions with 1-click wayfinding
  * and direct story launch. Zero OS emojis.
  */
@@ -212,11 +212,13 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     if (isSuppressed || !welcomeOpen) return;
     const onWelcomeKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.repeat) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable);
       if (inInput) return;
 
@@ -244,6 +246,14 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   const completedCount = storyState.completedNodeIds.length;
   const totalCount = ALL_STORY_NODES.length;
   const townDisplayName = EDITION.isPureGame ? '福瑞小镇' : '东东的小屋';
+  const objectiveReadyHere = Boolean(!allDone && activeNode && gateSatisfied && inTargetZone);
+  const unmetGate =
+    activeNode && !gateSatisfied && activeNode.gate.type !== 'none'
+      ? activeNode.gate
+      : null;
+  const targetNpcShort = activeNode
+    ? activeNode.targetNpcLabel.split('·')[0].trim()
+    : '';
 
   const handleOpenPassportCard = useCallback(() => {
     const handler = onOpenPassport ?? onOpenGuide;
@@ -286,7 +296,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
-          className="fixed top-[58px] left-2.5 z-20 select-none [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
+          className="fixed top-[62px] left-3 z-20 select-none [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
         >
           {effectiveCollapsed ? (
             <button
@@ -296,19 +306,34 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               title={
                 allDone
                   ? '展开星穹归航终章荣耀面板'
-                  : `展开主线追踪：${activeNode?.title ?? ''}`
+                  : objectiveReadyHere
+                    ? `当前区域可触发主线：${activeNode?.title ?? ''}（点击展开）`
+                    : `展开主线追踪：${activeNode?.title ?? ''}`
               }
-              className="px-hud-bar cursor-pointer !gap-1.5 !px-2 !py-1 text-[11px] font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              className={`px-hud-bar cursor-pointer !gap-1.5 !px-2 !py-1 text-[11px] font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047] ${
+                objectiveReadyHere ? '!border-[#b45309]' : ''
+              }`}
             >
+              {objectiveReadyHere && (
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-2 w-2 shrink-0 animate-pulse border border-[#2a170b] bg-[#facc15]"
+                />
+              )}
               <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
-              <span>
+              <span className="max-w-[120px] truncate">
                 {allDone
                   ? '主线 · 全境归航'
                   : `主线 · ${regionArc?.regionName ?? '福瑞绒谷'}`}
               </span>
               {!allDone && (
-                <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b]">
+                <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#fde047] px-1 py-[1px] font-mono text-[9.5px] leading-none font-black text-[#2a170b] tabular-nums">
                   {completedCount}/{totalCount}
+                </span>
+              )}
+              {objectiveReadyHere && (
+                <span className="border border-[#78350f] bg-[#f59e0b] px-1 py-[1px] font-mono text-[9px] leading-none font-black text-[#fffbeb]">
+                  [!]
                 </span>
               )}
               <span className="text-[10px] opacity-70" aria-hidden="true">
@@ -330,8 +355,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                     }
                   : undefined
               }
-              title="点击查看《星穹归航纪事》六大地区 24 幕手账"
-              className="w-[248px] max-w-[calc(100vw-20px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+              title={`点击查看《星穹归航纪事》六大地区 ${totalCount} 幕手账`}
+              className="w-[238px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047]"
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',
@@ -340,12 +365,18 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               {/* Warm Oak Header */}
               <div className="flex items-center justify-between gap-1.5 border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2 py-1 text-[#fff3d1]">
                 <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  {objectiveReadyHere && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-2 w-2 shrink-0 animate-pulse border border-[#2a170b] bg-[#fde047]"
+                    />
+                  )}
                   <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
                   <span className="truncate text-[10.5px] font-black tracking-wide">
                     {allDone ? '主线 · 星穹归航' : (regionArc?.regionName ?? '主线')}
                   </span>
                   {!allDone && (
-                    <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b]">
+                    <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b] tabular-nums">
                       {activeNode?.order}/{totalCount}
                     </span>
                   )}
@@ -366,7 +397,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               </div>
 
               {/* Body */}
-              <div className="px-2.5 py-2">
+              <div className="px-2 py-1.5">
                 {allDone ? (
                   <div className="space-y-1.5">
                     <div
@@ -377,7 +408,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                       }}
                     >
                       <PixelUiIcon name="crown" size={12} />
-                      <span>36 幕主线 · 四海零距离</span>
+                      <span>{totalCount} 幕主线 · 四海零距离</span>
                       <PixelUiIcon name="sparkle" size={11} />
                     </div>
                     <div className="flex items-center justify-between gap-1.5">
@@ -406,38 +437,39 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                     </div>
                   </div>
                 ) : activeNode && regionArc ? (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {/* Stage Title */}
                     <div className="flex items-center justify-between gap-1">
                       <span className="truncate text-[11px] leading-tight font-black text-[#3b210e]">
                         {activeNode.title}
                       </span>
-                      {activeNode.puzzle && (
+                      {unmetGate ? (
+                        <span className="shrink-0 border border-[#9f1239] bg-[#ffe4e6] px-1 py-[0.5px] text-[8.5px] font-black text-[#881337]">
+                          前置
+                        </span>
+                      ) : activeNode.puzzle ? (
                         <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-1 py-[0.5px] text-[8.5px] font-black text-[#7c370f]">
                           含机关
                         </span>
-                      )}
+                      ) : null}
                     </div>
 
-                    {/* Objective 1-line */}
+                    {/* Objective 1-2 lines */}
                     <p
                       title={
-                        !gateSatisfied && activeNode.gate.type !== 'none'
-                          ? activeNode.gate.hintText
-                          : activeNode.objectiveLine
+                        unmetGate ? unmetGate.hintText : activeNode.objectiveLine
                       }
                       className="line-clamp-2 text-[10px] leading-snug font-bold text-[#754a26]"
                     >
-                      {!gateSatisfied && activeNode.gate.type !== 'none'
-                        ? activeNode.gate.hintText
-                        : activeNode.objectiveLine}
+                      {unmetGate ? unmetGate.hintText : activeNode.objectiveLine}
                     </p>
 
                     {/* 6-Stage Regional Progress Bar */}
                     <div className="flex items-center gap-1.5">
                       <div
-                        className="flex h-[9px] flex-1 items-stretch gap-[2px] border-2 border-[#2a170b] bg-[#3e210e] p-[1px]"
+                        className="flex h-[8px] flex-1 items-stretch gap-[2px] border-2 border-[#2a170b] bg-[#3e210e] p-[1px]"
                         role="progressbar"
+                        aria-label={`本区主线进度 ${activeNode.stageIndex} / 6`}
                         aria-valuenow={regionCompletedInArc}
                         aria-valuemin={0}
                         aria-valuemax={6}
@@ -448,7 +480,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           return (
                             <span
                               key={idx}
-                              className="flex-1"
+                              className={`flex-1 ${current && objectiveReadyHere ? 'animate-pulse' : ''}`}
                               style={{
                                 backgroundColor: filled
                                   ? '#22c55e'
@@ -467,29 +499,40 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
 
                     {/* Action Row */}
                     <div className="flex items-center justify-between gap-1 pt-0.5">
-                      {gateSatisfied && inTargetZone ? (
-                        <div className="inline-flex flex-1 items-center justify-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                      {objectiveReadyHere ? (
+                        <div
+                          title={`当前区域可直接触发：在场景中寻找 ${activeNode.targetNpcLabel} 头顶金色 [!] 交互`}
+                          className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black text-[#78350f]"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse bg-[#d97706]"
+                          />
                           <PixelUiIcon name="star" size={10} />
-                          <span className="truncate">在场景中找金色 [!] 交互</span>
+                          <span className="truncate">
+                            找金色 [!] · {targetNpcShort}
+                          </span>
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={handlePrimaryAction}
-                          className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#fff4d4] px-2 py-0.5 text-[10px] font-black text-[#451a03] transition hover:bg-[#fde68a] active:translate-y-[1px]"
+                          className="inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 border-2 border-[#2a170b] bg-[#fff4d4] px-1.5 py-0.5 text-[10px] font-black text-[#451a03] transition hover:bg-[#fde68a] active:translate-y-[1px]"
                         >
                           <PixelUiIcon
                             name={
-                              !gateSatisfied && activeNode.gate.type === 'instance_cleared'
-                                ? 'sword'
+                              unmetGate
+                                ? unmetGate.type === 'instance_cleared'
+                                  ? 'sword'
+                                  : 'lock'
                                 : 'compass'
                             }
                             size={10}
                           />
                           <span className="truncate">
-                            {!gateSatisfied && activeNode.gate.type !== 'none'
-                              ? activeNode.gate.actionLabel
-                              : `前往·${activeNode.targetNpcLabel.split('·')[0].trim()}`}
+                            {unmetGate
+                              ? unmetGate.actionLabel
+                              : `前往·${targetNpcShort}`}
                           </span>
                         </button>
                       )}
@@ -502,7 +545,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                             soundEngine.playClick();
                             onOpenPassport();
                           }}
-                          title="查看 24 幕主线手账与人物志"
+                          title={`查看 ${totalCount} 幕主线手账与人物志`}
                           className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#7c370f] bg-[#f4e3bd] px-1.5 py-0.5 text-[10px] font-black text-[#5c3016] transition hover:bg-[#fde68a]"
                         >
                           <PixelUiIcon name="passport" size={10} />
@@ -527,7 +570,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           aria-label={`欢迎来到${townDisplayName}`}
         >
           <div
-            className="pointer-events-auto w-full max-w-[376px] border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
+            data-no-fullscreen="true"
+            className="pointer-events-auto max-h-[96dvh] w-full max-w-[376px] overflow-y-auto border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e]"
             style={{
               boxShadow:
                 'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 8px 0 0 rgba(10, 6, 4, 0.72)',
@@ -573,7 +617,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                     <span>东东 &amp; 脆脆鲨</span>
                   </div>
                   <p className="text-[11px] leading-relaxed font-bold text-[#4a2810]">
-                    拿着这张发烫的 404 号旧车票，收下启程行囊吧！一段横跨六大地区、二十四幕的长篇星穹物语正等你亲自揭开。
+                    拿着这张发烫的 404 号旧车票，收下启程行囊吧！一段横跨六大地区、三十六幕的长篇星穹物语正等你亲自揭开。
                   </p>
                 </div>
               </div>
