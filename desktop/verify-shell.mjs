@@ -38,6 +38,7 @@ if (fs.existsSync(iconPath)) {
 }
 
 // 3. Preload <-> steamBridge.ts API parity check
+const mainSrc = fs.readFileSync(mainPath, 'utf8');
 const preloadSrc = fs.readFileSync(preloadPath, 'utf8');
 const bridgeSrc = fs.readFileSync(steamBridgePath, 'utf8');
 const requiredBridgeMethods = [
@@ -70,15 +71,171 @@ if (missingInPreload.length === 0 && missingInBridge.length === 0) {
   );
 }
 
-// 4. Offline dist-steam bundle verification (relative ./ paths & all referenced assets exist)
+// 4. Exact 1:1 IPC channel parity between preload.cjs and main.cjs (plus sandbox-safe preload check)
+{
+  const invokeChannels = [...preloadSrc.matchAll(/ipcRenderer\.invoke\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  const sendChannels = [...preloadSrc.matchAll(/ipcRenderer\.send(?:Sync)?\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  const listenChannels = [...preloadSrc.matchAll(/ipcRenderer\.on\(\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+
+  const missingHandlers = invokeChannels.filter(
+    (ch) => !new RegExp(`ipcMain\\.handle\\(\\s*['"]${ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(mainSrc)
+  );
+  const missingListeners = sendChannels.filter(
+    (ch) => !new RegExp(`ipcMain\\.on\\(\\s*['"]${ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(mainSrc)
+  );
+  const missingSenders = listenChannels.filter(
+    (ch) => !new RegExp(`webContents\\.send\\(\\s*['"]${ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(mainSrc)
+  );
+  const nonElectronRequires = [...preloadSrc.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)]
+    .map((m) => m[1])
+    .filter((mod) => mod !== 'electron');
+
+  const totalChannels = invokeChannels.length + sendChannels.length + listenChannels.length;
+  if (
+    totalChannels > 0 &&
+    missingHandlers.length === 0 &&
+    missingListeners.length === 0 &&
+    missingSenders.length === 0 &&
+    nonElectronRequires.length === 0
+  ) {
+    pass(
+      'IPC Channel Parity (preload <-> main)',
+      `${totalChannels}/${totalChannels} channels synced (sandbox-safe preload)`
+    );
+  } else {
+    fail(
+      'IPC Channel Parity (preload <-> main)',
+      `missingHandlers=[${missingHandlers.join(',')}] missingListeners=[${missingListeners.join(',')}] missingSenders=[${missingSenders.join(',')}] nonElectronRequires=[${nonElectronRequires.join(',')}]`
+    );
+  }
+}
+
+// 5. Electron security posture static audit (main.cjs)
+{
+  const securityRequirements = [
+    ['contextIsolation: true', /contextIsolation\s*:\s*true\b/],
+    ['nodeIntegration: false', /nodeIntegration\s*:\s*false\b/],
+    ['sandbox: true', /sandbox\s*:\s*true\b/],
+    ['setWindowOpenHandler', /\.setWindowOpenHandler\s*\(/],
+    ['will-navigate', /['"]will-navigate['"]/],
+    ['will-attach-webview', /['"]will-attach-webview['"]/],
+  ];
+  const forbiddenPatterns = [
+    ['contextIsolation: false', /contextIsolation\s*:\s*false\b/],
+    ['nodeIntegration: true', /nodeIntegration\s*:\s*true\b/],
+    ['sandbox: false', /sandbox\s*:\s*false\b/],
+    ['webSecurity: false', /webSecurity\s*:\s*false\b/],
+  ];
+
+  const missingSec = securityRequirements.filter(([, re]) => !re.test(mainSrc)).map(([name]) => name);
+  const forbiddenHits = forbiddenPatterns.filter(([, re]) => re.test(mainSrc)).map(([name]) => name);
+
+  if (missingSec.length === 0 && forbiddenHits.length === 0) {
+    pass(
+      'Electron Security Posture (main.cjs)',
+      'contextIsolation + sandbox + !nodeIntegration + navigation/popup/webview guards'
+    );
+  } else {
+    fail(
+      'Electron Security Posture (main.cjs)',
+      `missing=[${missingSec.join(',')}] forbidden=[${forbiddenHits.join(',')}]`
+    );
+  }
+}
+
+// 6. Window state persistence & multi-monitor clamping audit
+{
+  const stateRequirements = [
+    ['window-state.json', /window-state\.json/],
+    ["app.getPath('userData')", /app\.getPath\(\s*['"]userData['"]\s*\)/],
+    ['screen.getDisplayMatching', /screen\.getDisplayMatching\s*\(/],
+    ['screen.getPrimaryDisplay', /screen\.getPrimaryDisplay\s*\(/],
+    ['workArea clamping', /\.workArea\b/],
+    ['resize/move/close persistence', /mainWindow\.on\(\s*['"]resize['"][\s\S]*mainWindow\.on\(\s*['"]move['"][\s\S]*mainWindow\.on\(\s*['"]close['"]/],
+  ];
+  const missingState = stateRequirements.filter(([, re]) => !re.test(mainSrc)).map(([name]) => name);
+
+  if (missingState.length === 0) {
+    pass(
+      'Window State Persistence (main.cjs)',
+      'userData/window-state.json + multi-monitor workArea clamping + resize/move/close hooks'
+    );
+  } else {
+    fail('Window State Persistence (main.cjs)', `missing=[${missingState.join(',')}]`);
+  }
+}
+
+// 7. Fullscreen hotkey handling (F11 native, Alt+Enter preserved for renderer .px-modal enhancer)
+{
+  const inputHandlerMatch = mainSrc.match(
+    /webContents\.on\(\s*['"]before-input-event['"][\s\S]*?\n\s*\}\);/
+  );
+  const handlerBody = inputHandlerMatch ? inputHandlerMatch[0] : '';
+  const hasF11 =
+    Boolean(handlerBody) &&
+    /input\.key\s*===\s*['"]F11['"]/.test(handlerBody) &&
+    /toggleWindowFullscreen\s*\(\s*\)/.test(handlerBody);
+  const hijacksAltEnter = /input\.key\s*===\s*['"]Enter['"]/.test(handlerBody);
+
+  if (hasF11 && !hijacksAltEnter) {
+    pass(
+      'Fullscreen Hotkey Handling (F11)',
+      'F11 toggles native fullscreen; Alt+Enter preserved for renderer modal enhancer'
+    );
+  } else {
+    fail(
+      'Fullscreen Hotkey Handling (F11)',
+      `hasF11=${hasF11}, hijacksAltEnter=${hijacksAltEnter}`
+    );
+  }
+}
+
+// 8. Crash & load-failure recovery audit (render-process-gone + did-fail-load)
+{
+  const hasRenderGone = /webContents\.on\(\s*['"]render-process-gone['"]/.test(mainSrc);
+  const hasDidFailLoad = /webContents\.on\(\s*['"]did-fail-load['"]/.test(mainSrc);
+  const hasRecoveryUi = /dialog\.showMessageBox\s*\(/.test(mainSrc) && /loadEntryIntoWindow\s*\(/.test(mainSrc);
+
+  if (hasRenderGone && hasDidFailLoad && hasRecoveryUi) {
+    pass(
+      'Crash & Load Recovery (main.cjs)',
+      'render-process-gone + did-fail-load handlers with reload/exit recovery'
+    );
+  } else {
+    fail(
+      'Crash & Load Recovery (main.cjs)',
+      `render-process-gone=${hasRenderGone}, did-fail-load=${hasDidFailLoad}, recoveryUi=${hasRecoveryUi}`
+    );
+  }
+}
+
+// 9. Offline dist-steam bundle verification (zero broken relative paths, zero absolute /assets, zero CDN scripts)
 if (!fs.existsSync(indexHtmlPath)) {
   fail('Steam Offline Bundle', 'client/dist-steam/index.html missing — run npm --prefix client run build:steam first');
 } else {
   const html = fs.readFileSync(indexHtmlPath, 'utf8');
-  const absAssetRefs = [...html.matchAll(/(?:src|href)=["'](\/assets\/[^"']+)["']/g)].map((m) => m[1]);
-  const relAssetRefs = [...html.matchAll(/(?:src|href)=["'](\.\/[^"']+)["']/g)].map((m) => m[1]);
-  const missingRel = relAssetRefs.filter((rel) => !fs.existsSync(path.join(distSteamDir, rel.slice(2))));
-  const externalScripts = [...html.matchAll(/<script[^>]+src=["'](https?:\/\/[^"']+)["']/gi)].map((m) => m[1]);
+  const allRefs = [...html.matchAll(/\b(?:src|href)=["']([^"']+)["']/gi)].map((m) => m[1].trim());
+  const absAssetRefs = allRefs.filter((ref) => ref.startsWith('/') && !ref.startsWith('//'));
+  const externalScripts = [...html.matchAll(/<script[^>]+src=["'](https?:\/\/[^"']+|\/\/[^"']+)["']/gi)].map(
+    (m) => m[1]
+  );
+  const relAssetRefs = allRefs.filter(
+    (ref) =>
+      ref.length > 0 &&
+      !ref.startsWith('/') &&
+      !/^(?:https?:|data:|mailto:|tel:|javascript:|#)/i.test(ref)
+  );
+  const missingRel = relAssetRefs.filter((rel) => {
+    const cleanRel = rel.split(/[?#]/)[0];
+    const resolved = path.resolve(distSteamDir, cleanRel);
+    const relFromDist = path.relative(distSteamDir, resolved);
+    return (
+      !relFromDist ||
+      relFromDist.startsWith('..') ||
+      path.isAbsolute(relFromDist) ||
+      !fs.existsSync(resolved)
+    );
+  });
   const portraitsDir = path.join(distSteamDir, 'portraits', 'hd');
   const portraitCount = fs.existsSync(portraitsDir)
     ? fs.readdirSync(portraitsDir).filter((f) => f.endsWith('.webp')).length
@@ -87,12 +244,12 @@ if (!fs.existsSync(indexHtmlPath)) {
   if (absAssetRefs.length === 0 && missingRel.length === 0 && externalScripts.length === 0) {
     pass(
       'Steam Offline Bundle (file:// safe)',
-      `${relAssetRefs.length} relative refs verified, 0 CDN scripts, ${portraitCount} HD portraits bundled`
+      `${relAssetRefs.length} relative refs verified (0 broken), 0 root-abs refs, 0 CDN scripts, ${portraitCount} HD portraits bundled`
     );
   } else {
     fail(
       'Steam Offline Bundle (file:// safe)',
-      `absRefs=${absAssetRefs.length}, missingRel=[${missingRel.join(',')}], externalScripts=${externalScripts.length}`
+      `absRefs=[${absAssetRefs.join(',')}], missingRel=[${missingRel.join(',')}], externalScripts=[${externalScripts.join(',')}]`
     );
   }
 }

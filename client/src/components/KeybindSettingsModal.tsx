@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -28,7 +28,44 @@ const ACTION_ICON_MAP: Record<DungeonActionId, PixelUiIconName> = {
   interact: 'door',
 };
 
-interface KeybindSettingsModalProps {
+const RESERVED_CONTROL_KEYS = new Set([
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'PrintScreen',
+  'Pause',
+  'ContextMenu',
+  'Help',
+]);
+
+function getReservedKeyReason(e: KeyboardEvent): string | null {
+  if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
+    return '数字键 1-6 固定用于切换武器栏，请选择其他键盘按键或鼠标按键';
+  }
+  if (e.altKey && e.key === 'Enter') {
+    return 'Alt + Enter 为弹窗全屏快捷键，无法绑定为动作键位';
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    return 'Ctrl + K 为小镇快捷指令快捷键，无法绑定为动作键位';
+  }
+  if (/^f([1-9]|1[0-2])$/i.test(e.key)) {
+    return 'F1-F12 为系统与窗口保留功能键（如 F1/F2 设置、F11 全屏），请选择其他按键';
+  }
+  if (e.key === 'Meta' || e.key === 'OS') {
+    return 'Win / Command 系统键为保留按键，无法绑定';
+  }
+  if (RESERVED_CONTROL_KEYS.has(e.key)) {
+    return '系统锁定与功能键（如 CapsLock / PrintScreen）为保留按键，请选择其他按键';
+  }
+  if (e.key === 'Process' || e.key === 'Dead' || e.key === 'Unidentified') {
+    return '检测到输入法组合键，请切换为英文输入法后再按下按键';
+  }
+  return null;
+}
+
+type NoticeTone = 'success' | 'warning' | 'info';
+
+export interface KeybindSettingsModalProps {
   keybinds: KeybindMap;
   onChange: (next: KeybindMap) => void;
   onOpenTouchLayout?: () => void;
@@ -45,18 +82,51 @@ export function KeybindSettingsModal({
     actionId: DungeonActionId;
     slotIndex: 0 | 1;
   } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    text: string;
+    tone: NoticeTone;
+  } | null>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  const playTactileClick = useCallback(() => {
+    if (soundEngine.getSfxVolume() > 0.001) {
+      soundEngine.playClick();
+    }
+  }, []);
+
+  const playTactileSwitch = useCallback((positive: boolean) => {
+    if (soundEngine.getSfxVolume() > 0.001) {
+      soundEngine.playLampSwitch(positive);
+    }
+  }, []);
 
   useEffect(() => {
     if (!listening) {
       const handleEscClose = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
-          onClose();
+          e.stopPropagation();
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (fsBtn) {
+            fsBtn.click();
+          } else {
+            modalEl.removeAttribute('data-px-fullscreen');
+            playTactileClick();
+            window.requestAnimationFrame(() => {
+              window.dispatchEvent(new Event('resize'));
+            });
+          }
+          return;
         }
+        e.preventDefault();
+        e.stopPropagation();
+        playTactileClick();
+        onClose();
       };
-      window.addEventListener('keydown', handleEscClose);
-      return () => window.removeEventListener('keydown', handleEscClose);
+      window.addEventListener('keydown', handleEscClose, true);
+      return () => window.removeEventListener('keydown', handleEscClose, true);
     }
 
     let armed = false;
@@ -74,34 +144,66 @@ export function KeybindSettingsModal({
       const targetMeta = DUNGEON_ACTIONS.find((a) => a.id === listening.actionId);
       onChange(next);
       setListening(null);
-      soundEngine.playClick();
+      playTactileSwitch(true);
       if (conflictLabel) {
-        setNotice(
-          `已将「${targetMeta?.label}」设为 ${formatInputCode(code)}，并自动解除了与「${conflictLabel}」的键位冲突`
-        );
+        setNotice({
+          tone: 'warning',
+          text: `已将「${targetMeta?.label}」设为 ${formatInputCode(code)}，并自动解除了与「${conflictLabel}」的键位冲突`,
+        });
       } else {
-        setNotice(`已将「${targetMeta?.label}」设为 ${formatInputCode(code)}`);
+        setNotice({
+          tone: 'success',
+          text: `已将「${targetMeta?.label}」设为 ${formatInputCode(code)}`,
+        });
       }
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
+
       if (e.key === 'Escape') {
         setListening(null);
-        setNotice('已取消本次按键绑定');
+        playTactileSwitch(false);
+        setNotice({ tone: 'info', text: '已取消本次按键绑定' });
         return;
       }
-      if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
-        setNotice('数字键 1-6 固定用于切换武器栏，请选择其他键盘按键或鼠标按键');
+
+      const reservedReason = getReservedKeyReason(e);
+      if (reservedReason) {
+        playTactileSwitch(false);
+        setNotice({ tone: 'warning', text: reservedReason });
         return;
       }
+
       const code = normalizeKeyboardEvent(e);
-      if (code) applyBind(code);
+      if (!code) {
+        playTactileSwitch(false);
+        setNotice({
+          tone: 'warning',
+          text: '该按键暂不支持绑定，请选择其他键盘按键或鼠标按键',
+        });
+        return;
+      }
+      applyBind(code);
     };
 
     const onMouseDown = (e: MouseEvent) => {
       if (!armed) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-cancel-keybind="true"]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        setListening(null);
+        playTactileSwitch(false);
+        setNotice({ tone: 'info', text: '已取消本次按键绑定' });
+        return;
+      }
+      if (target?.closest('.px-close') || target?.closest('.px-fullscreen-btn')) {
+        setListening(null);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       const code = normalizeMouseButton(e.button);
@@ -123,41 +225,68 @@ export function KeybindSettingsModal({
       window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('contextmenu', onContextMenu, true);
     };
-  }, [listening, keybinds, onChange, onClose]);
+  }, [listening, keybinds, onChange, onClose, playTactileClick, playTactileSwitch]);
 
   const handleClearSlot = (actionId: DungeonActionId, slotIndex: 0 | 1) => {
     const slots = keybinds[actionId];
     // Prevent clearing the only remaining binding on an action
     const otherSlot = slots[slotIndex === 0 ? 1 : 0];
     if (!otherSlot) {
-      setNotice('每个动作至少需要保留 1 个按键，可直接点击按钮重新绑定');
+      playTactileSwitch(false);
+      setNotice({
+        tone: 'warning',
+        text: '每个动作至少需要保留 1 个按键，可直接点击按钮重新绑定',
+      });
       return;
     }
     const { next } = rebindAction(keybinds, actionId, slotIndex, null);
     onChange(next);
-    soundEngine.playClick();
-    setNotice('已清除该备用键位');
+    playTactileSwitch(false);
+    setNotice({ tone: 'info', text: '已清除该备用键位' });
   };
 
   const applyPreset = (preset: KeybindMap, message: string) => {
     setListening(null);
     onChange(cloneKeybinds(preset));
-    soundEngine.playClick();
-    setNotice(message);
+    playTactileSwitch(true);
+    setNotice({ tone: 'success', text: message });
   };
+
+  const listeningActionLabel = listening
+    ? DUNGEON_ACTIONS.find((a) => a.id === listening.actionId)?.label
+    : null;
 
   return (
     <div
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-3"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="keybind-settings-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2.5 sm:p-3.5"
       onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        if (
+          !listening &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          playTactileClick();
+          onClose();
+        }
+      }}
     >
-      <div className="px-modal max-h-[88vh] w-full max-w-2xl">
-        {/* Header */}
-        <div className="px-modal-head">
-          <div className="flex items-center gap-2">
-            <PixelUiIcon name="keyboard" size={20} />
-            <h2 className="text-sm font-black tracking-wide sm:text-base">
+      <div
+        ref={modalRef}
+        className="px-modal flex max-h-[min(92dvh,640px)] w-full max-w-4xl flex-col overflow-hidden"
+      >
+        {/* ==================== Slim Single-Line Arcane Header ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelUiIcon name="keyboard" size={18} />
+            <h2
+              id="keybind-settings-title"
+              className="truncate text-sm font-black tracking-wide text-[#fde8b8] sm:text-base"
+            >
               键位设置
             </h2>
           </div>
@@ -165,7 +294,8 @@ export function KeybindSettingsModal({
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              setListening(null);
+              playTactileClick();
               onClose();
             }}
             className="px-close"
@@ -175,9 +305,9 @@ export function KeybindSettingsModal({
           </button>
         </div>
 
-        {/* Presets & Live Listening Banner */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/50 px-5 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* ==================== Presets & Quick Tools Bar ==================== */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[#3d3452] bg-[#14111f] px-3.5 py-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() =>
@@ -186,138 +316,217 @@ export function KeybindSettingsModal({
                   '已切换「鼠标右键冲刺」推荐方案（灵魂冲击波已设为 Q / U）'
                 )
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/60 bg-sky-500/15 px-3 py-1.5 text-xs font-black text-sky-200 transition hover:bg-sky-500/25"
+              className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-[11px] font-black"
             >
-              <PixelUiIcon name="sparkle" size={15} />
-              一键：鼠标右键冲刺
+              <PixelUiIcon name="sparkle" size={13} />
+              <span>一键：鼠标右键冲刺</span>
             </button>
             <button
               type="button"
               onClick={() => applyPreset(DEFAULT_KEYBINDS, '已恢复默认地牢键位配置')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-bold text-slate-300 transition hover:border-slate-500 hover:text-white"
+              className="px-btn !min-h-[28px] !px-2.5 text-[11px] font-bold"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              恢复默认
+              <span>恢复默认</span>
             </button>
             {onOpenTouchLayout && (
               <button
                 type="button"
-                onClick={onOpenTouchLayout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/70 bg-cyan-500/18 px-3 py-1.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-500/30"
+                onClick={() => {
+                  setListening(null);
+                  playTactileClick();
+                  onOpenTouchLayout();
+                }}
+                className="px-btn !min-h-[28px] !px-2.5 text-[11px] font-black"
               >
-                <PixelUiIcon name="gamepad" size={16} />
-                自定义摇杆与触控按键
+                <PixelUiIcon name="gamepad" size={14} />
+                <span>自定义摇杆与触控按键</span>
               </button>
             )}
           </div>
-          <span className="text-[11px] text-slate-400">
-            武器切换：<b className="text-slate-200">1-6</b> 或 <b className="text-slate-200">鼠标滚轮</b>
+          <span className="inline-flex items-center gap-1.5 border border-[#5e527a] bg-[#221d33] px-2 py-0.5 text-[10.5px] font-bold text-[#c7bddc]">
+            <PixelUiIcon name="sword" size={11} />
+            <span>
+              武器栏：<strong className="font-mono text-[#fde8b8]">1-6</strong> /{' '}
+              <strong className="text-[#fde8b8]">滚轮</strong>（保留键位）
+            </span>
           </span>
         </div>
 
-        {/* Listening Prompt or Status Notice */}
+        {/* ==================== Listening Prompt / Status Notice Banner ==================== */}
         {listening ? (
-          <div className="flex items-center justify-center gap-2 border-b border-sky-500/40 bg-sky-500/20 px-5 py-2.5 text-xs font-black text-sky-100">
-            <PixelUiIcon name="sparkle" size={16} className="animate-pulse" />
-            <span>
-              正在为「
-              {DUNGEON_ACTIONS.find((a) => a.id === listening.actionId)?.label}
-              」录制按键 — 请直接按下键盘任意键或点击鼠标左/右/中/侧键（按 Esc 取消）
-            </span>
+          <div
+            role="status"
+            aria-live="polite"
+            className="shrink-0 border-b-2 border-[#38bdf8] bg-[#0c2d48] px-3.5 py-1.5 text-xs font-black text-[#e0f2fe]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <PixelUiIcon name="sparkle" size={14} className="animate-pulse" />
+                <span className="truncate">
+                  正在为「{listeningActionLabel}」
+                  {listening.slotIndex === 0 ? '主键位' : '备用键位'}
+                  录制 — 请按下键盘按键或点击鼠标键
+                </span>
+              </div>
+              <button
+                type="button"
+                data-cancel-keybind="true"
+                onClick={() => {
+                  setListening(null);
+                  playTactileSwitch(false);
+                  setNotice({ tone: 'info', text: '已取消本次按键绑定' });
+                }}
+                className="shrink-0 border-2 border-[#7dd3fc] bg-[#0369a1] px-2 py-0.5 text-[11px] font-black text-white hover:brightness-110"
+              >
+                取消 (Esc)
+              </button>
+            </div>
+            {notice && notice.tone === 'warning' && (
+              <div className="mt-1 flex items-center gap-1.5 border-t border-[#38bdf8]/40 pt-1 text-[11px] font-bold text-[#fde68a]">
+                <PixelUiIcon name="warning" size={12} />
+                <span className="truncate">{notice.text}</span>
+              </div>
+            )}
           </div>
         ) : notice ? (
-          <div className="flex items-center gap-1.5 border-b border-emerald-500/30 bg-emerald-500/10 px-5 py-2 text-xs font-bold text-emerald-200">
-            <PixelUiIcon name="check" size={14} />
-            <span>{notice}</span>
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3.5 py-1.5 text-[11px] font-bold ${
+              notice.tone === 'warning'
+                ? 'border-[#d97706] bg-[#3b2509] text-[#fde68a]'
+                : notice.tone === 'success'
+                ? 'border-[#16a34a] bg-[#0f2f1e] text-[#bbf7d0]'
+                : 'border-[#5e527a] bg-[#221d33] text-[#ddd6fe]'
+            }`}
+          >
+            <PixelUiIcon
+              name={
+                notice.tone === 'warning'
+                  ? 'warning'
+                  : notice.tone === 'success'
+                  ? 'check'
+                  : 'sparkle'
+              }
+              size={13}
+            />
+            <span className="truncate">{notice.text}</span>
           </div>
         ) : null}
 
-        {/* Keybind Rows */}
-        <div className="flex-1 overflow-y-auto px-5 py-3">
-          <div className="mb-2 grid grid-cols-[1fr_126px_126px] items-center gap-2 px-2 text-[11px] font-bold text-slate-400">
-            <span>动作说明</span>
-            <span className="text-center">主键位</span>
-            <span className="text-center">备用键位</span>
-          </div>
+        {/* ==================== Compact 2-Column Scannable Keybind Grid ==================== */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5">
+          <div className="mx-auto w-full max-w-6xl">
+            {/* Column Headers (1 col on mobile, 2 cols on desktop 1280x610) */}
+            <div className="mb-1.5 grid grid-cols-1 gap-x-2.5 md:grid-cols-2">
+              <div className="grid grid-cols-[1fr_88px_88px] items-center gap-1.5 px-2 text-[10.5px] font-black tracking-wide text-[#a096bd] sm:grid-cols-[1fr_98px_98px]">
+                <span>动作说明</span>
+                <span className="text-center">主键位</span>
+                <span className="text-center">备用键位</span>
+              </div>
+              <div className="hidden grid-cols-[1fr_88px_88px] items-center gap-1.5 px-2 text-[10.5px] font-black tracking-wide text-[#a096bd] md:grid sm:grid-cols-[1fr_98px_98px]">
+                <span>动作说明</span>
+                <span className="text-center">主键位</span>
+                <span className="text-center">备用键位</span>
+              </div>
+            </div>
 
-          <div className="flex flex-col gap-1.5">
-            {DUNGEON_ACTIONS.map((action) => {
-              const slots = keybinds[action.id];
-              return (
-                <div
-                  key={action.id}
-                  className="grid grid-cols-[1fr_126px_126px] items-center gap-2 rounded-xl border border-slate-800/90 bg-slate-900/70 px-3 py-2 transition hover:border-slate-700"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-slate-100">
-                      <PixelUiIcon name={ACTION_ICON_MAP[action.id]} size={15} />
-                      <span>{action.label}</span>
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-2.5">
+              {DUNGEON_ACTIONS.map((action) => {
+                const slots = keybinds[action.id];
+                const isRowActive = listening?.actionId === action.id;
+                return (
+                  <div
+                    key={action.id}
+                    className={`grid grid-cols-[1fr_88px_88px] items-center gap-1.5 border-2 px-2.5 py-1.5 transition-colors sm:grid-cols-[1fr_98px_98px] ${
+                      isRowActive
+                        ? 'border-[#38bdf8] bg-[#182742]'
+                        : 'border-[#4a3f66] bg-[#221d33] hover:border-[#716394]'
+                    }`}
+                  >
+                    <div className="min-w-0 pr-1">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[#fef3c7]">
+                        <PixelUiIcon name={ACTION_ICON_MAP[action.id]} size={14} />
+                        <span className="truncate">{action.label}</span>
+                      </div>
+                      <div
+                        title={action.desc}
+                        className="truncate text-[10px] font-medium text-[#a096bd]"
+                      >
+                        {action.desc}
+                      </div>
                     </div>
-                    <div className="truncate text-[10px] text-slate-400">{action.desc}</div>
-                  </div>
 
-                  {([0, 1] as const).map((slotIndex) => {
-                    const code = slots[slotIndex];
-                    const isListeningThis =
-                      listening?.actionId === action.id && listening?.slotIndex === slotIndex;
-                    const isMouseCode = code?.startsWith('mouse');
+                    {([0, 1] as const).map((slotIndex) => {
+                      const code = slots[slotIndex];
+                      const isListeningThis =
+                        listening?.actionId === action.id &&
+                        listening?.slotIndex === slotIndex;
+                      const isMouseCode = code?.startsWith('mouse');
 
-                    return (
-                      <div key={slotIndex} className="relative flex items-center">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setListening({ actionId: action.id, slotIndex });
-                          }}
-                          className={`w-full rounded-lg border px-2.5 py-1.5 font-mono text-xs font-black transition ${
-                            isListeningThis
-                              ? 'animate-pulse border-sky-300 bg-sky-500/30 text-white shadow-[0_0_12px_rgba(56,189,248,0.6)]'
-                              : code
-                              ? isMouseCode
-                                ? 'border-fuchsia-400/50 bg-fuchsia-950/50 text-fuchsia-100 hover:border-fuchsia-300'
-                                : 'border-slate-600 bg-slate-800 text-slate-100 hover:border-sky-400'
-                              : 'border-dashed border-slate-700 bg-slate-900/50 text-slate-500 hover:border-slate-500 hover:text-slate-300'
-                          }`}
-                        >
-                          {isListeningThis ? '按下任意键...' : formatInputCode(code)}
-                        </button>
-                        {code && slots[slotIndex === 0 ? 1 : 0] && !isListeningThis && (
+                      return (
+                        <div key={slotIndex} className="relative flex items-center">
                           <button
                             type="button"
-                            title="清除此键位"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleClearSlot(action.id, slotIndex);
+                            aria-label={`${action.label}${slotIndex === 0 ? '主键位' : '备用键位'}：${formatInputCode(code)}`}
+                            onClick={() => {
+                              playTactileClick();
+                              setNotice(null);
+                              setListening({ actionId: action.id, slotIndex });
                             }}
-                            className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-slate-600 bg-slate-900 text-[10px] text-slate-400 hover:border-rose-400 hover:text-rose-300"
+                            className={`w-full truncate border-2 px-1.5 py-1 font-mono text-[11px] font-black transition ${
+                              isListeningThis
+                                ? 'animate-pulse border-[#7dd3fc] bg-[#0284c7] text-white'
+                                : code
+                                ? isMouseCode
+                                  ? 'border-[#c084fc] bg-[#3b1c52] text-[#f5d0fe] hover:border-[#e879f9]'
+                                  : 'border-[#716394] bg-[#312947] text-[#fef3c7] hover:border-[#f59e0b]'
+                                : 'border-dashed border-[#4a3f66] bg-[#161321] text-[#7c7296] hover:border-[#716394] hover:text-[#c7bddc]'
+                            }`}
                           >
-                            ×
+                            {isListeningThis ? '请按键...' : formatInputCode(code)}
                           </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+                          {code && slots[slotIndex === 0 ? 1 : 0] && !isListeningThis && (
+                            <button
+                              type="button"
+                              title="清除此键位"
+                              aria-label={`清除${action.label}${slotIndex === 0 ? '主键位' : '备用键位'}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleClearSlot(action.id, slotIndex);
+                              }}
+                              className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center border border-[#716394] bg-[#141020] text-[10px] leading-none font-black text-[#c7bddc] hover:border-[#fb7185] hover:bg-[#4c0519] hover:text-[#fecdd3]"
+                            >
+                              ×
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-900/80 px-5 py-3">
-          <span className="text-[11px] text-slate-400">
-            提示：打开设置时地牢已自动暂停，关闭后立即生效
+        {/* ==================== Footer ==================== */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2">
+          <span className="truncate text-[11px] font-bold text-[#c7bddc]">
+            打开设置时地牢自动暂停 · 录制中按 Esc 取消录制 · Alt + Enter 切换弹窗全屏
           </span>
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              setListening(null);
+              playTactileClick();
               onClose();
             }}
-            className="rounded-xl border-2 border-sky-400 bg-sky-500/20 px-4 py-1.5 text-xs font-black text-sky-100 transition hover:bg-sky-500/35"
+            className="px-btn px-btn-accent shrink-0 !min-h-[30px] !px-3.5 text-xs font-black"
           >
-            完成并返回战斗
+            <PixelUiIcon name="check" size={14} />
+            <span>完成并返回战斗</span>
           </button>
         </div>
       </div>

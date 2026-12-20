@@ -184,9 +184,84 @@ const WINDOW_MIN_WIDTH = 960;
 const WINDOW_MIN_HEIGHT = 540;
 const WINDOW_DEFAULT_WIDTH = 1280;
 const WINDOW_DEFAULT_HEIGHT = 720;
+const WINDOW_VISIBLE_OVERLAP_MIN = 80;
+
+/** @type {ReturnType<typeof setTimeout> | null} */
+let saveStateTimer = null;
 
 function getWindowStatePath() {
   return path.join(app.getPath('userData'), 'window-state.json');
+}
+
+function rectOverlapArea(a, b) {
+  const overlapW = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const overlapH = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  if (overlapW <= 0 || overlapH <= 0) return { width: 0, height: 0 };
+  return { width: overlapW, height: overlapH };
+}
+
+function clampWindowBounds(rawBounds) {
+  if (
+    !rawBounds ||
+    typeof rawBounds !== 'object' ||
+    !Number.isFinite(rawBounds.x) ||
+    !Number.isFinite(rawBounds.y) ||
+    !Number.isFinite(rawBounds.width) ||
+    !Number.isFinite(rawBounds.height) ||
+    rawBounds.width <= 0 ||
+    rawBounds.height <= 0
+  ) {
+    return null;
+  }
+
+  const candidate = {
+    x: Math.round(rawBounds.x),
+    y: Math.round(rawBounds.y),
+    width: Math.max(WINDOW_MIN_WIDTH, Math.round(rawBounds.width)),
+    height: Math.max(WINDOW_MIN_HEIGHT, Math.round(rawBounds.height)),
+  };
+
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const primaryWorkArea = primaryDisplay && primaryDisplay.workArea ? primaryDisplay.workArea : null;
+  if (!primaryWorkArea || primaryWorkArea.width <= 0 || primaryWorkArea.height <= 0) {
+    return null;
+  }
+
+  const allDisplays =
+    typeof screen.getAllDisplays === 'function' ? screen.getAllDisplays() : [primaryDisplay];
+
+  // Ensure the saved window still visibly intersects at least one connected display
+  // so multi-monitor disconnects can never leave the window stranded off-screen.
+  const hasVisibleDisplay = allDisplays.some((disp) => {
+    if (!disp || !disp.workArea) return false;
+    const overlap = rectOverlapArea(candidate, disp.workArea);
+    return (
+      overlap.width >= Math.min(WINDOW_VISIBLE_OVERLAP_MIN, disp.workArea.width) &&
+      overlap.height >= Math.min(WINDOW_VISIBLE_OVERLAP_MIN, disp.workArea.height)
+    );
+  });
+
+  const matchedDisplay = hasVisibleDisplay ? screen.getDisplayMatching(candidate) : primaryDisplay;
+  const workArea =
+    matchedDisplay && matchedDisplay.workArea ? matchedDisplay.workArea : primaryWorkArea;
+
+  const width = Math.min(Math.max(WINDOW_MIN_WIDTH, candidate.width), workArea.width);
+  const height = Math.min(Math.max(WINDOW_MIN_HEIGHT, candidate.height), workArea.height);
+
+  if (!hasVisibleDisplay) {
+    return {
+      x: Math.round(workArea.x + Math.max(0, (workArea.width - width) / 2)),
+      y: Math.round(workArea.y + Math.max(0, (workArea.height - height) / 2)),
+      width,
+      height,
+    };
+  }
+
+  const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
+  const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
+  const x = Math.max(workArea.x, Math.min(candidate.x, maxX));
+  const y = Math.max(workArea.y, Math.min(candidate.y, maxY));
+  return { x, y, width, height };
 }
 
 function loadWindowState() {
@@ -198,32 +273,8 @@ function loadWindowState() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return fallback;
 
-    let clampedBounds = null;
-    const b = parsed.bounds;
-    if (
-      b &&
-      typeof b === 'object' &&
-      Number.isFinite(b.x) &&
-      Number.isFinite(b.y) &&
-      Number.isFinite(b.width) &&
-      Number.isFinite(b.height)
-    ) {
-      const candidate = {
-        x: Math.round(b.x),
-        y: Math.round(b.y),
-        width: Math.max(WINDOW_MIN_WIDTH, Math.round(b.width)),
-        height: Math.max(WINDOW_MIN_HEIGHT, Math.round(b.height)),
-      };
-      const display = screen.getDisplayMatching(candidate);
-      const workArea = display ? display.workArea : screen.getPrimaryDisplay().workArea;
-      const width = Math.max(WINDOW_MIN_WIDTH, Math.min(candidate.width, workArea.width));
-      const height = Math.max(WINDOW_MIN_HEIGHT, Math.min(candidate.height, workArea.height));
-      const maxX = Math.max(workArea.x, workArea.x + workArea.width - width);
-      const maxY = Math.max(workArea.y, workArea.y + workArea.height - height);
-      const x = Math.max(workArea.x, Math.min(candidate.x, maxX));
-      const y = Math.max(workArea.y, Math.min(candidate.y, maxY));
-      clampedBounds = { x, y, width, height };
-    }
+    const rawBounds = parsed.bounds && typeof parsed.bounds === 'object' ? parsed.bounds : parsed;
+    const clampedBounds = clampWindowBounds(rawBounds);
 
     return {
       bounds: clampedBounds,
@@ -237,22 +288,45 @@ function loadWindowState() {
 
 function saveWindowState(win) {
   if (!win || win.isDestroyed()) return;
+  if (saveStateTimer) {
+    clearTimeout(saveStateTimer);
+    saveStateTimer = null;
+  }
   try {
     const isFullScreen = win.isFullScreen();
     const isMaximized = win.isMaximized();
-    const bounds =
+    const rawBounds =
       typeof win.getNormalBounds === 'function' ? win.getNormalBounds() : win.getBounds();
+    if (
+      !rawBounds ||
+      !Number.isFinite(rawBounds.x) ||
+      !Number.isFinite(rawBounds.y) ||
+      !Number.isFinite(rawBounds.width) ||
+      !Number.isFinite(rawBounds.height) ||
+      rawBounds.width < 100 ||
+      rawBounds.height < 100 ||
+      rawBounds.x <= -10000 ||
+      rawBounds.y <= -10000
+    ) {
+      return;
+    }
+    const normalizedBounds = {
+      x: Math.round(rawBounds.x),
+      y: Math.round(rawBounds.y),
+      width: Math.max(WINDOW_MIN_WIDTH, Math.round(rawBounds.width)),
+      height: Math.max(WINDOW_MIN_HEIGHT, Math.round(rawBounds.height)),
+    };
     const payload = {
-      bounds: {
-        x: Math.round(bounds.x),
-        y: Math.round(bounds.y),
-        width: Math.max(WINDOW_MIN_WIDTH, Math.round(bounds.width)),
-        height: Math.max(WINDOW_MIN_HEIGHT, Math.round(bounds.height)),
-      },
+      x: normalizedBounds.x,
+      y: normalizedBounds.y,
+      width: normalizedBounds.width,
+      height: normalizedBounds.height,
       isMaximized,
       isFullScreen,
+      bounds: normalizedBounds,
     };
     const statePath = getWindowStatePath();
+    fs.mkdirSync(path.dirname(statePath), { recursive: true });
     const tmpPath = `${statePath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
     fs.renameSync(tmpPath, statePath);
@@ -271,9 +345,8 @@ let allowWindowClose = false;
 let prepareQuitInFlight = false;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let prepareQuitTimer = null;
-/** @type {ReturnType<typeof setTimeout> | null} */
-let saveStateTimer = null;
 let isAppQuitting = false;
+let isShowingRecoveryDialog = false;
 
 const PREPARE_QUIT_TIMEOUT_MS = 1500;
 
@@ -353,17 +426,17 @@ function finalizeWindowClose() {
 }
 
 function loadEntryIntoWindow(win, devUrl) {
-  if (devUrl) {
-    void win.loadURL(devUrl);
-  } else {
-    const entryHtml = resolveEntryHtmlPath();
-    void win.loadFile(entryHtml);
-  }
+  if (!win || win.isDestroyed()) return;
+  const loader = devUrl ? win.loadURL(devUrl) : win.loadFile(resolveEntryHtmlPath());
+  Promise.resolve(loader).catch((err) => {
+    console.error('[FurryTown] Entry load promise rejected:', err);
+  });
 }
 
 function createMainWindow() {
   allowWindowClose = false;
   prepareQuitInFlight = false;
+  isShowingRecoveryDialog = false;
   if (prepareQuitTimer) {
     clearTimeout(prepareQuitTimer);
     prepareQuitTimer = null;
@@ -397,6 +470,10 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      navigateOnDragDrop: false,
     },
   });
 
@@ -431,14 +508,25 @@ function createMainWindow() {
     }
   });
 
-  // Bind F11 and Alt+Enter to toggle fullscreen cleanly
+  // Bind F11 exclusively to native Electron window fullscreen toggle.
+  // Do NOT intercept Alt+Enter so the web renderer's `.px-modal` fullscreen enhancer keeps it.
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && !input.isAutoRepeat) {
-      if (input.key === 'F11' || (input.alt && input.key === 'Enter')) {
-        event.preventDefault();
-        toggleWindowFullscreen();
-      }
+    if (
+      input.type === 'keyDown' &&
+      !input.isAutoRepeat &&
+      input.key === 'F11' &&
+      !input.control &&
+      !input.alt &&
+      !input.meta
+    ) {
+      event.preventDefault();
+      toggleWindowFullscreen();
     }
+  });
+
+  // Block embedded <webview> attachment for defense-in-depth
+  mainWindow.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
   });
 
   // Open external links in OS browser instead of spawning new Electron windows
@@ -474,20 +562,64 @@ function createMainWindow() {
     }
   });
 
+  // Main-frame load failure recovery so Steam users never get stuck on a silent blank window
+  mainWindow.webContents.on(
+    'did-fail-load',
+    async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3) return; // Ignore subframes & ERR_ABORTED
+      console.error(
+        `[FurryTown] Main frame failed to load: code=${errorCode} (${errorDescription || 'LOAD_FAILED'}) url=${validatedURL || '<local>'}`
+      );
+      if (!mainWindow || mainWindow.isDestroyed() || isShowingRecoveryDialog) return;
+      if (!mainWindow.isVisible()) {
+        mainWindow.show();
+      }
+
+      isShowingRecoveryDialog = true;
+      try {
+        const { response } = await dialog.showMessageBox(mainWindow, {
+          type: 'error',
+          title: '福瑞小镇 · 画面载入失败',
+          message: '游戏主页面未能正常加载，请尝试重新载入或在 Steam 中验证游戏文件完整性。',
+          detail: `错误代码：${errorCode} (${errorDescription || 'LOAD_FAILED'})\n目标地址：${validatedURL || '本地离线资源'}`,
+          buttons: ['重新载入', '退出'],
+          defaultId: 0,
+          cancelId: 1,
+        });
+        if (response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+          loadEntryIntoWindow(mainWindow, devUrl);
+        } else {
+          allowWindowClose = true;
+          app.quit();
+        }
+      } catch (err) {
+        console.error('[FurryTown] Failed to present load-failure recovery dialog:', err);
+        allowWindowClose = true;
+        app.quit();
+      } finally {
+        isShowingRecoveryDialog = false;
+      }
+    }
+  );
+
   // Renderer crash recovery dialog
   mainWindow.webContents.on('render-process-gone', async (_event, details) => {
-    console.error(
-      `[FurryTown] Renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`
-    );
-    if (details.reason === 'clean-exit') return;
-    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const reason = details && details.reason ? details.reason : 'unknown';
+    const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;
+    console.error(`[FurryTown] Renderer process gone: reason=${reason} exitCode=${exitCode}`);
+    if (reason === 'clean-exit') return;
+    if (!mainWindow || mainWindow.isDestroyed() || isShowingRecoveryDialog) return;
+    if (!mainWindow.isVisible()) {
+      mainWindow.show();
+    }
 
+    isShowingRecoveryDialog = true;
     try {
       const { response } = await dialog.showMessageBox(mainWindow, {
         type: 'error',
         title: '福瑞小镇 · 画面意外中断',
         message: '游戏渲染进程刚刚意外中止，你的本地存档已受保护。',
-        detail: `原因：${details.reason} (code ${details.exitCode})`,
+        detail: `原因：${reason} (code ${exitCode})`,
         buttons: ['重新载入', '退出'],
         defaultId: 0,
         cancelId: 1,
@@ -498,10 +630,20 @@ function createMainWindow() {
         allowWindowClose = true;
         app.quit();
       }
-    } catch {
+    } catch (err) {
+      console.error('[FurryTown] Failed to present crash recovery dialog:', err);
       allowWindowClose = true;
       app.quit();
+    } finally {
+      isShowingRecoveryDialog = false;
     }
+  });
+
+  mainWindow.on('unresponsive', () => {
+    console.warn('[FurryTown] Main window renderer became unresponsive.');
+  });
+  mainWindow.on('responsive', () => {
+    console.log('[FurryTown] Main window renderer recovered responsiveness.');
   });
 
   // Intercept window close once to let renderer flush active slot & Steam Cloud backup
@@ -547,6 +689,7 @@ function createMainWindow() {
       prepareQuitTimer = null;
     }
     prepareQuitInFlight = false;
+    isShowingRecoveryDialog = false;
     mainWindow = null;
   });
 }

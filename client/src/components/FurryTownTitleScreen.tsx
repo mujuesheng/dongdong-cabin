@@ -14,6 +14,17 @@ import {
   type TownSeason,
 } from '../lib/townSeason';
 import { getTownHoneyCoins } from '../lib/townEconomy';
+import {
+  ALL_STORY_NODES,
+  loadMainStoryState,
+  MAIN_STORY_CHANGED_EVENT,
+} from '../lib/mainStoryScript';
+import { loadDungeonClearRecords } from '../lib/dungeonClearRecords';
+import {
+  FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_IDS,
+  getUnlockedFriendKeepsakeIds,
+} from '../lib/friendBonding';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
@@ -107,6 +118,30 @@ function formatSlotTimestamp(ts: number): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function PixelSelectionCaret({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 8 10"
+      width={8}
+      height={10}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className={`shrink-0 transition-opacity duration-75 ${
+        active ? 'opacity-100' : 'opacity-0'
+      }`}
+    >
+      <rect x="0" y="0" width="2" height="10" fill="#2a170b" />
+      <rect x="2" y="1" width="2" height="8" fill="#2a170b" />
+      <rect x="4" y="2" width="2" height="6" fill="#2a170b" />
+      <rect x="6" y="4" width="2" height="2" fill="#2a170b" />
+      <rect x="1" y="1" width="1" height="8" fill="#fde047" />
+      <rect x="2" y="2" width="2" height="6" fill="#fef08a" />
+      <rect x="4" y="3" width="2" height="4" fill="#fde047" />
+      <rect x="6" y="4" width="1" height="2" fill="#fffbeb" />
+    </svg>
+  );
+}
+
 function SlotPortraitCanvas({
   character,
   pet,
@@ -168,13 +203,17 @@ export function FurryTownTitleScreen({
   onOpenBackup,
   onSaveSlotChanged,
 }: FurryTownTitleScreenProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keyArtRef = useRef<HTMLImageElement | null>(null);
+  const menuListRef = useRef<HTMLDivElement | null>(null);
+  const menuButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);
+  const [saveRevision, setSaveRevision] = useState(0);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
 
@@ -218,6 +257,22 @@ export function FurryTownTitleScreen({
     ensureSlotsInitialized();
     setSlots(listSaveSlots());
     setActiveSlotId(getActiveSlotId());
+    setSaveRevision((prev) => prev + 1);
+  }, []);
+
+  // Keep live save summary plaque in sync with storage/story/bond updates
+  useEffect(() => {
+    const bump = () => setSaveRevision((prev) => prev + 1);
+    window.addEventListener('storage', bump);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, bump);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
+    window.addEventListener('focus', bump);
+    return () => {
+      window.removeEventListener('storage', bump);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bump);
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
+      window.removeEventListener('focus', bump);
+    };
   }, []);
 
   // Keep fullscreen state in sync if toggled by OS / F11 / Esc / Electron native events
@@ -246,7 +301,78 @@ export function FurryTownTitleScreen({
   const displayCharName = hasActiveSave
     ? activeSlot.charName
     : character.nickname?.trim() || '东东';
-  const displayHoneyCoins = hasActiveSave ? activeSlot.honeyCoins : getTownHoneyCoins();
+  const displaySpeciesId = hasActiveSave ? activeSlot.species : character.species;
+  const displayIdentity = useMemo(() => {
+    const rawSpeciesLabel = getSpeciesLabel(displaySpeciesId);
+    const cleanSpeciesLabel = rawSpeciesLabel.replace(/\(福瑞\)$/, '').trim();
+    if (!cleanSpeciesLabel) return displayCharName;
+    if (cleanSpeciesLabel.includes(displayCharName)) {
+      return cleanSpeciesLabel;
+    }
+    return `${displayCharName} · ${cleanSpeciesLabel}`;
+  }, [displaySpeciesId, displayCharName]);
+
+  const liveSaveStats = useMemo(() => {
+    void saveRevision;
+    void activeSlotId;
+    void slots;
+    void character;
+
+    let honeyCoins = 0;
+    try {
+      const liveCoins = getTownHoneyCoins();
+      honeyCoins = Number.isFinite(liveCoins) ? Math.max(0, Math.floor(liveCoins)) : 0;
+    } catch {
+      honeyCoins = activeSlot.empty ? 0 : activeSlot.honeyCoins;
+    }
+
+    let storyCompleted = 0;
+    const storyTotal = ALL_STORY_NODES.length;
+    try {
+      storyCompleted = loadMainStoryState().completedNodeIds.length;
+    } catch {
+      storyCompleted = 0;
+    }
+
+    let dungeonClears = 0;
+    try {
+      dungeonClears = loadDungeonClearRecords().length;
+    } catch {
+      dungeonClears = activeSlot.empty ? 0 : activeSlot.dungeonClears;
+    }
+
+    let keepsakeCount = 0;
+    const keepsakeTotal = FRIEND_BOND_IDS.length;
+    try {
+      keepsakeCount = getUnlockedFriendKeepsakeIds().length;
+    } catch {
+      keepsakeCount = 0;
+    }
+
+    return {
+      honeyCoins,
+      storyCompleted,
+      storyTotal,
+      dungeonClears,
+      keepsakeCount,
+      keepsakeTotal,
+    };
+  }, [
+    saveRevision,
+    activeSlotId,
+    slots,
+    character,
+    activeSlot.empty,
+    activeSlot.honeyCoins,
+    activeSlot.dungeonClears,
+  ]);
+
+  const showLiveSavePlaque =
+    hasActiveSave ||
+    liveSaveStats.storyCompleted > 0 ||
+    liveSaveStats.dungeonClears > 0 ||
+    liveSaveStats.keepsakeCount > 0;
+  const displayHoneyCoins = hasActiveSave ? liveSaveStats.honeyCoins : getTownHoneyCoins();
   const seasonMeta = getTownSeasonMeta(season);
 
   // Preload bespoke 16:9 Furry Town Panoramic Key Art
@@ -561,16 +687,36 @@ export function FurryTownTitleScreen({
   ]);
 
   const anyModalOpen = settingsOpen || saveSlotsOpen;
+  const safeFocusedIdx =
+    menuActions.length > 0 ? Math.min(focusedIdx, menuActions.length - 1) : 0;
 
-  // Full keyboard navigation (ArrowUp/Down/W/S + Enter/Space + Escape)
+  const hasExternalModalOpen = useCallback(() => {
+    if (typeof document === 'undefined') return false;
+    const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+    if (dialogs.length === 0) return false;
+    const root = rootRef.current;
+    if (!root) return true;
+    for (const el of Array.from(dialogs)) {
+      if (!root.contains(el)) return true;
+    }
+    return false;
+  }, []);
+
+  // Full keyboard navigation (ArrowUp/Down/W/S/Home/End + Enter/Space + Escape)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       const target = e.target as HTMLElement | null;
-      const inInput =
+      const inInput = Boolean(
         target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable);
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
+
+      if (hasExternalModalOpen()) return;
 
       if (e.key === 'Escape') {
         if (settingsOpen) {
@@ -588,38 +734,70 @@ export function FurryTownTitleScreen({
         }
       }
 
-      if (anyModalOpen || inInput) return;
+      if (anyModalOpen || inInput || entering || menuActions.length === 0) return;
 
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev + 1) % menuActions.length);
+        const next = (safeFocusedIdx + 1) % menuActions.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev - 1 + menuActions.length) % menuActions.length);
-      } else if (e.key === 'Enter' || e.key === ' ') {
+        const next = (safeFocusedIdx - 1 + menuActions.length) % menuActions.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
+      } else if (e.key === 'Home') {
         e.preventDefault();
-        menuActions[focusedIdx]?.run();
+        soundEngine.playClick();
+        setFocusedIdx(0);
+        menuButtonRefs.current[0]?.focus({ preventScroll: true });
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        soundEngine.playClick();
+        const last = menuActions.length - 1;
+        setFocusedIdx(last);
+        menuButtonRefs.current[last]?.focus({ preventScroll: true });
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (
+          target &&
+          target.closest('button') &&
+          !menuListRef.current?.contains(target)
+        ) {
+          return;
+        }
+        e.preventDefault();
+        menuActions[safeFocusedIdx]?.run();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusedIdx, menuActions, anyModalOpen, settingsOpen, saveSlotsOpen]);
+  }, [
+    safeFocusedIdx,
+    menuActions,
+    anyModalOpen,
+    settingsOpen,
+    saveSlotsOpen,
+    entering,
+    hasExternalModalOpen,
+  ]);
 
   // Gamepad navigation via subscribeGamepadFrame
   const navStateRef = useRef({
     anyModalOpen,
     settingsOpen,
     saveSlotsOpen,
-    focusedIdx,
+    entering,
+    focusedIdx: safeFocusedIdx,
     menuActions,
   });
   navStateRef.current = {
     anyModalOpen,
     settingsOpen,
     saveSlotsOpen,
-    focusedIdx,
+    entering,
+    focusedIdx: safeFocusedIdx,
     menuActions,
   };
 
@@ -628,7 +806,9 @@ export function FurryTownTitleScreen({
       if (snap.connected) {
         setGamepadName((prev) => (prev === snap.padName ? prev : snap.padName || 'Standard Gamepad'));
       }
+      if (hasExternalModalOpen()) return;
       const st = navStateRef.current;
+      if (st.entering) return;
       if (st.anyModalOpen) {
         if (snap.justPressed.cancel) {
           soundEngine.playClick();
@@ -641,17 +821,23 @@ export function FurryTownTitleScreen({
         return;
       }
 
+      if (st.menuActions.length === 0) return;
+
       if (snap.navDown) {
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev + 1) % st.menuActions.length);
+        const next = (st.focusedIdx + 1) % st.menuActions.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (snap.navUp) {
         soundEngine.playClick();
-        setFocusedIdx((prev) => (prev - 1 + st.menuActions.length) % st.menuActions.length);
+        const next = (st.focusedIdx - 1 + st.menuActions.length) % st.menuActions.length;
+        setFocusedIdx(next);
+        menuButtonRefs.current[next]?.focus({ preventScroll: true });
       } else if (snap.justPressed.confirm) {
         st.menuActions[st.focusedIdx]?.run();
       }
     });
-  }, []);
+  }, [hasExternalModalOpen]);
 
   const toggleMute = () => {
     worldBgmEngine.unlock();
@@ -725,6 +911,7 @@ export function FurryTownTitleScreen({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="cabin"
       data-title-screen="furry-town"
       className={`fixed inset-0 z-[45] flex flex-col justify-between overflow-hidden bg-[#1b1512] transition-opacity duration-200 ${
@@ -750,7 +937,7 @@ export function FurryTownTitleScreen({
       />
 
       {/* Top Controls Bar */}
-      <div className="relative z-10 flex w-full items-center justify-between px-4 pt-3.5 sm:px-6">
+      <div className="relative z-10 flex w-full items-center justify-between px-4 pt-2.5 sm:px-6 sm:pt-3">
         <div className="px-hud-bar gap-1.5">
           <span className="px-plate !py-0.5 text-[10px]">
             {EDITION.isSteam ? 'STEAM EDITION' : 'MOBILE EDITION'}
@@ -799,10 +986,11 @@ export function FurryTownTitleScreen({
       </div>
 
       {/* Golden-Ratio Title Composition: Logo floating cleanly in upper sky negative space,
-          Command Menu anchored neatly to lower-right so cottage/bridge/onsen/lighthouse stay 100% visible! */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 py-3 sm:px-8 sm:py-4">
+          Live Save Plaque + Command Menu anchored neatly to lower-right so cottage/bridge/onsen/lighthouse
+          and foreground protagonist showcase stay 100% unobstructed at 1280x610! */}
+      <div className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 py-2 sm:px-8 sm:py-3">
         {/* Upper Sky Negative Space: Handcrafted Wooden Town Signboard */}
-        <div className="stardew-wood anim-bob mt-1 px-6 py-3 text-center sm:mt-2 sm:px-8 sm:py-3.5">
+        <div className="stardew-wood anim-bob mt-0.5 px-6 py-2.5 text-center sm:mt-1 sm:px-8 sm:py-3">
           <div className="flex items-center justify-center gap-2.5">
             <PixelUiIcon name="paw" size={24} />
             <h1
@@ -822,34 +1010,118 @@ export function FurryTownTitleScreen({
           </div>
         </div>
 
-        {/* Lower-Right Indie Menu (keeps left-center cottage & foreground characters wide open!) */}
-        <div className="flex w-full flex-col items-center sm:items-end">
-          <div className="stardew-wood flex w-full max-w-[312px] flex-col gap-1.5 p-2.5">
+        {/* Lower-Right Indie Stack (keeps left-center cottage & foreground characters wide open!) */}
+        <div className="flex w-full flex-col items-center gap-2 sm:items-end">
+          {/* Sleek Live Save Summary Plaque (shown cleanly when an existing save or active progress exists) */}
+          {showLiveSavePlaque && (
+            <section
+              data-testid="title-live-save-plaque"
+              aria-label="当前存档进度摘要"
+              className="stardew-wood w-full max-w-[324px] px-2.5 py-2"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-[#c79557]/85 pb-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <PixelUiIcon name="paw" size={13} />
+                  <span
+                    className="truncate text-[11px] font-black text-[#2a170b]"
+                    title={displayIdentity}
+                  >
+                    {displayIdentity}
+                  </span>
+                </div>
+                <span className="shrink-0 border border-[#2a170b] bg-[#462410] px-1.5 py-0.5 text-[9px] font-black leading-none tracking-wider text-[#fde59c]">
+                  存档 {activeSlotId}
+                </span>
+              </div>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <span
+                  data-testid="save-plaque-coins"
+                  title="蜂蜜币余额"
+                  className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#5c2c0e] shadow-[1px_1px_0_0_#2a170b]"
+                >
+                  <PixelUiIcon name="honey" size={11} />
+                  <span>{liveSaveStats.honeyCoins}</span>
+                </span>
+                <span
+                  data-testid="save-plaque-story"
+                  title="主线剧情进度"
+                  className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#3b210e] shadow-[1px_1px_0_0_#2a170b]"
+                >
+                  <PixelUiIcon name="book" size={11} />
+                  <span>
+                    主线 {liveSaveStats.storyCompleted}/{liveSaveStats.storyTotal}
+                  </span>
+                </span>
+                <span
+                  data-testid="save-plaque-dungeon"
+                  title="深渊地牢通关次数"
+                  className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde8df] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#5c1f14] shadow-[1px_1px_0_0_#2a170b]"
+                >
+                  <PixelUiIcon name="sword" size={11} />
+                  <span>地牢 {liveSaveStats.dungeonClears}通</span>
+                </span>
+                {liveSaveStats.keepsakeCount > 0 && (
+                  <span
+                    data-testid="save-plaque-keepsakes"
+                    title="满级羁绊信物收集"
+                    className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fce7f3] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#6b1941] shadow-[1px_1px_0_0_#2a170b]"
+                  >
+                    <PixelUiIcon name="heart" size={11} />
+                    <span>
+                      信物 {liveSaveStats.keepsakeCount}/{liveSaveStats.keepsakeTotal}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* Primary Action Command Menu */}
+          <div
+            ref={menuListRef}
+            role="menu"
+            aria-label="主标题菜单"
+            className="stardew-wood flex w-full max-w-[324px] flex-col gap-1.5 p-2"
+          >
             {menuActions.map((item, idx) => {
-              const focused = idx === focusedIdx;
+              const focused = idx === safeFocusedIdx;
               const isPrimary = item.id === 'continue';
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    menuButtonRefs.current[idx] = el;
+                  }}
                   type="button"
+                  role="menuitem"
                   data-menu-id={item.id}
+                  data-focused={focused ? 'true' : 'false'}
+                  aria-current={focused ? 'true' : undefined}
                   onMouseEnter={() => setFocusedIdx(idx)}
+                  onFocus={() => setFocusedIdx(idx)}
                   onClick={item.run}
-                  className={`px-touch-pill flex w-full items-center justify-between !px-3 !py-2 text-left ${
+                  className={`px-touch-pill flex w-full items-center justify-between !px-2.5 !py-[7px] text-left transition-transform duration-75 ${
                     isPrimary ? 'px-touch-honey' : 'px-touch-parchment'
-                  }`}
+                  } ${focused ? '-translate-x-0.5' : ''}`}
                   style={
                     focused
-                      ? { outline: '2px solid #fde047', outlineOffset: '-4px' }
+                      ? {
+                          boxShadow:
+                            '0 0 0 2px #fde047, inset 0 0 0 2px #fff7cc, 3px 3px 0 0 #2a170b',
+                          filter: 'brightness(1.06)',
+                          outline: 'none',
+                        }
                       : undefined
                   }
                 >
-                  <span className="flex items-center gap-2 text-xs font-black">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs font-black">
+                    <PixelSelectionCaret active={focused} />
                     <PixelUiIcon name={item.icon} size={15} />
-                    <span>{focused ? `▸ ${item.label}` : item.label}</span>
+                    <span className="truncate">{item.label}</span>
                   </span>
                   {item.sub && (
-                    <span className="inline-flex max-w-[116px] items-center gap-1 truncate text-[10px] font-bold opacity-85">
+                    <span className="ml-2 inline-flex max-w-[114px] shrink-0 items-center gap-1 truncate text-[10px] font-bold opacity-85">
                       {isPrimary && hasActiveSave && <PixelUiIcon name="honey" size={11} />}
                       <span className="truncate">{item.sub}</span>
                     </span>
@@ -860,7 +1132,7 @@ export function FurryTownTitleScreen({
           </div>
 
           {statusToast && !anyModalOpen && (
-            <div className="stardew-tag mt-2 px-3 py-1 text-[11px] font-black">
+            <div className="stardew-tag px-3 py-1 text-[11px] font-black">
               {statusToast}
             </div>
           )}
@@ -868,7 +1140,7 @@ export function FurryTownTitleScreen({
       </div>
 
       {/* Bottom Version & Controls Strip */}
-      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-3 text-[11px] font-black text-[#fef3d6] sm:px-6">
+      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 px-4 pb-2.5 text-[11px] font-black text-[#fef3d6] sm:px-6">
         <div className="flex items-center gap-1.5">
           <span className="px-plate">{EDITION.versionLabel}</span>
           {gamepadName && (
@@ -884,8 +1156,8 @@ export function FurryTownTitleScreen({
         </div>
         <span className="px-plate hidden sm:inline-flex">
           {gamepadName
-            ? '↑↓ / 十字键 选择 · Enter / A 进入 · 100% 离线本地存档'
-            : '↑↓ / 十字键 选择 · Enter / A 进入 · 100% 离线本地存档'}
+            ? '十字键 / 摇杆 选择 · A 确认 · B 返回 · 100% 离线本地存档'
+            : 'W/S / ↑↓ 选择 · Enter / Space 进入 · 100% 离线本地存档'}
         </span>
       </div>
 

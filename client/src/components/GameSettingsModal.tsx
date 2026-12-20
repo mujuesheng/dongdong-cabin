@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
@@ -88,6 +88,17 @@ function formatGamepadName(raw: string): string {
   return label.length > 26 ? `${label.slice(0, 25)}…` : label;
 }
 
+const UNIVERSAL_SHORTCUTS: ReadonlyArray<{
+  keys: string;
+  label: string;
+  icon: PixelUiIconName;
+}> = [
+  { keys: 'Alt + Enter', label: '切换弹窗全屏 / 窗口模式', icon: 'fullscreen' },
+  { keys: 'Esc', label: '优先退出全屏再关闭弹窗', icon: 'door' },
+  { keys: 'F11', label: '桌面全屏', icon: 'compass' },
+  { keys: 'Ctrl + K', label: '小镇快捷指令', icon: 'sparkle' },
+];
+
 const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
   action: string;
   keyboard: string;
@@ -107,7 +118,7 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
     playstation: '× (Cross)',
   },
   {
-    action: '冲刺 / 关闭弹窗返回',
+    action: '冲刺 / 退出全屏或关闭弹窗',
     keyboard: 'Shift / Esc',
     xbox: 'B / RT',
     playstation: '○ / R2',
@@ -119,10 +130,10 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
     playstation: '□ / Touchpad',
   },
   {
-    action: '世界地图 / 桌面全屏',
-    keyboard: 'M / F11',
-    xbox: 'LB / —',
-    playstation: 'L1 / —',
+    action: '弹窗全屏 / 桌面全屏',
+    keyboard: 'Alt + Enter / F11',
+    xbox: '—',
+    playstation: '—',
   },
   {
     action: '场景交互 / 居民对话',
@@ -143,8 +154,8 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
     playstation: 'L1 / R1',
   },
   {
-    action: '世界地图 / 剧情日志',
-    keyboard: 'M / L',
+    action: '世界地图 / 小镇快捷指令',
+    keyboard: 'M / Ctrl + K',
     xbox: 'Select (View)',
     playstation: 'Share / Create',
   },
@@ -172,14 +183,36 @@ function ComfortToggleRow({
   onToggle,
 }: ComfortToggleRowProps) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[#e2c28b] py-2.5 first:pt-0.5 last:border-b-0 last:pb-0.5">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-          <PixelUiIcon name={icon} size={15} />
+    <div
+      className={`flex items-center justify-between gap-2.5 border-2 p-2 transition-colors ${
+        checked
+          ? 'border-[#8f6334] bg-[#fffaf0]'
+          : 'border-[#d6b680] bg-[#f4e4c2]/80'
+      }`}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        <div
+          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+            checked ? 'bg-[#fef3c7]' : 'bg-[#e7d0a6]'
+          }`}
+        >
+          <PixelUiIcon name={icon} size={14} />
         </div>
         <div className="min-w-0">
-          <div className="text-xs font-black text-[#2a170b]">{title}</div>
-          <div className="text-[11px] font-bold text-[#754a26]">{desc}</div>
+          <div className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 border border-[#2a170b] ${
+                checked ? 'bg-[#22c55e]' : 'bg-[#a8a29e]'
+              }`}
+            />
+            <span className="truncate text-xs font-black text-[#2a170b]">
+              {title}
+            </span>
+          </div>
+          <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug font-bold text-[#754a26]">
+            {desc}
+          </div>
         </div>
       </div>
       <button
@@ -187,7 +220,7 @@ function ComfortToggleRow({
         role="switch"
         aria-checked={checked}
         onClick={onToggle}
-        className={`px-btn shrink-0 !min-h-[30px] !min-w-[74px] justify-center !px-2.5 text-[11px] font-black ${
+        className={`px-btn shrink-0 !min-h-[28px] !min-w-[68px] justify-center !px-2 text-[11px] font-black ${
           checked
             ? '!bg-[#2fa866] !text-[#f0fff6]'
             : '!bg-[#e7d0a6] !text-[#5c3718]'
@@ -201,7 +234,7 @@ function ComfortToggleRow({
             : undefined
         }
       >
-        {checked && <PixelUiIcon name="check" size={12} />}
+        {checked && <PixelUiIcon name="check" size={11} />}
         <span>{checked ? '已开启' : '已关闭'}</span>
       </button>
     </div>
@@ -237,6 +270,20 @@ export function GameSettingsModal({
     isAppFullscreen(),
   );
   const [sfxTestPulse, setSfxTestPulse] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const lastSfxPreviewAtRef = useRef<number>(0);
+
+  const playTactileClick = useCallback(() => {
+    if (soundEngine.getSfxVolume() > 0.001) {
+      soundEngine.playClick();
+    }
+  }, []);
+
+  const playTactileSwitch = useCallback((enabled: boolean) => {
+    if (soundEngine.getSfxVolume() > 0.001) {
+      soundEngine.playLampSwitch(enabled);
+    }
+  }, []);
 
   // Sync live audio, settings, gamepad, and fullscreen state while open
   useEffect(() => {
@@ -294,20 +341,35 @@ export function GameSettingsModal({
     };
   }, [open]);
 
-  // ESC key closes the Settings Center cleanly
+  // ESC key respects fullscreen-first exit before closing the Settings Center cleanly
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
-        soundEngine.playClick();
-        onClose();
+        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        if (fsBtn) {
+          fsBtn.click();
+        } else {
+          modalEl.removeAttribute('data-px-fullscreen');
+          playTactileClick();
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+        }
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      playTactileClick();
+      onClose();
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, onClose]);
+  }, [open, onClose, playTactileClick]);
 
   const handleBgmVolumeChange = useCallback(
     (nextVol: number) => {
@@ -334,16 +396,28 @@ export function GameSettingsModal({
     dungeonBgmEngine.setMuted(nextMuted);
     lyingFlatBgm.setMuted(nextMuted);
     setInstanceAmbientMuted(nextMuted);
-    soundEngine.playClick();
-  }, [bgmStatus.muted]);
+    playTactileSwitch(!nextMuted);
+  }, [bgmStatus.muted, playTactileSwitch]);
 
   const handleSfxVolumeChange = useCallback((nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
     soundEngine.setSfxVolume(clamped);
-    setSfxVolume(soundEngine.getSfxVolume());
+    const updated = soundEngine.getSfxVolume();
+    setSfxVolume(updated);
+    if (updated > 0.01) {
+      const now = performance.now();
+      if (now - lastSfxPreviewAtRef.current >= 140) {
+        lastSfxPreviewAtRef.current = now;
+        soundEngine.playClick();
+      }
+    }
   }, []);
 
   const handleTestSfx = useCallback(() => {
+    if (soundEngine.getSfxVolume() <= 0.001) {
+      soundEngine.setSfxVolume(0.5);
+      setSfxVolume(soundEngine.getSfxVolume());
+    }
     soundEngine.playSecretUnlock();
     setSfxTestPulse(true);
     window.setTimeout(() => setSfxTestPulse(false), 360);
@@ -379,51 +453,79 @@ export function GameSettingsModal({
         }
       }
       worldBgmEngine.setAmbience(id);
-      soundEngine.playClick();
+      playTactileSwitch(id !== 'off');
     },
-    [ambienceVolume, bgmStatus.muted],
+    [ambienceVolume, bgmStatus.muted, playTactileSwitch],
   );
 
-  const handlePatchSettings = useCallback((patch: Partial<GameSettings>) => {
-    soundEngine.playClick();
-    const next = updateGameSettings(patch);
-    setGameSettings(next);
-  }, []);
+  const handlePatchSettings = useCallback(
+    (patch: Partial<GameSettings>, toggleState?: boolean) => {
+      if (typeof toggleState === 'boolean') {
+        playTactileSwitch(toggleState);
+      } else {
+        playTactileClick();
+      }
+      const next = updateGameSettings(patch);
+      setGameSettings(next);
+    },
+    [playTactileClick, playTactileSwitch],
+  );
 
   const handleToggleFullscreen = useCallback(async () => {
-    soundEngine.playClick();
+    playTactileClick();
     const next = await toggleAppFullscreen();
     setFullscreen(next);
-  }, []);
+  }, [playTactileClick]);
 
   if (!open) return null;
 
   const bgmPercent = Math.round(bgmVolume * 100);
   const sfxPercent = Math.round(sfxVolume * 100);
   const ambiencePercent = Math.round(ambienceVolume * 100);
+  const enabledComfortCount = [
+    gameSettings.weatherParticlesEnabled,
+    gameSettings.screenShakeEnabled,
+    gameSettings.showFpsCounter,
+    gameSettings.autoRealTimeSky,
+  ].filter(Boolean).length;
+  const activeTypewriterMeta =
+    TYPEWRITER_OPTIONS.find((opt) => opt.id === gameSettings.typewriterSpeed) ??
+    TYPEWRITER_OPTIONS[0];
+  const activeInputPromptMeta =
+    INPUT_PROMPT_OPTIONS.find((opt) => opt.id === gameSettings.inputPromptMode) ??
+    INPUT_PROMPT_OPTIONS[0];
 
   return (
     <div
       data-px-theme="farm"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2.5 sm:p-3.5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          soundEngine.playClick();
+        if (
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          playTactileClick();
           onClose();
         }
       }}
     >
-      <div className="px-modal flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden">
-        {/* ==================== Slim Warm Oak Header ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <PixelUiIcon name={activeTab === 'settings' ? 'settings' : 'keyboard'} size={18} />
+      <div
+        ref={modalRef}
+        className="px-modal flex max-h-[min(92dvh,640px)] w-full max-w-3xl flex-col overflow-hidden"
+      >
+        {/* ==================== Slim Single-Line Warm Oak Header ==================== */}
+        <div className="px-modal-head flex items-center justify-between gap-2.5 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelUiIcon
+              name={activeTab === 'settings' ? 'settings' : 'keyboard'}
+              size={18}
+            />
             <h2
               id="game-settings-center-title"
-              className="truncate text-base font-black tracking-wide text-[#fef3c7]"
+              className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
             >
               系统设置
             </h2>
@@ -432,7 +534,7 @@ export function GameSettingsModal({
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              playTactileClick();
               onClose();
             }}
             className="px-close"
@@ -446,7 +548,7 @@ export function GameSettingsModal({
         <div
           role="tablist"
           aria-label="设置中心分页"
-          className="flex shrink-0 items-center gap-2 border-b-2 border-[#b88246] bg-[#ebd6ad] px-4 py-2"
+          className="flex shrink-0 items-center gap-2 border-b-2 border-[#b88246] bg-[#ebd6ad] px-3.5 py-1.5"
         >
           <button
             type="button"
@@ -455,10 +557,10 @@ export function GameSettingsModal({
             aria-selected={activeTab === 'settings'}
             data-active={activeTab === 'settings' ? 'true' : 'false'}
             onClick={() => {
-              soundEngine.playClick();
+              playTactileClick();
               setActiveTab('settings');
             }}
-            className={`px-btn !min-h-[30px] flex-1 justify-center !px-3 text-xs font-black ${
+            className={`px-btn !min-h-[28px] flex-1 justify-center !px-3 text-xs font-black ${
               activeTab === 'settings' ? 'px-btn-accent' : ''
             }`}
           >
@@ -473,10 +575,10 @@ export function GameSettingsModal({
             aria-selected={activeTab === 'guide'}
             data-active={activeTab === 'guide' ? 'true' : 'false'}
             onClick={() => {
-              soundEngine.playClick();
+              playTactileClick();
               setActiveTab('guide');
             }}
-            className={`px-btn !min-h-[30px] flex-1 justify-center !px-3 text-xs font-black ${
+            className={`px-btn !min-h-[28px] flex-1 justify-center !px-3 text-xs font-black ${
               activeTab === 'guide' ? 'px-btn-accent' : ''
             }`}
           >
@@ -486,459 +588,568 @@ export function GameSettingsModal({
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-3.5 sm:p-4">
-          {activeTab === 'settings' ? (
-            <>
-          {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
-          <section className="px-card space-y-3 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
-              <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
-                <PixelUiIcon name="volume" size={16} />
-                <span>音频混音</span>
-              </div>
-              <span className="px-plate !py-0.5 text-[10px]">
-                <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'music'} size={11} />
-                <span className="max-w-[170px] truncate">
-                  {bgmStatus.muted ? 'BGM 已静音' : `正在播放：${bgmStatus.title}`}
-                </span>
-              </span>
-            </div>
-
-            {/* Track 1: BGM */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="settings-bgm-slider"
-                  className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
-                >
-                  <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'music'} size={15} />
-                  <span>BGM 背景音乐</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="min-w-[42px] text-right font-mono text-xs font-black text-[#5c3718]">
-                    {bgmStatus.muted ? '静音' : `${bgmPercent}%`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleToggleBgmMute}
-                    aria-pressed={bgmStatus.muted}
-                    className={`px-btn !min-h-[26px] !px-2 text-[11px] ${
-                      bgmStatus.muted ? '!bg-[#fca5a5] !text-[#450a0a]' : ''
-                    }`}
-                  >
-                    <PixelUiIcon
-                      name={bgmStatus.muted ? 'mute' : 'volume'}
-                      size={13}
-                    />
-                    <span>{bgmStatus.muted ? '取消静音' : '静音'}</span>
-                  </button>
-                </div>
-              </div>
-              <input
-                id="settings-bgm-slider"
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={bgmStatus.muted ? 0 : bgmPercent}
-                onChange={(e) =>
-                  handleBgmVolumeChange(Number(e.target.value) / 100)
-                }
-                aria-label="BGM 背景音乐音量"
-                className="w-full cursor-pointer"
-              />
-            </div>
-
-            {/* Track 2: SFX */}
-            <div className="space-y-1.5 border-t border-[#e2c28b] pt-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="settings-sfx-slider"
-                  className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
-                >
-                  <PixelUiIcon name="sparkle" size={15} />
-                  <span>SFX 交互音效</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <span className="min-w-[42px] text-right font-mono text-xs font-black text-[#5c3718]">
-                    {sfxPercent}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleTestSfx}
-                    className={`px-btn !min-h-[26px] !px-2 text-[11px] ${
-                      sfxTestPulse ? 'px-btn-accent' : ''
-                    }`}
-                  >
-                    <PixelUiIcon name="play" size={12} />
-                    <span>试听音效</span>
-                  </button>
-                </div>
-              </div>
-              <input
-                id="settings-sfx-slider"
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={sfxPercent}
-                onChange={(e) =>
-                  handleSfxVolumeChange(Number(e.target.value) / 100)
-                }
-                aria-label="SFX 交互音效音量"
-                className="w-full cursor-pointer"
-              />
-            </div>
-
-            {/* Track 3: Town Ambience */}
-            <div className="space-y-2 border-t border-[#e2c28b] pt-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="settings-ambience-slider"
-                  className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
-                >
-                  <PixelUiIcon name="rain" size={15} />
-                  <span>城镇自然环境音</span>
-                </label>
-                <span className="min-w-[42px] text-right font-mono text-xs font-black text-[#5c3718]">
-                  {bgmStatus.ambience === 'off' ? '关闭' : `${ambiencePercent}%`}
-                </span>
-              </div>
-              <input
-                id="settings-ambience-slider"
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={ambiencePercent}
-                onChange={(e) =>
-                  handleAmbienceVolumeChange(Number(e.target.value) / 100)
-                }
-                aria-label="城镇自然环境音音量"
-                className="w-full cursor-pointer"
-              />
-
-              {/* 5 Ambience Preset Chips */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {TOWN_AMBIENCE_OPTIONS.map((opt) => {
-                  const meta = AMBIENCE_CHIP_META[opt.id];
-                  const active = bgmStatus.ambience === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-active={active ? 'true' : 'false'}
-                      aria-pressed={active}
-                      title={opt.desc}
-                      onClick={() => handleSelectAmbience(opt.id)}
-                      className="px-tab !min-h-[28px] !px-2.5 text-[11px]"
-                    >
-                      <PixelUiIcon name={meta.icon} size={13} />
-                      <span>{meta.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* SECTION 2: Display & Comfort */}
-          <section className="px-card space-y-2.5 p-3.5">
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
-              <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
-                <PixelUiIcon name="sparkle" size={16} />
-                <span>画面与舒适度</span>
-              </div>
-              <span className="text-[10px] font-bold text-[#754a26]">
-                自动保存并随云存档同步
-              </span>
-            </div>
-
-            <div>
-              <ComfortToggleRow
-                icon="rain"
-                title="天气氛围粒子"
-                desc="户外场景飘落的樱花、流萤、红叶与雪花像素氛围层"
-                checked={gameSettings.weatherParticlesEnabled}
-                onToggle={() =>
-                  handlePatchSettings({
-                    weatherParticlesEnabled: !gameSettings.weatherParticlesEnabled,
-                  })
-                }
-              />
-
-              <ComfortToggleRow
-                icon="firework"
-                title="屏幕震动特效"
-                desc="战斗重击、机关触发与 Boss 登场时的镜头震动反馈"
-                checked={gameSettings.screenShakeEnabled}
-                onToggle={() =>
-                  handlePatchSettings({
-                    screenShakeEnabled: !gameSettings.screenShakeEnabled,
-                  })
-                }
-              />
-
-              <ComfortToggleRow
-                icon="clock"
-                title="实时 FPS 帧率角标"
-                desc="在画面角落叠加轻量级像素帧率监视角标"
-                checked={gameSettings.showFpsCounter}
-                onToggle={() =>
-                  handlePatchSettings({
-                    showFpsCounter: !gameSettings.showFpsCounter,
-                  })
-                }
-              />
-
-              <ComfortToggleRow
-                icon="sunset"
-                title="现实时间动态昼夜"
-                desc="按本地时钟自动同步晴昼 (6-16 点)、黄昏 (17-19 点) 与星空夜色"
-                checked={gameSettings.autoRealTimeSky}
-                onToggle={() =>
-                  handlePatchSettings({
-                    autoRealTimeSky: !gameSettings.autoRealTimeSky,
-                  })
-                }
-              />
-            </div>
-
-            {/* 3-Way Typewriter Speed Segmented Selector */}
-            <div className="flex flex-col gap-2 border-t border-[#e2c28b] pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2.5">
-                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                  <PixelUiIcon name="notes" size={15} />
-                </div>
-                <div>
-                  <div className="text-xs font-black text-[#2a170b]">
-                    对话打字机语速
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-3.5">
+          <div className="mx-auto w-full max-w-5xl space-y-2.5">
+            {activeTab === 'settings' ? (
+              <>
+                {/* SECTION 1: 3-Track Real-Time Audio Mixer */}
+                <section className="px-card space-y-2.5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-1.5">
+                    <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                      <PixelUiIcon name="volume" size={15} />
+                      <span>音频混音</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black ${
+                          bgmStatus.muted
+                            ? 'bg-[#fee2e2] text-[#7f1d1d]'
+                            : 'bg-[#dcfce7] text-[#14532d]'
+                        }`}
+                      >
+                        <PixelUiIcon
+                          name={bgmStatus.muted ? 'mute' : 'music'}
+                          size={11}
+                        />
+                        <span className="max-w-[165px] truncate">
+                          {bgmStatus.muted
+                            ? 'BGM 已静音'
+                            : `正在播放：${bgmStatus.title}`}
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 font-mono text-[10px] font-black ${
+                          sfxPercent === 0
+                            ? 'bg-[#f3e2bf] text-[#754a26]'
+                            : 'bg-[#fef3c7] text-[#451a03]'
+                        }`}
+                      >
+                        <PixelUiIcon name="sparkle" size={10} />
+                        <span>
+                          {sfxPercent === 0 ? 'SFX 静音' : `SFX ${sfxPercent}%`}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-[11px] font-bold text-[#754a26]">
-                    控制 NPC 对话与剧情台词的逐字显现速度
-                  </div>
-                </div>
-              </div>
 
-              <div
-                role="radiogroup"
-                aria-label="对话打字机语速"
-                className="grid shrink-0 grid-cols-3 gap-1.5"
-              >
-                {TYPEWRITER_OPTIONS.map((opt) => {
-                  const active = gameSettings.typewriterSpeed === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      data-active={active ? 'true' : 'false'}
-                      title={opt.hint}
-                      onClick={() =>
-                        handlePatchSettings({ typewriterSpeed: opt.id })
-                      }
-                      className="px-tab !min-h-[30px] justify-center !px-3 text-xs"
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          {/* SECTION 3: Window, Controls & Cloud */}
-          <section className="px-card space-y-3 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-2">
-              <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
-                <PixelUiIcon name="compass" size={16} />
-                <span>窗口、操作与存档</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  data-gamepad-status={gamepadInfo.connected ? 'connected' : 'idle'}
-                  className={`inline-flex items-center gap-1.5 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black ${
-                    gamepadInfo.connected
-                      ? 'bg-[#dcfce7] text-[#14532d]'
-                      : 'bg-[#f3e2bf] text-[#6b4423]'
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 border border-[#2a170b] ${
-                      gamepadInfo.connected ? 'bg-[#22c55e]' : 'bg-[#a8a29e]'
-                    }`}
-                  />
-                  <PixelUiIcon name="gamepad" size={12} />
-                  <span className="max-w-[180px] truncate">
-                    {gamepadInfo.connected
-                      ? `${formatGamepadName(gamepadInfo.name)} · ${LAYOUT_DISPLAY_LABELS[gamepadInfo.layout]}`
-                      : '未检测到手柄'}
-                  </span>
-                </span>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  {fullscreen ? '当前：全屏模式' : '当前：窗口模式'}
-                </span>
-              </div>
-            </div>
-
-            {/* 4-Way Input Prompt Style Selector */}
-            <div className="flex flex-col gap-2 border-b border-[#e2c28b] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2.5">
-                <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                  <PixelUiIcon name="gamepad" size={15} />
-                </div>
-                <div>
-                  <div className="text-xs font-black text-[#2a170b]">
-                    按键提示风格
-                  </div>
-                  <div className="text-[11px] font-bold text-[#754a26]">
-                    自动识别 Xbox / DualSense，或手动锁定键鼠与手柄图标样式
-                  </div>
-                </div>
-              </div>
-
-              <div
-                role="radiogroup"
-                aria-label="按键提示风格"
-                className="grid shrink-0 grid-cols-4 gap-1"
-              >
-                {INPUT_PROMPT_OPTIONS.map((opt) => {
-                  const active = gameSettings.inputPromptMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      data-active={active ? 'true' : 'false'}
-                      title={opt.hint}
-                      onClick={() =>
-                        handlePatchSettings({ inputPromptMode: opt.id })
-                      }
-                      className="px-tab !min-h-[30px] justify-center !px-2 text-[11px]"
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => void handleToggleFullscreen()}
-                className="px-btn justify-center !py-2 text-xs font-black"
-              >
-                <PixelUiIcon name="fullscreen" size={15} />
-                <span>{fullscreen ? '退出无边框全屏' : '无边框全屏切换'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!onOpenKeybinds}
-                onClick={() => {
-                  if (!onOpenKeybinds) return;
-                  soundEngine.playClick();
-                  onClose();
-                  onOpenKeybinds();
-                }}
-                className="px-btn justify-center !py-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <PixelUiIcon name="keyboard" size={15} />
-                <span>自定义键位</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!onOpenSaveBackup}
-                onClick={() => {
-                  if (!onOpenSaveBackup) return;
-                  soundEngine.playClick();
-                  onClose();
-                  onOpenSaveBackup();
-                }}
-                className="px-btn justify-center !py-2 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <PixelUiIcon name="backup" size={15} />
-                <span>云存档与同步舱</span>
-              </button>
-            </div>
-
-          </section>
-            </>
-          ) : (
-            <>
-              {/* TAB 2: Single-Focus Unified Keyboard + Xbox + PlayStation Table */}
-              <section className="space-y-3 p-1">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4b078] pb-2">
-                  <div className="flex items-center gap-2 text-sm font-black text-[#2a170b]">
-                    <PixelUiIcon name="gamepad" size={16} />
-                    <span>键鼠 / 手柄操控速查</span>
-                  </div>
-                  <span className="text-xs font-bold text-[#754a26]">
-                    插上手柄即可无缝切换
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto border border-[#b88246] bg-[#fffaf0]">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#b88246] bg-[#ebd6ad] text-[#2a170b]">
-                        <th className="px-3 py-2 font-black">操作功能</th>
-                        <th className="px-3 py-2 font-black">键鼠操作</th>
-                        <th className="px-3 py-2 font-black">Xbox</th>
-                        <th className="px-3 py-2 font-black">PlayStation</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {UNIFIED_CONTROLS_TABLE.map((row, idx) => (
-                        <tr
-                          key={row.action}
-                          className={`border-b border-[#e8d2a6] last:border-b-0 ${
-                            idx % 2 === 1 ? 'bg-[#fbf1d9]' : 'bg-[#fffaf0]'
-                          }`}
+                  {/* Tracks 1 & 2 side-by-side on wide viewports for compact 1280x610 density */}
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3.5">
+                    {/* Track 1: BGM */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="settings-bgm-slider"
+                          className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
                         >
-                          <td className="px-3 py-2 font-black text-[#2a170b]">
-                            {row.action}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#4a260f]">
-                            {row.keyboard}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#14532d]">
-                            {row.xbox}
-                          </td>
-                          <td className="px-3 py-2 font-mono text-[11px] font-bold text-[#1d4ed8]">
-                            {row.playstation}
-                          </td>
+                          <PixelUiIcon
+                            name={bgmStatus.muted ? 'mute' : 'music'}
+                            size={14}
+                          />
+                          <span>BGM 背景音乐</span>
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                            {bgmStatus.muted ? '静音' : `${bgmPercent}%`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleToggleBgmMute}
+                            aria-pressed={bgmStatus.muted}
+                            className={`px-btn !min-h-[24px] !px-2 text-[11px] ${
+                              bgmStatus.muted
+                                ? '!bg-[#fca5a5] !text-[#450a0a]'
+                                : ''
+                            }`}
+                          >
+                            <PixelUiIcon
+                              name={bgmStatus.muted ? 'mute' : 'volume'}
+                              size={12}
+                            />
+                            <span>{bgmStatus.muted ? '取消静音' : '静音'}</span>
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        id="settings-bgm-slider"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={bgmStatus.muted ? 0 : bgmPercent}
+                        onChange={(e) =>
+                          handleBgmVolumeChange(Number(e.target.value) / 100)
+                        }
+                        aria-label="BGM 背景音乐音量"
+                        className="w-full cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Track 2: SFX */}
+                    <div className="space-y-1 border-t border-[#e2c28b] pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="settings-sfx-slider"
+                          className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
+                        >
+                          <PixelUiIcon name="sparkle" size={14} />
+                          <span>SFX 交互音效</span>
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                            {sfxPercent}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleTestSfx}
+                            className={`px-btn !min-h-[24px] !px-2 text-[11px] ${
+                              sfxTestPulse ? 'px-btn-accent' : ''
+                            }`}
+                          >
+                            <PixelUiIcon name="play" size={11} />
+                            <span>试听音效</span>
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        id="settings-sfx-slider"
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={sfxPercent}
+                        onChange={(e) =>
+                          handleSfxVolumeChange(Number(e.target.value) / 100)
+                        }
+                        aria-label="SFX 交互音效音量"
+                        className="w-full cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Track 3: Town Ambience */}
+                  <div className="space-y-1.5 border-t border-[#e2c28b] pt-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="settings-ambience-slider"
+                        className="inline-flex items-center gap-1.5 text-xs font-black text-[#2a170b]"
+                      >
+                        <PixelUiIcon name="rain" size={14} />
+                        <span>城镇自然环境音</span>
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {TOWN_AMBIENCE_OPTIONS.map((opt) => {
+                          const meta = AMBIENCE_CHIP_META[opt.id];
+                          const active = bgmStatus.ambience === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-active={active ? 'true' : 'false'}
+                              aria-pressed={active}
+                              title={opt.desc}
+                              onClick={() => handleSelectAmbience(opt.id)}
+                              className="px-tab !min-h-[24px] !px-2 text-[11px]"
+                            >
+                              <PixelUiIcon name={meta.icon} size={12} />
+                              <span>{meta.shortLabel}</span>
+                            </button>
+                          );
+                        })}
+                        <span className="min-w-[36px] text-right font-mono text-xs font-black text-[#5c3718]">
+                          {bgmStatus.ambience === 'off'
+                            ? '关闭'
+                            : `${ambiencePercent}%`}
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      id="settings-ambience-slider"
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={ambiencePercent}
+                      onChange={(e) =>
+                        handleAmbienceVolumeChange(Number(e.target.value) / 100)
+                      }
+                      aria-label="城镇自然环境音音量"
+                      className="w-full cursor-pointer"
+                    />
+                  </div>
+                </section>
+
+                {/* SECTION 2: Display & Comfort */}
+                <section className="px-card space-y-2.5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-1.5">
+                    <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                      <PixelUiIcon name="sparkle" size={15} />
+                      <span>画面与舒适度</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-plate !py-0.5 text-[10px]">
+                        已开启 {enabledComfortCount}/4
+                      </span>
+                      <span className="hidden text-[10px] font-bold text-[#754a26] sm:inline">
+                        自动保存并随云存档同步
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <ComfortToggleRow
+                      icon="rain"
+                      title="天气氛围粒子"
+                      desc="户外樱花、流萤、红叶与雪花像素氛围层"
+                      checked={gameSettings.weatherParticlesEnabled}
+                      onToggle={() => {
+                        const nextVal = !gameSettings.weatherParticlesEnabled;
+                        handlePatchSettings(
+                          { weatherParticlesEnabled: nextVal },
+                          nextVal,
+                        );
+                      }}
+                    />
+
+                    <ComfortToggleRow
+                      icon="firework"
+                      title="屏幕震动特效"
+                      desc="重击、机关与 Boss 登场时的镜头震动反馈"
+                      checked={gameSettings.screenShakeEnabled}
+                      onToggle={() => {
+                        const nextVal = !gameSettings.screenShakeEnabled;
+                        handlePatchSettings(
+                          { screenShakeEnabled: nextVal },
+                          nextVal,
+                        );
+                      }}
+                    />
+
+                    <ComfortToggleRow
+                      icon="clock"
+                      title="实时 FPS 帧率角标"
+                      desc="在画面角落叠加轻量级像素帧率监视角标"
+                      checked={gameSettings.showFpsCounter}
+                      onToggle={() => {
+                        const nextVal = !gameSettings.showFpsCounter;
+                        handlePatchSettings(
+                          { showFpsCounter: nextVal },
+                          nextVal,
+                        );
+                      }}
+                    />
+
+                    <ComfortToggleRow
+                      icon="sunset"
+                      title="现实时间动态昼夜"
+                      desc="按本地时钟自动同步晴昼、黄昏与星空夜色"
+                      checked={gameSettings.autoRealTimeSky}
+                      onToggle={() => {
+                        const nextVal = !gameSettings.autoRealTimeSky;
+                        handlePatchSettings(
+                          { autoRealTimeSky: nextVal },
+                          nextVal,
+                        );
+                      }}
+                    />
+                  </div>
+
+                  {/* 3-Way Typewriter Speed Segmented Selector */}
+                  <div className="flex flex-col gap-2 border-t border-[#e2c28b] pt-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-2">
+                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                        <PixelUiIcon name="notes" size={14} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-[#2a170b]">
+                            对话打字机语速
+                          </span>
+                          <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-0 text-[10px] font-black text-[#5c3718]">
+                            {activeTypewriterMeta.hint}
+                          </span>
+                        </div>
+                        <div className="text-[10.5px] font-bold text-[#754a26]">
+                          控制 NPC 对话与剧情台词的逐字显现速度
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="radiogroup"
+                      aria-label="对话打字机语速"
+                      className="grid shrink-0 grid-cols-3 gap-1.5"
+                    >
+                      {TYPEWRITER_OPTIONS.map((opt) => {
+                        const active = gameSettings.typewriterSpeed === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            data-active={active ? 'true' : 'false'}
+                            title={opt.hint}
+                            onClick={() =>
+                              handlePatchSettings({ typewriterSpeed: opt.id })
+                            }
+                            className="px-tab !min-h-[28px] justify-center !px-3 text-xs"
+                          >
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+
+                {/* SECTION 3: Window, Controls & Cloud */}
+                <section className="px-card space-y-2.5 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c79557] pb-1.5">
+                    <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                      <PixelUiIcon name="compass" size={15} />
+                      <span>窗口、操作与存档</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        data-gamepad-status={
+                          gamepadInfo.connected ? 'connected' : 'idle'
+                        }
+                        className={`inline-flex items-center gap-1.5 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black ${
+                          gamepadInfo.connected
+                            ? 'bg-[#dcfce7] text-[#14532d]'
+                            : 'bg-[#f3e2bf] text-[#6b4423]'
+                        }`}
+                      >
+                        <span
+                          className={`h-2 w-2 shrink-0 border border-[#2a170b] ${
+                            gamepadInfo.connected
+                              ? 'bg-[#22c55e]'
+                              : 'bg-[#a8a29e]'
+                          }`}
+                        />
+                        <PixelUiIcon name="gamepad" size={12} />
+                        <span className="max-w-[180px] truncate">
+                          {gamepadInfo.connected
+                            ? `${formatGamepadName(gamepadInfo.name)} · ${LAYOUT_DISPLAY_LABELS[gamepadInfo.layout]}`
+                            : '未检测到手柄'}
+                        </span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black ${
+                          fullscreen
+                            ? 'bg-[#fef08a] text-[#422006]'
+                            : 'bg-[#f3e2bf] text-[#5c3718]'
+                        }`}
+                      >
+                        <PixelUiIcon name="fullscreen" size={11} />
+                        <span>
+                          {fullscreen ? '当前：全屏模式' : '当前：窗口模式'}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 4-Way Input Prompt Style Selector */}
+                  <div className="flex flex-col gap-2 border-b border-[#e2c28b] pb-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-start gap-2">
+                      <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                        <PixelUiIcon name="gamepad" size={14} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-black text-[#2a170b]">
+                            按键提示风格
+                          </span>
+                          <span className="border border-[#b88246] bg-[#fef3c7] px-1.5 py-0 text-[10px] font-black text-[#5c3718]">
+                            {activeInputPromptMeta.label}
+                          </span>
+                        </div>
+                        <div className="text-[10.5px] font-bold text-[#754a26]">
+                          自动识别 Xbox / DualSense，或手动锁定键鼠与手柄图标样式
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      role="radiogroup"
+                      aria-label="按键提示风格"
+                      className="grid shrink-0 grid-cols-4 gap-1"
+                    >
+                      {INPUT_PROMPT_OPTIONS.map((opt) => {
+                        const active = gameSettings.inputPromptMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            data-active={active ? 'true' : 'false'}
+                            title={opt.hint}
+                            onClick={() =>
+                              handlePatchSettings({ inputPromptMode: opt.id })
+                            }
+                            className="px-tab !min-h-[28px] justify-center !px-2 text-[11px]"
+                          >
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleFullscreen()}
+                      className="px-btn justify-center !py-1.5 text-xs font-black"
+                    >
+                      <PixelUiIcon name="fullscreen" size={14} />
+                      <span>
+                        {fullscreen ? '退出无边框全屏' : '无边框全屏切换'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!onOpenKeybinds}
+                      onClick={() => {
+                        if (!onOpenKeybinds) return;
+                        playTactileClick();
+                        onClose();
+                        onOpenKeybinds();
+                      }}
+                      className="px-btn justify-center !py-1.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <PixelUiIcon name="keyboard" size={14} />
+                      <span>自定义键位</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!onOpenSaveBackup}
+                      onClick={() => {
+                        if (!onOpenSaveBackup) return;
+                        playTactileClick();
+                        onClose();
+                        onOpenSaveBackup();
+                      }}
+                      className="px-btn justify-center !py-1.5 text-xs font-black disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <PixelUiIcon name="backup" size={14} />
+                      <span>云存档与同步舱</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* SECTION 4: Compact Universal Window & Shortcut Strip */}
+                <section
+                  aria-label="窗口与快捷键速览"
+                  className="border-2 border-[#8f6334] bg-[#f7e7c4] px-3 py-2"
+                >
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-black text-[#2a170b]">
+                      <PixelUiIcon name="keyboard" size={13} />
+                      <span>窗口与快捷键速览</span>
+                    </div>
+                    <span className="text-[10px] font-bold text-[#754a26]">
+                      全局通用快捷操作
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
+                    {UNIVERSAL_SHORTCUTS.map((item) => (
+                      <div
+                        key={item.keys}
+                        className="flex items-center gap-1.5 border border-[#c79557] bg-[#fffaf0] px-2 py-1"
+                      >
+                        <PixelUiIcon name={item.icon} size={12} />
+                        <div className="min-w-0">
+                          <kbd className="inline-block border border-[#2a170b] bg-[#fae094] px-1 py-0 font-mono text-[10px] leading-tight font-black text-[#2a170b]">
+                            {item.keys}
+                          </kbd>
+                          <div className="mt-0.5 truncate text-[10px] font-bold text-[#5c3718]">
+                            {item.label}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+            ) : (
+              <>
+                {/* TAB 2: Single-Focus Unified Keyboard + Xbox + PlayStation Table */}
+                <section className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#d4b078] pb-1.5">
+                    <div className="flex items-center gap-2 text-xs font-black text-[#2a170b] sm:text-sm">
+                      <PixelUiIcon name="gamepad" size={16} />
+                      <span>键鼠 / 手柄操控速查</span>
+                    </div>
+                    <span className="px-plate !py-0.5 text-[10px]">
+                      插上手柄即可无缝切换
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto border-2 border-[#8f6334] bg-[#fffaf0]">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b-2 border-[#b88246] bg-[#ebd6ad] text-[#2a170b]">
+                          <th className="px-3 py-1.5 font-black">操作功能</th>
+                          <th className="px-3 py-1.5 font-black">键鼠操作</th>
+                          <th className="px-3 py-1.5 font-black">Xbox</th>
+                          <th className="px-3 py-1.5 font-black">PlayStation</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {!EDITION.isPureGame && (
-                  <p className="text-xs font-medium text-[#754a26]">
-                    学习版提示：按 Ctrl+K 可随时打开番茄自习室、CS 问答与学习笔记库。
-                  </p>
-                )}
-              </section>
-            </>
-          )}
+                      </thead>
+                      <tbody>
+                        {UNIFIED_CONTROLS_TABLE.map((row, idx) => (
+                          <tr
+                            key={row.action}
+                            className={`border-b border-[#e8d2a6] last:border-b-0 ${
+                              idx % 2 === 1 ? 'bg-[#fbf1d9]' : 'bg-[#fffaf0]'
+                            }`}
+                          >
+                            <td className="px-3 py-1.5 font-black text-[#2a170b]">
+                              {row.action}
+                            </td>
+                            <td className="px-3 py-1.5 font-mono text-[11px] font-bold text-[#4a260f]">
+                              {row.keyboard}
+                            </td>
+                            <td className="px-3 py-1.5 font-mono text-[11px] font-bold text-[#14532d]">
+                              {row.xbox}
+                            </td>
+                            <td className="px-3 py-1.5 font-mono text-[11px] font-bold text-[#1d4ed8]">
+                              {row.playstation}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!EDITION.isPureGame && (
+                    <div className="flex items-center gap-1.5 border border-[#c79557] bg-[#f7e7c4] px-2.5 py-1.5 text-[11px] font-bold text-[#5c3718]">
+                      <PixelUiIcon name="books" size={13} />
+                      <span>
+                        学习版提示：按 Ctrl + K 可随时打开番茄自习室、CS 问答与学习笔记库。
+                      </span>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+          </div>
         </div>
 
         {/* ==================== Footer ==================== */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-4 py-2.5">
-          <span className="text-[11px] font-bold text-[#f6deb4]">
-            所有音画设置均实时保存 · 按 F1 / F2 或 Esc 快速开关
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-2">
+          <span className="truncate text-[11px] font-bold text-[#f6deb4]">
+            所有音画设置实时保存 · Alt + Enter 弹窗全屏 · Esc 优先退出全屏再关闭
           </span>
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              playTactileClick();
               onClose();
             }}
-            className="px-btn !min-h-[32px] !px-4 text-xs font-black"
+            className="px-btn shrink-0 !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="check" size={14} />
             <span>完成并返回</span>
