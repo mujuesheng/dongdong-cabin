@@ -19,6 +19,16 @@ import {
   downloadHonorCardPng,
   renderHonorCardDataUrl,
 } from '../lib/honorCardRenderer';
+import {
+  buildSaveBackupEnvelope,
+  computeSaveChecksum,
+  findCorruptedJsonEntries,
+  isManagedSaveKey,
+  summarizeSaveEntries,
+  validateSaveBackupJson,
+  type SaveChecksumStatus,
+  type SaveContentSummary,
+} from '../utils/saveIntegrity';
 
 export interface SaveBackupModalProps {
   open: boolean;
@@ -26,9 +36,11 @@ export interface SaveBackupModalProps {
 }
 
 export interface DongdongSaveBackupPayload {
-  version: 1;
+  schema?: 'furry-town-save-v2';
+  version: 1 | 2;
   app: 'dongdong-cabin';
   exportedAt: string;
+  checksum?: string;
   data: Record<string, string>;
 }
 
@@ -62,20 +74,16 @@ interface RestoreResult {
 interface PendingJsonImport {
   rawText: string;
   sourceName: string;
+  entries: Record<string, string>;
+  summary: SaveContentSummary;
+  checksumStatus: SaveChecksumStatus;
+  checksum?: string;
+  expectedChecksum?: string;
   entryCount: number;
   ignoredCount: number;
   bytes: number;
   exportedAt: string | null;
-}
-
-const BACKUP_APP_ID = 'dongdong-cabin';
-
-function isManagedSaveKey(key: string): boolean {
-  return (
-    key.startsWith('dongdong_') ||
-    key.startsWith('furry_town_') ||
-    key.startsWith('lying_flat_bgm_')
-  );
+  version?: number;
 }
 
 const CATEGORY_META: Record<
@@ -122,6 +130,7 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' },
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
+  furry_town_cloud_synced_at_v1: { label: 'Steam / 桌面云同步时间戳', category: 'character_decor' },
 
   // 田园生活与收藏
   furry_town_main_story_v1: { label: '星穹归航 36 幕主线剧情与三结局档案', category: 'pastoral_collection' },
@@ -150,7 +159,8 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_hall_of_gods_v1: { label: '众神殿堂 24 雕像进度', category: 'arcade_dungeon' },
   dongdong_boss_rush_clears_v1: { label: 'Boss 车轮战通关纪录', category: 'arcade_dungeon' },
   dongdong_endless_tower_best_v1: { label: '无尽试炼塔最高层数', category: 'arcade_dungeon' },
-  dongdong_lying_flat_v1: { label: '躺平发育 / 猛鬼宿舍存档', category: 'arcade_dungeon' },
+  dongdong_lying_flat_v1: { label: '躺平发育 / 蜂蜜币与猛鬼宿舍存档', category: 'arcade_dungeon' },
+  dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
   dongdong_csquiz_best_v1: { label: 'CS 知识问答最高纪录', category: 'arcade_dungeon' },
@@ -257,106 +267,12 @@ function scanLocalStorageSaves(): ScannedSaveEntry[] {
   return entries;
 }
 
-function buildBackupPayload(entries: ScannedSaveEntry[]): DongdongSaveBackupPayload {
-  const data: Record<string, string> = {};
+function toEntryRecord(entries: readonly ScannedSaveEntry[]): Record<string, string> {
+  const map: Record<string, string> = {};
   for (const entry of entries) {
-    data[entry.key] = entry.value;
+    map[entry.key] = entry.value;
   }
-  return {
-    version: 1,
-    app: BACKUP_APP_ID,
-    exportedAt: new Date().toISOString(),
-    data,
-  };
-}
-
-interface ParsedValidationResult {
-  ok: true;
-  safeEntries: Array<[string, string]>;
-  ignoredCount: number;
-  exportedAt: string | null;
-}
-
-interface ParsedValidationError {
-  ok: false;
-  error: string;
-}
-
-function validateBackupJson(rawText: string): ParsedValidationResult | ParsedValidationError {
-  const trimmed = rawText.trim();
-  if (!trimmed) {
-    return { ok: false, error: '存档内容为空，请先选择 JSON 文件或粘贴完整的备份代码。' };
-  }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(trimmed);
-  } catch {
-    return {
-      ok: false,
-      error: `JSON 格式解析失败，请确认粘贴或导入的是完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档文件。`,
-    };
-  }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: '存档根节点格式无效，必须为标准 JSON 对象。' };
-  }
-
-  const record = parsed as Record<string, unknown>;
-  if (record.app !== BACKUP_APP_ID) {
-    return {
-      ok: false,
-      error: `存档校验失败：app 字段必须为 "${BACKUP_APP_ID}"（当前文件不是${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}官方备份）。`,
-    };
-  }
-
-  if (
-    !record.data ||
-    typeof record.data !== 'object' ||
-    Array.isArray(record.data)
-  ) {
-    return {
-      ok: false,
-      error: '存档校验失败：缺少有效的 data 存档字典对象。',
-    };
-  }
-
-  if (record.version !== undefined && (typeof record.version !== 'number' || !Number.isFinite(record.version))) {
-    return {
-      ok: false,
-      error: '存档校验失败：version 版本字段格式异常。',
-    };
-  }
-
-  const safeEntries: Array<[string, string]> = [];
-  let ignoredCount = 0;
-
-  for (const [k, v] of Object.entries(record.data as Record<string, unknown>)) {
-    if (
-      typeof k === 'string' &&
-      isManagedSaveKey(k) &&
-      typeof v === 'string'
-    ) {
-      safeEntries.push([k, v]);
-    } else {
-      ignoredCount++;
-    }
-  }
-
-  if (safeEntries.length === 0) {
-    return {
-      ok: false,
-      error: '该备份文件中未包含任何合法的 dongdong_* / furry_town_* 存档条目，已取消写入以保护当前数据。',
-    };
-  }
-
-  const exportedAt = typeof record.exportedAt === 'string' ? record.exportedAt : null;
-  return {
-    ok: true,
-    safeEntries,
-    ignoredCount,
-    exportedAt,
-  };
+  return map;
 }
 
 type VaultTabId = 'json' | 'sync' | 'card';
@@ -480,6 +396,16 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const fsModal = document.querySelector<HTMLElement>('[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -523,11 +449,26 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     [entries]
   );
 
+  const entriesRecord = useMemo(() => toEntryRecord(entries), [entries]);
+  const currentSummary = useMemo(
+    () => summarizeSaveEntries(entriesRecord),
+    [entriesRecord]
+  );
+  const currentChecksum = useMemo(
+    () => computeSaveChecksum(entriesRecord),
+    [entriesRecord]
+  );
+  const corruptedLocalKeys = useMemo(
+    () => findCorruptedJsonEntries(entriesRecord),
+    [entriesRecord]
+  );
+
   const handleExportDownload = useCallback(() => {
     const latest = scanLocalStorageSaves();
     setEntries(latest);
-    const payload = buildBackupPayload(latest);
-    const jsonText = JSON.stringify(payload, null, 2);
+    const map = toEntryRecord(latest);
+    const jsonText = buildSaveBackupEnvelope(map);
+    const digest = computeSaveChecksum(map).toUpperCase();
     const filename = `dongdong-cabin-save-${formatLocalDateStamp(new Date())}.json`;
 
     try {
@@ -542,19 +483,20 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       soundEngine.playSecretUnlock();
-      setExportNotice(`已导出 ${filename}（${latest.length} 项存档 · ${formatKb(getUtf8ByteLength(jsonText))}）`);
+      setExportNotice(
+        `已导出 ${filename}（${latest.length} 项 · ${formatKb(getUtf8ByteLength(jsonText))} · 校验 #${digest}）`
+      );
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
     } catch {
-      setImportError('浏览器阻止了文件下载，请改用「复制存档代码」手动保存。');
+      setImportError('浏览器阻止了文件下载，请改用「复制存档文本」手动保存。');
     }
   }, []);
 
   const handleCopyJson = useCallback(async () => {
     const latest = scanLocalStorageSaves();
     setEntries(latest);
-    const payload = buildBackupPayload(latest);
-    const jsonText = JSON.stringify(payload, null, 2);
+    const jsonText = buildSaveBackupEnvelope(toEntryRecord(latest));
 
     const copied = await copyTextToClipboard(jsonText);
 
@@ -564,7 +506,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopiedBadge(false), 2600);
     } else {
-      setImportError('剪贴板写入失败，请尝试点击「导出全站 JSON 存档文件」。');
+      setImportError('剪贴板写入失败，请尝试点击「导出 JSON 存档文件」。');
     }
   }, []);
 
@@ -674,13 +616,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       setImportError(null);
       setRestoreResult(null);
 
-      const validation = validateBackupJson(rawText);
+      const validation = validateSaveBackupJson(rawText);
       if (!validation.ok) {
         soundEngine.playHurt();
         setImportError(validation.error);
         return;
       }
 
+      const safeEntries = Object.entries(validation.entries);
       const storage = window.localStorage;
       const previousSnapshot = new Map<string, string>();
       for (let i = 0; i < storage.length; i += 1) {
@@ -696,8 +639,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       const writtenKeys: string[] = [];
       let restoredBytes = 0;
       try {
-        for (const [key, value] of validation.safeEntries) {
-          // Double guard: strictly only write dongdong_* / furry_town_* keys
+        for (const [key, value] of safeEntries) {
+          // Double guard: strictly only write dongdong_* / furry_town_* / lying_flat_bgm_* keys
           if (!isManagedSaveKey(key)) continue;
           storage.setItem(key, value);
           writtenKeys.push(key);
@@ -726,10 +669,10 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       refreshHonorCard();
       soundEngine.playSecretUnlock();
       setRestoreResult({
-        restoredCount: validation.safeEntries.length,
+        restoredCount: writtenKeys.length,
         ignoredCount: validation.ignoredCount,
         restoredBytes,
-        exportedAt: validation.exportedAt,
+        exportedAt: validation.exportedAt ?? null,
         sourceName,
       });
       setPendingJsonImport(null);
@@ -742,7 +685,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
   const stageValidatedJsonImport = useCallback((rawText: string, sourceName: string) => {
     setImportError(null);
     setRestoreResult(null);
-    const validation = validateBackupJson(rawText);
+    const validation = validateSaveBackupJson(rawText);
     if (!validation.ok) {
       setPendingJsonImport(null);
       soundEngine.playHurt();
@@ -750,8 +693,9 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       return;
     }
 
+    const safeEntries = Object.entries(validation.entries);
     let bytes = 0;
-    for (const [k, v] of validation.safeEntries) {
+    for (const [k, v] of safeEntries) {
       bytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
     }
 
@@ -759,10 +703,16 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
     setPendingJsonImport({
       rawText,
       sourceName,
-      entryCount: validation.safeEntries.length,
+      entries: validation.entries,
+      summary: validation.summary,
+      checksumStatus: validation.checksumStatus,
+      checksum: validation.checksum,
+      expectedChecksum: validation.expectedChecksum,
+      entryCount: safeEntries.length,
       ignoredCount: validation.ignoredCount,
       bytes,
-      exportedAt: validation.exportedAt,
+      exportedAt: validation.exportedAt ?? null,
+      version: validation.version,
     });
   }, []);
 
@@ -899,7 +849,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         </div>
 
         {/* ==================== Parchment Vault Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5 space-y-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 space-y-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3">
           {/* Celebratory Restored Banner */}
           {restoreResult && (
             <div className="px-card !bg-[#ecfdf5] !border-[#14532d] p-3.5 text-emerald-950">
@@ -967,33 +917,127 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             </div>
           )}
 
-          {/* ==================== Tab 1: Clean Hero Export/Import + Collapsible Technical Inventory ==================== */}
+          {/* ==================== Tab 1: Save Health Checkup + Export/Import + Technical Inventory ==================== */}
           {activeTab === 'json' && (
             <>
+              {/* Compact Save Health Checkup Strip */}
+              <section
+                aria-label="存档健康体检"
+                className="border border-[#c79a5b] bg-[#fdf4df] px-3 py-2"
+              >
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <PixelUiIcon name="shield" size={14} />
+                    <h3 className="text-xs font-black tracking-wide text-[#3b210e]">
+                      存档健康体检
+                    </h3>
+                    <span className="font-mono text-[10.5px] font-bold text-[#754a26] tabular-nums">
+                      {entries.length} 项 · {formatKb(totalBytes)}
+                    </span>
+                  </div>
+
+                  {corruptedLocalKeys.length > 0 ? (
+                    <span className="px-badge !bg-[#ffe4e6] !text-[#9f1239] !py-0.5 text-[10.5px] font-black tabular-nums">
+                      ! 异常 {corruptedLocalKeys.length} 项 JSON
+                    </span>
+                  ) : entries.length === 0 ? (
+                    <span className="px-badge !bg-[#fef3c7] !text-[#78350f] !py-0.5 text-[10.5px] font-black">
+                      ! 暂无本地存档
+                    </span>
+                  ) : (
+                    <span className="px-badge !bg-[#dcfce7] !text-[#14532d] !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
+                      ✓ 校验就绪 · #{currentChecksum.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="honey" size={11} />
+                      <span className="truncate">蜂蜜币</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.coins}
+                    </div>
+                  </div>
+
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="book" size={11} />
+                      <span className="truncate">主线进度</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.storyActs} 幕
+                    </div>
+                  </div>
+
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="heart" size={11} />
+                      <span className="truncate">亲友信物</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.keepsakes}/7
+                    </div>
+                  </div>
+
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="dungeon" size={11} />
+                      <span className="truncate">地牢通关</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.dungeonClears} 次
+                    </div>
+                  </div>
+
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="crown" size={11} />
+                      <span className="truncate">皇冠鱼获</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.fishCrowns} 尾
+                    </div>
+                  </div>
+
+                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
+                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
+                      <PixelUiIcon name="star" size={11} />
+                      <span className="truncate">街机星数</span>
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                      {currentSummary.arcadeStars} ★
+                    </div>
+                  </div>
+                </div>
+              </section>
+
               {/* Hero Summary & One-Click Export */}
-              <section className="space-y-3 border border-[#d4b078] bg-[#fffaf0] p-4">
+              <section className="space-y-2 border border-[#d4b078] bg-[#fffaf0] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-black text-[#3b210e]">
                       备份当前全站进度
                     </h3>
-                    <p className="mt-0.5 text-xs font-medium text-[#754a26]">
-                      已自动收纳 {entries.length} 项游戏档案（{formatKb(totalBytes)}），换设备或重装浏览器可直接还原
+                    <p className="mt-0.5 text-xs font-medium text-[#754a26] tabular-nums">
+                      自动打包 {entries.length} 项档案（{formatKb(totalBytes)}）并附加 FNV-1a 校验码，兼容旧版恢复
                     </p>
                   </div>
                   {copiedBadge && (
                     <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
                       <PixelUiIcon name="check" size={13} />
-                      已复制
+                      ✓ 已复制
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={handleExportDownload}
-                    className="px-btn px-btn-accent w-full justify-center !py-2.5 text-xs sm:text-sm"
+                    className="px-btn px-btn-accent w-full justify-center !py-2 text-xs sm:text-sm"
                   >
                     <PixelUiIcon name="save" size={16} />
                     <span>导出 JSON 存档文件</span>
@@ -1002,7 +1046,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="px-btn w-full justify-center !py-2.5 text-xs sm:text-sm"
+                    className="px-btn w-full justify-center !py-2 text-xs sm:text-sm"
                   >
                     {copiedBadge ? (
                       <>
@@ -1021,14 +1065,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
               {/* Default-Collapsed Technical Inventory Drawer (Progressive Disclosure) */}
               <section className="border border-[#d4b078] bg-[#fdf6e3]">
-                <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
                       setShowInventory((v) => !v);
                     }}
-                    className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-black text-[#5c3518] hover:text-[#3b210e]"
+                    className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-black text-[#5c3518] hover:text-[#3b210e] tabular-nums"
                   >
                     {showInventory ? (
                       <ChevronDown className="h-4 w-4 shrink-0 text-[#754a26]" />
@@ -1054,14 +1098,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                 </div>
 
                 {showInventory && (
-                  <div className="border-t border-[#d4b078] p-3">
+                  <div className="border-t border-[#d4b078] p-2.5">
                     <div className="overflow-hidden border border-[#b88246]">
                       <table className="w-full border-collapse text-left text-xs">
                         <thead>
                           <tr className="border-b border-[#b88246] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
-                            <th className="px-3 py-2">存档分类</th>
-                            <th className="w-20 px-2 py-2 text-right">条目数</th>
-                            <th className="w-24 px-3 py-2 text-right">占用空间</th>
+                            <th className="px-3 py-1.5">存档分类</th>
+                            <th className="w-20 px-2 py-1.5 text-right">条目数</th>
+                            <th className="w-24 px-3 py-1.5 text-right">占用空间</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#e0c38e] bg-[#fffdf5]">
@@ -1089,8 +1133,8 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
               </section>
 
               {/* ==================== Section 3: Safe Validated Import ==================== */}
-              <section className="border border-[#d4b078] bg-[#fffaf0] p-4">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <section className="border border-[#d4b078] bg-[#fffaf0] p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="unlock" size={16} />
                     <h3 className="text-sm font-black tracking-wide text-[#3b210e]">
@@ -1099,7 +1143,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   </div>
                   <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
                     <PixelUiIcon name="shield" size={13} />
-                    仅写入受管存档键位
+                    导入前自动校验与预览
                   </span>
                 </div>
 
@@ -1118,7 +1162,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       soundEngine.playClick();
                       fileInputRef.current?.click();
                     }}
-                    className="px-btn flex-1 !py-2.5 !text-[#f0fff6] text-xs sm:text-sm"
+                    className="px-btn flex-1 !py-2 !text-[#f0fff6] text-xs sm:text-sm"
                     style={{
                       backgroundColor: '#3bb873',
                       backgroundImage:
@@ -1136,7 +1180,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       setShowPasteArea((prev) => !prev);
                       setImportError(null);
                     }}
-                    className="px-btn !py-2.5 !px-3.5 text-xs"
+                    className="px-btn !py-2 !px-3.5 text-xs"
                   >
                     <PixelUiIcon name="notes" size={15} />
                     <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码'}</span>
@@ -1151,14 +1195,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                         setPasteText(e.target.value);
                         setPendingJsonImport(null);
                       }}
-                      rows={4}
-                      placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（例如 {"version":1,"app":"dongdong-cabin","exportedAt":...,"data":{...}}）`}
+                      rows={3}
+                      placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（支持 v2 校验格式与 v1 旧版格式）`}
                       className="w-full resize-y border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2 font-mono text-[11px] text-[#3b210e] placeholder:text-[#8c5a2b]/65 focus:outline-none"
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[10.5px] font-bold text-[var(--px-muted)]">
-                          先校验 <code className="font-mono">app === &quot;dongdong-cabin&quot;</code> 与受管键位，确认后再写入
+                          先验签结构、键位安全与 FNV-1a 校验和，预览内容确认后再写入
                         </span>
                         {pasteText.trim() && (
                           <button
@@ -1189,59 +1233,154 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   </div>
                 )}
 
-                {/* Two-step JSON Overwrite Confirmation Guard */}
-                {pendingJsonImport && (
-                  <div className="mt-2.5 border-2 border-[#b45309] bg-[#fef3c7] p-3 text-[#451a03]">
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#451a03]">
-                          <PixelUiIcon name="warning" size={15} />
-                          <span>
-                            校验通过：待恢复 {pendingJsonImport.entryCount} 项档案（{formatKb(pendingJsonImport.bytes)}）
+                {/* Pre-Import Verification Preview Card */}
+                {pendingJsonImport && (() => {
+                  const status = pendingJsonImport.checksumStatus;
+                  const cardTone =
+                    status === 'verified'
+                      ? 'border-[#15803d] bg-[#ecfdf5] text-emerald-950'
+                      : status === 'legacy'
+                      ? 'border-[#b45309] bg-[#fef3c7] text-[#451a03]'
+                      : 'border-[#be123c] bg-[#fff1f2] text-rose-950';
+                  const badgeTone =
+                    status === 'verified'
+                      ? '!bg-[#dcfce7] !text-[#14532d]'
+                      : status === 'legacy'
+                      ? '!bg-[#fde68a] !text-[#78350f]'
+                      : '!bg-[#ffe4e6] !text-[#9f1239]';
+                  const badgeLabel =
+                    status === 'verified'
+                      ? '✓ 校验通过'
+                      : status === 'legacy'
+                      ? '旧版兼容格式'
+                      : '! 校验和不匹配警告';
+                  const statCellTone =
+                    status === 'verified'
+                      ? 'border-emerald-700/30 bg-white/80 text-emerald-950'
+                      : status === 'legacy'
+                      ? 'border-amber-700/30 bg-white/75 text-[#451a03]'
+                      : 'border-rose-700/30 bg-white/80 text-rose-950';
+
+                  return (
+                    <div className={`mt-2.5 border-2 p-2.5 space-y-2 ${cardTone}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className={`px-badge !py-0.5 text-[11px] font-black ${badgeTone}`}>
+                            {badgeLabel}
                           </span>
+                          <span className="text-xs font-black tabular-nums">
+                            待恢复 {pendingJsonImport.entryCount} 项档案（{formatKb(pendingJsonImport.bytes)}）
+                          </span>
+                          {pendingJsonImport.version !== undefined && (
+                            <span className="font-mono text-[10.5px] font-bold opacity-80 tabular-nums">
+                              v{pendingJsonImport.version}
+                            </span>
+                          )}
+                          {status === 'verified' && pendingJsonImport.checksum && (
+                            <span className="font-mono text-[10.5px] font-bold opacity-80 tabular-nums">
+                              #{pendingJsonImport.checksum.toUpperCase()}
+                            </span>
+                          )}
                         </div>
-                        <p className="text-[11px] font-bold text-[#78350f]">
+                        <span className="truncate text-[10.5px] font-bold opacity-85 tabular-nums">
                           来源：{pendingJsonImport.sourceName}
                           {formatIsoTimestamp(pendingJsonImport.exportedAt)
-                            ? ` · 备份时间 ${formatIsoTimestamp(pendingJsonImport.exportedAt)}`
+                            ? ` · ${formatIsoTimestamp(pendingJsonImport.exportedAt)}`
                             : ''}
                           {pendingJsonImport.ignoredCount > 0
-                            ? ` · 已忽略 ${pendingJsonImport.ignoredCount} 项非受管键`
+                            ? ` · 已过滤 ${pendingJsonImport.ignoredCount} 项非受管键`
                             : ''}
-                        </p>
-                        <p className="text-[10.5px] font-bold text-[#92400e]">
-                          确认后将覆盖当前浏览器的同名进度；建议先点击上方「导出 JSON 存档文件」备份当前存档。
-                        </p>
+                        </span>
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleConfirmPendingJsonImport}
-                          className="px-btn !py-2 !px-3.5 !text-[#f0fff6] text-xs"
-                          style={{
-                            backgroundColor: '#2fa866',
-                            backgroundImage:
-                              'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #1f7a47 56%, #1f7a47 100%)',
-                          }}
-                        >
-                          <PixelUiIcon name="check" size={14} />
-                          <span>确认覆盖恢复</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setPendingJsonImport(null);
-                          }}
-                          className="px-btn !py-2 !px-3 text-xs"
-                        >
-                          取消
-                        </button>
+                      {/* Incoming Save Content Preview Grid */}
+                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">蜂蜜币</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.coins}
+                          </div>
+                        </div>
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">主线进度</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.storyActs} 幕
+                          </div>
+                        </div>
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">亲友信物</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.keepsakes}/7
+                          </div>
+                        </div>
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">地牢通关</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.dungeonClears} 次
+                          </div>
+                        </div>
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">皇冠鱼获</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.fishCrowns} 尾
+                          </div>
+                        </div>
+                        <div className={`border px-2 py-1 ${statCellTone}`}>
+                          <div className="text-[10px] font-bold opacity-75">街机星数</div>
+                          <div className="font-mono text-xs font-black tabular-nums">
+                            {pendingJsonImport.summary.arcadeStars} ★
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-[10.5px] font-bold leading-relaxed opacity-90">
+                          {status === 'mismatch'
+                            ? `警告：文件内校验和${
+                                pendingJsonImport.checksum
+                                  ? ` (#${pendingJsonImport.checksum.toUpperCase()})`
+                                  : '缺失'
+                              }与内容实算 (#${(pendingJsonImport.expectedChecksum ?? '').toUpperCase()}) 不一致，该备份可能被手动修改或部分损坏；请核对上方摘要并先备份当前进度。`
+                            : '确认后将覆盖当前浏览器的同名进度；建议先点击上方「导出 JSON 存档文件」留存当前快照。'}
+                        </p>
+
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleConfirmPendingJsonImport}
+                            className="px-btn !py-1.5 !px-3.5 !text-[#f0fff6] text-xs"
+                            style={
+                              status === 'mismatch'
+                                ? {
+                                    backgroundColor: '#be123c',
+                                    backgroundImage:
+                                      'linear-gradient(180deg, #e11d48 0%, #e11d48 56%, #9f1239 56%, #9f1239 100%)',
+                                  }
+                                : {
+                                    backgroundColor: '#2fa866',
+                                    backgroundImage:
+                                      'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #1f7a47 56%, #1f7a47 100%)',
+                                  }
+                            }
+                          >
+                            <PixelUiIcon name={status === 'mismatch' ? 'warning' : 'check'} size={14} />
+                            <span>{status === 'mismatch' ? '仍要覆盖恢复' : '确认覆盖恢复'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setPendingJsonImport(null);
+                            }}
+                            className="px-btn !py-1.5 !px-3 text-xs"
+                          >
+                            取消
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </section>
             </>
           )}

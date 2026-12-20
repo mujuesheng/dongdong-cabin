@@ -7,89 +7,366 @@ const MAXIMIZE_SVG =
 const MINIMIZE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
 
+const MODAL_OVERLAY_SELECTOR = '.px-modal, [role="dialog"][aria-modal="true"]';
+
+interface FocusStackEntry {
+  modal: HTMLElement;
+  returnFocusTo: HTMLElement | null;
+}
+
 function syncButtonState(btn: HTMLButtonElement, isFs: boolean) {
-  btn.innerHTML = isFs ? MINIMIZE_SVG : MAXIMIZE_SVG;
-  btn.title = isFs ? '退出全屏 · 恢复窗口 (Alt+Enter)' : '全屏游玩 / 放大窗口 (Alt+Enter)';
-  btn.setAttribute('aria-label', isFs ? '退出全屏' : '全屏模式');
-  btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+  const nextPressed = isFs ? 'true' : 'false';
+  const nextIcon = isFs ? 'min' : 'max';
+  const nextLabel = isFs ? '退出全屏模式' : '切换全屏模式';
+  const nextTitle = isFs ? '退出全屏 · 恢复窗口 (Alt+Enter)' : '全屏游玩 / 放大窗口 (Alt+Enter)';
+  if (btn.dataset.pxFsIcon !== nextIcon || !btn.firstElementChild) {
+    btn.innerHTML = isFs ? MINIMIZE_SVG : MAXIMIZE_SVG;
+    btn.dataset.pxFsIcon = nextIcon;
+  }
+  if (btn.title !== nextTitle) {
+    btn.title = nextTitle;
+  }
+  if (btn.getAttribute('aria-label') !== nextLabel) {
+    btn.setAttribute('aria-label', nextLabel);
+  }
+  if (btn.getAttribute('aria-pressed') !== nextPressed) {
+    btn.setAttribute('aria-pressed', nextPressed);
+  }
 }
 
-function toggleModalFullscreen(modal: HTMLElement, btn?: HTMLButtonElement | null) {
-  const next = modal.getAttribute('data-px-fullscreen') !== 'true';
-  if (next) {
-    modal.setAttribute('data-px-fullscreen', 'true');
-  } else {
-    modal.removeAttribute('data-px-fullscreen');
-  }
-  const targetBtn = btn ?? modal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-  if (targetBtn) syncButtonState(targetBtn, next);
+function isModalOverlayVisible(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+  const style = window.getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+}
+
+function getActiveModalOverlays(): HTMLElement[] {
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>(MODAL_OVERLAY_SELECTOR)
+  ).filter(isModalOverlayVisible);
+  if (all.length <= 1) return all;
+  // Deduplicate outer [role="dialog"] backdrops that simply wrap an inner .px-modal
+  return all.filter((el) => {
+    if (el.classList.contains('px-modal')) return true;
+    return !all.some(
+      (other) => other !== el && other.classList.contains('px-modal') && el.contains(other)
+    );
+  });
+}
+
+function isRestorableFocusTarget(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected) return false;
+  if (el === document.body || el === document.documentElement) return false;
+  if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
   try {
-    soundEngine.playClick();
+    if (el.matches(':disabled')) return false;
   } catch {
-    // ignore audio init errors
+    // ignore unsupported selector
   }
-  // Notify canvas/WebGL/ResizeObserver layouts on the next animation frame
-  window.requestAnimationFrame(() => {
-    window.dispatchEvent(new Event('resize'));
-  });
-}
-
-function enhanceModalsInDom() {
-  const modals = document.querySelectorAll<HTMLElement>('.px-modal');
-  modals.forEach((modal) => {
-    if (modal.getAttribute('data-no-fullscreen') === 'true') return;
-    // Skip tiny confirmation/alert popups (< 360px wide) that shouldn't go fullscreen
-    const rect = modal.getBoundingClientRect();
-    if (rect.width > 0 && rect.width < 340 && rect.height > 0 && rect.height < 260) return;
-
-    const head = modal.querySelector<HTMLElement>('.px-modal-head');
-    if (!head || head.closest('.px-modal') !== modal) return;
-    if (head.querySelector('.px-fullscreen-btn')) return;
-
-    const closeBtn = head.querySelector<HTMLElement>('.px-close');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className =
-      closeBtn && closeBtn.parentElement === head
-        ? 'px-fullscreen-btn px-fs-auto-left'
-        : 'px-fullscreen-btn';
-    syncButtonState(btn, modal.getAttribute('data-px-fullscreen') === 'true');
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleModalFullscreen(modal, btn);
-    });
-
-    // Never reparent React-managed DOM nodes (avoids removeChild mismatch on unmount)
-    if (closeBtn && closeBtn.parentElement) {
-      closeBtn.parentElement.insertBefore(btn, closeBtn);
-    } else {
-      head.appendChild(btn);
-    }
-  });
+  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+  if (el.getClientRects().length === 0) return false;
+  const style = window.getComputedStyle(el);
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.pointerEvents === 'none'
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /**
  * Global zero-boilerplate Windowed / Fullscreen enhancer for all `.px-modal` windows
  * (arcade mini-games, trophy hall, journal, kitchen, garden, maps, etc.).
- * Supports both the injected pixel Fullscreen button and `Alt+Enter` hotkey.
+ * Supports the injected pixel Fullscreen button, `Alt+Enter` hotkey, Escape-to-exit-fullscreen,
+ * and a safe modal focus-restoration stack.
  */
 export function GlobalModalFullscreenEnhancer() {
   useEffect(() => {
-    let rafId: number | null = null;
+    let active = true;
+    let enhanceRafId: number | null = null;
+    let resizeRafId: number | null = null;
+    const abortController = new AbortController();
+    const injectedButtons = new Set<HTMLButtonElement>();
+    const focusStack: FocusStackEntry[] = [];
+    const pendingReturnFocus = new WeakMap<HTMLElement, HTMLElement>();
+    let lastFocusedEl: HTMLElement | null = null;
+
+    const scheduleResizeDispatch = () => {
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId);
+      }
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null;
+        if (!active) return;
+        window.dispatchEvent(new Event('resize'));
+      });
+    };
+
+    const toggleModalFullscreen = (modal: HTMLElement, btn?: HTMLButtonElement | null) => {
+      const next = modal.getAttribute('data-px-fullscreen') !== 'true';
+      if (next) {
+        modal.setAttribute('data-px-fullscreen', 'true');
+      } else {
+        modal.removeAttribute('data-px-fullscreen');
+      }
+      const targetBtn = btn ?? modal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+      if (targetBtn) syncButtonState(targetBtn, next);
+      try {
+        soundEngine.playClick();
+      } catch {
+        // ignore audio init errors
+      }
+      // Notify canvas/WebGL/ResizeObserver layouts on the next animation frame
+      scheduleResizeDispatch();
+    };
+
+    const enhanceModalsInDom = () => {
+      if (!active) return;
+      // Prune detached buttons from tracking set
+      injectedButtons.forEach((btn) => {
+        if (!btn.isConnected) injectedButtons.delete(btn);
+      });
+
+      const modals = document.querySelectorAll<HTMLElement>('.px-modal');
+      modals.forEach((modal) => {
+        if (modal.getAttribute('data-no-fullscreen') === 'true') return;
+        // Skip tiny confirmation/alert popups (< 340x260) that shouldn't go fullscreen
+        const rect = modal.getBoundingClientRect();
+        if (rect.width > 0 && rect.width < 340 && rect.height > 0 && rect.height < 260) return;
+
+        const head = modal.querySelector<HTMLElement>('.px-modal-head');
+        if (!head || head.closest('.px-modal') !== modal) return;
+
+        const isFs = modal.getAttribute('data-px-fullscreen') === 'true';
+        const existingBtn = head.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        if (existingBtn && existingBtn.closest('.px-modal-head') === head) {
+          syncButtonState(existingBtn, isFs);
+          return;
+        }
+
+        const closeBtn = head.querySelector<HTMLElement>('.px-close');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.pxEnhancerInjected = 'true';
+        syncButtonState(btn, isFs);
+        btn.addEventListener(
+          'click',
+          (e) => {
+            e.stopPropagation();
+            toggleModalFullscreen(modal, btn);
+          },
+          { signal: abortController.signal }
+        );
+
+        // Never reparent React-managed DOM nodes (avoids removeChild mismatch on unmount)
+        // and guarantee clearance so `.px-fullscreen-btn` never overlaps `.px-close`.
+        if (closeBtn && closeBtn.parentElement) {
+          const closePos = window.getComputedStyle(closeBtn).position;
+          const isOutOfFlowClose = closePos === 'absolute' || closePos === 'fixed';
+          if (isOutOfFlowClose) {
+            const closeWidth = Math.ceil(closeBtn.getBoundingClientRect().width) || 30;
+            btn.className = 'px-fullscreen-btn px-fs-auto-left';
+            btn.style.marginRight = `${closeWidth + 8}px`;
+            head.appendChild(btn);
+          } else {
+            const parentIsHead = closeBtn.parentElement === head;
+            const parentStyle = window.getComputedStyle(closeBtn.parentElement);
+            const colGap = Number.parseFloat(parentStyle.columnGap || parentStyle.gap || '0');
+            const needsGapRight = !Number.isFinite(colGap) || colGap < 4;
+            btn.className = [
+              'px-fullscreen-btn',
+              parentIsHead ? 'px-fs-auto-left' : '',
+              needsGapRight ? 'px-fs-gap-right' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            closeBtn.parentElement.insertBefore(btn, closeBtn);
+          }
+        } else {
+          btn.className = 'px-fullscreen-btn px-fs-auto-left';
+          head.appendChild(btn);
+        }
+
+        injectedButtons.add(btn);
+      });
+    };
+
+    const syncFocusStack = () => {
+      if (!active) return;
+      const currentModals = getActiveModalOverlays();
+      const currentSet = new Set(currentModals);
+
+      const removedEntries: Array<{ entry: FocusStackEntry; wasTop: boolean }> = [];
+      for (let i = focusStack.length - 1; i >= 0; i--) {
+        if (!currentSet.has(focusStack[i].modal)) {
+          removedEntries.push({
+            entry: focusStack[i],
+            wasTop: i === focusStack.length - 1,
+          });
+          focusStack.splice(i, 1);
+        }
+      }
+
+      const trackedSet = new Set(focusStack.map((e) => e.modal));
+      const addedModals = currentModals.filter((m) => !trackedSet.has(m));
+      const replacedReturnTarget =
+        removedEntries.find((r) => r.wasTop)?.entry.returnFocusTo ?? null;
+
+      for (const modal of addedModals) {
+        let returnFocusTo: HTMLElement | null = pendingReturnFocus.get(modal) ?? null;
+        pendingReturnFocus.delete(modal);
+
+        if (!returnFocusTo) {
+          const activeEl = document.activeElement;
+          if (
+            activeEl instanceof HTMLElement &&
+            activeEl.isConnected &&
+            activeEl !== document.body &&
+            activeEl !== document.documentElement &&
+            !modal.contains(activeEl)
+          ) {
+            returnFocusTo = activeEl;
+          } else if (
+            lastFocusedEl &&
+            lastFocusedEl.isConnected &&
+            lastFocusedEl !== document.body &&
+            lastFocusedEl !== document.documentElement &&
+            !modal.contains(lastFocusedEl) &&
+            activeEl instanceof HTMLElement &&
+            modal.contains(activeEl)
+          ) {
+            returnFocusTo = lastFocusedEl;
+          } else if (
+            replacedReturnTarget &&
+            replacedReturnTarget.isConnected &&
+            !modal.contains(replacedReturnTarget)
+          ) {
+            returnFocusTo = replacedReturnTarget;
+          }
+        }
+
+        focusStack.push({ modal, returnFocusTo });
+      }
+
+      // Restore focus cleanly if the top modal unmounted and no new modal took over
+      if (addedModals.length === 0 && removedEntries.length > 0) {
+        const poppedTop = removedEntries.find((r) => r.wasTop);
+        const target = poppedTop?.entry.returnFocusTo ?? null;
+        if (target && isRestorableFocusTarget(target)) {
+          const remainingTop = focusStack[focusStack.length - 1]?.modal ?? null;
+          const allowedByStack = !remainingTop || remainingTop.contains(target);
+          const activeEl = document.activeElement;
+          const noOtherElementTookFocus =
+            !activeEl ||
+            activeEl === document.body ||
+            activeEl === document.documentElement ||
+            !activeEl.isConnected;
+
+          if (allowedByStack && noOtherElementTookFocus) {
+            try {
+              target.focus({ preventScroll: true });
+            } catch {
+              // ignore focus errors on restricted elements
+            }
+          }
+        }
+      }
+    };
+
     const scheduleEnhance = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
+      if (enhanceRafId !== null) return;
+      enhanceRafId = window.requestAnimationFrame(() => {
+        enhanceRafId = null;
         enhanceModalsInDom();
       });
     };
 
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target;
+      if (!(target instanceof HTMLElement)) return;
+      const owningModal = target.closest<HTMLElement>(MODAL_OVERLAY_SELECTOR);
+      if (
+        owningModal &&
+        !focusStack.some(
+          (entry) =>
+            entry.modal === owningModal ||
+            entry.modal.contains(owningModal) ||
+            owningModal.contains(entry.modal)
+        )
+      ) {
+        const prev =
+          e.relatedTarget instanceof HTMLElement && !owningModal.contains(e.relatedTarget)
+            ? e.relatedTarget
+            : lastFocusedEl && !owningModal.contains(lastFocusedEl)
+              ? lastFocusedEl
+              : null;
+        if (
+          prev &&
+          prev.isConnected &&
+          prev !== document.body &&
+          prev !== document.documentElement
+        ) {
+          if (!pendingReturnFocus.has(owningModal)) {
+            pendingReturnFocus.set(owningModal, prev);
+          }
+          const innerPx = owningModal.classList.contains('px-modal')
+            ? owningModal
+            : owningModal.querySelector<HTMLElement>('.px-modal');
+          if (innerPx && !pendingReturnFocus.has(innerPx)) {
+            pendingReturnFocus.set(innerPx, prev);
+          }
+        }
+      }
+      if (target !== document.body && target !== document.documentElement) {
+        lastFocusedEl = target;
+      }
+    };
+
+    const onFocusOut = (e: FocusEvent) => {
+      if (e.relatedTarget === null) {
+        queueMicrotask(() => {
+          if (!active) return;
+          if (!document.activeElement || document.activeElement === document.body) {
+            lastFocusedEl = null;
+          }
+        });
+      }
+    };
+
+    syncFocusStack();
     enhanceModalsInDom();
 
-    const observer = new MutationObserver(() => {
-      scheduleEnhance();
+    const observer = new MutationObserver((mutations) => {
+      let hasChildListChange = false;
+      for (const m of mutations) {
+        if (m.type === 'childList') {
+          hasChildListChange = true;
+        } else if (
+          m.type === 'attributes' &&
+          m.attributeName === 'data-px-fullscreen' &&
+          m.target instanceof HTMLElement
+        ) {
+          const btn = m.target.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          if (btn && btn.closest('.px-modal') === m.target) {
+            syncButtonState(btn, m.target.getAttribute('data-px-fullscreen') === 'true');
+          }
+        }
+      }
+      if (hasChildListChange) {
+        syncFocusStack();
+        scheduleEnhance();
+      }
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-px-fullscreen'],
+    });
 
     const onKeyDown = (e: KeyboardEvent) => {
       const modals = Array.from(document.querySelectorAll<HTMLElement>('.px-modal')).filter(
@@ -111,12 +388,26 @@ export function GlobalModalFullscreenEnhancer() {
         toggleModalFullscreen(topModal);
       }
     };
+
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
     window.addEventListener('keydown', onKeyDown, true);
 
     return () => {
+      active = false;
       observer.disconnect();
+      abortController.abort();
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
       window.removeEventListener('keydown', onKeyDown, true);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (enhanceRafId !== null) window.cancelAnimationFrame(enhanceRafId);
+      if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
+      injectedButtons.forEach((btn) => {
+        if (btn.isConnected) btn.remove();
+      });
+      injectedButtons.clear();
+      focusStack.length = 0;
+      lastFocusedEl = null;
     };
   }, []);
 

@@ -1,0 +1,587 @@
+/**
+ * Pure Save Backup Health & Integrity Helpers for 《东东的小屋 / 福瑞小镇》.
+ *
+ * Zero external dependencies and zero DOM/window references so this module runs
+ * identically in both Browser (Vite) and Node test environments.
+ */
+
+export const SAVE_BACKUP_SCHEMA_V2 = 'furry-town-save-v2';
+export const SAVE_BACKUP_APP_ID = 'dongdong-cabin';
+
+/** Actual localStorage keys verified across client/src/lib/*.ts */
+export const SAVE_INTEGRITY_KEYS = {
+  LYING_FLAT_WALLET: 'dongdong_lying_flat_v1',
+  LEGACY_HONEY_COINS: 'dongdong_town_honey_coins_v1',
+  MAIN_STORY: 'furry_town_main_story_v1',
+  FRIEND_BONDING: 'dongdong_friend_bonding_v1',
+  DUNGEON_CLEARS: 'dongdong_dungeon_clear_records_v1',
+  TOWN_META: 'dongdong_town_meta_v1',
+  ARCADE_META: 'dongdong_arcade_meta_v1',
+} as const;
+
+const DANGEROUS_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+
+const FRIEND_BOND_MAX_XP = 260;
+
+type CanonicalFriendId =
+  | 'dongdong'
+  | 'cuicuisha'
+  | 'mingsu'
+  | 'xiaoyu'
+  | 'ramian'
+  | 'rf_cui'
+  | 'lingxun';
+
+const FRIEND_ALIAS_MAP: Readonly<Record<string, CanonicalFriendId>> = {
+  dongdong: 'dongdong',
+  npc_dongdong: 'dongdong',
+  town_dongdong: 'dongdong',
+  player_dongdong: 'dongdong',
+  cabin_dongdong: 'dongdong',
+  patron_dongdong: 'dongdong',
+
+  cuicuisha: 'cuicuisha',
+  npc_cuicuisha: 'cuicuisha',
+  town_cuicuisha: 'cuicuisha',
+  player_cuicuisha: 'cuicuisha',
+  cabin_cuicuisha: 'cuicuisha',
+  patron_cuicuisha: 'cuicuisha',
+
+  mingsu: 'mingsu',
+  npc_mingsu: 'mingsu',
+  town_mingsu: 'mingsu',
+  player_mingsu: 'mingsu',
+  cabin_mingsu: 'mingsu',
+  patron_mingsu: 'mingsu',
+
+  xiaoyu: 'xiaoyu',
+  npc_xiaoyu: 'xiaoyu',
+  town_xiaoyu: 'xiaoyu',
+  player_xiaoyu: 'xiaoyu',
+  outer_xiaoyu: 'xiaoyu',
+  cabin_xiaoyu: 'xiaoyu',
+  patron_xiaoyu: 'xiaoyu',
+
+  ramian: 'ramian',
+  npc_ramian: 'ramian',
+  patron_ramian: 'ramian',
+  town_ramian_bluepanda: 'ramian',
+  town_ramian: 'ramian',
+  player_ramian: 'ramian',
+  'ramian-blue-panda': 'ramian',
+
+  rf_cui: 'rf_cui',
+  npc_rf_cui: 'rf_cui',
+  patron_rf_cui: 'rf_cui',
+  town_rf_cuimingzhe: 'rf_cui',
+  town_rf_cui: 'rf_cui',
+  player_rf_cui: 'rf_cui',
+  rf_cuimingzhe: 'rf_cui',
+  'rf-cui': 'rf_cui',
+
+  lingxun: 'lingxun',
+  npc_lingxun: 'lingxun',
+  town_lingxun: 'lingxun',
+  player_lingxun: 'lingxun',
+  cabin_lingxun: 'lingxun',
+  patron_lingxun: 'lingxun',
+  '0x': 'lingxun',
+};
+
+export interface SaveContentSummary {
+  entryCount: number;
+  coins: number;
+  storyActs: number;
+  keepsakes: number;
+  dungeonClears: number;
+  fishCrowns: number;
+  arcadeStars: number;
+}
+
+export type SaveChecksumStatus = 'verified' | 'legacy' | 'mismatch';
+
+export interface SaveBackupEnvelopeV2 {
+  schema: typeof SAVE_BACKUP_SCHEMA_V2;
+  version: 2;
+  app: typeof SAVE_BACKUP_APP_ID;
+  exportedAt: string;
+  checksum: string;
+  data: Record<string, string>;
+}
+
+export type SaveBackupValidationResult =
+  | {
+      ok: true;
+      entries: Record<string, string>;
+      summary: SaveContentSummary;
+      checksumStatus: SaveChecksumStatus;
+      checksum?: string;
+      expectedChecksum?: string;
+      exportedAt?: string;
+      version?: number;
+      ignoredCount: number;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export function isDangerousSaveKey(key: string): boolean {
+  return DANGEROUS_KEYS.has(key);
+}
+
+export function isManagedSaveKey(key: string): boolean {
+  if (isDangerousSaveKey(key)) return false;
+  return (
+    key.startsWith('dongdong_') ||
+    key.startsWith('furry_town_') ||
+    key.startsWith('lying_flat_bgm_')
+  );
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function findDangerousOwnKey(obj: Record<string, unknown>): string | null {
+  for (const key of Object.keys(obj)) {
+    if (isDangerousSaveKey(key)) {
+      return key;
+    }
+  }
+  return null;
+}
+
+function safeJsonParse(raw: string | undefined): unknown {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function toSafeNonNegInt(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return Math.max(0, Math.floor(value));
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.length > 0) {
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.floor(parsed));
+      }
+    }
+  }
+  return 0;
+}
+
+function fnv1aUpdateString(hash: number, text: string): number {
+  let h = hash;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h ^= code & 0xff;
+    h = Math.imul(h, 0x01000193);
+    if (code > 0xff) {
+      h ^= (code >>> 8) & 0xff;
+      h = Math.imul(h, 0x01000193);
+    }
+  }
+  return h >>> 0;
+}
+
+/**
+ * Deterministic 32-bit FNV-1a hex digest over sorted key-value pairs.
+ * Prefix-safe (`keyLen:key=valLen:val\0`) and full UTF-16 code unit fidelity.
+ */
+export function computeSaveChecksum(entries: Record<string, string>): string {
+  if (!isPlainRecord(entries)) {
+    return (0x811c9dc5 >>> 0).toString(16).padStart(8, '0');
+  }
+  const keys = Object.keys(entries)
+    .filter((k) => !isDangerousSaveKey(k))
+    .sort();
+  let hash = 0x811c9dc5;
+  for (const key of keys) {
+    const val = entries[key];
+    if (typeof val !== 'string') continue;
+    hash = fnv1aUpdateString(hash, `${key.length}:${key}=${val.length}:${val}\0`);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * Builds a v2 save backup JSON envelope that remains 100% backward compatible
+ * with v1 importers (`app: 'dongdong-cabin'` + `data` map) while embedding
+ * `schema: 'furry-town-save-v2'`, `version: 2`, `exportedAt`, and `checksum`.
+ */
+export function buildSaveBackupEnvelope(
+  entries: Record<string, string>,
+  exportedAt: string = new Date().toISOString()
+): string {
+  const sortedData: Record<string, string> = {};
+  const keys = Object.keys(entries)
+    .filter((k) => !isDangerousSaveKey(k))
+    .sort();
+  for (const key of keys) {
+    const value = entries[key];
+    if (typeof value === 'string') {
+      sortedData[key] = value;
+    }
+  }
+
+  const checksum = computeSaveChecksum(sortedData);
+  const envelope: SaveBackupEnvelopeV2 = {
+    schema: SAVE_BACKUP_SCHEMA_V2,
+    version: 2,
+    app: SAVE_BACKUP_APP_ID,
+    exportedAt,
+    checksum,
+    data: sortedData,
+  };
+
+  return JSON.stringify(envelope, null, 2);
+}
+
+/**
+ * Scans managed entries for values that look like JSON objects/arrays (`{...}` or `[...]`)
+ * yet fail `JSON.parse`, useful for live local save health diagnostics.
+ */
+export function findCorruptedJsonEntries(entries: Record<string, string>): string[] {
+  const corrupted: string[] = [];
+  if (!isPlainRecord(entries)) return corrupted;
+  for (const key of Object.keys(entries).sort()) {
+    if (isDangerousSaveKey(key)) continue;
+    const raw = entries[key];
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (
+      (trimmed.startsWith('{') && trimmed.length > 0) ||
+      (trimmed.startsWith('[') && trimmed.length > 0)
+    ) {
+      try {
+        JSON.parse(trimmed);
+      } catch {
+        corrupted.push(key);
+      }
+    }
+  }
+  return corrupted;
+}
+
+/**
+ * Safely summarizes key progression milestones from a save entry dictionary.
+ * Never throws on missing keys or corrupted JSON values.
+ */
+export function summarizeSaveEntries(
+  entries: Record<string, string>
+): SaveContentSummary {
+  const empty: SaveContentSummary = {
+    entryCount: 0,
+    coins: 0,
+    storyActs: 0,
+    keepsakes: 0,
+    dungeonClears: 0,
+    fishCrowns: 0,
+    arcadeStars: 0,
+  };
+
+  if (!isPlainRecord(entries)) {
+    return empty;
+  }
+
+  let entryCount = 0;
+  for (const [k, v] of Object.entries(entries)) {
+    if (!isDangerousSaveKey(k) && typeof v === 'string') {
+      entryCount += 1;
+    }
+  }
+
+  // 1. Honey Coins (primary: dongdong_lying_flat_v1.honeyCoins; fallback: legacy coin key)
+  let coins = 0;
+  const lyingFlatParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.LYING_FLAT_WALLET]);
+  if (isPlainRecord(lyingFlatParsed) && lyingFlatParsed.honeyCoins !== undefined) {
+    coins = toSafeNonNegInt(lyingFlatParsed.honeyCoins);
+  } else if (typeof entries[SAVE_INTEGRITY_KEYS.LEGACY_HONEY_COINS] === 'string') {
+    const legacyRaw = entries[SAVE_INTEGRITY_KEYS.LEGACY_HONEY_COINS];
+    const legacyParsed = safeJsonParse(legacyRaw);
+    coins = toSafeNonNegInt(legacyParsed ?? legacyRaw);
+  }
+
+  // 2. Main Story completed acts/nodes (furry_town_main_story_v1)
+  let storyActs = 0;
+  const storyParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.MAIN_STORY]);
+  if (isPlainRecord(storyParsed)) {
+    if (Array.isArray(storyParsed.completedNodeIds)) {
+      const uniqueNodes = new Set<string>();
+      for (const item of storyParsed.completedNodeIds) {
+        if (typeof item === 'string' && item.trim().length > 0) {
+          uniqueNodes.add(item.trim());
+        }
+      }
+      storyActs = uniqueNodes.size;
+    } else if (Array.isArray(storyParsed.watchedActs)) {
+      const uniqueActs = new Set<string>();
+      for (const item of storyParsed.watchedActs) {
+        if (
+          (typeof item === 'number' && Number.isFinite(item)) ||
+          (typeof item === 'string' && item.trim().length > 0)
+        ) {
+          uniqueActs.add(String(item));
+        }
+      }
+      storyActs = uniqueActs.size;
+    }
+  }
+
+  // 3. Friend Keepsakes (dongdong_friend_bonding_v1 — canonical friends reaching Lv.5 xp >= 260)
+  let keepsakes = 0;
+  const bondParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.FRIEND_BONDING]);
+  if (isPlainRecord(bondParsed)) {
+    const maxXpByFriend = new Map<CanonicalFriendId, number>();
+    for (const [rawId, progress] of Object.entries(bondParsed)) {
+      const canonical = FRIEND_ALIAS_MAP[rawId.trim().toLowerCase()];
+      if (!canonical || !isPlainRecord(progress)) continue;
+      const xp = toSafeNonNegInt(progress.xp);
+      const prev = maxXpByFriend.get(canonical) ?? 0;
+      if (xp > prev) {
+        maxXpByFriend.set(canonical, xp);
+      }
+    }
+    for (const xp of maxXpByFriend.values()) {
+      if (xp >= FRIEND_BOND_MAX_XP) {
+        keepsakes += 1;
+      }
+    }
+  }
+
+  // 4. Dungeon Clears (dongdong_dungeon_clear_records_v1 — array of clear records)
+  let dungeonClears = 0;
+  const dungeonParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.DUNGEON_CLEARS]);
+  if (Array.isArray(dungeonParsed)) {
+    for (const item of dungeonParsed) {
+      if (isPlainRecord(item)) {
+        dungeonClears += 1;
+      }
+    }
+  }
+
+  // 5. Crown Fish Records (dongdong_town_meta_v1.fishCrownCounts — total crown catches)
+  let fishCrowns = 0;
+  const townMetaParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.TOWN_META]);
+  if (isPlainRecord(townMetaParsed) && isPlainRecord(townMetaParsed.fishCrownCounts)) {
+    for (const count of Object.values(townMetaParsed.fishCrownCounts)) {
+      fishCrowns += toSafeNonNegInt(count);
+    }
+  }
+
+  // 6. Arcade Mastery Stars (dongdong_arcade_meta_v1.playedCounts -> 0..3 stars per game)
+  let arcadeStars = 0;
+  const arcadeParsed = safeJsonParse(entries[SAVE_INTEGRITY_KEYS.ARCADE_META]);
+  if (isPlainRecord(arcadeParsed) && isPlainRecord(arcadeParsed.playedCounts)) {
+    for (const rawCount of Object.values(arcadeParsed.playedCounts)) {
+      const playCount = toSafeNonNegInt(rawCount);
+      if (playCount >= 8) {
+        arcadeStars += 3;
+      } else if (playCount >= 3) {
+        arcadeStars += 2;
+      } else if (playCount >= 1) {
+        arcadeStars += 1;
+      }
+    }
+  }
+
+  return {
+    entryCount,
+    coins,
+    storyActs,
+    keepsakes,
+    dungeonClears,
+    fishCrowns,
+    arcadeStars,
+  };
+}
+
+/**
+ * Strictly validates a save backup JSON string (supporting both v2 checksummed
+ * envelopes and legacy v1 backups). Rejects malformed JSON, non-objects,
+ * empty saves, dangerous keys (`__proto__`, `constructor`, `prototype`),
+ * and non-string entry values.
+ */
+export function validateSaveBackupJson(rawText: string): SaveBackupValidationResult {
+  if (typeof rawText !== 'string') {
+    return { ok: false, error: '存档输入类型无效，请提供 JSON 文本或备份文件。' };
+  }
+
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: '存档内容为空，请先选择 JSON 文件或粘贴完整的备份代码。',
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return {
+      ok: false,
+      error: 'JSON 格式解析失败，文件可能已截断或语法损坏，已拦截导入以保护当前存档。',
+    };
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return {
+      ok: false,
+      error: '存档根节点格式无效，必须为标准 JSON 对象。',
+    };
+  }
+
+  const rootDanger = findDangerousOwnKey(parsed);
+  if (rootDanger) {
+    return {
+      ok: false,
+      error: `安全拦截：存档根节点包含危险保留键 "${rootDanger}"，已拒绝导入。`,
+    };
+  }
+
+  const hasValidSchema = parsed.schema === SAVE_BACKUP_SCHEMA_V2;
+  const hasValidApp = parsed.app === SAVE_BACKUP_APP_ID;
+
+  if (parsed.schema !== undefined && !hasValidSchema) {
+    return {
+      ok: false,
+      error: `不支持的存档格式标识 schema="${String(parsed.schema)}"，请确认来自官方导出。`,
+    };
+  }
+
+  if (parsed.app !== undefined && !hasValidApp) {
+    return {
+      ok: false,
+      error: `存档校验失败：app 字段必须为 "${SAVE_BACKUP_APP_ID}"，当前文件不是官方存档备份。`,
+    };
+  }
+
+  if (!hasValidSchema && !hasValidApp) {
+    return {
+      ok: false,
+      error: '无法识别该 JSON 文件：缺少官方存档标识（schema 或 app），已取消导入。',
+    };
+  }
+
+  if (
+    parsed.version !== undefined &&
+    (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version))
+  ) {
+    return {
+      ok: false,
+      error: '存档校验失败：version 版本字段格式异常。',
+    };
+  }
+
+  // Support both `data` (legacy v1 & v2 canonical) and `entries` (v2 alias)
+  const hasEntriesField = Object.prototype.hasOwnProperty.call(parsed, 'entries');
+  const hasDataField = Object.prototype.hasOwnProperty.call(parsed, 'data');
+  const rawContainer = hasDataField ? parsed.data : hasEntriesField ? parsed.entries : undefined;
+
+  if (!isPlainRecord(rawContainer)) {
+    return {
+      ok: false,
+      error: '存档校验失败：缺少有效的存档数据字典对象（data / entries）。',
+    };
+  }
+
+  // If both fields are present, verify the secondary container is also safe
+  if (hasDataField && hasEntriesField) {
+    if (!isPlainRecord(parsed.entries)) {
+      return {
+        ok: false,
+        error: '存档校验失败：entries 字段格式无效。',
+      };
+    }
+    const secDanger = findDangerousOwnKey(parsed.entries);
+    if (secDanger) {
+      return {
+        ok: false,
+        error: `安全拦截：存档条目包含危险保留键 "${secDanger}"，已拒绝导入。`,
+      };
+    }
+  }
+
+  const containerDanger = findDangerousOwnKey(rawContainer);
+  if (containerDanger) {
+    return {
+      ok: false,
+      error: `安全拦截：存档条目包含危险保留键 "${containerDanger}"，已拒绝导入。`,
+    };
+  }
+
+  const rawStringEntries: Record<string, string> = {};
+  const managedEntries: Record<string, string> = {};
+  let ignoredCount = 0;
+
+  for (const key of Object.keys(rawContainer)) {
+    const val = rawContainer[key];
+    if (typeof val !== 'string') {
+      return {
+        ok: false,
+        error: `存档条目 "${key}" 的值不是字符串类型（检测到 ${val === null ? 'null' : typeof val}），已拒绝导入以防存档损坏。`,
+      };
+    }
+    rawStringEntries[key] = val;
+    if (isManagedSaveKey(key)) {
+      managedEntries[key] = val;
+    } else {
+      ignoredCount += 1;
+    }
+  }
+
+  if (Object.keys(managedEntries).length === 0) {
+    return {
+      ok: false,
+      error: '该备份文件为空或不含任何合法的 dongdong_* / furry_town_* 存档条目，已取消写入以保护当前进度。',
+    };
+  }
+
+  const computedChecksum = computeSaveChecksum(rawStringEntries);
+  let checksumStatus: SaveChecksumStatus;
+  let embeddedChecksum: string | undefined;
+
+  if (parsed.checksum !== undefined) {
+    if (typeof parsed.checksum === 'string' && parsed.checksum.trim().length > 0) {
+      embeddedChecksum = parsed.checksum.trim().toLowerCase();
+      checksumStatus = embeddedChecksum === computedChecksum ? 'verified' : 'mismatch';
+    } else {
+      checksumStatus = 'mismatch';
+    }
+  } else if (hasValidSchema) {
+    // v2 schema explicitly expects a checksum; missing checksum triggers a warning
+    checksumStatus = 'mismatch';
+  } else {
+    checksumStatus = 'legacy';
+  }
+
+  const exportedAt =
+    typeof parsed.exportedAt === 'string' && parsed.exportedAt.trim().length > 0
+      ? parsed.exportedAt
+      : undefined;
+  const version = typeof parsed.version === 'number' ? parsed.version : undefined;
+
+  return {
+    ok: true,
+    entries: managedEntries,
+    summary: summarizeSaveEntries(managedEntries),
+    checksumStatus,
+    ...(embeddedChecksum ? { checksum: embeddedChecksum } : {}),
+    expectedChecksum: computedChecksum,
+    ...(exportedAt ? { exportedAt } : {}),
+    ...(version !== undefined ? { version } : {}),
+    ignoredCount,
+  };
+}

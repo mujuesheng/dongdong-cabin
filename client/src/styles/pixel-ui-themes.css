@@ -786,7 +786,8 @@
   --px-badge-fg: #fde68a;
 }
 
-[data-px-theme='stardew-wood'] {
+[data-px-theme='stardew-wood'],
+[data-px-theme='warm'] {
   --px-ink: #2a170b;
   --px-frame: #6b3d1e;
   --px-frame-hi: #b87c47;
@@ -809,6 +810,39 @@
   --px-card-border: #ba8447;
   --px-badge-bg: #462410;
   --px-badge-fg: #fde59c;
+}
+
+/* 25. Horror / Night-Mystery Alias Tokens */
+[data-px-theme='horror'] {
+  --px-ink: #14050a;
+  --px-frame: #6e1526;
+  --px-frame-hi: #e14d5c;
+  --px-frame-lo: #360811;
+  --px-bg: #180910;
+  --px-bg-2: #0f050a;
+  --px-head-bg: #4a0d19;
+  --px-head-fg: #ffe8d1;
+  --px-fg: #fcede2;
+  --px-muted: #c98f98;
+  --px-accent: #f59e0b;
+  --px-accent-fg: #240c03;
+  --px-rivet: #fbbf24;
+  --px-btn-bg: #5e1928;
+  --px-btn-bg2: #3b0e18;
+  --px-btn-hi: #c74a5d;
+  --px-btn-lo: #24070e;
+  --px-btn-fg: #fff1dc;
+  --px-card-bg: #240d16;
+  --px-card-border: #8f2639;
+  --px-badge-bg: #24070e;
+  --px-badge-fg: #fde08a;
+  --px-grain: repeating-linear-gradient(
+    0deg,
+    rgba(225, 77, 92, 0.04) 0px,
+    rgba(225, 77, 92, 0.04) 2px,
+    transparent 2px,
+    transparent 8px
+  );
 }
 
 /* ============================================================================
@@ -1978,39 +2012,223 @@
 }
 
 .px-fullscreen-btn {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 28px;
   height: 28px;
+  padding: 0;
   flex-shrink: 0;
   cursor: pointer;
-  color: var(--px-btn-fg, #fff3d1);
-  background: var(--px-btn-bg, #5c3318);
+  color: var(--px-fs-fg, var(--px-btn-fg, #381e0c));
+  background-color: var(--px-fs-bg, var(--px-btn-bg, #fae094));
+  background-image: linear-gradient(
+    180deg,
+    var(--px-fs-bg, var(--px-btn-bg, #fae094)) 0%,
+    var(--px-fs-bg, var(--px-btn-bg, #fae094)) 55%,
+    var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a)) 55%,
+    var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a)) 100%
+  );
   border: 2px solid var(--px-ink, #2a170b);
+  border-radius: 0;
   box-shadow:
-    inset 0 2px 0 var(--px-btn-hi, rgba(255, 255, 255, 0.2)),
-    inset 0 -2px 0 var(--px-btn-lo, rgba(0, 0, 0, 0.35)),
-    2px 2px 0 0 rgba(10, 6, 4, 0.4);
-  transition: transform 60ms ease, filter 100ms ease;
+    inset 0 3px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
+    inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.16),
+    inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
+    0 3px 0 0 var(--px-ink, #2a170b);
+  transition: transform 0.05s steps(2), filter 0.08s steps(2), box-shadow 0.05s steps(2);
+}
+
+.px-fullscreen-btn svg {
+  display: block;
+  pointer-events: none;
 }
 
 .px-fullscreen-btn:hover {
-  filter: brightness(1.14);
+  color: var(--px-fs-hover-fg, var(--px-fs-fg, var(--px-btn-fg, #2b1506)));
+  background-color: var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094)));
+  background-image: linear-gradient(
+    180deg,
+    var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094))) 0%,
+    var(--px-fs-hover-bg, var(--px-fs-bg, var(--px-btn-bg, #fae094))) 55%,
+    var(--px-fs-hover-bg2, var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a))) 55%,
+    var(--px-fs-hover-bg2, var(--px-fs-bg2, var(--px-btn-bg2, #e7b14a))) 100%
+  );
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
+    inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.26),
+    inset -1px 0 0 0 rgba(0, 0, 0, 0.2),
+    0 4px 0 0 var(--px-ink, #2a170b);
 }
 
 .px-fullscreen-btn:active {
-  transform: translate(1px, 1px);
-  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  transform: translateY(2px);
+  filter: brightness(0.96);
+  box-shadow:
+    inset 0 2px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+    inset 0 -1px 0 0 var(--px-fs-hi, var(--px-btn-hi, #fff7d6)),
+    0 1px 0 0 var(--px-ink, #2a170b);
+}
+
+.px-fullscreen-btn:focus-visible {
+  outline: 2px solid var(--px-fs-focus, var(--px-accent, #fde047));
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
+    inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
+    0 0 0 2px var(--px-ink, #140c08),
+    0 3px 0 0 var(--px-ink, #140c08);
 }
 
 .px-fs-auto-left {
   margin-left: auto;
 }
 
+.px-fs-gap-right {
+  margin-right: 6px;
+}
+
 .px-fullscreen-btn[aria-pressed='true'] {
-  background: var(--px-accent, #f0b23a);
-  color: var(--px-accent-fg, #2b1806);
+  color: var(--px-fs-active-fg, var(--px-accent-fg, #261304));
+  background-color: var(--px-fs-active-bg, var(--px-accent, #f0b23a));
+  background-image: linear-gradient(
+    180deg,
+    var(--px-fs-active-bg, var(--px-accent, #f0b23a)) 0%,
+    var(--px-fs-active-bg, var(--px-accent, #f0b23a)) 55%,
+    var(--px-fs-active-bg2, var(--px-frame-hi, #c98626)) 55%,
+    var(--px-fs-active-bg2, var(--px-frame-hi, #c98626)) 100%
+  );
+  box-shadow:
+    inset 0 3px 0 0 var(--px-fs-active-hi, #fff7cc),
+    inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.24),
+    inset -1px 0 0 0 rgba(0, 0, 0, 0.22),
+    0 3px 0 0 var(--px-ink, #2a170b);
+}
+
+.px-fullscreen-btn[aria-pressed='true']:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 3px 0 0 var(--px-fs-active-hi, #ffffff),
+    inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
+    0 4px 0 0 var(--px-ink, #2a170b);
+}
+
+.px-fullscreen-btn[aria-pressed='true']:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 0 var(--px-fs-active-lo, #78350f),
+    inset 0 -1px 0 0 var(--px-fs-active-hi, #fff7cc),
+    0 1px 0 0 var(--px-ink, #2a170b);
+}
+
+.px-fullscreen-btn[aria-pressed='true']:focus-visible {
+  outline: 2px solid var(--px-fs-focus, var(--px-accent, #fde047));
+  outline-offset: 2px;
+  box-shadow:
+    inset 0 3px 0 0 var(--px-fs-active-hi, #fff7cc),
+    inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
+    0 0 0 2px var(--px-ink, #140c08),
+    0 3px 0 0 var(--px-ink, #140c08);
+}
+
+/* Handcrafted theme-specific pixel keycap tokens for .px-fullscreen-btn
+ * across all 4 modal theme families: warm, dungeon, arcade, horror */
+[data-px-theme='warm'] .px-fullscreen-btn,
+[data-px-theme='cabin'] .px-fullscreen-btn,
+[data-px-theme='stardew-wood'] .px-fullscreen-btn,
+[data-px-theme='atlas'] .px-fullscreen-btn,
+[data-px-theme='manor-purified'] .px-fullscreen-btn,
+[data-px-theme='tavern'] .px-fullscreen-btn,
+[data-px-theme='dark-wood'] .px-fullscreen-btn,
+[data-px-theme='farm'] .px-fullscreen-btn {
+  --px-fs-bg: #fae094;
+  --px-fs-bg2: #e7b14a;
+  --px-fs-hi: #fff8dc;
+  --px-fs-lo: #a86c1c;
+  --px-fs-fg: #2b1506;
+  --px-fs-hover-bg: #fff0b8;
+  --px-fs-hover-bg2: #f0c05a;
+  --px-fs-hover-hi: #ffffff;
+  --px-fs-hover-fg: #210f03;
+  --px-fs-active-bg: #fbbf24;
+  --px-fs-active-bg2: #d97706;
+  --px-fs-active-hi: #fef3c7;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1f0e03;
+  --px-fs-focus: #fde047;
+}
+
+[data-px-theme='dungeon'] .px-fullscreen-btn,
+[data-px-theme='fortress'] .px-fullscreen-btn,
+[data-px-theme='magic'] .px-fullscreen-btn,
+[data-px-theme='aurora'] .px-fullscreen-btn {
+  --px-fs-bg: #463c63;
+  --px-fs-bg2: #2d2642;
+  --px-fs-hi: #9486b8;
+  --px-fs-lo: #171324;
+  --px-fs-fg: #fef3c7;
+  --px-fs-hover-bg: #594d7d;
+  --px-fs-hover-bg2: #3c3359;
+  --px-fs-hover-hi: #bfb0e3;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c97706;
+  --px-fs-active-hi: #fde68a;
+  --px-fs-active-lo: #78350f;
+  --px-fs-active-fg: #1a0d02;
+  --px-fs-focus: #fbbf24;
+}
+
+[data-px-theme='arcade'] .px-fullscreen-btn {
+  --px-fs-bg: #5b21b6;
+  --px-fs-bg2: #3b0f7d;
+  --px-fs-hi: #c084fc;
+  --px-fs-lo: #1e0842;
+  --px-fs-fg: #fef08a;
+  --px-fs-hover-bg: #6d28d9;
+  --px-fs-hover-bg2: #4c1d95;
+  --px-fs-hover-hi: #f0abfc;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #22d3ee;
+  --px-fs-active-bg2: #0891b2;
+  --px-fs-active-hi: #cffafe;
+  --px-fs-active-lo: #155e75;
+  --px-fs-active-fg: #041c24;
+  --px-fs-focus: #22d3ee;
+}
+
+[data-px-theme='horror'] .px-fullscreen-btn,
+[data-px-theme='dorm'] .px-fullscreen-btn,
+[data-px-theme='parade'] .px-fullscreen-btn,
+[data-px-theme='mystery'] .px-fullscreen-btn,
+[data-px-theme='manor'] .px-fullscreen-btn,
+[data-px-theme='zoo'] .px-fullscreen-btn,
+[data-px-theme='train'] .px-fullscreen-btn,
+[data-px-theme='lighthouse'] .px-fullscreen-btn,
+[data-px-theme='ghostship'] .px-fullscreen-btn {
+  --px-fs-bg: #5c1e2e;
+  --px-fs-bg2: #38101b;
+  --px-fs-hi: #c96176;
+  --px-fs-lo: #1f070e;
+  --px-fs-fg: #fff1dc;
+  --px-fs-hover-bg: #75273b;
+  --px-fs-hover-bg2: #4c1625;
+  --px-fs-hover-hi: #f08ca0;
+  --px-fs-hover-fg: #ffffff;
+  --px-fs-active-bg: #f59e0b;
+  --px-fs-active-bg2: #c26d06;
+  --px-fs-active-hi: #fef08a;
+  --px-fs-active-lo: #6b3105;
+  --px-fs-active-fg: #1c0b02;
+  --px-fs-focus: #fde047;
 }
 
 .px-modal[data-px-fullscreen='true'] {
@@ -2088,5 +2306,45 @@
 @media (prefers-reduced-motion: reduce) {
   .px-modal {
     animation: none;
+  }
+
+  .px-btn,
+  .px-tile-btn,
+  .px-tab,
+  .px-close,
+  .px-fullscreen-btn,
+  .px-touch-key,
+  .px-touch-pill,
+  [data-px-theme] .stardew-btn {
+    transition: none;
+  }
+
+  .px-btn:hover,
+  .px-btn:active,
+  .px-tile-btn:hover,
+  .px-tile-btn:active,
+  .px-tab:hover,
+  .px-tab:active,
+  .px-close:hover,
+  .px-close:active,
+  .px-fullscreen-btn:hover,
+  .px-fullscreen-btn:active,
+  .px-fullscreen-btn[aria-pressed='true']:hover,
+  .px-fullscreen-btn[aria-pressed='true']:active,
+  [data-px-theme] .stardew-btn:hover,
+  [data-px-theme] .stardew-btn:active {
+    transform: none;
+  }
+
+  .px-range::-webkit-slider-thumb,
+  .px-range::-moz-range-thumb,
+  :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-webkit-slider-thumb,
+  :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-moz-range-thumb {
+    transition: none;
+  }
+
+  .px-range:active::-webkit-slider-thumb,
+  :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:active::-webkit-slider-thumb {
+    transform: none;
   }
 }
