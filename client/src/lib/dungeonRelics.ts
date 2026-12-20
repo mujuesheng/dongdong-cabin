@@ -103,6 +103,50 @@ export interface ActiveRelicSynergy {
   activeDesc: string;
 }
 
+export type SynergyVisualElement = 'fire' | 'frost' | 'storm' | 'arcane';
+
+export interface SynergyVisualProfile {
+  synergyId: string;
+  element: SynergyVisualElement;
+  tier: 2 | 4;
+  name: string;
+  calloutLabel: string;
+  primaryHex: string;
+  secondaryHex: string;
+}
+
+const SYNERGY_VISUAL_CONFIG: Readonly<
+  Record<
+    RelicSynergyId,
+    {
+      element: SynergyVisualElement;
+      resonanceTitle: string;
+      secondaryHex: string;
+    }
+  >
+> = {
+  flame: {
+    element: 'fire',
+    resonanceTitle: '炽焰共鸣',
+    secondaryHex: '#fef08a',
+  },
+  frost: {
+    element: 'frost',
+    resonanceTitle: '凛霜共鸣',
+    secondaryHex: '#e0f2fe',
+  },
+  gale: {
+    element: 'storm',
+    resonanceTitle: '疾雷共鸣',
+    secondaryHex: '#fef9c3',
+  },
+  astral: {
+    element: 'arcane',
+    resonanceTitle: '星穹共鸣',
+    secondaryHex: '#f3e8ff',
+  },
+};
+
 export type DungeonRelicId =
   | 'vampire_fang'
   | 'thunder_charm'
@@ -558,6 +602,76 @@ export function computeActiveRelicSynergies(
     })
     .filter((s) => s.count > 0)
     .sort((a, b) => b.activeTier - a.activeTier || b.count - a.count);
+}
+
+/**
+ * Pure, Node-testable mapper from owned relic IDs to active elemental synergy
+ * visual profiles (2-piece & 4-piece) derived directly from `DUNGEON_BUILD_SYNERGIES`.
+ * Sorted highest tier first, then highest piece count, then catalog order.
+ */
+export function getActiveSynergyVisualProfiles(
+  ownedRelicIds: readonly string[]
+): SynergyVisualProfile[] {
+  if (!ownedRelicIds || ownedRelicIds.length === 0) return [];
+  const uniqueOwned = new Set<string>(ownedRelicIds);
+
+  const matched: Array<{
+    profile: SynergyVisualProfile;
+    count: number;
+    orderIndex: number;
+  }> = [];
+
+  DUNGEON_BUILD_SYNERGIES.forEach((syn, orderIndex) => {
+    let count = 0;
+    for (const relicId of syn.relicIds) {
+      if (uniqueOwned.has(relicId)) count += 1;
+    }
+    if (count < 2) return;
+    const tier: 2 | 4 = count >= 4 ? 4 : 2;
+    const cfg = SYNERGY_VISUAL_CONFIG[syn.id];
+    matched.push({
+      count,
+      orderIndex,
+      profile: {
+        synergyId: syn.id,
+        element: cfg.element,
+        tier,
+        name: syn.name,
+        calloutLabel: `${cfg.resonanceTitle} ${tier}件`,
+        primaryHex: syn.accent,
+        secondaryHex: cfg.secondaryHex,
+      },
+    });
+  });
+
+  matched.sort(
+    (a, b) =>
+      b.profile.tier - a.profile.tier ||
+      b.count - a.count ||
+      a.orderIndex - b.orderIndex
+  );
+
+  return matched.map((m) => m.profile);
+}
+
+/**
+ * Compare previous vs next owned relic IDs and return synergy profiles that
+ * newly activated (tier 2/4) or upgraded from tier 2 to tier 4.
+ */
+export function detectTriggeredSynergyProfiles(
+  prevOwnedRelicIds: readonly string[],
+  nextOwnedRelicIds: readonly string[]
+): SynergyVisualProfile[] {
+  const prevProfiles = getActiveSynergyVisualProfiles(prevOwnedRelicIds);
+  const nextProfiles = getActiveSynergyVisualProfiles(nextOwnedRelicIds);
+  const prevTierById = new Map<string, 2 | 4>();
+  for (const p of prevProfiles) {
+    prevTierById.set(p.synergyId, p.tier);
+  }
+  return nextProfiles.filter((p) => {
+    const prevTier = prevTierById.get(p.synergyId) ?? 0;
+    return p.tier > prevTier;
+  });
 }
 
 /**

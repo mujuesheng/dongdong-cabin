@@ -35,7 +35,7 @@ import { drawNb3ActionPose } from '../lib/nb3SpriteEngine';
 import { drawModularBiomeBgWall, drawModularBiomePlatform } from '../lib/modularHdSprites';
 import { resolvePlayerNb3ActionId } from '../lib/nb3Customization';
 import { soundEngine } from '../lib/sound';
-import { weaponSfx } from '../lib/weaponSfx';
+import { weaponSfx, playRelicSynergyProcSfx } from '../lib/weaponSfx';
 import { dungeonBgmEngine, type ActiveBgmStatus } from '../lib/dungeonBgm';
 import type { BgmMood } from '../lib/dungeonBgmTracks';
 import {
@@ -90,6 +90,8 @@ import {
   RELIC_SYNERGY_META,
   computeActiveRelicSynergies,
   computeRelicBonuses,
+  detectTriggeredSynergyProfiles,
+  getActiveSynergyVisualProfiles,
   getRelicDef,
   markRelicDiscovered,
   rollRelicChoices,
@@ -97,6 +99,7 @@ import {
   type DungeonRelicDef,
   type DungeonRelicId,
   type RelicSynergyId,
+  type SynergyVisualProfile,
 } from '../lib/dungeonRelics';
 import {
   BINDING_MAP,
@@ -1690,6 +1693,16 @@ function createInitialSim() {
       elapsedMs: number;
       durationMs: number;
     } | null,
+    synergyBanner: null as {
+      title: string;
+      subtitle: string;
+      calloutLabel: string;
+      accentHex: string;
+      secondaryHex: string;
+      tier: 2 | 4;
+      elapsedMs: number;
+      durationMs: number;
+    } | null,
     runElapsedMs: 0,
     enemiesDefeated: 0,
     maxCombo: 0,
@@ -2476,6 +2489,10 @@ export function HollowDungeonGame({
   showCodexRef.current = showCodex;
   const ownedRelicsRef = useRef<DungeonRelicId[]>(ownedRelics);
   ownedRelicsRef.current = ownedRelics;
+  const activeSynergyProfilesRef = useRef<SynergyVisualProfile[]>([]);
+  activeSynergyProfilesRef.current = getActiveSynergyVisualProfiles(
+    resolveBindingRules(activeBindings).noRelics ? [] : ownedRelics
+  );
   const relicDraftRef = useRef<DungeonRelicDef[] | null>(relicDraftChoices);
   relicDraftRef.current = relicDraftChoices;
   const activeBindingsRef = useRef<DungeonBindingId[]>(activeBindings);
@@ -3233,6 +3250,55 @@ export function HollowDungeonGame({
     });
   };
 
+  const triggerRelicSynergyFeedback = (
+    prevOwned: readonly DungeonRelicId[],
+    nextOwned: readonly DungeonRelicId[]
+  ) => {
+    const noRelics = getBindingRules().noRelics;
+    const effectivePrev = noRelics ? [] : prevOwned;
+    const effectiveNext = noRelics ? [] : nextOwned;
+    activeSynergyProfilesRef.current = getActiveSynergyVisualProfiles(effectiveNext);
+
+    const triggered = detectTriggeredSynergyProfiles(effectivePrev, effectiveNext);
+    if (triggered.length === 0) return;
+
+    const top = triggered[0];
+    const sim = simRef.current;
+    const resonanceName = top.calloutLabel.replace(/\s+\d+件$/, '');
+    const headline =
+      top.tier === 4
+        ? `[流派共鸣] ${resonanceName}升阶!`
+        : `[流派共鸣] ${resonanceName}激活!`;
+    const synMeta = RELIC_SYNERGY_META[top.synergyId as RelicSynergyId];
+    const tierDesc = synMeta
+      ? top.tier === 4
+        ? synMeta.tier4Desc
+        : synMeta.tier2Desc
+      : '';
+
+    playRelicSynergyProcSfx(top.element);
+    spawnRing(sim.px, sim.py - 18, top.tier === 4 ? 58 : 42, top.primaryHex, 280);
+    spawnText(
+      sim.px,
+      sim.py - 72,
+      `[流派共鸣] ${top.calloutLabel}激活!`,
+      top.primaryHex,
+      true
+    );
+    sim.synergyBanner = {
+      title: headline,
+      subtitle: tierDesc
+        ? `${top.calloutLabel} · ${tierDesc}`
+        : `${top.calloutLabel} · ${top.name}`,
+      calloutLabel: top.calloutLabel,
+      accentHex: top.primaryHex,
+      secondaryHex: top.secondaryHex,
+      tier: top.tier,
+      elapsedMs: 0,
+      durationMs: 2450,
+    };
+  };
+
   const grantClassWeapon = (
     tier: 'starter' | 'normal' | 'elite' | 'legendary',
     sourceTitle: string,
@@ -3551,6 +3617,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -3805,6 +3872,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.diveSlamActive = false;
     sim.chargeActive = false;
@@ -4571,6 +4639,7 @@ export function HollowDungeonGame({
     sim.comboCallout = null;
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.impactFlashRings = [];
     sim.clearedCombatRooms = clearedSet;
     sim.killedEnemyIds = new Set(
@@ -4791,6 +4860,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -4958,6 +5028,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5334,6 +5405,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5523,6 +5595,7 @@ export function HollowDungeonGame({
     sim.comboCallout = null;
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.impactFlashRings = [];
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -5910,6 +5983,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -6204,6 +6278,7 @@ export function HollowDungeonGame({
     sim.bossShockwaves = [];
     sim.bossPhaseCutIn = null;
     sim.secretBanner = null;
+    sim.synergyBanner = null;
     sim.lastFinisherCritAt = 0;
     sim.minions = [];
     sim.hiredMercenary = null;
@@ -8650,6 +8725,12 @@ export function HollowDungeonGame({
         sim.secretBanner.elapsedMs += rawDt;
         if (sim.secretBanner.elapsedMs >= sim.secretBanner.durationMs) {
           sim.secretBanner = null;
+        }
+      }
+      if (sim.synergyBanner) {
+        sim.synergyBanner.elapsedMs += rawDt;
+        if (sim.synergyBanner.elapsedMs >= sim.synergyBanner.durationMs) {
+          sim.synergyBanner = null;
         }
       }
 
@@ -15595,6 +15676,62 @@ export function HollowDungeonGame({
       for (const m of sim.minions) drawMinion(ctx, m, now);
 
       {
+        const activeSynergyTop = activeSynergyProfilesRef.current[0] ?? null;
+        const synergyOrbitCx = sim.benchSitting ? sim.benchX - 2 : sim.px;
+        const synergyOrbitCy = sim.benchSitting ? sim.benchY - 20 : sim.py - 19;
+        const drawSynergyResonanceMotes = (frontLayer: boolean) => {
+          if (!activeSynergyTop) return;
+          const moteCount = activeSynergyTop.tier === 4 ? 3 : 2;
+          const rx = activeSynergyTop.tier === 4 ? 19 : 17;
+          const ry = activeSynergyTop.tier === 4 ? 9 : 8;
+          const angularSpeed = sim.benchSitting
+            ? 0.0014
+            : activeSynergyTop.tier === 4
+              ? 0.0026
+              : 0.0021;
+          const baseAng = now * angularSpeed;
+          const rf = reduceFlashRef.current;
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          for (let mi = 0; mi < moteCount; mi++) {
+            const ang = baseAng + (mi * Math.PI * 2) / moteCount;
+            const sinA = Math.sin(ang);
+            const isFront = sinA >= 0;
+            if (isFront !== frontLayer) continue;
+
+            const bob = Math.sin(now * 0.0042 + mi * 2.1) * 1.4;
+            const mx = Math.round(synergyOrbitCx + Math.cos(ang) * rx);
+            const my = Math.round(synergyOrbitCy + sinA * ry + bob);
+            const twinkle = rf ? 1 : 0.88 + 0.12 * Math.sin(now * 0.009 + mi * 1.7);
+            ctx.globalAlpha = (isFront ? 0.94 : 0.72) * twinkle;
+
+            if (isFront) {
+              // Crisp 3x3 integer-pixel diamond with 1px dark #09080f backing
+              ctx.fillStyle = '#09080f';
+              ctx.fillRect(mx - 2, my - 1, 5, 3);
+              ctx.fillRect(mx - 1, my - 2, 3, 5);
+              ctx.fillStyle = activeSynergyTop.primaryHex;
+              ctx.fillRect(mx - 1, my, 3, 1);
+              ctx.fillRect(mx, my - 1, 1, 3);
+              ctx.fillStyle = activeSynergyTop.secondaryHex;
+              ctx.fillRect(mx, my, 1, 1);
+            } else {
+              // Compact 2x2 integer-pixel back-arc mote with 1px dark #09080f backing
+              ctx.fillStyle = '#09080f';
+              ctx.fillRect(mx - 1, my, 4, 2);
+              ctx.fillRect(mx, my - 1, 2, 4);
+              ctx.fillStyle = activeSynergyTop.primaryHex;
+              ctx.fillRect(mx, my, 2, 2);
+              ctx.fillStyle = activeSynergyTop.secondaryHex;
+              ctx.fillRect(mx, my, 1, 1);
+            }
+          }
+          ctx.restore();
+        };
+
+        drawSynergyResonanceMotes(false);
+
         const isInvuln = sim.invulnMs > 0;
         const isPhasing = sim.dashInvulnMs > 0;
         if (isInvuln) {
@@ -15834,6 +15971,8 @@ export function HollowDungeonGame({
         if (isInvuln) {
           ctx.restore();
         }
+
+        drawSynergyResonanceMotes(true);
 
         // Subtle crisp gold-cyan primed counter glint while Perfect Dodge +25% buff is active!
         if (sim.perfectDodgeCounterMs > 0) {
@@ -17023,6 +17162,87 @@ export function HollowDungeonGame({
         ctx.fillText(sb.subtitle, 1, 13);
         ctx.fillStyle = '#fde68a';
         ctx.fillText(sb.subtitle, 0, 12);
+        ctx.restore();
+      }
+
+      // ---- RELIC SYNERGY ACTIVATION / TIER UPGRADE PIXEL BURST BANNER ----
+      if (sim.synergyBanner && !sim.floorTransition) {
+        const synB = sim.synergyBanner;
+        const rf = reduceFlashRef.current;
+        const inProg = Math.min(1, synB.elapsedMs / 150);
+        const remMs = synB.durationMs - synB.elapsedMs;
+        const outProg = remMs < 260 ? Math.max(0, remMs / 260) : 1;
+        const popScale = inProg < 1 ? 0.86 + 0.14 * easeOutBack(inProg) : 1;
+        const alpha = Math.min(inProg * 1.45, outProg);
+        let bannerY = sim.bossPhaseCutIn ? 174 : 74;
+        if (sim.comboCallout) bannerY += 36;
+        if (sim.secretBanner) bannerY += 50;
+        const bannerW = synB.tier === 4 ? 308 : 284;
+        const bannerH = 40;
+        const cx = Math.round(VIEW_W * 0.5);
+        const cy = Math.round(bannerY + bannerH * 0.5 - (1 - outProg) * 6);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+        ctx.translate(cx, cy);
+        ctx.scale(popScale, popScale);
+
+        const x0 = -Math.round(bannerW / 2);
+        const y0 = -Math.round(bannerH / 2);
+
+        // Stepped elemental pixel ribbon wings (crisp integer-pixel fills only)
+        ctx.fillStyle = '#09080f';
+        ctx.fillRect(x0 - 10, y0 + 6, bannerW + 20, bannerH - 12);
+        ctx.fillStyle = synB.accentHex;
+        ctx.fillRect(x0 - 8, y0 + 8, bannerW + 16, bannerH - 16);
+
+        // Main dark pixel plaque + elemental trim
+        bevelRect(ctx, x0, y0, bannerW, bannerH, '#120d22', synB.accentHex);
+        rect(ctx, x0 + 3, y0 + 2, bannerW - 6, 2, synB.secondaryHex);
+        rect(ctx, x0 + 3, y0 + bannerH - 4, bannerW - 6, 2, synB.accentHex);
+
+        // 4 crisp corner pixel rivets
+        ctx.fillStyle = synB.secondaryHex;
+        ctx.fillRect(x0 - 1, y0 - 1, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 - 1, 3, 3);
+        ctx.fillRect(x0 - 1, y0 + bannerH - 2, 3, 3);
+        ctx.fillRect(x0 + bannerW - 2, y0 + bannerH - 2, 3, 3);
+
+        // Flanking 3x3 pixel diamond glints (honors reduceFlash)
+        if (!rf) {
+          const glintShift = Math.floor(synB.elapsedMs / 130) % 2 === 0 ? -2 : 2;
+          const lx = x0 - 15;
+          const rx = x0 + bannerW + 14;
+          ctx.fillStyle = '#09080f';
+          ctx.fillRect(lx - 2, glintShift - 1, 5, 3);
+          ctx.fillRect(lx - 1, glintShift - 2, 3, 5);
+          ctx.fillRect(rx - 2, -glintShift - 1, 5, 3);
+          ctx.fillRect(rx - 1, -glintShift - 2, 3, 5);
+          ctx.fillStyle = synB.accentHex;
+          ctx.fillRect(lx - 1, glintShift, 3, 1);
+          ctx.fillRect(lx, glintShift - 1, 1, 3);
+          ctx.fillRect(rx - 1, -glintShift, 3, 1);
+          ctx.fillRect(rx, -glintShift - 1, 1, 3);
+          ctx.fillStyle = synB.secondaryHex;
+          ctx.fillRect(lx, glintShift, 1, 1);
+          ctx.fillRect(rx, -glintShift, 1, 1);
+        }
+
+        // Main synergy callout headline
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px "Microsoft YaHei", monospace';
+        ctx.fillStyle = '#09080f';
+        ctx.fillText(synB.title, 1, -2);
+        ctx.fillStyle = synB.secondaryHex;
+        ctx.fillText(synB.title, 0, -3);
+
+        // Crisp elemental bonus subtitle
+        ctx.font = '700 10px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#09080f';
+        ctx.fillText(synB.subtitle, 1, 12);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillText(synB.subtitle, 0, 11);
         ctx.restore();
       }
 
@@ -19223,8 +19443,9 @@ export function HollowDungeonGame({
                           if (endlessIntermission.claimed) return;
                           soundEngine.playSecretUnlock();
                           markRelicDiscovered(rel.id);
-                          const prevBonuses = computeRelicBonuses(ownedRelicsRef.current);
-                          const nextOwned = [...ownedRelicsRef.current, rel.id];
+                          const prevOwned = ownedRelicsRef.current;
+                          const prevBonuses = computeRelicBonuses(prevOwned);
+                          const nextOwned = [...prevOwned, rel.id];
                           setOwnedRelics(nextOwned);
                           ownedRelicsRef.current = nextOwned;
                           const sim = simRef.current;
@@ -19243,15 +19464,7 @@ export function HollowDungeonGame({
                             sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + summonDelta);
                           }
                           spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
-                          if (willTriggerTier > 0) {
-                            spawnText(
-                              sim.px,
-                              sim.py - 72,
-                              `流派共鸣 · ${synMeta.name} ${willTriggerTier}件激活!`,
-                              synMeta.hex,
-                              true
-                            );
-                          }
+                          triggerRelicSynergyFeedback(prevOwned, nextOwned);
                           const updated: EndlessIntermissionState = {
                             ...endlessIntermission,
                             claimed: true,
@@ -19978,8 +20191,9 @@ export function HollowDungeonGame({
                       onClick={() => {
                         soundEngine.playSecretUnlock();
                         markRelicDiscovered(rel.id);
-                        const prevBonuses = computeRelicBonuses(ownedRelicsRef.current);
-                        const nextOwned = [...ownedRelicsRef.current, rel.id];
+                        const prevOwned = ownedRelicsRef.current;
+                        const prevBonuses = computeRelicBonuses(prevOwned);
+                        const nextOwned = [...prevOwned, rel.id];
                         setOwnedRelics(nextOwned);
                         ownedRelicsRef.current = nextOwned;
                         const sim = simRef.current;
@@ -19999,15 +20213,7 @@ export function HollowDungeonGame({
                         }
                         setRelicDraftChoices(null);
                         spawnText(sim.px, sim.py - 46, `获得遗物【${rel.name}】!`, rm.hex, true);
-                        if (willTriggerTier > 0) {
-                          spawnText(
-                            sim.px,
-                            sim.py - 72,
-                            `流派共鸣 · ${synMeta.name} ${willTriggerTier}件激活!`,
-                            synMeta.hex,
-                            true
-                          );
-                        }
+                        triggerRelicSynergyFeedback(prevOwned, nextOwned);
                         if (bossRushRef.current.active && bossRushRef.current.round < BOSS_RUSH_TOTAL_ROUNDS) {
                           advanceBossRushNextRound();
                         } else {
