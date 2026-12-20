@@ -18678,10 +18678,10 @@ export function HollowDungeonGame({
           className="fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/78 p-4"
         >
           <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center">
-            <div className="px-modal-head justify-center">
-              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap justify-center">
+              <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="sparkle" size={16} />
-                <span>{stripUiEmojis(popup.title)}</span>
+                <span className="truncate">{stripUiEmojis(popup.title)}</span>
               </h3>
             </div>
             <div className="p-4">
@@ -18967,17 +18967,18 @@ export function HollowDungeonGame({
             className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-4xl"
           >
             {/* Header */}
-            <div className="px-modal-head flex-wrap px-4 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="flex items-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <h3 className="flex min-w-0 items-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                   <PixelUiIcon name="sword" size={18} />
-                  <span>柯基教官武器库</span>
+                  <span className="truncate">柯基教官武器库</span>
                 </h3>
-                <span className="px-plate font-mono text-[10px]">
-                  {filteredTrainingWeapons.length} / {TOTAL_WEAPON_COUNT} · {MAX_SUMMON_SLOTS}召唤位
+                <span className="px-plate shrink-0 whitespace-nowrap font-mono text-[10px]">
+                  {filteredTrainingWeapons.length}/{TOTAL_WEAPON_COUNT}
+                  <span className="hidden sm:inline"> · {MAX_SUMMON_SLOTS}召唤位</span>
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <label className="px-plate cursor-pointer gap-1.5 text-[11px]">
                   <input
                     type="checkbox"
@@ -19158,28 +19159,28 @@ export function HollowDungeonGame({
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl">
-            <div className="px-modal-head flex-wrap px-4 py-2.5">
-              <div className="flex items-center gap-2">
+            <div className="px-modal-head flex-nowrap gap-2 px-4 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="dungeon" size={18} />
-                <h3 className="text-base font-black text-[var(--px-head-fg)]">
+                <h3 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
                   无尽深渊 · 第 {endlessIntermission.clearedFloor} 层肃清
                 </h3>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-plate inline-flex items-center gap-1 font-mono text-[10px] text-amber-200">
+              <div className="flex shrink-0 items-center gap-1.5">
+                <span className="px-plate inline-flex shrink-0 whitespace-nowrap items-center gap-1 font-mono text-[10px] text-amber-200">
                   <PixelUiIcon name="honey" size={12} />
                   <span>
                     +{endlessIntermission.honeyEarned}
                     {endlessIntermission.bonusHoney > 0 ? ` (+${endlessIntermission.bonusHoney})` : ''}
                   </span>
                 </span>
-                <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+                <span className="px-plate hidden shrink-0 whitespace-nowrap items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
                   <PixelUiIcon name={resolveBindingRules(activeBindings).noHeal ? 'lock' : 'heart'} size={12} />
                   <span>
                     {resolveBindingRules(activeBindings).noHeal ? '断泉锁生效 · 魂补满' : '+2 HP · 满魂'}
                   </span>
                 </span>
-                <span className="px-plate inline-flex items-center gap-1 font-mono text-[10px] text-fuchsia-200">
+                <span className="px-plate inline-flex shrink-0 whitespace-nowrap items-center gap-1 font-mono text-[10px] text-fuchsia-200">
                   <PixelUiIcon name="trophy" size={12} />
                   <span>
                     最佳 F{endlessIntermission.bestFloor}
@@ -19436,10 +19437,10 @@ export function HollowDungeonGame({
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
-            <div className="px-modal-head justify-center">
-              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap justify-center">
+              <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="dungeon" size={17} />
-                <span>无尽深渊 · 第 {endlessGameOver.reachedFloor} 层止步</span>
+                <span className="truncate">无尽深渊 · 第 {endlessGameOver.reachedFloor} 层止步</span>
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
@@ -19519,10 +19520,10 @@ export function HollowDungeonGame({
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
-            <div className="px-modal-head justify-center">
-              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap justify-center">
+              <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="crown" size={18} />
-                <span>Boss 车轮战 {BOSS_RUSH_TOTAL_ROUNDS}/{BOSS_RUSH_TOTAL_ROUNDS} 全通！</span>
+                <span className="truncate">Boss 车轮战 {BOSS_RUSH_TOTAL_ROUNDS}/{BOSS_RUSH_TOTAL_ROUNDS} 全通！</span>
               </h3>
             </div>
             <div className="overflow-y-auto p-5">
@@ -19599,24 +19600,24 @@ export function HollowDungeonGame({
         return (
           <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86 p-2.5 sm:p-4">
             <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl text-center">
-              <div className="px-modal-head flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+              <div className="px-modal-head flex-nowrap gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="crown" size={18} />
-                  <h3 className="text-sm font-black text-[var(--px-head-fg)] sm:text-base">
+                  <h3 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
                     {isRush
                       ? `Boss 车轮战 ${bossPostDraft.round}/${bossPostDraft.totalRounds ?? BOSS_RUSH_TOTAL_ROUNDS} 胜利 · ${bossPostDraft.bossName} 已击破`
                       : `首领讨伐胜利 · ${bossPostDraft.bossName} 战利品三选一`}
                   </h3>
                 </div>
-                <div className="flex items-center gap-1.5 text-[10px]">
+                <div className="flex shrink-0 items-center gap-1.5 text-[10px]">
                   {bossPostDraft.honeyEarned ? (
-                    <span className="px-plate inline-flex items-center gap-1 font-mono text-amber-200">
+                    <span className="px-plate inline-flex shrink-0 whitespace-nowrap items-center gap-1 font-mono text-amber-200">
                       <PixelUiIcon name="honey" size={12} />
                       <span>+{bossPostDraft.honeyEarned}</span>
                     </span>
                   ) : null}
                   {isRush && (
-                    <span className="px-plate inline-flex items-center gap-1 text-emerald-200">
+                    <span className="px-plate hidden shrink-0 whitespace-nowrap items-center gap-1 text-emerald-200 sm:inline-flex">
                       <PixelUiIcon name={bRules.noHeal ? 'lock' : 'heart'} size={12} />
                       <span>{bRules.noHeal ? '断泉锁 · 满魂' : '+3 HP · 满魂'}</span>
                     </span>
@@ -19947,10 +19948,10 @@ export function HollowDungeonGame({
       {relicDraftChoices && relicDraftChoices.length > 0 && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
           <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl text-center">
-            <div className="px-modal-head justify-center">
-              <h3 className="flex items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
+            <div className="px-modal-head flex-nowrap justify-center">
+              <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name={bossRushInfo.active ? 'crown' : 'sparkle'} size={17} />
-                <span>
+                <span className="truncate">
                   {bossRushInfo.active
                     ? `车轮战 ${bossRushInfo.round}/${BOSS_RUSH_TOTAL_ROUNDS} 胜利 · 圣物三选一`
                     : '战利品祝福 · 圣物三选一'}

@@ -5,12 +5,12 @@
  * into a hardware-accelerated `#version 300 es` WebGL2 HD-2D render surface while preserving
  * 100% of existing mouse/touch hitboxes, SVG overlays, HUDs, modals, and 0-crash fallback.
  *
- * Docked as a tiny translucent `⚡` micro-tab at the mid-right viewport edge (zero overlap with
+ * Docked as a tiny translucent Zap micro-tab at the mid-right viewport edge (zero overlap with
  * top HUD bars, minimaps, mystery headers, or bottom virtual gamepads across all viewports!).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Sparkles, X, Zap } from 'lucide-react';
+import { Monitor, Sparkles, X, Zap } from 'lucide-react';
 import {
   WebGL2PixelEngine,
   isWebGL2Supported,
@@ -460,7 +460,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     >
       {panelOpen && (
         <div className="px-modal w-[236px]">
-          <div className="px-modal-head py-1.5 px-2.5">
+          <div className="px-modal-head flex-nowrap py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-[#fbbf24]" />
               <span className="text-[11px] font-black">画质管线</span>
@@ -484,7 +484,14 @@ export const GlobalWebGL2Runtime: React.FC = () => {
               onClick={() => updatePrefs({ ...prefs, enabled: !prefs.enabled })}
               className={`px-btn ${prefs.enabled ? 'px-btn-accent' : ''}`}
             >
-              {prefs.enabled ? '⚡ 开启' : '2D'}
+              {prefs.enabled ? (
+                <span className="inline-flex items-center gap-1">
+                  <Zap className="h-3 w-3" />
+                  <span>开启</span>
+                </span>
+              ) : (
+                '2D'
+              )}
             </button>
           </div>
 
@@ -505,7 +512,10 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-1.5">
-            <span className="text-[10px] font-bold opacity-85">📺 复古CRT</span>
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold opacity-85">
+              <Monitor className="h-3 w-3" />
+              <span>复古CRT</span>
+            </span>
             <div className="grid grid-cols-3 gap-1">
               {([
                 { id: 'off', label: '关' },

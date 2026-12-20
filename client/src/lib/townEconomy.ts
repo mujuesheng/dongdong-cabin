@@ -2,7 +2,7 @@
  * Unified persistent Town Wallet, Codex & Collection system for 《东东的小屋》.
  *
  * Persists town progression metadata in `localStorage` under `dongdong_town_meta_v1`
- * and synchronizes Honey Coins (🍯 蜜罐币) directly with `loadLyingFlatSave()` /
+ * and synchronizes Honey Coins (蜜罐币) directly with `loadLyingFlatSave()` /
  * `saveLyingFlatSave()` from `./lyingFlatTypes` so Fishing, Farming, Hot Spring,
  * Night Market Gachapon, and Lying Flat all share ONE unified coin balance.
  */
@@ -996,7 +996,7 @@ function getFishingRarityBoostDirect(): number {
 }
 
 /**
- * Reads the unified Honey Coin (🍯 蜜罐币) balance shared across all town activities.
+ * Reads the unified Honey Coin (蜜罐币) balance shared across all town activities.
  */
 export function getTownHoneyCoins(): number {
   return loadLyingFlatSave().honeyCoins;
@@ -1027,7 +1027,7 @@ export function addTownHoneyCoins(delta: number): number {
 }
 
 /**
- * Sets the unified Honey Coin (🍯 蜜罐币) balance directly to an exact non-negative integer.
+ * Sets the unified Honey Coin (蜜罐币) balance directly to an exact non-negative integer.
  */
 export function setTownHoneyCoins(amount: number): number {
   const save = loadLyingFlatSave();

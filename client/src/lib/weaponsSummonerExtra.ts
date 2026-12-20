@@ -1061,7 +1061,7 @@ export const SUMMONER_EXTRA_WEAPONS: FurryWeaponDef[] = [
     classId: 'summoner',
     name: '闹钟机杖',
     enName: 'Alarm-Clock Bomber Staff',
-    emoji: '⏰',
+    emoji: '◆',
     rarity: 'epic',
     damage: 4.15,
     cooldown: 315,

@@ -576,7 +576,7 @@ export function PixelCabinExterior({
             fill="#593318"
             fontFamily="Microsoft YaHei, PingFang SC, sans-serif"
           >
-            ▶ 点击推门进入
+            ► 点击推门进入
           </text>
         </g>
 

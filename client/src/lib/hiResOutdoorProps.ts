@@ -4812,7 +4812,7 @@ export function drawHiResStationScene(
 export type KoiBenchStyle = 'park' | 'station' | 'dock' | 'onsen';
 
 /**
- * Multi-tier carved marble-stone & golden-trim pixel Wishing Fountain (✨ 星愿喷泉)
+ * Multi-tier carved marble-stone & golden-trim pixel Wishing Fountain (◆ 星愿喷泉)
  * with animated sparkling aqua streams, concentric basin ripples, and gleaming
  * sunken wishing coins. Anchor (x, y) is the ground-center base in 640×360 coords.
  */

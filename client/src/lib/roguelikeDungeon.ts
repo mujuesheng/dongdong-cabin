@@ -3265,7 +3265,7 @@ export function drawTreasureChest(
       rect(ctx, cx + 3, top - 4, 2, 2, '#fef08a');
     }
 
-    // Center Clasp Emblem: Distinct Weapon Crest (⚔️) vs Coin Medallion (🪙)!
+    // Center Clasp Emblem: Distinct Weapon Crest (Crossed Blades) vs Coin Medallion (Gold Coin)!
     if (kind === 'gold') {
       // Gleaming octagonal gold coin medallion on front clasp
       bevelRect(ctx, cx - 5, top + 5, 10, 9, '#b45309', '#120c18');

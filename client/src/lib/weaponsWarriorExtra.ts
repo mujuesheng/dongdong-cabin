@@ -765,7 +765,7 @@ export const WARRIOR_EXTRA_WEAPONS: FurryWeaponDef[] = [
     classId: 'warrior',
     name: '机械键盘',
     enName: 'Red-Switch Keyboard',
-    emoji: '⌨️',
+    emoji: '◆',
     rarity: 'fine',
     damage: 3.5,
     cooldown: 168,

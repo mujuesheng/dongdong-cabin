@@ -2,7 +2,7 @@ import type { FurryWeaponDef } from './furryWeapons';
 import type { WeaponVfxProfile } from './weaponSignatureVfx';
 
 // =============================================================================
-// STUDENT CLASS FULL ARSENAL (100 UNIQUE WEAPONS — 「🎓 学园优等生」)
+// STUDENT CLASS FULL ARSENAL (100 UNIQUE WEAPONS — 「学园优等生」)
 // Rarity Split: 26 Common (incl. 2 Starters) | 30 Fine | 26 Epic | 18 Legendary
 // Category Split (25 each):
 //   1. Campus Melee / Stationery / Yoyos / Recess Gear (25: 7C / 8F / 6E / 4L)

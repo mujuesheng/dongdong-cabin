@@ -1823,16 +1823,16 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <span className="inline-flex items-center gap-1.5 text-xs font-black">
+            <div className="px-modal-head flex-nowrap">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
                 <PixelUiIcon name="emote" size={14} />
-                <span>角色气泡表情</span>
+                <span className="truncate">角色气泡表情</span>
               </span>
               <button
                 type="button"
                 onClick={() => setEmoteBarOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1865,7 +1865,7 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
+            <div className="px-modal-head flex-nowrap">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="paw" size={16} />
                 <span className="truncate text-sm font-black">
@@ -1879,7 +1879,7 @@ export function PixelBuildingInterior({
                 type="button"
                 onClick={() => setActiveNpcDialog(null)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2023,16 +2023,16 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-lg max-h-[88dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="notes" size={15} />
-                <span>风语酒馆 · 委托悬赏板 & 活态客簿</span>
+                <span className="truncate">风语酒馆 · 委托悬赏板 & 活态客簿</span>
               </div>
               <button
                 type="button"
                 onClick={() => setTavernBoardOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2197,16 +2197,16 @@ export function PixelBuildingInterior({
             className="px-modal w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
-              <div className="flex items-center gap-2 text-sm font-black">
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} />
-                <span>《雾海守夜人航海志》</span>
+                <span className="truncate">《雾海守夜人航海志》</span>
               </div>
               <button
                 type="button"
                 onClick={() => setLogbookModalOpen(false)}
                 aria-label="关闭"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>

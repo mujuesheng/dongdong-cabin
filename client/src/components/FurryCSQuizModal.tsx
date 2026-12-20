@@ -1451,7 +1451,7 @@ const QUESTION_BANK: readonly QuizQuestion[] = [
       '¬P ∧ Q 与 Q → P',
       '¬P ∨ Q 与逆否命题 ¬Q → ¬P',
       'P ∧ ¬Q 与否命题 ¬P → ¬Q',
-      'P ↔ Q 与 ¬P ∨ ¬Q',
+      'P ⇔ Q 与 ¬P ∨ ¬Q',
     ],
     correctIndex: 1,
     explanation:

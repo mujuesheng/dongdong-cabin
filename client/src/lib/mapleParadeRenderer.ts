@@ -115,7 +115,7 @@ export interface MapleSpriteRect {
 
 /**
  * Exact 1:1 logical 640×360 bounding boxes matching every painted prop in the 1280×720 artwork.
- * Shared between `🔍 提示框` fitted corner brackets and 2D click hit-testing.
+ * Shared between `◆ 提示框` fitted corner brackets and 2D click hit-testing.
  */
 export const MAPLE_PROP_RECTS: Readonly<Record<string, MapleSpriteRect>> = {
   // Scene 1: Hanging copper wind-chime under main crimson Torii crossbeam
@@ -3299,7 +3299,7 @@ function drawScenePortalLabels(ctx: CanvasRenderingContext2D, state: MapleRender
     const isLeft = door.side === 'left';
     const dy = 148;
     const arrow = door.locked
-      ? `🔒 ${door.label}`
+      ? `[锁] ${door.label}`
       : isLeft
         ? `← ${door.label}`
         : `${door.label} →`;
@@ -3491,7 +3491,7 @@ function drawWalkTargetBeacon(
 }
 
 function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRenderState): void {
-  // Default-hidden hint boxes: draw NOTHING over clues/mechanisms unless player toggles `🔍 提示框` ON!
+  // Default-hidden hint boxes: draw NOTHING over clues/mechanisms unless player toggles `◆ 提示框` ON!
   if (!state.showHints || !state.hotspots.length) return;
   const t = state.time;
 
@@ -3569,7 +3569,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: MapleRende
     drawCorner(x2, y2, -1, -1);
 
     // Compact fitted label pill tightly positioned directly above the sprite's top edge
-    const labelText = hs.completed ? `✓ ${hs.label}` : `${hs.emoji} ${hs.label}`;
+    const labelText = hs.completed ? `[完] ${hs.label}` : `${hs.emoji} ${hs.label}`;
     ctx.font = '700 9.5px "Microsoft YaHei", "PingFang SC", monospace';
     const tw = Math.ceil(ctx.measureText(labelText).width);
     const pw = Math.max(48, Math.min(168, tw + 12));

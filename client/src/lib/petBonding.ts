@@ -2,7 +2,7 @@
  * Persistent Pet Affection, Bonding & Care system for 《东东的小屋》.
  *
  * Persists pet bond progression in `localStorage` under `dongdong_pet_bond_v1`
- * and integrates directly with the unified Town Honey Coin wallet (`🍯 蜜罐币`)
+ * and integrates directly with the unified Town Honey Coin wallet (`蜜罐币`)
  * from `./townEconomy`.
  */
 
@@ -121,7 +121,7 @@ export const MAX_PET_LEVEL = PET_LEVEL_THRESHOLDS.length;
 
 /**
  * Celebratory Level-Up Gift Box (升级礼盒) Honey Coin rewards when reaching Lv.2..Lv.10.
- * Balanced between +15 🍯 and +60 🍯.
+ * Balanced between +15 蜜罐币 and +60 蜜罐币.
  */
 export const PET_LEVEL_UP_GIFTS: Readonly<Record<number, number>> = {
   2: 15,

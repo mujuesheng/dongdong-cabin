@@ -262,7 +262,7 @@ export function spawnHorrorChaser(
   chase.roarCd = 2.6;
   chase.proximity = 0.3;
   chase.bannerText =
-    opts.bannerText ?? '⚠️ 诡异破壁而出！快逃向左右房门离开当前场景！';
+    opts.bannerText ?? '! 诡异破壁而出！快逃向左右房门离开当前场景！';
   chase.bloodDrops = [];
   chase.burstShake = 1.0;
 
@@ -716,9 +716,9 @@ export function renderHorrorChaseOverlay(
   ctx.font = 'bold 11px "Microsoft YaHei", monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.fillText('◀ 逃离房门!', 12, Math.round(h * 0.56));
+  ctx.fillText('← 逃离房门!', 12, Math.round(h * 0.56));
   ctx.textAlign = 'right';
-  ctx.fillText('逃离房门! ▶', w - 12, Math.round(h * 0.56));
+  ctx.fillText('逃离房门! →', w - 12, Math.round(h * 0.56));
 
   // 6. Urgent top-center panic strip
   const bw = 348;

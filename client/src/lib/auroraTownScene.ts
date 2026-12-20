@@ -1,5 +1,5 @@
 /**
- * ❄️ 《极光雪松镇》 (Aurora Pine Town)
+ * ◆ 《极光雪松镇》 (Aurora Pine Town)
  * Koi-Density 1280×720 Native Hi-Res Pixel Art Renderer, Collision Map,
  * Interactive Landmarks & 72×96 Offscreen-Cached Exclusive Alpine NPCs.
  *
@@ -3374,7 +3374,7 @@ export function drawNPC_PolarRanger(
   endHiRes(ctx);
 }
 
-/** NPC #3: 企鹅滑冰教练「圆滚滚」 (🐧) — 72×96 Cached Sprite gliding on Starlight Frozen Lake */
+/** NPC #3: 企鹅滑冰教练「圆滚滚」 — 72×96 Cached Sprite gliding on Starlight Frozen Lake */
 export function drawNPC_PenguinCoach(
   ctx: CanvasRenderingContext2D,
   baseX: number,

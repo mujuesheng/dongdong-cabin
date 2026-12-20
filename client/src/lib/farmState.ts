@@ -208,7 +208,7 @@ export function normalizeFarmCropId(cropId?: string | null): string {
 
 /**
  * Resolves a crop ID into its strongly-typed `FarmCropDef`, falling back to
- * the starter crop (`🍓 甜草莓`) if unrecognized.
+ * the starter crop (`甜草莓`) if unrecognized.
  */
 export function resolveFarmCrop(cropId?: string | null): FarmCropDef {
   const canonicalId = normalizeFarmCropId(cropId);
@@ -462,7 +462,7 @@ export function getFarmGrowthSummary(
   const shortLabel =
     readyCount > 0
       ?` ${readyCount}块已成熟`
-      : `⏳ ${formatDurationZh(safeEarliest)}后熟`;
+      : `~ ${formatDurationZh(safeEarliest)}后熟`;
   return { readyCount, earliestMatureMs: safeEarliest, shortLabel };
 }
 
@@ -566,7 +566,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     };
   }
 
-  // Harvest mature crop (stage === 2) with 东东 bond perk, 庭院星辉喷泉 & ★ 星辉品质 multipliers
+  // Harvest mature crop (stage === 2) with 东东 bond perk, 庭院星辉喷泉 & ◆ 星辉品质 multipliers
   const yieldMult = getFarmYieldMultiplier();
   const baseCoins = Math.round(crop.sellCoins * yieldMult);
   const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
@@ -629,7 +629,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
 
 /**
  * 1-Click Batch Harvest: settles elapsed growth, harvests all mature (`stage >= 2`) plots
- * with Star-Quality (`★ 星辉品质`) rolls, grants Honey Coins + Fresh Crop Stock, and replants.
+ * with Star-Quality (`◆ 星辉品质`) rolls, grants Honey Coins + Fresh Crop Stock, and replants.
  */
 export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFarmResult {
   const safeNow = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Date.now();
@@ -702,7 +702,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
 
   const message =
     starCount > 0
-      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ★ 星辉品质），获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`
+      ? `一键丰收 ${harvestedCount} 块作物（含 ${starCount} 份 ◆ 星辉品质），获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`
       : `一键丰收 ${harvestedCount} 块作物，获得 +${totalCoins} 蜜罐币、鲜菜食材 +${freshCropsAdded}！`;
 
   return {
@@ -859,7 +859,7 @@ export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResul
     ok: true,
     wateredCount,
     state: nextState,
-    message: `已为 ${wateredCount} 块菜地一键浇灌山泉水（加速 30 分钟，提升 ★ 星辉品质概率）。`,
+    message: `已为 ${wateredCount} 块菜地一键浇灌山泉水（加速 30 分钟，提升 ◆ 星辉品质概率）。`,
   };
 }
 

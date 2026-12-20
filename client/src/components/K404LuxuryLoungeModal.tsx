@@ -1529,7 +1529,7 @@ export function K404LuxuryLoungeModal({
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* Header Bar */}
-        <div className="px-modal-head flex-wrap gap-2 px-3.5 py-2 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:!py-1.5">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:!py-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#4a1013] shadow-[inset_0_2px_0_#c9473d,inset_0_-2px_0_#24090c]">
               <PixelUiIcon name="sparkle" size={16} />
@@ -1713,7 +1713,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向左走"
                   >
-                    ◀
+                    ◄
                   </button>
                   <button
                     type="button"
@@ -1746,7 +1746,7 @@ export function K404LuxuryLoungeModal({
                     className="px-btn h-8 w-9 touch-none px-0 text-xs"
                     aria-label="向右走"
                   >
-                    ▶
+                    ►
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">

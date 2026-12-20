@@ -1495,7 +1495,7 @@ export function AquariumModal({
             fish.munchCooldown = 0.35;
             fish.excitedTimer = 1.2;
 
-            // Spawn crisp bubble pop + floating +1 ♥ & sparkles
+            // Spawn crisp bubble pop + floating +1 heart & sparkles
             particles.push({
               x: pel.x,
               y: pel.y - 6,
@@ -1925,7 +1925,7 @@ export function AquariumModal({
         ctx.restore();
       }
 
-      // (M) Burst & Floating Particles (+1 ♥, sparkles, ripples)
+      // (M) Burst & Floating Particles (+1 heart, sparkles, ripples)
       for (const pt of particles) {
         const progress = pt.life / pt.maxLife;
         const alpha = Math.max(0, 1 - progress);
