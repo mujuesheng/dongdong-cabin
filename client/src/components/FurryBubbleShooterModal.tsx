@@ -74,6 +74,53 @@ type GamePhase = 'ready' | 'playing' | 'paused' | 'stageClear' | 'victory' | 'ga
 type GameMode = 'stages' | 'endless';
 type BubbleColorId = 0 | 1 | 2 | 3 | 4 | 5;
 
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getBubbleHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 10000) {
+    return {
+      grade: 'S',
+      title: '星穹泡王',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 5500) {
+    return {
+      grade: 'A',
+      title: '连锁大师',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 2500) {
+    return {
+      grade: 'B',
+      title: '星光射手',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '泡泡萌新',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
 interface BubbleBestRecord {
   bestScore: number;
   maxStage: number;
@@ -186,6 +233,7 @@ interface HudSnapshot {
   nextColor: BubbleColorId;
   lastRewardCoins: number;
   sessionCoins: number;
+  isNewRecord: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -840,6 +888,7 @@ interface EngineState {
   labels: FloatingLabel[];
   stars: BgStar[];
   score: number;
+  previousBest: number;
   combo: number;
   maxCombo: number;
   poppedTotal: number;
@@ -869,6 +918,7 @@ export function FurryBubbleShooterModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -892,6 +942,7 @@ export function FurryBubbleShooterModal({
     nextColor: 1,
     lastRewardCoins: 0,
     sessionCoins: 0,
+    isNewRecord: false,
   });
 
   const stateRef = useRef<EngineState>({
@@ -920,6 +971,7 @@ export function FurryBubbleShooterModal({
     labels: [],
     stars: createBgStars(),
     score: 0,
+    previousBest: 0,
     combo: 0,
     maxCombo: 0,
     poppedTotal: 0,
@@ -1010,6 +1062,7 @@ export function FurryBubbleShooterModal({
       nextColor: s.nextColor,
       lastRewardCoins: s.lastRewardCoins,
       sessionCoins: s.sessionCoins,
+      isNewRecord: s.score > 0 && s.score > s.previousBest,
     });
   }, []);
 
@@ -1132,6 +1185,7 @@ export function FurryBubbleShooterModal({
 
       if (resetRunStats) {
         s.score = 0;
+        s.previousBest = loadBestRecord().bestScore;
         s.combo = 0;
         s.maxCombo = 0;
         s.poppedTotal = 0;
@@ -1141,6 +1195,7 @@ export function FurryBubbleShooterModal({
         s.sessionCoins = 0;
         s.lastRewardCoins = 0;
       }
+      s.keys = { left: false, right: false };
 
       if (mode === 'stages') {
         const stage = STAGES[clampedIdx];
@@ -1208,6 +1263,8 @@ export function FurryBubbleShooterModal({
     const s = stateRef.current;
     if (s.phase === 'playing') {
       s.phase = 'paused';
+      s.keys.left = false;
+      s.keys.right = false;
       playSfx('click');
       syncHud();
     } else if (s.phase === 'paused') {
@@ -1311,6 +1368,7 @@ export function FurryBubbleShooterModal({
     s.currentColor = 0;
     s.nextColor = 1;
     s.score = 0;
+    s.previousBest = loadBestRecord().bestScore;
     s.combo = 0;
     s.maxCombo = 0;
     s.poppedTotal = 0;
@@ -1321,25 +1379,52 @@ export function FurryBubbleShooterModal({
     syncHud();
   }, [open, syncHud]);
 
-  // Keyboard Controls: A/D or Left/Right aim, W/Up/Enter fire, Space swap, P pause, Esc close
+  // Keyboard Controls: A/D or Left/Right aim, W/Up/Enter fire, Space swap, P pause, R restart, Fullscreen-First Esc
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx('click');
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
 
-      const s = stateRef.current;
-      if (e.key === 'p' || e.key === 'P') {
-        e.preventDefault();
-        togglePause();
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
         return;
       }
+
+      const s = stateRef.current;
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (s.phase === 'playing' || s.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyR' && !e.repeat) {
+        if (s.phase === 'paused' || s.phase === 'gameover' || s.phase === 'victory') {
+          e.preventDefault();
+          if (s.mode === 'endless') startEndlessRun();
+          else if (s.phase === 'victory') startStageRun(0);
+          else startStageRun(s.stageIndex);
+        }
+        return;
+      }
+
+      if (s.phase === 'paused') return;
 
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
@@ -1375,13 +1460,19 @@ export function FurryBubbleShooterModal({
       }
     };
 
+    const onBlur = () => {
+      stateRef.current.keys = { left: false, right: false };
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
-  }, [advanceNextStage, fireBubble, onClose, open, startStageRun, swapBubbles, togglePause]);
+  }, [advanceNextStage, fireBubble, onClose, open, playSfx, startEndlessRun, startStageRun, swapBubbles, togglePause]);
 
   // Main 60fps Game Loop & Renderer
   useEffect(() => {
@@ -1894,6 +1985,7 @@ export function FurryBubbleShooterModal({
 
     const update = (dt: number) => {
       const s = stateRef.current;
+      if (s.phase === 'paused') return;
 
       // Smooth ceiling animation
       if (Math.abs(s.targetCeilingY - s.ceilingY) > 0.25) {
@@ -2383,6 +2475,7 @@ export function FurryBubbleShooterModal({
   const curBubbleMeta = BUBBLE_COLORS[hud.currentColor];
   const nextBubbleMeta = BUBBLE_COLORS[hud.nextColor];
   const unlockedMaxStage = Math.min(STAGES.length, Math.max(1, best.maxStage));
+  const honorGrade = getBubbleHonorGrade(hud.score);
 
   return (
     <div
@@ -2391,17 +2484,18 @@ export function FurryBubbleShooterModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="bubble" size={24} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               福瑞星光泡泡龙
             </h2>
-            <span className="px-plate inline-flex items-center gap-1 text-[10px]">
+            <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] sm:inline-flex">
               <PixelUiIcon name={hud.mode === 'endless' ? ENDLESS_META.icon : activeStage.icon} size={11} />
               <span>
                 {hud.mode === 'endless'
@@ -2411,8 +2505,8 @@ export function FurryBubbleShooterModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate shrink-0 whitespace-nowrap py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
@@ -2420,7 +2514,7 @@ export function FurryBubbleShooterModal({
               type="button"
               onClick={swapBubbles}
               disabled={hud.phase !== 'playing'}
-              className="px-btn disabled:opacity-40"
+              className="px-btn hidden shrink-0 whitespace-nowrap disabled:opacity-40 sm:inline-flex"
               title="交换当前球与下颗球 (Space / 右键)"
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -2430,29 +2524,34 @@ export function FurryBubbleShooterModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn px-btn-icon disabled:opacity-40"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
               title="暂停 / 继续 (P)"
             >
               {hud.phase === 'paused' ? (
-                <Play className="h-3.5 w-3.5" />
+                <Play className="h-3.5 w-3.5 fill-current" />
               ) : (
                 <Pause className="h-3.5 w-3.5" />
               )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
             </button>
             <button
               type="button"
               onClick={() =>
                 hud.mode === 'endless' ? startEndlessRun() : startStageRun(hud.stageIndex)
               }
-              className="px-btn px-btn-icon"
-              title="重开本关"
+              className="px-btn px-btn-icon shrink-0"
+              title="重开本关 (R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2460,7 +2559,7 @@ export function FurryBubbleShooterModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -2472,7 +2571,7 @@ export function FurryBubbleShooterModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[220px] w-full">
+            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#09071a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2587,39 +2686,43 @@ export function FurryBubbleShooterModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1c2044] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-pink-200" />
-                  </div>
-                  <h3 className="mt-1 text-xl font-black text-white">星光炮台暂停中</h3>
-                  <p className="mt-1 text-xs text-slate-300">
-                    当前得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> ·
-                    剩余泡泡 <strong className="text-pink-300">{hud.remainingBubbles}</strong>
-                  </p>
-                  <div className="mt-4 flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePause();
-                      }}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续射击 (P)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (hud.mode === 'endless') startEndlessRun();
-                        else startStageRun(hud.stageIndex);
-                      }}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重开本关</span>
-                    </button>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                  <div className="px-card w-full max-w-[300px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1c2044] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-pink-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      得分 {hud.score.toLocaleString()} · 剩余泡泡 {hud.remainingBubbles}
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          togglePause();
+                        }}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (hud.mode === 'endless') startEndlessRun();
+                          else startStageRun(hud.stageIndex);
+                        }}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2666,17 +2769,36 @@ export function FurryBubbleShooterModal({
               {/* All 4 Stages Victory Overlay */}
               {hud.phase === 'victory' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a2e]/94 px-5 text-center">
-                  <div className="mb-1.5 flex items-center justify-center gap-2">
+                  <div className="mb-1 flex items-center justify-center gap-2">
                     <PixelUiIcon name="sparkle" size={20} />
-                    <div className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                      <PixelUiIcon name="crown" size={28} />
+                    <div className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <PixelUiIcon name="crown" size={26} />
                     </div>
                     <PixelUiIcon name="sparkle" size={20} />
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-amber-200">
                     彩虹泡泡城堡大捷！
                   </h3>
-                  <p className="mt-1 text-xs text-slate-300">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-300">
                     4大关卡全数通关 · 总分{' '}
                     <strong className="text-white">{hud.score.toLocaleString()}</strong> · 坠落连锁{' '}
                     <strong className="text-cyan-300">{hud.droppedTotal}球</strong>
@@ -2687,7 +2809,7 @@ export function FurryBubbleShooterModal({
                     <PixelUiIcon name="honey" size={12} />
                     <span>）</span>
                   </div>
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -2708,7 +2830,7 @@ export function FurryBubbleShooterModal({
                       className="px-btn px-4 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>重玩 Stage 1</span>
+                      <span>重玩 Stage 1 [R]</span>
                     </button>
                   </div>
                 </div>
@@ -2717,11 +2839,30 @@ export function FurryBubbleShooterModal({
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#1c0918]/94 px-5 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name="skull" size={28} />
+                  <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name={hud.isNewRecord ? 'trophy' : 'skull'} size={26} />
                   </div>
                   <h3 className="mt-1 text-2xl font-black text-rose-200">泡泡压过警戒线！</h3>
-                  <p className="mt-1 text-xs text-slate-300">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewRecord && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-300">
                     最终得分 <strong className="text-white">{hud.score.toLocaleString()}</strong> ·
                     最高连击 <strong className="text-pink-300">{hud.maxCombo}x</strong> · 连锁坠落{' '}
                     <strong className="text-amber-300">{hud.droppedTotal}球</strong>
@@ -2732,7 +2873,7 @@ export function FurryBubbleShooterModal({
                       <span>本局共收获 +{hud.sessionCoins} 蜜罐币！</span>
                     </div>
                   )}
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3.5 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -2743,7 +2884,7 @@ export function FurryBubbleShooterModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"
@@ -2964,6 +3105,7 @@ export function FurryBubbleShooterModal({
             控制：<strong className="text-slate-200">鼠标瞄准点击</strong> /{' '}
             <strong className="text-slate-200">A·D·←·→ 微调 + W·Enter 发射</strong> ·{' '}
             <strong className="text-cyan-300">Space / 右键</strong> 换球 ·{' '}
+            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">

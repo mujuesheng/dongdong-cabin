@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -72,6 +72,53 @@ const LENGTH_MILESTONES: ReadonlyArray<{ length: number; baseCoins: number; labe
 type ArenaId = 'meadow' | 'portal' | 'cyber' | 'abyss';
 type GamePhase = 'ready' | 'playing' | 'paused' | 'gameover';
 type FoodKind = 'berry' | 'honey' | 'star';
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getSnakeHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 1800) {
+    return {
+      grade: 'S',
+      title: '极光游龙',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 900) {
+    return {
+      grade: 'A',
+      title: '霓虹猎手',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 350) {
+    return {
+      grade: 'B',
+      title: '星穹快蛇',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '初入霓虹',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 interface GridPoint {
   x: number;
@@ -533,6 +580,7 @@ export function FurryNeonSnakeModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -583,6 +631,7 @@ export function FurryNeonSnakeModal({
     sessionCoins: 0,
     lastEndCoins: 0,
     gameOverRewardPaid: false,
+    previousBest: 0,
     isNewBestScore: false,
     isNewMaxLength: false,
     deathReason: '',
@@ -708,7 +757,7 @@ export function FurryNeonSnakeModal({
       starsEaten: s.starsEaten,
       sessionCoins: s.sessionCoins,
       lastEndCoins: s.lastEndCoins,
-      isNewBestScore: s.isNewBestScore,
+      isNewBestScore: s.score > 0 && s.score > s.previousBest,
       isNewMaxLength: s.isNewMaxLength,
       deathReason: s.deathReason,
       bannerText: s.bannerTimer > 0 ? s.bannerText : '',
@@ -849,7 +898,9 @@ export function FurryNeonSnakeModal({
     bestStoreRef.current = next;
     setBestStore(next);
     saveBestStore(next);
-    if (beatScore) stateRef.current.isNewBestScore = true;
+    if (beatScore && score > 0 && score > stateRef.current.previousBest) {
+      stateRef.current.isNewBestScore = true;
+    }
     if (beatLen) stateRef.current.isNewMaxLength = true;
   }, []);
 
@@ -885,6 +936,7 @@ export function FurryNeonSnakeModal({
       s.sessionCoins = 0;
       s.lastEndCoins = 0;
       s.gameOverRewardPaid = false;
+      s.previousBest = bestStoreRef.current[arenaId].bestScore;
       s.isNewBestScore = false;
       s.isNewMaxLength = false;
       s.deathReason = '';
@@ -981,23 +1033,52 @@ export function FurryNeonSnakeModal({
     }
   }, [playSfx, syncHudNow]);
 
-  // Keyboard listener (WASD / Arrows / Shift & Space turbo / P pause / Esc close)
+  // Keyboard listener (WASD / Arrows / Shift & Space turbo / P pause / R restart / Fullscreen-First Esc)
   useEffect(() => {
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const code = e.code;
       if (code === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx('click');
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
-      if (code === 'KeyP') {
-        e.preventDefault();
-        togglePause();
+
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
         return;
       }
+
+      const s = stateRef.current;
+
+      if (code === 'KeyP' && !e.repeat) {
+        if (s.phase === 'playing' || s.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (code === 'KeyR' && !e.repeat) {
+        if (s.phase === 'paused' || s.phase === 'gameover') {
+          e.preventDefault();
+          prepareArena(s.arenaId, true);
+        }
+        return;
+      }
+
+      if (s.phase === 'paused') return;
 
       if (code === 'ArrowUp' || code === 'KeyW') {
         e.preventDefault();
@@ -1022,7 +1103,6 @@ export function FurryNeonSnakeModal({
 
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
         e.preventDefault();
-        const s = stateRef.current;
         if (s.phase === 'ready' && code === 'Space') {
           prepareArena(s.arenaId, true);
           return;
@@ -1054,7 +1134,6 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'Enter') {
-        const s = stateRef.current;
         if (s.phase === 'ready' || s.phase === 'gameover') {
           e.preventDefault();
           prepareArena(s.arenaId, true);
@@ -1534,6 +1613,7 @@ export function FurryNeonSnakeModal({
 
     const updateSimulation = (dt: number) => {
       const s = stateRef.current;
+      if (s.phase === 'paused') return;
 
       // Update VFX, particles, floaters even on gameover/ready for juicy feel
       for (let i = s.fxList.length - 1; i >= 0; i--) {
@@ -2455,6 +2535,7 @@ export function FurryNeonSnakeModal({
 
   const currentArena = getArenaMeta(hud.arenaId);
   const arenaBest = bestStore[hud.arenaId];
+  const honorGrade = getSnakeHonorGrade(hud.score);
 
   const activeMultiplier =
     (hud.boosting ? 2 : 1) *
@@ -2468,6 +2549,7 @@ export function FurryNeonSnakeModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -2475,17 +2557,17 @@ export function FurryNeonSnakeModal({
         <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="neonsnake" size={24} className="!h-8 !w-8 shrink-0" />
-            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               霓虹星穹福瑞贪吃蛇
             </h2>
-            <span className="px-plate hidden shrink-0 items-center gap-1 text-[10px] sm:inline-flex">
+            <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] sm:inline-flex">
               <PixelUiIcon name={currentArena.icon} size={11} />
               <span>{currentArena.badge}</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
@@ -2493,24 +2575,26 @@ export function FurryNeonSnakeModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn disabled:opacity-40"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
               title="暂停 / 继续 (P)"
             >
-              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续' : '暂停'}</span>
+              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
             </button>
             <button
               type="button"
               onClick={() => prepareArena(hud.arenaId, true)}
-              className="px-btn px-btn-icon"
-              title="重新开始"
+              className="px-btn px-btn-icon shrink-0"
+              title="重新开始 (R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2518,7 +2602,7 @@ export function FurryNeonSnakeModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -2530,16 +2614,10 @@ export function FurryNeonSnakeModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center md:min-h-0"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -2619,31 +2697,44 @@ export function FurryNeonSnakeModal({
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#0e302a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-emerald-200" />
-                  </div>
-                  <h3 className="mt-1 text-xl font-black text-white">游戏已暂停</h3>
-                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
-                    <PixelUiIcon name={currentArena.icon} size={12} />
-                    <span>{currentArena.shortName} · 得分 {hud.score} · 长度 {hud.length}</span>
-                  </p>
-                  <div className="mt-4 flex gap-2.5">
-                    <button
-                      type="button"
-                      onClick={togglePause}
-                      className="px-btn px-btn-accent px-5 py-2 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>继续游戏 (P)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => prepareArena(hud.arenaId, false)}
-                      className="px-btn px-4 py-2 text-xs"
-                    >
-                      <span>切换赛场</span>
-                    </button>
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                  <div className="px-card w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#0e302a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-emerald-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-slate-400">
+                      <PixelUiIcon name={currentArena.icon} size={12} />
+                      <span>{currentArena.shortName} · 得分 {hud.score.toLocaleString()} · 长度 {hud.length}</span>
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePause}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => prepareArena(hud.arenaId, true)}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => prepareArena(hud.arenaId, false)}
+                        className="px-btn px-3 py-1.5 text-xs"
+                      >
+                        <span>切换赛场</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2652,23 +2743,43 @@ export function FurryNeonSnakeModal({
               {hud.phase === 'gameover' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#160a1c]/94 px-5 text-center">
                   <div
-                    className={`mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] ${
+                    className={`mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] ${
                       hud.isNewBestScore || hud.isNewMaxLength ? 'bg-[#36200b]' : 'bg-[#3a1220]'
                     }`}
                   >
                     <PixelUiIcon
                       name={hud.isNewBestScore || hud.isNewMaxLength ? 'trophy' : 'skull'}
-                      size={28}
+                      size={26}
                     />
                   </div>
-                  <h3 className="mt-1 text-xl font-black text-rose-200 sm:text-2xl">
+                  <h3 className="mt-0.5 text-xl font-black text-rose-200 sm:text-2xl">
                     冲刺结束！
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-300">{hud.deathReason}</p>
 
-                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewBestScore && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
                     <span className="px-plate px-2.5 py-1 text-cyan-100">
-                      得分 <strong className="text-white">{hud.score}</strong>
+                      得分 <strong className="text-white">{hud.score.toLocaleString()}</strong>
                     </span>
                     <span className="px-plate px-2.5 py-1 text-emerald-100">
                       长度 <strong className="text-white">{hud.length}</strong> 节
@@ -2680,16 +2791,10 @@ export function FurryNeonSnakeModal({
                     </span>
                   </div>
 
-                  {(hud.isNewBestScore || hud.isNewMaxLength) && (
-                    <div className="px-plate mt-2 inline-flex items-center gap-1 border-amber-300 px-3 py-0.5 text-[11px] text-amber-200">
+                  {!hud.isNewBestScore && hud.isNewMaxLength && (
+                    <div className="px-plate mt-1.5 inline-flex items-center gap-1 border-amber-300 px-3 py-0.5 text-[11px] text-amber-200">
                       <Trophy className="h-3.5 w-3.5" />
-                      <span>
-                        {hud.isNewBestScore && hud.isNewMaxLength
-                          ? '刷新最高分 & 最长纪录！'
-                          : hud.isNewBestScore
-                            ? '刷新赛场最高分纪录！'
-                            : '刷新赛场最长身躯纪录！'}
-                      </span>
+                      <span>刷新赛场最长身躯纪录！</span>
                     </div>
                   )}
 
@@ -2701,14 +2806,14 @@ export function FurryNeonSnakeModal({
                     </p>
                   )}
 
-                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => prepareArena(hud.arenaId, true)}
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局 (Space)</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"

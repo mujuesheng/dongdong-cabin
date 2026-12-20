@@ -47,6 +47,35 @@ const STAR_COUNT = 500;
 const TRAIL_COUNT = 140;
 
 type GamePhase = 'ready' | 'playing' | 'paused' | 'gameover';
+type SkyRunnerRank = 'S' | 'A' | 'B' | 'C';
+
+const SKYRUNNER_RANK_STYLES: Readonly<
+  Record<SkyRunnerRank, { badgeClass: string; subtitle: string }>
+> = {
+  S: {
+    badgeClass: 'from-amber-300 via-yellow-200 to-orange-400 text-slate-950 border-yellow-200',
+    subtitle: '星穹传说',
+  },
+  A: {
+    badgeClass: 'from-sky-300 via-cyan-200 to-blue-400 text-slate-950 border-sky-200',
+    subtitle: '光轨王牌',
+  },
+  B: {
+    badgeClass: 'from-emerald-300 via-teal-200 to-green-400 text-slate-950 border-emerald-200',
+    subtitle: '稳健滑手',
+  },
+  C: {
+    badgeClass: 'from-rose-400 via-pink-300 to-rose-500 text-slate-950 border-rose-200',
+    subtitle: '初试星轨',
+  },
+};
+
+function computeSkyRunnerRank(distance: number, score: number): SkyRunnerRank {
+  if (distance >= 1400 || score >= 12000) return 'S';
+  if (distance >= 800 || score >= 6000) return 'A';
+  if (distance >= 350 || score >= 2500) return 'B';
+  return 'C';
+}
 
 interface ZoneConfig {
   readonly id: number;
@@ -794,6 +823,7 @@ export function FurrySkyRunner3DModal({
   onClose: () => void;
 }) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
@@ -1638,9 +1668,10 @@ export function FurrySkyRunner3DModal({
 
       const finalDist = Math.floor(sim.distance);
       const finalScore = Math.floor(sim.score);
-      let isNew = false;
-      if (finalDist > sim.bestDistance || finalScore > sim.bestScore) {
-        if (finalDist > sim.bestDistance) isNew = true;
+      const isNew =
+        (finalDist > 0 && finalDist > sim.bestDistance) ||
+        (finalScore > 0 && finalScore > sim.bestScore);
+      if (isNew) {
         sim.bestDistance = Math.max(sim.bestDistance, finalDist);
         sim.bestScore = Math.max(sim.bestScore, finalScore);
         saveBestRecord({ bestDistance: sim.bestDistance, bestScore: sim.bestScore });
@@ -1780,7 +1811,28 @@ export function FurrySkyRunner3DModal({
     // Keyboard Controls
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
       if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx(() => soundEngine.playClick());
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         if (sim.phase === 'playing') {
           handleTogglePause();
@@ -1790,9 +1842,19 @@ export function FurrySkyRunner3DModal({
         return;
       }
 
-      if (e.key === 'p' || e.key === 'P') {
-        e.preventDefault();
-        handleTogglePause();
+      if ((e.code === 'KeyP' || e.key === 'p' || e.key === 'P') && !e.repeat) {
+        if (sim.phase === 'playing' || sim.phase === 'paused') {
+          e.preventDefault();
+          handleTogglePause();
+        }
+        return;
+      }
+
+      if ((e.code === 'KeyR' || e.key === 'r' || e.key === 'R') && !e.repeat) {
+        if (sim.phase === 'paused' || sim.phase === 'gameover') {
+          e.preventDefault();
+          resetAndStartRun();
+        }
         return;
       }
 
@@ -1856,7 +1918,32 @@ export function FurrySkyRunner3DModal({
       }
     });
     resizeObserver.observe(container);
+
+    let fsResizeRaf1 = 0;
+    let fsResizeRaf2 = 0;
+    const scheduleFullscreenDprSync = () => {
+      if (fsResizeRaf1) window.cancelAnimationFrame(fsResizeRaf1);
+      if (fsResizeRaf2) window.cancelAnimationFrame(fsResizeRaf2);
+      fsResizeRaf1 = window.requestAnimationFrame(() => {
+        syncFromContainer();
+        fsResizeRaf2 = window.requestAnimationFrame(() => {
+          syncFromContainer();
+        });
+      });
+    };
+
+    const modalEl = modalRef.current;
+    const fsObserver = modalEl
+      ? new MutationObserver(() => {
+          scheduleFullscreenDprSync();
+        })
+      : null;
+    if (fsObserver && modalEl) {
+      fsObserver.observe(modalEl, { attributes: true, attributeFilter: ['data-px-fullscreen'] });
+    }
+
     window.addEventListener('resize', syncFromContainer);
+    document.addEventListener('fullscreenchange', scheduleFullscreenDprSync);
 
     let thrusterAccum = 0;
 
@@ -1869,6 +1956,13 @@ export function FurrySkyRunner3DModal({
 
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
+
+      // Cleanly freeze Three.js run simulation, obstacles, timers & particles while paused
+      if (sim.phase === 'paused') {
+        renderer.render(scene, camera);
+        return;
+      }
+
       sim.elapsed += dt;
 
       const isPlaying = sim.phase === 'playing';
@@ -2333,8 +2427,12 @@ export function FurrySkyRunner3DModal({
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      if (fsResizeRaf1) window.cancelAnimationFrame(fsResizeRaf1);
+      if (fsResizeRaf2) window.cancelAnimationFrame(fsResizeRaf2);
+      fsObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', syncFromContainer);
+      document.removeEventListener('fullscreenchange', scheduleFullscreenDprSync);
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
       canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('keydown', onKeyDown);
@@ -2378,6 +2476,8 @@ export function FurrySkyRunner3DModal({
 
   const currentZone = ZONES[hud.zoneIndex] ?? ZONES[0];
   const boostReady = hud.boostCharge >= 100 && !hud.boostActive;
+  const runRank = computeSkyRunnerRank(hud.distance, hud.score);
+  const runRankStyle = SKYRUNNER_RANK_STYLES[runRank];
 
   return (
     <div
@@ -2387,16 +2487,19 @@ export function FurrySkyRunner3DModal({
       aria-modal="true"
       aria-label="Three.js 3D 星穹滑翔跑酷"
     >
-      <div className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-[920px] text-slate-100">
+      <div
+        ref={modalRef}
+        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-[920px] text-slate-100"
+      >
         {/* Top Header HUD */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="skyrunner3d" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="skyrunner3d" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
               星穹滑翔跑酷 3D
             </h2>
             <span
-              className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-bold ${currentZone.badgeClass}`}
+              className={`hidden md:inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 px-2 py-0.5 text-[10px] font-bold ${currentZone.badgeClass}`}
             >
               <PixelUiIcon name={currentZone.icon} size={12} />
               <span>Zone {currentZone.id} · {currentZone.name}</span>
@@ -2404,9 +2507,9 @@ export function FurrySkyRunner3DModal({
           </div>
 
           {/* Live Telemetry Stats */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1.5 whitespace-nowrap text-xs">
             {/* Hearts + Shield */}
-            <div className="px-plate py-1">
+            <div className="px-plate shrink-0 py-0.5">
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => (
                 <Heart
                   key={idx}
@@ -2418,7 +2521,7 @@ export function FurrySkyRunner3DModal({
                 />
               ))}
               {hud.hasShield && (
-                <span className="ml-1 inline-flex items-center gap-0.5 border border-sky-400/70 bg-sky-500/25 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                <span className="ml-1 inline-flex items-center gap-0.5 border border-sky-400/70 bg-sky-500/25 px-1 py-0.5 text-[10px] font-bold text-sky-200">
                   <Shield className="h-3 w-3" />
                   护盾
                 </span>
@@ -2426,13 +2529,13 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Distance */}
-            <div className="px-plate py-1 text-xs">
+            <div className="px-plate shrink-0 py-0.5 text-xs">
               <span className="text-[10px] text-indigo-300/85">距离</span>
               <span className="font-mono font-black text-white">{hud.distance}m</span>
             </div>
 
             {/* Score & Combo */}
-            <div className="px-plate py-1 text-xs">
+            <div className="px-plate shrink-0 py-0.5 text-xs">
               <span className="text-[10px] text-amber-200/85">分</span>
               <span className="font-mono font-black text-amber-300">{hud.score}</span>
               {hud.combo >= 2 && (
@@ -2443,7 +2546,7 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Honey Wallet */}
-            <div className="px-plate hidden sm:inline-flex items-center gap-1 py-1 font-mono text-xs text-amber-200">
+            <div className="px-plate hidden lg:inline-flex [[data-px-fullscreen=true]_&]:inline-flex shrink-0 items-center gap-1 py-0.5 font-mono text-xs text-amber-200">
               <PixelUiIcon name="honey" size={13} />
               <span>{hud.walletCoins}</span>
               {hud.honeyCrystals > 0 && (
@@ -2454,25 +2557,25 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Audio / Pause / Close */}
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => setMuted((m) => !m)}
                 title={muted ? '开启音效' : '静音'}
-                className="px-btn px-btn-icon"
+                className="px-btn px-btn-icon shrink-0"
               >
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </button>
-              {(hud.phase === 'playing' || hud.phase === 'paused') && (
-                <button
-                  type="button"
-                  onClick={() => controlsRef.current.togglePause()}
-                  title={hud.phase === 'paused' ? '继续' : '暂停 (P)'}
-                  className="px-btn px-btn-icon"
-                >
-                  {hud.phase === 'paused' ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => controlsRef.current.togglePause()}
+                disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+                title={hud.phase === 'paused' ? '继续滑翔 (P)' : '暂停游戏 (P)'}
+                className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
+              >
+                {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -2480,7 +2583,7 @@ export function FurrySkyRunner3DModal({
                   onClose();
                 }}
                 aria-label="关闭窗口"
-                className="px-close"
+                className="px-close shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2571,33 +2674,33 @@ export function FurrySkyRunner3DModal({
 
             {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
             {hud.phase === 'ready' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2.5 sm:p-3.5">
-                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-3 text-center">
-                  <div className="mb-1.5 flex justify-center">
-                    <PixelArcadeCartridgeIcon id="skyrunner3d" size={28} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
+                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-2.5 text-center">
+                  <div className="mb-1 flex justify-center">
+                    <PixelArcadeCartridgeIcon id="skyrunner3d" size={26} />
                   </div>
-                  <div className="px-plate inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
+                  <div className="px-plate inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] text-cyan-200">
                     <Sparkles className="h-3.5 w-3.5" />
                     Three.js 3D 实时光影 · 5 大星穹生态递进
                   </div>
-                  <h3 className="mt-1.5 text-xl sm:text-2xl font-black tracking-tight text-white">
+                  <h3 className="mt-1 text-lg sm:text-xl font-black tracking-tight text-white">
                     光影星穹滑翔跑酷
                   </h3>
-                  <p className="mt-1 text-xs text-slate-300">
+                  <p className="mt-0.5 text-xs text-slate-300">
                     脚踏双涡轮霓虹滑板，穿越 5 大宇宙星域！收集金星环与
                     <PixelUiIcon name="honey" size={12} className="mx-0.5 align-[-2px]" />
                     蜜晶晶体，蓄满能量开启无敌涡轮冲刺！
                   </p>
 
                   {/* 5-Zone Preview Strip */}
-                  <div className="mt-2.5 grid grid-cols-5 gap-1.5 text-[10px]">
+                  <div className="mt-2 grid grid-cols-5 gap-1.5 text-[10px]">
                     {ZONES.map((z) => (
                       <div
                         key={z.id}
                         className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1 py-1"
                       >
                         <div className="flex justify-center">
-                          <PixelUiIcon name={z.icon} size={15} />
+                          <PixelUiIcon name={z.icon} size={14} />
                         </div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
                         <div className="font-mono text-[9px] text-slate-400">{z.minDist}m+</div>
@@ -2606,7 +2709,7 @@ export function FurrySkyRunner3DModal({
                   </div>
 
                   {/* Quick Legend */}
-                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-300">
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
@@ -2614,22 +2717,22 @@ export function FurrySkyRunner3DModal({
                       <b className="text-amber-300">Space / W / ↑</b> 跳跃 & 二段空翻
                     </span>
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
-                      <b className="text-pink-300">Shift</b> 满能涡轮无敌
+                      <b className="text-pink-300">Shift</b> 满能涡轮 · <b className="text-emerald-300">P</b> 暂停
                     </span>
                   </div>
 
                   {hud.bestDistance > 0 && (
-                    <div className="px-plate mt-2 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs text-amber-200">
+                    <div className="px-plate mt-1.5 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs text-amber-200">
                       <Trophy className="h-3.5 w-3.5" />
                       历史最远纪录：{hud.bestDistance}m（最高分 {hud.bestScore}）
                     </div>
                   )}
 
-                  <div className="mt-3">
+                  <div className="mt-2.5">
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="px-btn px-btn-accent px-7 py-2 text-sm"
+                      className="px-btn px-btn-accent px-7 py-1.5 text-sm"
                     >
                       <Flame className="h-4 w-4" />
                       启动滑板出发！(Space)
@@ -2641,33 +2744,36 @@ export function FurrySkyRunner3DModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
-                <div className="px-card my-auto w-full max-w-xs bg-[#0e0c1d]/95 p-5 text-center">
-                  <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-cyan-200" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
+                <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-4 text-center shadow-[4px_4px_0_0_#070412]">
+                  <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <Pause className="h-5 w-5 text-cyan-200" />
                   </div>
-                  <h3 className="text-xl font-black text-white">滑翔暂停</h3>
-                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-400">
-                    <span>当前位于</span>
-                    <PixelUiIcon name={currentZone.icon} size={12} />
-                    <span>{currentZone.name} · {hud.distance}m</span>
+                  <h3 className="mt-0.5 text-base font-black tracking-wide text-cyan-200 sm:text-lg">
+                    游戏已暂停 · [P] 继续 · [R] 重开
+                  </h3>
+                  <p className="mt-1 inline-flex items-center justify-center gap-1 text-xs text-slate-300">
+                    <PixelUiIcon name={currentZone.icon} size={13} />
+                    <span>
+                      Zone {currentZone.id} {currentZone.name} · {hud.distance}m · {hud.score} 分
+                    </span>
                   </p>
-                  <div className="mt-4 flex flex-col gap-2">
+                  <div className="mt-3.5 flex items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => controlsRef.current.togglePause()}
-                      className="px-btn px-btn-accent w-full py-2 text-sm"
+                      className="px-btn px-btn-accent px-5 py-1.5 text-xs"
                     >
-                      <Play className="h-4 w-4" />
-                      继续滑翔 (P)
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>继续滑翔 [P]</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="px-btn w-full py-2 text-xs"
+                      className="px-btn px-4 py-1.5 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      重新开始
+                      <span>重新开始 [R]</span>
                     </button>
                   </div>
                 </div>
@@ -2676,49 +2782,61 @@ export function FurrySkyRunner3DModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3 sm:p-4">
-                <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-5 py-4 text-center">
-                  <div className="mb-1 flex items-center justify-center gap-2.5">
-                    {hud.isNewBest ? (
-                      <span className="flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                        <PixelUiIcon name="trophy" size={28} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
+                <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-4 py-3 text-center">
+                  <div className="mb-1.5 flex items-center justify-center gap-3">
+                    <div
+                      className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
+                    >
+                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                        RANK
                       </span>
-                    ) : (
-                      <PixelArcadeCartridgeIcon id="skyrunner3d" size={32} />
-                    )}
-                    {hud.isNewBest && (
-                      <span className="px-plate inline-flex items-center gap-1 border-amber-400 text-xs text-amber-200">
-                        <PixelUiIcon name="trophy" size={13} />
-                        <span>新纪录！</span>
+                      <span className="font-mono text-3xl font-black leading-none">
+                        {runRank}
                       </span>
-                    )}
+                    </div>
+                    <div className="text-left">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-plate inline-flex items-center gap-1 border-amber-400 px-2 py-0.5 text-[11px] text-amber-200">
+                          <PixelUiIcon name={currentZone.icon} size={12} />
+                          <span>星穹结算 · {runRankStyle.subtitle}</span>
+                        </span>
+                        {hud.isNewBest && (
+                          <span className="inline-flex items-center gap-1 border-2 border-yellow-200 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[10px] font-black text-slate-950 shadow-[2px_2px_0_0_#070412]">
+                            ★ 刷新最高纪录!
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 text-xl font-black leading-none text-white">
+                        {hud.distance} m · {hud.score} 分
+                      </h3>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        抵达 Zone {currentZone.id} · {currentZone.name}
+                      </p>
+                    </div>
                   </div>
-                  <h3 className="mt-1 text-2xl font-black text-white">星穹滑翔结算</h3>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    抵达 Zone {currentZone.id} · {currentZone.name}
-                  </p>
 
-                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
-                      <div className="text-slate-400">滑翔距离</div>
-                      <div className="mt-0.5 font-mono text-lg font-black text-cyan-300">
+                  <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-xs">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
+                      <div className="text-[11px] text-slate-400">滑翔距离</div>
+                      <div className="mt-0.5 font-mono text-base font-black text-cyan-300">
                         {hud.distance} m
                       </div>
                     </div>
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
-                      <div className="text-slate-400">历史最远</div>
-                      <div className="mt-0.5 font-mono text-lg font-black text-yellow-200">
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
+                      <div className="text-[11px] text-slate-400">历史最远</div>
+                      <div className="mt-0.5 font-mono text-base font-black text-yellow-200">
                         {hud.bestDistance} m
                       </div>
                     </div>
-                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2.5">
-                      <div className="text-slate-400">最高连击 / 得分</div>
+                    <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] p-2">
+                      <div className="text-[11px] text-slate-400">最高连击 / 得分</div>
                       <div className="mt-0.5 font-mono text-sm font-black text-violet-300">
                         {hud.maxCombo} 连击 · {hud.score}
                       </div>
                     </div>
-                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2.5">
-                      <div className="text-amber-200/90">已入账蜜罐币</div>
+                    <div className="border-2 border-amber-500/70 bg-amber-950/60 p-2">
+                      <div className="text-[11px] text-amber-200/90">已入账蜜罐币</div>
                       <div className="mt-0.5 inline-flex items-center justify-center gap-1 font-mono text-base font-black text-amber-300">
                         <span>+{hud.coinsEarnedRun}</span>
                         <PixelUiIcon name="honey" size={14} />
@@ -2733,14 +2851,14 @@ export function FurrySkyRunner3DModal({
                     <PixelUiIcon name="honey" size={12} />
                   </div>
 
-                  <div className="mt-4 flex items-center justify-center gap-2.5">
+                  <div className="mt-3 flex items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => controlsRef.current.startRun()}
-                      className="px-btn px-btn-accent px-5 py-2.5 text-sm"
+                      className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
-                      再来一局 (Space)
+                      再来一局 [R]
                     </button>
                     <button
                       type="button"
@@ -2748,7 +2866,7 @@ export function FurrySkyRunner3DModal({
                         playSfx(() => soundEngine.playClick());
                         onClose();
                       }}
-                      className="px-btn px-4 py-2.5 text-xs"
+                      className="px-btn px-4 py-2 text-xs"
                     >
                       返回小镇
                     </button>
@@ -2780,6 +2898,12 @@ export function FurrySkyRunner3DModal({
                 Shift
               </span>
               <span>涡轮</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                P / R
+              </span>
+              <span>暂停/重开</span>
             </span>
             <span className="hidden text-slate-600 lg:inline">•</span>
             <span className="hidden items-center gap-1 text-slate-400 lg:inline-flex">

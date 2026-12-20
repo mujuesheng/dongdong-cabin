@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from 're
 import {
   Award,
   Crosshair,
+  Pause,
   Play,
   RotateCcw,
   Sparkles,
@@ -67,7 +68,54 @@ const BEST_STORAGE_KEY = 'dongdong_archery_best_v1';
 // Types
 // ---------------------------------------------------------------------------
 
-type GamePhase = 'ready' | 'playing' | 'roundClear' | 'finished';
+type GamePhase = 'ready' | 'playing' | 'paused' | 'roundClear' | 'finished';
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getArcheryHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 2100) {
+    return {
+      grade: 'S',
+      title: '神弓传奇',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 1400) {
+    return {
+      grade: 'A',
+      title: '银羽神射',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 800) {
+    return {
+      grade: 'B',
+      title: '林间猎手',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '初试拉弓',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 interface ArcheryBestRecord {
   bestScore: number;
@@ -217,6 +265,7 @@ interface EngineState {
   bestStreak: number;
   instantCoins: number;
   matchCoins: number;
+  previousBest: number;
   isNewBestScore: boolean;
 
   aimAngle: number;
@@ -683,6 +732,7 @@ function createInitialEngine(): EngineState {
     bestStreak: 0,
     instantCoins: 0,
     matchCoins: 0,
+    previousBest: 0,
     isNewBestScore: false,
 
     aimAngle: -0.36,
@@ -1484,6 +1534,7 @@ export function FurryArcheryModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine());
   const keysRef = useRef<{ up: boolean; down: boolean; space: boolean }>({
@@ -1721,10 +1772,29 @@ export function FurryArcheryModal({
 
   const startFreshMatch = useCallback(() => {
     const fresh = createInitialEngine();
+    fresh.previousBest = loadBestRecord().bestScore;
     fresh.phase = 'playing';
+    keysRef.current = { up: false, down: false, space: false };
     engineRef.current = fresh;
     playSfx(() => soundEngine.playDoorOpen());
     syncHudFromEngine(fresh);
+  }, [playSfx, syncHudFromEngine]);
+
+  const togglePause = useCallback(() => {
+    const st = engineRef.current;
+    if (st.phase === 'playing') {
+      st.phase = 'paused';
+      st.isCharging = false;
+      st.drawPower = 0;
+      st.chargeDir = 1;
+      keysRef.current = { up: false, down: false, space: false };
+      playSfx(() => soundEngine.playClick());
+      syncHudFromEngine(st);
+    } else if (st.phase === 'paused') {
+      st.phase = 'playing';
+      playSfx(() => soundEngine.playClick());
+      syncHudFromEngine(st);
+    }
   }, [playSfx, syncHudFromEngine]);
 
   const advanceToNextRound = useCallback(() => {
@@ -1753,20 +1823,52 @@ export function FurryArcheryModal({
     syncHudFromEngine(fresh);
   }, [open, syncHudFromEngine]);
 
-  // Keyboard controls (ESC close, Space hold-to-charge, Up/Down fine-aim, Enter next round)
+  // Keyboard controls (Fullscreen-First ESC, P pause, R restart, Space hold-to-charge, Up/Down fine-aim, Enter next round)
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx(() => soundEngine.playClick());
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
 
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+        return;
+      }
+
       const st = engineRef.current;
+
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (st.phase === 'playing' || st.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyR' && !e.repeat) {
+        if (st.phase === 'paused' || st.phase === 'finished') {
+          e.preventDefault();
+          startFreshMatch();
+        }
+        return;
+      }
+
+      if (st.phase === 'paused') return;
+
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
         keysRef.current.up = true;
@@ -1819,20 +1921,32 @@ export function FurryArcheryModal({
 
     const handleWindowPointerUp = () => {
       const st = engineRef.current;
-      if (st.isCharging && !keysRef.current.space) {
+      if (st.phase === 'playing' && st.isCharging && !keysRef.current.space) {
         fireArrow();
+      }
+    };
+
+    const handleBlur = () => {
+      keysRef.current = { up: false, down: false, space: false };
+      const st = engineRef.current;
+      if (st.isCharging) {
+        st.isCharging = false;
+        st.drawPower = 0;
+        st.chargeDir = 1;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     window.addEventListener('pointerup', handleWindowPointerUp);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('pointerup', handleWindowPointerUp);
+      window.removeEventListener('blur', handleBlur);
     };
-  }, [open, onClose, startFreshMatch, advanceToNextRound, fireArrow, playSfx]);
+  }, [open, onClose, startFreshMatch, advanceToNextRound, fireArrow, playSfx, togglePause]);
 
   // Main requestAnimationFrame loop (physics + 60fps pixel rendering)
   useEffect(() => {
@@ -1851,7 +1965,7 @@ export function FurryArcheryModal({
         bestScore: Math.max(prevBest.bestScore, st.score),
         bestBullseyes: Math.max(prevBest.bestBullseyes, st.bullseyes),
       };
-      st.isNewBestScore = st.score > prevBest.bestScore && st.score > 0;
+      st.isNewBestScore = st.score > 0 && st.score > st.previousBest;
       saveBestRecord(nextBest);
       setBest(nextBest);
 
@@ -1869,6 +1983,8 @@ export function FurryArcheryModal({
 
       const st = engineRef.current;
       const roundCfg = ROUNDS[clamp(st.roundIndex, 0, ROUNDS.length - 1)];
+
+      if (st.phase !== 'paused') {
       st.elapsed += dt;
       if (st.shotCooldown > 0) st.shotCooldown = Math.max(0, st.shotCooldown - dt);
       if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
@@ -2353,6 +2469,7 @@ export function FurryArcheryModal({
         hudAccum = 0;
         syncHudFromEngine(st);
       }
+      }
 
       // ---------------- RENDER CANVAS ----------------
       const canvas = canvasRef.current;
@@ -2556,6 +2673,7 @@ export function FurryArcheryModal({
 
   const currentRound = ROUNDS[clamp(hud.roundIndex, 0, ROUNDS.length - 1)];
   const windInfo = getWindLabel(hud.windValue);
+  const honorGrade = getArcheryHonorGrade(hud.score);
   const accuracyPct =
     hud.totalShots > 0 ? Math.min(100, Math.round((hud.totalHits / hud.totalShots) * 100)) : 0;
 
@@ -2566,27 +2684,46 @@ export function FurryArcheryModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="px-modal-head flex-wrap px-3.5 py-2">
-          <div className="flex items-center gap-2">
-            <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm font-black tracking-wide text-amber-200 sm:text-base">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="archery" size={24} className="!h-8 !w-8 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-amber-200 sm:text-base">
               福瑞像素箭术标靶大赛
             </h2>
-            <span className="px-plate inline-flex items-center gap-1 text-[10px] text-emerald-200">
+            <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-emerald-200 sm:inline-flex">
               <PixelUiIcon name="paw" size={11} />
               <span>{character.nickname}</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="px-plate hidden items-center gap-1 py-1 text-xs text-amber-200 sm:inline-flex">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200 sm:inline-flex">
               <PixelUiIcon name="honey" size={14} />
               <span>{hud.walletCoins}</span>
             </div>
+            <button
+              type="button"
+              onClick={togglePause}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
+              title="暂停 / 继续 (P)"
+            >
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -2594,7 +2731,7 @@ export function FurryArcheryModal({
                 sfxEnabledRef.current = next;
                 setSfxEnabled(next);
               }}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={sfxEnabled ? '静音音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -2602,15 +2739,15 @@ export function FurryArcheryModal({
             <button
               type="button"
               onClick={startFreshMatch}
-              className="px-btn px-btn-icon"
-              title="重新开赛"
+              className="px-btn px-btn-icon shrink-0"
+              title="重新开赛 (R)"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (ESC)"
             >
               <X className="h-4 w-4" />
@@ -2622,7 +2759,7 @@ export function FurryArcheryModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[220px] w-full">
+            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
                 className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
@@ -2728,25 +2865,75 @@ export function FurryArcheryModal({
                 </div>
               )}
 
+              {/* Paused Overlay */}
+              {hud.phase === 'paused' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                  <div className="px-card w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-amber-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      第 {currentRound.number}/{TOTAL_ROUNDS} 轮 · 总分 {hud.score.toLocaleString()} · 剩余 {hud.arrowsLeft} 箭
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePause}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={startFreshMatch}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Finished Match Medal Overlay */}
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
-                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name={hud.medalIcon} size={28} />
+                  <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name={hud.medalIcon} size={26} />
                   </div>
-                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
-                    <Award className="h-3.5 w-3.5" />
-                    <span>{hud.medalTitle}</span>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
                     {hud.isNewBestScore && (
-                      <span className="ml-1 border border-[var(--px-ink)] bg-rose-600 px-1.5 text-[10px] text-white">
-                        新纪录!
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1.5 text-2xl font-black text-white">
+                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400/70 px-2.5 py-0.5 text-[11px] text-amber-200">
+                    <Award className="h-3 w-3" />
+                    <span>{hud.medalTitle}</span>
+                  </div>
+                  <h3 className="mt-1 text-2xl font-black text-white">
                     最终总分 {hud.score.toLocaleString()}
                   </h3>
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="bow" size={12} />
                       <span>十环</span>
@@ -2763,7 +2950,7 @@ export function FurryArcheryModal({
                       <strong className="text-sky-300">{accuracyPct}%</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                  <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1 text-xs text-amber-200">
                     <PixelUiIcon name="honey" size={14} />
                     <span>
                       赛事结算奖励 +{hud.matchCoins} 蜜罐币
@@ -2772,14 +2959,14 @@ export function FurryArcheryModal({
                         : ''}
                     </span>
                   </div>
-                  <div className="mt-4 flex gap-2.5">
+                  <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"
                       onClick={startFreshMatch}
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"
@@ -2955,6 +3142,7 @@ export function FurryArcheryModal({
             操作：<strong className="text-slate-200">鼠标瞄准</strong> ·{' '}
             <strong className="text-amber-300">按住左键 / Space</strong> 蓄力拉弓松手即射 ·{' '}
             <strong className="text-slate-200">↑↓ / W·S</strong> 细调仰角 ·{' '}
+            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">

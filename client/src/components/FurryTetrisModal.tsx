@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -70,6 +70,53 @@ type TetrominoType = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
 type RotationState = 0 | 1 | 2 | 3;
 type GamePhase = 'ready' | 'playing' | 'paused' | 'gameover';
 type StartPresetId = 1 | 4 | 8;
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getTetrisHonorGrade(score: number): ArcadeHonorGrade {
+  if (score >= 15000) {
+    return {
+      grade: 'S',
+      title: '霓虹宗师',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= 7500) {
+    return {
+      grade: 'A',
+      title: '连消高手',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= 2500) {
+    return {
+      grade: 'B',
+      title: '叠块新锐',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '霓虹萌新',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 interface PieceStyle {
   readonly type: TetrominoType;
@@ -683,6 +730,7 @@ interface EngineState {
   sessionCoins: number;
   tetrisBonusCoins: number;
   settlementCoins: number;
+  previousBest: number;
   isNewBestScore: boolean;
   isNewMaxLines: boolean;
   isNewBestLevel: boolean;
@@ -732,6 +780,7 @@ export function FurryTetrisModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mutedRef = useRef(false);
   const bestRef = useRef<TetrisBestRecord>(loadTetrisBest());
@@ -762,6 +811,7 @@ export function FurryTetrisModal({
       sessionCoins: 0,
       tetrisBonusCoins: 0,
       settlementCoins: 0,
+      previousBest: bestRef.current.bestScore,
       isNewBestScore: false,
       isNewMaxLines: false,
       isNewBestLevel: false,
@@ -814,7 +864,7 @@ export function FurryTetrisModal({
       sessionCoins: st.sessionCoins,
       tetrisBonusCoins: st.tetrisBonusCoins,
       settlementCoins: st.settlementCoins,
-      isNewBestScore: st.isNewBestScore,
+      isNewBestScore: st.score > 0 && st.score > st.previousBest,
       isNewMaxLines: st.isNewMaxLines,
       isNewBestLevel: st.isNewBestLevel,
     };
@@ -892,7 +942,7 @@ export function FurryTetrisModal({
     const nextScore = Math.max(prev.bestScore, st.score);
     const nextLines = Math.max(prev.maxLines, st.lines);
     const nextLevel = Math.max(prev.bestLevel, st.level);
-    if (st.score > prev.bestScore) st.isNewBestScore = true;
+    if (st.score > 0 && st.score > st.previousBest) st.isNewBestScore = true;
     if (st.lines > prev.maxLines) st.isNewMaxLines = true;
     if (st.level > prev.bestLevel) st.isNewBestLevel = true;
 
@@ -1630,18 +1680,42 @@ export function FurryTetrisModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx('softLock');
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
 
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+        return;
+      }
+
       const st = stateRef.current;
 
-      if (e.code === 'KeyP') {
-        e.preventDefault();
-        togglePause();
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (st.phase === 'playing' || st.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyR' && !e.repeat) {
+        if (st.phase === 'paused' || st.phase === 'gameover') {
+          e.preventDefault();
+          startGame();
+        }
         return;
       }
 
@@ -1759,6 +1833,7 @@ export function FurryTetrisModal({
     performHardDrop,
     performHold,
     performSoftDropStep,
+    playSfx,
     startGame,
     syncHud,
     togglePause,
@@ -2051,39 +2126,41 @@ export function FurryTetrisModal({
 
       const st = stateRef.current;
 
-      // Update visual timers even on gameover so explosions finish smoothly
-      if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
+      // Update visual timers when not paused (so gameover explosions finish, pause freezes cleanly)
+      if (st.phase !== 'paused') {
+        if (st.shakeTimer > 0) st.shakeTimer = Math.max(0, st.shakeTimer - dt);
 
-      for (let i = st.particles.length - 1; i >= 0; i--) {
-        const p = st.particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += p.gravity * dt;
-        p.life -= dt;
-        if (p.life <= 0) st.particles.splice(i, 1);
-      }
-      updateKoiParticles(st.koiParticles, dt);
+        for (let i = st.particles.length - 1; i >= 0; i--) {
+          const p = st.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += p.gravity * dt;
+          p.life -= dt;
+          if (p.life <= 0) st.particles.splice(i, 1);
+        }
+        updateKoiParticles(st.koiParticles, dt);
 
-      for (let i = st.trails.length - 1; i >= 0; i--) {
-        st.trails[i].life -= dt;
-        if (st.trails[i].life <= 0) st.trails.splice(i, 1);
-      }
+        for (let i = st.trails.length - 1; i >= 0; i--) {
+          st.trails[i].life -= dt;
+          if (st.trails[i].life <= 0) st.trails.splice(i, 1);
+        }
 
-      for (let i = st.vfx.length - 1; i >= 0; i--) {
-        st.vfx[i].life -= dt;
-        if (st.vfx[i].life <= 0) st.vfx.splice(i, 1);
-      }
+        for (let i = st.vfx.length - 1; i >= 0; i--) {
+          st.vfx[i].life -= dt;
+          if (st.vfx[i].life <= 0) st.vfx.splice(i, 1);
+        }
 
-      for (let i = st.floaters.length - 1; i >= 0; i--) {
-        const fl = st.floaters[i];
-        fl.y += fl.vy * dt;
-        fl.life -= dt;
-        if (fl.life <= 0) st.floaters.splice(i, 1);
-      }
+        for (let i = st.floaters.length - 1; i >= 0; i--) {
+          const fl = st.floaters[i];
+          fl.y += fl.vy * dt;
+          fl.life -= dt;
+          if (fl.life <= 0) st.floaters.splice(i, 1);
+        }
 
-      if (st.banner) {
-        st.banner.life -= dt;
-        if (st.banner.life <= 0) st.banner = null;
+        if (st.banner) {
+          st.banner.life -= dt;
+          if (st.banner.life <= 0) st.banner = null;
+        }
       }
 
       // Active gameplay simulation
@@ -2176,6 +2253,7 @@ export function FurryTetrisModal({
   const currentPreset = START_PRESETS.find((p) => p.level === hud.startLevel) ?? START_PRESETS[0];
   const linesIntoLevel = hud.lines % LINES_PER_LEVEL;
   const levelProgressPct = hud.level >= MAX_LEVEL ? 100 : (linesIntoLevel / LINES_PER_LEVEL) * 100;
+  const honorGrade = getTetrisHonorGrade(hud.score);
 
   return (
     <div
@@ -2184,6 +2262,7 @@ export function FurryTetrisModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
@@ -2191,19 +2270,19 @@ export function FurryTetrisModal({
         <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="tetris" size={24} className="!h-8 !w-8 shrink-0" />
-            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               霓虹像素俄罗斯方块
             </h2>
-            <span className="px-plate hidden shrink-0 text-[10px] sm:inline-block">
+            <span className="px-plate hidden shrink-0 whitespace-nowrap text-[10px] lg:inline-block">
               Furry Neon Stack
             </span>
-            <span className={`hidden shrink-0 border-2 px-1.5 py-0.5 text-[10px] font-bold sm:inline-block ${currentPreset.badgeClass}`}>
+            <span className={`hidden shrink-0 whitespace-nowrap border-2 px-1.5 py-0.5 text-[10px] font-bold sm:inline-block ${currentPreset.badgeClass}`}>
               Lv.{hud.level}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span>{walletCoins}</span>
             </div>
@@ -2211,24 +2290,26 @@ export function FurryTetrisModal({
               type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              className="px-btn disabled:opacity-40"
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
               title="暂停 / 继续 (P)"
             >
-              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续' : '暂停'}</span>
+              {hud.phase === 'paused' ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}</span>
             </button>
             <button
               type="button"
               onClick={() => startGame()}
-              className="px-btn px-btn-icon"
-              title="重新开始"
+              className="px-btn px-btn-icon shrink-0"
+              title="重新开始 (R)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -2236,7 +2317,7 @@ export function FurryTetrisModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (Esc)"
             >
               <X className="h-4 w-4" />
@@ -2391,16 +2472,10 @@ export function FurryTetrisModal({
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
-            <div
-              className="relative flex min-h-[320px] w-full flex-1 items-center justify-center md:min-h-0"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[280px] w-full md:min-h-0">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -2471,30 +2546,37 @@ export function FurryTetrisModal({
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-3 py-3 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-3 py-3 text-center">
                   <div className="my-auto flex w-full flex-col items-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#271342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <Pause className="h-6 w-6 text-cyan-200" />
-                  </div>
-                  <h3 className="mt-1 text-lg font-black text-white">游戏已暂停</h3>
-                  <p className="mt-1 text-[11px] text-slate-300">按 P 或点击按钮继续冲分</p>
-                  <div className="mt-4 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={togglePause}
-                      className="px-btn px-btn-accent px-4 py-1.5 text-xs"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      继续游戏
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => startGame()}
-                      className="px-btn px-3 py-1.5 text-xs"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      重开
-                    </button>
+                  <div className="px-card w-full max-w-[248px] bg-[#0e0a24]/96 px-3.5 py-4 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#271342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-cyan-200" />
+                    </div>
+                    <h3 className="text-base font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 text-[10px] text-slate-400">
+                      得分 {hud.score.toLocaleString()} · {hud.lines} 行 · Lv.{hud.level}
+                    </p>
+                    <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePause}
+                        className="px-btn px-btn-accent px-3.5 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startGame()}
+                        className="px-btn px-3 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
                   </div>
                   </div>
                 </div>
@@ -2502,20 +2584,33 @@ export function FurryTetrisModal({
 
               {/* Game Over Settlement Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/94 px-3 py-3 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/94 px-2.5 py-3 text-center">
                   <div className="my-auto flex w-full flex-col items-center">
-                  <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name="trophy" size={28} />
+                  <div className="mb-1 flex h-10 w-10 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name="trophy" size={24} />
                   </div>
-                  <h3 className="mt-1 text-lg font-black text-white">方块堆顶结算!</h3>
-                  {(hud.isNewBestScore || hud.isNewMaxLines || hud.isNewBestLevel) && (
-                    <span className="px-plate mt-1 inline-flex items-center gap-1 border-amber-300 px-2.5 py-0.5 text-[10px] text-amber-200">
-                      <PixelUiIcon name="sparkle" size={12} />
-                      <span>刷新历史新纪录!</span>
-                    </span>
-                  )}
+                  <h3 className="mt-0.5 text-base font-black text-white">方块堆顶结算!</h3>
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1">
+                    <div
+                      className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-4 w-4 items-center justify-center border-2 font-mono text-[11px] font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[10px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewBestScore && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-1.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
+                      </span>
+                    )}
+                  </div>
 
-                  <div className="px-card mt-3 w-full space-y-1 p-2.5 text-xs">
+                  <div className="px-card mt-2.5 w-full space-y-1 p-2 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="text-[var(--px-muted)]">最终得分</span>
                       <span className="font-mono font-black text-white">
@@ -2551,10 +2646,10 @@ export function FurryTetrisModal({
                   <button
                     type="button"
                     onClick={() => startGame()}
-                    className="px-btn px-btn-accent mt-3 px-4 py-2 text-xs"
+                    className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    再来一局 (Space)
+                    再来一局 [R]
                   </button>
                   </div>
                 </div>

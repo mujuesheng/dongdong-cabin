@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Flame,
   Hammer,
+  Pause,
   Play,
   RotateCcw,
   Sparkles,
@@ -54,7 +55,55 @@ const BEST_STORAGE_KEY = 'dongdong_whack_best_v1';
 // ---------------------------------------------------------------------------
 
 type WhackModeId = 'cozy' | 'carnival' | 'frenzy';
-type GamePhase = 'ready' | 'playing' | 'finished';
+type GamePhase = 'ready' | 'playing' | 'paused' | 'finished';
+
+interface ArcadeHonorGrade {
+  grade: 'S' | 'A' | 'B' | 'C';
+  title: string;
+  badgeClass: string;
+  letterClass: string;
+}
+
+function getWhackHonorGrade(score: number, mode: WhackModeId): ArcadeHonorGrade {
+  const mult = mode === 'frenzy' ? 1.25 : mode === 'carnival' ? 1.0 : 0.72;
+  if (score >= Math.round(1450 * mult)) {
+    return {
+      grade: 'S',
+      title: '疾风锤神',
+      badgeClass: 'border-amber-300 bg-[#3a2408] text-amber-200',
+      letterClass: 'border-amber-200 bg-amber-400 text-[#1c1004]',
+    };
+  }
+  if (score >= Math.round(950 * mult)) {
+    return {
+      grade: 'A',
+      title: '打地鼠王',
+      badgeClass: 'border-cyan-300 bg-[#0b2638] text-cyan-200',
+      letterClass: 'border-cyan-200 bg-cyan-400 text-[#051824]',
+    };
+  }
+  if (score >= Math.round(450 * mult)) {
+    return {
+      grade: 'B',
+      title: '闪电锤手',
+      badgeClass: 'border-emerald-400 bg-[#0a2b20] text-emerald-200',
+      letterClass: 'border-emerald-200 bg-emerald-400 text-[#041a12]',
+    };
+  }
+  return {
+    grade: 'C',
+    title: '草地萌新',
+    badgeClass: 'border-indigo-400/80 bg-[#191836] text-indigo-200',
+    letterClass: 'border-indigo-200 bg-indigo-400 text-[#0f0e24]',
+  };
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 type CritterKind = 'slime' | 'golden_fox' | 'clock_bunny' | 'bomb_goblin' | 'king_slime';
 type BurrowState = 'empty' | 'rising' | 'up' | 'whacked' | 'retreating';
 
@@ -195,6 +244,7 @@ interface EngineState {
   bunniesCaught: number;
   instantCoins: number;
   completionCoins: number;
+  previousBest: number;
   isNewBestScore: boolean;
   isNewBestCombo: boolean;
   lastCallout: string;
@@ -507,6 +557,7 @@ function createInitialEngine(mode: WhackModeId): EngineState {
     bunniesCaught: 0,
     instantCoins: 0,
     completionCoins: 0,
+    previousBest: 0,
     isNewBestScore: false,
     isNewBestCombo: false,
     lastCallout: `准备就绪！点击地洞或按 QWE/ASD/ZXC (1-9) 开敲！`,
@@ -1316,6 +1367,7 @@ export function FurryWhackMoleModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine('cozy'));
   const sfxRef = useRef<boolean>(true);
@@ -1418,8 +1470,8 @@ export function FurryWhackMoleModal({
     setWalletCoins(nextBalance);
 
     const prevBest = loadBestRecord();
-    const isNewBestScore = eng.score > prevBest.bestScore;
-    const isNewBestCombo = eng.maxCombo > prevBest.bestCombo;
+    const isNewBestScore = eng.score > 0 && eng.score > eng.previousBest;
+    const isNewBestCombo = eng.maxCombo > 0 && eng.maxCombo > prevBest.bestCombo;
     eng.isNewBestScore = isNewBestScore;
     eng.isNewBestCombo = isNewBestCombo;
 
@@ -1449,6 +1501,7 @@ export function FurryWhackMoleModal({
     (targetMode?: WhackModeId) => {
       const chosenMode = targetMode ?? engineRef.current.mode;
       const fresh = createInitialEngine(chosenMode);
+      fresh.previousBest = loadBestRecord().bestScore;
       fresh.phase = 'playing';
       fresh.spawnTimer = 0.25;
       fresh.lastCallout = `${MODE_CONFIGS[chosenMode].name}开敲！12连击开启 FEVER ×2！`;
@@ -1460,10 +1513,24 @@ export function FurryWhackMoleModal({
     [playSfx]
   );
 
+  const togglePause = useCallback(() => {
+    const eng = engineRef.current;
+    if (eng.phase === 'playing') {
+      eng.phase = 'paused';
+      eng.hoverHole = -1;
+      playSfx(() => soundEngine.playClick());
+      setHud(makeHudSnapshot(eng));
+    } else if (eng.phase === 'paused') {
+      eng.phase = 'playing';
+      playSfx(() => soundEngine.playClick());
+      setHud(makeHudSnapshot(eng));
+    }
+  }, [playSfx]);
+
   const selectMode = useCallback(
     (modeId: WhackModeId) => {
       const eng = engineRef.current;
-      if (eng.phase === 'playing') {
+      if (eng.phase === 'playing' || eng.phase === 'paused') {
         startRound(modeId);
       } else {
         const fresh = createInitialEngine(modeId);
@@ -1815,18 +1882,51 @@ export function FurryWhackMoleModal({
     setHud(makeHudSnapshot(fresh));
   }, [open]);
 
-  // Keyboard controls: QWE/ASD/ZXC, 1-9, Space/Enter, ESC
+  // Keyboard controls: QWE/ASD/ZXC, 1-9, P pause, R restart, Space/Enter, Fullscreen-First ESC
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx(() => soundEngine.playClick());
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         onClose();
         return;
       }
 
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+        return;
+      }
+
       const eng = engineRef.current;
+
+      if (e.code === 'KeyP' && !e.repeat) {
+        if (eng.phase === 'playing' || eng.phase === 'paused') {
+          e.preventDefault();
+          togglePause();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyR' && !e.repeat) {
+        if (eng.phase === 'paused' || eng.phase === 'finished') {
+          e.preventDefault();
+          startRound();
+        }
+        return;
+      }
+
+      if (eng.phase === 'paused') return;
+
       if (eng.phase !== 'playing') {
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault();
@@ -1856,7 +1956,7 @@ export function FurryWhackMoleModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, startRound, whackBurrow]);
+  }, [open, onClose, playSfx, startRound, togglePause, whackBurrow]);
 
   // Main requestAnimationFrame loop (simulation + crisp pixel render)
   useEffect(() => {
@@ -1907,6 +2007,8 @@ export function FurryWhackMoleModal({
 
       const eng = engineRef.current;
       const cfg = MODE_CONFIGS[eng.mode];
+
+      if (eng.phase !== 'paused') {
       eng.elapsed += dt;
 
       if (eng.shakeTimer > 0) {
@@ -2040,6 +2142,7 @@ export function FurryWhackMoleModal({
           eng.hudSyncTimer = 0;
           setHud(makeHudSnapshot(eng));
         }
+      }
       }
 
       // ---- Render crisp 580x390 pixel canvas ----
@@ -2195,6 +2298,7 @@ export function FurryWhackMoleModal({
   if (!open) return null;
 
   const currentModeCfg = MODE_CONFIGS[hud.mode];
+  const honorGrade = getWhackHonorGrade(hud.score, hud.mode);
   const timePct = clamp((hud.timeLeft / Math.max(1, hud.maxDuration)) * 100, 0, 100);
   const feverPct = clamp((hud.combo / FEVER_THRESHOLD) * 100, 0, 100);
   const totalSwings = hud.hits + hud.misses + hud.bombsHit;
@@ -2203,34 +2307,55 @@ export function FurryWhackMoleModal({
   return (
     <div
       data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]">
+      <div
+        ref={modalRef}
+        className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
+      >
         {/* Header Bar */}
         <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="whack" size={24} className="!h-8 !w-8 shrink-0" />
-            <h2 className="truncate text-sm font-black tracking-wide text-amber-200 sm:text-base">
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-amber-200 sm:text-base">
               福瑞像素疾风打地鼠
             </h2>
-            <span className="px-plate hidden shrink-0 items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
+            <span className="px-plate hidden shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-emerald-200 sm:inline-flex">
               <PixelUiIcon name={currentModeCfg.icon} size={11} />
               <span>{currentModeCfg.name}</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <div className="px-plate inline-flex items-center gap-1 py-1 text-xs text-amber-200">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 whitespace-nowrap py-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
               <span className="font-mono">{walletCoins}</span>
             </div>
             <button
               type="button"
+              onClick={togglePause}
+              disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
+              className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
+                hud.phase === 'paused' ? 'px-btn-accent' : ''
+              }`}
+              title="暂停 / 继续 (P)"
+            >
+              {hud.phase === 'paused' ? (
+                <Play className="h-3.5 w-3.5 fill-current" />
+              ) : (
+                <Pause className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {hud.phase === 'paused' ? '继续 [P]' : '暂停 [P]'}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={toggleSfx}
-              className="px-btn px-btn-icon"
+              className="px-btn px-btn-icon shrink-0"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
             >
               {sfxEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
@@ -2238,15 +2363,15 @@ export function FurryWhackMoleModal({
             <button
               type="button"
               onClick={() => startRound()}
-              className="px-btn px-btn-icon"
-              title="重新开始本局"
+              className="px-btn px-btn-icon shrink-0"
+              title="重新开始本局 (R)"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="px-close"
+              className="px-close shrink-0"
               title="关闭 (ESC)"
             >
               <X className="h-4 w-4" />
@@ -2291,16 +2416,10 @@ export function FurryWhackMoleModal({
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
           {/* Left Canvas Stage */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div
-              className="relative flex min-h-[220px] w-full flex-1 items-center justify-center md:min-h-0"
-              style={{ containerType: 'size' }}
-            >
+            <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
-                className="relative overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
-                style={{
-                  width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                }}
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
                   ref={canvasRef}
@@ -2366,25 +2485,75 @@ export function FurryWhackMoleModal({
                 </div>
               )}
 
+              {/* Paused Overlay */}
+              {hud.phase === 'paused' && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                  <div className="px-card w-full max-w-[310px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                    <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                      <Pause className="h-5 w-5 text-amber-200" />
+                    </div>
+                    <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
+                    <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
+                      游戏已暂停 · [P] 继续 · [R] 重开
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      {currentModeCfg.name} · 得分 {hud.score.toLocaleString()} · 剩余 {hud.timeLeft.toFixed(1)}s
+                    </p>
+                    <div className="mt-4 flex flex-wrap justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={togglePause}
+                        className="px-btn px-btn-accent px-4 py-1.5 text-xs"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>继续游戏 [P]</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startRound()}
+                        className="px-btn px-3.5 py-1.5 text-xs"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>重开 [R]</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Finished Summary Overlay */}
               {hud.phase === 'finished' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
-                  <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
-                    <PixelUiIcon name={hud.rankIcon} size={28} />
+                  <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
+                    <PixelUiIcon name={hud.rankIcon} size={26} />
                   </div>
-                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400 px-3 py-0.5 text-xs text-amber-200">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>{hud.rankTitle}</span>
-                    {(hud.isNewBestScore || hud.isNewBestCombo) && (
-                      <span className="ml-1 border border-[var(--px-ink)] bg-rose-600 px-1.5 text-[10px] text-white">
-                        新纪录!
+                  <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                    <div
+                      className={`inline-flex items-center gap-1.5 border-2 px-2 py-0.5 shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),2px_2px_0_#070412] ${honorGrade.badgeClass}`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center border-2 font-mono text-xs font-black leading-none ${honorGrade.letterClass}`}
+                      >
+                        {honorGrade.grade}
+                      </span>
+                      <span className="text-[11px] font-black tracking-wide">
+                        RANK {honorGrade.grade} · {honorGrade.title}
+                      </span>
+                    </div>
+                    {hud.isNewBestScore && (
+                      <span className="inline-flex items-center gap-1 border-2 border-amber-300 bg-gradient-to-r from-[#452807] via-[#5e3809] to-[#452807] px-2 py-0.5 text-[11px] font-black tracking-wide text-amber-200 shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),2px_2px_0_#070412]">
+                        ★ 刷新最高纪录!
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1.5 text-2xl font-black text-white">
+                  <div className="px-plate mt-1 inline-flex items-center gap-1.5 border-amber-400/70 px-2.5 py-0.5 text-[11px] text-amber-200">
+                    <Sparkles className="h-3 w-3" />
+                    <span>{hud.rankTitle}</span>
+                  </div>
+                  <h3 className="mt-1 text-2xl font-black text-white">
                     最终得分 {hud.score.toLocaleString()}
                   </h3>
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
+                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-200">
                     <span className="inline-flex items-center gap-1">
                       <Flame className="h-3 w-3 text-orange-300" />
                       <span>最高连击</span>
@@ -2406,7 +2575,7 @@ export function FurryWhackMoleModal({
                       <strong className="text-amber-300">{hud.foxesCaught}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                  <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1 text-xs text-amber-200">
                     <PixelUiIcon name="honey" size={14} />
                     <span>
                       回合结算 +{hud.completionCoins} 蜜罐币
@@ -2415,14 +2584,14 @@ export function FurryWhackMoleModal({
                         : ''}
                     </span>
                   </div>
-                  <div className="mt-4 flex gap-2.5">
+                  <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"
                       onClick={() => startRound()}
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再来一局</span>
+                      <span>再来一局 [R]</span>
                     </button>
                     <button
                       type="button"
@@ -2599,6 +2768,7 @@ export function FurryWhackMoleModal({
             操作：<strong className="text-slate-200">鼠标直击 3×3 地洞</strong> ·{' '}
             <strong className="text-amber-300">Q/W/E · A/S/D · Z/X/C</strong> 或{' '}
             <strong className="text-amber-300">1–9</strong> 瞬敲 ·{' '}
+            <strong className="text-slate-200">P</strong> 暂停 ·{' '}
             <strong className="text-slate-200">Esc</strong> 退出
           </span>
           <span className="inline-flex items-center gap-1 text-amber-300/90">
