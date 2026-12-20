@@ -3,15 +3,14 @@
  * 🪪 东东小镇 · 全站冒险者护照与可装备称号系统
  *
  * Persists equipped title ID in `localStorage` under `'dongdong_equipped_title_v1'`
- * and aggregates live progress across all town subsystems (Farm, Fishing, Flower
- * Garden, Pixel Kitchen, Hot Spring, Gachapon, Photo Studio, Chapter 2 Treasure
+ * and aggregates live progress across all town subsystems (Farm, Fishing,
+ * Pixel Kitchen, Hot Spring, Gachapon, Photo Studio, Chapter 2 Treasure
  * Hunt, Dungeon Roguelike, Lying Flat Dormitory, Pet Bonding, and Global Achievements).
  */
 
 import { loadExplorationProgress } from './character';
 import { loadDiscoveredRelics } from './dungeonRelics';
 import { loadFarmSave } from './farmState';
-import { loadFlowerGarden } from './flowerGarden';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { getPetLevelInfo, loadPetBondState } from './petBonding';
 import {
@@ -207,12 +206,12 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   },
   {
     id: 'botanist',
-    name: '温室花匠',
-    emoji: '🌺',
+    name: '星露农庄主',
+    emoji: '🌻',
     color: '#9d174d',
     bg: '#fce7f3',
-    unlockHint: '在阳光花房点亮至少 3 种像素花卉图鉴',
-    isUnlocked: () => loadFlowerGarden().discovered.length >= 3,
+    unlockHint: '在像素农场累计丰收至少 6 次作物',
+    isUnlocked: () => getFarmHarvestTotal() >= 6,
   },
   {
     id: 'chef',
@@ -448,7 +447,6 @@ function resolveExplorerRank(totalScore: number): ExplorerRank {
 export function computePassportProfile(): PassportProfile {
   const meta = loadTownMeta();
   const farm = loadFarmSave();
-  const garden = loadFlowerGarden();
   const cooking = loadCookingState();
   const petBond = loadPetBondState();
   const petLevelInfo = getPetLevelInfo(petBond.xp);
@@ -467,7 +465,7 @@ export function computePassportProfile(): PassportProfile {
   const farmHarvests = Math.max(meta.farmHarvests, farm.totalHarvested);
   const fishCaughtTotal = getTotalFishCaught();
   const fishSpeciesCount = getUniqueFishCount();
-  const flowersDiscovered = garden.discovered.length;
+  const flowersDiscovered = 0;
   const dishesCooked = cooking.totalCooked;
   const uniqueDishes = Object.keys(cooking.cookedCounts).length;
   const hotSpringSoaks = meta.hotSpringSoaks;
@@ -484,22 +482,17 @@ export function computePassportProfile(): PassportProfile {
   const treasureCluesFound = treasure.foundClues.length;
   const treasureSolved = treasure.solved;
 
-  // Pillar 1: 田园生活 (farm harvests, fish species, flowers, cooking, hot spring)
+  // Pillar 1: 田园生活 (farm harvests, fish species, cooking, hot spring — totals 100 pts)
   const farmScore =
-    Math.min(20, (farmHarvests / 10) * 20) + (farm.hasSprinkler ? 5 : 0);
+    Math.min(28, (farmHarvests / 10) * 28) + (farm.hasSprinkler ? 7 : 0);
   const fishScore = Math.min(25, (fishSpeciesCount / 8) * 25);
-  const flowerScore = Math.min(
-    20,
-    Math.min(2, flowersDiscovered) * 3 +
-      (Math.max(0, flowersDiscovered - 2) / 6) * 14
-  );
   const cookingScore = Math.min(
-    20,
-    (dishesCooked / 6) * 12 + (uniqueDishes / 4) * 8
+    25,
+    (dishesCooked / 6) * 15 + (uniqueDishes / 4) * 10
   );
-  const hotSpringScore = Math.min(10, (hotSpringSoaks / 3) * 10);
+  const hotSpringScore = Math.min(15, (hotSpringSoaks / 3) * 15);
   const pastoralScore = clampScore(
-    farmScore + fishScore + flowerScore + cookingScore + hotSpringScore
+    farmScore + fishScore + cookingScore + hotSpringScore
   );
 
   // Pillar 2: 地牢肉鸽 (relics, boss/dungeon exploration)
@@ -560,7 +553,7 @@ export function computePassportProfile(): PassportProfile {
       label: '田园生活',
       emoji: '🌾',
       score: pastoralScore,
-      detail: `丰收 ${farmHarvests} · 鱼种 ${fishSpeciesCount} · 花卉 ${flowersDiscovered} · 料理 ${dishesCooked}`,
+      detail: `丰收 ${farmHarvests} · 鱼种 ${fishSpeciesCount} · 料理 ${dishesCooked} · 温泉 ${hotSpringSoaks}`,
     },
     {
       key: 'dungeon',

@@ -13,7 +13,6 @@
 import { loadExplorationProgress } from './character';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadFarmSave } from './farmState';
-import { loadFlowerGarden } from './flowerGarden';
 import { loadFriendBondState } from './friendBonding';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
 import { loadCookingState } from './townCooking';
@@ -279,15 +278,14 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     id: 'bounty_flower',
     metric: 'flowerDiscoveries',
     emoji: '◆',
-    title: '阳光花房育种手记',
-    desc: '走进玻璃阳光花房照拂花苗，解锁 1 种新花卉品种或采摘扎制 1 束鲜花。',
-    requester: '温室花艺师',
+    title: '像素农场丰收手记',
+    desc: '前往像素农场照料菜地，采收 1 份新鲜成熟的田园作物并记录今日丰收手记。',
+    requester: '田园农艺师',
     requesterEmoji: '',
     target: 1,
     rewardCoins: 25,
-    jumpZone: 'sunroom',
-    jumpLabel: '阳光花房',
-    openAction: 'flower',
+    jumpZone: 'farm',
+    jumpLabel: '像素农场',
     accentColor: '#059669',
     sealColor: '#047857',
   },
@@ -327,15 +325,14 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
     id: 'bounty_flower_bouquet_gift',
     metric: 'flowerDiscoveries',
     emoji: '◆',
-    title: '花语寄情 · 亲友赠礼',
-    desc: '在阳光花房扎束鲜花赠予小镇亲友，或亲自递上暖茶、佳肴与好礼 1 次，增进羁绊。',
-    requester: '花语邮差·东东',
+    title: '田园手作赠友礼',
+    desc: '在像素农场采收田园作物，或向任意小镇亲友递上暖茶、佳肴与好礼 1 次，增进羁绊。',
+    requester: '暖心邮差·东东',
     requesterEmoji: '',
     target: 1,
     rewardCoins: 30,
-    jumpZone: 'sunroom',
-    jumpLabel: '阳光花房',
-    openAction: 'flower',
+    jumpZone: 'farm',
+    jumpLabel: '像素农场',
     accentColor: '#ec4899',
     sealColor: '#be185d',
   },
@@ -481,7 +478,6 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   const farmSave = loadFarmSave();
   const petBond = loadPetBondState();
   const cooking = loadCookingState();
-  const garden = loadFlowerGarden();
   const photo = readPhotoAlbumSnapshot(todayKey);
   const friendBond = loadFriendBondState();
   const dungeonClears = loadDungeonClearRecords().length;
@@ -511,8 +507,8 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   );
   const hotSpringSoaks = toSafeNonNegInt(townMeta.hotSpringSoaks, 0);
   const gachaSpins = toSafeNonNegInt(townMeta.gachaSpins, 0);
-  const flowerDiscoveries = garden.discovered.length;
-  const flowerBouquets = toSafeNonNegInt(garden.bouquetsCrafted, 0);
+  const flowerDiscoveries = 0;
+  const flowerBouquets = 0;
   const discoveredStars = Array.isArray(townMeta.discoveredStars)
     ? townMeta.discoveredStars.length
     : 0;
@@ -822,8 +818,10 @@ function computeQuestDelta(
       0,
       (live.friendGifts ?? 0) - (baseline.friendGifts ?? 0)
     );
-    const bouquetDelta = Math.max(0, live.flowerBouquets - baseline.flowerBouquets);
-    return Math.max(giftDelta, bouquetDelta);
+    const farmDelta = Math.max(0, live.farmHarvests - baseline.farmHarvests);
+    const dishDelta = Math.max(0, live.cookedDishes - baseline.cookedDishes);
+    const friendGiftPillar = todayLoopPillars.includes('friend_gift') ? 1 : 0;
+    return Math.max(giftDelta, farmDelta, dishDelta, friendGiftPillar);
   }
 
   if (def.id === 'bounty_dungeon_bento') {
@@ -883,15 +881,9 @@ function computeQuestDelta(
     case 'gachaSpins':
       return Math.max(0, live.gachaSpins - baseline.gachaSpins);
     case 'flowerDiscoveries': {
-      const discoveryDelta = Math.max(
-        0,
-        live.flowerDiscoveries - baseline.flowerDiscoveries
-      );
-      const bouquetDelta = Math.max(
-        0,
-        live.flowerBouquets - baseline.flowerBouquets
-      );
-      return discoveryDelta + bouquetDelta;
+      const farmDelta = Math.max(0, live.farmHarvests - baseline.farmHarvests);
+      const farmPillar = todayLoopPillars.includes('flower') ? 1 : 0;
+      return Math.max(farmDelta, farmPillar);
     }
     case 'photoAlbum': {
       const countDelta = Math.max(

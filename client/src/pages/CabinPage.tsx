@@ -177,9 +177,6 @@ const AquariumModal = lazyWithRetry(() =>
 const PixelMusicBoxModal = lazyWithRetry(() =>
   import('../components/PixelMusicBoxModal').then((m) => ({ default: m.PixelMusicBoxModal })),
 );
-const FlowerGardenModal = lazyWithRetry(() =>
-  import('../components/FlowerGardenModal').then((m) => ({ default: m.FlowerGardenModal })),
-);
 const PixelPhotoStudioModal = lazyWithRetry(() =>
   import('../components/PixelPhotoStudioModal').then((m) => ({ default: m.PixelPhotoStudioModal })),
 );
@@ -573,7 +570,6 @@ export function CabinPage() {
   const [petCareOpen, setPetCareOpen] = useState(false);
   const [aquariumOpen, setAquariumOpen] = useState(false);
   const [musicBoxOpen, setMusicBoxOpen] = useState(false);
-  const [flowerGardenOpen, setFlowerGardenOpen] = useState(false);
   const [kitchenOpen, setKitchenOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [jukeboxOpen, setJukeboxOpen] = useState(false);
@@ -815,7 +811,6 @@ export function CabinPage() {
       petCareOpen ||
       aquariumOpen ||
       musicBoxOpen ||
-      flowerGardenOpen ||
       kitchenOpen ||
       passportOpen ||
       jukeboxOpen ||
@@ -890,7 +885,6 @@ export function CabinPage() {
           petCareOpen ||
           aquariumOpen ||
           musicBoxOpen ||
-          flowerGardenOpen ||
           kitchenOpen ||
           jukeboxOpen ||
           guestbookOpen ||
@@ -983,7 +977,6 @@ export function CabinPage() {
     petCareOpen,
     aquariumOpen,
     musicBoxOpen,
-    flowerGardenOpen,
     kitchenOpen,
     passportOpen,
     jukeboxOpen,
@@ -1011,7 +1004,6 @@ export function CabinPage() {
       case 'quests': setQuestsOpen(true); break;
       case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
       case 'aquarium': setAquariumOpen(true); break;
-      case 'flower': navigateToZone('sunroom'); setFlowerGardenOpen(true); break;
       case 'kitchen': setKitchenOpen(true); break;
       case 'musicbox': setMusicBoxOpen(true); break;
       case 'jukebox': setJukeboxOpen(true); break;
@@ -1034,7 +1026,7 @@ export function CabinPage() {
     }
   };
 
-  const handleOpenGuideModal = (modal: TownGuideModalKey | 'flower' | 'greenhouse' | 'kitchen') => {
+  const handleOpenGuideModal = (modal: TownGuideModalKey | 'kitchen') => {
     switch (modal) {
       case 'arcade': openArcadeHub(); break;
       case 'trophy': setTrophyOpen(true); break;
@@ -1043,11 +1035,6 @@ export function CabinPage() {
       case 'fortune': setFortuneOpen(true); break;
       case 'pet': setPetCareOpen(true); handleMarkExplored('pet'); break;
       case 'aquarium': setAquariumOpen(true); break;
-      case 'flower':
-      case 'greenhouse':
-        navigateToZone('sunroom');
-        setFlowerGardenOpen(true);
-        break;
       case 'kitchen':
         navigateToZone('living');
         setKitchenOpen(true);
@@ -1146,7 +1133,7 @@ export function CabinPage() {
 
   useEffect(() => {
     refreshAchievements();
-  }, [zone, explored, arcadeOpen, studioOpen, trophyOpen, treasureOpen, fortuneOpen, petCareOpen, aquariumOpen, flowerGardenOpen, kitchenOpen, passportOpen]);
+  }, [zone, explored, arcadeOpen, studioOpen, trophyOpen, treasureOpen, fortuneOpen, petCareOpen, aquariumOpen, kitchenOpen, passportOpen]);
 
   useEffect(() => {
     const onBondChange = () => refreshAchievements();
@@ -1689,7 +1676,6 @@ export function CabinPage() {
               }}
               onOpenAquarium={() => setAquariumOpen(true)}
               onOpenMusicBox={() => setMusicBoxOpen(true)}
-              onOpenFlowerGarden={() => setFlowerGardenOpen(true)}
               onOpenKitchen={() => setKitchenOpen(true)}
               onOpenPassport={() => setPassportOpen(true)}
               onOpenJukebox={() => setJukeboxOpen(true)}
@@ -2019,25 +2005,6 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
 
-      {flowerGardenOpen && (
-        <ErrorBoundary
-          label="阳光像素花房"
-          overlay
-          resetKey={flowerGardenOpen}
-          onClose={() => setFlowerGardenOpen(false)}
-        >
-          <Suspense fallback={<LazyModalFallback label="加载阳光像素花房中..." />}>
-            <FlowerGardenModal
-              open={flowerGardenOpen}
-              onClose={() => {
-                setFlowerGardenOpen(false);
-                refreshAchievements();
-              }}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-
       {photoModal.open && (
         <ErrorBoundary
           label="像素拍立得暗房"
@@ -2128,7 +2095,6 @@ export function CabinPage() {
           arcadeOpen ||
           studioOpen ||
           decoratorOpen ||
-          flowerGardenOpen ||
           kitchenOpen ||
           pauseOpen ||
           showGameSettings ||
@@ -2257,9 +2223,7 @@ export function CabinPage() {
                     : '';
                 const isFeaturesTab = activeTabText.includes('特色玩法');
                 navigateToZone(z);
-                if (isFeaturesTab && z === 'sunroom') {
-                  setFlowerGardenOpen(true);
-                } else if (isFeaturesTab && z === 'living') {
+                if (isFeaturesTab && z === 'living') {
                   setKitchenOpen(true);
                 }
               }}
@@ -2288,10 +2252,8 @@ export function CabinPage() {
                 setQuestsOpen(false);
                 if (action === 'pet') setPetCareOpen(true);
                 else if (action === 'kitchen') setKitchenOpen(true);
-                else if (action === 'flower') {
-                  navigateToZone('sunroom');
-                  setFlowerGardenOpen(true);
-                } else if (action === 'gacha') navigateToZone('market');
+                else if ((action as string) === 'flower') navigateToZone('farm');
+                else if (action === 'gacha') navigateToZone('market');
                 else if (action === 'fishing') navigateToZone('pond');
                 else if (action === 'arcade') openArcadeHub();
                 else if (action === 'photo') openPhotoStudio(null, '东东小镇');
@@ -2416,16 +2378,7 @@ export function CabinPage() {
               onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenTrophyHall={() => setTrophyOpen(true)}
-              onOpenFlowerGarden={() => {
-                navigateToZone('sunroom');
-                setFlowerGardenOpen(true);
-              }}
-              onJumpZone={(z) => {
-                navigateToZone(z);
-                if (z === 'sunroom') {
-                  setFlowerGardenOpen(true);
-                }
-              }}
+              onJumpZone={(z) => navigateToZone(z)}
             />
           </Suspense>
         </ErrorBoundary>

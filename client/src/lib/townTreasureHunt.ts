@@ -76,10 +76,10 @@ export const TREASURE_CLUES: readonly TreasureClueDef[] = [
     zone: 'sunroom',
     orderIndex: 3,
     symbol: '✦',
-    zoneName: '阳光花房',
-    title: '花房棱镜折射',
-    hint: '回到小屋的阳光花房，给盛开的花朵浇水或品下午茶…',
-    clueText: '铭文④：最终回到「✦ 阳光花房」唤醒沉睡的星穹秘宝（序列第 4 位）',
+    zoneName: '星穹观星展馆',
+    title: '星穹棱镜折射',
+    hint: '回到小屋的星穹观星展馆，在观星茶座品一杯抹茶下午茶…',
+    clueText: '铭文④：最终回到「✦ 星穹观星展馆」唤醒沉睡的星穹秘宝（序列第 4 位）',
   },
 ] as const;
 

@@ -26,7 +26,7 @@ const SYMBOL_LABELS: Readonly<Record<TreasureSymbol, string>> = {
   [TREASURE_SYMBOLS[0]]: '樱花',
   [TREASURE_SYMBOLS[1]]: '列车',
   [TREASURE_SYMBOLS[2]]: '灯火',
-  [TREASURE_SYMBOLS[3]]: '花房',
+  [TREASURE_SYMBOLS[3]]: '展馆',
   [TREASURE_SYMBOLS[4]]: '弯月',
   [TREASURE_SYMBOLS[5]]: '星辰',
 };
@@ -179,7 +179,7 @@ export function TreasureHuntModal({
       setFeedback({
         type: 'success',
         text: result.alreadySolved
-          ? '星穹秘宝机关已开启，星辉依然在花房深处闪耀！'
+          ? '星穹秘宝机关已开启，星辉依然在星穹观星展馆深处闪耀！'
           : `星穹四象共鸣成功！开启秘宝宝箱，获得 +${result.coinsEarned} 蜜罐币！`,
       });
       return;

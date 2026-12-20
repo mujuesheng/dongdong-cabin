@@ -476,16 +476,6 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     modal: 'aquarium',
   },
   {
-    id: 'greenhouse',
-    icon: 'spring',
-    title: '12色杂交温室花房',
-    category: '园艺养成',
-    desc: '在阳光花房播种浇水，通过跨色相邻杂交培育 12 种珍稀像素花卉，点亮花艺图鉴。',
-    badgeText: '12 种花卉',
-    zone: 'sunroom',
-    actionHint: '阳光花房内开启',
-  },
-  {
     id: 'kitchen',
     icon: 'honey',
     title: '12道像素料理厨房',
@@ -1134,7 +1124,7 @@ export function TownGuideModal({
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    集齐温泉、车站、夜市、花房 4 处铭文拨动星盘，赢 +{TREASURE_REWARD_COINS} 蜜罐币。
+                    集齐温泉、车站、夜市、展馆 4 处铭文拨动星盘，赢 +{TREASURE_REWARD_COINS} 蜜罐币。
                   </p>
                 </div>
                 <div className="flex justify-end">

@@ -13,7 +13,6 @@ export type CommandActionId =
   | 'quests'
   | 'pet'
   | 'aquarium'
-  | 'flower'
   | 'kitchen'
   | 'musicbox'
   | 'jukebox'
@@ -89,7 +88,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   farm: {
     badge: '户外',
-    keywords: 'farm crop vegetable chicken windmill 农场 种菜 浇水 作物 蔬菜 风车 小鸡 田园 种植 户外',
+    keywords: 'farm crop vegetable chicken windmill 农场 种菜 浇水 作物 蔬菜 风车 小鸡 田园 种植 园艺 植物 户外',
   },
   yard: {
     badge: '户外',
@@ -121,7 +120,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   sunroom: {
     badge: '室内',
-    keywords: 'sunroom observatory gallery telescope trophy specimen 观星 展馆 星穹 望远镜 展览 标本 奖杯 档案 室内',
+    keywords: 'sunroom observatory gallery telescope trophy specimen tea 观星 展馆 星穹 望远镜 展览 标本 奖杯 档案 茶座 下午茶 室内',
   },
   arcade: {
     badge: '室内',
@@ -278,7 +277,6 @@ function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
     case 'arcade': return 'arcade';
     case '3dview': return 'cube3d';
     case 'aquarium': return 'rain';
-    case 'flower': return 'spring';
     case 'kitchen': return 'honey';
     case 'pet': return 'paw';
     case 'musicbox': return 'musicbox';
@@ -307,7 +305,7 @@ function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
 }
 
 const ACTION_ENTRIES: CommandEntry[] = [
-  // 特色玩法 (15)
+  // 特色玩法 (14)
   {
     id: 'action:dailynews',
     kind: 'action',
@@ -352,15 +350,6 @@ const ACTION_ENTRIES: CommandEntry[] = [
     subtitle: '观赏绒溪鱼塘钓获的珍稀鱼群、投喂互动与水草造景',
     category: '特色玩法',
     keywords: 'aquarium fish tank feed 鱼 鱼缸 水族箱 养鱼 钓鱼 观赏鱼 鱼群 投喂 海洋',
-  },
-  {
-    id: 'action:flower',
-    kind: 'action',
-    actionId: 'flower',
-    title: '阳光杂交花圃',
-    subtitle: '12 色像素花卉杂交育种、浇水施肥与稀有花图鉴',
-    category: '特色玩法',
-    keywords: 'flower garden hybrid botany rose 花 花圃 花房 种花 杂交 育种 浇花 植物 图鉴 园艺',
   },
   {
     id: 'action:kitchen',

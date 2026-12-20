@@ -8,7 +8,7 @@
  *   4. 5-Chapter Main Story Progression Tracker (clear goals + claimable chapter rewards)
  *   5. Town Prosperity Coin Sinks (high-value Honey Coin courtyard upgrades + permanent bonuses)
  *   6. Dynamic Achievement Headline News & Context-Aware Friend Congratulation Lines
- *   7. Daily Loop Streak & Cross-System Combo Bonus (fishing, cooking, flowers, gifting, dungeon, arcade, quests)
+ *   7. Daily Loop Streak & Cross-System Combo Bonus (fishing, cooking, farming, gifting, dungeon, arcade, quests)
  */
 
 import { EDITION } from './editionConfig';
@@ -401,7 +401,7 @@ const VALID_DAILY_LOOP_PILLARS: ReadonlySet<string> = new Set<DailyLoopPillarId>
 export const DAILY_LOOP_PILLAR_LABELS: Readonly<Record<DailyLoopPillarId, string>> = {
   fishing: '绒溪垂钓',
   cooking: '铜锅料理',
-  flower: '花房育种',
+  flower: '农场耕作',
   friend_gift: '亲友赠礼',
   dungeon: '地牢征途',
   arcade: '游艺竞技',
@@ -423,14 +423,14 @@ export const DAILY_LOOP_COMBO_TIERS: readonly DailyLoopComboTier[] = [
     label: '2 环连携',
     title: '双轨日常连携',
     bonusCoins: 25,
-    desc: '今日串联 2 项不同的小镇生活或冒险环节（如垂钓入厨、扎花赠友），领取连携赏金。',
+    desc: '今日串联 2 项不同的小镇生活或冒险环节（如垂钓入厨、耕作赠友），领取连携赏金。',
   },
   {
     requiredPillars: 3,
     label: '3 环协奏',
     title: '三栖烟火协奏',
     bonusCoins: 45,
-    desc: '今日串联 3 项跨系统循环（农渔烹、花房羁绊、地牢备战或游艺巡游），领取进阶赏金。',
+    desc: '今日串联 3 项跨系统循环（农渔烹、亲友羁绊、地牢备战或游艺巡游），领取进阶赏金。',
   },
   {
     requiredPillars: 5,
@@ -631,7 +631,7 @@ function computeDailyLoopSummaryFromState(
       ? `今日已点亮 ${comboCount} 项小镇循环，再完成 ${remain} 项不同活动即可触发「${nextTier.title}」。`
       : `今日已达成全镇 ${comboCount} 环满贯巡礼，烟火气满满。`;
   } else {
-    headlineNote = '从垂钓入厨、扎花赠友或深渊备战开始今日的小镇连携循环吧。';
+    headlineNote = '从垂钓入厨、农场耕作或深渊备战开始今日的小镇连携循环吧。';
   }
 
   return {
@@ -921,7 +921,7 @@ export function giftFlowerBouquetToFriend(
   const floralNote = FRIEND_FAVORITE_FLOWERS[friendId]?.flowerLanguage ?? '';
   const reply = isFavorite
     ? `哇，竟然是我最钟意的「${speciesName}」！${floralNote}（偏爱花束 · 羁绊 +${xpGained}）`
-    : `谢谢你亲手在阳光花房培育的「${speciesName}」花束，香气清润又治愈！（羁绊 +${xpGained}）`;
+    : `谢谢你亲手采摘并扎制的「${speciesName}」花束，香气清润又治愈！（羁绊 +${xpGained}）`;
 
   return {
     ok: true,
@@ -1310,7 +1310,7 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
     headlines.push({
       tag: '挚友羁绊',
       title: `暖心羁绊：已有 ${perks.maxedCount} 位核心亲友为你点亮 Lv.5 终极特权`,
-      body: `带上厨房自制佳肴或阳光花房鲜花束拜访亲友，还能触发专属偏爱点评与高额羁绊加成。`,
+      body: `带上像素厨房自制佳肴或暖茶好礼拜访亲友，还能触发专属偏爱点评与高额羁绊加成。`,
     });
   }
 
@@ -1332,7 +1332,7 @@ export function getDynamicTownHeadlines(playerName = '小镇旅人'): readonly D
     headlines.push({
       tag: '今日头条',
       title: `欢迎来到${townName}！五章主线手账与亲友特权已全面开启`,
-      body: `去绒溪钓条鲜鱼下锅、在阳光花房扎束花送给亲友，或用蜜罐币点亮庭院星辉喷泉吧。`,
+      body: `去绒溪钓条鲜鱼下锅、在像素农场收获香甜作物，或去星穹观星展馆品茶、用蜜罐币点亮庭院星辉喷泉吧。`,
     });
   }
 

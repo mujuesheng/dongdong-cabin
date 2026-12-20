@@ -91,7 +91,7 @@ const CATEGORY_META: Record<
   pastoral_collection: {
     title: '田园生活与收藏',
     icon: 'spring',
-    subtitle: '小镇经济 · 农田花圃 · 料理成就 · 相册八音盒',
+    subtitle: '小镇经济 · 像素农场 · 料理成就 · 相册八音盒',
     badgeClass: '!bg-[#dcfce7] !text-[#14532d]',
   },
   arcade_dungeon: {
@@ -132,7 +132,6 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   furry_town_friend_memories_v1: { label: '亲友回忆相簿与剧情节点', category: 'pastoral_collection' },
   dongdong_town_meta_v1: { label: '小镇蜂蜜币经济与扭蛋图鉴', category: 'pastoral_collection' },
   dongdong_farm_v1: { label: '像素农场与作物成长', category: 'pastoral_collection' },
-  dongdong_flower_garden_v1: { label: '温室花圃与花种收藏', category: 'pastoral_collection' },
   dongdong_cooking_v1: { label: '像素厨房料理与食谱', category: 'pastoral_collection' },
   dongdong_claimed_ach_v1: { label: '已领取成就奖杯记录', category: 'pastoral_collection' },
   dongdong_daily_quests_v1: { label: '每日小镇委托任务', category: 'pastoral_collection' },
@@ -221,7 +220,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
   }
 
   if (
-    /(farm|flower|garden|cook|kitchen|fish|aquarium|town|ach|quest|fortune|treasure|photo|album|music|gacha|guestbook|trophy|passport)/.test(
+    /(farm|cook|kitchen|fish|aquarium|town|ach|quest|fortune|treasure|photo|album|music|gacha|guestbook|trophy|passport)/.test(
       lower
     )
   ) {

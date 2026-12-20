@@ -15,7 +15,11 @@ import {
   getTownHoneyCoins,
   recordFarmHarvest,
 } from './townEconomy';
-import { getActiveFriendPerks, loadGameplayLoopState } from './townGameplayLoop';
+import {
+  getActiveFriendPerks,
+  loadGameplayLoopState,
+  recordDailyLoopPillar,
+} from './townGameplayLoop';
 
 function getFarmYieldMultiplier(): number {
   const friendMult = getActiveFriendPerks().farmYieldMult;
@@ -556,6 +560,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     plots: nextPlots,
     totalHarvested: current.totalHarvested + 1,
   });
+  recordDailyLoopPillar('flower');
 
   return {
     action: 'harvested',
@@ -820,6 +825,10 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
         lastAutoTickAt: safeNow,
       })
     : current;
+
+  if (harvestedCount > 0) {
+    recordDailyLoopPillar('flower');
+  }
 
   return {
     state: nextState,

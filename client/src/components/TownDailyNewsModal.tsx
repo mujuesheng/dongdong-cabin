@@ -78,7 +78,6 @@ export interface TownDailyNewsModalProps {
   onOpenCSQuiz?: () => void;
   onOpenPomodoro?: () => void;
   onOpenTrophyHall?: () => void;
-  onOpenFlowerGarden?: () => void;
   onJumpZone?: (zone: TownNewsJumpZone) => void;
 }
 
@@ -211,12 +210,12 @@ function getTimeOfDayWeatherTip(now: Date = new Date()): {
     return {
       icon: 'sun',
       period: '暖阳午后',
-      weather: '玻璃花房阳光满分',
+      weather: '星穹展馆阳光满分',
       suggestion: EDITION.hasStudyFeatures
-        ? '适合在阳光花房品一杯抹茶下午茶 (+8 蜜罐币)，顺手刷两轮计科真题。'
+        ? '适合在星穹观星展馆品一杯抹茶下午茶 (+8 蜜罐币)，顺手刷两轮计科真题。'
         : '适合在星穹观星展馆品一杯抹茶下午茶 (+8 蜜罐币)，再找小镇亲友送礼聊天。',
       zone: 'sunroom',
-      zoneLabel: '去阳光花房',
+      zoneLabel: '去观星展馆',
     };
   }
   if (hour >= 17 && hour < 20) {
@@ -791,7 +790,6 @@ export function TownDailyNewsModal({
   onOpenCSQuiz,
   onOpenPomodoro,
   onOpenTrophyHall,
-  onOpenFlowerGarden,
   onJumpZone,
 }: TownDailyNewsModalProps) {
   const [snapshot, setSnapshot] = useState<LiveNewspaperSnapshot>(() =>
@@ -1589,7 +1587,7 @@ export function TownDailyNewsModal({
                 </button>
               </div>
 
-              {/* Item 4: Sunroom Matcha Afternoon Tea & Greenhouse */}
+              {/* Item 4: Sunroom Matcha Afternoon Tea */}
               <div
                 className={`flex items-center justify-between gap-2.5 border-2 p-2.5 transition-colors ${
                   snapshot.sunroomTeaClaimedToday
@@ -1610,27 +1608,23 @@ export function TownDailyNewsModal({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-black text-[#2e1809] sm:text-sm">
-                      阳光花房抹茶下午茶 (+8 蜜罐币)
+                      星穹展馆抹茶下午茶 (+8 蜜罐币)
                     </div>
                     <p className="mt-0.5 truncate text-xs font-medium text-[#6e4926]">
                       {snapshot.sunroomTeaClaimedToday
-                        ? '今日下午茶已享用 · 可培育杂交花卉'
-                        : '前往阳光花房培育花卉与品茶'}
+                        ? '今日下午茶已享用 · 可在茶座继续赏星'
+                        : '前往星穹观星展馆茶座品茶'}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
-                    onOpenFlowerGarden
-                      ? handleActionAndClose(onOpenFlowerGarden)
-                      : handleJumpAndClose('sunroom')
-                  }
+                  onClick={() => handleJumpAndClose('sunroom')}
                   className={`px-btn shrink-0 !min-h-[28px] !px-2.5 text-[11px] ${
                     snapshot.sunroomTeaClaimedToday ? '' : 'px-btn-accent'
                   }`}
                 >
-                  {snapshot.sunroomTeaClaimedToday ? '打开阳光花房' : '去阳光花房'}
+                  {snapshot.sunroomTeaClaimedToday ? '已享用' : '去观星展馆'}
                 </button>
               </div>
             </div>

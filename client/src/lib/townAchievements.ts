@@ -17,7 +17,6 @@ import { loadFarmSave } from './farmState';
 import { getFriendBondSummary } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { loadTreasureHuntState } from './townTreasureHunt';
-import { loadFlowerGarden } from './flowerGarden';
 import {
   addTownHoneyCoins,
   getTownHoneyCoins,
@@ -711,11 +710,11 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     id: 'life_flower_hybridist',
     category: 'life',
     emoji: '◆',
-    title: '温室杂交花匠',
-    desc: '在阳光花房杂交温室成功点亮 4 种不同像素花卉图鉴。',
+    title: '丰收园艺家',
+    desc: '在像素农场累计收获 8 次香甜成熟的像素作物。',
     rewardCoins: 35,
-    target: 4,
-    getProgress: () => loadFlowerGarden().discovered.length,
+    target: 8,
+    getProgress: () => getFarmHarvestTotal(),
   },
   {
     id: 'life_pixel_photographer',

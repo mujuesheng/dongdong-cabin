@@ -942,7 +942,7 @@ export function getFriendFlowerGiftReaction(
 
   return info.level >= 4
     ? `是你亲手照料盛开的「${flowerName}」呢——摆在手边就像把小镇的晴天带在身边，谢谢你一直记挂我。${xpSuffix}`
-    : `谢谢你亲手在阳光花房培育的「${flowerName}」花束，香气好治愈！${xpSuffix}`;
+    : `谢谢你亲手采摘并扎制的「${flowerName}」花束，香气好治愈！${xpSuffix}`;
 }
 
 /**
