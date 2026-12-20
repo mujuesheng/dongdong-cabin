@@ -30,7 +30,6 @@ type Direction = 'up' | 'down' | 'left' | 'right';
 
 interface FurryTierMeta {
   readonly value: number;
-  readonly emoji: string;
   readonly name: string;
   readonly shortName: string;
   readonly milestoneCoins?: number;
@@ -81,7 +80,6 @@ const STORAGE_KEY = 'dongdong_furry2048_best_v1';
 const FURRY_TIERS: readonly FurryTierMeta[] = [
   {
     value: 2,
-    emoji: '🐹',
     name: '仓鼠团子',
     shortName: '仓鼠团子',
     tileBg: 'linear-gradient(155deg, #fff7e2 0%, #f5dfb0 100%)',
@@ -93,7 +91,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 4,
-    emoji: '🐤',
     name: '温泉小鸭',
     shortName: '温泉小鸭',
     tileBg: 'linear-gradient(155deg, #fef3b5 0%, #f8cf61 100%)',
@@ -105,7 +102,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 8,
-    emoji: '🐱',
     name: '橘猫学徒',
     shortName: '橘猫学徒',
     tileBg: 'linear-gradient(155deg, #ffd49c 0%, #f79d4b 100%)',
@@ -117,7 +113,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 16,
-    emoji: '🐰',
     name: '月兔甜心',
     shortName: '月兔甜心',
     tileBg: 'linear-gradient(155deg, #ffd3e8 0%, #f472b6 100%)',
@@ -129,7 +124,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 32,
-    emoji: '🐶',
     name: '柯基教官',
     shortName: '柯基教官',
     tileBg: 'linear-gradient(155deg, #ffb488 0%, #ea580c 100%)',
@@ -141,7 +135,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 64,
-    emoji: '🦊',
     name: '东东赤狐',
     shortName: '东东赤狐',
     tileBg: 'linear-gradient(155deg, #ff7b6b 0%, #dc2626 100%)',
@@ -153,7 +146,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 128,
-    emoji: '🐼',
     name: '竹林熊猫',
     shortName: '竹林熊猫',
     milestoneCoins: 10,
@@ -166,7 +158,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 256,
-    emoji: '🐺',
     name: '极光雪狼',
     shortName: '极光雪狼',
     milestoneCoins: 15,
@@ -179,7 +170,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 512,
-    emoji: '🦁',
     name: '黄金狮王',
     shortName: '黄金狮王',
     milestoneCoins: 25,
@@ -192,7 +182,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 1024,
-    emoji: '🐉',
     name: '星辰幼龙',
     shortName: '星辰幼龙',
     milestoneCoins: 45,
@@ -205,7 +194,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
   },
   {
     value: 2048,
-    emoji: '✨',
     name: '星穹九尾狐',
     shortName: '星穹九尾狐',
     milestoneCoins: 100,
@@ -220,7 +208,6 @@ const FURRY_TIERS: readonly FurryTierMeta[] = [
 
 const ENDLESS_CROWN_TIER: FurryTierMeta = {
   value: 4096,
-  emoji: '👑',
   name: '万兽之王',
   shortName: '万兽之王',
   tileBg: 'linear-gradient(145deg, #fef08a 0%, #fb923c 45%, #be123c 100%)',
@@ -230,6 +217,199 @@ const ENDLESS_CROWN_TIER: FurryTierMeta = {
   badgeText: '#fef08a',
   codexAccent: '#fbbf24',
 };
+
+/** Handcrafted 16x16 integer-grid pixel sprites for all 12 Furry 2048 evolution tiers */
+function Furry2048PixelSprite({ value, className }: { value: number; className: string }) {
+  const renderArt = () => {
+    switch (value) {
+      case 2: // 仓鼠团子
+        return (
+          <>
+            <rect x="2" y="3" width="4" height="4" fill="#2a170b" />
+            <rect x="10" y="3" width="4" height="4" fill="#2a170b" />
+            <rect x="3" y="4" width="2" height="2" fill="#fda4af" />
+            <rect x="11" y="4" width="2" height="2" fill="#fda4af" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#f59e0b" />
+            <rect x="4" y="9" width="8" height="4" fill="#fffbeb" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="4" y="10" width="2" height="1" fill="#fb7185" />
+            <rect x="10" y="10" width="2" height="1" fill="#fb7185" />
+          </>
+        );
+      case 4: // 温泉小鸭
+        return (
+          <>
+            <rect x="5" y="2" width="6" height="2" fill="#ffffff" />
+            <rect x="4" y="4" width="8" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="6" fill="#2a170b" />
+            <rect x="5" y="5" width="6" height="7" fill="#facc15" />
+            <rect x="4" y="7" width="8" height="4" fill="#fde047" />
+            <rect x="5" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="6" y="9" width="4" height="2" fill="#f97316" />
+          </>
+        );
+      case 8: // 橘猫学徒
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="11" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="3" y="3" width="1" height="2" fill="#fda4af" />
+            <rect x="12" y="3" width="1" height="2" fill="#fda4af" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#fb923c" />
+            <rect x="7" y="6" width="2" height="2" fill="#c2410c" />
+            <rect x="4" y="8" width="2" height="2" fill="#15803d" />
+            <rect x="10" y="8" width="2" height="2" fill="#15803d" />
+            <rect x="7" y="10" width="2" height="1" fill="#fb7185" />
+          </>
+        );
+      case 16: // 月兔甜心
+        return (
+          <>
+            <rect x="4" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="9" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="5" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="10" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="3" y="6" width="10" height="8" fill="#2a170b" />
+            <rect x="4" y="7" width="8" height="6" fill="#fff1f2" />
+            <rect x="5" y="9" width="2" height="2" fill="#be185d" />
+            <rect x="9" y="9" width="2" height="2" fill="#be185d" />
+            <rect x="7" y="11" width="2" height="1" fill="#f472b6" />
+          </>
+        );
+      case 32: // 柯基教官
+        return (
+          <>
+            <rect x="2" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="11" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#f59e0b" />
+            <rect x="6" y="6" width="4" height="7" fill="#fffbeb" />
+            <rect x="4" y="10" width="8" height="3" fill="#fffbeb" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="10" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 64: // 东东赤狐
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="11" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="2" y="6" width="12" height="8" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="5" fill="#ea580c" />
+            <rect x="4" y="10" width="8" height="3" fill="#fff7ed" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="11" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 128: // 竹林熊猫
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="4" fill="#0f172a" />
+            <rect x="10" y="2" width="4" height="4" fill="#0f172a" />
+            <rect x="2" y="5" width="12" height="9" fill="#0f172a" />
+            <rect x="3" y="6" width="10" height="7" fill="#f8fafc" />
+            <rect x="4" y="8" width="3" height="3" fill="#0f172a" />
+            <rect x="9" y="8" width="3" height="3" fill="#0f172a" />
+            <rect x="5" y="9" width="1" height="1" fill="#ffffff" />
+            <rect x="10" y="9" width="1" height="1" fill="#ffffff" />
+            <rect x="7" y="11" width="2" height="1" fill="#0f172a" />
+          </>
+        );
+      case 256: // 极光雪狼
+        return (
+          <>
+            <rect x="2" y="1" width="4" height="5" fill="#0f172a" />
+            <rect x="10" y="1" width="4" height="5" fill="#0f172a" />
+            <rect x="3" y="2" width="2" height="3" fill="#bae6fd" />
+            <rect x="11" y="2" width="2" height="3" fill="#bae6fd" />
+            <rect x="2" y="5" width="12" height="9" fill="#0f172a" />
+            <rect x="3" y="6" width="10" height="7" fill="#38bdf8" />
+            <rect x="4" y="9" width="8" height="4" fill="#f0f9ff" />
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="7" y="10" width="2" height="2" fill="#0f172a" />
+          </>
+        );
+      case 512: // 黄金狮王
+        return (
+          <>
+            <rect x="1" y="2" width="14" height="12" fill="#78350f" />
+            <rect x="2" y="3" width="12" height="10" fill="#b45309" />
+            <rect x="4" y="5" width="8" height="7" fill="#fde047" />
+            <rect x="5" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="9" width="2" height="2" fill="#78350f" />
+            <rect x="6" y="1" width="4" height="2" fill="#fef08a" />
+          </>
+        );
+      case 1024: // 星辰幼龙
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="3" fill="#fde047" />
+            <rect x="11" y="2" width="3" height="3" fill="#fde047" />
+            <rect x="3" y="4" width="10" height="10" fill="#2e1065" />
+            <rect x="4" y="5" width="8" height="8" fill="#a855f7" />
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="6" y="10" width="4" height="2" fill="#e9d5ff" />
+            <rect x="7" y="2" width="2" height="3" fill="#fde047" />
+          </>
+        );
+      case 2048: // 星穹九尾狐
+        return (
+          <>
+            <rect x="1" y="5" width="3" height="6" fill="#fef08a" />
+            <rect x="12" y="5" width="3" height="6" fill="#fef08a" />
+            <rect x="3" y="1" width="3" height="5" fill="#4c1d95" />
+            <rect x="10" y="1" width="3" height="5" fill="#4c1d95" />
+            <rect x="4" y="2" width="1" height="3" fill="#f9a8d4" />
+            <rect x="11" y="2" width="1" height="3" fill="#f9a8d4" />
+            <rect x="3" y="5" width="10" height="9" fill="#4c1d95" />
+            <rect x="4" y="6" width="8" height="7" fill="#ffffff" />
+            <rect x="5" y="8" width="2" height="2" fill="#7c3aed" />
+            <rect x="9" y="8" width="2" height="2" fill="#7c3aed" />
+            <rect x="7" y="5" width="2" height="2" fill="#fde047" />
+            <rect x="7" y="11" width="2" height="1" fill="#ec4899" />
+          </>
+        );
+      default: // 4096+ 万兽之王
+        return (
+          <>
+            <rect x="2" y="4" width="12" height="9" fill="#2a170b" />
+            <rect x="2" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="6" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="11" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="3" y="3" width="10" height="9" fill="#facc15" />
+            <rect x="7" y="2" width="2" height="3" fill="#fef08a" />
+            <rect x="4" y="7" width="2" height="2" fill="#ef4444" />
+            <rect x="7" y="6" width="2" height="3" fill="#38bdf8" />
+            <rect x="10" y="7" width="2" height="2" fill="#a855f7" />
+            <rect x="3" y="10" width="10" height="2" fill="#b45309" />
+          </>
+        );
+    }
+  };
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className={`pointer-events-none shrink-0 ${className}`}
+    >
+      {renderArt()}
+    </svg>
+  );
+}
 
 const TIER_MAP = new Map<number, FurryTierMeta>(FURRY_TIERS.map((t) => [t.value, t]));
 
@@ -1233,9 +1413,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                             )}
                           </div>
 
-                          {/* Center: Large readable Furry Emoji */}
-                          <div className="text-2xl sm:text-[32px] leading-none my-auto select-none">
-                            {meta.emoji}
+                          {/* Center: Crisp Pixel Furry Sprite */}
+                          <div className="my-auto flex items-center justify-center select-none">
+                            <Furry2048PixelSprite
+                              value={meta.value}
+                              className="h-8 w-8 sm:h-10 sm:w-10"
+                            />
                           </div>
 
                           {/* Bottom: Crisp Chinese Furry Tier Name */}
@@ -1478,7 +1661,11 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                               }
                         }
                       >
-                        {discovered ? tier.emoji : <PixelUiIcon name="lock" size={14} />}
+                        {discovered ? (
+                          <Furry2048PixelSprite value={tier.value} className="h-5 w-5" />
+                        ) : (
+                          <PixelUiIcon name="lock" size={14} />
+                        )}
                       </span>
 
                       <div className="min-w-0 leading-tight">

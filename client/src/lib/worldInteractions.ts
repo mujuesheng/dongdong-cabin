@@ -63,7 +63,7 @@ export function buildEmotePhysicalAction(
         y,
         facing,
         startedAt,
-        label: '🍵 慢悠悠喝茶中（移动或点起身结束）',
+        label: '✦ 慢悠悠喝茶中（移动或点起身结束）',
       };
     case 'sit':
       return {
@@ -72,7 +72,7 @@ export function buildEmotePhysicalAction(
         y,
         facing,
         startedAt,
-        label: '🪑 席地小坐歇息中',
+        label: '◆ 席地小坐歇息中',
       };
     case 'music':
       return {
@@ -81,7 +81,7 @@ export function buildEmotePhysicalAction(
         y,
         facing,
         startedAt,
-        label: '💃 随节拍起舞中',
+        label: '♪ 随节拍起舞中',
       };
     case 'sparkle':
       return {
@@ -91,7 +91,7 @@ export function buildEmotePhysicalAction(
         facing,
         startedAt,
         durationMs: 3200,
-        label: '🎉 欢呼雀跃！',
+        label: '★ 欢呼雀跃！',
       };
     case 'heart':
       return {
@@ -101,7 +101,7 @@ export function buildEmotePhysicalAction(
         facing,
         startedAt,
         durationMs: 2800,
-        label: '🙇 蹲身比心贴贴～',
+        label: '✦ 蹲身比心贴贴～',
       };
     case 'sleepy':
       return {
@@ -110,7 +110,7 @@ export function buildEmotePhysicalAction(
         y,
         facing,
         startedAt,
-        label: '💤 席地犯困摸鱼中',
+        label: '◈ 席地犯困摸鱼中',
       };
     case 'wave':
     default:
@@ -121,7 +121,7 @@ export function buildEmotePhysicalAction(
         facing,
         startedAt,
         durationMs: 2200,
-        label: '👋 挥手打招呼！',
+        label: '✦ 挥手打招呼！',
       };
   }
 }
@@ -137,11 +137,11 @@ export interface WorldPlayerActionState {
   startedAt: number;
   /** Optional duration in ms (undefined = persistent until player moves or stands up) */
   durationMs?: number;
-  /** Human-readable status pill shown while active (e.g. '🪑 悠闲落座中') */
+  /** Human-readable status pill shown while active (e.g. '◆ 悠闲落座中') */
   label: string;
   /** Optional target prop id for scene-side animations (e.g. 'fountain', 'fireplace') */
   propId?: string;
-  /** Optional secondary modal action button (e.g. { label: '📖 打开笔记', onClick }) */
+  /** Optional secondary modal action button (e.g. { label: '打开笔记', onClick }) */
   secondaryLabel?: string;
   /** Optional prop cup/drink tint color */
   cupColor?: string;
@@ -397,7 +397,7 @@ export class WorldInteractionVfxManager {
       duration: 0.72,
       splashed: false,
     });
-    this.spawnFeedbackPill(basinX, basinY - 38, '🪙 许愿币入池！✨', '#fde047');
+    this.spawnFeedbackPill(basinX, basinY - 38, '✦ 许愿币入池！✦', '#fde047');
   }
 
   public spawnFountainSurge(x: number, y: number): void {
@@ -432,7 +432,7 @@ export class WorldInteractionVfxManager {
     }
   }
 
-  public spawnBellWave(x: number, y: number, label = '🔔 叮当——'): void {
+  public spawnBellWave(x: number, y: number, label = '♪ 叮当——'): void {
     for (let i = 0; i < 3; i++) {
       this.rings.push({
         x,
@@ -464,7 +464,7 @@ export class WorldInteractionVfxManager {
     this.spawnFeedbackPill(x, y - 22, label, '#fde047');
   }
 
-  public spawnPetalShower(x: number, y: number, count = 22, label = '🌸 花瓣纷纷落下～'): void {
+  public spawnPetalShower(x: number, y: number, count = 22, label = '✦ 花瓣纷纷落下～'): void {
     for (let i = 0; i < count; i++) {
       this.particles.push({
         kind: 'petal',
@@ -513,10 +513,10 @@ export class WorldInteractionVfxManager {
       duration: 1.45,
       lastBounceIdx: -1,
     });
-    this.spawnFeedbackPill(startX + dir * 48, waterY - 24, '🪨 啪嗒×4 漂亮水漂！', '#7dd3fc');
+    this.spawnFeedbackPill(startX + dir * 48, waterY - 24, '◆ 啪嗒×4 漂亮水漂！', '#7dd3fc');
   }
 
-  public spawnTideSplash(x: number, y: number, label = '💦 晶莹浪花溅起！'): void {
+  public spawnTideSplash(x: number, y: number, label = '✦ 晶莹浪花溅起！'): void {
     this.rings.push({
       x,
       y: y + 2,

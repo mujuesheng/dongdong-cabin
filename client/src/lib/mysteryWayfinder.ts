@@ -7,7 +7,7 @@
 //     (← Left / → Right / ↑ Up / ↓ Down) leads toward the next puzzle objective!
 //  2. Crisp diegetic 16-bit Canvas Wayfinder overlays (strictly ZERO shadowBlur,
 //     ZERO strokeRect): pulsing golden directional chevron on the recommended
-//     doorway + optional target-prop beacon when player clicks "💡 解谜提示"!
+//     doorway + optional target-prop beacon when player clicks "解谜提示"!
 //  3. Progressive 2-tier hint system (Tier 1: atmospheric riddle nudge;
 //     Tier 2: exact room + prop location pulse) — never spoils unless asked!
 // ============================================================================
@@ -74,7 +74,7 @@ function fillPixelBoxBorder(
  * Draw crisp diegetic 16-bit Canvas Wayfinder guidance right inside the 640x360
  * scene canvas:
  *  - If the next objective is in ANOTHER room: draws a glowing bouncing directional
- *    signpost arrow right beside the exact doorway (`◀ 往左去「书房」` / `往右去「阁楼」 ▶`).
+ *    signpost arrow right beside the exact doorway (`◄ 往左去「书房」` / `往右去「阁楼」 ►`).
  *  - If the next objective is in THIS room AND `highlightProp` is passed (either
  *    when Wayfinder is ON or player requested a puzzle hint): draws a gentle
  *    bouncing golden pixel diamond & down-chevron above the exact prop without
@@ -91,7 +91,7 @@ export function renderCanvasWayfinder(
     enabled: boolean;
     doorTarget?: WayfinderDoorTarget | null;
     propTarget?: WayfinderPropTarget | null;
-    /** When true (player tapped "💡 提示"), draws an unmistakable pulsing target ring */
+    /** When true (player tapped "提示"), draws an unmistakable pulsing target ring */
     strongPulse?: boolean;
   }
 ): void {
@@ -106,7 +106,7 @@ export function renderCanvasWayfinder(
   if (opts.doorTarget) {
     const { side, targetRoomName } = opts.doorTarget;
     const arrowChar =
-      side === 'left' ? '◀' : side === 'right' ? '▶' : side === 'up' ? '▲' : '▼';
+      side === 'left' ? '◄' : side === 'right' ? '►' : side === 'up' ? '▲' : '▼';
 
     if (side === 'left' || side === 'right') {
       // Condense "下一节·02餐车" -> "02餐车" for ultra-clean vertical typography hugged tight to the outer door frame

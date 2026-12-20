@@ -1010,6 +1010,9 @@ export function SnowstormManorGame({
     if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.45, 44);
 
+    if (finaleTimerRef.current !== null) {
+      window.clearTimeout(finaleTimerRef.current);
+    }
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
       setPhase('ending');

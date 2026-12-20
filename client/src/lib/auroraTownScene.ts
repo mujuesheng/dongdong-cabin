@@ -66,7 +66,7 @@ export interface AuroraHotspotDef {
 export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   {
     id: 'auroraStation',
-    emoji: '🚉',
+    emoji: '◆',
     label: '极光雪岭车站',
     shortLabel: '雪岭车站',
     subLabel: '乘雪国列车回东东镇',
@@ -82,7 +82,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'cocoaStall',
-    emoji: '☕',
+    emoji: '◆',
     label: '霜糖热可可木屋 · 霜糖',
     shortLabel: '热可可屋',
     subLabel: '坐木凳品热可可 +10 蜜罐币',
@@ -98,7 +98,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'snowman',
-    emoji: '⛄',
+    emoji: '◆',
     label: '红围巾小雪人',
     shortLabel: '围巾雪人',
     subLabel: '轻拍雪人飘落雪花',
@@ -114,7 +114,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'frozenLake',
-    emoji: '⛸️',
+    emoji: '◆',
     label: '星光冰湖 · 圆滚滚',
     shortLabel: '星光冰湖',
     subLabel: '企鹅滑冰教练驻守',
@@ -130,7 +130,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'iceBench',
-    emoji: '🪑',
+    emoji: '◆',
     label: '冰湖畔极光长椅',
     shortLabel: '湖畔长椅',
     subLabel: '落座赏极光 · 堆小雪人',
@@ -146,7 +146,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'auroraBell',
-    emoji: '🔔',
+    emoji: '◆',
     label: '雪松祈愿钟楼 · 冰岩',
     shortLabel: '祈愿钟楼',
     subLabel: '敲响雪松铜钟祈福',
@@ -162,7 +162,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
   },
   {
     id: 'snowstormManor',
-    emoji: '🏰',
+    emoji: '◆',
     label: '暴风雪山庄古堡大门',
     shortLabel: '雪松古堡',
     subLabel: '进入《雪松古堡密室录》',
@@ -220,21 +220,21 @@ export interface AuroraCocoaTreat {
 export const AURORA_COCOA_MENU: readonly AuroraCocoaTreat[] = [
   {
     id: 'marshmallow_cocoa',
-    emoji: '☕',
+    emoji: '◆',
     name: '雪顶棉花糖热可可',
     desc: '手煮醇厚可可配烤软云朵棉花糖与肉桂粉，捧在手心瞬间回暖。',
     quote: '霜糖摇着蓬松白尾笑道：“刚煮好的一锅热可可，趁极光最亮时慢喝哟～”',
   },
   {
     id: 'cranberry_latte',
-    emoji: '🫐',
+    emoji: '◆',
     name: '霜莓奶盖可可饮',
     desc: '北境雪蔓越莓果酱点缀绵密海盐奶盖，酸甜与可可香层层绽放。',
     quote: '霜糖整理好奶油色围巾：“这是雪松镇限定款，连冰岩巡逻完都要来一杯！”',
   },
   {
     id: 'ginger_honey_milk',
-    emoji: '🍯',
+    emoji: '◆',
     name: '松针蜂蜜热牛奶',
     desc: '微甜姜汁与林间蜂蜜慢炖鲜奶，暖意一路蔓延到指尖。',
     quote: '霜糖递来木杯：“喝完再去星光冰湖看圆滚滚表演转圈吧！”',
@@ -264,7 +264,7 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
     id: 'frost_fox',
     name: '霜糖',
     title: '雪狐店主',
-    emoji: '🦊',
+    emoji: '◆',
     accent: '#fb7185',
     intro: '身穿浆果红针织毛衣与奶油色围巾的雪白狐狸，经营着镇上最温暖的热可可木屋。',
     quotes: [
@@ -277,7 +277,7 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
     id: 'polar_ranger',
     name: '冰岩',
     title: '北极熊守望',
-    emoji: '🐻‍❄️',
+    emoji: '◆',
     accent: '#60a5fa',
     intro: '身披海军蓝毛领巡林大衣、手提黄铜暖灯的高大北极熊，常年守望雪松祈愿钟楼与山岭安宁。',
     quotes: [
@@ -290,7 +290,7 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
     id: 'penguin_coach',
     name: '圆滚滚',
     title: '企鹅滑冰教练',
-    emoji: '🐧',
+    emoji: '◆',
     accent: '#2dd4bf',
     intro: '戴着条纹针织冷帽、挂着亮银哨子的圆润帝企鹅，每天在星光冰湖带领大家练习花滑旋转！',
     quotes: [
@@ -303,7 +303,7 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
     id: 'xiaoyu',
     name: '霜翼旅者·萧羽',
     title: '极光雪镇 & 东东小镇漫游旅客',
-    emoji: '🪽',
+    emoji: '◆',
     accent: '#7dd3fc',
     intro: '拥有一对冰蓝渐变羽翼与深蓝小龙角的雪白霜翼旅客，喜欢在极光雪镇看雪赏极光，也会经常飞去东东的小镇四处闲逛。',
     quotes: [
@@ -3323,7 +3323,7 @@ function drawHiResAlpineStreetLamp(
 // 8. Exported Exclusive Outdoor NPCs (True 72×96 Offscreen-Cached Koi-Density!)
 // ============================================================================
 
-/** NPC #2: 北极熊守望「冰岩」 (🐻‍❄️) — 72×96 Cached Sprite guarding Alpine Bell Tower */
+/** NPC #2: 北极熊守望「冰岩」 — 72×96 Cached Sprite guarding Alpine Bell Tower */
 export function drawNPC_PolarRanger(
   ctx: CanvasRenderingContext2D,
   x: number,

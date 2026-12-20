@@ -50,7 +50,6 @@ interface DifficultyConfig {
 
 interface CardThemeDef {
   readonly id: string;
-  readonly emoji: string;
   readonly label: string;
   readonly accent: string;
   readonly bgFrom: string;
@@ -206,7 +205,6 @@ const DIFFICULTY_MAP: Readonly<Record<DifficultyId, DifficultyConfig>> = {
 const CARD_THEMES: readonly CardThemeDef[] = [
   {
     id: 'dongdong_fox',
-    emoji: '🦊',
     label: '东东赤狐',
     accent: '#fb923c',
     bgFrom: '#fff1e6',
@@ -217,7 +215,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'corgi_coach',
-    emoji: '🐶',
     label: '柯基教官',
     accent: '#f59e0b',
     bgFrom: '#fef3c7',
@@ -228,7 +225,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'orange_cat',
-    emoji: '🐱',
     label: '橘猫学徒',
     accent: '#f97316',
     bgFrom: '#ffedd5',
@@ -239,7 +235,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'moon_bunny',
-    emoji: '🐰',
     label: '月兔甜心',
     accent: '#f472b6',
     bgFrom: '#fce7f3',
@@ -250,7 +245,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'bamboo_panda',
-    emoji: '🐼',
     label: '竹林熊猫',
     accent: '#34d399',
     bgFrom: '#ecfdf5',
@@ -261,7 +255,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'aurora_wolf',
-    emoji: '🐺',
     label: '极光雪狼',
     accent: '#38bdf8',
     bgFrom: '#e0f2fe',
@@ -272,7 +265,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'onsen_duck',
-    emoji: '🐤',
     label: '温泉小鸭',
     accent: '#facc15',
     bgFrom: '#fefce8',
@@ -283,7 +275,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'stardust_dragon',
-    emoji: '🐉',
     label: '星辰幼龙',
     accent: '#2dd4bf',
     bgFrom: '#ccfbf1',
@@ -294,7 +285,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'sweet_strawberry',
-    emoji: '🍓',
     label: '甜草莓',
     accent: '#fb7185',
     bgFrom: '#ffe4e6',
@@ -305,7 +295,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'honey_pot',
-    emoji: '🍯',
     label: '黄金蜜罐',
     accent: '#fbbf24',
     bgFrom: '#fffbeb',
@@ -316,7 +305,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'sakura_petal',
-    emoji: '🌸',
     label: '樱花瓣',
     accent: '#f9a8d4',
     bgFrom: '#fdf2f8',
@@ -327,7 +315,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'night_lantern',
-    emoji: '🏮',
     label: '夜市灯笼',
     accent: '#ef4444',
     bgFrom: '#fef2f2',
@@ -338,7 +325,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'forest_train',
-    emoji: '🚂',
     label: '森林列车',
     accent: '#84cc16',
     bgFrom: '#f7fee7',
@@ -349,7 +335,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'zenith_blade',
-    emoji: '⚔️',
     label: '万刃狐鸣',
     accent: '#818cf8',
     bgFrom: '#eef2ff',
@@ -360,7 +345,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'chibi_hunter',
-    emoji: '👻',
     label: '萌化猎梦',
     accent: '#c084fc',
     bgFrom: '#f3e8ff',
@@ -371,7 +355,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'tonkotsu_ramen',
-    emoji: '🍜',
     label: '豚骨拉面',
     accent: '#fb923c',
     bgFrom: '#fff7ed',
@@ -382,7 +365,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'star_telescope',
-    emoji: '🔭',
     label: '星穹望远镜',
     accent: '#60a5fa',
     bgFrom: '#eff6ff',
@@ -393,7 +375,6 @@ const CARD_THEMES: readonly CardThemeDef[] = [
   },
   {
     id: 'limited_gacha',
-    emoji: '🎁',
     label: '限定扭蛋',
     accent: '#e879f9',
     bgFrom: '#fae8ff',
@@ -403,6 +384,283 @@ const CARD_THEMES: readonly CardThemeDef[] = [
     tag: '限定',
   },
 ] as const;
+
+/** Handcrafted 16x16 integer-grid pixel art sprites for all 18 Memory Match cards */
+function MemoryCardPixelSprite({ id, className }: { id: string; className: string }) {
+  const renderArt = () => {
+    switch (id) {
+      case 'dongdong_fox':
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="11" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="2" y="6" width="12" height="7" fill="#2a170b" />
+            <rect x="4" y="12" width="8" height="2" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="5" fill="#ea580c" />
+            <rect x="3" y="10" width="4" height="2" fill="#fff7ed" />
+            <rect x="9" y="10" width="4" height="2" fill="#fff7ed" />
+            <rect x="5" y="11" width="6" height="2" fill="#fff7ed" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="11" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 'corgi_coach':
+        return (
+          <>
+            <rect x="2" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="11" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#f59e0b" />
+            <rect x="6" y="6" width="4" height="7" fill="#fffbeb" />
+            <rect x="4" y="10" width="8" height="3" fill="#fffbeb" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="10" width="2" height="1" fill="#2a170b" />
+            <rect x="7" y="12" width="2" height="1" fill="#fb7185" />
+          </>
+        );
+      case 'orange_cat':
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="11" y="2" width="3" height="4" fill="#2a170b" />
+            <rect x="3" y="3" width="1" height="2" fill="#fda4af" />
+            <rect x="12" y="3" width="1" height="2" fill="#fda4af" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#fb923c" />
+            <rect x="7" y="6" width="2" height="2" fill="#c2410c" />
+            <rect x="4" y="8" width="2" height="2" fill="#15803d" />
+            <rect x="10" y="8" width="2" height="2" fill="#15803d" />
+            <rect x="7" y="10" width="2" height="1" fill="#fb7185" />
+            <rect x="1" y="9" width="2" height="1" fill="#2a170b" />
+            <rect x="13" y="9" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 'moon_bunny':
+        return (
+          <>
+            <rect x="4" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="9" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="5" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="10" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="3" y="6" width="10" height="8" fill="#2a170b" />
+            <rect x="4" y="7" width="8" height="6" fill="#fff1f2" />
+            <rect x="5" y="9" width="2" height="2" fill="#be185d" />
+            <rect x="9" y="9" width="2" height="2" fill="#be185d" />
+            <rect x="7" y="11" width="2" height="1" fill="#f472b6" />
+          </>
+        );
+      case 'bamboo_panda':
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="4" fill="#1e293b" />
+            <rect x="10" y="2" width="4" height="4" fill="#1e293b" />
+            <rect x="2" y="5" width="12" height="9" fill="#1e293b" />
+            <rect x="3" y="6" width="10" height="7" fill="#f8fafc" />
+            <rect x="4" y="8" width="3" height="3" fill="#1e293b" />
+            <rect x="9" y="8" width="3" height="3" fill="#1e293b" />
+            <rect x="5" y="9" width="1" height="1" fill="#ffffff" />
+            <rect x="10" y="9" width="1" height="1" fill="#ffffff" />
+            <rect x="7" y="11" width="2" height="1" fill="#1e293b" />
+            <rect x="13" y="10" width="2" height="4" fill="#10b981" />
+          </>
+        );
+      case 'aurora_wolf':
+        return (
+          <>
+            <rect x="2" y="1" width="4" height="5" fill="#0f172a" />
+            <rect x="10" y="1" width="4" height="5" fill="#0f172a" />
+            <rect x="3" y="2" width="2" height="3" fill="#7dd3fc" />
+            <rect x="11" y="2" width="2" height="3" fill="#7dd3fc" />
+            <rect x="2" y="5" width="12" height="9" fill="#0f172a" />
+            <rect x="3" y="6" width="10" height="7" fill="#38bdf8" />
+            <rect x="4" y="9" width="8" height="4" fill="#f0f9ff" />
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="7" y="10" width="2" height="2" fill="#0f172a" />
+          </>
+        );
+      case 'onsen_duck':
+        return (
+          <>
+            <rect x="4" y="3" width="8" height="10" fill="#2a170b" />
+            <rect x="3" y="5" width="10" height="7" fill="#2a170b" />
+            <rect x="5" y="4" width="6" height="8" fill="#facc15" />
+            <rect x="4" y="6" width="8" height="5" fill="#fde047" />
+            <rect x="5" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="7" width="2" height="2" fill="#2a170b" />
+            <rect x="6" y="9" width="4" height="2" fill="#f97316" />
+            <rect x="5" y="2" width="6" height="2" fill="#ffffff" />
+          </>
+        );
+      case 'stardust_dragon':
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="3" fill="#facc15" />
+            <rect x="11" y="2" width="3" height="3" fill="#facc15" />
+            <rect x="3" y="4" width="10" height="10" fill="#134e4a" />
+            <rect x="4" y="5" width="8" height="8" fill="#14b8a6" />
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="6" y="10" width="4" height="2" fill="#99f6e4" />
+            <rect x="7" y="2" width="2" height="3" fill="#fde047" />
+          </>
+        );
+      case 'sweet_strawberry':
+        return (
+          <>
+            <rect x="5" y="2" width="6" height="3" fill="#15803d" />
+            <rect x="7" y="1" width="2" height="2" fill="#22c55e" />
+            <rect x="3" y="5" width="10" height="6" fill="#2a170b" />
+            <rect x="4" y="11" width="8" height="2" fill="#2a170b" />
+            <rect x="6" y="13" width="4" height="2" fill="#2a170b" />
+            <rect x="4" y="5" width="8" height="6" fill="#ef4444" />
+            <rect x="5" y="11" width="6" height="2" fill="#dc2626" />
+            <rect x="6" y="6" width="1" height="1" fill="#fef08a" />
+            <rect x="10" y="7" width="1" height="1" fill="#fef08a" />
+            <rect x="8" y="9" width="1" height="1" fill="#fef08a" />
+            <rect x="6" y="10" width="1" height="1" fill="#fef08a" />
+          </>
+        );
+      case 'honey_pot':
+        return (
+          <>
+            <rect x="4" y="2" width="8" height="3" fill="#2a170b" />
+            <rect x="5" y="3" width="6" height="1" fill="#92400e" />
+            <rect x="3" y="5" width="10" height="9" fill="#2a170b" />
+            <rect x="4" y="6" width="8" height="7" fill="#f59e0b" />
+            <rect x="4" y="6" width="8" height="3" fill="#fde047" />
+            <rect x="5" y="7" width="2" height="2" fill="#fffbeb" />
+            <rect x="6" y="10" width="4" height="2" fill="#b45309" />
+          </>
+        );
+      case 'sakura_petal':
+        return (
+          <>
+            <rect x="6" y="1" width="4" height="14" fill="#2a170b" />
+            <rect x="1" y="6" width="14" height="4" fill="#2a170b" />
+            <rect x="4" y="4" width="8" height="8" fill="#2a170b" />
+            <rect x="7" y="2" width="2" height="12" fill="#f9a8d4" />
+            <rect x="2" y="7" width="12" height="2" fill="#f9a8d4" />
+            <rect x="5" y="5" width="6" height="6" fill="#fbcfe8" />
+            <rect x="7" y="7" width="2" height="2" fill="#facc15" />
+          </>
+        );
+      case 'night_lantern':
+        return (
+          <>
+            <rect x="6" y="1" width="4" height="2" fill="#2a170b" />
+            <rect x="4" y="3" width="8" height="9" fill="#2a170b" />
+            <rect x="3" y="5" width="10" height="5" fill="#2a170b" />
+            <rect x="5" y="4" width="6" height="7" fill="#ef4444" />
+            <rect x="4" y="5" width="8" height="5" fill="#f87171" />
+            <rect x="6" y="5" width="4" height="5" fill="#fef08a" />
+            <rect x="6" y="12" width="4" height="2" fill="#f59e0b" />
+            <rect x="7" y="14" width="2" height="1" fill="#ef4444" />
+          </>
+        );
+      case 'forest_train':
+        return (
+          <>
+            <rect x="2" y="4" width="4" height="4" fill="#2a170b" />
+            <rect x="3" y="2" width="2" height="2" fill="#e2e8f0" />
+            <rect x="2" y="6" width="12" height="6" fill="#2a170b" />
+            <rect x="8" y="3" width="6" height="9" fill="#2a170b" />
+            <rect x="3" y="7" width="10" height="4" fill="#65a30d" />
+            <rect x="9" y="4" width="4" height="4" fill="#bef264" />
+            <rect x="10" y="5" width="2" height="2" fill="#38bdf8" />
+            <rect x="4" y="12" width="3" height="2" fill="#2a170b" />
+            <rect x="10" y="12" width="3" height="2" fill="#2a170b" />
+          </>
+        );
+      case 'zenith_blade':
+        return (
+          <>
+            <rect x="10" y="1" width="5" height="5" fill="#1e1b4b" />
+            <rect x="8" y="3" width="5" height="5" fill="#1e1b4b" />
+            <rect x="6" y="5" width="5" height="5" fill="#1e1b4b" />
+            <rect x="11" y="2" width="3" height="2" fill="#e0e7ff" />
+            <rect x="9" y="4" width="2" height="2" fill="#818cf8" />
+            <rect x="7" y="6" width="2" height="2" fill="#6366f1" />
+            <rect x="3" y="8" width="5" height="5" fill="#1e1b4b" />
+            <rect x="4" y="9" width="3" height="2" fill="#facc15" />
+            <rect x="2" y="12" width="3" height="3" fill="#1e1b4b" />
+            <rect x="3" y="13" width="1" height="1" fill="#fde047" />
+          </>
+        );
+      case 'chibi_hunter':
+        return (
+          <>
+            <rect x="4" y="2" width="8" height="11" fill="#2e1065" />
+            <rect x="3" y="4" width="10" height="9" fill="#2e1065" />
+            <rect x="5" y="3" width="6" height="9" fill="#f3e8ff" />
+            <rect x="4" y="5" width="8" height="7" fill="#e9d5ff" />
+            <rect x="5" y="6" width="2" height="2" fill="#581c87" />
+            <rect x="9" y="6" width="2" height="2" fill="#581c87" />
+            <rect x="4" y="12" width="2" height="2" fill="#d8b4fe" />
+            <rect x="7" y="12" width="2" height="2" fill="#d8b4fe" />
+            <rect x="10" y="12" width="2" height="2" fill="#d8b4fe" />
+          </>
+        );
+      case 'tonkotsu_ramen':
+        return (
+          <>
+            <rect x="4" y="2" width="1" height="3" fill="#e2e8f0" />
+            <rect x="8" y="1" width="1" height="4" fill="#e2e8f0" />
+            <rect x="11" y="2" width="1" height="3" fill="#e2e8f0" />
+            <rect x="2" y="6" width="12" height="7" fill="#2a170b" />
+            <rect x="4" y="13" width="8" height="2" fill="#2a170b" />
+            <rect x="3" y="7" width="10" height="2" fill="#fef08a" />
+            <rect x="4" y="6" width="3" height="2" fill="#f97316" />
+            <rect x="9" y="6" width="3" height="2" fill="#ffffff" />
+            <rect x="3" y="9" width="10" height="3" fill="#dc2626" />
+          </>
+        );
+      case 'star_telescope':
+        return (
+          <>
+            <rect x="2" y="5" width="12" height="4" fill="#1e3a8a" />
+            <rect x="3" y="6" width="9" height="2" fill="#60a5fa" />
+            <rect x="11" y="4" width="3" height="6" fill="#1e3a8a" />
+            <rect x="12" y="5" width="1" height="4" fill="#fde047" />
+            <rect x="7" y="9" width="2" height="5" fill="#1e3a8a" />
+            <rect x="4" y="12" width="3" height="2" fill="#3b82f6" />
+            <rect x="9" y="12" width="3" height="2" fill="#3b82f6" />
+            <rect x="12" y="1" width="2" height="2" fill="#fef08a" />
+          </>
+        );
+      default:
+        // limited_gacha
+        return (
+          <>
+            <rect x="4" y="2" width="8" height="12" fill="#4a044e" />
+            <rect x="3" y="4" width="10" height="8" fill="#4a044e" />
+            <rect x="4" y="4" width="8" height="4" fill="#e879f9" />
+            <rect x="4" y="8" width="8" height="4" fill="#fdf4ff" />
+            <rect x="3" y="7" width="10" height="2" fill="#4a044e" />
+            <rect x="7" y="7" width="2" height="2" fill="#fde047" />
+            <rect x="5" y="4" width="2" height="2" fill="#fae8ff" />
+          </>
+        );
+    }
+  };
+
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className={`pointer-events-none shrink-0 ${className}`}
+    >
+      {renderArt()}
+    </svg>
+  );
+}
 
 function createEmptyRecord(): DifficultyRecord {
   return {
@@ -989,24 +1247,24 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     [difficulty, moves, elapsedSec]
   );
 
-  // Adaptive card sizing tuned so every difficulty (including 6×6) fits inside 1280×800 without scroll
+  // Adaptive card sizing tuned so every difficulty (including 6×6) fits inside 1280×610 without scroll
   const cardLayout = useMemo(() => {
     switch (difficultyId) {
       case 'cozy':
         return {
-          gridClass: 'grid-cols-4 gap-2.5 sm:gap-3',
+          gridClass: 'grid-cols-4 gap-2 sm:gap-2.5',
           maxWidthClass: 'max-w-[540px]',
-          heightClass: 'h-[118px] sm:h-[138px]',
-          emojiClass: 'text-4xl sm:text-5xl',
+          heightClass: 'h-[104px] sm:h-[118px]',
+          spriteClass: 'w-11 h-11 sm:w-12 sm:h-12',
           labelClass: 'text-xs sm:text-[13px]',
           showTag: true,
         };
       case 'forest':
         return {
-          gridClass: 'grid-cols-4 gap-2 sm:gap-2.5',
+          gridClass: 'grid-cols-4 gap-2',
           maxWidthClass: 'max-w-[520px]',
-          heightClass: 'h-[98px] sm:h-[116px]',
-          emojiClass: 'text-3xl sm:text-4xl',
+          heightClass: 'h-[86px] sm:h-[96px]',
+          spriteClass: 'w-9 h-9 sm:w-10 sm:h-10',
           labelClass: 'text-[11px] sm:text-xs',
           showTag: true,
         };
@@ -1014,8 +1272,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         return {
           gridClass: 'grid-cols-6 gap-1.5 sm:gap-2',
           maxWidthClass: 'max-w-[590px]',
-          heightClass: 'h-[96px] sm:h-[112px]',
-          emojiClass: 'text-2xl sm:text-3xl',
+          heightClass: 'h-[84px] sm:h-[94px]',
+          spriteClass: 'w-8 h-8 sm:w-9 sm:h-9',
           labelClass: 'text-[10px] sm:text-[11px]',
           showTag: false,
         };
@@ -1023,8 +1281,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         return {
           gridClass: 'grid-cols-6 gap-1.5',
           maxWidthClass: 'max-w-[580px]',
-          heightClass: 'h-[72px] sm:h-[82px]',
-          emojiClass: 'text-xl sm:text-2xl',
+          heightClass: 'h-[60px] sm:h-[68px]',
+          spriteClass: 'w-6 h-6 sm:w-7 sm:h-7',
           labelClass: 'text-[9px] sm:text-[10px]',
           showTag: false,
         };
@@ -1375,9 +1633,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                           </span>
                         )}
 
-                        <span className={`relative z-10 leading-none ${cardLayout.emojiClass}`}>
-                          {card.theme.emoji}
-                        </span>
+                        <MemoryCardPixelSprite
+                          id={card.theme.id}
+                          className={`relative z-10 ${cardLayout.spriteClass}`}
+                        />
                         <span
                           className={`relative z-10 mt-1 font-extrabold leading-tight text-center truncate max-w-full px-0.5 ${cardLayout.labelClass}`}
                           style={{ color: card.theme.text }}

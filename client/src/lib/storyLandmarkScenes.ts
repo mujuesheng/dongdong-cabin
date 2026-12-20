@@ -1,10 +1,10 @@
 /**
- * 📘 Walkable Koi-Fish-Density Overworld Story Landmark Plazas for 《东东的小屋》
+ * Walkable Koi-Fish-Density Overworld Story Landmark Plazas for 《东东的小屋》
  *
  * 3 Ultra-Detailed 640x360 (rendered at 2x native 1280x720) Story Plazas:
- *  - `school`    🏫 绒谷第一学园（枫影古巷学园镇） — 《重启高三》银耳雪狐「苏晴」
- *  - `zhaosheng` 🏢 昭盛绒光集团大楼（绒海市金融港） — 《真假千金》优雅黑豹总裁「沈昭宁」
- *  - `fortress`  🏚️ 雾岭三层老宅堡垒（雾岭云杉荒原） — 《末世重生》热血柴犬「林越」& 白眉老柴爷爷
+ *  - `school`    绒谷第一学园（枫影古巷学园镇） — 《重启高三》银耳雪狐「苏晴」
+ *  - `zhaosheng` 昭盛绒光集团大楼（绒海市金融港） — 《真假千金》优雅黑豹总裁「沈昭宁」
+ *  - `fortress`  雾岭三层老宅堡垒（雾岭云杉荒原） — 《末世重生》热血柴犬「林越」& 白眉老柴爷爷
  *
  * Performance rule: STRICTLY ZERO canvas blur! All glows, spotlights, rift
  * auras, and window reflections use crisp layered translucent alpha polygons &
@@ -1019,9 +1019,9 @@ function drawStorybookRift(
 // 3. Hi-Res 72×96 Unified Furry NPC Sprites (matching protagonist pixel art)
 //    All 8 outdoor hub NPCs render via `drawWorldCharacter` (`hiResCharacterSprites.ts`)
 //    with bespoke CharacterConfigs + crisp pixel props & floating quest cues.
-//      - 苏晴 = 银耳雪狐 🦊
-//      - 沈昭宁 = 黑豹千金 🐆
-//      - 林越 = 德牧少年 🐺  &  林爷爷 = 银毛老柴 🐻
+//      - 苏晴 = 银耳雪狐
+//      - 沈昭宁 = 黑豹千金
+//      - 林越 = 德牧少年  &  林爷爷 = 银毛老柴
 // ============================================================================
 
 const NPC_CONFIG_SUQING: CharacterConfig = {
@@ -1356,7 +1356,7 @@ function drawNPC_GrandpaShiba(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 // ============================================================================
-// 4. Scene 1: 🏫 绒谷第一学园（枫影古巷学园镇）
+// 4. Scene 1: 绒谷第一学园（枫影古巷学园镇）
 // ============================================================================
 
 function renderSchoolPlaza(
@@ -1774,7 +1774,7 @@ function renderSchoolPlaza(
   fillR(ctx, 0, 348, LANDMARK_W, 12, pal.grassDark);
   fillR(ctx, 0, 348, LANDMARK_W, 3, pal.grassLight);
 
-  // === HOTSPOT PROP 1: 🚏 校门公交站牌 (Left, x=38, y=224..274) ===
+  // === HOTSPOT PROP 1: 校门公交站牌 (Left, x=38, y=224..274) ===
   const busHighlight = hoveredId === 'back_map';
   fillR(ctx, 37, 224, 4, 48, '#475569');
   drawBevelPanel(
@@ -1796,7 +1796,7 @@ function renderSchoolPlaza(
   // Bus stop wooden bench
   drawBevelPanel(ctx, 44, 256, 28, 10, '#92400e', '#d97706', '#451a03', '#241208');
 
-  // === HOTSPOT PROP 2: 📋 "距高考仅剩 30 天" Countdown Board (x=108..174, y=200..256) ===
+  // === HOTSPOT PROP 2: "距高考仅剩 30 天" Countdown Board (x=108..174, y=200..256) ===
   const cdHighlight = hoveredId === 'countdown_board';
   // Twin wooden posts & pitched shelter roof
   fillR(ctx, 114, 238, 5, 18, '#5c341a');
@@ -1826,7 +1826,7 @@ function renderSchoolPlaza(
   // Tiny roof eaves
   drawBevelPanel(ctx, 102, 197, 78, 6, '#991b1b', '#f87171', '#450a0a', '#240b0b');
 
-  // === HOTSPOT PROP 3: 🏆 学园光荣榜 Glass Display Case (x=254..332, y=194..248) ===
+  // === HOTSPOT PROP 3: 学园光荣榜 Glass Display Case (x=254..332, y=194..248) ===
   const hrHighlight = hoveredId === 'honor_roll';
   fillR(ctx, 260, 236, 4, 14, '#5c341a');
   fillR(ctx, 320, 236, 4, 14, '#5c341a');
@@ -1894,7 +1894,7 @@ function renderSchoolPlaza(
     fillR(ctx, fx, 247, 3, 3, pal.particleColors[fx % pal.particleColors.length]);
   }
 
-  // === NEW PHYSICAL PROP: 🔔 学园黄铜钟亭 (x=364..388, y=206..250) ===
+  // === NEW PHYSICAL PROP: 学园黄铜钟亭 (x=364..388, y=206..250) ===
   const bellHl = hoveredId === 'campusBell';
   const bellSwinging = params.playerAction?.propId === 'campusBell';
   const bellSwing = bellSwinging
@@ -1939,7 +1939,7 @@ function renderSchoolPlaza(
     }
   };
 
-  // === NEW PHYSICAL PROP: 🪑 校园樱花长椅 (x=548..600, y=262..280) ===
+  // === NEW PHYSICAL PROP: 校园樱花长椅 (x=548..600, y=262..280) ===
   const benchHl = hoveredId === 'campusBench';
   const drawCampusBench = () => {
     // Soft ground shadow
@@ -2312,7 +2312,7 @@ function renderSchoolPlaza(
 }
 
 // ============================================================================
-// 5. Scene 2: 🏢 昭盛绒光集团大楼（绒海市金融港）
+// 5. Scene 2: 昭盛绒光集团大楼（绒海市金融港）
 // ============================================================================
 
 function renderZhaoshengPlaza(
@@ -2619,7 +2619,7 @@ function renderZhaoshengPlaza(
   }
   }
 
-  // === HOTSPOT PROP 1: 📊 Financial Ticker Billboard (`Z-CAPITAL +404%`) on Left Facade ===
+  // === HOTSPOT PROP 1: Financial Ticker Billboard (`Z-CAPITAL +404%`) on Left Facade ===
   const lobbyHl = hoveredId === 'tower_lobby';
   drawBevelPanel(
     ctx,
@@ -2711,7 +2711,7 @@ function renderZhaoshengPlaza(
     fillR(ctx, 560, 238, 80, 6, '#f8fafc');
   }
 
-  // === HOTSPOT PROP 2: ⛲ 昭盛星晶喷泉 (Crisp Pixel-Snapped Crystalline Stonework Fountain, ZERO blur!) ===
+  // === HOTSPOT PROP 2: 昭盛星晶喷泉 (Crisp Pixel-Snapped Crystalline Stonework Fountain, ZERO blur!) ===
   const drawFountain = () => {
     const fHl = hoveredId === 'fountain';
     const fx = 272;
@@ -2859,7 +2859,7 @@ function renderZhaoshengPlaza(
     }
   };
 
-  // === NEW PHYSICAL PROP: 🪑 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=272..290) ===
+  // === NEW PHYSICAL PROP: 大理石广场长椅 (Polished Marble & Burnished Gold Bench, x=62..114, y=272..290) ===
   const drawPlazaBench = () => {
     const bHl = hoveredId === 'plazaBench';
     // Subtle ground shadow
@@ -2896,7 +2896,7 @@ function renderZhaoshengPlaza(
     fillR(ctx, 62, 280, 52, 1.2, '#f59e0b');
   };
 
-  // === HOTSPOT PROP 3: 🚗 Sleek Purple-Gold Executive Starlight Sedan (x=510..616, y=274..308) ===
+  // === HOTSPOT PROP 3: Sleek Purple-Gold Executive Starlight Sedan (x=510..616, y=274..308) ===
   const drawLuxurySedan = () => {
     const cHl = hoveredId === 'luxury_car';
     const cx = 508;
@@ -3171,7 +3171,7 @@ function renderZhaoshengPlaza(
 }
 
 // ============================================================================
-// 6. Scene 3: 🏚️ 雾岭三层老宅堡垒（雾岭云杉荒原）
+// 6. Scene 3: 雾岭三层老宅堡垒（雾岭云杉荒原）
 // ============================================================================
 
 /**
@@ -3649,7 +3649,7 @@ function renderFortressPlaza(
     fillR(ctx, rx, 85, 1, 158, '#cbd5e1');
   }
 
-  // ⚡ Wall-mounted Photovoltaic Storage Control Box beside ladder (x=222..242, y=210..236)
+  // Wall-mounted Photovoltaic Storage Control Box beside ladder (x=222..242, y=210..236)
   drawBevelPanel(
     ctx,
     hx + 44,
@@ -3779,7 +3779,7 @@ function renderFortressPlaza(
     ctx.fill();
   }
 
-  // === HOTSPOT PROP 1: 🚪 焊死钢铁大门 (Fortified Barricade Gate on Far Left) ===
+  // === HOTSPOT PROP 1: 焊死钢铁大门 (Fortified Barricade Gate on Far Left) ===
   const gateHl = hoveredId === 'gate_barricade';
   drawBevelPanel(
     ctx,
@@ -3833,7 +3833,7 @@ function renderFortressPlaza(
     drawBevelPanel(ctx, 16 + sb * 16, 274, 16, 8, '#a8916c', '#d6c3a1', '#6b5a40', '#292014');
   }
 
-  // === HOTSPOT PROP 2: 📦 72小时物资囤积箱 (Canned Food / Water / Medkits) ===
+  // === HOTSPOT PROP 2: 72小时物资囤积箱 (Canned Food / Water / Medkits) ===
   const drawSupplyCrates = () => {
     const crHl = hoveredId === 'supply_crates';
     // Base large wooden supply crate
@@ -3865,7 +3865,7 @@ function renderFortressPlaza(
     }
   };
 
-  // === NEW PHYSICAL PROP: 🔥 户外铁桶篝火 (Outdoor Steel Campfire Drum, cx=540, baseY=294, ZERO blur!) ===
+  // === NEW PHYSICAL PROP: 户外铁桶篝火 (Outdoor Steel Campfire Drum, cx=540, baseY=294, ZERO blur!) ===
   const drawCampfireDrum = () => {
     const cfHl = hoveredId === 'fortressCampfire';
     const fx = 540;

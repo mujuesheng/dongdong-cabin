@@ -160,7 +160,7 @@ const CHAMBERS: readonly ChamberMeta[] = [
     difficultyLabel: '★★★★',
     difficultyStars: 4,
     firstClearCoins: 30,
-    ruleSummary: '点击任一黄铜齿轮会让自身与联动齿轮同时顺时针前进 1 格，将全部 4 个表盘对齐 12 点【🌙】！',
+    ruleSummary: '点击任一黄铜齿轮会让自身与联动齿轮同时顺时针前进 1 格，将全部 4 个表盘对齐 12 点【☾ 新月】！',
   },
   {
     id: 6,
@@ -253,19 +253,124 @@ function solveLightsOut3x3(grid: boolean[]): number[] {
 
 interface RuneOption {
   readonly id: number;
-  readonly emoji: string;
   readonly name: string;
   readonly accent: string;
 }
 
 const MASTERMIND_RUNES: readonly RuneOption[] = [
-  { id: 0, emoji: '🦊', name: '灵狐', accent: 'border-orange-400/70 bg-orange-950/70 text-orange-200' },
-  { id: 1, emoji: '🐱', name: '星猫', accent: 'border-sky-400/70 bg-sky-950/70 text-sky-200' },
-  { id: 2, emoji: '🐶', name: '柯基', accent: 'border-amber-400/70 bg-amber-950/70 text-amber-200' },
-  { id: 3, emoji: '🐰', name: '月兔', accent: 'border-pink-400/70 bg-pink-950/70 text-pink-200' },
-  { id: 4, emoji: '🐼', name: '团子', accent: 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200' },
-  { id: 5, emoji: '🐉', name: '天龙', accent: 'border-violet-400/70 bg-violet-950/70 text-violet-200' },
+  { id: 0, name: '灵狐', accent: 'border-orange-400/70 bg-orange-950/70 text-orange-200' },
+  { id: 1, name: '星猫', accent: 'border-sky-400/70 bg-sky-950/70 text-sky-200' },
+  { id: 2, name: '柯基', accent: 'border-amber-400/70 bg-amber-950/70 text-amber-200' },
+  { id: 3, name: '月兔', accent: 'border-pink-400/70 bg-pink-950/70 text-pink-200' },
+  { id: 4, name: '团子', accent: 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200' },
+  { id: 5, name: '天龙', accent: 'border-violet-400/70 bg-violet-950/70 text-violet-200' },
 ] as const;
+
+/** Crisp 16x16 pixel-art furry rune emblems for Chamber 2 Mastermind */
+function MastermindRuneSprite({ id, size = 22 }: { id: number; size?: number }) {
+  const renderArt = () => {
+    switch (id) {
+      case 0: // 灵狐
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="2" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="11" y="3" width="2" height="3" fill="#fb923c" />
+            <rect x="2" y="6" width="12" height="8" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="5" fill="#ea580c" />
+            <rect x="4" y="10" width="8" height="3" fill="#fff7ed" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="11" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 1: // 星猫
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="4" fill="#0f172a" />
+            <rect x="11" y="2" width="3" height="4" fill="#0f172a" />
+            <rect x="3" y="3" width="1" height="2" fill="#bae6fd" />
+            <rect x="12" y="3" width="1" height="2" fill="#bae6fd" />
+            <rect x="2" y="5" width="12" height="9" fill="#0f172a" />
+            <rect x="3" y="6" width="10" height="7" fill="#38bdf8" />
+            <rect x="5" y="8" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="8" width="2" height="2" fill="#fef08a" />
+            <rect x="7" y="10" width="2" height="1" fill="#f472b6" />
+          </>
+        );
+      case 2: // 柯基
+        return (
+          <>
+            <rect x="2" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="10" y="1" width="4" height="5" fill="#2a170b" />
+            <rect x="3" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="11" y="2" width="2" height="3" fill="#f59e0b" />
+            <rect x="2" y="5" width="12" height="9" fill="#2a170b" />
+            <rect x="3" y="6" width="10" height="7" fill="#f59e0b" />
+            <rect x="6" y="6" width="4" height="7" fill="#fffbeb" />
+            <rect x="4" y="10" width="8" height="3" fill="#fffbeb" />
+            <rect x="5" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="9" y="8" width="2" height="2" fill="#2a170b" />
+            <rect x="7" y="10" width="2" height="1" fill="#2a170b" />
+          </>
+        );
+      case 3: // 月兔
+        return (
+          <>
+            <rect x="4" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="9" y="1" width="3" height="6" fill="#2a170b" />
+            <rect x="5" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="10" y="2" width="1" height="4" fill="#f9a8d4" />
+            <rect x="3" y="6" width="10" height="8" fill="#2a170b" />
+            <rect x="4" y="7" width="8" height="6" fill="#fdf2f8" />
+            <rect x="5" y="9" width="2" height="2" fill="#db2777" />
+            <rect x="9" y="9" width="2" height="2" fill="#db2777" />
+            <rect x="7" y="11" width="2" height="1" fill="#f472b6" />
+          </>
+        );
+      case 4: // 团子
+        return (
+          <>
+            <rect x="2" y="2" width="4" height="4" fill="#064e3b" />
+            <rect x="10" y="2" width="4" height="4" fill="#064e3b" />
+            <rect x="2" y="5" width="12" height="9" fill="#064e3b" />
+            <rect x="3" y="6" width="10" height="7" fill="#ecfdf5" />
+            <rect x="4" y="8" width="3" height="3" fill="#064e3b" />
+            <rect x="9" y="8" width="3" height="3" fill="#064e3b" />
+            <rect x="5" y="9" width="1" height="1" fill="#34d399" />
+            <rect x="10" y="9" width="1" height="1" fill="#34d399" />
+            <rect x="7" y="11" width="2" height="1" fill="#064e3b" />
+          </>
+        );
+      default: // 天龙
+        return (
+          <>
+            <rect x="2" y="2" width="3" height="3" fill="#fde047" />
+            <rect x="11" y="2" width="3" height="3" fill="#fde047" />
+            <rect x="3" y="4" width="10" height="10" fill="#2e1065" />
+            <rect x="4" y="5" width="8" height="8" fill="#a855f7" />
+            <rect x="5" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="9" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="6" y="10" width="4" height="2" fill="#e9d5ff" />
+            <rect x="7" y="2" width="2" height="3" fill="#fde047" />
+          </>
+        );
+    }
+  };
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className="pointer-events-none inline-block shrink-0 align-middle"
+    >
+      {renderArt()}
+    </svg>
+  );
+}
 
 const MASTERMIND_MAX_ATTEMPTS = 8;
 
@@ -709,7 +814,85 @@ function computeWetPipes(rots: readonly number[]): Set<number> {
 // Chamber 5: 4-Gear Coupled Clockwork Lock (Invertible Mod-6 Matrix)
 // ---------------------------------------------------------------------------
 
-const CLOCKWORK_GLYPHS: readonly string[] = ['🌙', '⭐', '☀️', '🪐', '☄️', '✨'];
+const CLOCKWORK_GLYPH_LABELS: readonly string[] = ['新月', '金星', '烈日', '星环', '彗星', '星辉'];
+
+/** Crisp 16x16 pixel-art celestial dial emblems for Chamber 5 Clockwork Lock */
+function ClockworkCelestialGlyph({ index, size = 18 }: { index: number; size?: number }) {
+  const renderArt = () => {
+    switch (index) {
+      case 0: // 新月 (Target 12 o'clock)
+        return (
+          <>
+            <rect x="5" y="2" width="7" height="12" fill="#0f172a" />
+            <rect x="4" y="4" width="6" height="8" fill="#0f172a" />
+            <rect x="6" y="3" width="5" height="10" fill="#fde047" />
+            <rect x="5" y="5" width="4" height="6" fill="#fef08a" />
+            <rect x="9" y="5" width="4" height="6" fill="#0f1226" />
+          </>
+        );
+      case 1: // 金星
+        return (
+          <>
+            <rect x="7" y="1" width="2" height="14" fill="#facc15" />
+            <rect x="1" y="7" width="14" height="2" fill="#facc15" />
+            <rect x="5" y="5" width="6" height="6" fill="#fef08a" />
+            <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
+          </>
+        );
+      case 2: // 烈日
+        return (
+          <>
+            <rect x="7" y="1" width="2" height="2" fill="#f97316" />
+            <rect x="7" y="13" width="2" height="2" fill="#f97316" />
+            <rect x="1" y="7" width="2" height="2" fill="#f97316" />
+            <rect x="13" y="7" width="2" height="2" fill="#f97316" />
+            <rect x="4" y="4" width="8" height="8" fill="#f59e0b" />
+            <rect x="5" y="5" width="6" height="6" fill="#fde047" />
+            <rect x="6" y="6" width="2" height="2" fill="#ffffff" />
+          </>
+        );
+      case 3: // 星环行星
+        return (
+          <>
+            <rect x="5" y="4" width="6" height="8" fill="#c084fc" />
+            <rect x="4" y="5" width="8" height="6" fill="#a855f7" />
+            <rect x="1" y="7" width="14" height="2" fill="#fde047" />
+            <rect x="6" y="6" width="2" height="2" fill="#f5d0fe" />
+          </>
+        );
+      case 4: // 彗星
+        return (
+          <>
+            <rect x="2" y="10" width="4" height="4" fill="#38bdf8" />
+            <rect x="5" y="7" width="4" height="4" fill="#7dd3fc" />
+            <rect x="8" y="3" width="5" height="5" fill="#fde047" />
+            <rect x="9" y="4" width="3" height="3" fill="#ffffff" />
+          </>
+        );
+      default: // 星辉
+        return (
+          <>
+            <rect x="7" y="2" width="2" height="12" fill="#f472b6" />
+            <rect x="2" y="7" width="12" height="2" fill="#f472b6" />
+            <rect x="6" y="6" width="4" height="4" fill="#fbcfe8" />
+            <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
+          </>
+        );
+    }
+  };
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      shapeRendering="crispEdges"
+      aria-label={CLOCKWORK_GLYPH_LABELS[index] ?? '✦'}
+      className="pointer-events-none inline-block shrink-0 align-middle"
+    >
+      {renderArt()}
+    </svg>
+  );
+}
 
 interface ClockworkGearMeta {
   readonly id: number;
@@ -1471,7 +1654,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       }
       const unrevealed = [0, 1, 2, 3].filter((slot) => c2RevealedSlots[slot] === undefined);
       if (unrevealed.length === 0) {
-        const codeStr = c2Secret.map((id) => MASTERMIND_RUNES[id].emoji).join(' ');
+        const codeStr = c2Secret.map((id) => `【${MASTERMIND_RUNES[id].name}】`).join(' ');
         setHintText(`全部 4 位符文均已揭示：${codeStr}`);
         return;
       }
@@ -1479,7 +1662,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       const runeId = c2Secret[slot];
       const rune = MASTERMIND_RUNES[runeId];
       setC2RevealedSlots((prev) => ({ ...prev, [slot]: runeId }));
-      setHintText(`符文侦测：第 ${slot + 1} 号密码槽必定是 ${rune.emoji} ${rune.name}！`);
+      setHintText(`符文侦测：第 ${slot + 1} 号密码槽必定是【${rune.name}】！`);
       return;
     }
 
@@ -1931,16 +2114,19 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                               title="点击清空此槽"
                             >
                               {val !== null ? (
-                                MASTERMIND_RUNES[val].emoji
+                                <MastermindRuneSprite id={val} size={28} />
                               ) : revealedId !== undefined ? (
-                                <span className="opacity-45">{MASTERMIND_RUNES[revealedId].emoji}</span>
+                                <span className="opacity-45">
+                                  <MastermindRuneSprite id={revealedId} size={24} />
+                                </span>
                               ) : (
                                 <span className="text-xs text-slate-500">#{slotIdx + 1}</span>
                               )}
                             </button>
                             {revealedId !== undefined && (
-                              <span className="border border-emerald-400/50 bg-emerald-950 px-1 text-[10px] font-bold text-emerald-300">
-                                提示:{MASTERMIND_RUNES[revealedId].emoji}
+                              <span className="inline-flex items-center gap-0.5 border border-emerald-400/50 bg-emerald-950 px-1 text-[10px] font-bold text-emerald-300">
+                                <span>提示:</span>
+                                <MastermindRuneSprite id={revealedId} size={12} />
                               </span>
                             )}
                           </div>
@@ -1972,8 +2158,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                             alreadyPicked ? 'opacity-35 cursor-not-allowed' : 'hover:brightness-125 cursor-pointer'
                           }`}
                         >
-                          <span className="text-xl">{rune.emoji}</span>
-                          <span className="text-[10px] font-bold">{rune.name}</span>
+                          <MastermindRuneSprite id={rune.id} size={22} />
+                          <span className="mt-0.5 text-[10px] font-bold">{rune.name}</span>
                         </button>
                       );
                     })}
@@ -1998,9 +2184,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                             {att.guess.map((rid, sIdx) => (
                               <span
                                 key={sIdx}
-                                className="flex h-8 w-8 items-center justify-center border border-slate-700 bg-slate-800 text-lg"
+                                className="flex h-8 w-8 items-center justify-center border border-slate-700 bg-slate-800"
+                                title={MASTERMIND_RUNES[rid].name}
                               >
-                                {MASTERMIND_RUNES[rid].emoji}
+                                <MastermindRuneSprite id={rid} size={20} />
                               </span>
                             ))}
                           </div>
@@ -2022,10 +2209,15 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
                 {c2Status === 'lost' && (
                   <div className="flex items-center justify-between border-2 border-rose-400 bg-rose-950 px-3 py-2 text-xs text-rose-100">
-                    <span>
-                      次数耗尽！本次谜底：
-                      <strong className="ml-1 text-base">
-                        {c2Secret.map((id) => MASTERMIND_RUNES[id].emoji).join(' ')}
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <span>次数耗尽！本次谜底：</span>
+                      <strong className="inline-flex items-center gap-1.5">
+                        {c2Secret.map((id, idx) => (
+                          <span key={idx} className="inline-flex items-center gap-0.5">
+                            <MastermindRuneSprite id={id} size={16} />
+                            <span>{MASTERMIND_RUNES[id].name}</span>
+                          </span>
+                        ))}
                       </strong>
                     </span>
                     <button
@@ -2168,8 +2360,13 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             {/* CHAMBER 5: 4-Gear Coupled Clockwork Lock */}
             {activeChamber === 5 && (
               <div className="flex w-full flex-col items-center gap-4">
-                <div className="border-2 border-amber-400/60 bg-[#2b1a08] px-3.5 py-1 text-xs font-bold text-amber-200">
-                  目标：全部 4 枚表盘指针归位至 12 点【🌙】（当前已对齐 {c5Gears.filter((v) => v === 0).length}/4）
+                <div className="inline-flex items-center gap-1.5 border-2 border-amber-400/60 bg-[#2b1a08] px-3.5 py-1 text-xs font-bold text-amber-200">
+                  <span>目标：全部 4 枚表盘指针归位至 12 点</span>
+                  <span className="inline-flex items-center gap-0.5 border border-amber-300/60 bg-[#1a0f04] px-1.5 py-0.5">
+                    <ClockworkCelestialGlyph index={0} size={13} />
+                    <span>新月</span>
+                  </span>
+                  <span>（当前已对齐 {c5Gears.filter((v) => v === 0).length}/4）</span>
                 </div>
 
                 <div className="grid w-full max-w-[540px] grid-cols-2 gap-3 sm:grid-cols-4">
@@ -2243,8 +2440,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           </svg>
 
                           {/* Center Glyph */}
-                          <span className="pointer-events-none absolute text-lg">
-                            {CLOCKWORK_GLYPHS[pos]}
+                          <span className="pointer-events-none absolute flex items-center justify-center">
+                            <ClockworkCelestialGlyph index={pos} size={20} />
                           </span>
                         </div>
 

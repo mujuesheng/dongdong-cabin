@@ -3203,15 +3203,15 @@ function drawMarineActorEmote(
   const cy = Math.round(actor.y);
   const bob = Math.round(Math.sin(time * 5.2 + actor.x) * 2.5);
   const ey = Math.max(18, cy - 94 - Math.round(actor.hopOffset) + bob);
-  const emoteMap: Record<Exclude<LighthouseEmoteId, 'none'>, { icon: string; col: string }> = {
-    idea: { icon: '💡', col: '#fde047' },
-    sparkle: { icon: '✨', col: '#fef08a' },
-    music: { icon: '🎵', col: '#67e8f9' },
-    sweat: { icon: '💧', col: '#93c5fd' },
-    shock: { icon: '❗', col: '#fca5a5' },
-    heart: { icon: '💛', col: '#fde047' },
+  const emoteColMap: Record<Exclude<LighthouseEmoteId, 'none'>, string> = {
+    idea: '#fde047',
+    sparkle: '#fef08a',
+    music: '#67e8f9',
+    sweat: '#93c5fd',
+    shock: '#fca5a5',
+    heart: '#fde047',
   };
-  const em = emoteMap[actor.emote];
+  const col = emoteColMap[actor.emote];
   drawSteppedPill(
     ctx,
     cx - 10,
@@ -3219,14 +3219,70 @@ function drawMarineActorEmote(
     20,
     16,
     'rgba(15, 23, 42, 0.92)',
-    em.col,
+    col,
     'rgba(255,255,255,0.45)'
   );
+  // Crisp integer-pixel emote icons (zero blurry OS emoji on canvas)
   ctx.save();
-  ctx.font = '10px "Microsoft YaHei", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(em.icon, cx, ey);
+  switch (actor.emote) {
+    case 'idea':
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(cx - 3, ey - 5, 6, 5);
+      ctx.fillRect(cx - 2, ey - 6, 4, 1);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 2, ey - 4, 2, 2);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(cx - 2, ey, 4, 3);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(cx - 6, ey - 3, 2, 1);
+      ctx.fillRect(cx + 4, ey - 3, 2, 1);
+      break;
+    case 'sparkle':
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(cx - 4, ey - 1, 9, 1);
+      ctx.fillRect(cx, ey - 5, 1, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 1, ey - 2, 3, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cx + 4, ey - 4, 2, 2);
+      ctx.fillRect(cx - 5, ey + 2, 2, 2);
+      break;
+    case 'music':
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(cx - 3, ey - 5, 2, 7);
+      ctx.fillRect(cx - 5, ey + 1, 4, 3);
+      ctx.fillRect(cx + 3, ey - 4, 2, 7);
+      ctx.fillRect(cx + 1, ey + 2, 4, 3);
+      ctx.fillRect(cx - 2, ey - 5, 7, 2);
+      break;
+    case 'sweat':
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cx - 1, ey - 5, 2, 2);
+      ctx.fillRect(cx - 2, ey - 3, 4, 4);
+      ctx.fillRect(cx - 3, ey - 1, 6, 4);
+      ctx.fillRect(cx - 2, ey + 3, 4, 1);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(cx - 2, ey - 1, 1, 3);
+      break;
+    case 'shock':
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(cx - 1, ey - 5, 3, 6);
+      ctx.fillRect(cx - 1, ey + 3, 3, 2);
+      ctx.fillStyle = '#fecaca';
+      ctx.fillRect(cx - 1, ey - 5, 1, 3);
+      break;
+    case 'heart':
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(cx - 4, ey - 4, 3, 3);
+      ctx.fillRect(cx + 1, ey - 4, 3, 3);
+      ctx.fillRect(cx - 5, ey - 3, 10, 3);
+      ctx.fillRect(cx - 4, ey, 8, 2);
+      ctx.fillRect(cx - 2, ey + 2, 4, 2);
+      ctx.fillRect(cx - 1, ey + 4, 2, 1);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(cx - 4, ey - 3, 2, 1);
+      break;
+  }
   ctx.restore();
 }
 

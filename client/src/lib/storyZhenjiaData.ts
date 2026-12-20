@@ -4,7 +4,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
   id: 'zhenjiaqianjin',
   title: '真假千金 · 昭盛股权大翻盘',
   subtitle: '阔别二十年的黑豹归来，霓虹摩天楼与豪门深宅之间暗流正悄然涌动',
-  emoji: '👑',
+  emoji: '★',
   landmarkName: '昭盛大厦 · 豪门剧场',
   protagonistName: '沈昭宁',
   protagonistSpeciesLabel: '曜石黑豹 · 归来真千金',
@@ -12,7 +12,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
   clearRewardCoins: 150,
   trophyId: 'trophy_zhenjia_seal',
   trophyTitle: '昭盛控股金印',
-  trophyEmoji: '👑',
+  trophyEmoji: '★',
   brief:
     '流落在外二十年的曜石黑豹沈昭宁，终于被接回豪门沈家。然而同出豹族血脉的生父沈建国却态度疏离，沈宅上下早已把柔弱讨喜的安哥拉兔千金沈蔓视作掌上明珠。冷清的阁楼客房、暗藏试探的茶席与即将启幕的盛大晚宴——重逢的第一夜，豪门风云才刚刚开始。',
   acts: [
@@ -66,7 +66,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '二十年了……阔别已久的沈家别墅依然金碧辉煌。客厅里那位威严的金钱豹董事长，正是与我同脉同瞳的亲生父亲沈建国。',
           systemNote: '【副本系统】欢迎进入《真假千金 · 昭盛股权大翻盘》！黑豹本就是黑化金钱豹，血脉一眼真——可前排那只长毛兔演得比真豹还入戏！',
           actions: [{ actorId: 'shen_zhaoning', emote: 'idea' }],
@@ -75,7 +75,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '（裹着纯白蓬松裙窝在真皮沙发里，泪珠滚落得像刚从美白灯箱拆封）姐姐终于回来啦……既然真千金归位，我这只没用的小兔子，是不是该收拾行李走了呀？',
           actions: [
             { actorId: 'shen_man', pose: 'wave', emote: 'heartbreak', hop: true },
@@ -88,7 +88,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         targetX: 282,
         targetY: 290,
         radius: 44,
-        emoji: '🛋️',
+        emoji: '◆',
         label: '步入客厅直面错位豪门',
         hint: '用方向键 / WASD 或点击地面，从容走入客厅中央，近距离观察沈家的开场大戏！',
       },
@@ -96,7 +96,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_jianguo',
           speakerName: '沈建国',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '胡说什么！蔓蔓你永远是沈家的心肝宝贝，谁也赶不走你！——倒是沈昭宁，刚回来就摆张冷脸吓唬妹妹，像什么样子？',
           actions: [
             { actorId: 'shen_jianguo', moveToX: 454, moveToY: 286, emote: 'anger', hop: true },
@@ -108,7 +108,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（金色豹瞳微微一眯：明明同出一支豹族血脉，他护着一只外姓长毛兔倒比护着亲生女儿还顺手……这出戏，有点意思。）',
           actions: [{ actorId: 'shen_zhaoning', emote: 'idea' }],
           sfx: 'click',
@@ -137,7 +137,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '妹妹身子娇贵，自然不必搬走。我刚回家，先认认门路就好。',
               systemNote: '【副本系统】稳如老豹！入豪门第一课：先学会闭嘴记账，等收网那天连本带利讨回来！',
               actions: [
@@ -202,7 +202,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '朝南大套房归了假千金，我被安排住进三楼最偏的阁楼。不过翻着亲生母亲林婉清留下的老照片，我查到一个惊人巧合——当年母亲车祸前三天，林氏实业刚被沈建国低价吞并！',
           systemNote: '【副本系统】好家伙，吞资产、车祸、三岁走失一条龙？这哪是巧合，这是黑心剧本杀！',
           actions: [{ actorId: 'shen_zhaoning', pose: 'hold_tablet', emote: 'shock', hop: true }],
@@ -211,7 +211,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '（轻轻推门，端着冒热气的咖啡与一大束浓香白百合）姐姐，阁楼有点冷吧？我特地拿你行李里的豆子煮了「和解咖啡」，还摘了白百合给你助眠呢～咦，你在看谁的老照片呀？',
           actions: [
             { actorId: 'shen_man', moveToX: 378, moveToY: 288, pose: 'hold_tray', emote: 'sparkle', hop: true },
@@ -255,7 +255,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '晚上喝咖啡睡不着，百合也太熏人，妹妹自己端回去享受吧。这间阁楼很清静，正合我意。',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 280, moveToY: 290, pose: 'wave', emote: 'sparkle' },
@@ -266,7 +266,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '（合上门锁，翻开加密笔记）一间房而已，让她得意几天。总有一天，连着这栋宅子和整座昭盛大厦，我都要一并收回。',
               systemNote: '【副本系统】酷毙了！母亲照片背面写着「明亮坦荡，不必讨好任何人」——调查线正式启动！',
               actions: [{ actorId: 'shen_zhaoning', pose: 'hold_tablet', emote: 'idea', hop: true }],
@@ -286,7 +286,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
       title: '玻璃董事局 · 盗案背锅局',
       stage: 'boardroom_glass',
       bgmMood: 'tense',
-      screenDisplayText: '📊 昭盛季度复盘 · 市场部方案',
+      screenDisplayText: '◈ 昭盛季度复盘 · 市场部方案',
       walkBounds: { minX: 74, maxX: 556, minY: 256, maxY: 320 },
       actors: [
         {
@@ -339,7 +339,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '各位董事请看这份海外联名企划！……哎呀，其实都是团队帮我整理的啦，不过昨天签约前方案突然泄露给竞品，姐姐你平时管底层合同，不会是你不小心发错了吧？',
           systemNote: '【副本系统】离谱到家！偷了你三分之二的方案删掉署名，还反手把泄密黑锅扣你头上，PPT里居然还塞了鬼畜3D旋转立方体！',
           actions: [
@@ -352,7 +352,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_jianguo',
           speakerName: '沈建国',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（狠狠把文件夹摔在玻璃长桌上）沈昭宁！公司给你副经理位子是让你接烂摊子练手的，不是让你捅娄子害集团的！你怎么解释？！',
           actions: [
             { actorId: 'shen_jianguo', moveToX: 462, moveToY: 282, emote: 'anger', hop: true },
@@ -397,7 +397,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '既然董事长怀疑我，我配合停职。至于每一份烂尾合同背后流向海外空壳公司的钱……我都记清地图了，慢慢查。',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 196, moveToY: 292, pose: 'hold_tablet', emote: 'sparkle' },
@@ -408,7 +408,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '（走出会议室，加密邮箱立刻弹出新讯息——陆霆舟：「泄密路径已锁定，沈蔓私人助理发给竞品的。要现在收网吗？」）',
               systemNote: '【副本系统】优雅撤退＋全套邮件原始档入库！停职？那是给大老板放假去收购母公司！',
               actions: [{ actorId: 'shen_zhaoning', emote: 'idea', hop: true }],
@@ -459,7 +459,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lu_tingzhou',
           speakerName: '陆霆舟',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '老板，深夜加密线路已连通。沈氏所有海外核心供应商的到期债权与可转股协议，已经全部秘密转入 Z Capital 名下——我们手握随时触发 51% 绝对控股的杀手锏。',
           systemNote: '【副本系统】高能反转！全沈家都以为你是被停职的小可怜，殊不知你已是昭盛头号海外大债主！',
           actions: [
@@ -473,7 +473,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         targetX: 386,
         targetY: 288,
         radius: 44,
-        emoji: '🔍',
+        emoji: '◆',
         label: '潜入加密终端调取假账',
         hint: '走到右侧加密电脑终端旁，与陆霆舟核对二十年前林氏收购假账与 51% 债权档案！',
       },
@@ -481,7 +481,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lu_tingzhou',
           speakerName: '陆霆舟',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '另外，当年林氏实业被低价强吞的虚假评估报告、沈建国亲笔签字的资金转移合同，我也全部扫描归档。老板，要今晚就发起催债把昭盛炸穿吗？',
           actions: [
             { actorId: 'lu_tingzhou', moveToX: 454, moveToY: 288, pose: 'hold_tablet', emote: 'idea' },
@@ -501,7 +501,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '现在催债，沈建国还能哭穷找银行借过桥贷。先别打草惊蛇，等沈蔓飘上天、等他资金链自己绷到极限，咱们再一锅端。',
               actions: [
                 { actorId: 'shen_zhaoning', pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -512,7 +512,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lu_tingzhou',
               speakerName: '陆霆舟',
-              speakerEmoji: '🐺',
+              speakerEmoji: '✦',
               text: '……行，给你回个句号。真不愧是老板，连复仇都要等最响的舞台音响。那我同步去查当年林总车祸的旧证人。',
               systemNote: '【副本系统】陆霆舟无语发句号名场面达成！债权雪球越滚越大，沈总还以为自己稳坐钓鱼台呢！',
               actions: [{ actorId: 'lu_tingzhou', pose: 'wave', emote: 'sparkle' }],
@@ -585,7 +585,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'chen_jing',
           speakerName: '陈静',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '（在南城雨巷旧文印店屋檐下猛地攥紧水杯，隔着眼镜看清黑豹少女轮廓）这双金色豹瞳……你是昭宁小姐？！你长得真像当年的林总啊咕呜！',
           systemNote: '【副本系统】关键证人解锁！猫头鹰阿姨当年是亲妈林婉清的贴身财务助理，手里攥着尘封二十年的底牌！',
           actions: [
@@ -597,7 +597,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'chen_jing',
           speakerName: '陈静',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '（声音发颤地环顾雨夜街角）林总出事前曾托我藏好一份地下车库争执录像和私设离岸账户流水……可沈建国势力太大，我还有孩子，这些年实在不敢出面……',
           actions: [
             { actorId: 'chen_jing', pose: 'hold_envelope', emote: 'sweat' },
@@ -629,7 +629,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '陈姨，您不必冒险站到台前。陆律师已经安排好您和家人的安保与公证渠道，我只需要看看妈妈当年没能交出去的东西。',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 332, moveToY: 290, pose: 'wave', emote: 'sparkle' },
@@ -640,7 +640,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'chen_jing',
               speakerName: '陈静',
-              speakerEmoji: '🦉',
+              speakerEmoji: '✦',
               text: '（红着眼眶把厚重档案袋郑重交到你爪中）我等了二十年，终于等到林总的亲生女儿敢跟沈家硬碰硬了！里头有离岸账本、车库录像，还有当年老司机的线索——拿去吧，孩子！',
               systemNote: '【副本系统】叮！获得史诗道具《二十年前车祸与掏空林氏铁证包》！最后一块拼图齐活！',
               actions: [
@@ -704,7 +704,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_jianguo',
           speakerName: '沈建国',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（昭盛资金链岌岌可危，终于想起亲生女儿还有联姻用处）昭宁啊，爸爸已经替你和顾家敲定了盛大订婚宴！下周在南城最顶级的水晶宴会厅举办，二十家财经媒体全程直播！',
           systemNote: '【副本系统】笑死，快破产了才想卖闺女换顾家救命钱？正愁没场地放PPT呢，沈董自己掏钱租了全场最贵的舞台！',
           actions: [
@@ -716,7 +716,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'gu_jingchuan',
           speakerName: '顾景川',
-          speakerEmoji: '🦚',
+          speakerEmoji: '✦',
           text: '（高傲地抖开定制西装后的蓝孔雀尾羽，语气像签并购合同）沈昭宁，看在两家利益份上我可以娶你。但丑话说在前头——婚后你别再针对蔓蔓，她真的够可怜了！',
           actions: [
             { actorId: 'gu_jingchuan', moveToX: 332, moveToY: 288, pose: 'wave', emote: 'sparkle', hop: true },
@@ -748,7 +748,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '顾少放心，我这人一向最讲礼貌，绝不会让订婚宴冷场——二十家媒体、全场名流，正好一起见证咱们沈家的大日子。',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 235, moveToY: 290, pose: 'wave', emote: 'sparkle', hop: true },
@@ -759,7 +759,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'gu_jingchuan',
               speakerName: '顾景川',
-              speakerEmoji: '🦚',
+              speakerEmoji: '✦',
               text: '（松了口气收起尾羽）哼，还算懂事。只要订婚宴体体面面办完，两家都省心。',
               systemNote: '【副本系统】他松口气的样子真可爱，完全不知道自己已经被预定为订婚宴头号社死嘉宾！',
               actions: [
@@ -823,7 +823,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '（穿着比新娘还华丽的纯白拖尾礼服堵在化妆镜前，得意晃动长兔耳）姐姐，听说今天是你订婚宴呀？不过景川哥哥只是为了家族才答应娶你——你可别真把自己当女主人啦～',
           systemNote: '【副本系统】哇哦，真有人穿白婚纱抢姐姐订婚宴风头？陆霆舟已经在右侧音控台把她的黑料素材库塞满啦！',
           actions: [
@@ -837,7 +837,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         targetX: 462,
         targetY: 288,
         radius: 44,
-        emoji: '🎛️',
+        emoji: '◆',
         label: '前往音控台接过遥控器',
         hint: '无视挑衅的白莲兔，径直穿过后台走到右侧陆霆舟身边，取走加密大屏遥控器！',
       },
@@ -845,7 +845,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lu_tingzhou',
           speakerName: '陆霆舟',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '（低声递过漆黑金属遥控器）大屏直连线路锁死，律师团、监管举报材料和全城媒体通道全部就位。另外刚截获一份新料——沈蔓买通私家侦探偷拍顾景川、伪造偶遇和假病历的转账单，全塞进素材库了。需要我先冲进场吗？',
           actions: [
             { actorId: 'lu_tingzhou', pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -877,7 +877,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '沈家以为今晚办的是卖女求荣的订婚宴，殊不知他们亲手布置红毯鲜花，办的是昭盛旧时代的葬礼。走吧，好戏开场！',
               systemNote: '【副本系统】大屏核弹上膛完毕！下一幕：水晶厅全员到齐，准备迎接名场面！',
               actions: [
@@ -900,7 +900,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
       title: '水晶订婚宴 · 逼跪名场面',
       stage: 'crystal_ballroom',
       bgmMood: 'dramatic',
-      screenDisplayText: '💐 沈顾联姻 · 昭盛集团盛大订婚宴 💐',
+      screenDisplayText: '✦ 沈顾联姻 · 昭盛集团盛大订婚宴 ✦',
       walkBounds: { minX: 74, maxX: 556, minY: 254, maxY: 320 },
       actors: [
         {
@@ -953,7 +953,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '南城最奢华的水晶宴会厅里，主桌留给了穿白裙的沈蔓，我这个准新娘反被排在角落。算了——病人嘛，是该坐得离救护车近一点。',
           systemNote: '【副本系统】前方高能预警！奥斯卡影后白莲兔即将发动终极技能——【平地精准软倒】！',
           actions: [{ actorId: 'shen_zhaoning', emote: 'idea' }],
@@ -962,7 +962,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '（刚见你起身，立刻捂着胸口天鹅般软倒进蓝孔雀怀里）唔……心口好痛！姐姐你别用那种眼神瞪我，我马上把主桌还给你……',
           actions: [
             { actorId: 'shen_man', pose: 'kneel_defeat', emote: 'heartbreak', hop: true },
@@ -974,7 +974,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_jianguo',
           speakerName: '沈建国',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（当着二十家媒体镜头猛拍话筒，脸色铁青）沈昭宁！你太不像话了！今天不教训你这身野性，沈家颜面何存？立刻上来，当众跪下给蔓蔓道歉！',
           actions: [
             { actorId: 'shen_jianguo', pose: 'hold_mic', emote: 'anger', hop: true },
@@ -1007,7 +1007,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '沈董既然坚持要当着全城媒体把账说清楚，那做女儿的岂敢怠慢？各位，请抬头看巨幕——',
               systemNote: '【副本系统】血压飙升的名场面终于来了！全员系好安全带，准备迎接51%股权核爆！',
               actions: [
@@ -1031,7 +1031,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
       title: '大屏核爆 · 塌房总结大会',
       stage: 'crystal_ballroom',
       bgmMood: 'triumph',
-      screenDisplayText: '💥 昭盛财务黑洞 × 51% 债转股控股实锤 💥',
+      screenDisplayText: '[!] 昭盛财务黑洞 × 51% 债转股控股实锤 [!]',
       walkBounds: { minX: 74, maxX: 556, minY: 254, maxY: 320 },
       actors: [
         {
@@ -1095,7 +1095,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '三年隐忍，就等这一刻。聚光灯就在水晶舞台正中央，迈上去，按下开关！',
           systemNote: '【副本系统】终极打脸倒计时！走上舞台中央聚光灯，亲手引爆 51% 股权与全员塌房实锤！',
           actions: [{ actorId: 'shen_zhaoning', emote: 'sparkle', hop: true }],
@@ -1106,7 +1106,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         targetX: 294,
         targetY: 276,
         radius: 44,
-        emoji: '📽️',
+        emoji: '◆',
         label: '登上聚光灯引爆51%股权实锤',
         hint: '大步走上水晶宴会厅中央聚光灯位置，按下加密遥控器引爆大屏实锤！',
       },
@@ -1114,7 +1114,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（咔哒按下遥控器，巨幕瞬间亮起！）大家好，欢迎来到沈氏集团年度塌房总结大会！今天是订婚宴，也是沈家全员清算现场——别愣着，鼓掌啊！',
           actions: [
             { actorId: 'shen_zhaoning', pose: 'hold_mic', emote: 'sparkle', hop: true },
@@ -1126,7 +1126,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         },
         {
           speakerName: '水晶厅巨幕',
-          speakerEmoji: '📽️',
+          speakerEmoji: '◈',
           text: '【第一弹：沈氏离岸空壳转移资金＋虚假合同＋沈蔓助理泄密邮件！】【第二弹：沈蔓买通医生伪造假病历＋雇私家侦探跟踪顾景川制造偶遇的转账实录！】',
           actions: [
             { actorId: 'gu_jingchuan', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -1138,7 +1138,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_zhaoning',
           speakerName: '沈昭宁',
-          speakerEmoji: '🐆',
+          speakerEmoji: '✦',
           text: '（瞥向瞬间脸绿、一把甩开沈蔓的蓝孔雀）顾少，从高冷霸总变成假千金的剧本NPC，这落差大吗？——噢，沈董别急着叫保安断电，看看门口是谁来了！',
           actions: [
             { actorId: 'lu_tingzhou', moveToX: 214, moveToY: 282, pose: 'hold_envelope', emote: 'sparkle', hop: true },
@@ -1171,7 +1171,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lu_tingzhou',
               speakerName: '陆霆舟',
-              speakerEmoji: '🐺',
+              speakerEmoji: '✦',
               text: '（翻开盖满红章的法律文书，声震全场）沈董，昭盛目前最大债权及 51% 债转股控股方是 Z Capital——而实际控制人，正是站在你面前的沈昭宁女士！财务造假与非法转移资产已同步移交监管立案！',
               actions: [
                 { actorId: 'lu_tingzhou', pose: 'hold_envelope', emote: 'sparkle', hop: true },
@@ -1183,7 +1183,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '沈董，你不会真以为全世界只有你会藏离岸公司吧？全网百万观众正在围观，咱们明天——最终董事局见！',
               systemNote: '【副本系统】王炸清场！！全网热搜连爆七条「昭盛电子扫墓现场」，黑豹女王一战封神！',
               actions: [
@@ -1207,7 +1207,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
       title: '最终董事局 · 昭明易帜',
       stage: 'boardroom_glass',
       bgmMood: 'triumph',
-      screenDisplayText: '👑 昭明集团重组表决 · 51% 绝对控股 👑',
+      screenDisplayText: '★ 昭明集团重组表决 · 51% 绝对控股 ★',
       walkBounds: { minX: 74, maxX: 556, minY: 256, maxY: 320 },
       actors: [
         {
@@ -1260,7 +1260,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lu_tingzhou',
           speakerName: '陆霆舟',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '老板，老司机已被警方截获并交出二十年前销毁林总车祸车辆的通话录音，沈建国正式面临刑责起诉。现在最终董事局全员到齐，楼下还有一群吃空饷的沈家亲戚拉横幅闹事。',
           systemNote: '【副本系统】大势已定！但老狐狸们还想最后摆一次资历，快用真金白银的股权和账本教他们做兽！',
           actions: [
@@ -1272,7 +1272,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'zhou_dong',
           speakerName: '周董',
-          speakerEmoji: '🦁',
+          speakerEmoji: '✦',
           text: '（咳了两声抖抖金鬃摆起老资格）沈昭宁，你毕竟年轻，集团重组不是儿戏！何况沈家诸位长辈都在外头盯着，总得给旧人留几分体面与利润吧？',
           actions: [
             { actorId: 'zhou_dong', moveToX: 386, moveToY: 284, emote: 'anger', hop: true },
@@ -1305,7 +1305,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '周董，先讨论您儿子名下公司和昭盛的虚高采购？至于门外闹事的亲戚——录音开着，连同给小孩办生日宴拿公司报销的发票，谁说得比较刑，我帮谁优先立案！',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 292, moveToY: 286, pose: 'hold_envelope', emote: 'sparkle', hop: true },
@@ -1317,7 +1317,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '现在表决：第一，清退全部吃空饷亲属；第二，启动五年专项审计；第三，集团正式更名「昭明集团」——昭是我的昭，明是母亲林婉清的明！全票通过！',
               systemNote: '【副本系统】啪啪啪！昭盛金印正式易主，「昭明集团」黑底银字招牌亮彻全城！',
               actions: [
@@ -1394,7 +1394,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'chen_jing',
           speakerName: '陈静',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '昭宁董事长，昭明集团挂牌大吉！被沈建国排挤走的老工程师们全都回来啦！林总若是在天有灵，看到你今天这么明亮坦荡，一定会无比骄傲咕呜！',
           systemNote: '【副本系统】终章晨曦！假千金提着一箱假护照想趁凌晨飞走，结果在航站楼被精准截胡啦～',
           actions: [
@@ -1406,7 +1406,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'shen_man',
           speakerName: '沈蔓',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '（长兔耳彻底耷拉下来，隔着安检栏杆涕泪横流）姐姐……你放过我吧！给我签份谅解书好不好？我真的只是太害怕失去一切，我从来没有选择啊……',
           actions: [
             { actorId: 'shen_man', pose: 'kneel_defeat', emote: 'heartbreak', hop: true },
@@ -1438,7 +1438,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '你可以告诉我真相，可以不偷方案，可以不伪造病历，可以不把泄密推给我。你有很多次选择，只是每次都选了最利己的那一个。现在，请为自己的选择买单吧。',
               actions: [
                 { actorId: 'shen_zhaoning', moveToX: 312, moveToY: 288, emote: 'sparkle' },
@@ -1450,7 +1450,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lu_tingzhou',
               speakerName: '陆霆舟',
-              speakerEmoji: '🐺',
+              speakerEmoji: '✦',
               text: '（递来一份全新科技并购案）沈董，旧战场已经清零了。前面有一家技术顶尖的硬核科技公司正等我们注资——新征程，出发？',
               actions: [
                 { actorId: 'lu_tingzhou', moveToX: 196, moveToY: 290, pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -1461,7 +1461,7 @@ export const ZHENJIA_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'shen_zhaoning',
               speakerName: '沈昭宁',
-              speakerEmoji: '🐆',
+              speakerEmoji: '✦',
               text: '（接过蓝图，按灭屏幕上沈建国案开庭推送，迎着金色朝日扬起微笑）明亮坦荡，不必讨好任何人。走吧——去开启昭明集团的新时代！',
               systemNote: '【副本系统】恭喜达成 True Ending《昭明新生》！昭盛控股金印已刻上黑豹女王之名！',
               actions: [

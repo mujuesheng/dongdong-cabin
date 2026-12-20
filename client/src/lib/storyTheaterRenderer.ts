@@ -116,7 +116,7 @@ export interface StoryStageRenderState {
   walkObjective?: StoryWalkObjective | null;
   walkTargetPos?: { x: number; y: number } | null;
   walkObjectiveNear?: boolean;
-  /** Default false: hide neon walk/prop hint rings unless toggled on via 🔍 提示框 */
+  /** Default false: hide neon walk/prop hint rings unless toggled on via 提示框 */
   showHints?: boolean;
   screenDisplayText?: string;
   activeFx?: 'none' | 'shake' | 'spotlight' | 'pact_glitch' | 'projector_reveal' | 'confetti';
@@ -1601,7 +1601,7 @@ function drawBoardroomGlassStage(
     }
     rect(ctx, 212, 54, 216, 2, '#fbbf24');
     rect(ctx, 212, 104, 216, 2, '#fbbf24');
-    drawPixelTextOutlined(ctx, '👑 昭盛集团董事局', 320, 74, '#fef08a', 16, 'center', '#1e1b4b');
+    drawPixelTextOutlined(ctx, '★ 昭盛集团董事局', 320, 74, '#fef08a', 16, 'center', '#1e1b4b');
     drawPixelTextOutlined(ctx, 'ZHAOSHENG HOLDINGS · BOARDROOM', 320, 94, '#93c5fd', 8, 'center', '#0f172a');
   }
 
@@ -1695,7 +1695,7 @@ function drawCrystalBallroomStage(
     drawLayeredHalo(ctx, 320, 82, 140, 68, 253, 224, 71, 0.22, 3);
     rect(ctx, 172, 26, 296, 112, '#0c1636');
     rect(ctx, 172, 26, 296, 22, '#7e22ce');
-    drawPixelTextOutlined(ctx, '💎 昭盛钻石盛典直播 · 全场见证 💎', 320, 37, '#fef08a', 10, 'center', '#2e1065');
+    drawPixelTextOutlined(ctx, '◆ 昭盛钻石盛典直播 · 全场见证 ◆', 320, 37, '#fef08a', 10, 'center', '#2e1065');
     for (let sy = 52; sy < 136; sy += 4) {
       rect(ctx, 172, sy, 296, 1, 'rgba(192,132,252,0.16)');
     }
@@ -1713,7 +1713,7 @@ function drawCrystalBallroomStage(
   } else {
     rect(ctx, 172, 26, 296, 112, '#24124a');
     rect(ctx, 178, 32, 284, 100, '#311a63');
-    drawPixelTextOutlined(ctx, '💎 昭盛钻石水晶盛典 💎', 320, 70, '#fef08a', 15, 'center', '#1e1b4b');
+    drawPixelTextOutlined(ctx, '◆ 昭盛钻石水晶盛典 ◆', 320, 70, '#fef08a', 15, 'center', '#1e1b4b');
     drawPixelTextOutlined(ctx, 'DIAMOND CRYSTAL GALA · LIVE', 320, 98, '#ddd6fe', 9, 'center', '#1e1b4b');
   }
 
@@ -1842,7 +1842,7 @@ function drawSupermarketRushStage(ctx: CanvasRenderingContext2D, time: number): 
   const alertPulse = 0.65 + 0.35 * Math.sin(time * 6);
   drawLayeredHalo(ctx, 320, 32, 78, 26, 239, 68, 68, 0.32 * alertPulse, 3);
   outlinedRect(ctx, 250, 12, 140, 38, '#090d16', '#ef4444', '#450a0a');
-  drawPixelTextOutlined(ctx, '⚠ 极寒倒计时 ⚠', 320, 22, '#fca5a5', 8, 'center', '#450a0a');
+  drawPixelTextOutlined(ctx, '[!] 极寒倒计时 [!]', 320, 22, '#fca5a5', 8, 'center', '#450a0a');
   const secLeft = Math.max(0, 59 - (Math.floor(time) % 60));
   const clockStr = `71:59:${secLeft < 10 ? '0' : ''}${secLeft}`;
   drawPixelTextOutlined(ctx, clockStr, 320, 38, '#fef08a', 13, 'center', '#7f1d1d');
@@ -3545,7 +3545,7 @@ function drawWalkBeacon(
     return;
   }
 
-  // Hints ON (🔍 提示框): Crisp fitted ±26px glowing target brackets + bobbing pixel arrow + compact tag
+  // Hints ON (提示框): Crisp fitted ±26px glowing target brackets + bobbing pixel arrow + compact tag
   drawLayeredHalo(
     ctx,
     bx,
@@ -3583,7 +3583,7 @@ function drawWalkBeacon(
 
   // Crisp Beacon Tag (auto-clamped inside stage & never duplicates leading emoji)
   const titleText = obj.label.startsWith(obj.emoji) ? obj.label : `${obj.emoji} ${obj.label}`;
-  const subText = isNear ? '✨ 按 [E] 或点击立即触发' : '[E] / 点击互动';
+  const subText = isNear ? '✦ 按 [E] 或点击立即触发' : '[E] / 点击互动';
   const tagX = clamp(bx, 74, STAGE_W - 74);
   const tagY = Math.max(24, arrowY - 26);
   outlinedRect(ctx, tagX - 66, tagY - 11, 132, 24, 'rgba(15,10,32,0.9)', isNear ? '#34d399' : '#fbbf24');
@@ -3790,7 +3790,7 @@ function drawDeathGag(
       const gy = (i * 27 + Math.floor(time * 90)) % STAGE_H;
       rect(ctx, 0, gy, STAGE_W, 2, i % 2 === 0 ? 'rgba(244,63,94,0.4)' : 'rgba(192,132,252,0.45)');
     }
-    drawPixelTextOutlined(ctx, '⚡ ZZZAP!! ⚡', targetX, Math.max(46, targetY - 76), '#f5d0fe', 15, 'center', '#3b0764');
+    drawPixelTextOutlined(ctx, '✦ ZZZAP!! ✦', targetX, Math.max(46, targetY - 76), '#f5d0fe', 15, 'center', '#3b0764');
   } else if (anim === 'security') {
     // Dual spotlights + red caution tape + blackout curtain drop!
     const curtainH = Math.min(STAGE_H * 0.42, progress * STAGE_H * 0.55);
@@ -3808,7 +3808,7 @@ function drawDeathGag(
     const tapeW = progress * STAGE_W * 1.4;
     outlinedRect(ctx, -tapeW / 2, -16, tapeW, 30, '#dc2626', '#fef08a');
     if (progress > 0.28) {
-      drawPixelTextOutlined(ctx, '⚠ 现场封锁 · 保安大哥已就位 ⚠', 0, 0, '#fef08a', 13, 'center', '#450a0a');
+      drawPixelTextOutlined(ctx, '[!] 现场封锁 · 保安大哥已就位 [!]', 0, 0, '#fef08a', 13, 'center', '#450a0a');
     }
     ctx.restore();
 
@@ -3866,7 +3866,7 @@ function drawDeathGag(
       '#38bdf8',
       'rgba(255,255,255,0.8)'
     );
-    drawPixelTextOutlined(ctx, '❄ 社死冰封 ❄', targetX, Math.max(44, targetY - 72), '#e0f2fe', 14, 'center', '#0c4a6e');
+    drawPixelTextOutlined(ctx, '◈ 社死冰封 ◈', targetX, Math.max(44, targetY - 72), '#e0f2fe', 14, 'center', '#0c4a6e');
   }
 }
 
@@ -3922,7 +3922,7 @@ function drawStageBarrierOverlay(
     rect(ctx, 52, 86, 332, 5, '#334155');
     rect(ctx, 72, 134, 112, 12, '#334155');
     rect(ctx, 74, 136, 108, 2, '#94a3b8');
-    drawPixelTextOutlined(ctx, '⚠ 地窖通风铁栅 ⚠', 128, 141, '#fde047', 7, 'center', '#0f172a');
+    drawPixelTextOutlined(ctx, '[!] 地窖通风铁栅 [!]', 128, 141, '#fde047', 7, 'center', '#0f172a');
     if (Math.sin(time * 16) > 0.15) {
       drawLayeredHalo(ctx, 136, 116, 16, 12, 251, 146, 60, 0.36, 2);
       rect(ctx, 132 + rattle, 112, 3, 3, '#fef08a');
@@ -4198,7 +4198,7 @@ function drawClimaxMechanismEffect(
     if (slide > 0.5) {
       drawLayeredHalo(ctx, bx, by - 4, 58, 36, 16, 185, 129, 0.24 * slide, 3);
       outlinedRect(ctx, bx - 64, by - 56, 128, 18, 'rgba(6,78,59,0.92)', '#34d399', '#a7f3d0');
-      drawPixelTextOutlined(ctx, '⚡ 三栓焊封 · 太阳能稳态 75%', bx, by - 47, '#d1fae5', 8, 'center', OUTLINE);
+      drawPixelTextOutlined(ctx, '✦ 三栓焊封 · 太阳能稳态 75%', bx, by - 47, '#d1fae5', 8, 'center', OUTLINE);
     }
   }
 
@@ -5212,7 +5212,7 @@ function drawStoryHdLiveScreenOverlay(
         drawLayeredHalo(ctx, 320, 176, 84, 56, 192, 132, 252, 0.28, 3);
         rect(ctx, 270, 140, 100, 72, '#0c1636');
         rect(ctx, 270, 140, 100, 14, '#7e22ce');
-        drawPixelTextOutlined(ctx, '💎 盛典实锤直播', 320, 147, '#fef08a', 7, 'center', '#2e1065');
+        drawPixelTextOutlined(ctx, '◆ 盛典实锤直播', 320, 147, '#fef08a', 7, 'center', '#2e1065');
         const display = screenDisplayText || '真千金华丽归位！';
         const lines = display.split('\n');
         if (lines.length === 1) {

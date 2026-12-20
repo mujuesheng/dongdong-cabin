@@ -1036,11 +1036,11 @@ function drawGatePlazaZone(ctx: CanvasRenderingContext2D, state: ZooRenderState)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#082f49';
-  ctx.fillText('🦁 404 午夜动物园', 520, 162);
+  ctx.fillText('✦ 404 午夜动物园', 520, 162);
   ctx.fillStyle = neonJitter > 0.7 ? '#38bdf8' : '#0284c7';
-  ctx.fillText('🦁 404 午夜动物园', 518, 160);
+  ctx.fillText('✦ 404 午夜动物园', 518, 160);
   ctx.fillStyle = neonJitter > 0.7 ? '#e0f2fe' : '#7dd3fc';
-  ctx.fillText('🦁 404 午夜动物园', 518, 158);
+  ctx.fillText('✦ 404 午夜动物园', 518, 158);
   ctx.restore();
 
   // Hanging Warm Festoon Bulbs draped under the arch
@@ -3314,7 +3314,7 @@ function drawZoneGates(
     );
 
     const arrow = gate.locked
-      ? `🔒 ${gate.label}`
+      ? `[锁] ${gate.label}`
       : isLeft
         ? `← ${gate.label}`
         : `${gate.label} →`;
@@ -3549,7 +3549,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
     mechList.push({
       id: 'mech_sonar_breaker',
       rect: ZOO_MECHANISM_RECTS.sonar_breaker,
-      label: engaged ? '✓ 声呐总闸已合' : '⚡ 拉下声呐总闸',
+      label: engaged ? '✓ 声呐总闸已合' : '◆ 拉下声呐总闸',
       engaged,
       // Place cleanly below the bronze breaker box so it NEVER overlaps 💬 询问 · 蔚蓝 or 📡 深海声呐黑匣子!
       labelBelow: true,
@@ -3559,7 +3559,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       mechList.push({
         id: 'taboo_whale_valve',
         rect: ZOO_TABOO_TRAP_RECTS.whale_pressure_valve,
-        label: '☠ 紧急泄压阀(禁忌)',
+        label: '▲ 紧急泄压阀(禁忌)',
         engaged: false,
         danger: true,
         // Stagger slightly up-left so it never crowds 📡 深海声呐黑匣子
@@ -3574,7 +3574,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       rect: engaged
         ? ZOO_MECHANISM_RECTS.lion_paw_switch_open
         : ZOO_MECHANISM_RECTS.lion_paw_switch_closed,
-      label: engaged ? '✓ 石座暗屉已开' : '🐾 转动石爪暗钮',
+      label: engaged ? '✓ 石座暗屉已开' : '◆ 转动石爪暗钮',
       engaged,
       labelBelow: true,
     });
@@ -3582,7 +3582,7 @@ function drawHotspotsAndBeacons(ctx: CanvasRenderingContext2D, state: ZooRenderS
       mechList.push({
         id: 'taboo_black_cloak_door',
         rect: ZOO_TABOO_TRAP_RECTS.black_cloak_door,
-        label: '☠ 黑衣员工铁门(禁忌)',
+        label: '▲ 黑衣员工铁门(禁忌)',
         engaged: false,
         danger: true,
       });

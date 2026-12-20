@@ -4,7 +4,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
   id: 'gaokao',
   title: '重启高三 · 绒毛状元反杀录',
   subtitle: '高考倒计时十四天，银耳雪狐再度睁眼——那场离奇失分的真相究竟藏在何处？',
-  emoji: '🎓',
+  emoji: '★',
   landmarkName: '绒毛一中 · 状元剧场',
   protagonistName: '苏晴',
   protagonistSpeciesLabel: '银耳雪狐 · 年级第一学霸',
@@ -12,7 +12,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
   clearRewardCoins: 120,
   trophyId: 'trophy_gaokao_723',
   trophyTitle: '723分反杀状元匾',
-  trophyEmoji: '🏅',
+  trophyEmoji: '★',
   brief:
     '向来稳居年级第一的银耳雪狐苏晴，上一世却在高考放榜夜离奇跌落谷底，而原本默默无闻的折耳猫继妹唐心却一跃成为万众瞩目的焦点。再度睁眼，墙上的倒计时停在高考前十四天——深夜走廊门缝外透出一缕古怪微光，这一次，苏晴决定亲自推开命运错位的迷雾。',
   acts: [
@@ -56,7 +56,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '唔……银白狐耳还在发麻。书桌上的倒计时写着「距高考还有14天」——我真的重生回高三了！',
           systemNote: '【副本系统】欢迎回到《重启高三》！上辈子723变213的怨种狐狸，这回长点心吧～',
           actions: [{ actorId: 'su_qing', emote: 'shock', hop: true }],
@@ -66,7 +66,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '等等……走廊门缝外面怎么透着诡异的紫光？还有唐心压低声音念咒的动静……',
           actions: [
             { actorId: 'su_qing', moveToX: 230, moveToY: 288, facing: 'right', emote: 'idea' },
@@ -80,7 +80,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         targetX: 468,
         targetY: 286,
         radius: 42,
-        emoji: '🚪',
+        emoji: '◆',
         label: '悄悄走到门缝偷听',
         hint: '用方向键 / WASD 或点击地面，轻手轻脚走到右侧门缝旁偷听！',
       },
@@ -88,7 +88,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '「绑定目标：我姐姐苏晴！交换项目：今年高考总分！代价……付出我十年青春与寿命？成交！」',
           systemNote: '【副本系统】叮！检测到离谱邪术《命运换分契约》——注意：契约自带防泄密天雷！',
           actions: [
@@ -101,7 +101,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '「哼哼，等我顶着723分省状元光环进名校，谁会在乎提前老十岁？姐姐，你就乖乖帮我刷卷子吧喵～」',
           actions: [
             { actorId: 'tang_xin', emote: 'sparkle', pose: 'wave' },
@@ -112,7 +112,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '原来如此……上一世我的分数不是考砸，是被她用十年青春硬生生换走的！',
           actions: [{ actorId: 'su_qing', emote: 'idea' }],
           fx: 'none',
@@ -142,7 +142,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '不能泄露契约，但契约只认「高考最终分数」互换……哈哈，那我如果故意考个惊天低分，再提前走海外全奖通道呢？',
               systemNote: '【副本系统】漂亮！智商在线的雪狐最可怕，反杀剧本正式开机！',
               actions: [
@@ -206,7 +206,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '姐姐～这么晚还在苦读呀？我切了冰镇草莓果盘给你补补脑……诶？！',
           systemNote: '【副本系统】前方高能：投资人唐心深夜巡查「723分代练矿机」运行状态！',
           actions: [
@@ -218,7 +218,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '姐、姐姐？！离高考只剩几天了，你书桌上连套卷子都没摊开，怎么抱着平板在看《毛绒大冲关》综艺啊？！',
           actions: [
             { actorId: 'tang_xin', pose: 'hold_tray', emote: 'shock', hop: true },
@@ -230,7 +230,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '（内心狂冒冷汗：完了完了，我押了十年青春买她的状元股，她怎么突然摆烂追综艺了？！）',
           actions: [{ actorId: 'tang_xin', pose: 'hold_tray', emote: 'sweat' }],
           sfx: 'click',
@@ -247,7 +247,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '我平时模考次次七百二，考前放松一下怎么了？倒是你，怎么比我还紧张我考多少分呀？',
               actions: [
                 { actorId: 'su_qing', moveToX: 285, moveToY: 288, pose: 'idle', emote: 'sparkle' },
@@ -258,7 +258,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'tang_xin',
               speakerName: '唐心',
-              speakerEmoji: '🐱',
+              speakerEmoji: '✦',
               text: '哪、哪有！人家是佩服姐姐天赋异禀嘛！七百二的底子肯定稳如泰山，那你早点休息喵……',
               systemNote: '【副本系统】笑死，她不仅被稳住了，还自己帮自己把脑补逻辑闭环了！',
               actions: [
@@ -334,7 +334,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '呜呜姐姐，2B铅笔、准考证、备用橡皮我都替你清点三遍啦！你一定要稳住状态考出最高水平呀，不像我天生笨拙……',
           systemNote: '【副本系统】奥斯卡最佳校门白莲奖颁奖现场！请欣赏折耳猫教科书级催泪独白。',
           actions: [
@@ -346,7 +346,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_mom',
           speakerName: '苏母',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '哎呀心心这只小折耳猫真是懂事得让人心疼！苏晴你也是，跟你妈一样长着一双银霜狐耳朵，怎么就没妹妹一半贴心？进考场可千万别辜负她一片苦心！',
           actions: [
             { actorId: 'su_mom', moveToX: 415, moveToY: 288, emote: 'sparkle', hop: true },
@@ -378,7 +378,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '谢谢妹妹连查三遍铅笔呀～放心，姐姐一定竭尽全力，给你考出一个「惊动全城、永生难忘」的分数！',
               actions: [
                 { actorId: 'su_qing', moveToX: 255, moveToY: 290, pose: 'wave', emote: 'sparkle', hop: true },
@@ -389,7 +389,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'tang_xin',
               speakerName: '唐心',
-              speakerEmoji: '🐱',
+              speakerEmoji: '✦',
               text: '（狂喜搓猫爪：太好了，姐姐斗志满满！723分状元席位我先替你坐稳啦喵！）',
               systemNote: '【副本系统】话里全是真话，偏偏她一个字都没听懂。高，实在是高！',
               actions: [
@@ -441,7 +441,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'owl_teacher',
           speakerName: '猫头鹰老师',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '咳咳！各位毛绒考生请迅速对号入座，检查准考证与条形码，第一科试卷马上开封！',
           systemNote: '【副本系统】决定妹妹命运的考场时间到！先把座位坐稳，再酝酿世纪大礼～',
           actions: [{ actorId: 'owl_teacher', emote: 'none', hop: true }],
@@ -452,7 +452,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         targetX: 280,
         targetY: 274,
         radius: 42,
-        emoji: '📝',
+        emoji: '◆',
         label: '走到考场座位落座',
         hint: '走到考场中央的课桌座位落座，准备给唐心定制专属高考分数！',
       },
@@ -460,7 +460,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '哈啊——昨晚给海外名校发完最终确认材料有点困呢。这题看着好简单……算了，先补个美容觉吧！',
           actions: [{ actorId: 'su_qing', pose: 'sleep_desk', emote: 'music' }],
           sfx: 'click',
@@ -468,7 +468,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'owl_teacher',
           speakerName: '猫头鹰老师',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '喂喂喂！苏晴同学？！你不是年级第一的雪狐状元种子吗？！怎么开考三分钟就趴桌上呼呼大睡了？！',
           actions: [
             { actorId: 'owl_teacher', moveToX: 358, moveToY: 274, facing: 'left', emote: 'shock', hop: true },
@@ -479,7 +479,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'owl_teacher',
           speakerName: '猫头鹰老师',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '（轻轻敲敲课桌，急得眼镜滑到喙尖）同学醒醒啊，哪怕不舒服也写点步骤吧，别交白卷啊咕呜！',
           actions: [
             { actorId: 'owl_teacher', emote: 'sweat' },
@@ -511,7 +511,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '谢谢老师关心！来，每道大题端端正正写个「解：」，横平竖直、苍劲有力——好啦，收工继续睡！',
               systemNote: '【副本系统】绝了！怕零分显得没诚意，贴心送上字正腔圆的「解」字，妹妹收到一定会感动哭吧！',
               actions: [
@@ -523,7 +523,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'owl_teacher',
               speakerName: '猫头鹰老师',
-              speakerEmoji: '🦉',
+              speakerEmoji: '✦',
               text: '……全卷就写了几个「解」字又秒睡了？！这届学霸的精神状态我已经彻底看不懂了咕呜……',
               actions: [
                 { actorId: 'su_qing', pose: 'sleep_desk', emote: 'music' },
@@ -587,7 +587,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
       introBeats: [
         {
           speakerName: '查分系统',
-          speakerEmoji: '💻',
+          speakerEmoji: '◈',
           text: '午夜零点整！紫色契约雷光一闪——苏晴页面弹出唐心原考分数「213分」，而唐心屏幕骤然亮起刺目大字：【总分：1 分】！',
           systemNote: '【副本系统】名场面来了！！十年青春换1分，这性价比堪称年度理财鬼才！',
           actions: [
@@ -600,7 +600,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '噗哈哈哈——写「解」还真给分啊！！阅卷老师手下留情赏了1分步骤分，真是太给面子了！',
           actions: [{ actorId: 'su_qing', emote: 'sparkle', hop: true }],
           sfx: 'triumph',
@@ -608,7 +608,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '一、一分？！不可能！为什么会是1分？！我的723分呢？！——啊！！我的脸、我的毛怎么老了整整十岁？！',
           actions: [
             { actorId: 'tang_xin', moveToX: 525, moveToY: 284, facing: 'right', pose: 'shock_jump', emote: 'shock', hop: true },
@@ -628,7 +628,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '哎呀妹妹别激动，可能系统卡顿呢？不过你脸色怎么突然憔悴得像老了十岁，早说了熬夜等出分最伤皮肤嘛。',
               actions: [
                 { actorId: 'su_qing', moveToX: 280, moveToY: 290, pose: 'wave', emote: 'sparkle' },
@@ -640,7 +640,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'tang_xin',
               speakerName: '唐心',
-              speakerEmoji: '🐱',
+              speakerEmoji: '✦',
               text: '（死死咬住嘴唇浑身发抖：为什么……我把213分给了她，自己却用十年青春换来一个1分？！可我根本不能说出去！）',
               systemNote: '【副本系统】有苦说不出的哑巴吃黄连，这波反杀直接给满分！',
               actions: [{ actorId: 'tang_xin', pose: 'kneel_defeat', emote: 'heartbreak' }],
@@ -713,7 +713,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_mom',
           speakerName: '苏母',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '苏晴你给我出去找人！心心考了1分难过得离家出走了，都是你这个当姐姐的平时不管她，找不到心心你今天别进家门！',
           systemNote: '【副本系统】经典偏心暴击上线！温馨提示：先刷一眼朋友圈再决定跑哪边～',
           actions: [
@@ -726,7 +726,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '（低头划开手机）呵，唐心五分钟前刚在分组可见的朋友圈发了五星级甜品店笑脸自拍……这雨我可不白淋，前面屋檐下小夏在等我！',
           actions: [
             { actorId: 'su_qing', pose: 'hold_tablet', emote: 'idea' },
@@ -739,7 +739,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         targetX: 500,
         targetY: 292,
         radius: 44,
-        emoji: '🏠',
+        emoji: '◆',
         label: '穿过雨夜去找小夏',
         hint: '别管偏心妈妈的无理要求，直接穿过暴雨街区走到右侧小夏的暖屋檐下！',
       },
@@ -747,7 +747,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'xiao_xia',
           speakerName: '小夏',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '晴晴快进来擦擦尾巴！热可可刚泡好！阿姨也太离谱了吧，唐心在甜品店吃得正香呢，还把你赶出来淋雨！',
           actions: [
             { actorId: 'xiao_xia', emote: 'anger', hop: true },
@@ -758,7 +758,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'xiao_xia',
           speakerName: '小夏',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '对了晴晴，悄悄问一句……你平时稳稳七百二，这次怎么才考213呀？是不是有啥大计划瞒着汪呢？',
           actions: [{ actorId: 'xiao_xia', emote: 'idea' }],
           sfx: 'click',
@@ -787,7 +787,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '嘘——我早就凭竞赛金牌和全A档案申到了星穹海外顶尖大学的全额奖学金，录取信过几天就漂洋过海寄到了！',
               actions: [
                 { actorId: 'su_qing', pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -798,7 +798,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'xiao_xia',
               speakerName: '小夏',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '哇啊啊太解气了！！保密协议汪立刻签！那咱们就配合着帮她把戏台搭高一点，等最后一起看大烟花！',
               systemNote: '【副本系统】柴犬军师归位！反杀小队战斗力瞬间飙升 300%！',
               actions: [{ actorId: 'xiao_xia', pose: 'wave', emote: 'sparkle', hop: true }],
@@ -859,7 +859,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '家人们感谢关注！#高考一分小猫女神# 居然爆上热搜第一啦！锦城商学院还破格免我四年学费，直播车都停满楼下咯喵～',
           systemNote: '【副本系统】好家伙，黑红也是红？折耳猫硬是把1分炒成了「全城最红锦鲤」！',
           actions: [
@@ -872,7 +872,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'xiao_xia',
           speakerName: '小夏',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '气死汪了！她在直播间里装清纯卖惨，还阴阳怪气说你考213眼红她免学费！晴晴，咱要不要直接找记者把她换分黑幕捅出去？！',
           actions: [
             { actorId: 'xiao_xia', moveToX: 255, moveToY: 294, emote: 'anger', hop: true },
@@ -893,7 +893,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '别急呀小夏，邪术的事绝不能碰，但人间实锤多得是。你看——顺着她直播露出的备用手机，我刚扒出她天天骂我妈的秘密小号！',
               systemNote: '【副本系统】天网恢恢，小号不漏！升学庆功宴的节目单已经自动生成完毕！',
               actions: [
@@ -958,7 +958,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '（往干涩发暗的猫脸上狂拍三层厚粉底）哟，213分的落榜姐姐真来参加我的大酒店升学宴啦？',
           systemNote: '【副本系统】哇哦，这粉底厚得能防弹，十年青春的账单果然不好遮啊！',
           actions: [
@@ -970,7 +970,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '就算以前你是年级第一又怎样？现在锦城商学院全额免学费请我当招牌，全城媒体都围着我转，而你呢——连大学校门都摸不着吧！',
           actions: [{ actorId: 'tang_xin', pose: 'wave', emote: 'sparkle', hop: true }],
           sfx: 'click',
@@ -999,7 +999,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '我才十八岁，前途大着呢。倒是妹妹你——顶着这三层快裂开的厚粉底，费这么大代价换一所野鸡商学院，还剩多少东西能挥霍呀？',
               actions: [
                 { actorId: 'su_qing', moveToX: 315, moveToY: 288, emote: 'idea' },
@@ -1011,7 +1011,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'tang_xin',
               speakerName: '唐心',
-              speakerEmoji: '🐱',
+              speakerEmoji: '✦',
               text: '你、你少装神弄鬼！粉饼都被你气裂了！等着吧，一会儿上台我要当着全场直播把你踩进泥里！',
               systemNote: '【副本系统】漂亮！她已经被彻底激怒，马上就会自己把话筒递到你手里！',
               actions: [{ actorId: 'tang_xin', emote: 'anger' }],
@@ -1031,7 +1031,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
       title: '宴会厅审判 · 小号公开处刑',
       stage: 'banquet_hall',
       bgmMood: 'dramatic',
-      screenDisplayText: '🎉 一分妹妹升学庆功宴 🎉',
+      screenDisplayText: '★ 一分妹妹升学庆功宴 ★',
       walkBounds: { minX: 70, maxX: 560, minY: 254, maxY: 322 },
       actors: [
         {
@@ -1084,7 +1084,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '各位来宾、直播间的宝宝们！今天我特别邀请考了213分的姐姐苏晴上台讲两句，请大家给落榜的学霸姐姐一点安慰的掌声喵～',
           systemNote: '【副本系统】小夏已潜入音控台就绪！请主演银耳雪狐闪亮登台接麦！',
           actions: [
@@ -1099,7 +1099,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         targetX: 320,
         targetY: 274,
         radius: 44,
-        emoji: '🎤',
+        emoji: '◆',
         label: '走上聚光灯舞台接过话筒',
         hint: '大步走上宴会厅中央聚光灯舞台，准备开启全城直播公开处刑！',
       },
@@ -1107,7 +1107,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_qing',
           speakerName: '苏晴',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '谢谢妹妹盛情相邀。既然大家这么好奇咱们姐妹感情，我特意准备了唐心匿名小号的「感恩日记」——小夏，大屏放出来吧！',
           actions: [
             { actorId: 'su_qing', pose: 'hold_mic', emote: 'sparkle' },
@@ -1118,7 +1118,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         },
         {
           speakerName: '宴会厅巨幕',
-          speakerEmoji: '📽️',
+          speakerEmoji: '◈',
           text: '【小号截图曝光】「那个老女人真好骗，暴雨天我躲甜品店吃蛋糕，她还真把苏晴赶出去淋雨哈哈！」「哭两滴猫尿就能爆金币，蠢老女人！」',
           actions: [
             { actorId: 'su_mom', emote: 'shock', hop: true },
@@ -1130,7 +1130,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '假、假的！！那是黑粉P图冒充我！姐你怎么能这么污蔑妹妹——（叮铃铃铃！苏晴当场拨通小号绑定手机号，唐心口袋里的手机响彻全场！）',
           systemNote: '【副本系统】叮铃铃——年度最脆响的打脸彩铃，全场宾客手机镜头齐刷刷拉近！',
           actions: [
@@ -1152,7 +1152,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '别急，还有更精彩的——大家请看她手机通讯录给妈妈的备注：「蠢老女人」！以及昨晚在直播后台骂粉丝是「冤大头韭菜」的语音！',
               actions: [
                 { actorId: 'su_qing', pose: 'hold_mic', emote: 'sparkle', hop: true },
@@ -1165,7 +1165,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_mom',
               speakerName: '苏母',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '心心……我对你掏心掏肺这么多年，你背地里就是这么叫我「老女人」的？！我真是瞎了眼……',
               systemNote: '【副本系统】全网直播间弹幕刷爆「大快人心」！白莲花滤镜当场碎成二维码！',
               actions: [
@@ -1201,7 +1201,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
       title: '大洋彼岸的信封 · 终极反杀',
       stage: 'banquet_hall',
       bgmMood: 'triumph',
-      screenDisplayText: '🌍 星穹海外名校全额奖学金 OFFER',
+      screenDisplayText: '✦ 星穹海外名校全额奖学金 OFFER',
       walkBounds: { minX: 70, maxX: 560, minY: 254, maxY: 322 },
       actors: [
         {
@@ -1254,7 +1254,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '（歇斯底里爬起高举锦城商学院通知书）那又怎么样？！至少我有免学费大学上！苏晴你才考213分，连大专都没人要，你拿什么跟我比！',
           actions: [
             { actorId: 'tang_xin', pose: 'wave', emote: 'anger', hop: true },
@@ -1265,7 +1265,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'ayu_courier',
           speakerName: '阿羽快递员',
-          speakerEmoji: '📮',
+          speakerEmoji: '◈',
           text: '借过借过咕！请问哪位是苏晴同学？大洋彼岸「星穹世界顶尖大学」使馆级加急金漆信封——全额荣誉奖学金录取通知书签收一下！',
           systemNote: '【副本系统】最强快递员空降救场！全场闪光灯直接闪到过曝！',
           actions: [
@@ -1279,7 +1279,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'tang_xin',
           speakerName: '唐心',
-          speakerEmoji: '🐱',
+          speakerEmoji: '✦',
           text: '全、全额奖学金海外顶尖名校？！怎么可能！！那你高考……你高考明明能考七百多，为什么故意乱考啊？！',
           actions: [{ actorId: 'tang_xin', emote: 'shock' }],
           fx: 'shake',
@@ -1309,7 +1309,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '（从容签收金漆全奖信封，俯身凑近她发抖的折耳旁，轻声笑道）「因为你要换我的分数啊～」',
               actions: [
                 { actorId: 'su_qing', moveToX: 332, moveToY: 282, pose: 'hold_envelope', emote: 'sparkle' },
@@ -1321,7 +1321,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '「放心，我什么规则都没违背。只是替你问一句——用十年青春换我那几个『解』字凑出来的1分，划算吗？」',
               actions: [
                 { actorId: 'tang_xin', pose: 'kneel_defeat', emote: 'heartbreak' },
@@ -1332,7 +1332,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             },
             {
               speakerName: '宴会厅广播',
-              speakerEmoji: '📢',
+              speakerEmoji: '◈',
               text: '就在此时，锦城商学院招生办发来紧急通告：鉴于唐心严重失德，即刻撤销免学费资格！全场爆发出雷鸣般的掌声与彩带！',
               systemNote: '【副本系统】KO！！完美无瑕的史诗级反杀，系统愿称你为「绒毛界最强学霸狐」！',
               actions: [
@@ -1397,7 +1397,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'xiao_xia',
           speakerName: '小夏',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '晴晴！登机口亮灯啦！到了大洋彼岸的星穹大学，千万记得天天给汪发风景照和校园八卦呀！',
           systemNote: '【副本系统】终章破晓！朝阳照耀银耳雪狐，所有阴霾终于散尽～',
           actions: [
@@ -1409,7 +1409,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_mom',
           speakerName: '苏母',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '（眼眶通红，轻抚着苏晴与自己一模一样的银霜狐耳）晴晴……妈妈终于彻底想明白了。这些年我一直以为自己欠心心，却不知从来不欠她什么，真正亏欠的……是我自己的亲生雪狐女儿。',
           actions: [
             { actorId: 'su_mom', moveToX: 356, moveToY: 290, emote: 'heartbreak' },
@@ -1419,7 +1419,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'su_mom',
           speakerName: '苏母',
-          speakerEmoji: '🦊',
+          speakerEmoji: '✦',
           text: '对不起晴晴……对了，这么大的全额奖学金好消息，你之前怎么一直没告诉妈妈呀？',
           actions: [{ actorId: 'su_mom', emote: 'heartbreak' }],
           sfx: 'click',
@@ -1436,7 +1436,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '原本就是想给你一个大惊喜呀。过去的事都翻篇啦，妈妈，你以后也别再委屈自己，要好好过属于自己的日子。',
               actions: [
                 { actorId: 'su_qing', moveToX: 320, moveToY: 288, pose: 'wave', emote: 'sparkle', hop: true },
@@ -1447,7 +1447,7 @@ export const GAOKAO_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'su_qing',
               speakerName: '苏晴',
-              speakerEmoji: '🦊',
+              speakerEmoji: '✦',
               text: '再见，重启的高三！你好，属于银耳雪狐的星海新世界——我们云端见！',
               systemNote: '【副本系统】恭喜达成 True Ending！723分反杀状元匾已打包进你的荣誉柜！',
               actions: [

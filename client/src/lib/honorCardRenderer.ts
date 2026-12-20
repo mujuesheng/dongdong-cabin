@@ -13,7 +13,6 @@ import {
   getSpeciesOutfitMeta,
   loadOrCreateCharacter,
   loadOrCreatePet,
-  PET_SPECIES_OPTIONS,
   SPECIES_OPTIONS,
   type CharacterConfig,
   type PetConfig,
@@ -352,7 +351,6 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
   }
 
   const speciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species);
-  const petMeta = PET_SPECIES_OPTIONS.find((p) => p.id === pet.species);
   const outfitMeta = getSpeciesOutfitMeta(character.species, character.outfitStyle);
 
   let equippedTitle: PassportTitleDef;
@@ -362,7 +360,7 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
     equippedTitle = {
       id: 'newcomer',
       name: '绒谷初访者',
-      emoji: '🌱',
+      emoji: '✦',
       color: '#15803d',
       bg: '#dcfce7',
       unlockHint: '',
@@ -423,9 +421,9 @@ function collectHonorCardSnapshot(): HonorCardSnapshot {
   return {
     character,
     pet,
-    petEmoji: petMeta?.emoji ?? '🐾',
+    petEmoji: '◆',
     speciesLabel: speciesMeta?.label ?? '绒谷旅人',
-    speciesEmoji: speciesMeta?.emoji ?? '🦊',
+    speciesEmoji: '✦',
     outfitName: outfitMeta.name,
     equippedTitle,
     honeyCoins,
@@ -800,7 +798,7 @@ function drawHeaderBanner(ctx: CanvasRenderingContext2D, snap: HonorCardSnapshot
       : String(snap.honeyCoins);
   const headerStatText = truncateText(
     ctx,
-    `成就 ${snap.achievementsUnlocked}/${snap.achievementsTotal} · 🍯 ${compactCoins}`,
+    `成就 ${snap.achievementsUnlocked}/${snap.achievementsTotal} · ◆ ${compactCoins}`,
     162,
     headerStatFont
   );
@@ -918,7 +916,7 @@ function drawAvatarIdentityPanel(ctx: CanvasRenderingContext2D, snap: HonorCardS
   const titleFont = '900 13px "Microsoft YaHei", "PingFang SC", monospace';
   const titleLabel = truncateText(
     ctx,
-    `${snap.equippedTitle.emoji} ${snap.equippedTitle.name}`,
+    `★ ${snap.equippedTitle.name}`,
     pillW - 14,
     titleFont
   );
@@ -926,7 +924,7 @@ function drawAvatarIdentityPanel(ctx: CanvasRenderingContext2D, snap: HonorCardS
 
   // Outfit info row
   const outfitFont = '700 11px "Microsoft YaHei", "PingFang SC", monospace';
-  const outfitText = truncateText(ctx, `✨ 穿搭：${snap.outfitName}`, pw - 32, outfitFont);
+  const outfitText = truncateText(ctx, `✦ 穿搭：${snap.outfitName}`, pw - 32, outfitFont);
   drawPixelText(ctx, outfitText, px + 18, py + 272, '#e9d5ff', outfitFont);
 
   // Companion Pet Box
@@ -995,16 +993,16 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
   const valFont = '900 14px "Consolas", "Microsoft YaHei", monospace';
   const subFont = '700 11px "Microsoft YaHei", "PingFang SC", monospace';
 
-  // ==================== Card 1: 🏡 小镇生活 ====================
+  // ==================== Card 1: 小镇生活 ====================
   drawStatCardShell(
     ctx,
     col1X,
     row1Y,
     cardW,
     cardH,
-    '🏡 小镇生活',
+    '◆ 小镇生活',
     '#34d399',
-    `🍯 ${snap.honeyCoins.toLocaleString()}`
+    `◆ ${snap.honeyCoins.toLocaleString()} 币`
   );
 
   // Honey coins & achievements rows
@@ -1034,9 +1032,9 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
   const miniGap = 9;
   const miniY = row1Y + 94;
   const pastoralItems = [
-    { label: '🎣 鱼类图鉴', value: `${snap.townExtra.uniqueFish} 种`, col: '#38bdf8' },
-    { label: '🎁 扭蛋公仔', value: `${snap.townExtra.uniqueGacha} 款`, col: '#f472b6' },
-    { label: '🌾 农场丰收', value: `${snap.townExtra.farmHarvests} 次`, col: '#fbbf24' },
+    { label: '◇ 鱼类图鉴', value: `${snap.townExtra.uniqueFish} 种`, col: '#38bdf8' },
+    { label: '✦ 扭蛋公仔', value: `${snap.townExtra.uniqueGacha} 款`, col: '#f472b6' },
+    { label: '★ 农场丰收', value: `${snap.townExtra.farmHarvests} 次`, col: '#fbbf24' },
   ];
   pastoralItems.forEach((item, idx) => {
     const mx = col1X + 14 + idx * (miniW + miniGap);
@@ -1045,19 +1043,19 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
     drawPixelText(ctx, item.value, mx + miniW / 2, miniY + 28, item.col, '900 13px "Consolas", "Microsoft YaHei", monospace', 'center');
   });
 
-  // ==================== Card 2: ⚔️ 地牢通关 & 束缚印记 ====================
+  // ==================== Card 2: 地牢通关 & 束缚印记 ====================
   drawStatCardShell(
     ctx,
     col2X,
     row1Y,
     cardW,
     cardH,
-    '⚔️ 地牢通关 & 束缚',
+    '◆ 地牢通关 & 束缚',
     '#a78bfa',
     `通关 ${snap.totalClears} 次`
   );
 
-  drawPixelText(ctx, '⚡ 最速通关纪录', col2X + 14, row1Y + 46, '#cbd5e1', labelFont);
+  drawPixelText(ctx, '» 最速通关纪录', col2X + 14, row1Y + 46, '#cbd5e1', labelFont);
   drawPixelText(
     ctx,
     snap.fastestClearMs !== null ? formatRunDuration(snap.fastestClearMs) : '暂无纪录',
@@ -1068,10 +1066,10 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
     'right'
   );
 
-  drawPixelText(ctx, '⛓️ 单局最高束缚数', col2X + 14, row1Y + 72, '#cbd5e1', labelFont);
+  drawPixelText(ctx, '◇ 单局最高束缚数', col2X + 14, row1Y + 72, '#cbd5e1', labelFont);
   const bindingValText = truncateText(
     ctx,
-    `${snap.bestBindingCount} / 5 锁${snap.hasRadiantClear ? ' · 💀辐辉' : ''}`,
+    `${snap.bestBindingCount} / 5 锁${snap.hasRadiantClear ? ' · ★辐辉' : ''}`,
     Math.max(88, cardW - 144),
     valFont
   );
@@ -1109,43 +1107,43 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
   drawPixelText(
     ctx,
     snap.totalClears > 0
-      ? '✨ 深渊通行证已认证 · 荣耀刻于圣碑'
-      : '💡 踏入空洞地牢击败首领即可镌刻战绩',
+      ? '✦ 深渊通行证已认证 · 荣耀刻于圣碑'
+      : '◇ 踏入空洞地牢击败首领即可镌刻战绩',
     col2X + 14,
     row1Y + 138,
     '#94a3b8',
     '700 10px "Microsoft YaHei", monospace'
   );
 
-  // ==================== Card 3: 🏛️ 众神殿堂 · 24 雕像进度 ====================
+  // ==================== Card 3: 众神殿堂 · 24 雕像进度 ====================
   drawStatCardShell(
     ctx,
     col1X,
     row2Y,
     cardW,
     cardH,
-    '🏛️ 众神殿堂 · 24 雕像',
+    '★ 众神殿堂 · 24 雕像',
     '#fde047',
     `辐辉 ${snap.hallOfGods.radiant}/24`
   );
 
   const godRows = [
     {
-      label: '🥉 调谐 Attuned',
+      label: '◇ 调谐 Attuned',
       count: snap.hallOfGods.attuned,
       bar: '#d97706',
       hi: '#fcd34d',
       textCol: '#fcd34d',
     },
     {
-      label: '🥈 升华 Ascended',
+      label: '◆ 升华 Ascended',
       count: snap.hallOfGods.ascended,
       bar: '#94a3b8',
       hi: '#f1f5f9',
       textCol: '#e2e8f0',
     },
     {
-      label: '👑 辐辉 Radiant',
+      label: '★ 辐辉 Radiant',
       count: snap.hallOfGods.radiant,
       bar: '#eab308',
       hi: '#fef9c3',
@@ -1205,14 +1203,14 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
     }
   }
 
-  // ==================== Card 4: 💞 亲友羁绊 & 无尽战绩 ====================
+  // ==================== Card 4: 亲友羁绊 & 无尽战绩 ====================
   drawStatCardShell(
     ctx,
     col2X,
     row2Y,
     cardW,
     cardH,
-    '💞 亲友羁绊 & 无尽试炼',
+    '✦ 亲友羁绊 & 无尽试炼',
     '#f472b6',
     snap.friendBonding.maxBondCount > 0
       ? `挚友 ×${snap.friendBonding.maxBondCount}`
@@ -1221,22 +1219,22 @@ function drawStatCardsGrid(ctx: CanvasRenderingContext2D, snap: HonorCardSnapsho
 
   const bondRows: Array<{ label: string; value: string; color: string }> = [
     {
-      label: '🎁 已赠礼结缘亲友',
+      label: '◇ 已赠礼结缘亲友',
       value: `${snap.friendBonding.giftedFriends} 位`,
       color: '#f9a8d4',
     },
     {
-      label: '💖 满级羁绊挚友',
+      label: '★ 满级羁绊挚友',
       value: `${snap.friendBonding.maxBondCount} 位`,
       color: '#fde047',
     },
     {
-      label: '🗼 无尽试炼塔最高',
+      label: '▲ 无尽试炼塔最高',
       value: snap.endlessBestFloor > 0 ? `第 ${snap.endlessBestFloor} 层` : '暂未登塔',
       color: '#38bdf8',
     },
     {
-      label: '👑 Boss 车轮战通关',
+      label: '◆ Boss 车轮战通关',
       value: `${snap.bossRushClears} 次`,
       color: '#c084fc',
     },
@@ -1263,7 +1261,7 @@ function drawBindingSealsFooter(ctx: CanvasRenderingContext2D, snap: HonorCardSn
   // Left section title
   drawPixelText(
     ctx,
-    '⛓️ 深渊束缚',
+    '◆ 深渊束缚',
     fx + 14,
     fy + 12,
     '#fde68a',
@@ -1299,7 +1297,7 @@ function drawBindingSealsFooter(ctx: CanvasRenderingContext2D, snap: HonorCardSn
       fillPx(ctx, sx + sealW - 8, sealY + 4, 4, 4, '#fef08a');
       drawPixelText(
         ctx,
-        `${binding.emoji} ${binding.name.slice(0, 2)}`,
+        `★ ${binding.name.slice(0, 2)}`,
         sx + sealW / 2,
         sealY + 9,
         '#fef9c3',
@@ -1310,7 +1308,7 @@ function drawBindingSealsFooter(ctx: CanvasRenderingContext2D, snap: HonorCardSn
       drawPixelFrame(ctx, sx, sealY, sealW, sealH, '#1a152b', '#090612', '#3b3358', '#0d0919');
       drawPixelText(
         ctx,
-        `${binding.emoji} ${binding.name.slice(0, 2)}`,
+        `◇ ${binding.name.slice(0, 2)}`,
         sx + sealW / 2,
         sealY + 9,
         '#645b82',

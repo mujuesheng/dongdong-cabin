@@ -2136,6 +2136,10 @@ export function HollowDungeonGame({
         window.clearTimeout(lootTimerRef.current);
         lootTimerRef.current = null;
       }
+      if (victoryCertTimerRef.current !== null) {
+        window.clearTimeout(victoryCertTimerRef.current);
+        victoryCertTimerRef.current = null;
+      }
       unsub();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);

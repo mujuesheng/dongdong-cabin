@@ -1213,8 +1213,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         s.difficultyTier = scoreTier;
         s.bannerText =
           scoreTier === 2
-            ? '✨ TIER 2 · 黄金星环已解锁!'
-            : `⚡ TIER ${scoreTier} · 弹射能量升级!`;
+            ? '✦ TIER 2 · 黄金星环已解锁!'
+            : `★ TIER ${scoreTier} · 弹射能量升级!`;
         s.bannerColor = '#facc15';
         s.bannerTimer = 2.8;
       }
@@ -1345,7 +1345,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       b.vy -= 145;
       b.vx += (Math.random() - 0.5) * 190;
     }
-    spawnPopup(s, PLAY_CENTER_X, 468, '⚡ NUDGE!', '#38bdf8', 1.1);
+    spawnPopup(s, PLAY_CENTER_X, 468, '» NUDGE!', '#38bdf8', 1.1);
     syncHud();
   }, [spawnPopup, syncHud]);
 
@@ -1505,8 +1505,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       s.shakeTimer = 0.34;
       s.shakeMag = 6.5;
 
-      addScore(s, 1000, PLAY_CENTER_X, 275, '#facc15', '🌟 MULTIBALL!');
-      s.bannerText = '🌟 STARLIGHT MULTIBALL · 三球狂潮!';
+      addScore(s, 1000, PLAY_CENTER_X, 275, '#facc15', '★ MULTIBALL!');
+      s.bannerText = '★ STARLIGHT MULTIBALL · 三球狂潮!';
       s.bannerColor = '#facc15';
       s.bannerTimer = 3.5;
 
@@ -2035,7 +2035,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   s.rolloverFlash = [1, 1, 1];
                   synthRef.current?.playMultiplierUp();
                   addScore(s, 500, PLAY_CENTER_X, 118, '#facc15', `F·U·R ×${newMult}!`);
-                  s.bannerText = `🔥 F·U·R 全亮 · 分数倍率升级至 ×${newMult}!`;
+                  s.bannerText = `✦ F·U·R 全亮 · 分数倍率升级至 ×${newMult}!`;
                   s.bannerColor = '#22d3ee';
                   s.bannerTimer = 2.8;
                   spawnRing(s, PLAY_CENTER_X, 126, 16, 95, '#22d3ee');
@@ -2098,7 +2098,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             spawnBurst(s, ball.x, 616, '#22d3ee', 16, 210, 0.6);
             spawnRing(s, ball.x, 616, 8, 48, '#22d3ee');
             emitKoiElectricHit(s.koiParticles, ball.x, 616, '#22d3ee', 10);
-            spawnPopup(s, ball.x, 594, '🛡️ BALL SAVED!', '#22d3ee', 1.15);
+            spawnPopup(s, ball.x, 594, '◆ BALL SAVED!', '#22d3ee', 1.15);
           }
 
           // Anti-stuck safety watchdog in playfield
@@ -3356,7 +3356,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                       : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 hover:brightness-115'
                   }`}
                 >
-                  ◀ 左挡板
+                  ◄ 左挡板
                   <div className="font-mono text-[9px] font-bold opacity-75">
                     A / Z / ←
                   </div>
@@ -3377,7 +3377,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                       : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 hover:brightness-115'
                   }`}
                 >
-                  右挡板 ▶
+                  右挡板 ►
                   <div className="font-mono text-[9px] font-bold opacity-75">
                     D / / / →
                   </div>

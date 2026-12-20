@@ -28,16 +28,16 @@ export interface ActionMeta {
 }
 
 export const DUNGEON_ACTIONS: ActionMeta[] = [
-  { id: 'attack', label: '武器攻击 / 连射', emoji: '⚔️', desc: '朝鼠标光标方向攻击（长按可连射）', allowHold: true },
-  { id: 'dash', label: '暗影冲刺', emoji: '💨', desc: '高速无敌位移（需解锁蛾翼披风）' },
-  { id: 'spell', label: '灵魂冲击波', emoji: '✨', desc: '消耗 25 灵魂向光标发射强力穿透波' },
-  { id: 'jump', label: '跳跃 / 二段跳', emoji: '🦋', desc: '仅空格跳跃与二段跳（上下键不触发跳跃）' },
-  { id: 'moveLeft', label: '向左移动', emoji: '⬅️', desc: '角色向左奔跑', allowHold: true },
-  { id: 'moveRight', label: '向右移动', emoji: '➡️', desc: '角色向右奔跑', allowHold: true },
-  { id: 'up', label: '向上 / 仰视 / 升龙', emoji: '⬆️', desc: '站立长按向上观察视野；按住+攻击触发升龙挑空斩', allowHold: true },
-  { id: 'down', label: '向下 / 俯视 / 下劈', emoji: '⬇️', desc: '站立长按向下观察陷阱；空中按住+攻击下劈/下砸；下+空格下平台', allowHold: true },
-  { id: 'heal', label: '凝聚灵魂回血', emoji: '❤️', desc: '消耗 33 灵魂恢复 1 格面具生命' },
-  { id: 'interact', label: '交互 / 长椅休息', emoji: '🕯️', desc: '在长椅旁坐下回满状态并存档' },
+  { id: 'attack', label: '武器攻击 / 连射', emoji: '✦', desc: '朝鼠标光标方向攻击（长按可连射）', allowHold: true },
+  { id: 'dash', label: '暗影冲刺', emoji: '»', desc: '高速无敌位移（需解锁蛾翼披风）' },
+  { id: 'spell', label: '灵魂冲击波', emoji: '★', desc: '消耗 25 灵魂向光标发射强力穿透波' },
+  { id: 'jump', label: '跳跃 / 二段跳', emoji: '▲', desc: '仅空格跳跃与二段跳（上下键不触发跳跃）' },
+  { id: 'moveLeft', label: '向左移动', emoji: '←', desc: '角色向左奔跑', allowHold: true },
+  { id: 'moveRight', label: '向右移动', emoji: '→', desc: '角色向右奔跑', allowHold: true },
+  { id: 'up', label: '向上 / 仰视 / 升龙', emoji: '↑', desc: '站立长按向上观察视野；按住+攻击触发升龙挑空斩', allowHold: true },
+  { id: 'down', label: '向下 / 俯视 / 下劈', emoji: '↓', desc: '站立长按向下观察陷阱；空中按住+攻击下劈/下砸；下+空格下平台', allowHold: true },
+  { id: 'heal', label: '凝聚灵魂回血', emoji: '+', desc: '消耗 33 灵魂恢复 1 格面具生命' },
+  { id: 'interact', label: '交互 / 长椅休息', emoji: '◆', desc: '在长椅旁坐下回满状态并存档' },
 ];
 
 export const DEFAULT_KEYBINDS: KeybindMap = {

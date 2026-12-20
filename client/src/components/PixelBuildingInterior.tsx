@@ -1866,16 +1866,14 @@ export function PixelBuildingInterior({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="paw" size={16} />
-                <div>
-                  <div className="text-sm font-black">
-                    {activeNpcDialog.npc.name}
-                  </div>
-                  <div className="text-[11px] font-bold opacity-80">
-                    {activeNpcDialog.npc.title}
-                  </div>
-                </div>
+                <span className="truncate text-sm font-black">
+                  {activeNpcDialog.npc.name}
+                </span>
+                <span className="px-plate shrink-0 text-[10px]">
+                  {activeNpcDialog.npc.title}
+                </span>
               </div>
               <button
                 type="button"

@@ -4,7 +4,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
   id: 'moshi',
   title: '末世重生 · 72小时坚果堡垒',
   subtitle: '距离未知灾变只剩 72 小时，柴犬少年与老柴爷爷的绝境倒计时悄然启动',
-  emoji: '🥫',
+  emoji: '◆',
   landmarkName: '坚果堡垒 · 末世剧场',
   protagonistName: '林越',
   protagonistSpeciesLabel: '热血柴犬 · 重返灾前72小时',
@@ -12,7 +12,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
   clearRewardCoins: 150,
   trophyId: 'trophy_moshi_shield',
   trophyTitle: '曙光钢铁盾',
-  trophyEmoji: '🛡️',
+  trophyEmoji: '★',
   brief:
     '上一世，热血柴犬林越在突如其来的丧尸病毒灾变中一路颠沛流离，终究没能熬过那场无尽尸潮。惊醒之时，窗外阳光依旧温暖，手机日历却赫然停在灾变爆发前的整整 72 小时——这一次，他发誓要在危机降临前赶回雾岭老宅，陪着退伍老工兵柴犬爷爷一起，守住属于他们的家园。',
   acts: [
@@ -25,7 +25,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '重生倒计时 · 72小时警报',
       stage: 'bedroom_night',
       bgmMood: 'tense',
-      screenDisplayText: '⏳ 距末世爆发：72:00:00',
+      screenDisplayText: '[!] 距末世爆发：72:00:00',
       walkBounds: { minX: 76, maxX: 540, minY: 268, maxY: 310 },
       actors: [
         {
@@ -45,7 +45,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '呼、呼——胸口好烫！上一世我明明倒在北方基地大门外几步之遥……等等，窗外怎么路灯通明，手机日历还停在十月前三天？！',
           systemNote: '【副本系统】欢迎进入《末世重生 · 72小时坚果堡垒》！倒计时已经开始，上一世的倒霉柴犬这次可别手软！',
           actions: [{ actorId: 'lin_yue', pose: 'shock_jump', emote: 'shock', hop: true }],
@@ -55,7 +55,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '距离丧尸病毒全面爆发，还有整整72小时！银行卡里父母留的积蓄一分没动，乡下老家还有三层小楼、大院子和身子骨硬朗的白眉老柴犬爷爷！',
           actions: [
             { actorId: 'lin_yue', moveToX: 310, moveToY: 290, pose: 'hold_tablet', emote: 'idea', hop: true },
@@ -66,7 +66,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '上一世我死在安全区门口，没来得及见爷爷最后一面。这一世——我要把老家焊成连丧尸都崩掉牙的坚果堡垒！',
           actions: [{ actorId: 'lin_yue', pose: 'idle', emote: 'sparkle' }],
           sfx: 'heal',
@@ -95,14 +95,14 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '压缩饼干、午餐肉罐头、坚果桶、感冒退烧药、太阳能板、防爆钢门……喂，爷爷！听说有超猛新病毒要来了，咱祖孙这回打场有准备的仗！',
               actions: [{ actorId: 'lin_yue', moveToX: 390, moveToY: 288, pose: 'hold_tablet', emote: 'sparkle', hop: true }],
               sfx: 'triumph',
             },
             {
               speakerName: '林爷爷（电话中）',
-              speakerEmoji: '🐶',
+              speakerEmoji: '✦',
               text: '「哈哈大孙儿！咱老柴犬爷俩想到一块儿去了！你尽管往回拉货，爷爷这就去腾空地窖、擦亮工兵铲等你！」',
               systemNote: '【副本系统】退伍老工兵爷爷已上线待命！祖孙同心，坚果堡垒项目正式立项！',
               actions: [{ actorId: 'lin_yue', pose: 'wave', emote: 'sparkle', hop: true }],
@@ -175,7 +175,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'boss_zhou',
           speakerName: '老周',
-          speakerEmoji: '🦁',
+          speakerEmoji: '✦',
           text: '哟小越！一早冲进我这仓储批发大市场，是要包场吗？刚卸货的午餐肉罐头、混合坚果桶、太阳能板和军用压缩饼干全在右侧货架！',
           systemNote: '【副本系统】狂飙囤货时间到！趁断货前把硬核物资装满货车，小心旁边那只眼红的斑鬣狗！',
           actions: [
@@ -187,7 +187,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'wang_daqiang',
           speakerName: '王大强',
-          speakerEmoji: '😈',
+          speakerEmoji: '[!]',
           text: '（贼眉鼠眼搓着爪子）嘿嘿，这不是隔壁单元的柴犬小子嘛？怎么一口气推三辆大车扫货，发横财了还是藏着啥内幕啊？',
           actions: [
             { actorId: 'wang_daqiang', moveToX: 285, moveToY: 276, emote: 'idea' },
@@ -200,7 +200,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         targetX: 448,
         targetY: 288,
         radius: 44,
-        emoji: '🛒',
+        emoji: '◆',
         label: '推车抢空罐头与太阳能货架',
         hint: '用方向键 / WASD 或点击地面，绕开斑鬣狗王大强，推车冲到右侧老周的批发区扫空物资！',
       },
@@ -208,7 +208,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'boss_zhou',
           speakerName: '老周',
-          speakerEmoji: '🦁',
+          speakerEmoji: '✦',
           text: '漂亮！两百箱罐头、八十桶坚果、两套高功率太阳能发电板、外加无人机和手摇发电收音机全给你装进密封厢货了！',
           actions: [
             { actorId: 'boss_zhou', emote: 'sparkle', hop: true },
@@ -219,7 +219,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'wang_daqiang',
           speakerName: '王大强',
-          speakerEmoji: '😈',
+          speakerEmoji: '[!]',
           text: '哎哟喂，这么多好东西运去哪儿呀？老邻居一场，把地址留给我呗，改天我去蹭顿饭哈哈哈！',
           actions: [{ actorId: 'wang_daqiang', moveToX: 350, moveToY: 282, facing: 'right', emote: 'sparkle' }],
           sfx: 'click',
@@ -248,7 +248,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '害，公司搞野外拉练团建，老板报销的！王大强你要想搬货，搬一箱给你五毛？老周，麻烦从后门秘密通道帮我发车！',
               actions: [
                 { actorId: 'lin_yue', facing: 'left', pose: 'wave', emote: 'idea' },
@@ -260,7 +260,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'boss_zhou',
               speakerName: '老周',
-              speakerEmoji: '🦁',
+              speakerEmoji: '✦',
               text: '哈哈懂了！小金条帮你压箱底藏好，顺道送你一把精钢弹弓防身！一路平安啊柴犬小伙！',
               systemNote: '【副本系统】满分操作！既甩开了贪婪斑鬣狗，又保住了加固经费与战后硬通货！',
               actions: [{ actorId: 'boss_zhou', pose: 'wave', emote: 'sparkle', hop: true }],
@@ -322,7 +322,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '乖乖隆地咚！大孙儿你拉回来这一整车罐头坚果，咱俩同款柴犬大尾巴摇十年都吃不完呐！',
           systemNote: '【副本系统】血脉认证成功！两只立耳卷尾柴犬正式会师乡下三层老宅！',
           actions: [
@@ -334,7 +334,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '（鼻头一酸，紧紧抱住爷爷毛茸茸的肩膀）爷爷，看到你身子骨这么硬朗真好……进屋把灯拉上，我有件十万火急的事必须告诉你！',
           actions: [{ actorId: 'lin_yue', emote: 'heartbreak' }],
           sfx: 'click',
@@ -342,7 +342,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（收起玩笑，白眉一皱）大孙儿，你从小不撒谎。眼神这么沉，是不是真有大事要发生？',
           actions: [{ actorId: 'grandpa_lin', pose: 'idle', emote: 'idea' }],
           sfx: 'click',
@@ -359,7 +359,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '爷爷，一种比过去任何疫情都可怕的丧尸变异病毒三天内就会扩散，会断水断电，感染者会失去理智扑咬！我们必须在天亮前把院子改造成堡垒！',
               actions: [
                 { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'idea' },
@@ -371,7 +371,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'grandpa_lin',
               speakerName: '林爷爷',
-              speakerEmoji: '🐶',
+              speakerEmoji: '✦',
               text: '行，爷爷信你！咱老柴犬祖孙不打无准备之仗——三层防爆钢门、带电铁丝网、天台蓄水池和地窖暗仓，明天一早老工兵亲自监工焊死！',
               systemNote: '【副本系统】老工兵战魂觉醒！堡垒工程效率直接拉满 +500%！',
               actions: [
@@ -406,7 +406,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '铁门焊死 · 坚果堡垒落成',
       stage: 'homestead_yard',
       bgmMood: 'dramatic',
-      screenDisplayText: '🛡️ 堡垒加固进度：95%',
+      screenDisplayText: '◆ 堡垒加固进度：95%',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -448,7 +448,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '大孙儿快过来！围墙外伸进来的树枝我都砍秃了，防盗窗全换成了加厚实心钢条，就差院门这道三层防爆钢门最后一道主锁栓！',
           systemNote: '【副本系统】距末世倒计时仅剩18小时！快去和爷爷一起把三层钢门焊死！',
           actions: [{ actorId: 'grandpa_lin', pose: 'wave', emote: 'sparkle', hop: true }],
@@ -457,7 +457,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'ayu_owl',
           speakerName: '阿羽',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '咕呼呼——林越哥、林爷爷！我按约把净水滤芯、全套番茄青菜种子和高频收音机送来了！不过城里刚传出封路消息，我得赶紧飞回邻村加固我家阁楼去！',
           actions: [{ actorId: 'ayu_owl', moveToX: 472, moveToY: 290, pose: 'hold_envelope', emote: 'sweat', hop: true }],
           sfx: 'shock',
@@ -467,7 +467,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         targetX: 336,
         targetY: 286,
         radius: 44,
-        emoji: '🔧',
+        emoji: '◆',
         label: '帮爷爷焊死三层防爆钢门',
         hint: '走到院子中央的防爆钢门前，与退伍老工兵爷爷一起焊死最后一道钢栓！',
       },
@@ -475,7 +475,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '滋啦——火花四溅！三层复合钢板彻底咬合，通电铁丝网测试正常！谢谢阿羽，你收好这两箱坚果罐头，回头咱收音机78.5频道保持联络！',
           actions: [
             { actorId: 'lin_yue', pose: 'idle', emote: 'sparkle', hop: true },
@@ -487,7 +487,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '等等大孙儿，后院角落还有两米铁丝网和遮光篷布没收尾，天快黑了——咱是今夜咬牙全搞完，还是歇口气明天再弄？',
           actions: [{ actorId: 'grandpa_lin', emote: 'idea' }],
           sfx: 'click',
@@ -516,7 +516,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '一寸缺口都不留！篷布罩严实不让外人看见物资——好咧！三层小楼、通电围墙、天台菜棚、满仓坚果，【坚果堡垒】正式竣工！',
               actions: [
                 { actorId: 'lin_yue', pose: 'wave', emote: 'sparkle', hop: true },
@@ -528,7 +528,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'grandpa_lin',
               speakerName: '林爷爷',
-              speakerEmoji: '🐶',
+              speakerEmoji: '✦',
               text: '哈哈痛快！来，进屋涮毛肚肥牛配冰汽水！只要咱俩守在这钢铁堡垒里，外面来再多丧尸都啃不动咱！',
               systemNote: '【副本系统】坚果堡垒防御力 MAX！下一幕末日钟声即将敲响！',
               actions: [{ actorId: 'grandpa_lin', emote: 'music' }],
@@ -589,7 +589,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       introBeats: [
         {
           speakerName: '紧急广播',
-          speakerEmoji: '📢',
+          speakerEmoji: '◈',
           text: '丧尸病毒全面爆发第七天，市电与自来水彻底中断！街道游荡着低吼的尸群，唯有坚果堡垒的防爆钢门被拍得「哐哐」作响！',
           systemNote: '【副本系统】前方高能！经典末世名场面「白嫖恶邻道德绑架」准时上门！',
           actions: [{ actorId: 'wang_daqiang', moveToX: 332, moveToY: 282, pose: 'wave', emote: 'anger', hop: true }],
@@ -599,7 +599,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'wang_daqiang',
           speakerName: '王大强',
-          speakerEmoji: '😈',
+          speakerEmoji: '[!]',
           text: '林越！老林头！我知道你俩躲里面吃香喝辣呢！那天在批发市场我全看见了，那么多坚果罐头你俩吃得完吗？快开门分我一半，见死不救你们还有良心吗！',
           actions: [{ actorId: 'wang_daqiang', pose: 'shock_jump', emote: 'anger', hop: true }],
           fx: 'shake',
@@ -608,7 +608,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（眯眼盯着监控屏幕压低嗓子）大孙儿瞧见没？这只斑鬣狗嘴上哭得可怜，背后腰间正别着一把一尺长的铁撬棍呢！',
           actions: [
             { actorId: 'grandpa_lin', emote: 'idea' },
@@ -640,7 +640,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '少演苦情戏了王大强！你屁股后面藏的那根撬棍监控拍得清清楚楚！三秒钟内不滚出警戒线，我让铁丝网给你烫个爆炸头！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 285, moveToY: 290, pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -652,7 +652,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'wang_daqiang',
               speakerName: '王大强',
-              speakerEmoji: '😈',
+              speakerEmoji: '[!]',
               text: '哎哟烫烫烫——这铁门怎么还带电火花啊！！你们爷俩给我等着，等暗夜尸潮来了有你们好看的！',
               systemNote: '【副本系统】大快人心！斑鬣狗夹着尾巴狼狈逃窜，堡垒威慑力 +100%！',
               actions: [
@@ -717,7 +717,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '咳咳……请问里面有人吗？我不是抢粮的，我叫阿舟，一路躲着丧尸逃出来，刚在城里被恶霸赶出避难所……我用这袋珍贵的速生番茄种子和菜谱，换一碗热粥和半片退烧药行吗？',
           systemNote: '【副本系统】注意辨别！监控全身扫描：垂耳兔无咬伤、无武器，怀里只抱着一口黑铁锅和种子袋！',
           actions: [
@@ -729,7 +729,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（仔细端详监控）这只垂耳兔小伙眼神干净，手掌全是炒菜磨出的茧子，不像王大强那种赖皮鬼。大孙儿，你怎么拿主意？',
           actions: [{ actorId: 'grandpa_lin', emote: 'idea' }],
           sfx: 'click',
@@ -746,7 +746,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '先把退烧药和小米粥趁热喝了，今晚在门廊隔离观察室休息。明天确认没感染，欢迎加入坚果堡垒——我管巡逻警戒，后厨就交给你啦！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 330, moveToY: 290, pose: 'wave', emote: 'sparkle' },
@@ -757,7 +757,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'azhou_bunny',
               speakerName: '阿舟',
-              speakerEmoji: '🐰',
+              speakerEmoji: '✦',
               text: '真、真的吗？！太谢谢林越哥和林爷爷了！川菜东北菜糖醋排骨红烧肉我全会做，明天一早我就给你们把小院菜地也侍弄起来！',
               systemNote: '【副本系统】SSR级厨神垂耳兔入队！全队士气与幸福感直接飙升 400%！',
               actions: [
@@ -792,7 +792,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '天台农场 · 太阳能与水培绿洲',
       stage: 'fortress_rooftop',
       bgmMood: 'cozy',
-      screenDisplayText: '☀️ 太阳能储能：100% | 🥬 水培蔬菜丰收',
+      screenDisplayText: '✦ 太阳能储能：100% | 水培蔬菜丰收',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -834,7 +834,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '林越哥快上来瞧！用咱水培玻璃棚刚摘的鲜番茄和小葱，我炖了一大锅冰糖红烧肉，香得楼下小鸟都绕着天台转圈啦！',
           systemNote: '【副本系统】末世田园天花板！先去天台右侧巡检太阳能板与水培菜棚，顺便用望远镜瞅瞅外围动静！',
           actions: [{ actorId: 'azhou_bunny', pose: 'hold_tray', emote: 'music', hop: true }],
@@ -843,7 +843,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（手搭凉棚望向远处高速路）大孙儿，先别急着夹肉——巡检完光伏板快拿望远镜看村口，那群摇摇晃晃泛着红眼的影子不对劲！',
           actions: [{ actorId: 'grandpa_lin', emote: 'shock' }],
           sfx: 'click',
@@ -853,7 +853,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         targetX: 424,
         targetY: 286,
         radius: 44,
-        emoji: '☀️',
+        emoji: '◆',
         label: '巡检太阳能光伏板与水培菜棚',
         hint: '走到天台右侧的太阳能板与水培温室旁，确认发电储能满格并查看村口尸潮！',
       },
@@ -861,7 +861,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '光伏蓄电池100%满电，水培菜棚水循环稳定！糟糕——望远镜里高速路被城里驱赶出来的十几只变异丧尸犬，已经摸到距咱们小院二十米外了！',
           actions: [
             { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'shock', hop: true },
@@ -873,7 +873,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '这么大一群变异丧尸犬要是全围在院墙下嚎叫，会把方圆几里的尸群全引过来的！咱们得想个巧办法把它们远远引走！',
           actions: [{ actorId: 'azhou_bunny', emote: 'sweat' }],
           sfx: 'click',
@@ -902,7 +902,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '看我无敌低空引怪大法！手机音量拉满、无人机起飞——『叠个千纸鹤，再系个红飘带，愿善良的人们天天好运来～』',
               actions: [
                 { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'music', hop: true },
@@ -914,7 +914,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'azhou_bunny',
               speakerName: '阿舟',
-              speakerEmoji: '🐰',
+              speakerEmoji: '✦',
               text: '哇啊啊真管用！！十几只变异丧尸犬全跟着《好运来》摇头晃脑跑去三公里外的废弃采石场了！林越哥你是天才！',
               systemNote: '【副本系统】笑死！年度最佳科技驱尸名场面，丧尸犬听着喜庆神曲集体团建去了！',
               actions: [{ actorId: 'azhou_bunny', pose: 'wave', emote: 'sparkle', hop: true }],
@@ -1000,7 +1000,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'zombie_1',
           speakerName: '变异丧尸犬',
-          speakerEmoji: '🧟',
+          speakerEmoji: '[!]',
           text: '吼呜呜呜——！！（两只掉队的变异丧尸犬没听神曲，死死咬住外墙监控支架疯狂猛撞，发出刺耳的金属刮擦声！）',
           systemNote: '【副本系统】警报！两只落单精英变异丧尸犬正在啃咬外墙支架，快在它们撞坏线路前解决掉！',
           actions: [
@@ -1013,7 +1013,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '大孙儿接稳！这是爷爷手把手教你练了两个月的加重精钢弹弓！外墙斜对面柱子上挂着咱们预埋的声波诱饵铃和高压电网开关！',
           actions: [
             { actorId: 'grandpa_lin', moveToX: 252, moveToY: 292, emote: 'sparkle', hop: true },
@@ -1045,7 +1045,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '爷爷教的绝活派上大用场了——咻！『当啷！！』钢珠精准敲中东侧诱饵铁铃！两只傻狗，往那儿扑吧！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 225, moveToY: 288, emote: 'sparkle', hop: true },
@@ -1058,7 +1058,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'grandpa_lin',
               speakerName: '林爷爷',
-              speakerEmoji: '🐶',
+              speakerEmoji: '✦',
               text: '啪嗒！合闸送电——滋啦啦！哈哈好孙儿，两只变异丧尸犬直接被高压脉冲电晕翻滚出十米远，连咱家一颗番茄都没伤着！',
               systemNote: '【副本系统】弹弓神射手 + 老工兵电网合闸 = 教科书级无伤防守！',
               actions: [
@@ -1083,7 +1083,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '暗夜雷雨 · 地窖火锅保卫战',
       stage: 'winter_watch',
       bgmMood: 'dramatic',
-      screenDisplayText: '⛈️ 暗夜雷雨尸潮 · 警戒 LV.4',
+      screenDisplayText: '[!] 暗夜雷雨尸潮 · 警戒 LV.4',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -1137,7 +1137,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '外面下起倾盆血雨雷暴、尸群还在远处乱窜呢！幸亏咱堡垒双层防爆钢墙够厚实，快趁热涮这锅麻辣牛油火锅配鲜生菜！',
           systemNote: '【副本系统】外面狂风暴雨尸嚎阵阵，屋里稳如泰山涮肥牛！等等——警报红灯怎么闪了？！',
           actions: [
@@ -1149,7 +1149,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'wang_daqiang',
           speakerName: '王大强',
-          speakerEmoji: '😈',
+          speakerEmoji: '[!]',
           text: '（在漆黑雷雨的外墙浑身湿透，正拿着断线钳疯狂撬地窖通风铁栅）哼哼……暴雨雷声盖住了动静，今晚老子一定把你们的火锅和物资全抢过来！',
           actions: [
             { actorId: 'wang_daqiang', moveToX: 138, moveToY: 144, facing: 'right', emote: 'anger', hop: true },
@@ -1163,7 +1163,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         targetX: 306,
         targetY: 290,
         radius: 44,
-        emoji: '⚡',
+        emoji: '◆',
         label: '锁死地窖钢闸与防盗电网',
         hint: '快步冲到中央总控台，锁死地窖双层钛钢闸并切换太阳能备用防盗电网！',
       },
@@ -1171,7 +1171,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'lin_yue',
           speakerName: '林越',
-          speakerEmoji: '🐕',
+          speakerEmoji: '✦',
           text: '咔嚓！地窖双层钛钢内闸瞬间锁死，室内备用供电满格稳如磐石！这只贪婪斑鬣狗真是不见棺材不落泪，暴雨尸夜还敢摸黑来偷家！',
           actions: [
             { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'anger', hop: true },
@@ -1183,7 +1183,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（端起热腾腾的毛肚碗）大孙儿，备用防盗高压脉冲和屋顶大喇叭都接通了，要不要现在给他来套雷雨醒脑套餐？',
           actions: [{ actorId: 'grandpa_lin', emote: 'idea' }],
           sfx: 'click',
@@ -1200,7 +1200,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '滋啦——！！『全村广播：王大强正在地窖通风口免费表演雷雨霹雳舞，顺便说一句，我们今晚吃麻辣肥牛火锅真香呀！』',
               actions: [
                 { actorId: 'lin_yue', facing: 'left', pose: 'hold_mic', emote: 'sparkle', hop: true },
@@ -1212,7 +1212,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'wang_daqiang',
               speakerName: '王大强',
-              speakerEmoji: '😈',
+              speakerEmoji: '[!]',
               text: '啊呀妈呀电得浑身发麻、雨全灌脖子了——这哪是民宅分明是铁王八壳子啊！再不跑丧尸都要被喇叭招来了，快溜快溜！！',
               systemNote: '【副本系统】狂风暴雨里被高压脉冲电成落汤鸡，还被迫闻了三分钟麻辣牛油锅底香，伤害性极大侮辱性极强！',
               actions: [
@@ -1248,7 +1248,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '电波破晓 · 绝境反击信号',
       stage: 'winter_watch',
       bgmMood: 'dramatic',
-      screenDisplayText: '📻 捷报：全域丧尸清剿总攻启动！',
+      screenDisplayText: '◈ 捷报：全域丧尸清剿总攻启动！',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -1301,7 +1301,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'chen_ge',
           speakerName: '陈哥（收音机电波）',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '滋滋——这里是北方安全区灰狼清剿队长陈哥！捷报：京市、沪市、川市变异丧尸潮已全面肃清！清剿先遣队正沿主干道推进，请各堡垒警惕残余流窜恶徒最后反扑！',
           systemNote: '【副本系统】熬过漫长尸潮暗夜，爷爷修好的老收音机终于传来了终极捷报！',
           actions: [
@@ -1314,7 +1314,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'ayu_owl',
           speakerName: '阿羽',
-          speakerEmoji: '🦉',
+          speakerEmoji: '✦',
           text: '咕呼呼！林越哥快看高空侦察照片——王大强那伙抢粮斑鬣狗被清剿队逼得狗急跳墙，正躲在村北废弃粮仓里，打算天亮前再来抢咱们一票跑路！',
           actions: [
             { actorId: 'ayu_owl', moveToX: 375, moveToY: 286, pose: 'hold_envelope', emote: 'shock', hop: true },
@@ -1347,7 +1347,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '收到陈队长！坚果堡垒全员就位，绝不擅离防线半步！顺便送你们一份大礼——抢粮恶徒王大强一伙正藏在村北废弃粮仓，请精准打包带走！',
               actions: [
                 { actorId: 'lin_yue', pose: 'hold_tablet', emote: 'sparkle', hop: true },
@@ -1358,7 +1358,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'chen_ge',
               speakerName: '陈哥',
-              speakerEmoji: '🐺',
+              speakerEmoji: '✦',
               text: '坐标确认！好一窝一网打尽的斑鬣狗！小柴犬同志干得漂亮，三小时内我带清剿队清完村北就来给你们坚果堡垒颁锦旗！',
               systemNote: '【副本系统】精准借力打力！王大强连同抢粮团伙喜提清剿队豪华银手镯大礼包！',
               actions: [
@@ -1382,7 +1382,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
       title: '黎明曙光 · 坚果堡垒新纪元',
       stage: 'spring_dawn',
       bgmMood: 'triumph',
-      screenDisplayText: '🌅 曙光重临 · 坚果堡垒全员存活！',
+      screenDisplayText: '★ 曙光重临 · 坚果堡垒全员存活！',
       walkBounds: { minX: 90, maxX: 550, minY: 268, maxY: 310 },
       actors: [
         {
@@ -1446,7 +1446,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'chen_ge',
           speakerName: '陈哥',
-          speakerEmoji: '🐺',
+          speakerEmoji: '✦',
           text: '全域丧尸清剿完毕，救援车队正式打通雾岭镇！王大强那伙恶徒也全被押送法办。这面「曙光钢铁盾」荣誉徽章，是整个北方安全区颁给你们坚果堡垒的！',
           systemNote: '【副本系统】终章破晓！阴霾散尽、曙光重临，所有珍视的毛绒伙伴全员平安！',
           actions: [
@@ -1459,7 +1459,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'azhou_bunny',
           speakerName: '阿舟',
-          speakerEmoji: '🐰',
+          speakerEmoji: '✦',
           text: '红烧肉和糖醋排骨出锅啦！等重建大学开课，我想考厨艺与农学专业，还要常回坚果堡垒给林爷爷做大餐！',
           actions: [{ actorId: 'azhou_bunny', pose: 'hold_tray', emote: 'music', hop: true }],
           sfx: 'heal',
@@ -1467,7 +1467,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
         {
           speakerId: 'grandpa_lin',
           speakerName: '林爷爷',
-          speakerEmoji: '🐶',
+          speakerEmoji: '✦',
           text: '（满眼慈爱摸了摸林越的柴犬耳朵）大孙儿，铁丝网今天终于可以断电咯！咱爷俩把菜园子再扩一倍，往后的新日子你打算怎么过呀？',
           actions: [{ actorId: 'grandpa_lin', moveToX: 235, moveToY: 292, facing: 'left', emote: 'sparkle' }],
           sfx: 'click',
@@ -1484,7 +1484,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '敬最硬核的白眉老工兵爷爷，敬厨神阿舟、情报员阿羽、灰狼陈队长——也敬每一个熬过尸潮暗夜、没向命运低头的自己！',
               actions: [
                 { actorId: 'lin_yue', moveToX: 200, moveToY: 290, pose: 'wave', emote: 'sparkle', hop: true },
@@ -1499,7 +1499,7 @@ export const MOSHI_STORY_BOOK: StoryBookDef = {
             {
               speakerId: 'lin_yue',
               speakerName: '林越',
-              speakerEmoji: '🐕',
+              speakerEmoji: '✦',
               text: '上一世我离安全区只差几步之遥；这一世，我们把最温暖的安全区建在了家里。愿未来岁月长安，万事从愿！',
               systemNote: '【副本系统】恭喜达成 True Ending！曙光钢铁盾与 150 枚蜜罐币已光速送达你的荣誉柜！',
               actions: [{ actorId: 'lin_yue', emote: 'sparkle', hop: true }],
