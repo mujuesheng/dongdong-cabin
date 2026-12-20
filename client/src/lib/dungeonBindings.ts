@@ -92,6 +92,55 @@ export const BINDING_MAP: Readonly<Record<DungeonBindingId, DungeonBindingDef>> 
   DUNGEON_BINDINGS.map((b) => [b.id, b])
 ) as Record<DungeonBindingId, DungeonBindingDef>;
 
+export type DungeonBindingPresetId = 'steady' | 'dual_master' | 'radiant_apex';
+
+export interface DungeonBindingPresetDef {
+  id: DungeonBindingPresetId;
+  name: string;
+  tagline: string;
+  bindings: readonly DungeonBindingId[];
+  accentHex: string;
+  isRadiantPreset?: boolean;
+}
+
+export const DUNGEON_BINDING_PRESETS: readonly DungeonBindingPresetDef[] = [
+  {
+    id: 'steady',
+    name: '稳健试炼',
+    tagline: '单缚入门 · 脆壳之锁（上限4血 · +25% 蜜罐币）',
+    bindings: ['shell'],
+    accentHex: '#fb7185',
+  },
+  {
+    id: 'dual_master',
+    name: '双缚大师',
+    tagline: '双锁进阶 · 锈刃 + 断泉（禁换装与回血 · +50% 蜜罐币）',
+    bindings: ['nail', 'noHeal'],
+    accentHex: '#f59e0b',
+  },
+  {
+    id: 'radiant_apex',
+    name: '辐辉极境',
+    tagline: '神居满锁 · 1血无伤 + 全限制（+175% 蜜罐币 · 金色辉光认证）',
+    bindings: ['nail', 'noHeal', 'soul', 'noRelics', 'radiant'],
+    accentHex: '#fde047',
+    isRadiantPreset: true,
+  },
+] as const;
+
+export function matchesBindingPreset(
+  activeIds: readonly DungeonBindingId[],
+  presetIds: readonly DungeonBindingId[]
+): boolean {
+  const normActive = normalizeBindings(activeIds);
+  const normPreset = normalizeBindings(presetIds);
+  if (normActive.length !== normPreset.length) return false;
+  for (let i = 0; i < normActive.length; i++) {
+    if (normActive[i] !== normPreset[i]) return false;
+  }
+  return true;
+}
+
 const BINDINGS_STORAGE_KEY = 'dongdong_dungeon_selected_bindings_v1';
 
 export function normalizeBindings(list: readonly string[] | undefined | null): DungeonBindingId[] {

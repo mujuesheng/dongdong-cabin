@@ -236,3 +236,131 @@ export function computeDungeonRunGrade(record: DungeonClearRecord): DungeonRunGr
     reason: '稳扎稳打完成全部三层深渊试炼',
   };
 }
+
+const GRADE_TIER_RANK: Record<DungeonRunGradeTier, number> = {
+  B: 1,
+  A: 2,
+  S: 3,
+  'S+': 4,
+};
+
+export interface DungeonBestRunStats {
+  totalClears: number;
+  bestElapsedMs: number | null;
+  bestGrade: DungeonRunGradeTier | null;
+  bestMaxCombo: number;
+  radiantClears: number;
+}
+
+/**
+ * Pure personal-best aggregator derived strictly from existing DungeonClearRecord fields
+ * (zero schema migration). Pass `excludeRecordId` to compute baseline stats excluding one run.
+ */
+export function getDungeonBestRunStats(
+  records?: readonly DungeonClearRecord[],
+  excludeRecordId?: string
+): DungeonBestRunStats {
+  const source = records ?? loadDungeonClearRecords();
+  const filtered = excludeRecordId
+    ? source.filter((rec) => rec.id !== excludeRecordId)
+    : source;
+
+  let bestElapsedMs: number | null = null;
+  let bestGrade: DungeonRunGradeTier | null = null;
+  let bestGradeRank = 0;
+  let bestMaxCombo = 0;
+  let radiantClears = 0;
+
+  for (const rec of filtered) {
+    if (
+      typeof rec.elapsedMs === 'number' &&
+      Number.isFinite(rec.elapsedMs) &&
+      rec.elapsedMs > 0
+    ) {
+      if (bestElapsedMs === null || rec.elapsedMs < bestElapsedMs) {
+        bestElapsedMs = rec.elapsedMs;
+      }
+    }
+
+    const gradeTier = computeDungeonRunGrade(rec).grade;
+    const rank = GRADE_TIER_RANK[gradeTier];
+    if (rank > bestGradeRank) {
+      bestGradeRank = rank;
+      bestGrade = gradeTier;
+    }
+
+    if (typeof rec.maxCombo === 'number' && Number.isFinite(rec.maxCombo)) {
+      const combo = Math.max(0, Math.floor(rec.maxCombo));
+      if (combo > bestMaxCombo) {
+        bestMaxCombo = combo;
+      }
+    }
+
+    if (resolveBindingRules(rec.bindings ?? []).isRadiant) {
+      radiantClears += 1;
+    }
+  }
+
+  return {
+    totalClears: filtered.length,
+    bestElapsedMs,
+    bestGrade,
+    bestMaxCombo,
+    radiantClears,
+  };
+}
+
+export interface DungeonRunHistoryComparison {
+  isNewSpeedRecord: boolean;
+  isNewBestGrade: boolean;
+  isNewComboRecord: boolean;
+  previousBestElapsedMs: number | null;
+  previousBestGrade: DungeonRunGradeTier | null;
+  totalClears: number;
+}
+
+/**
+ * Compares a cleared run against all other recorded clears in history
+ * (automatically excluding `current.id` if `current` is already present in `history`).
+ */
+export function compareRunWithHistory(
+  current: DungeonClearRecord,
+  history?: readonly DungeonClearRecord[]
+): DungeonRunHistoryComparison {
+  const source = history ?? loadDungeonClearRecords();
+  const prior = getDungeonBestRunStats(source, current.id);
+
+  const currentElapsedMs =
+    typeof current.elapsedMs === 'number' &&
+    Number.isFinite(current.elapsedMs) &&
+    current.elapsedMs > 0
+      ? current.elapsedMs
+      : null;
+
+  const currentGrade = computeDungeonRunGrade(current).grade;
+  const currentMaxCombo =
+    typeof current.maxCombo === 'number' && Number.isFinite(current.maxCombo)
+      ? Math.max(0, Math.floor(current.maxCombo))
+      : 0;
+
+  const isNewSpeedRecord =
+    currentElapsedMs !== null &&
+    (prior.bestElapsedMs === null || currentElapsedMs < prior.bestElapsedMs);
+
+  const isNewBestGrade =
+    prior.bestGrade === null ||
+    GRADE_TIER_RANK[currentGrade] > GRADE_TIER_RANK[prior.bestGrade];
+
+  const isNewComboRecord =
+    currentMaxCombo > 0 &&
+    (prior.totalClears === 0 || currentMaxCombo > prior.bestMaxCombo);
+
+  return {
+    isNewSpeedRecord,
+    isNewBestGrade,
+    isNewComboRecord,
+    previousBestElapsedMs: prior.bestElapsedMs,
+    previousBestGrade: prior.bestGrade,
+    totalClears: prior.totalClears + 1,
+  };
+}

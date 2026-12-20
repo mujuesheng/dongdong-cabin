@@ -13,7 +13,9 @@ import { TOTAL_BIOME_COUNT } from '../lib/dungeonBiomes';
 import { DUNGEON_RELICS, loadDiscoveredRelics } from '../lib/dungeonRelics';
 import {
   DUNGEON_BINDINGS,
+  DUNGEON_BINDING_PRESETS,
   loadSavedBindingPrefs,
+  matchesBindingPreset,
   resolveBindingRules,
   saveBindingPrefs,
   toggleDungeonBinding,
@@ -522,50 +524,74 @@ export function FurryClassSelectModal({
                 <span className="text-[11px] font-bold text-[var(--px-muted)]">
                   {bindingRules.count > 0
                     ? `已启 ${bindingRules.count} 锁 · 蜜罐币 ×${bindingRules.honeyMult.toFixed(2)}`
-                    : '空洞骑士神居式自选限制（可选 0~5 锁 · 叠加蜜罐币倍率）'}
+                    : '自选 0~5 锁 · 叠加蜜罐币倍率'}
                 </span>
                 <span className="text-[10px] text-amber-300/80">
                   {bindingsExpanded ? '▲ 收起' : '▼ 展开自选'}
                 </span>
               </button>
 
-              {bindingsExpanded && (
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      updateBindings(['nail', 'shell', 'noHeal', 'soul']);
-                    }}
-                    className="rounded-[2px] border border-amber-400/60 bg-amber-950/75 px-1.5 py-0.5 text-[10px] font-black text-amber-200 hover:brightness-125"
-                  >
-                    经典四锁
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playSecretUnlock();
-                      updateBindings(['nail', 'noHeal', 'soul', 'noRelics', 'radiant']);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-[2px] border border-yellow-300/80 bg-rose-950/85 px-1.5 py-0.5 text-[10px] font-black text-yellow-200 hover:brightness-125"
-                  >
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>辐辉全锁</span>
-                  </button>
-                  {bindingRules.count > 0 && (
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="束缚一键预设">
+                {DUNGEON_BINDING_PRESETS.map((preset) => {
+                  const isActive = matchesBindingPreset(selectedBindings, preset.bindings);
+                  const presetRules = resolveBindingRules(preset.bindings);
+                  return (
                     <button
+                      key={preset.id}
                       type="button"
+                      aria-pressed={isActive}
+                      title={`${preset.name}：${preset.tagline}（蜜罐币 ×${presetRules.honeyMult.toFixed(2)}）`}
                       onClick={() => {
-                        soundEngine.playClick();
-                        updateBindings([]);
+                        if (preset.isRadiantPreset && !isActive) {
+                          soundEngine.playSecretUnlock();
+                        } else {
+                          soundEngine.playClick();
+                        }
+                        updateBindings([...preset.bindings]);
                       }}
-                      className="rounded-[2px] border border-slate-600 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 hover:text-white"
+                      style={
+                        isActive
+                          ? {
+                              borderColor: preset.accentHex,
+                              backgroundColor: `${preset.accentHex}29`,
+                              color: preset.isRadiantPreset ? '#fef08a' : '#ffffff',
+                              boxShadow: `inset 0 0 0 1px ${preset.accentHex}, 0 0 8px ${preset.accentHex}44`,
+                            }
+                          : undefined
+                      }
+                      className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-all ${
+                        isActive
+                          ? 'brightness-110'
+                          : preset.isRadiantPreset
+                            ? 'border-yellow-400/60 bg-rose-950/75 text-yellow-200/90 hover:border-yellow-300 hover:brightness-125'
+                            : 'border-[var(--px-ink)] bg-[#1e152c] text-slate-300 hover:border-amber-400/70 hover:text-amber-100'
+                      }`}
                     >
-                      清空
+                      {preset.isRadiantPreset && <PixelUiIcon name="sparkle" size={11} />}
+                      <span>{preset.name}</span>
+                      <span className="font-mono text-[9px] opacity-80">
+                        {preset.bindings.length}锁
+                      </span>
                     </button>
-                  )}
-                </div>
-              )}
+                  );
+                })}
+                <button
+                  type="button"
+                  disabled={bindingRules.count === 0}
+                  title={bindingRules.count > 0 ? '清空全部已选束缚契约' : '当前未启用任何束缚'}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    updateBindings([]);
+                  }}
+                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold transition-all ${
+                    bindingRules.count > 0
+                      ? 'border-slate-500/80 bg-slate-900/90 text-slate-200 hover:border-slate-300 hover:text-white'
+                      : 'cursor-not-allowed border-slate-700/60 bg-slate-950/60 text-slate-500'
+                  }`}
+                >
+                  清空束缚
+                </button>
+              </div>
             </div>
 
             {bindingsExpanded && (

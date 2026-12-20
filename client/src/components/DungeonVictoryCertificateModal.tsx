@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -16,9 +16,13 @@ import {
 } from '../lib/dungeonBindings';
 import type { TalentKey } from './InstructorUpgradeModal';
 import {
+  compareRunWithHistory,
+  computeDungeonRunGrade,
   formatClearDate,
   formatRunDuration,
+  getDungeonBestRunStats,
   type DungeonClearRecord,
+  type DungeonRunGradeTier,
 } from '../lib/dungeonClearRecords';
 import { soundEngine } from '../lib/sound';
 
@@ -79,100 +83,69 @@ const TALENT_META: Array<{ id: TalentKey; icon: PixelUiIconName; name: string }>
   { id: 'agility', icon: 'sparkle', name: '疾风身法' },
 ];
 
-type CertificateGradeId = 'S+' | 'S' | 'A' | 'B';
-
 interface CertificateGradeBadge {
-  grade: CertificateGradeId;
+  grade: DungeonRunGradeTier;
   title: string;
   sublabel: string;
   accentHex: string;
   borderHex: string;
   bgHex: string;
   rimHex: string;
-  score: number;
+}
+
+const GRADE_PALETTE: Record<
+  DungeonRunGradeTier,
+  { title: string; accentHex: string; borderHex: string; bgHex: string; rimHex: string }
+> = {
+  'S+': {
+    title: '传奇无双',
+    accentHex: '#fef08a',
+    borderHex: '#f59e0b',
+    bgHex: '#2f1910',
+    rimHex: '#fbbf24',
+  },
+  S: {
+    title: '疾风精锐',
+    accentHex: '#7dd3fc',
+    borderHex: '#0284c7',
+    bgHex: '#0d2236',
+    rimHex: '#38bdf8',
+  },
+  A: {
+    title: '勇者凯旋',
+    accentHex: '#6ee7b7',
+    borderHex: '#10b981',
+    bgHex: '#0c261f',
+    rimHex: '#34d399',
+  },
+  B: {
+    title: '秘境试炼',
+    accentHex: '#e2e8f0',
+    borderHex: '#64748b',
+    bgHex: '#182130',
+    rimHex: '#94a3b8',
+  },
+};
+
+function formatCompactDuration(ms: number): string {
+  return formatRunDuration(ms).replace(/\s+/g, '');
 }
 
 /**
- * Self-contained run mastery grade computation using only persisted DungeonClearRecord fields.
+ * Resolves the certificate wax seal styling from the canonical `computeDungeonRunGrade`
+ * helper so the seal, history switcher, and Personal-Best comparison never diverge.
  */
 function resolveCertificateGrade(record: DungeonClearRecord): CertificateGradeBadge {
-  const bindings = record.bindings ?? [];
-  const bindingCount = bindings.length;
-  const hasRadiant = bindings.includes('radiant');
-  const elapsedSec = Math.max(1, Math.floor((record.elapsedMs || 0) / 1000));
-  const maxCombo = Math.max(0, record.maxCombo || 0);
-  const enemies = Math.max(0, record.enemiesDefeated || 0);
-  const chests = Math.max(0, record.chestsOpened || 0);
-  const totalTalentLv = Object.values(record.talents ?? {}).reduce(
-    (sum, lv) => sum + (Number.isFinite(lv) ? Number(lv) : 0),
-    0
-  );
-
-  let score = 0;
-  if (elapsedSec <= 300) score += 38;
-  else if (elapsedSec <= 480) score += 32;
-  else if (elapsedSec <= 720) score += 25;
-  else if (elapsedSec <= 1080) score += 18;
-  else score += 10;
-
-  if (maxCombo >= 30) score += 26;
-  else if (maxCombo >= 20) score += 21;
-  else if (maxCombo >= 12) score += 15;
-  else if (maxCombo >= 6) score += 9;
-  else score += 4;
-
-  score += Math.min(14, Math.floor(enemies / 4));
-  score += Math.min(8, chests * 2);
-
-  if (hasRadiant) score += 32;
-  score += Math.min(28, bindingCount * 9);
-  if (totalTalentLv === 0) score += 10;
-
-  if (hasRadiant || bindingCount >= 3 || score >= 92) {
-    return {
-      grade: 'S+',
-      title: '星穹神话',
-      sublabel: hasRadiant ? '辐辉无伤级' : bindingCount >= 3 ? '多锁征服' : '至臻速通',
-      accentHex: '#fef08a',
-      borderHex: '#f59e0b',
-      bgHex: '#2f1910',
-      rimHex: '#fbbf24',
-      score,
-    };
-  }
-  if (score >= 74) {
-    return {
-      grade: 'S',
-      title: '深渊大师',
-      sublabel: bindingCount > 0 ? '束缚佳绩' : '行云流水',
-      accentHex: '#fde68a',
-      borderHex: '#d97706',
-      bgHex: '#271718',
-      rimHex: '#f59e0b',
-      score,
-    };
-  }
-  if (score >= 54) {
-    return {
-      grade: 'A',
-      title: '精锐勇者',
-      sublabel: '稳健克敌',
-      accentHex: '#bae6fd',
-      borderHex: '#38bdf8',
-      bgHex: '#102133',
-      rimHex: '#7dd3fc',
-      score,
-    };
-  }
+  const computed = computeDungeonRunGrade(record);
+  const palette = GRADE_PALETTE[computed.grade];
   return {
-    grade: 'B',
-    title: '初登星穹',
-    sublabel: '荣耀登顶',
-    accentHex: '#bbf7d0',
-    borderHex: '#34d399',
-    bgHex: '#10261f',
-    rimHex: '#6ee7b7',
-    score,
+    grade: computed.grade,
+    title: palette.title,
+    sublabel: computed.reason,
+    accentHex: palette.accentHex,
+    borderHex: palette.borderHex,
+    bgHex: palette.bgHex,
+    rimHex: palette.rimHex,
   };
 }
 
@@ -298,7 +271,12 @@ export function DungeonVictoryCertificateModal({
   onReturnToCabin,
   onClose,
 }: DungeonVictoryCertificateModalProps) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [selectedId, setSelectedId] = useState<string>(currentRecord.id);
+
+  useEffect(() => {
+    setSelectedId(currentRecord.id);
+  }, [currentRecord.id]);
 
   const records = useMemo(() => {
     const exists = allRecords.some((r) => r.id === currentRecord.id);
@@ -309,6 +287,31 @@ export function DungeonVictoryCertificateModal({
     () => records.find((r) => r.id === selectedId) ?? currentRecord,
     [records, selectedId, currentRecord]
   );
+
+  const allTimeBest = useMemo(() => getDungeonBestRunStats(records), [records]);
+
+  const runComparison = useMemo(
+    () => compareRunWithHistory(activeRecord, records),
+    [activeRecord, records]
+  );
+
+  const speedDeltaSec = useMemo(() => {
+    if (
+      !runComparison.isNewSpeedRecord ||
+      runComparison.previousBestElapsedMs === null ||
+      !(activeRecord.elapsedMs > 0)
+    ) {
+      return null;
+    }
+    const diffMs = runComparison.previousBestElapsedMs - activeRecord.elapsedMs;
+    if (diffMs <= 0) return null;
+    return Math.max(1, Math.round(diffMs / 1000));
+  }, [runComparison, activeRecord.elapsedMs]);
+
+  const hasNewHonorRecord =
+    runComparison.isNewSpeedRecord ||
+    runComparison.isNewBestGrade ||
+    runComparison.isNewComboRecord;
 
   const activeTalentEntries = useMemo(() => {
     return TALENT_META.map((def) => ({
@@ -335,14 +338,28 @@ export function DungeonVictoryCertificateModal({
     [activeRecord]
   );
 
+  // Fullscreen-first Escape handling: exits fullscreen before dismissing the certificate
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key !== 'Escape') return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
-        if (!isFreshVictory && onClose) onClose();
-        else if (onReturnToCabin) onReturnToCabin();
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      if (!isFreshVictory && onClose) onClose();
+      else if (onReturnToCabin) onReturnToCabin();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -362,7 +379,7 @@ export function DungeonVictoryCertificateModal({
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className="px-modal max-h-[96dvh] w-full max-w-4xl">
+      <div ref={modalRef} className="px-modal max-h-[96dvh] w-full max-w-4xl">
         {/* Compact Single-Line Golden Triumph Header (zero <p> subtitle) */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
@@ -432,8 +449,8 @@ export function DungeonVictoryCertificateModal({
         </div>
 
         {/* Zero-Scroll 1280x610 Certificate Body & Celebratory Fullscreen Showcase */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5">
-          <div className="space-y-2 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:flex [[data-px-fullscreen=true]_&]:min-h-full [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:flex-col [[data-px-fullscreen=true]_&]:justify-center [[data-px-fullscreen=true]_&]:space-y-3.5">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5">
+          <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:flex [[data-px-fullscreen=true]_&]:min-h-full [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:flex-col [[data-px-fullscreen=true]_&]:justify-center [[data-px-fullscreen=true]_&]:space-y-3">
             {/* Fullscreen-Only Royal Celebratory Crest Banner */}
             <div className="hidden items-center justify-between gap-4 border-2 border-amber-400/80 bg-[#1a1228] px-5 py-3 shadow-[inset_0_0_0_2px_rgba(251,191,36,0.22)] [[data-px-fullscreen=true]_&]:flex">
               <div className="flex items-center gap-3.5">
@@ -539,6 +556,81 @@ export function DungeonVictoryCertificateModal({
                 })}
               </div>
             )}
+
+            {/* Compact Gleaming Personal-Best Comparison Strip (历史荣誉对比) */}
+            <div
+              className={`border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2 ${
+                hasNewHonorRecord
+                  ? 'border-amber-300 bg-gradient-to-r from-[#2c1c0f] via-[#241630] to-[#1a1228] shadow-[inset_0_0_0_1px_rgba(253,224,71,0.38)]'
+                  : 'border-amber-500/60 bg-[#181124] shadow-[inset_0_0_0_1px_rgba(245,158,11,0.18)]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black tracking-wide text-amber-200 [[data-px-fullscreen=true]_&]:text-xs">
+                    <PixelUiIcon name="crown" size={12} />
+                    <span>历史荣誉对比</span>
+                  </span>
+                  {runComparison.isNewSpeedRecord && (
+                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-amber-300 bg-[#3a220d] px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-200 shadow-[inset_0_0_0_1px_rgba(254,240,138,0.35)]">
+                      <span>★ 新速通纪录!</span>
+                      {speedDeltaSec !== null && (
+                        <span className="text-emerald-300">-{speedDeltaSec}s</span>
+                      )}
+                    </span>
+                  )}
+                  {runComparison.isNewBestGrade && (
+                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-sky-300 bg-[#0f2940] px-1.5 py-0.5 text-[10px] font-black text-sky-200 shadow-[inset_0_0_0_1px_rgba(125,211,252,0.35)]">
+                      <span>★ 历史最高评级!</span>
+                    </span>
+                  )}
+                  {runComparison.isNewComboRecord && (
+                    <span className="inline-flex shrink-0 items-center gap-1 border-2 border-fuchsia-300 bg-[#2e1238] px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200">
+                      <span>★ 新连击纪录!</span>
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] font-bold text-[var(--px-fg)] [[data-px-fullscreen=true]_&]:text-[11px]">
+                  <span>
+                    累计通关{' '}
+                    <strong className="font-black text-amber-200">{allTimeBest.totalClears}</strong>{' '}
+                    次
+                  </span>
+                  <span className="text-[var(--px-muted)]">·</span>
+                  <span>
+                    历史最快{' '}
+                    <strong className="font-black text-sky-300">
+                      {allTimeBest.bestElapsedMs !== null
+                        ? formatCompactDuration(allTimeBest.bestElapsedMs)
+                        : '--'}
+                    </strong>
+                  </span>
+                  <span className="text-[var(--px-muted)]">·</span>
+                  <span>
+                    最高评级{' '}
+                    <strong
+                      style={{
+                        color: allTimeBest.bestGrade
+                          ? GRADE_PALETTE[allTimeBest.bestGrade].accentHex
+                          : undefined,
+                      }}
+                      className="font-black"
+                    >
+                      {allTimeBest.bestGrade ?? '--'}
+                    </strong>
+                  </span>
+                  {allTimeBest.radiantClears > 0 && (
+                    <>
+                      <span className="text-[var(--px-muted)]">·</span>
+                      <span className="inline-flex items-center gap-0.5 text-amber-300">
+                        <PixelUiIcon name="sparkle" size={10} />
+                        <span>辐辉 {allTimeBest.radiantClears}次</span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
 
             {/* Godhome Bindings Honor Seal Strip */}
             {bindingRules && (

@@ -5,6 +5,8 @@ import { DUNGEON_BIOMES, type BiomeBackdropStyle, type BiomeDef } from '../lib/d
 import { BOSS_AI_CATALOG_24 } from '../lib/dungeonBossCatalog24';
 import {
   DUNGEON_BINDINGS,
+  DUNGEON_BINDING_PRESETS,
+  matchesBindingPreset,
   normalizeBindings,
   resolveBindingRules,
   saveBindingPrefs,
@@ -141,16 +143,6 @@ export function HallOfGodsModal({
     const normalized = normalizeBindings(next);
     setSelectedBindings(normalized);
     saveBindingPrefs(normalized);
-  };
-
-  const handleToggleRadiantQuick = () => {
-    if (bindingRules.isRadiant) {
-      soundEngine.playClick();
-      updateBindings(toggleDungeonBinding(selectedBindings, 'radiant'));
-    } else {
-      soundEngine.playSecretUnlock();
-      updateBindings(toggleDungeonBinding(selectedBindings, 'radiant'));
-    }
   };
 
   const launchBossDuel = useCallback(
@@ -551,35 +543,63 @@ export function HallOfGodsModal({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="束缚一键预设">
+              {DUNGEON_BINDING_PRESETS.map((preset) => {
+                const isActive = matchesBindingPreset(selectedBindings, preset.bindings);
+                const presetRules = resolveBindingRules(preset.bindings);
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    title={`${preset.name}：${preset.tagline}（蜜罐币 ×${presetRules.honeyMult.toFixed(2)}）`}
+                    onClick={() => {
+                      if (preset.isRadiantPreset && !isActive) {
+                        soundEngine.playSecretUnlock();
+                      } else {
+                        soundEngine.playClick();
+                      }
+                      updateBindings([...preset.bindings]);
+                    }}
+                    style={
+                      isActive
+                        ? {
+                            borderColor: preset.accentHex,
+                            backgroundColor: `${preset.accentHex}29`,
+                            color: preset.isRadiantPreset ? '#fef08a' : '#ffffff',
+                            boxShadow: `inset 0 0 0 1px ${preset.accentHex}, 0 0 8px ${preset.accentHex}44`,
+                          }
+                        : undefined
+                    }
+                    className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[10px] font-black transition-all ${
+                      isActive
+                        ? 'brightness-110'
+                        : preset.isRadiantPreset
+                          ? 'border-yellow-400/60 bg-rose-950/75 text-yellow-200/90 hover:border-yellow-300 hover:brightness-125'
+                          : 'border-[var(--px-ink)] bg-[#1e152c] text-slate-300 hover:border-amber-400/70 hover:text-amber-100'
+                    }`}
+                  >
+                    {preset.isRadiantPreset && <PixelUiIcon name="sparkle" size={11} />}
+                    <span>{preset.name}</span>
+                  </button>
+                );
+              })}
               <button
                 type="button"
-                onClick={handleToggleRadiantQuick}
-                className={`px-btn !px-2.5 !py-1 text-[11px] font-black ${
-                  bindingRules.isRadiant
-                    ? '!border-yellow-300 !bg-amber-950/90 !text-yellow-200'
-                    : '!border-amber-400/70 !text-amber-100'
+                disabled={bindingRules.count === 0}
+                title={bindingRules.count > 0 ? '清空全部已选束缚契约' : '当前未启用任何束缚'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  updateBindings([]);
+                }}
+                className={`rounded-[2px] border px-2 py-0.5 text-[10px] font-bold transition-all ${
+                  bindingRules.count > 0
+                    ? 'border-slate-500/80 bg-slate-900/90 text-slate-200 hover:border-slate-300 hover:text-white'
+                    : 'cursor-not-allowed border-slate-700/60 bg-slate-950/60 text-slate-500'
                 }`}
               >
-                <PixelUiIcon name="sparkle" size={13} />
-                <span className="inline-flex items-center gap-0.5">
-                  <span>一键辐辉无伤(1</span>
-                  <PixelUiIcon name="heart" size={11} />
-                  <span>)</span>
-                </span>
+                清空束缚
               </button>
-              {bindingRules.count > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    updateBindings([]);
-                  }}
-                  className="border border-slate-600 bg-slate-900/80 px-2 py-1 text-[10px] font-bold text-slate-300 hover:text-white"
-                >
-                  清空锁
-                </button>
-              )}
             </div>
           </div>
 

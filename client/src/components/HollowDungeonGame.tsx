@@ -85,6 +85,7 @@ import {
   type DungeonClearRecord,
 } from '../lib/dungeonClearRecords';
 import {
+  DUNGEON_BUILD_SYNERGIES,
   RELIC_RARITY_META,
   RELIC_SYNERGY_META,
   computeActiveRelicSynergies,
@@ -92,11 +93,15 @@ import {
   getRelicDef,
   markRelicDiscovered,
   rollRelicChoices,
+  type DungeonBuildSynergyDef,
   type DungeonRelicDef,
   type DungeonRelicId,
+  type RelicSynergyId,
 } from '../lib/dungeonRelics';
 import {
   BINDING_MAP,
+  DUNGEON_BINDING_PRESETS,
+  matchesBindingPreset,
   normalizeBindings,
   resolveBindingRules,
   type DungeonBindingId,
@@ -369,6 +374,10 @@ function getRelicPixelIcon(rarity: string): PixelUiIconName {
   if (rarity === 'rare') return 'star';
   return 'treasure';
 }
+
+const BUILD_SYNERGY_BY_ID: Readonly<Record<RelicSynergyId, DungeonBuildSynergyDef>> = Object.fromEntries(
+  DUNGEON_BUILD_SYNERGIES.map((syn) => [syn.id, syn]),
+) as Record<RelicSynergyId, DungeonBuildSynergyDef>;
 
 function getTalentPixelIcon(key: TalentKey, classId: FurryClassId): PixelUiIconName {
   if (key === 'summonMastery') return getClassPixelIcon(classId);
@@ -17363,33 +17372,66 @@ export function HollowDungeonGame({
                 {ownedRelics.length > 0 && (
                   <span
                     title={`已持有 ${ownedRelics.length} 枚遗物羁绊：${ownedRelics.map((id) => getRelicDef(id).name).join('、')}`}
-                    onClick={() => setShowCodex(true)}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setShowCodex(true);
+                    }}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-[2px] border border-amber-400/70 bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] font-black text-amber-200 hover:border-amber-300"
                   >
                     <PixelUiIcon name="treasure" size={12} />
                     <span>遗物 ×{ownedRelics.length}</span>
                   </span>
                 )}
-                {ownedRelics.length >= 2 &&
-                  computeActiveRelicSynergies(ownedRelics)
-                    .filter((s) => s.activeTier > 0)
-                    .map((syn) => (
+                {ownedRelics.length > 0 &&
+                  computeActiveRelicSynergies(ownedRelics).map((syn) => {
+                    const synDef = BUILD_SYNERGY_BY_ID[syn.id];
+                    const isActive = syn.activeTier >= 2;
+                    const isMax = syn.activeTier === 4;
+                    const cappedCount = Math.min(4, syn.count);
+                    const chipTitle = isMax
+                      ? `流派满共鸣 · ${syn.meta.name} (${syn.count}件 · 4件生效)：${syn.meta.tier4Desc}`
+                      : isActive
+                        ? `流派共鸣激活 · ${syn.meta.name} (${syn.count}/4 · 2件生效)：${syn.meta.tier2Desc}｜满4件：${syn.meta.tier4Desc}`
+                        : `流派共鸣蓄势 · ${syn.meta.name} (${syn.count}/4)：再集 1 枚同流派遗物激活 2 件共鸣（${syn.meta.tier2Desc}）`;
+                    return (
                       <span
                         key={syn.id}
-                        title={`流派共鸣 · ${syn.meta.name} (${syn.activeTier}件)：${syn.activeDesc}`}
-                        style={{
-                          backgroundColor: syn.meta.badgeBg,
-                          borderColor: syn.meta.badgeBorder,
-                          color: syn.meta.badgeText,
+                        title={chipTitle}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setShowCodex(true);
                         }}
-                        className="inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black"
+                        style={
+                          isActive
+                            ? {
+                                backgroundColor: syn.meta.badgeBg,
+                                borderColor: isMax ? '#fde047' : '#facc15',
+                                color: isMax ? '#fef08a' : syn.meta.badgeText,
+                                boxShadow: isMax
+                                  ? '0 0 10px rgba(250, 204, 21, 0.55), inset 0 0 0 1px rgba(254, 240, 138, 0.55)'
+                                  : '0 0 7px rgba(250, 204, 21, 0.35), inset 0 0 0 1px rgba(250, 204, 21, 0.35)',
+                              }
+                            : {
+                                borderColor: `${syn.meta.hex}55`,
+                              }
+                        }
+                        className={`inline-flex cursor-pointer items-center gap-0.5 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black transition-all ${
+                          isActive
+                            ? 'hover:brightness-110'
+                            : 'bg-[#141022]/85 text-slate-300/80 opacity-85 hover:opacity-100'
+                        }`}
                       >
-                        <PixelUiIcon name="sparkle" size={11} />
-                        <span>
-                          {syn.meta.shortName} {syn.activeTier === 4 ? 'IV' : 'II'}
+                        <PixelUiIcon name={synDef.icon} size={10} />
+                        <span>{syn.meta.shortName}</span>
+                        <span className="font-mono text-[9.5px] opacity-90">
+                          {cappedCount}/4
                         </span>
+                        {isActive && (
+                          <span className="text-[10px] leading-none text-yellow-300">★</span>
+                        )}
                       </span>
-                    ))}
+                    );
+                  })}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
@@ -17465,9 +17507,12 @@ export function HollowDungeonGame({
                 )}
                 {activeBindings.length > 0 && (() => {
                   const hudBind = resolveBindingRules(activeBindings);
+                  const matchedPreset = DUNGEON_BINDING_PRESETS.find((preset) =>
+                    matchesBindingPreset(activeBindings, preset.bindings),
+                  );
                   return (
                     <span
-                      title={`深渊束缚契约 (${hudBind.count} 锁 · 蜜罐币 ×${hudBind.honeyMult.toFixed(2)})：${hudBind.active.map((id) => BINDING_MAP[id].name).join(' / ')}`}
+                      title={`深渊束缚契约${matchedPreset ? ` · ${matchedPreset.name}` : ''} (${hudBind.count} 锁 · 蜜罐币 ×${hudBind.honeyMult.toFixed(2)})：${hudBind.active.map((id) => BINDING_MAP[id].name).join(' / ')}`}
                       className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[10px] font-black ${
                         hudBind.isMasteryGlow
                           ? 'border-yellow-300 bg-gradient-to-r from-amber-950/90 to-rose-950/90 text-yellow-200'
@@ -17475,7 +17520,7 @@ export function HollowDungeonGame({
                       }`}
                     >
                       <PixelUiIcon name="lock" size={11} />
-                      <span>{hudBind.count}锁</span>
+                      <span>{matchedPreset ? matchedPreset.name : `${hudBind.count}锁`}</span>
                       <span className="ml-0.5 font-mono text-[9px] text-amber-300">
                         ×{hudBind.honeyMult.toFixed(2)}
                       </span>
