@@ -12,6 +12,7 @@ import { recordDailyLoopPillar } from './townGameplayLoop';
 export const ARCADE_META_STORAGE_KEY = 'dongdong_arcade_meta_v1';
 export const ARCADE_META_UPDATED_EVENT = 'furry-arcade-meta-updated';
 export const DAILY_ARCADE_CHALLENGE_REWARD = 25;
+export const MAX_RECENT_ARCADE_GAMES = 4;
 
 export interface ArcadeDailyChallengeState {
   date: string;
@@ -23,6 +24,18 @@ export interface ArcadeDailyChallengeState {
 export interface ArcadeMetaState {
   playedCounts: Record<string, number>;
   dailyChallenge: ArcadeDailyChallengeState;
+  recentGameIds?: string[];
+}
+
+export interface ArcadeCareerStats {
+  totalStars: number;
+  maxStars: number;
+  masteredCount: number;
+  playedCount: number;
+  unplayedCount: number;
+  totalPlays: number;
+  favoriteGameId: string | null;
+  recentGameIds: string[];
 }
 
 export interface ArcadeMasteryTier {
@@ -88,6 +101,21 @@ function sanitizePlayedCounts(raw: unknown): Record<string, number> {
   return result;
 }
 
+function sanitizeRecentGameIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    result.push(trimmed);
+    if (result.length >= MAX_RECENT_ARCADE_GAMES) break;
+  }
+  return result;
+}
+
 function normalizeDailyChallenge(
   raw: unknown,
   allGameIds?: readonly string[],
@@ -146,13 +174,13 @@ export function loadArcadeMeta(
   const fallback: ArcadeMetaState = {
     playedCounts: {},
     dailyChallenge: normalizeDailyChallenge(null, allGameIds, today),
+    recentGameIds: [],
   };
 
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return fallback;
-  }
-
   try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return fallback;
+    }
     const raw = window.localStorage.getItem(ARCADE_META_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<ArcadeMetaState> | null;
@@ -160,6 +188,7 @@ export function loadArcadeMeta(
     return {
       playedCounts: sanitizePlayedCounts(parsed.playedCounts),
       dailyChallenge: normalizeDailyChallenge(parsed.dailyChallenge, allGameIds, today),
+      recentGameIds: sanitizeRecentGameIds(parsed.recentGameIds),
     };
   } catch {
     return fallback;
@@ -167,8 +196,8 @@ export function loadArcadeMeta(
 }
 
 export function saveArcadeMeta(state: ArcadeMetaState): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
     const sanitized: ArcadeMetaState = {
       playedCounts: sanitizePlayedCounts(state.playedCounts),
       dailyChallenge: {
@@ -180,6 +209,7 @@ export function saveArcadeMeta(state: ArcadeMetaState): void {
         played: Boolean(state.dailyChallenge?.played),
         claimed: Boolean(state.dailyChallenge?.claimed && state.dailyChallenge?.played),
       },
+      recentGameIds: sanitizeRecentGameIds(state.recentGameIds),
     };
     window.localStorage.setItem(ARCADE_META_STORAGE_KEY, JSON.stringify(sanitized));
     emitArcadeMetaUpdated();
@@ -190,8 +220,9 @@ export function saveArcadeMeta(state: ArcadeMetaState): void {
 
 /**
  * Records an arcade game launch from either the Hub modal or the walkable Hall.
- * Increments play count, marks today's featured daily challenge as played on match,
- * persists to localStorage, notifies listeners, and lights up the 'arcade' daily loop pillar.
+ * Increments play count, updates the bounded recent-games history (last 4),
+ * marks today's featured daily challenge as played on match, persists to localStorage,
+ * notifies listeners, and lights up the 'arcade' daily loop pillar.
  */
 export function recordArcadeGameLaunch(
   gameId: string,
@@ -204,6 +235,11 @@ export function recordArcadeGameLaunch(
 
   const prevCount = state.playedCounts[safeId] ?? 0;
   const featuredId = state.dailyChallenge.gameId || getDailyFeaturedArcadeId(allGameIds, today);
+  const nextRecentGameIds = [
+    safeId,
+    ...sanitizeRecentGameIds(state.recentGameIds).filter((id) => id !== safeId),
+  ].slice(0, MAX_RECENT_ARCADE_GAMES);
+
   const nextState: ArcadeMetaState = {
     playedCounts: {
       ...state.playedCounts,
@@ -215,6 +251,7 @@ export function recordArcadeGameLaunch(
       played: state.dailyChallenge.played || (Boolean(featuredId) && safeId === featuredId),
       claimed: state.dailyChallenge.claimed,
     },
+    recentGameIds: nextRecentGameIds,
   };
 
   saveArcadeMeta(nextState);
@@ -254,6 +291,7 @@ export function claimDailyArcadeChallenge(
       ...dc,
       claimed: true,
     },
+    recentGameIds: sanitizeRecentGameIds(state.recentGameIds),
   };
   saveArcadeMeta(nextState);
 
@@ -319,5 +357,81 @@ export function getArcadeHubSummary(
     maxStars: allGameIds.length * 3,
     playedCounts: { ...state.playedCounts },
     dailyChallenge: { ...state.dailyChallenge },
+  };
+}
+
+/**
+ * Computes pure roster-wide Arcade Hall career statistics (total stars, mastery count,
+ * played/unplayed breakdown, total plays, favorite cabinet, and bounded recent game IDs).
+ * Safe in both browser and Node environments; never throws on missing storage or corrupted JSON.
+ */
+export function computeArcadeCareerStats(
+  rosterIds: readonly string[],
+  stateOverride?: ArcadeMetaState
+): ArcadeCareerStats {
+  const uniqueRoster: string[] = [];
+  const rosterSet = new Set<string>();
+  if (Array.isArray(rosterIds)) {
+    for (const rawId of rosterIds) {
+      if (typeof rawId !== 'string') continue;
+      const trimmed = rawId.trim();
+      if (!trimmed || rosterSet.has(trimmed)) continue;
+      rosterSet.add(trimmed);
+      uniqueRoster.push(trimmed);
+    }
+  }
+
+  let meta: ArcadeMetaState;
+  try {
+    meta = stateOverride ?? loadArcadeMeta(uniqueRoster);
+  } catch {
+    meta = {
+      playedCounts: {},
+      dailyChallenge: normalizeDailyChallenge(null, uniqueRoster),
+      recentGameIds: [],
+    };
+  }
+
+  const playedCounts = sanitizePlayedCounts(meta?.playedCounts);
+  let totalStars = 0;
+  let masteredCount = 0;
+  let playedCount = 0;
+  let unplayedCount = 0;
+  let totalPlays = 0;
+  let favoriteGameId: string | null = null;
+  let favoritePlays = 0;
+
+  for (const id of uniqueRoster) {
+    const count = playedCounts[id] ?? 0;
+    const tier = getArcadeMasteryTier(count);
+    totalStars += tier.stars;
+    if (tier.stars >= 3) {
+      masteredCount += 1;
+    }
+    if (count > 0) {
+      playedCount += 1;
+      totalPlays += count;
+      if (count > favoritePlays) {
+        favoritePlays = count;
+        favoriteGameId = id;
+      }
+    } else {
+      unplayedCount += 1;
+    }
+  }
+
+  const recentGameIds = sanitizeRecentGameIds(meta?.recentGameIds).filter((id) =>
+    rosterSet.has(id)
+  );
+
+  return {
+    totalStars,
+    maxStars: uniqueRoster.length * 3,
+    masteredCount,
+    playedCount,
+    unplayedCount,
+    totalPlays,
+    favoriteGameId,
+    recentGameIds,
   };
 }

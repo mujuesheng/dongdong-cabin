@@ -607,3 +607,392 @@ export function recordPetPlayInteraction(): {
     reactionLine: pickRandom(playLines),
   };
 }
+
+// ---------------------------------------------------------------------------
+// 6. Unlockable Pet Tricks & Daily Trick Practice (Round 75)
+// ---------------------------------------------------------------------------
+
+export const PET_TRICKS_STORAGE_KEY = 'dongdong_pet_tricks_v1';
+
+export type PetTrickAnimationKind = 'roll' | 'flip' | 'spin' | 'roar';
+
+export type PetTrickId = 'belly_roll' | 'whirl_spin' | 'sky_flip' | 'star_roar';
+
+export interface PetTrickDef {
+  readonly id: PetTrickId;
+  readonly name: string;
+  readonly unlockLevel: number;
+  readonly summary: string;
+  readonly animationKind: PetTrickAnimationKind;
+  readonly dailyXp: number;
+  readonly dailyMoodBoost: PetMood;
+  readonly reactions: readonly string[];
+}
+
+export interface PetTrickProgressState {
+  lastPracticedDateByTrick: Partial<Record<PetTrickId, string>>;
+  totalPerformances: number;
+}
+
+export interface PetTrickStatusEntry {
+  trick: PetTrickDef;
+  unlocked: boolean;
+  locked: boolean;
+  unlockLevel: number;
+  practicedToday: boolean;
+  dailyBonusAvailable: boolean;
+  lastPracticedDate: string;
+}
+
+export interface PetTrickStatusSnapshot {
+  level: number;
+  dateKey: string;
+  tricks: PetTrickStatusEntry[];
+  unlockedCount: number;
+  totalCount: number;
+  practicedTodayCount: number;
+  dailyAvailableCount: number;
+}
+
+export interface PerformPetTrickResult {
+  ok: boolean;
+  reason?: 'unknown_trick' | 'locked';
+  trick?: PetTrickDef;
+  gainedXp: number;
+  alreadyPracticedToday: boolean;
+  message: string;
+  state: PetBondState;
+  levelInfo: PetLevelInfo;
+  prevLevel: number;
+  leveledUp: boolean;
+  levelsGained: number;
+  levelUpGiftCoins: number;
+  coinsLeft: number;
+  moodBoosted: boolean;
+}
+
+export const PET_UNLOCKABLE_TRICKS: readonly PetTrickDef[] = [
+  {
+    id: 'belly_roll',
+    name: '滚地卖萌',
+    unlockLevel: 1,
+    summary: '在地毯上圆滚滚打个翻身，露出软乎乎的小肚皮求夸夸',
+    animationKind: 'roll',
+    dailyXp: 8,
+    dailyMoodBoost: 'happy',
+    reactions: [
+      '在地毯上圆滚滚打了个翻身，露出软乎乎的小肚皮求夸夸！',
+      '咕噜咕噜翻滚一圈停在你脚边，歪着小脑袋眨眼卖萌～',
+    ],
+  },
+  {
+    id: 'whirl_spin',
+    name: '旋风转圈',
+    unlockLevel: 2,
+    summary: '追着自己毛茸茸的小尾巴原地旋风转圈，卷起星星碎光',
+    animationKind: 'spin',
+    dailyXp: 12,
+    dailyMoodBoost: 'happy',
+    reactions: [
+      '追着毛茸茸的小尾巴原地旋风转圈，转完稳稳立正超得意！',
+      '小脚丫嗒嗒嗒划出亮晶晶的圆弧，尾巴甩成了金色小风车～',
+    ],
+  },
+  {
+    id: 'sky_flip',
+    name: '腾空后空翻',
+    unlockLevel: 4,
+    summary: '蓄力一蹬腾空完成帅气后空翻，稳稳落回毛绒地毯中央',
+    animationKind: 'flip',
+    dailyXp: 18,
+    dailyMoodBoost: 'ecstatic',
+    reactions: [
+      '蓄力一蹬腾空画出完美抛物线，帅气后空翻稳稳落地！',
+      '空中灵巧翻身还顺手甩出一串星光，不愧是小屋特技明星！',
+    ],
+  },
+  {
+    id: 'star_roar',
+    name: '奶凶星光吼',
+    unlockLevel: 6,
+    summary: '昂首挺胸发出超有气势的奶凶咆哮，震出漫天幸运火花',
+    animationKind: 'roar',
+    dailyXp: 24,
+    dailyMoodBoost: 'ecstatic',
+    reactions: [
+      '昂起小下巴发出奶凶星光咆哮“嗷呜——”，满屋好运火花四溅！',
+      '气势十足地深吸一口气奶凶大吼，威风凛凛又可爱到犯规！',
+    ],
+  },
+] as const;
+
+const MOOD_RANK: Record<PetMood, number> = {
+  cozy: 0,
+  happy: 1,
+  ecstatic: 2,
+};
+
+function elevateMood(current: PetMood, target: PetMood): PetMood {
+  return MOOD_RANK[target] > MOOD_RANK[current] ? target : current;
+}
+
+function createDefaultPetTricksState(): PetTrickProgressState {
+  return {
+    lastPracticedDateByTrick: {},
+    totalPerformances: 0,
+  };
+}
+
+export function loadPetTricksState(): PetTrickProgressState {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return createDefaultPetTricksState();
+    }
+    const raw = window.localStorage.getItem(PET_TRICKS_STORAGE_KEY);
+    if (!raw) {
+      return createDefaultPetTricksState();
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return createDefaultPetTricksState();
+    }
+    const obj = parsed as Record<string, unknown>;
+    const rawMap =
+      obj.lastPracticedDateByTrick &&
+      typeof obj.lastPracticedDateByTrick === 'object' &&
+      !Array.isArray(obj.lastPracticedDateByTrick)
+        ? (obj.lastPracticedDateByTrick as Record<string, unknown>)
+        : {};
+    const lastPracticedDateByTrick: Partial<Record<PetTrickId, string>> = {};
+    for (const trick of PET_UNLOCKABLE_TRICKS) {
+      const value = rawMap[trick.id];
+      if (typeof value === 'string' && value.length > 0) {
+        lastPracticedDateByTrick[trick.id] = value;
+      }
+    }
+    return {
+      lastPracticedDateByTrick,
+      totalPerformances: toSafeNonNegInt(obj.totalPerformances, 0),
+    };
+  } catch {
+    return createDefaultPetTricksState();
+  }
+}
+
+function savePetTricksState(state: PetTrickProgressState): PetTrickProgressState {
+  const sanitizedMap: Partial<Record<PetTrickId, string>> = {};
+  for (const trick of PET_UNLOCKABLE_TRICKS) {
+    const value = state.lastPracticedDateByTrick[trick.id];
+    if (typeof value === 'string' && value.length > 0) {
+      sanitizedMap[trick.id] = value;
+    }
+  }
+  const sanitized: PetTrickProgressState = {
+    lastPracticedDateByTrick: sanitizedMap,
+    totalPerformances: toSafeNonNegInt(state.totalPerformances, 0),
+  };
+
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        PET_TRICKS_STORAGE_KEY,
+        JSON.stringify(sanitized)
+      );
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors gracefully.
+  }
+
+  return sanitized;
+}
+
+export function getPetTrickById(trickId: string): PetTrickDef | undefined {
+  return PET_UNLOCKABLE_TRICKS.find((t) => t.id === trickId);
+}
+
+/**
+ * Returns unlocked/locked status and today's daily practice bonus availability
+ * for all 4 unlockable pet tricks.
+ */
+export function getPetTrickStatus(
+  petState?: PetBondState,
+  now: Date = new Date()
+): PetTrickStatusSnapshot {
+  const resolvedState = petState ?? loadPetBondState();
+  const levelInfo = getPetLevelInfo(resolvedState.xp);
+  const level = Math.max(1, resolvedState.level || levelInfo.level);
+  const dateKey = getTodayDateKey(now);
+  const tricksState = loadPetTricksState();
+
+  const tricks: PetTrickStatusEntry[] = PET_UNLOCKABLE_TRICKS.map((trick) => {
+    const unlocked = level >= trick.unlockLevel;
+    const lastPracticedDate = tricksState.lastPracticedDateByTrick[trick.id] ?? '';
+    const practicedToday = lastPracticedDate === dateKey;
+    return {
+      trick,
+      unlocked,
+      locked: !unlocked,
+      unlockLevel: trick.unlockLevel,
+      practicedToday,
+      dailyBonusAvailable: unlocked && !practicedToday,
+      lastPracticedDate,
+    };
+  });
+
+  const unlockedCount = tricks.filter((item) => item.unlocked).length;
+  const practicedTodayCount = tricks.filter(
+    (item) => item.unlocked && item.practicedToday
+  ).length;
+  const dailyAvailableCount = tricks.filter(
+    (item) => item.dailyBonusAvailable
+  ).length;
+
+  return {
+    level,
+    dateKey,
+    tricks,
+    unlockedCount,
+    totalCount: tricks.length,
+    practicedTodayCount,
+    dailyAvailableCount,
+  };
+}
+
+/**
+ * Performs an unlockable pet trick:
+ * - Validates unlock level against current pet bond level
+ * - Grants daily XP & mood boost idempotently once per trick per calendar day
+ *   (persisted cleanly in `dongdong_pet_tricks_v1`, try/catch safe)
+ * - Awards celebratory 升级礼盒 Honey Coins if daily trick XP triggers a level-up
+ */
+export function performPetTrick(
+  trickId: PetTrickId | string
+): PerformPetTrickResult {
+  const currentState = loadPetBondState();
+  const currentLevelInfo = getPetLevelInfo(currentState.xp);
+  const trick = getPetTrickById(trickId);
+
+  if (!trick) {
+    return {
+      ok: false,
+      reason: 'unknown_trick',
+      gainedXp: 0,
+      alreadyPracticedToday: false,
+      message: '未找到这项萌宠才艺，换一个指令试试吧～',
+      state: currentState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: getTownHoneyCoins(),
+      moodBoosted: false,
+    };
+  }
+
+  if (currentLevelInfo.level < trick.unlockLevel) {
+    return {
+      ok: false,
+      reason: 'locked',
+      trick,
+      gainedXp: 0,
+      alreadyPracticedToday: false,
+      message: `亲密度达到 Lv.${trick.unlockLevel} 即可解锁「${trick.name}」才艺！`,
+      state: currentState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: getTownHoneyCoins(),
+      moodBoosted: false,
+    };
+  }
+
+  const todayKey = getTodayDateKey();
+  const tricksState = loadPetTricksState();
+  const alreadyPracticedToday =
+    tricksState.lastPracticedDateByTrick[trick.id] === todayKey;
+
+  const reactionLine = pickRandom(trick.reactions);
+
+  if (alreadyPracticedToday) {
+    savePetTricksState({
+      lastPracticedDateByTrick: tricksState.lastPracticedDateByTrick,
+      totalPerformances: tricksState.totalPerformances + 1,
+    });
+    const nextState = savePetBondState({
+      ...currentState,
+      playsCount: currentState.playsCount + 1,
+    });
+    return {
+      ok: true,
+      trick,
+      gainedXp: 0,
+      alreadyPracticedToday: true,
+      message: reactionLine,
+      state: nextState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: getTownHoneyCoins(),
+      moodBoosted: false,
+    };
+  }
+
+  const gainedXp = trick.dailyXp;
+  const prevLevel = currentLevelInfo.level;
+  const nextXp = currentState.xp + gainedXp;
+  const nextLevelInfo = getPetLevelInfo(nextXp);
+  const levelsGained = Math.max(0, nextLevelInfo.level - prevLevel);
+  const leveledUp = levelsGained > 0;
+
+  let levelUpGiftCoins = 0;
+  if (leveledUp) {
+    for (let lv = prevLevel + 1; lv <= nextLevelInfo.level; lv++) {
+      levelUpGiftCoins += getLevelGiftCoins(lv);
+    }
+    if (levelUpGiftCoins > 0) {
+      addTownHoneyCoins(levelUpGiftCoins);
+    }
+  }
+
+  const nextMood: PetMood = leveledUp
+    ? 'ecstatic'
+    : elevateMood(currentState.mood, trick.dailyMoodBoost);
+  const moodBoosted = MOOD_RANK[nextMood] >= MOOD_RANK[trick.dailyMoodBoost];
+
+  const nextState = savePetBondState({
+    ...currentState,
+    xp: nextXp,
+    level: nextLevelInfo.level,
+    playsCount: currentState.playsCount + 1,
+    mood: nextMood,
+  });
+
+  savePetTricksState({
+    lastPracticedDateByTrick: {
+      ...tricksState.lastPracticedDateByTrick,
+      [trick.id]: todayKey,
+    },
+    totalPerformances: tricksState.totalPerformances + 1,
+  });
+
+  return {
+    ok: true,
+    trick,
+    gainedXp,
+    alreadyPracticedToday: false,
+    message: reactionLine,
+    state: nextState,
+    levelInfo: nextLevelInfo,
+    prevLevel,
+    leveledUp,
+    levelsGained,
+    levelUpGiftCoins,
+    coinsLeft: getTownHoneyCoins(),
+    moodBoosted,
+  };
+}

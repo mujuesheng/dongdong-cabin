@@ -1126,3 +1126,196 @@ export function getAllFriendKeepsakeStatuses(): FriendKeepsakeStatus[] {
     };
   });
 }
+
+export interface FriendFavoriteDishMeta {
+  readonly friendId: FriendBondId;
+  readonly dishId: string;
+  readonly dishName: string;
+  readonly flavorNote: string;
+}
+
+/**
+ * Canonical signature cooked-dish wishlists for all 7 core Furry Town friends.
+ * Every `dishId` and `dishName` maps 1:1 to `COOKING_RECIPES` in `townCooking.ts`
+ * and satisfies the friend's favorite-dish affinity keywords for bonus Bond XP.
+ */
+export const FRIEND_FAVORITE_DISHES: Readonly<Record<FriendBondId, FriendFavoriteDishMeta>> = {
+  dongdong: {
+    friendId: 'dongdong',
+    dishId: 'honey_butter_croissant',
+    dishName: '蜂蜜黄油可颂',
+    flavorNote: '刚出炉刷满槐花蜜的酥脆月牙可颂，配阁楼暖茶与黑胶旋律刚好合拍。',
+  },
+  cuicuisha: {
+    friendId: 'cuicuisha',
+    dishId: 'pan_fried_crucian',
+    dishName: '香煎小溪鲫鱼',
+    flavorNote: '铜锅慢煎至鱼皮金黄酥脆的家常鲜味，游艺厅连胜归来最解馋的补给。',
+  },
+  mingsu: {
+    friendId: 'mingsu',
+    dishId: 'fox_tonkotsu_ramen',
+    dishName: '狐狸秘制豚骨拉面',
+    flavorNote: '八小时慢熬浓白豚骨配溏心蛋与炙烤叉烧，深夜巡街归来的头号挚爱。',
+  },
+  xiaoyu: {
+    friendId: 'xiaoyu',
+    dishId: 'moon_blueberry_pancake',
+    dishName: '月光蓝莓松饼塔',
+    flavorNote: '三层云朵松饼淋上星夜蓝莓果酱，像极光雪夜初晴时分的一缕甜暖。',
+  },
+  ramian: {
+    friendId: 'ramian',
+    dishId: 'onsen_seafood_hotpot',
+    dishName: '温泉极品海鲜锅',
+    flavorNote: '山泉高汤与鲜活河鲜咕嘟同沸，熬汤主厨休班试味最爱的一锅浓鲜。',
+  },
+  rf_cui: {
+    friendId: 'rf_cui',
+    dishId: 'celestial_fox_bento',
+    dishName: '星穹九尾御膳盒',
+    flavorNote: '汇集绒谷珍馐与秘藏花蜜的星穹九宫格御膳，最契合星弦魔导士的雅致品味。',
+  },
+  lingxun: {
+    friendId: 'lingxun',
+    dishId: 'stardew_koi_sushi',
+    dishName: '绒溪锦鲤寿司拼盘',
+    flavorNote: '晶莹锦鲤鱼生佐醋香珍珠米与紫苏清香，风系龙探店清单上的 S 级珍味。',
+  },
+};
+
+export function getFriendFavoriteDish(friendId: string): FriendFavoriteDishMeta | null {
+  const canonical = resolveFriendBondId(friendId);
+  return canonical ? FRIEND_FAVORITE_DISHES[canonical] : null;
+}
+
+export interface FriendBondMilestoneNode {
+  readonly level: 1 | 2 | 3 | 4 | 5;
+  readonly title: string;
+  readonly rewardSummary: string;
+  readonly xpRequired: number;
+  readonly reached: boolean;
+}
+
+const FRIEND_MILESTONE_PERK_SUMMARIES: Readonly<
+  Record<FriendBondId, { readonly lv3Perk: string; readonly lv5Perk: string }>
+> = {
+  dongdong: {
+    lv3Perk: '农场收益 +15%',
+    lv5Perk: '农场收益 +30%',
+  },
+  cuicuisha: {
+    lv3Perk: '游艺厅币 +10%',
+    lv5Perk: '游艺厅币 +20%',
+  },
+  mingsu: {
+    lv3Perk: '冲刺CD -8% · 速 +5%',
+    lv5Perk: '冲刺CD -15% · 速 +10%',
+  },
+  xiaoyu: {
+    lv3Perk: '悬赏奖励 +15%',
+    lv5Perk: '悬赏奖励 +30%',
+  },
+  ramian: {
+    lv3Perk: '料理售价 +12%',
+    lv5Perk: '售价 +25% · 保底高星',
+  },
+  rf_cui: {
+    lv3Perk: '繁荣建设 9 折',
+    lv5Perk: '繁荣建设 8 折',
+  },
+  lingxun: {
+    lv3Perk: '钓鱼稀有 +15%',
+    lv5Perk: '钓鱼稀有 +35%',
+  },
+};
+
+/**
+ * Returns the complete 5-step Lv.1 -> Lv.5 bond progression timeline for a friend,
+ * including per-tier XP thresholds, passive perks, and the Lv.5 Keepsake Medal preview.
+ */
+export function getFriendBondTimeline(friendId: string): FriendBondMilestoneNode[] {
+  const canonical = resolveFriendBondId(friendId);
+  if (!canonical) {
+    return [
+      {
+        level: 1,
+        title: BASE_LEVEL_TITLES[0],
+        rewardSummary: '开启日常赠礼与料理心愿',
+        xpRequired: FRIEND_BOND_THRESHOLDS[0],
+        reached: true,
+      },
+      {
+        level: 2,
+        title: BASE_LEVEL_TITLES[1],
+        rewardSummary: '解锁熟络心声与专属问候',
+        xpRequired: FRIEND_BOND_THRESHOLDS[1],
+        reached: false,
+      },
+      {
+        level: 3,
+        title: BASE_LEVEL_TITLES[2],
+        rewardSummary: '解锁亲友半阶被动祝福',
+        xpRequired: FRIEND_BOND_THRESHOLDS[2],
+        reached: false,
+      },
+      {
+        level: 4,
+        title: BASE_LEVEL_TITLES[3],
+        rewardSummary: '解锁高亲密专属赠礼台词',
+        xpRequired: FRIEND_BOND_THRESHOLDS[3],
+        reached: false,
+      },
+      {
+        level: 5,
+        title: BASE_LEVEL_TITLES[4],
+        rewardSummary: '满绊专属信物 · 回忆小剧场',
+        xpRequired: FRIEND_BOND_THRESHOLDS[4],
+        reached: false,
+      },
+    ];
+  }
+
+  const info = getFriendBondInfo(canonical);
+  const keepsake = FRIEND_KEEPSAKES[canonical];
+  const perk = FRIEND_MILESTONE_PERK_SUMMARIES[canonical];
+  const dish = FRIEND_FAVORITE_DISHES[canonical];
+
+  return [
+    {
+      level: 1,
+      title: getFriendBondTierTitle(canonical, 1),
+      rewardSummary: `开启赠礼 · 心愿「${dish.dishName}」`,
+      xpRequired: FRIEND_BOND_THRESHOLDS[0],
+      reached: info.level >= 1,
+    },
+    {
+      level: 2,
+      title: getFriendBondTierTitle(canonical, 2),
+      rewardSummary: '解锁熟络阶段里程碑心声',
+      xpRequired: FRIEND_BOND_THRESHOLDS[1],
+      reached: info.level >= 2,
+    },
+    {
+      level: 3,
+      title: getFriendBondTierTitle(canonical, 3),
+      rewardSummary: `被动祝福：${perk.lv3Perk}`,
+      xpRequired: FRIEND_BOND_THRESHOLDS[2],
+      reached: info.level >= 3,
+    },
+    {
+      level: 4,
+      title: getFriendBondTierTitle(canonical, 4),
+      rewardSummary: '高亲密专属台词 · 深层心事',
+      xpRequired: FRIEND_BOND_THRESHOLDS[3],
+      reached: info.level >= 4,
+    },
+    {
+      level: 5,
+      title: getFriendBondTierTitle(canonical, 5),
+      rewardSummary: `信物「${keepsake.name}」· ${perk.lv5Perk}`,
+      xpRequired: FRIEND_BOND_THRESHOLDS[4],
+      reached: info.level >= 5,
+    },
+  ];
+}

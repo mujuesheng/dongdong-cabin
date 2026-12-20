@@ -330,6 +330,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const [likingIds, setLikingIds] = useState<Set<number>>(() => new Set());
   const [equippedTitle, setEquippedTitle] = useState<PassportTitleDef>(() => getEquippedTitle());
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const justPinnedTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
 
@@ -421,12 +423,20 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     void fetchEntries();
   }, [open, character.nickname, fetchEntries, clearPinnedTimer]);
 
-  // ESC key close (guard IME composition; blur active input/textarea first, close on second ESC)
+  // Fullscreen-first ESC key close (guard IME composition; exit fullscreen -> blur active input -> close)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         const activeEl = document.activeElement as HTMLElement | null;
         if (
           activeEl &&
@@ -505,6 +515,14 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     }
   };
 
+  const handleNicknameKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'Enter' && message.trim().length < 2) {
+      e.preventDefault();
+      messageTextareaRef.current?.focus();
+    }
+  };
+
   const handleTextareaKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -569,11 +587,12 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     >
       {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div
-        className="px-modal group/modal max-h-[96dvh] w-full max-w-5xl"
+        ref={modalRef}
+        className="px-modal group/modal h-[min(95dvh,740px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Pixel Wooden Header */}
-        <div className="px-modal-head flex-nowrap !py-1.5 px-3 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 px-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="mail" size={16} />
@@ -581,9 +600,13 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
             <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               访客留言板
             </h2>
-            <span className="px-plate shrink-0 !py-0.5 text-[11px]">
+            <span className="px-plate shrink-0 !py-0.5 text-[11px] tabular-nums">
               <PixelUiIcon name="sparkle" size={11} />
-              <span>{entries.length} 张明信片</span>
+              <span>
+                {colorFilter === 'all'
+                  ? `${entries.length} 张明信片`
+                  : `${displayedEntries.length} / ${entries.length} 张明信片`}
+              </span>
             </span>
             <span className="px-plate hidden shrink-0 !py-0.5 text-[11px] md:inline-flex">
               <PixelUiIcon name={speciesIcon} size={11} />
@@ -689,6 +712,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         value={nickname}
                         maxLength={24}
                         onChange={(e) => setNickname(e.target.value)}
+                        onKeyDown={handleNicknameKeyDown}
                         placeholder="你的昵称"
                         className="mt-0.5 w-full min-w-0 border-2 bg-white/95 px-2 py-0.5 text-xs font-extrabold outline-none focus:bg-white"
                         style={{
@@ -758,6 +782,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                         <button
                           key={paper.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => {
                             soundEngine.playClick();
                             setCardColor(paper.id);
@@ -827,6 +852,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 {/* Postcard Message Textarea */}
                 <div className="relative">
                   <textarea
+                    ref={messageTextareaRef}
+                    aria-label="明信片留言内容"
                     value={message}
                     maxLength={220}
                     rows={4}
@@ -848,7 +875,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 {/* Error + Submit Footer */}
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className={`font-mono text-[11px] font-black ${
+                    className={`font-mono text-[11px] font-black tabular-nums ${
                       charCount > 200 ? 'text-rose-700' : ''
                     }`}
                     style={charCount <= 200 ? { color: activePaper.subTextColor } : undefined}
@@ -891,6 +918,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
+                    aria-pressed={colorFilter === 'all'}
                     onClick={() => {
                       soundEngine.playClick();
                       setColorFilter('all');
@@ -902,7 +930,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                     }`}
                   >
                     <span>★ 全部</span>
-                    <span className="font-mono text-[10px] opacity-85">{entries.length}</span>
+                    <span className="font-mono text-[10px] tabular-nums opacity-85">{entries.length}</span>
                   </button>
 
                   {PAPER_THEMES.map((paper) => {
@@ -912,6 +940,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                       <button
                         key={paper.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => {
                           soundEngine.playClick();
                           setColorFilter(active ? 'all' : paper.id);
@@ -934,7 +963,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                           }}
                         />
                         <span>{paper.shortLabel}</span>
-                        <span className="font-mono text-[10px] opacity-80">{count}</span>
+                        <span className="font-mono text-[10px] tabular-nums opacity-80">{count}</span>
                       </button>
                     );
                   })}
@@ -944,6 +973,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
+                    aria-pressed={sortMode === 'latest'}
                     onClick={() => {
                       soundEngine.playClick();
                       setSortMode('latest');
@@ -959,6 +989,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                   </button>
                   <button
                     type="button"
+                    aria-pressed={sortMode === 'likes'}
                     onClick={() => {
                       soundEngine.playClick();
                       setSortMode('likes');
@@ -1130,7 +1161,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                               >
                                 <PixelUiIcon name={entrySticker.icon} size={15} />
                                 <span
-                                  className="mt-0.5 font-mono text-[7px] font-extrabold tracking-tight leading-none"
+                                  className="mt-0.5 font-mono text-[7px] font-extrabold tracking-tight tabular-nums leading-none"
                                   style={{ color: paper.subTextColor }}
                                 >
                                   #{entry.id}
@@ -1156,7 +1187,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                             style={{ borderColor: paper.ruleColor }}
                           >
                             <span
-                              className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-[10px] font-semibold"
+                              className="inline-flex min-w-0 items-center gap-1 truncate font-mono text-[10px] font-semibold tabular-nums"
                               style={{ color: paper.subTextColor }}
                             >
                               <PixelUiIcon name="clock" size={11} />

@@ -270,6 +270,8 @@ export function PixelCanvasStudioModal({
   const [undoStack, setUndoStack] = useState<string[][]>([]);
   const [hoverCell, setHoverCell] = useState<{ col: number; row: number } | null>(null);
   const [hasSavedOnWall, setHasSavedOnWall] = useState<boolean>(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [justAppliedToCabin, setJustAppliedToCabin] = useState<boolean>(false);
   const [firstRewardClaimed, setFirstRewardClaimed] = useState<boolean>(false);
   const [statusToast, setStatusToast] = useState<{
     text: string;
@@ -290,6 +292,7 @@ export function PixelCanvasStudioModal({
   const strokeSnapshotRef = useRef<string[] | null>(null);
   const strokeMutatedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
+  const applyConfirmTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback(
     (
@@ -314,6 +317,9 @@ export function PixelCanvasStudioModal({
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (applyConfirmTimerRef.current !== null) {
+        window.clearTimeout(applyConfirmTimerRef.current);
+      }
     };
   }, []);
 
@@ -323,6 +329,8 @@ export function PixelCanvasStudioModal({
     const saved = loadCustomMural();
     setGrid(saved ?? createEmptyMuralGrid());
     setHasSavedOnWall(Boolean(saved));
+    setHasUnsavedChanges(false);
+    setJustAppliedToCabin(false);
     setUndoStack([]);
     setHoverCell(null);
     setStatusToast(null);
@@ -334,6 +342,8 @@ export function PixelCanvasStudioModal({
   }, [open]);
 
   const pushUndoSnapshot = useCallback((snapshot: string[]) => {
+    setHasUnsavedChanges(true);
+    setJustAppliedToCabin(false);
     setUndoStack((prev) => {
       const next = [...prev, snapshot];
       return next.length > MAX_UNDO_STEPS ? next.slice(next.length - MAX_UNDO_STEPS) : next;
@@ -345,6 +355,8 @@ export function PixelCanvasStudioModal({
       if (prev.length === 0) return prev;
       const last = prev[prev.length - 1];
       setGrid(last);
+      setHasUnsavedChanges(true);
+      setJustAppliedToCabin(false);
       soundEngine.playClick();
       return prev.slice(0, -1);
     });
@@ -376,6 +388,7 @@ export function PixelCanvasStudioModal({
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
@@ -828,6 +841,8 @@ export function PixelCanvasStudioModal({
     if (!painted) {
       clearCustomMural();
       setHasSavedOnWall(false);
+      setHasUnsavedChanges(false);
+      setJustAppliedToCabin(false);
       soundEngine.playClick();
       showToast('画布为空，已从客厅墙面取下自定义挂画', 'info', 'decor');
       return;
@@ -835,6 +850,15 @@ export function PixelCanvasStudioModal({
 
     saveCustomMural(grid);
     setHasSavedOnWall(true);
+    setHasUnsavedChanges(false);
+    setJustAppliedToCabin(true);
+    if (applyConfirmTimerRef.current !== null) {
+      window.clearTimeout(applyConfirmTimerRef.current);
+    }
+    applyConfirmTimerRef.current = window.setTimeout(() => {
+      setJustAppliedToCabin(false);
+      applyConfirmTimerRef.current = null;
+    }, 3400);
     soundEngine.playSecretUnlock();
 
     let rewardedNow = false;
@@ -852,13 +876,14 @@ export function PixelCanvasStudioModal({
     if (rewardedNow) {
       showToast('挂画已装裱上客厅墙！首次像素艺术家奖励 +15 蜜罐币！', 'gold', 'honey');
     } else {
-      showToast('挂画已挂上客厅墙面！回到一楼客厅即可实时欣赏~', 'green', 'check');
+      showToast('挂画已同步挂上客厅墙面！回到一楼客厅即可实时欣赏~', 'green', 'check');
     }
   };
 
   const handleUnhangWall = () => {
     clearCustomMural();
     setHasSavedOnWall(false);
+    setJustAppliedToCabin(false);
     soundEngine.playClick();
     showToast('已从客厅墙面取下挂画（当前画板内容保留）', 'info', 'decor');
   };
@@ -908,6 +933,19 @@ export function PixelCanvasStudioModal({
     [activePaletteId]
   );
 
+  const activePaletteIndex = useMemo(
+    () => CURATED_PALETTES.findIndex((p) => p.id === activePalette.id) + 1,
+    [activePalette.id]
+  );
+
+  const activeColorSlotIndex = useMemo(
+    () =>
+      activePalette.colors.findIndex(
+        (c) => c.hex.toLowerCase() === activeColor.toLowerCase()
+      ) + 1,
+    [activePalette, activeColor]
+  );
+
   if (!open) return null;
 
   const activeColorName =
@@ -942,10 +980,16 @@ export function PixelCanvasStudioModal({
                 像素画板工坊
               </h2>
               {!firstRewardClaimed && (
-                <span className="px-badge shrink-0">
+                <span className="px-badge shrink-0 tabular-nums">
                   <PixelUiIcon name="sparkle" size={12} />
                   <span>首画 +15</span>
                   <PixelUiIcon name="honey" size={12} />
+                </span>
+              )}
+              {justAppliedToCabin && (
+                <span className="px-plate hidden shrink-0 !border-[#14532d] !bg-[#dcfce7] !py-0.5 text-[10px] !text-[#14532d] sm:inline-flex">
+                  <PixelUiIcon name="check" size={11} />
+                  <span>已同步客厅墙面</span>
                 </span>
               )}
               {mirrorMode && (
@@ -969,7 +1013,9 @@ export function PixelCanvasStudioModal({
         {/* Status Toast Banner */}
         {statusToast && (
           <div
-            className={`flex shrink-0 items-center gap-1.5 border-b-2 border-[var(--px-ink)] px-4 py-1 text-xs font-black ${
+            role="status"
+            aria-live="polite"
+            className={`flex shrink-0 items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-4 py-1 text-xs font-black ${
               statusToast.tone === 'gold'
                 ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
@@ -977,8 +1023,18 @@ export function PixelCanvasStudioModal({
                 : 'bg-[#fff5d6] text-[#3b210e]'
             }`}
           >
-            <PixelUiIcon name={statusToast.icon} size={14} />
-            <span>{statusToast.text}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <PixelUiIcon name={statusToast.icon} size={14} />
+              <span className="truncate">{statusToast.text}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusToast(null)}
+              className="px-btn !min-h-0 !px-1 !py-0.5 shrink-0"
+              aria-label="关闭提示"
+            >
+              <X className="h-3 w-3" />
+            </button>
           </div>
         )}
 
@@ -1092,7 +1148,7 @@ export function PixelCanvasStudioModal({
                     <Undo2 className="h-3.5 w-3.5" />
                     <span>撤销</span>
                     {undoStack.length > 0 && (
-                      <span className="border border-[var(--px-ink)] bg-[#381e0c]/15 px-1 text-[10px]">
+                      <span className="border border-[var(--px-ink)] bg-[#381e0c]/15 px-1 text-[10px] tabular-nums">
                         {undoStack.length}
                       </span>
                     )}
@@ -1141,7 +1197,7 @@ export function PixelCanvasStudioModal({
                   </div>
                 </div>
                 <div className="mt-1.5 flex w-full max-w-[460px] shrink-0 items-center justify-between gap-2 text-[11px] font-bold text-[#4a2612] [[data-px-fullscreen=true]_&]:max-w-full">
-                  <span className="truncate">
+                  <span className="truncate tabular-nums">
                     {hoverCell
                       ? `坐标 (${hoverCell.col + 1}, ${hoverCell.row + 1})${
                           mirrorMode && tool !== 'eyedropper'
@@ -1192,13 +1248,22 @@ export function PixelCanvasStudioModal({
                       );
                     })}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[#6b4222]">
+                  <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold text-[#3b210e]">
+                    <span className="hidden items-center gap-1 border border-[var(--px-ink)] bg-[#fae094] px-1.5 py-[1px] text-[10px] font-black tabular-nums text-[#381e0c] sm:inline-flex">
+                      <span>色板 {activePaletteIndex}/{CURATED_PALETTES.length}</span>
+                      <span>·</span>
+                      <span>
+                        {activeColorSlotIndex > 0
+                          ? `#${String(activeColorSlotIndex).padStart(2, '0')}/${activePalette.colors.length}`
+                          : `${activePalette.colors.length} 色`}
+                      </span>
+                    </span>
                     <span
-                      className="inline-block h-4 w-4 border-2 border-[var(--px-ink)]"
+                      className="inline-block h-4 w-4 shrink-0 border-2 border-[var(--px-ink)]"
                       style={{ backgroundColor: activeColor }}
                     />
                     <span>{activeColorName}</span>
-                    <span className="font-mono text-[10px] opacity-80">
+                    <span className="font-mono text-[10px] tabular-nums opacity-80">
                       {activeColor.toUpperCase()}
                     </span>
                   </div>
@@ -1243,13 +1308,26 @@ export function PixelCanvasStudioModal({
                     <span>客厅墙面挂画实时预览</span>
                   </div>
                   <span
-                    className={`border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
-                      hasSavedOnWall
+                    className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
+                      justAppliedToCabin
+                        ? 'bg-[#248f55] text-[#fffbeb]'
+                        : hasSavedOnWall && !hasUnsavedChanges
                         ? 'bg-[#dcfce7] text-[#14532d]'
+                        : hasSavedOnWall && hasUnsavedChanges
+                        ? 'bg-[#fae094] text-[#381e0c]'
                         : 'bg-[#fef3c7] text-[#78350f]'
                     }`}
                   >
-                    {hasSavedOnWall ? '已挂墙展示' : '待挂墙'}
+                    {justAppliedToCabin && <PixelUiIcon name="check" size={10} />}
+                    <span>
+                      {justAppliedToCabin
+                        ? '刚刚已同步上墙'
+                        : hasSavedOnWall && !hasUnsavedChanges
+                        ? '已挂墙展示'
+                        : hasSavedOnWall && hasUnsavedChanges
+                        ? '待同步更新'
+                        : '待挂墙'}
+                    </span>
                   </span>
                 </div>
                 <div className="flex justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
@@ -1288,7 +1366,7 @@ export function PixelCanvasStudioModal({
                         <div className="truncate text-xs font-black text-[#3b210e]">
                           {tpl.name}
                         </div>
-                        <div className="text-[10px] font-semibold text-[#754a26]">16×16 像素</div>
+                        <div className="text-[10px] font-semibold tabular-nums text-[#754a26]">16×16 像素</div>
                       </div>
                     </button>
                   ))}
@@ -1300,10 +1378,20 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className="px-btn px-btn-accent w-full py-2 text-sm"
+                  className={`px-btn w-full py-2 text-sm ${
+                    justAppliedToCabin
+                      ? '!bg-[#248f55] !bg-none !text-[#fffbeb]'
+                      : 'px-btn-accent'
+                  }`}
                 >
-                  <PixelUiIcon name="save" size={16} />
-                  <span>挂到客厅墙上 (保存)</span>
+                  <PixelUiIcon name={justAppliedToCabin ? 'check' : 'save'} size={16} />
+                  <span>
+                    {justAppliedToCabin
+                      ? '已同步挂至客厅墙面！'
+                      : hasSavedOnWall && hasUnsavedChanges
+                      ? '同步更新客厅墙面挂画'
+                      : '挂到客厅墙上 (保存)'}
+                  </span>
                 </button>
 
                 <button

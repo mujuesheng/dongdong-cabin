@@ -2,15 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
+import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import {
   DAILY_LOOP_COMBO_TIERS,
   DAILY_LOOP_PILLAR_LABELS,
   GAMEPLAY_LOOP_CHANGED_EVENT,
   claimDailyLoopComboBonus,
+  getActiveTownBonusesSummary,
   getDailyLoopStreakSummary,
   type DailyLoopPillarId,
   type DailyLoopStreakSummary,
+  type TownActiveBonusItem,
+  type TownActiveBonusSource,
 } from '../lib/townGameplayLoop';
 import {
   claimDailyGrandChest,
@@ -55,6 +59,20 @@ const DAILY_LOOP_PILLARS: readonly {
   { id: 'explore', icon: 'map' },
   { id: 'daily_quest', icon: 'notes' },
 ] as const;
+
+const BONUS_SOURCE_ICON: Readonly<Record<TownActiveBonusSource, PixelUiIconName>> = {
+  prosperity: 'crown',
+  keepsake: 'heart',
+  fortune: 'fortune',
+  streak: 'star',
+};
+
+const BONUS_SOURCE_TAG: Readonly<Record<TownActiveBonusSource, string>> = {
+  prosperity: '繁荣',
+  keepsake: '信物',
+  fortune: '御神签',
+  streak: '连环',
+};
 
 function formatDateLabel(dateKey: string): string {
   const parts = dateKey.split('-').map((n) => Number(n));
@@ -290,12 +308,16 @@ export function DailyQuestsModal({
   const [bonusBreakdown, setBonusBreakdown] = useState<DailyQuestBonusBreakdown>(() =>
     getDailyQuestBonusBreakdown()
   );
+  const [activeBonuses, setActiveBonuses] = useState<TownActiveBonusItem[]>(() =>
+    getActiveTownBonusesSummary()
+  );
   const [honeyCoins, setHoneyCoins] = useState<number>(() =>
     getTownHoneyCoins()
   );
   const [recentClaimId, setRecentClaimId] = useState<string | null>(null);
   const [toast, setToast] = useState<RewardToast | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
@@ -303,6 +325,7 @@ export function DailyQuestsModal({
     setBoard(loadDailyQuestBoard());
     setLoopSummary(getDailyLoopStreakSummary());
     setBonusBreakdown(getDailyQuestBonusBreakdown());
+    setActiveBonuses(getActiveTownBonusesSummary());
     setHoneyCoins(getTownHoneyCoins());
   }, []);
 
@@ -334,21 +357,31 @@ export function DailyQuestsModal({
     window.addEventListener('focus', handleSync);
     window.addEventListener('dongdong:coins-changed', handleSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
+    window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleSync);
     return () => {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('focus', handleSync);
       window.removeEventListener('dongdong:coins-changed', handleSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, handleSync);
+      window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleSync);
       clearTransientTimers();
     };
   }, [open, refreshBoard, clearTransientTimers]);
 
-  // ESC key close
+  // Fullscreen-first ESC key close
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -400,6 +433,7 @@ export function DailyQuestsModal({
       setBoard(res.board);
       setLoopSummary(getDailyLoopStreakSummary());
       setBonusBreakdown(getDailyQuestBonusBreakdown());
+      setActiveBonuses(getActiveTownBonusesSummary());
       setHoneyCoins(res.coinsTotal);
       flashCard(res.quest.id);
       showToast(`已领取「${res.quest.title}」悬赏`, res.coinsEarned, false);
@@ -414,6 +448,7 @@ export function DailyQuestsModal({
     setBoard(res.board);
     setLoopSummary(getDailyLoopStreakSummary());
     setBonusBreakdown(getDailyQuestBonusBreakdown());
+    setActiveBonuses(getActiveTownBonusesSummary());
     setHoneyCoins(res.coinsTotal);
     flashCard('__grand_chest__');
     showToast('今日全勤大满贯宝箱已开启！', res.coinsEarned, true);
@@ -426,6 +461,7 @@ export function DailyQuestsModal({
       soundEngine.playSecretUnlock();
       setLoopSummary(res.summary);
       setBonusBreakdown(getDailyQuestBonusBreakdown());
+      setActiveBonuses(getActiveTownBonusesSummary());
       setBoard(loadDailyQuestBoard());
       setHoneyCoins(res.coinsTotal);
       flashCard(`__combo_${res.tier.requiredPillars}__`);
@@ -464,6 +500,11 @@ export function DailyQuestsModal({
   const todayPillarSet = useMemo(
     () => new Set<DailyLoopPillarId>(loopSummary.todayPillars),
     [loopSummary.todayPillars]
+  );
+
+  const activeBonusCount = useMemo(
+    () => activeBonuses.filter((b) => b.active).length,
+    [activeBonuses]
   );
 
   const bonusPct = Math.max(0, Math.round((bonusBreakdown.totalMult - 1) * 100));
@@ -514,9 +555,9 @@ export function DailyQuestsModal({
       }}
     >
       {/* Handcrafted 16-Bit Warm-Oak Guild Notice Board Window */}
-      <div className="px-modal max-h-[97dvh] w-full max-w-4xl">
+      <div ref={modalRef} className="px-modal max-h-[97dvh] w-full max-w-4xl">
         {/* ==================== Single-line Guild Wooden Header ==================== */}
-        <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822]">
               <PixelUiIcon name="notes" size={16} />
@@ -524,12 +565,12 @@ export function DailyQuestsModal({
             <h2 className="truncate text-sm font-black tracking-wide sm:text-[15px]">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 每日悬赏任务板
             </h2>
-            <span className="hidden shrink-0 items-center gap-1 border border-[#2a170b]/60 bg-[#3a1f0f]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#fde59c] md:inline-flex">
+            <span className="hidden shrink-0 items-center gap-1 border border-[#2a170b]/60 bg-[#3a1f0f]/80 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#fde59c] md:inline-flex">
               <PixelUiIcon name="clock" size={11} />
               <span>{formattedDate}</span>
             </span>
             {totalReadyCount > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black text-[#381e0c]">
+              <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#381e0c]">
                 <PixelUiIcon name="sparkle" size={11} />
                 <span>{totalReadyCount} 项可领</span>
               </span>
@@ -541,7 +582,7 @@ export function DailyQuestsModal({
             {bonusPct > 0 && (
               <span
                 title={bonusBreakdownTooltip}
-                className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#14532d] px-1.5 py-0.5 text-[10px] font-black text-[#dcfce7] sm:inline-flex"
+                className="hidden shrink-0 items-center gap-1 border-2 border-[#2a170b] bg-[#14532d] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#dcfce7] sm:inline-flex"
               >
                 <PixelUiIcon name="star" size={11} />
                 <span>赏金 +{bonusPct}%</span>
@@ -558,7 +599,7 @@ export function DailyQuestsModal({
               {toast && (
                 <span
                   key={toast.id}
-                  className="absolute -bottom-3.5 right-0 inline-flex items-center gap-0.5 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black text-[#381e0c] animate-bounce whitespace-nowrap"
+                  className="absolute -bottom-3.5 right-0 inline-flex items-center gap-0.5 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-[#381e0c] animate-bounce whitespace-nowrap"
                 >
                   <span>+{toast.coins}</span>
                   <PixelUiIcon name="honey" size={10} />
@@ -582,7 +623,7 @@ export function DailyQuestsModal({
 
         {/* ==================== Warm-Oak Corkboard Bounty Surface ==================== */}
         <div
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[#3b210e] sm:px-4 sm:py-2"
+          className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden px-3 py-1.5 text-[#3b210e] sm:px-4 sm:py-2"
           style={{
             backgroundColor: '#e9ce9c',
             backgroundImage:
@@ -615,7 +656,7 @@ export function DailyQuestsModal({
             {/* Row 1: Streak Badge + Combo Counter + 1-Click 2/3/5-Pillar Reward Buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[11px] font-black text-[#381e0c]">
+                <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-2 py-0.5 text-[11px] font-black tabular-nums text-[#381e0c]">
                   <PixelUiIcon name="star" size={12} />
                   <span>
                     {loopSummary.streakDays > 0
@@ -714,6 +755,44 @@ export function DailyQuestsModal({
                   </div>
                 );
               })}
+            </div>
+          </section>
+
+          {/* ==================== 今日小镇收益加持一览 (Compact Prosperity / Keepsake / Fortune / Streak Strip) ==================== */}
+          <section
+            aria-label="今日小镇收益加持一览"
+            className="flex flex-wrap items-center gap-1.5 border-2 border-[#2a170b] bg-[#f6e4bc] px-2.5 py-1 text-[#3b210e] shadow-[inset_0_1px_0_#fff7df,2px_2px_0_0_rgba(42,23,11,0.3)]"
+          >
+            <div className="flex shrink-0 items-center gap-1 pr-1 text-[11px] font-black text-[#3b210e]">
+              <PixelUiIcon name="sparkle" size={12} />
+              <span>今日小镇收益加持一览</span>
+              <span className="border border-[#2a170b] bg-[#fae094] px-1 py-[1px] text-[10px] font-black tabular-nums text-[#381e0c]">
+                {activeBonusCount}/{activeBonuses.length} 生效
+              </span>
+            </div>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+              {activeBonuses.map((bonus) => (
+                <span
+                  key={bonus.id}
+                  title={`[${BONUS_SOURCE_TAG[bonus.source]}] ${bonus.label}：${bonus.valueText}`}
+                  className={`inline-flex max-w-full items-center gap-1 border px-1.5 py-[2px] text-[10px] font-black tabular-nums ${
+                    bonus.active
+                      ? 'border-[#2a170b] bg-[#dcfce7] text-[#14532d]'
+                      : 'border-[#ba8447] bg-[#fdf5e6]/80 text-[#754a26]'
+                  }`}
+                >
+                  <PixelUiIcon name={BONUS_SOURCE_ICON[bonus.source]} size={10} />
+                  <span className="truncate">{bonus.label}</span>
+                  <span
+                    className={`shrink-0 ${
+                      bonus.active ? 'text-[#15803d]' : 'opacity-80'
+                    }`}
+                  >
+                    {bonus.valueText}
+                  </span>
+                </span>
+              ))}
             </div>
           </section>
 
@@ -969,7 +1048,7 @@ export function DailyQuestsModal({
                     <PixelUiIcon name="honey" size={12} />
                   </button>
                 ) : (
-                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs">
+                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs tabular-nums">
                     <PixelUiIcon name="lock" size={12} />
                     <span>全勤进度 {board.claimedCount}/{board.quests.length}</span>
                   </div>

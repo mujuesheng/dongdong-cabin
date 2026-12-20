@@ -16,15 +16,19 @@ import {
   getLevelGiftCoins,
   getPetBondBonus,
   getPetLevelInfo,
+  getPetTrickStatus,
   getTierMetaForLevel,
   isDailyFreeBrushAvailable,
   loadPetBondState,
   performPetCareAction,
+  performPetTrick,
   recordPetPlayInteraction,
   savePetBondState,
   type PetBondState,
   type PetCareActionId,
   type PetMood,
+  type PetTrickAnimationKind,
+  type PetTrickId,
 } from '../lib/petBonding';
 import {
   getCookingRecipeById,
@@ -96,6 +100,44 @@ const CARE_ACTION_ICON: Record<PetCareActionId, PixelUiIconName> = {
   fish_jerky: 'star',
   honey_cake: 'honey',
 };
+
+const TRICK_ICON_MAP: Record<PetTrickAnimationKind, PixelUiIconName> = {
+  roll: 'paw',
+  spin: 'sparkle',
+  flip: 'star',
+  roar: 'firework',
+};
+
+const TRICK_DURATION_MS: Record<PetTrickAnimationKind, number> = {
+  roll: 1050,
+  spin: 1000,
+  flip: 1120,
+  roar: 1150,
+};
+
+interface ActiveTrickPlayback {
+  kind: PetTrickAnimationKind;
+  name: string;
+  startMs: number;
+  durationMs: number;
+}
+
+function exitActiveModalFullscreen(): boolean {
+  if (typeof document === 'undefined') return false;
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
+}
 
 interface DailyPetMoodDef {
   readonly id: 'energetic' | 'cuddly' | 'foodie' | 'sunbathing';
@@ -261,6 +303,23 @@ function drawPixelStar(
   ctx.fillRect(x, y, s, s);
 }
 
+function drawPixelShockwaveRing(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  color: string
+) {
+  const steps = 16;
+  ctx.fillStyle = color;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const px = Math.round(cx + Math.cos(angle) * radius);
+    const py = Math.round(cy + Math.sin(angle) * (radius * 0.72));
+    ctx.fillRect(px - 1, py - 1, 3, 3);
+  }
+}
+
 function drawCozyCabinBackdrop(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -384,15 +443,23 @@ export function PetCareModal({
   const [toast, setToast] = useState<FeedbackToast | null>(null);
   const [sessionStreak, setSessionStreak] = useState<number>(0);
   const [streakBurstActive, setStreakBurstActive] = useState<boolean>(false);
+  const [trickRefreshTick, setTrickRefreshTick] = useState<number>(0);
+  const [activeTrickCue, setActiveTrickCue] = useState<{
+    name: string;
+    kind: PetTrickAnimationKind;
+  } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FloatingParticle[]>([]);
   const celebrateUntilRef = useRef<number>(0);
   const hopStartRef = useRef<number>(0);
+  const activeTrickRef = useRef<ActiveTrickPlayback | null>(null);
+  const prefersReducedMotionRef = useRef<boolean>(false);
   const moodRef = useRef<PetMood>(bondState.mood);
   const levelRef = useRef<number>(bondState.level);
   const toastTimerRef = useRef<number | null>(null);
   const streakBurstTimerRef = useRef<number | null>(null);
+  const trickCueTimerRef = useRef<number | null>(null);
 
   moodRef.current = bondState.mood;
   levelRef.current = bondState.level;
@@ -427,6 +494,10 @@ export function PetCareModal({
     () => isDailyFreeBrushAvailable(bondState),
     [bondState]
   );
+  const trickStatus = useMemo(
+    () => getPetTrickStatus(bondState),
+    [bondState, trickRefreshTick]
+  );
   const recentCookedDishes = useMemo(() => {
     const unlockedIds = Object.keys(cookingState.cookedCounts).filter(
       (id) => (cookingState.cookedCounts[id] ?? 0) > 0
@@ -460,6 +531,21 @@ export function PetCareModal({
     }, 420);
   }, []);
 
+  // Respect system prefers-reduced-motion for trick animations and bursts
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    prefersReducedMotionRef.current = mq.matches;
+    const onChange = (ev: MediaQueryListEvent) => {
+      prefersReducedMotionRef.current = ev.matches;
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
   // Sync persisted state, cooked dishes & wallet whenever modal opens
   useEffect(() => {
     if (!open) return;
@@ -468,6 +554,7 @@ export function PetCareModal({
     setCookingState(loadCookingState());
     setCoins(getTownHoneyCoins());
     setNowMs(Date.now());
+    setTrickRefreshTick((n) => n + 1);
     setDialogue(
       latest.mood === 'ecstatic'
         ? `${pet.name}眼睛亮晶晶地看着你，围着地毯开心转圈圈～`
@@ -476,11 +563,14 @@ export function PetCareModal({
     setToast(null);
     setSessionStreak(0);
     setStreakBurstActive(false);
+    setActiveTrickCue(null);
+    activeTrickRef.current = null;
 
     const onStorage = () => {
       setBondState(loadPetBondState());
       setCookingState(loadCookingState());
       setCoins(getTownHoneyCoins());
+      setTrickRefreshTick((n) => n + 1);
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -499,17 +589,25 @@ export function PetCareModal({
     return () => window.clearInterval(timer);
   }, [open, homemadeCooldownUntil]);
 
-  // ESC key closes modal (guarded against IME & modifier chords like Alt+Enter)
+  // Fullscreen-first ESC key handling (guarded against IME, repeat & modifier chords)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.repeat) return;
       if (
         event.key === 'Escape' &&
         !event.altKey &&
         !event.ctrlKey &&
         !event.metaKey
       ) {
+        if (exitActiveModalFullscreen()) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          return;
+        }
         event.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -527,6 +625,9 @@ export function PetCareModal({
       if (streakBurstTimerRef.current !== null) {
         window.clearTimeout(streakBurstTimerRef.current);
       }
+      if (trickCueTimerRef.current !== null) {
+        window.clearTimeout(trickCueTimerRef.current);
+      }
     };
   }, []);
 
@@ -543,8 +644,6 @@ export function PetCareModal({
       });
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
-    setSessionStreak(0);
-    setStreakBurstActive(false);
       }, 3600);
     },
     []
@@ -605,30 +704,140 @@ export function PetCareModal({
       drawCozyCabinBackdrop(ctx, width, height, now);
 
       const isCelebrating = now < celebrateUntilRef.current;
+      const reducedMotion = prefersReducedMotionRef.current;
+      const activeTrick = activeTrickRef.current;
+      const trickElapsed = activeTrick ? now - activeTrick.startMs : -1;
+      const trickActive =
+        activeTrick !== null &&
+        trickElapsed >= 0 &&
+        trickElapsed < activeTrick.durationMs;
+      if (activeTrick !== null && trickElapsed >= activeTrick.durationMs) {
+        activeTrickRef.current = null;
+      }
+
       const hopElapsed = now - hopStartRef.current;
-      const hopCycle =
-        hopElapsed >= 0 && hopElapsed < 900
+      const hopCycle = reducedMotion
+        ? isCelebrating || trickActive
+          ? 2
+          : 0
+        : hopElapsed >= 0 && hopElapsed < 900
           ? Math.abs(Math.sin((hopElapsed / 900) * Math.PI * 2)) * 12
           : isCelebrating
             ? Math.abs(Math.sin(now / 150)) * 7
             : Math.abs(Math.sin(now / 520)) * 2.5;
 
       // Gentle playful wander across the rug
-      const swayX = Math.sin(now / 1500) * 14;
-      const facing: 'left' | 'right' =
-        Math.cos(now / 1500) >= 0 ? 'right' : 'left';
-      const petX = 110 + swayX;
-      const petY = 128 - hopCycle;
-      const animState: 'idle' | 'walking' | 'happy' = isCelebrating
-        ? 'happy'
-        : Math.abs(Math.cos(now / 1500)) > 0.45
-          ? 'walking'
-          : 'idle';
+      const swayX = reducedMotion || trickActive ? 0 : Math.sin(now / 1500) * 14;
+      let facing: 'left' | 'right' =
+        reducedMotion || Math.cos(now / 1500) >= 0 ? 'right' : 'left';
+      let petX = 110 + swayX;
+      let petY = 128 - hopCycle;
+      let rotationRad = 0;
+      let scaleX = 3;
+      let scaleY = 3;
+      const animState: 'idle' | 'walking' | 'happy' =
+        isCelebrating || trickActive
+          ? 'happy'
+          : !reducedMotion && Math.abs(Math.cos(now / 1500)) > 0.45
+            ? 'walking'
+            : 'idle';
+
+      // Playful, reduced-motion-safe pet trick canvas choreography
+      if (trickActive && activeTrick) {
+        const t = Math.max(0, Math.min(1, trickElapsed / activeTrick.durationMs));
+        if (reducedMotion) {
+          // Reduced-motion mode: steady celebratory pose + crisp pixel highlight halo (no spin/shake)
+          petX = 110;
+          petY = 126;
+          drawPixelShockwaveRing(ctx, petX, petY - 14, 24, '#fde047');
+          drawPixelStar(ctx, petX - 28, petY - 30, '#fde047', 1);
+          drawPixelStar(ctx, petX + 28, petY - 30, '#67e8f9', 1);
+        } else if (activeTrick.kind === 'roll') {
+          const slide = Math.sin(t * Math.PI * 2) * 18;
+          petX = 110 + slide;
+          petY = 128 - Math.abs(Math.sin(t * Math.PI * 2)) * 8;
+          rotationRad = t * Math.PI * 2;
+          if (t > 0.86) {
+            const settle = (t - 0.86) / 0.14;
+            scaleX = 3 * (1 + (1 - settle) * 0.14);
+            scaleY = 3 * (1 - (1 - settle) * 0.12);
+          }
+        } else if (activeTrick.kind === 'spin') {
+          petX = 110;
+          petY = 128 - Math.sin(t * Math.PI) * 12;
+          const spinCos = Math.cos(t * Math.PI * 6);
+          const sign = spinCos >= 0 ? 1 : -1;
+          const mag = Math.max(0.28, Math.abs(spinCos));
+          scaleX = 3 * sign * mag;
+          facing = sign >= 0 ? 'right' : 'left';
+          const orbitAngle = t * Math.PI * 4;
+          drawPixelStar(
+            ctx,
+            petX + Math.cos(orbitAngle) * 30,
+            petY - 16 + Math.sin(orbitAngle) * 10,
+            '#fde047',
+            1
+          );
+          drawPixelStar(
+            ctx,
+            petX + Math.cos(orbitAngle + Math.PI) * 30,
+            petY - 16 + Math.sin(orbitAngle + Math.PI) * 10,
+            '#67e8f9',
+            1
+          );
+        } else if (activeTrick.kind === 'flip') {
+          petX = 110;
+          if (t < 0.16) {
+            const crouch = t / 0.16;
+            petY = 128 + crouch * 2;
+            scaleX = 3 * (1 + crouch * 0.15);
+            scaleY = 3 * (1 - crouch * 0.15);
+          } else if (t <= 0.84) {
+            const airT = (t - 0.16) / 0.68;
+            petY = 128 - Math.sin(airT * Math.PI) * 42;
+            rotationRad = -airT * Math.PI * 2;
+          } else {
+            const landT = (t - 0.84) / 0.16;
+            petY = 128;
+            scaleX = 3 * (1 + (1 - landT) * 0.16);
+            scaleY = 3 * (1 - (1 - landT) * 0.14);
+          }
+        } else if (activeTrick.kind === 'roar') {
+          petX = 110;
+          if (t < 0.18) {
+            const prep = t / 0.18;
+            petY = 128 + prep * 2;
+            scaleX = 3 * (1 + prep * 0.1);
+            scaleY = 3 * (1 - prep * 0.12);
+          } else {
+            const roarT = (t - 0.18) / 0.82;
+            const puff = Math.sin(roarT * Math.PI);
+            const shakeX = Math.round(Math.sin(roarT * 46) * 1.5 * puff);
+            petX = 110 + shakeX;
+            petY = 128 - puff * 6;
+            scaleX = 3 * (1 + puff * 0.18);
+            scaleY = 3 * (1 + puff * 0.18);
+            const ringA = 14 + roarT * 38;
+            drawPixelShockwaveRing(ctx, 110, 112, ringA, '#fde047');
+            if (roarT > 0.22) {
+              const ringB = 10 + (roarT - 0.22) * 38;
+              drawPixelShockwaveRing(ctx, 110, 112, ringB, '#fb7185');
+            }
+          }
+        }
+      }
 
       ctx.save();
-      ctx.translate(Math.round(petX), Math.round(petY));
-      ctx.scale(3, 3);
-      drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
+      if (rotationRad !== 0) {
+        ctx.translate(Math.round(petX), Math.round(petY - 14));
+        ctx.rotate(rotationRad);
+        ctx.scale(scaleX, scaleY);
+        drawWorldPet(ctx, 0, 5, pet, facing, animState, now);
+      } else {
+        ctx.translate(Math.round(petX), Math.round(petY));
+        ctx.scale(scaleX, scaleY);
+        drawWorldPet(ctx, 0, 0, pet, facing, animState, now);
+      }
       ctx.restore();
 
       // Gentle ambient hearts/sparkles for ecstatic or high-bond pets (~0.7s interval)
@@ -808,6 +1017,90 @@ export function PetCareModal({
     }
   };
 
+  const handlePerformTrick = (trickId: PetTrickId) => {
+    const result = performPetTrick(trickId);
+    setBondState(result.state);
+    setCoins(result.coinsLeft);
+    setTrickRefreshTick((n) => n + 1);
+
+    if (!result.ok || !result.trick) {
+      soundEngine.playClick();
+      setDialogue(result.message);
+      showToast(
+        'warn',
+        result.trick ? `Lv.${result.trick.unlockLevel} 解锁「${result.trick.name}」` : '才艺暂不可用',
+        result.message
+      );
+      return;
+    }
+
+    bumpSessionStreak();
+    const animNow = performance.now();
+    const durationMs = TRICK_DURATION_MS[result.trick.animationKind];
+    activeTrickRef.current = {
+      kind: result.trick.animationKind,
+      name: result.trick.name,
+      startMs: animNow,
+      durationMs,
+    };
+    hopStartRef.current = animNow;
+    celebrateUntilRef.current = animNow + (result.leveledUp ? 2800 : durationMs + 500);
+    setActiveTrickCue({
+      name: result.trick.name,
+      kind: result.trick.animationKind,
+    });
+    if (trickCueTimerRef.current !== null) {
+      window.clearTimeout(trickCueTimerRef.current);
+    }
+    trickCueTimerRef.current = window.setTimeout(() => {
+      setActiveTrickCue(null);
+      trickCueTimerRef.current = null;
+    }, durationMs);
+
+    setDialogue(`${pet.name}${result.message}`);
+    const reduced = prefersReducedMotionRef.current;
+
+    if (result.leveledUp) {
+      soundEngine.playSecretUnlock();
+      spawnBurst(reduced ? 6 : 20, true);
+      showToast(
+        'levelup',
+        `才艺练习触发升级至 Lv.${result.levelInfo.level}「${result.levelInfo.title}」！`,
+        `开启升级礼盒：获赠 +${result.levelUpGiftCoins} 蜜罐币 · 羁绊加成提升至 +${result.levelInfo.level * 2}%`
+      );
+      return;
+    }
+
+    if (result.trick.animationKind === 'roll') {
+      soundEngine.playCatMeow();
+    } else if (result.trick.animationKind === 'spin') {
+      soundEngine.playMagicSparkle();
+    } else if (result.trick.animationKind === 'flip') {
+      soundEngine.playJump();
+    } else {
+      soundEngine.playEasterEggChime();
+    }
+
+    spawnBurst(
+      reduced ? 4 : result.alreadyPracticedToday ? 8 : 14,
+      !result.alreadyPracticedToday || result.trick.animationKind !== 'roll'
+    );
+
+    if (result.alreadyPracticedToday) {
+      showToast(
+        'care',
+        `才艺表演「${result.trick.name}」`,
+        `${pet.name}卖力演出一番！（今日练习奖励已领取）`
+      );
+    } else {
+      showToast(
+        'care',
+        `才艺「${result.trick.name}」· +${result.gainedXp} XP`,
+        `${pet.name}元气满满，今日该才艺已打卡！`
+      );
+    }
+  };
+
   if (!open) return null;
 
   const moodMeta = MOOD_META[bondState.mood];
@@ -834,7 +1127,7 @@ export function PetCareModal({
             <h2 className="truncate text-base font-black sm:text-lg">
               萌宠羁绊小屋
             </h2>
-            <span className="px-badge hidden shrink-0 sm:inline-flex">
+            <span className="px-badge hidden shrink-0 tabular-nums sm:inline-flex">
               <PixelUiIcon name="crown" size={12} />
               <span>
                 Lv.{levelInfo.level} {levelInfo.title}
@@ -961,7 +1254,7 @@ export function PetCareModal({
                       <PixelUiIcon name={moodMeta.icon} size={11} />
                       <span>{moodMeta.label}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#381e0c]">
+                    <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#381e0c]">
                       <PixelUiIcon name="sparkle" size={11} />
                       <span>+{bondBonus.bonusPercent}% 幸运</span>
                     </span>
@@ -976,11 +1269,20 @@ export function PetCareModal({
                     height={160}
                     onClick={handleCanvasPat}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[130px] w-[180px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] [[data-px-fullscreen=true]_&]:h-[192px] [[data-px-fullscreen=true]_&]:w-[264px]"
+                    className="pixel-art block h-[130px] w-[180px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 [[data-px-fullscreen=true]_&]:h-[192px] [[data-px-fullscreen=true]_&]:w-[264px]"
                   />
-                  <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px]">
+                  <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] tabular-nums">
                     Lv.{levelInfo.level}
                   </span>
+                  {activeTrickCue && (
+                    <span className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#351b09] shadow-[2px_2px_0_0_rgba(42,23,11,0.5)]">
+                      <PixelUiIcon
+                        name={TRICK_ICON_MAP[activeTrickCue.kind]}
+                        size={10}
+                      />
+                      <span>{activeTrickCue.name}</span>
+                    </span>
+                  )}
                   <span className="pointer-events-none absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] font-black text-[#3b210e]">
                     <PixelUiIcon name="paw" size={11} />
                     <span>点我贴贴</span>
@@ -997,14 +1299,14 @@ export function PetCareModal({
               {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
               <div className="px-card flex flex-1 flex-col justify-between gap-1.5 p-2 [[data-px-fullscreen=true]_&]:p-3">
                 <div>
-                  <div className="flex items-center justify-between text-xs font-black text-[#3b210e]">
+                  <div className="flex items-center justify-between text-xs font-black tabular-nums text-[#3b210e]">
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="heart" size={13} />
                       <span>
                         亲密度 Lv.{levelInfo.level} / {levelInfo.maxLevel}
                       </span>
                     </span>
-                    <span className="font-mono text-[11px] text-[#754a26]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#754a26]">
                       {levelInfo.isMaxLevel
                         ? `MAX · ${levelInfo.totalXp} XP`
                         : `${levelInfo.xpIntoLevel} / ${levelInfo.xpNeededForNext} XP`}
@@ -1035,7 +1337,7 @@ export function PetCareModal({
                       </span>
                     </div>
 
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-black">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-black tabular-nums">
                       <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fff6e0] px-1.5 py-0.5 text-[10px] text-[#351b09]">
                         <PixelUiIcon name="honey" size={11} />
                         <span>礼盒 +{nextLevelPreview.giftCoins} 蜜罐币</span>
@@ -1078,16 +1380,16 @@ export function PetCareModal({
               </div>
             </div>
 
-            {/* Right Column: Care Actions + Homemade Dishes + Title Roadmap */}
-            <div className="flex min-w-0 flex-col justify-between gap-2">
+            {/* Right Column: Care Actions + Unlockable Tricks + Homemade Dishes + Title Roadmap */}
+            <div className="flex min-w-0 flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5">
               {/* 4 Interactive Care & Treat Cards */}
-              <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                <div className="mb-1 flex items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:mb-1.5">
                   <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
                     <PixelUiIcon name="heart" size={14} />
                     <span>贴心照料与美味零食</span>
                   </h3>
-                  <span className="truncate text-[10px] font-bold text-[#754a26]">
+                  <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
                     全镇探索 / 钓鱼 / 种田幸运 +{bondBonus.bonusPercent}%
                   </span>
                 </div>
@@ -1106,7 +1408,7 @@ export function PetCareModal({
                         key={action.id}
                         type="button"
                         onClick={() => handleCareAction(action.id)}
-                        className={`px-card group flex cursor-pointer flex-col justify-between p-2 text-left transition-transform ${
+                        className={`px-card group flex cursor-pointer flex-col justify-between px-2 py-1.5 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:p-2 ${
                           canAfford
                             ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
                             : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
@@ -1114,8 +1416,8 @@ export function PetCareModal({
                       >
                         <div className="flex items-start justify-between gap-1.5">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105">
-                              <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={16} />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 [[data-px-fullscreen=true]_&]:h-8 [[data-px-fullscreen=true]_&]:w-8">
+                              <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={15} />
                             </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1">
@@ -1139,11 +1441,11 @@ export function PetCareModal({
                           </div>
 
                           <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#9f1239]">
+                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#9f1239]">
                               +{effectiveXp} XP
                             </span>
                             <span
-                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums ${
                                 action.cost === 0
                                   ? 'bg-[#dcfce7] text-[#166534]'
                                   : canAfford
@@ -1168,9 +1470,94 @@ export function PetCareModal({
                 </div>
               </div>
 
+              {/* Compact Unlockable Pet Tricks Performance Strip */}
+              <div className="px-card !bg-[#fff8e6] px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e] sm:text-sm">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <span>萌宠才艺表演</span>
+                  </h3>
+                  <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
+                    已解锁 {trickStatus.unlockedCount}/{trickStatus.totalCount} · 今日已练{' '}
+                    {trickStatus.practicedTodayCount}/{trickStatus.unlockedCount}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2">
+                  {trickStatus.tricks.map((entry) => {
+                    const { trick, unlocked, practicedToday } = entry;
+                    const isPerforming = activeTrickCue?.name === trick.name;
+
+                    return (
+                      <button
+                        key={trick.id}
+                        type="button"
+                        aria-disabled={!unlocked}
+                        onClick={() => handlePerformTrick(trick.id)}
+                        title={
+                          unlocked
+                            ? `${trick.summary}（每日首次表演 +${trick.dailyXp} XP）`
+                            : `Lv.${trick.unlockLevel} 解锁：${trick.summary}`
+                        }
+                        className={`px-card group flex flex-col justify-between gap-1 px-2 py-1 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:py-1.5 ${
+                          !unlocked
+                            ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
+                            : isPerforming
+                              ? 'cursor-pointer !bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6]'
+                              : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-1">
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center border border-[#2a170b] ${
+                              unlocked
+                                ? 'bg-[#fae094] text-[#2a170b]'
+                                : 'bg-[#d8b780] text-[#593318]'
+                            }`}
+                          >
+                            <PixelUiIcon
+                              name={
+                                unlocked
+                                  ? TRICK_ICON_MAP[trick.animationKind]
+                                  : 'lock'
+                              }
+                              size={11}
+                            />
+                          </span>
+                          <span className="truncate text-[11px] font-black text-[#2a170b]">
+                            {trick.name}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-1">
+                          {!unlocked ? (
+                            <span className="inline-flex items-center gap-0.5 border border-[#6b3d1e]/70 bg-[#f6e6c4] px-1 py-0.5 text-[9px] font-black leading-none tabular-nums text-[#754a26]">
+                              <PixelUiIcon name="lock" size={9} />
+                              <span>Lv.{trick.unlockLevel} 解锁</span>
+                            </span>
+                          ) : practicedToday ? (
+                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1 py-0.5 text-[9px] font-black leading-none text-[#166534]">
+                              <PixelUiIcon name="check" size={9} />
+                              <span>今日已练</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[9px] font-black leading-none tabular-nums text-[#9f1239]">
+                              <span>+{trick.dailyXp} XP</span>
+                            </span>
+                          )}
+                          <span className="shrink-0 text-[9px] font-bold text-[#754a26]">
+                            {unlocked ? (practicedToday ? '可重演' : '表演') : '未解锁'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Kitchen -> Pet Homemade Dish Feeding Cross-Link */}
-              <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1.5 flex items-center justify-between gap-1.5">
+              <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                <div className="mb-1 flex items-center justify-between gap-1.5 [[data-px-fullscreen=true]_&]:mb-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <PixelUiIcon name="honey" size={14} />
                     <h3 className="truncate text-xs font-black text-[#3b210e] sm:text-sm">
@@ -1181,12 +1568,12 @@ export function PetCareModal({
                     </span>
                   </div>
                   {homemadeCooldownSec > 0 ? (
-                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px] tabular-nums">
                       <PixelUiIcon name="clock" size={11} />
                       <span>消化中 · {homemadeCooldownSec}s</span>
                     </span>
                   ) : recentCookedDishes.length > 0 ? (
-                    <span className="truncate text-[10px] font-bold text-[#754a26]">
+                    <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
                       免费爱心加餐 · 最近 {recentCookedDishes.length} 道拿手菜
                     </span>
                   ) : (
@@ -1197,7 +1584,7 @@ export function PetCareModal({
                 </div>
 
                 {recentCookedDishes.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2">
                     {recentCookedDishes.map((dish) => {
                       const cookedCount = cookingState.cookedCounts[dish.id] ?? 0;
                       const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
@@ -1210,7 +1597,7 @@ export function PetCareModal({
                           key={dish.id}
                           type="button"
                           onClick={() => handleFeedHomemadeDish(dish)}
-                          className={`px-card group flex flex-col justify-between p-2 text-left transition-transform ${
+                          className={`px-card group flex flex-col justify-between px-2 py-1.5 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:p-2 ${
                             coolingDown
                               ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
                               : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
@@ -1232,7 +1619,7 @@ export function PetCareModal({
                             </span>
                           </div>
 
-                          <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-[#754a26]">
+                          <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold tabular-nums text-[#754a26]">
                             <span>已做 ×{cookedCount}</span>
                             {perfectCount > 0 && (
                               <span className="inline-flex items-center gap-0.5 font-black text-[#b45309]">
@@ -1243,7 +1630,7 @@ export function PetCareModal({
                             )}
                           </div>
 
-                          <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#ba8447] pt-1 text-[10px] font-black">
+                          <div className="mt-1 flex items-center justify-between gap-1 border-t border-[#ba8447] pt-1 text-[10px] font-black tabular-nums">
                             <span className="text-[#9f1239]">+{xpReward} XP</span>
                             <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1.5 py-0.5 leading-none text-[#166534]">
                               {coolingDown ? (
@@ -1261,9 +1648,9 @@ export function PetCareModal({
                     })}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-2.5 py-2 text-[11px] font-semibold text-[#593318]">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094]">
-                      <PixelUiIcon name="firework" size={15} />
+                  <div className="flex items-center gap-2 border-2 border-dashed border-[#6b3d1e] bg-[#f6e6c4] px-2.5 py-1.5 text-[11px] font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:py-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] [[data-px-fullscreen=true]_&]:h-7 [[data-px-fullscreen=true]_&]:w-7">
+                      <PixelUiIcon name="firework" size={14} />
                     </span>
                     <p className="leading-snug">
                       先去{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的{' '}
@@ -1277,17 +1664,17 @@ export function PetCareModal({
               </div>
 
               {/* Bond Title Roadmap */}
-              <div className="px-card !bg-[#ebd1a1] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
-                <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] font-black text-[#3b210e]">
+              <div className="px-card !bg-[#ebd1a1] px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                <div className="mb-1 flex items-center justify-between gap-1 text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:mb-1.5">
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="trophy" size={13} />
                     <span>亲密度称号成长路线</span>
                   </span>
-                  <span className="text-[10px] font-bold text-[#754a26]">
+                  <span className="text-[10px] font-bold tabular-nums text-[#754a26]">
                     每升 1 级 +2% 全镇幸运 · 必送蜜罐币礼盒
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {PET_TITLE_TIERS.map((tier) => {
                     const unlocked = levelInfo.level >= tier.minLevel;
                     const isCurrent =
@@ -1296,7 +1683,7 @@ export function PetCareModal({
                     return (
                       <span
                         key={tier.title}
-                        className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                           isCurrent
                             ? 'border-[#2a170b] bg-[#fae094] font-black text-[#2a170b]'
                             : unlocked
@@ -1341,7 +1728,7 @@ export function PetCareModal({
                 <span>多多陪伴 {pet.name}，羁绊自动存档</span>
               </span>
             )}
-            <span className="hidden text-[11px] font-bold text-[#754a26] sm:inline">
+            <span className="hidden text-[11px] font-bold tabular-nums text-[#754a26] sm:inline">
               梳毛 {bondState.brushesCount} · 投喂 {bondState.feedsCount} · 逗玩 {bondState.playsCount}
             </span>
           </div>

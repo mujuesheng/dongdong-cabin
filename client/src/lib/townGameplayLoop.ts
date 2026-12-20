@@ -19,6 +19,7 @@ import {
   FRIEND_BOND_CHANGED_EVENT,
   FRIEND_BOND_PROFILES,
   FRIEND_BOND_STORAGE_KEY,
+  FRIEND_KEEPSAKES,
   loadFriendBondState,
   type FriendBondId,
 } from './friendBonding';
@@ -1610,4 +1611,164 @@ export function getDynamicFriendCongratLine(
     return `K404 午夜列车的雾已经散了，潮汐灯塔海滨镇的班车随时可以出发——顺便也翻翻小镇护照里的五章主线进度吧。`;
   }
   return null;
+}
+
+// ============================================================================
+// 7. Unified Active Town Bonuses Ledger (Prosperity + Keepsakes + Fortune + Streak)
+// ============================================================================
+
+export type TownActiveBonusSource = 'prosperity' | 'keepsake' | 'fortune' | 'streak';
+
+export interface TownActiveBonusItem {
+  readonly id: string;
+  readonly source: TownActiveBonusSource;
+  readonly label: string;
+  readonly valueText: string;
+  readonly active: boolean;
+}
+
+const PROSPERITY_LEDGER_VALUES: Readonly<Record<ProsperityProjectId, string>> = {
+  golden_fountain: '日常收益 +10%',
+  starlight_garland: '送礼羁绊 +20%',
+  sakura_gazebo: '烹饪 +1 便当',
+  arcade_neon_arch: '游艺币 +15%',
+  furry_golden_monument: '地牢 +1 HP · +10% 币',
+};
+
+const FRIEND_PERK_SHORT_VALUES: Readonly<
+  Record<FriendBondId, { readonly lv3: string; readonly lv5: string }>
+> = {
+  dongdong: { lv3: '农场 +15%', lv5: '农场 +30%' },
+  cuicuisha: { lv3: '游艺 +10%', lv5: '游艺 +20%' },
+  mingsu: { lv3: '冲刺 -8% · 速 +5%', lv5: '冲刺 -15% · 速 +10%' },
+  xiaoyu: { lv3: '悬赏 +15%', lv5: '悬赏 +30%' },
+  ramian: { lv3: '料理 +12%', lv5: '料理 +25%' },
+  rf_cui: { lv3: '建造 9 折', lv5: '建造 8 折' },
+  lingxun: { lv3: '钓稀 +15%', lv5: '钓稀 +35%' },
+};
+
+/**
+ * Aggregates all live Town Prosperity landmarks, Friend Keepsakes / Bond Perks,
+ * Daily Fortune Micro-Blessings, and Daily Loop Streak multipliers into crisp
+ * UI-ready rows (active bonuses sorted first).
+ */
+export function getActiveTownBonusesSummary(
+  now: Date = new Date()
+): TownActiveBonusItem[] {
+  const st = loadGameplayLoopState();
+  const loopSummary = computeDailyLoopSummaryFromState(st, now);
+  const perks = getActiveFriendPerks();
+  const dateKey = getLoopLocalDateKey(now);
+  const fortuneBlessing = getActiveDailyFortuneBlessing(dateKey);
+
+  const items: TownActiveBonusItem[] = [];
+
+  // 1. Daily Loop Streak multiplier
+  if (loopSummary.streakDays >= 2) {
+    const streakPct = Math.round((loopSummary.streakBonusMult - 1) * 100);
+    items.push({
+      id: 'daily_loop_streak',
+      source: 'streak',
+      label: '每日连环活跃',
+      valueText: `连环 ${loopSummary.streakDays} 天 · +${streakPct}%`,
+      active: true,
+    });
+  } else if (loopSummary.streakDays === 1) {
+    items.push({
+      id: 'daily_loop_streak',
+      source: 'streak',
+      label: '每日连环活跃',
+      valueText: '第 1 天 · 次日 +5%',
+      active: false,
+    });
+  } else {
+    items.push({
+      id: 'daily_loop_streak',
+      source: 'streak',
+      label: '每日连环活跃',
+      valueText: '连环 2 天起 +5%~25%',
+      active: false,
+    });
+  }
+
+  // 2. Daily Fortune Micro-Blessing
+  if (fortuneBlessing) {
+    items.push({
+      id: `daily_fortune_${fortuneBlessing.id}`,
+      source: 'fortune',
+      label: fortuneBlessing.name,
+      valueText: fortuneBlessing.shortLabel,
+      active: true,
+    });
+  } else {
+    items.push({
+      id: 'daily_fortune_pending',
+      source: 'fortune',
+      label: '每日御神签祝福',
+      valueText: '今日待抽签',
+      active: false,
+    });
+  }
+
+  // 3. Town Prosperity Courtyard Landmarks
+  const builtSet = new Set<ProsperityProjectId>(st.builtProjects);
+  const builtProjects = TOWN_PROSPERITY_PROJECTS.filter((p) => builtSet.has(p.id));
+  if (builtProjects.length > 0) {
+    for (const proj of builtProjects) {
+      items.push({
+        id: `prosperity_${proj.id}`,
+        source: 'prosperity',
+        label: proj.name,
+        valueText: PROSPERITY_LEDGER_VALUES[proj.id],
+        active: true,
+      });
+    }
+  } else {
+    items.push({
+      id: 'prosperity_none',
+      source: 'prosperity',
+      label: '城镇繁荣地标',
+      valueText: `0/${TOWN_PROSPERITY_PROJECTS.length} 待落成`,
+      active: false,
+    });
+  }
+
+  // 4. Friend Keepsakes (Lv.5) & Bond Passive Perks (Lv.3+)
+  const unlockedPerks = perks.details.filter((d) => d.tier >= 1);
+  if (unlockedPerks.length > 0) {
+    for (const detail of unlockedPerks) {
+      const friendId = detail.perk.friendId;
+      const values = FRIEND_PERK_SHORT_VALUES[friendId];
+      if (detail.tier === 2) {
+        const keepsake = FRIEND_KEEPSAKES[friendId];
+        items.push({
+          id: `keepsake_${friendId}`,
+          source: 'keepsake',
+          label: `${detail.perk.friendName}·${keepsake.name}`,
+          valueText: values.lv5,
+          active: true,
+        });
+      } else {
+        items.push({
+          id: `friend_perk_${friendId}`,
+          source: 'keepsake',
+          label: `${detail.perk.friendName}羁绊 Lv.${detail.level}`,
+          valueText: values.lv3,
+          active: true,
+        });
+      }
+    }
+  } else {
+    items.push({
+      id: 'keepsake_none',
+      source: 'keepsake',
+      label: '亲友信物加持',
+      valueText: `0/${FRIEND_PASSIVE_PERKS.length} · Lv.3 起激活`,
+      active: false,
+    });
+  }
+
+  // Present active bonuses first while preserving source order within each group
+  items.sort((a, b) => Number(b.active) - Number(a.active));
+  return items;
 }

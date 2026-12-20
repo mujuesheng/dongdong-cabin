@@ -558,6 +558,7 @@ interface RenderFrameParams {
   studioPose?: PhotoStudioPoseId;
   coStars?: CharacterSpecies[];
   animTimeMs?: number;
+  showPostmark?: boolean;
 }
 
 function drawSeasonBadgePill(
@@ -845,6 +846,123 @@ function drawStampSeal(
   }
 }
 
+function drawPostcardPostmark(
+  ctx: CanvasRenderingContext2D,
+  frame: PhotoFrameId,
+  zoneBadge: string,
+  dates: ReturnType<typeof formatPhotoDates>,
+  photoX: number,
+  photoY: number,
+  photoW: number,
+  photoH: number
+) {
+  const townName = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
+  const topLine = `POSTMARK · ${dates.display}`;
+  const bottomLine = `${townName} · ${zoneBadge}`;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(photoX, photoY, photoW, photoH);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+
+  ctx.font = 'bold 11px "JetBrains Mono", Consolas, monospace';
+  const topW = Math.ceil(ctx.measureText(topLine).width);
+  ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
+  const bottomW = Math.ceil(ctx.measureText(bottomLine).width);
+
+  const boxW = Math.min(252, Math.max(152, Math.max(topW, bottomW) + 22));
+  const boxH = 40;
+  const x = Math.round(photoX + 12);
+  const y = Math.round(photoY + photoH - boxH - 12);
+
+  // Frame-coordinated crisp pixel ink palette (zero shadowBlur!)
+  let bgFill = 'rgba(255, 248, 235, 0.92)';
+  let outerBorder = '#7c2d12';
+  let innerDash = '#d97706';
+  let topTextColor = '#9a3412';
+  let bottomTextColor = '#3b210e';
+  let waveColor = '#b45309';
+
+  if (frame === 'sakura') {
+    bgFill = 'rgba(255, 241, 246, 0.92)';
+    outerBorder = '#be185d';
+    innerDash = '#f472b6';
+    topTextColor = '#db2777';
+    bottomTextColor = '#831843';
+    waveColor = '#db2777';
+  } else if (frame === 'cyber') {
+    bgFill = 'rgba(9, 13, 31, 0.9)';
+    outerBorder = '#00f5ff';
+    innerDash = '#ff2a85';
+    topTextColor = '#00f5ff';
+    bottomTextColor = '#f8fafc';
+    waveColor = '#ff2a85';
+  } else if (frame === 'retro') {
+    bgFill = 'rgba(26, 20, 16, 0.9)';
+    outerBorder = '#f59e0b';
+    innerDash = '#b45309';
+    topTextColor = '#fbbf24';
+    bottomTextColor = '#fef3c7';
+    waveColor = '#f59e0b';
+  }
+
+  // Crisp 2px pixel offset backing (no blur)
+  ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
+  ctx.fillRect(x + 2, y + 2, boxW, boxH);
+
+  // Postmark paper backing
+  ctx.fillStyle = bgFill;
+  ctx.fillRect(x, y, boxW, boxH);
+
+  // 2px outer pixel border with chamfered pixel corners
+  ctx.fillStyle = outerBorder;
+  ctx.fillRect(x + 2, y, boxW - 4, 2);
+  ctx.fillRect(x + 2, y + boxH - 2, boxW - 4, 2);
+  ctx.fillRect(x, y + 2, 2, boxH - 4);
+  ctx.fillRect(x + boxW - 2, y + 2, 2, boxH - 4);
+  ctx.fillRect(x + 1, y + 1, 1, 1);
+  ctx.fillRect(x + boxW - 2, y + 1, 1, 1);
+  ctx.fillRect(x + 1, y + boxH - 2, 1, 1);
+  ctx.fillRect(x + boxW - 2, y + boxH - 2, 1, 1);
+
+  // Inner dashed pixel border
+  ctx.fillStyle = innerDash;
+  for (let dx = x + 5; dx < x + boxW - 5; dx += 6) {
+    ctx.fillRect(dx, y + 4, 3, 1);
+    ctx.fillRect(dx, y + boxH - 5, 3, 1);
+  }
+  // Divider hairline
+  ctx.fillRect(x + 8, y + 19, boxW - 16, 1);
+
+  // Crisp 2-line pixel typography
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = topTextColor;
+  ctx.font = 'bold 10px "JetBrains Mono", Consolas, monospace';
+  ctx.fillText(topLine, x + 9, y + 7, boxW - 18);
+
+  ctx.fillStyle = bottomTextColor;
+  ctx.font = 'bold 12px "JetBrains Mono", "PingFang SC", "Microsoft YaHei", monospace';
+  ctx.fillText(bottomLine, x + 9, y + 22, boxW - 18);
+
+  // Crisp stepped pixel cancellation waves to the right of the postmark
+  const waveStartX = x + boxW + 4;
+  for (let row = 0; row < 3; row++) {
+    const wy = y + 9 + row * 10;
+    for (let step = 0; step < 5; step++) {
+      const wx = waveStartX + step * 6;
+      const offsetY = step % 2 === 0 ? 0 : 2;
+      ctx.fillStyle = 'rgba(15, 10, 8, 0.35)';
+      ctx.fillRect(wx + 1, wy + offsetY + 1, 4, 2);
+      ctx.fillStyle = waveColor;
+      ctx.fillRect(wx, wy + offsetY, 4, 2);
+    }
+  }
+
+  ctx.restore();
+}
+
 function renderFramedPolaroid({
   ctx,
   image,
@@ -860,6 +978,7 @@ function renderFramedPolaroid({
   studioPose = 'none',
   coStars = [],
   animTimeMs = 0,
+  showPostmark = true,
 }: RenderFrameParams) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1386,6 +1505,11 @@ function renderFramedPolaroid({
     ctx.restore();
   }
 
+  // Optional crisp pixel postcard date + location postmark inside photo viewport (zero shadowBlur)
+  if (showPostmark) {
+    drawPostcardPostmark(ctx, frame, zoneBadge, dates, photoX, photoY, PHOTO_W, PHOTO_H);
+  }
+
   ctx.restore();
 }
 
@@ -1431,6 +1555,7 @@ export function PixelPhotoStudioModal({
   const [activeTab, setActiveTab] = useState<'studio' | 'album'>('studio');
   const [frame, setFrame] = useState<PhotoFrameId>('polaroid');
   const [stamp, setStamp] = useState<PhotoStampId>('paw');
+  const [showPostmark, setShowPostmark] = useState<boolean>(true);
   const [studioPose, setStudioPose] = useState<PhotoStudioPoseId>('none');
   const [coStars, setCoStars] = useState<CharacterSpecies[]>([]);
   const [poseFrozen, setPoseFrozen] = useState(false);
@@ -1584,12 +1709,14 @@ export function PixelPhotoStudioModal({
       studioPose,
       coStars,
       animTimeMs,
+      showPostmark,
     });
   }, [
     open,
     activeTab,
     frame,
     stamp,
+    showPostmark,
     townSeason,
     caption,
     zoneBadge,
@@ -1814,7 +1941,7 @@ export function PixelPhotoStudioModal({
                 className="px-tab"
               >
                 <PixelUiIcon name="decor" size={14} />
-                <span>
+                <span className="tabular-nums">
                   小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
                 </span>
               </button>
@@ -1892,10 +2019,11 @@ export function PixelPhotoStudioModal({
 
                   {/* Preview Status Bar */}
                   <div className="mt-1.5 shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1 text-[11px] font-bold text-[#fde68a]">
-                    <span className="px-plate !py-0.5 !text-[10px]">
+                    <span className="px-plate !py-0.5 !text-[10px] tabular-nums">
                       <PixelUiIcon name={townSeason} size={12} />
                       <span>
                         {CANVAS_W}×{CANVAS_H} 锐利像素导出 · 季戳 {seasonMeta.label}
+                        {showPostmark ? ' · 邮戳已开' : ''}
                       </span>
                     </span>
                     <span className="text-[#fde59c]">
@@ -2025,7 +2153,7 @@ export function PixelPhotoStudioModal({
                       <span>留念短句（最多 {MAX_CAPTION_LEN} 字）</span>
                     </label>
                     <span
-                      className={`px-badge !text-[10px] ${
+                      className={`px-badge !text-[10px] tabular-nums ${
                         captionLength >= MAX_CAPTION_LEN
                           ? '!bg-[#be123c] !text-white'
                           : ''
@@ -2106,6 +2234,43 @@ export function PixelPhotoStudioModal({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Crisp Toggleable Date & Location Postcard Postmark */}
+                  <div className="mt-1.5 pt-1.5 border-t-2 border-[#d6b37c]">
+                    <button
+                      type="button"
+                      aria-pressed={showPostmark}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowPostmark((prev) => !prev);
+                        setIsSavedCurrent(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2 py-1 border-2 text-xs font-black transition-colors cursor-pointer ${
+                        showPostmark
+                          ? 'bg-[#dcfce7] text-[#14532d] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
+                          : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
+                      }`}
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <PixelUiIcon name="mail" size={12} />
+                        <span className="truncate">印上日期与地点邮戳</span>
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black tabular-nums">
+                        <span className="hidden opacity-80 sm:inline">
+                          {formattedDates.display} · {cleanZoneName}
+                        </span>
+                        <span
+                          className={`border px-1 py-[1px] ${
+                            showPostmark
+                              ? 'border-[#14532d] bg-[#14532d] text-[#dcfce7]'
+                              : 'border-[#ba8447] bg-[#f5e3be] text-[#5e3519]'
+                          }`}
+                        >
+                          {showPostmark ? '开启' : '关闭'}
+                        </span>
+                      </span>
+                    </button>
                   </div>
                 </section>
 
@@ -2219,7 +2384,9 @@ export function PixelPhotoStudioModal({
                 <div>
                   <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
                     <PixelUiIcon name="decor" size={16} />
-                    <span>我的小镇拍立得相册（{album.length} / {MAX_ALBUM_PHOTOS}）</span>
+                    <span className="tabular-nums">
+                      我的小镇拍立得相册（{album.length} / {MAX_ALBUM_PHOTOS}）
+                    </span>
                   </h3>
                   <p className="text-xs font-bold text-[#754a26]">
                     照片已安全保存在本地浏览器中，支持随时放大欣赏或一键导出高清 PNG
