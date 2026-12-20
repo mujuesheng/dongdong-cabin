@@ -26,6 +26,7 @@ export interface FurryMahjongMatchModalProps {
 
 type LayoutId = 'sakura' | 'market' | 'palace';
 type TileSuit = 'wan' | 'pin' | 'wind' | 'dragon' | 'furry';
+type FurryFlowerEmblemId = 'fox' | 'corgi' | 'cat' | 'bunny' | 'sakura' | 'honey';
 type GameStatus = 'playing' | 'won' | 'deadlock';
 
 interface TileSlot {
@@ -42,7 +43,7 @@ interface TileKindDef {
   readonly shortBadge: string;
   readonly primaryText?: string;
   readonly subText?: string;
-  readonly emoji?: string;
+  readonly flowerEmblem?: FurryFlowerEmblemId;
   readonly dotsCount?: number;
   readonly accentColor: string;
   readonly secondaryColor: string;
@@ -227,7 +228,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '赤狐',
     shortBadge: '花',
-    emoji: '🦊',
+    flowerEmblem: 'fox',
     subText: '赤狐',
     accentColor: '#ea580c',
     secondaryColor: '#c2410c',
@@ -238,7 +239,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '柯基',
     shortBadge: '花',
-    emoji: '🐶',
+    flowerEmblem: 'corgi',
     subText: '柯基',
     accentColor: '#b45309',
     secondaryColor: '#92400e',
@@ -249,7 +250,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '橘猫',
     shortBadge: '花',
-    emoji: '🐱',
+    flowerEmblem: 'cat',
     subText: '橘猫',
     accentColor: '#d97706',
     secondaryColor: '#b45309',
@@ -260,7 +261,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '月兔',
     shortBadge: '花',
-    emoji: '🐰',
+    flowerEmblem: 'bunny',
     subText: '月兔',
     accentColor: '#db2777',
     secondaryColor: '#9d174d',
@@ -271,7 +272,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '樱花',
     shortBadge: '花',
-    emoji: '🌸',
+    flowerEmblem: 'sakura',
     subText: '樱花',
     accentColor: '#e11d48',
     secondaryColor: '#be123c',
@@ -282,7 +283,7 @@ const FURRY_FLOWER_TILES: readonly TileKindDef[] = [
     suit: 'furry',
     label: '蜜罐',
     shortBadge: '花',
-    emoji: '🍯',
+    flowerEmblem: 'honey',
     subText: '蜜罐',
     accentColor: '#ca8a04',
     secondaryColor: '#a16207',
@@ -923,6 +924,181 @@ function PinDotsSvg({ count }: { count: number }) {
   );
 }
 
+/**
+ * Handcrafted 16x16 integer-grid pixel-art emblems for the 6 Furry Flower tiles.
+ * Zero raw OS emojis — crisp, unmistakable silhouettes at every viewport scale.
+ */
+function FurryFlowerEmblemSvg({ emblem }: { emblem: FurryFlowerEmblemId }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className="h-full w-full"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      {emblem === 'fox' && (
+        <>
+          {/* Ears with dark tips */}
+          <rect x="2" y="1" width="3" height="5" fill="#2a170b" />
+          <rect x="11" y="1" width="3" height="5" fill="#2a170b" />
+          <rect x="3" y="2" width="2" height="3" fill="#ea580c" />
+          <rect x="11" y="2" width="2" height="3" fill="#ea580c" />
+          <rect x="3" y="2" width="1" height="1" fill="#1e1b4b" />
+          <rect x="12" y="2" width="1" height="1" fill="#1e1b4b" />
+          {/* Head silhouette */}
+          <rect x="2" y="5" width="12" height="7" fill="#2a170b" />
+          <rect x="4" y="12" width="8" height="2" fill="#2a170b" />
+          <rect x="6" y="14" width="4" height="1" fill="#2a170b" />
+          {/* Orange fur crown & forehead */}
+          <rect x="3" y="5" width="10" height="5" fill="#f97316" />
+          <rect x="4" y="4" width="8" height="2" fill="#ea580c" />
+          {/* Cream cheek tufts & snout */}
+          <rect x="3" y="9" width="3" height="2" fill="#fffbeb" />
+          <rect x="10" y="9" width="3" height="2" fill="#fffbeb" />
+          <rect x="5" y="10" width="6" height="3" fill="#fffbeb" />
+          {/* Bright eyes & nose */}
+          <rect x="5" y="7" width="2" height="2" fill="#1e1b4b" />
+          <rect x="9" y="7" width="2" height="2" fill="#1e1b4b" />
+          <rect x="5" y="7" width="1" height="1" fill="#fde047" />
+          <rect x="9" y="7" width="1" height="1" fill="#fde047" />
+          <rect x="7" y="11" width="2" height="2" fill="#2a170b" />
+        </>
+      )}
+
+      {emblem === 'corgi' && (
+        <>
+          {/* Tall rounded corgi ears */}
+          <rect x="2" y="1" width="4" height="5" fill="#2a170b" />
+          <rect x="10" y="1" width="4" height="5" fill="#2a170b" />
+          <rect x="3" y="2" width="2" height="3" fill="#d97706" />
+          <rect x="11" y="2" width="2" height="3" fill="#d97706" />
+          <rect x="4" y="3" width="1" height="2" fill="#fda4af" />
+          <rect x="11" y="3" width="1" height="2" fill="#fda4af" />
+          {/* Round happy head */}
+          <rect x="2" y="5" width="12" height="8" fill="#2a170b" />
+          <rect x="4" y="13" width="8" height="2" fill="#2a170b" />
+          {/* Golden-tan fur */}
+          <rect x="3" y="6" width="10" height="6" fill="#f59e0b" />
+          {/* Classic white forehead blaze & muzzle */}
+          <rect x="7" y="6" width="2" height="3" fill="#fffbeb" />
+          <rect x="4" y="9" width="8" height="4" fill="#fffbeb" />
+          {/* Eyes, nose & happy pink tongue */}
+          <rect x="5" y="7" width="2" height="2" fill="#2a170b" />
+          <rect x="9" y="7" width="2" height="2" fill="#2a170b" />
+          <rect x="5" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="9" y="7" width="1" height="1" fill="#ffffff" />
+          <rect x="7" y="10" width="2" height="1" fill="#2a170b" />
+          <rect x="7" y="12" width="2" height="2" fill="#fb7185" />
+        </>
+      )}
+
+      {emblem === 'cat' && (
+        <>
+          {/* Pointed ears */}
+          <rect x="2" y="2" width="3" height="4" fill="#2a170b" />
+          <rect x="11" y="2" width="3" height="4" fill="#2a170b" />
+          <rect x="3" y="3" width="2" height="2" fill="#f59e0b" />
+          <rect x="11" y="3" width="2" height="2" fill="#f59e0b" />
+          <rect x="3" y="4" width="1" height="1" fill="#fda4af" />
+          <rect x="12" y="4" width="1" height="1" fill="#fda4af" />
+          {/* Round tabby face */}
+          <rect x="2" y="5" width="12" height="8" fill="#2a170b" />
+          <rect x="4" y="13" width="8" height="1" fill="#2a170b" />
+          <rect x="3" y="6" width="10" height="6" fill="#fbbf24" />
+          {/* Tabby stripes */}
+          <rect x="6" y="6" width="1" height="2" fill="#b45309" />
+          <rect x="8" y="6" width="1" height="2" fill="#b45309" />
+          <rect x="9" y="6" width="1" height="2" fill="#b45309" />
+          {/* Whiskers */}
+          <rect x="1" y="9" width="2" height="1" fill="#2a170b" />
+          <rect x="1" y="11" width="2" height="1" fill="#2a170b" />
+          <rect x="13" y="9" width="2" height="1" fill="#2a170b" />
+          <rect x="13" y="11" width="2" height="1" fill="#2a170b" />
+          {/* Emerald eyes & pink nose */}
+          <rect x="4" y="8" width="2" height="2" fill="#059669" />
+          <rect x="10" y="8" width="2" height="2" fill="#059669" />
+          <rect x="5" y="8" width="1" height="2" fill="#1e293b" />
+          <rect x="10" y="8" width="1" height="2" fill="#1e293b" />
+          <rect x="7" y="10" width="2" height="1" fill="#f43f5e" />
+          <rect x="6" y="11" width="4" height="1" fill="#fffbeb" />
+        </>
+      )}
+
+      {emblem === 'bunny' && (
+        <>
+          {/* Tall bunny ears */}
+          <rect x="3" y="0" width="4" height="7" fill="#2a170b" />
+          <rect x="9" y="0" width="4" height="7" fill="#2a170b" />
+          <rect x="4" y="1" width="2" height="6" fill="#fffdf7" />
+          <rect x="10" y="1" width="2" height="6" fill="#fffdf7" />
+          <rect x="5" y="2" width="1" height="4" fill="#f472b6" />
+          <rect x="10" y="2" width="1" height="4" fill="#f472b6" />
+          {/* Fluffy white head */}
+          <rect x="2" y="6" width="12" height="8" fill="#2a170b" />
+          <rect x="4" y="14" width="8" height="1" fill="#2a170b" />
+          <rect x="3" y="7" width="10" height="6" fill="#ffffff" />
+          <rect x="4" y="13" width="8" height="1" fill="#fce7f3" />
+          {/* Ruby eyes, pink cheeks & tiny nose */}
+          <rect x="5" y="9" width="2" height="2" fill="#db2777" />
+          <rect x="9" y="9" width="2" height="2" fill="#db2777" />
+          <rect x="5" y="9" width="1" height="1" fill="#ffffff" />
+          <rect x="9" y="9" width="1" height="1" fill="#ffffff" />
+          <rect x="3" y="11" width="2" height="1" fill="#fbcfe8" />
+          <rect x="11" y="11" width="2" height="1" fill="#fbcfe8" />
+          <rect x="7" y="11" width="2" height="1" fill="#f43f5e" />
+        </>
+      )}
+
+      {emblem === 'sakura' && (
+        <>
+          {/* 5-petal crisp pixel sakura blossom */}
+          <rect x="6" y="1" width="4" height="5" fill="#881337" />
+          <rect x="1" y="5" width="5" height="4" fill="#881337" />
+          <rect x="10" y="5" width="5" height="4" fill="#881337" />
+          <rect x="3" y="10" width="4" height="5" fill="#881337" />
+          <rect x="9" y="10" width="4" height="5" fill="#881337" />
+          <rect x="4" y="4" width="8" height="8" fill="#881337" />
+          {/* Pink petals */}
+          <rect x="7" y="2" width="2" height="4" fill="#f472b6" />
+          <rect x="2" y="6" width="4" height="2" fill="#f472b6" />
+          <rect x="10" y="6" width="4" height="2" fill="#f472b6" />
+          <rect x="4" y="10" width="2" height="4" fill="#f472b6" />
+          <rect x="10" y="10" width="2" height="4" fill="#f472b6" />
+          {/* Soft blush inner petals */}
+          <rect x="5" y="5" width="6" height="6" fill="#fbcfe8" />
+          <rect x="6" y="3" width="2" height="2" fill="#fda4af" />
+          <rect x="3" y="6" width="2" height="2" fill="#fda4af" />
+          <rect x="11" y="6" width="2" height="2" fill="#fda4af" />
+          {/* Golden stamen center */}
+          <rect x="7" y="7" width="2" height="2" fill="#facc15" />
+          <rect x="6" y="7" width="1" height="1" fill="#be123c" />
+          <rect x="9" y="8" width="1" height="1" fill="#be123c" />
+        </>
+      )}
+
+      {emblem === 'honey' && (
+        <>
+          {/* Wooden rim lid */}
+          <rect x="4" y="1" width="8" height="3" fill="#2a170b" />
+          <rect x="5" y="2" width="6" height="1" fill="#b45309" />
+          {/* Honey jar body */}
+          <rect x="3" y="4" width="10" height="10" fill="#2a170b" />
+          <rect x="2" y="6" width="12" height="7" fill="#2a170b" />
+          <rect x="4" y="5" width="8" height="8" fill="#f59e0b" />
+          <rect x="3" y="7" width="10" height="5" fill="#f59e0b" />
+          {/* Thick dripping golden honey glaze */}
+          <rect x="4" y="5" width="8" height="3" fill="#fde047" />
+          <rect x="6" y="8" width="2" height="2" fill="#fde047" />
+          <rect x="10" y="8" width="1" height="2" fill="#fde047" />
+          {/* Glossy specular & warm bottom shade */}
+          <rect x="4" y="6" width="2" height="2" fill="#fffbeb" />
+          <rect x="4" y="11" width="8" height="2" fill="#b45309" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function TileFaceArtwork({
   kind,
   tileW,
@@ -1088,12 +1264,15 @@ function TileFaceArtwork({
       >
         花
       </span>
-      <span
-        className="relative z-10 leading-none"
-        style={{ fontSize: compact ? '20px' : '25px' }}
+      <div
+        className="relative z-10 flex items-center justify-center"
+        style={{
+          width: compact ? '24px' : '30px',
+          height: compact ? '24px' : '30px',
+        }}
       >
-        {kind.emoji}
-      </span>
+        {kind.flowerEmblem && <FurryFlowerEmblemSvg emblem={kind.flowerEmblem} />}
+      </div>
       <span
         className="relative z-10 mt-0.5 font-black leading-none tracking-tight"
         style={{
@@ -1332,10 +1511,10 @@ export function FurryMahjongMatchModal({
     const availW = Math.max(260, boardSize.w - padX);
     const availH = Math.max(200, boardSize.h - padY);
 
-    // Classic Mahjong tile aspect ratio ~ 1 : 1.24
+    // Classic Mahjong tile aspect ratio ~ 1 : 1.24 (fits 1280x610 zero-scroll & expands crisply in fullscreen)
     const maxTileWByWidth = availW / spanCols;
     const maxTileWByHeight = availH / (spanRows * 1.24);
-    const tileW = Math.max(36, Math.min(72, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
+    const tileW = Math.max(30, Math.min(86, Math.floor(Math.min(maxTileWByWidth, maxTileWByHeight))));
     const tileH = Math.round(tileW * 1.24);
 
     const halfW = tileW / 2;
@@ -1727,16 +1906,28 @@ export function FurryMahjongMatchModal({
     setCombo(0);
   }, [status, matchingIds, undoStack]);
 
-  // Keyboard shortcuts: ESC closes modal, H = hint, S = shuffle, Z = undo, R = restart
+  // Keyboard shortcuts: Fullscreen-first ESC, H = hint, S = shuffle, Z = undo, R = restart
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalCardRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
@@ -1773,7 +1964,7 @@ export function FurryMahjongMatchModal({
   return (
     <div
       data-px-theme="train"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
       onClick={() => {
         soundEngine.playClick();
         onClose();
@@ -1808,29 +1999,27 @@ export function FurryMahjongMatchModal({
 
       <div
         ref={modalCardRef}
-        className="px-modal relative w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh] text-amber-50"
+        className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
-        {/* Top Header Bar */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-8 !w-8" />
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
-                福瑞像素麻将连连看
-              </h2>
-              <span className="px-badge hidden sm:inline-flex text-[10px]">
-                上海立体麻将 · 100%有解发牌
-              </span>
-            </div>
+        {/* Strictly Single-Line Top Header Bar */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+              福瑞像素麻将连连看
+            </h2>
+            <span className="px-badge hidden md:inline-flex shrink-0 whitespace-nowrap text-[10px]">
+              上海立体麻将 · 100%有解发牌
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
             {/* Unified Honey Coin Balance */}
-            <div className="px-plate text-xs text-amber-200">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={14} />
-              <span className="font-mono text-sm text-amber-100">{honeyCoins}</span>
+              <span className="font-mono text-sm text-amber-100 tabular-nums">{honeyCoins}</span>
             </div>
 
             <button
@@ -1849,7 +2038,7 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-4 py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
           {/* 3 Progressive Layouts */}
           <div className="flex flex-wrap items-center gap-1.5">
             {LAYOUTS.map((layout) => {
@@ -1956,7 +2145,7 @@ export function FurryMahjongMatchModal({
         {/* Main Green-Baize Mahjong Table */}
         <div
           ref={boardWrapRef}
-          className="relative flex min-h-[380px] flex-1 items-center justify-center overflow-hidden p-3 select-none"
+          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 [[data-px-fullscreen=true]_&]:p-4 select-none"
           style={{
             backgroundColor: '#133a2c',
             backgroundImage:
@@ -2292,7 +2481,7 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Bottom Action & Rule Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-4 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

@@ -260,8 +260,9 @@ function getNeighbors(
 }
 
 /**
- * Places `mineCount` mines strictly excluding `(safeRow, safeCol)` AND all 8 of its neighbors,
- * guaranteeing a juicy zero-island opening on the player's very first click!
+ * Places `mineCount` mines strictly excluding `(safeRow, safeCol)` AND all 8 of its neighbors
+ * (falling back to excluding `(safeRow, safeCol)` only if board is ever too small),
+ * guaranteeing the first click is ALWAYS 100% safe with a juicy zero-island opening!
  */
 function populateMinesWithSafeOpening(
   board: CellState[][],
@@ -272,17 +273,34 @@ function populateMinesWithSafeOpening(
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
 
-  const candidates: Array<[number, number]> = [];
+  // Reset any prior mine flags defensively before laying mines
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      board[r][c].isMine = false;
+      board[r][c].exploded = false;
+      board[r][c].wrongFlag = false;
+    }
+  }
+
+  const strictCandidates: Array<[number, number]> = [];
+  const fallbackCandidates: Array<[number, number]> = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === safeRow && c === safeCol) {
+        board[r][c].mark = 'none';
+        continue;
+      }
+      fallbackCandidates.push([r, c]);
       if (Math.abs(r - safeRow) <= 1 && Math.abs(c - safeCol) <= 1) {
         // Clear any accidental mark inside the guaranteed 3x3 safe opening
         board[r][c].mark = 'none';
         continue;
       }
-      candidates.push([r, c]);
+      strictCandidates.push([r, c]);
     }
   }
+
+  const candidates = strictCandidates.length >= mineCount ? strictCandidates : fallbackCandidates;
 
   // Fisher-Yates partial shuffle for uniform mine distribution
   const toPlace = Math.min(mineCount, candidates.length);
@@ -294,6 +312,9 @@ function populateMinesWithSafeOpening(
     const [mr, mc] = candidates[i];
     board[mr][mc].isMine = true;
   }
+
+  // Guarantee first clicked cell is never a mine
+  board[safeRow][safeCol].isMine = false;
 
   // Compute adjacent mine numbers
   for (let r = 0; r < rows; r++) {
@@ -485,7 +506,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const lossHitTimerRef = useRef<number | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const modalCardRef = useRef<HTMLDivElement | null>(null);
+  const boardStageRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 860, h: 360 });
 
   const getCellOverlayPoint = useCallback(
     (row: number, col: number) => {
@@ -560,17 +583,56 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     };
   }, [open]);
 
-  // Keyboard shortcuts: Esc to close, F to toggle flag mode, R to quick restart
+  // Responsive board stage measurement for 1280x610 zero-scroll fit & fullscreen scaling
+  useEffect(() => {
+    if (!open) return;
+    const el = boardStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 120 && rect.height > 120) {
+        setStageSize({ w: rect.width, h: rect.height });
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const obs = new ResizeObserver(measure);
+      obs.observe(el);
+      return () => obs.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [open]);
+
+  // Keyboard shortcuts: Fullscreen-first Esc, F to toggle flag mode, R to quick restart
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalCardRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
+        soundEngine.playClick();
         onClose();
-      } else if (e.key === 'f' || e.key === 'F') {
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
         soundEngine.playClick();
         setFlagMode((prev) => !prev);
       } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
         soundEngine.playClick();
         resetGame();
       }
@@ -620,18 +682,49 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return clearAll;
   }, [open]);
 
-  // Derived counters
-  const { flaggedCount, revealedSafeCount } = useMemo(() => {
+  // Derived counters & chord-ready revealed number cells
+  const { flaggedCount, revealedSafeCount, chordReadyKeys } = useMemo(() => {
     let flags = 0;
     let safe = 0;
-    for (const row of board) {
-      for (const cell of row) {
+    const chordReady = new Set<string>();
+    const rows = board.length;
+    const cols = board[0]?.length ?? 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = board[r][c];
         if (cell.mark === 'flag') flags++;
-        if (cell.revealed && !cell.isMine) safe++;
+        if (cell.revealed && !cell.isMine) {
+          safe++;
+          if (status === 'playing' && cell.adjacentMines > 0) {
+            let adjFlags = 0;
+            let hasHiddenUnflagged = false;
+            for (const [nr, nc] of getNeighbors(r, c, rows, cols)) {
+              const n = board[nr][nc];
+              if (n.mark === 'flag') adjFlags++;
+              else if (!n.revealed) hasHiddenUnflagged = true;
+            }
+            if (adjFlags === cell.adjacentMines && hasHiddenUnflagged) {
+              chordReady.add(`${r},${c}`);
+            }
+          }
+        }
       }
     }
-    return { flaggedCount: flags, revealedSafeCount: safe };
-  }, [board]);
+    return { flaggedCount: flags, revealedSafeCount: safe, chordReadyKeys: chordReady };
+  }, [board, status]);
+
+  // Responsive dynamic cell size so all 4 difficulties fit 1280x610 zero-scroll & scale up in fullscreen
+  const dynamicCellPx = useMemo(() => {
+    const gap = 2;
+    const padAllowanceW = 30;
+    const padAllowanceH = 26;
+    const availW = Math.max(200, stageSize.w - padAllowanceW);
+    const availH = Math.max(160, stageSize.h - padAllowanceH);
+    const maxByW = Math.floor((availW - (config.cols - 1) * gap) / config.cols);
+    const maxByH = Math.floor((availH - (config.rows - 1) * gap) / config.rows);
+    const upperCap = Math.min(48, config.cellSizePx + 14);
+    return Math.max(17, Math.min(upperCap, maxByW, maxByH));
+  }, [config.cellSizePx, config.cols, config.rows, stageSize.h, stageSize.w]);
 
   const totalSafeCells = config.rows * config.cols - config.mines;
   const remainingMines = config.mines - flaggedCount;
@@ -797,10 +890,10 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             normalized: pt.normalized,
           });
         }
-        if (revealedCount >= 6) {
+        if (revealedCount >= 4) {
           soundEngine.playDoorOpen();
         } else {
-          soundEngine.playClick();
+          soundEngine.playJump();
         }
         if (checkWinCondition(nextBoard, config.mines)) {
           triggerVictory(nextBoard);
@@ -1030,7 +1123,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2.5 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
       onClick={onClose}
     >
       {/* Scoped tactile keyframes for flood-fill ripples, shockwave, radar ping & confetti */}
@@ -1120,7 +1213,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
       <div
         ref={modalCardRef}
-        className="px-modal relative max-h-[96dvh] w-full max-w-[920px]"
+        className="px-modal relative h-[min(95dvh,720px)] max-h-[96dvh] w-full max-w-[960px]"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -1150,17 +1243,20 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
         )}
 
-        {/* Header */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="minesweeper" size={24} className="!h-8 !w-8" />
-            <h2 className="text-sm sm:text-base font-black text-[var(--px-head-fg)]">
+        {/* Strictly Single-Line Header */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="minesweeper" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black text-[var(--px-head-fg)]">
               福瑞像素扫雷
             </h2>
+            <span className="px-badge hidden md:inline-flex shrink-0 whitespace-nowrap text-[10px]">
+              首击必安全 · 点击数字连开
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="px-plate text-xs sm:text-sm">
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm">
               <PixelUiIcon name="honey" size={14} />
               <span className="tabular-nums">{coins}</span>
               <span className="hidden text-[11px] font-bold opacity-85 sm:inline">蜜罐币</span>
@@ -1172,17 +1268,18 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 onClose();
               }}
               className="px-close"
+              title="关闭 (ESC)"
               aria-label="关闭扫雷弹窗"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Main Body */}
-        <div className="flex-1 min-h-0 space-y-2 overflow-y-auto bg-[#fbf3df] p-2.5 sm:p-3">
+        {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
+        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
           {/* Difficulty Selector Row */}
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1194,19 +1291,19 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-3 py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
-                      ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_3px_0_0_#3d2210] -translate-y-0.5`
-                      : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:-translate-y-0.5 hover:bg-[#fff2ce]'
+                      ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
+                      : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
                   }`}
                 >
                   <div className="flex w-full items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 text-xs font-black sm:text-[13px]">
+                    <span className="inline-flex items-center gap-1 text-xs font-black sm:text-[13px] truncate">
                       <PixelUiIcon name={diff.icon} size={13} />
                       <span>{diff.label}</span>
                     </span>
                     <span
-                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+                      className={`inline-flex shrink-0 items-center gap-0.5 px-1.5 py-px text-[10px] font-black tabular-nums ${
                         active
                           ? 'bg-black/25 text-white'
                           : 'border border-[#d8ad72] bg-[#fef3c7] text-[#854d0e]'
@@ -1237,13 +1334,13 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-3 py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_3px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
-                <PixelUiIcon name="skull" size={15} />
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+                <PixelUiIcon name="skull" size={14} />
                 <span
-                  className={`font-mono text-lg font-black tracking-wider tabular-nums ${
+                  className={`font-mono text-base font-black tracking-wider tabular-nums ${
                     remainingMines < 0 ? 'text-amber-400' : 'text-rose-400'
                   }`}
                 >
@@ -1253,7 +1350,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
               <div className="hidden flex-col sm:flex">
                 <span className="text-[10px] font-extrabold text-[#6b3e1b]">安全区进度</span>
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  <div className="px-bar h-2.5 w-20 bg-[#fff5d6]">
+                  <div className="px-bar h-2 w-20 bg-[#fff5d6]">
                     <div
                       className="px-bar-fill bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-200"
                       style={{ width: `${clearProgressPct}%` }}
@@ -1274,7 +1371,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 resetGame();
               }}
               title="点击小狐狸立即重新开始 (快捷键 R)"
-              className={`stardew-btn flex items-center gap-2 px-3.5 py-1.5 text-xs font-black sm:text-sm cursor-pointer ${
+              className={`stardew-btn flex items-center gap-2 px-3 py-1 text-xs font-black sm:text-sm cursor-pointer ${
                 status === 'won'
                   ? 'ring-2 ring-amber-300 ring-offset-1 ring-offset-[#e0bc7a]'
                   : status === 'lost'
@@ -1295,7 +1392,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 </span>
                 <span className="flex items-center gap-0.5 text-[10px] font-bold text-[#7c4b22]">
                   <RotateCcw className="h-2.5 w-2.5" />
-                  点我重开
+                  点我重开 (R)
                 </span>
               </div>
             </button>
@@ -1311,9 +1408,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   </span>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-3 py-1.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
-                <PixelUiIcon name="clock" size={15} />
-                <span className="font-mono text-lg font-black tracking-wider text-amber-300 tabular-nums">
+              <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
+                <PixelUiIcon name="clock" size={14} />
+                <span className="font-mono text-base font-black tracking-wider text-amber-300 tabular-nums">
                   {formatLedNumber(elapsedSecondsInt)}
                 </span>
               </div>
@@ -1321,8 +1418,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Action Toolbar: Flag Mode Toggle + Safety Radar Hint + Dynamic Tip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {/* Toggleable Flag Mode Button */}
               <button
                 type="button"
@@ -1330,7 +1427,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                   soundEngine.playClick();
                   setFlagMode((prev) => !prev);
                 }}
-                className={`flex items-center gap-1.5 border-2 px-3 py-1.5 text-xs font-black transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-black transition-all cursor-pointer ${
                   flagMode
                     ? 'border-[#991b1b] bg-gradient-to-b from-[#fb7185] to-[#e11d48] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_#7f1d1d]'
                     : 'border-[#593318] bg-[#fff5d6] text-[#4c2c14] shadow-[0_2px_0_0_#593318] hover:bg-[#ffefc2]'
@@ -1345,7 +1442,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                 type="button"
                 disabled={status === 'won' || status === 'lost'}
                 onClick={handleRadarHint}
-                className={`flex items-center gap-1.5 border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                className={`flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-black transition-all ${
                   status === 'won' || status === 'lost'
                     ? 'cursor-not-allowed border-[#b98344] bg-[#efe2c4] text-[#9b764e] opacity-60'
                     : freeHintsLeft > 0
@@ -1371,38 +1468,41 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             {/* Live Toast / Controls Hint */}
             <div className="text-[11px] font-bold text-[#754822]">
               {statusTip ? (
-                <span className="inline-flex items-center gap-1 border-2 border-amber-600 bg-amber-100 px-2.5 py-1 text-[#78350f]">
+                <span className="inline-flex items-center gap-1 border-2 border-amber-600 bg-amber-100 px-2 py-0.5 text-[#78350f]">
                   <Sparkles className="h-3 w-3 text-amber-600" />
                   {statusTip}
                 </span>
               ) : (
                 <span>
-                  左键翻开 · 右键循环{' '}
+                  首击必安全 · 左键翻开 · 右键循环{' '}
                   <strong className="inline-flex items-center gap-0.5 align-middle text-[#991b1b]">
                     <Flag className="inline h-3 w-3" />
                     <span>/?</span>
                   </strong>{' '}
-                  · 点击已翻数字自动连开
+                  · 点已翻数字连开
                 </span>
               )}
             </div>
           </div>
 
-          {/* Pixel Board Container */}
-          <div className="relative flex flex-col items-center">
+          {/* Responsive Zero-Scroll Pixel Board Stage */}
+          <div
+            ref={boardStageRef}
+            className="relative flex flex-1 min-h-0 w-full items-center justify-center overflow-hidden"
+          >
             <div
               key={boardShakeTick}
-              className={`w-full overflow-x-auto border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_4px_0_0_rgba(40,20,8,0.4)] ${
+              className={`flex h-full w-full items-center justify-center overflow-hidden border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 [[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
                 status === 'lost' ? 'ms-board-shake' : ''
               }`}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <div className="flex min-w-fit justify-center">
+              <div className="flex items-center justify-center">
                 <div
                   ref={gridRef}
                   className="grid select-none border-2 border-black/45 bg-black/35 p-1"
                   style={{
-                    gridTemplateColumns: `repeat(${config.cols}, ${config.cellSizePx}px)`,
+                    gridTemplateColumns: `repeat(${config.cols}, ${dynamicCellPx}px)`,
                     gap: '2px',
                   }}
                 >
@@ -1413,6 +1513,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       const isNudged = nudgeCells.has(key);
                       const isRadarHit = radarFlashKey === key;
                       const isShockOrigin = shockwaveKey === key && cell.exploded;
+                      const isChordReady = chordReadyKeys.has(key);
 
                       let bgColor = isCheckerEven ? config.unrevealedEven : config.unrevealedOdd;
                       if (cell.revealed) {
@@ -1428,7 +1529,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                       }
 
                       const rippleDelayMs = Math.min(cell.rippleDist * 22, 340);
-                      const cellIconSize = Math.max(14, Math.round(config.cellSizePx * 0.56));
+                      const cellIconSize = Math.max(11, Math.round(dynamicCellPx * 0.56));
+                      const cellFontPx = Math.max(11, Math.round(dynamicCellPx * 0.5));
 
                       return (
                         <button
@@ -1445,27 +1547,34 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                             }
                           }}
                           onClick={() => handleCellLeftClick(r, c)}
+                          onAuxClick={(e) => {
+                            if (e.button === 1 && cell.revealed) {
+                              e.preventDefault();
+                              handleChordClick(r, c);
+                            }
+                          }}
                           onContextMenu={(e) => {
                             e.preventDefault();
                             cycleCellMark(r, c);
                           }}
                           style={{
-                            width: `${config.cellSizePx}px`,
-                            height: `${config.cellSizePx}px`,
+                            width: `${dynamicCellPx}px`,
+                            height: `${dynamicCellPx}px`,
+                            fontSize: `${cellFontPx}px`,
                             backgroundColor: bgColor,
                             animationDelay:
                               cell.revealed && !cell.isMine ? `${rippleDelayMs}ms` : undefined,
                           }}
                           className={`relative flex items-center justify-center font-black leading-none transition-transform duration-75 ${
-                            config.fontSizeClass
-                          } ${
                             cell.revealed
                               ? `border border-black/12 ${
                                   !cell.isMine ? 'ms-cell-pop' : ''
                                 } ${
-                                  cell.adjacentMines > 0 && status === 'playing'
-                                    ? 'cursor-pointer hover:brightness-95'
-                                    : 'cursor-default'
+                                  isChordReady
+                                    ? 'cursor-pointer ring-1 ring-inset ring-emerald-500/75 hover:brightness-95'
+                                    : cell.adjacentMines > 0 && status === 'playing'
+                                      ? 'cursor-pointer hover:brightness-95'
+                                      : 'cursor-default'
                                 }`
                               : `cursor-pointer border-t-2 border-l-2 border-r-2 border-b-2 border-t-white/60 border-l-white/45 border-r-black/30 border-b-black/35 hover:brightness-110 active:translate-y-[1px] ${
                                   isNudged
@@ -1473,6 +1582,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                                     : ''
                                 }`
                           }`}
+                          title={
+                            isChordReady
+                              ? '周围旗数已满足，点击立即连开周边安全格！'
+                              : undefined
+                          }
                           aria-label={`第 ${r + 1} 行第 ${c + 1} 列`}
                         >
                           {/* Bomb Explosion Shockwave Ring */}
@@ -1508,7 +1622,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                           ) : cell.wrongFlag ? (
                             <span className="relative flex items-center justify-center">
                               <Flag
-                                style={{ width: cellIconSize - 2, height: cellIconSize - 2 }}
+                                style={{ width: Math.max(10, cellIconSize - 2), height: Math.max(10, cellIconSize - 2) }}
                                 className="fill-rose-500/40 text-[#7f1d1d]/50"
                                 strokeWidth={2.5}
                               />
@@ -1520,7 +1634,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                             </span>
                           ) : cell.mark === 'flag' ? (
                             <Flag
-                              style={{ width: cellIconSize - 2, height: cellIconSize - 2 }}
+                              style={{ width: Math.max(10, cellIconSize - 2), height: Math.max(10, cellIconSize - 2) }}
                               className={`fill-rose-600 text-[#7f1d1d] drop-shadow-[0_1px_0_rgba(255,255,255,0.4)] ${
                                 cell.radarMarked ? 'animate-pulse' : ''
                               }`}
@@ -1539,40 +1653,40 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
               </div>
             </div>
 
-            {/* Victory / Loss Result Banner */}
+            {/* Compact Floating Victory / Loss Result Banner (Zero-scroll, keeps board visible) */}
             {(status === 'won' || status === 'lost') && (
               <div
-                className={`ms-banner-pop mt-3 flex w-full flex-wrap items-center justify-between gap-3 border-2 px-4 py-3 shadow-[0_4px_0_0_rgba(40,20,8,0.35)] ${
+                className={`ms-banner-pop absolute inset-x-3 bottom-2.5 z-20 flex flex-wrap items-center justify-between gap-2 border-2 px-3.5 py-2 shadow-[0_4px_0_0_rgba(40,20,8,0.55)] ${
                   status === 'won'
-                    ? 'border-[#b45309] bg-gradient-to-r from-[#fef3c7] via-[#fde68a] to-[#fef3c7] text-[#451a03]'
-                    : 'border-[#991b1b] bg-gradient-to-r from-[#fee2e2] via-[#fecaca] to-[#fee2e2] text-[#7f1d1d]'
+                    ? 'border-[#b45309] bg-gradient-to-r from-[#fef3c7]/96 via-[#fde68a]/96 to-[#fef3c7]/96 text-[#451a03]'
+                    : 'border-[#991b1b] bg-gradient-to-r from-[#fee2e2]/96 via-[#fecaca]/96 to-[#fee2e2]/96 text-[#7f1d1d]'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center border-2 border-current/25 bg-white/80">
-                    <PixelUiIcon name={status === 'won' ? 'firework' : 'warning'} size={24} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-current/25 bg-white/85">
+                    <PixelUiIcon name={status === 'won' ? 'firework' : 'warning'} size={20} />
                   </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-sm font-black sm:text-base">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-black sm:text-sm">
                         {status === 'won' ? (
                           <>
                             <span>完美排雷！征服【</span>
-                            <PixelUiIcon name={config.icon} size={15} />
-                            <span>{config.label}】！</span>
+                            <PixelUiIcon name={config.icon} size={14} />
+                            <span>{config.label}】</span>
                           </>
                         ) : (
                           '哎呀！踩到隐藏的地雷啦！'
                         )}
                       </span>
                       {status === 'won' && isNewRecord && (
-                        <span className="inline-flex items-center gap-1 border-2 border-amber-700 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-[#451a03]">
-                          <PixelUiIcon name="sparkle" size={11} />
+                        <span className="inline-flex items-center gap-1 border-2 border-amber-700 bg-amber-400 px-1.5 py-px text-[10px] font-black text-[#451a03]">
+                          <PixelUiIcon name="sparkle" size={10} />
                           <span>新纪录!</span>
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-xs font-bold opacity-85">
+                    <p className="mt-0.5 text-[11px] font-bold opacity-85 truncate">
                       {status === 'won' ? (
                         <>
                           耗时 <strong className="tabular-nums">{formatBestTime(elapsedMs / 1000)}</strong>
@@ -1582,28 +1696,27 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                               · 获得{' '}
                               <strong className="inline-flex items-center gap-0.5 align-middle text-[#92400e]">
                                 <span>+{lastReward}</span>
-                                <PixelUiIcon name="honey" size={12} />
+                                <PixelUiIcon name="honey" size={11} />
                                 <span>蜜罐币</span>
                               </strong>
-                              （已同步存入小镇钱包）
                             </>
                           )}
                         </>
                       ) : (
-                        '别灰心！标记错了的旗子已标红叉，再开一局首击依旧必开安全岛！'
+                        '错旗已标红叉，重开首击依旧 100% 安全！'
                       )}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playClick();
                       resetGame();
                     }}
-                    className="stardew-btn flex items-center gap-1.5 px-3.5 py-2 text-xs font-black sm:text-sm cursor-pointer"
+                    className="stardew-btn flex items-center gap-1.5 px-3 py-1.5 text-xs font-black cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>再来一局</span>
@@ -1616,15 +1729,15 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                         soundEngine.playClick();
                         resetGame(nextDifficulty.id);
                       }}
-                      className="flex items-center gap-1.5 border-2 border-[#4c1d95] bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] px-3.5 py-2 text-xs font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_3px_0_0_#3b0764] transition-transform hover:-translate-y-0.5 sm:text-sm cursor-pointer"
+                      className="flex items-center gap-1 border-2 border-[#4c1d95] bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] px-3 py-1.5 text-xs font-black text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.4),0_2px_0_0_#3b0764] transition-transform hover:-translate-y-0.5 cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-1">
                         <span>挑战</span>
-                        <PixelUiIcon name={nextDifficulty.icon} size={14} />
+                        <PixelUiIcon name={nextDifficulty.icon} size={13} />
                         <span>
                           {nextDifficulty.label} (+{nextDifficulty.reward}
                         </span>
-                        <PixelUiIcon name="honey" size={12} />
+                        <PixelUiIcon name="honey" size={11} />
                         <span>)</span>
                       </span>
                     </button>

@@ -58,7 +58,11 @@ interface OpponentConfig {
   readonly id: OpponentId;
   readonly name: string;
   readonly shortName: string;
-  readonly tierLabel: string;
+  readonly tierLabel: '休闲' | '进阶' | '棋圣';
+  readonly searchDepth: 1 | 2;
+  readonly attackWeight: number;
+  readonly defenseWeight: number;
+  readonly searchSpec: string;
   readonly stars: string;
   readonly reward: number;
   readonly titleDesc: string;
@@ -93,7 +97,11 @@ const OPPONENTS: readonly OpponentConfig[] = [
     id: 'puppy',
     name: '软萌柴犬学徒',
     shortName: '柴犬学徒',
-    tierLabel: '入门',
+    tierLabel: '休闲',
+    searchDepth: 1,
+    attackWeight: 1.0,
+    defenseWeight: 0.78,
+    searchSpec: '1层推演 · 轻防守',
     stars: '★☆☆',
     reward: 20,
     titleDesc: '会挡住明显四连，但偶尔会晃着尾巴走几步软萌休闲棋~',
@@ -149,6 +157,10 @@ const OPPONENTS: readonly OpponentConfig[] = [
     name: '睿智银狐棋手',
     shortName: '银狐棋手',
     tierLabel: '进阶',
+    searchDepth: 1,
+    attackWeight: 1.06,
+    defenseWeight: 1.12,
+    searchSpec: '战术攻防 · 严防双三',
     stars: '★★☆',
     reward: 45,
     titleDesc: '精通活三、冲四与双活三棋形，攻守兼备的茶馆常胜军。',
@@ -203,7 +215,11 @@ const OPPONENTS: readonly OpponentConfig[] = [
     id: 'cat',
     name: '玄猫星穹棋圣',
     shortName: '玄猫棋圣',
-    tierLabel: '大师',
+    tierLabel: '棋圣',
+    searchDepth: 2,
+    attackWeight: 1.14,
+    defenseWeight: 1.24,
+    searchSpec: '2层博弈 · 严密算路',
     stars: '★★★',
     reward: 85,
     titleDesc: '两步推演与威胁空间剪枝！善造双三、四三绝杀，滴水不漏。',
@@ -710,8 +726,8 @@ function evaluateWholeBoard(board: Uint8Array, aiStone: ActiveStone, playerStone
     playerScore += scoreLineForColor(LINE_SCRATCH, len, playerStone);
   }
 
-  // Slightly weight AI initiative since it will be AI's turn again after player's reply
-  return aiScore * 1.06 - playerScore * 1.12;
+  // Weight defense slightly higher at master level so AI stays rock-solid against counter-forks
+  return aiScore * 1.06 - playerScore * 1.18;
 }
 
 /**
@@ -723,6 +739,7 @@ function computeBestMove(
   level: OpponentId
 ): { row: number; col: number; createdThreat: boolean } {
   const oppStone: ActiveStone = myStone === 1 ? 2 : 1;
+  const profile = OPPONENT_MAP[level];
 
   // Count stones for crisp opening book
   let stoneCount = 0;
@@ -762,8 +779,8 @@ function computeBestMove(
     candidates,
     myStone,
     oppStone,
-    level === 'cat' ? 1.12 : 1.06,
-    1.0
+    profile.attackWeight,
+    profile.defenseWeight
   );
 
   if (ranked.length === 0) {
@@ -786,7 +803,7 @@ function computeBestMove(
     };
   }
 
-  // --- Tier 1: Puppy (Easy) ---
+  // --- Tier 1: Puppy (休闲 · 1层推演 / 轻防守) ---
   if (level === 'puppy') {
     // Take open-4 if available
     const puppyWinSetup = ranked.find((m) => m.attack.openFours > 0);
@@ -814,9 +831,9 @@ function computeBestMove(
     return { row: lethalAttack.row, col: lethalAttack.col, createdThreat: true };
   }
 
-  // --- Tier 2: Fox (Normal) ---
+  // --- Tier 2: Fox (进阶 · 战术攻防 / 严防活三与双三) ---
   if (level === 'fox') {
-    // Must defend opponent's Open-4 / Double-4 / 4-3
+    // Must defend opponent's Open-4 / Double-4 / 4-3 / Double-3
     const urgentDef = ranked.find((m) => m.defense.score >= 145_000);
     if (urgentDef) {
       return {
@@ -825,27 +842,48 @@ function computeBestMove(
         createdThreat: urgentDef.attack.openThrees > 0 || urgentDef.attack.halfFours > 0,
       };
     }
-    // Slight variety among tied top moves
-    const topScore = ranked[0].priority;
-    const nearTop = ranked.filter((m) => m.priority >= topScore * 0.96).slice(0, 3);
-    const chosen = nearTop[Math.floor(Math.random() * nearTop.length)];
+    const forkDef = ranked.find((m) => m.defense.openThrees >= 2);
+    if (forkDef && ranked[0].attack.score < 68_000) {
+      return {
+        row: forkDef.row,
+        col: forkDef.col,
+        createdThreat: forkDef.attack.openThrees > 0 || forkDef.attack.halfFours > 0,
+      };
+    }
+    // 1-ply blunder screen over top 5 tactical moves to avoid walking into an immediate lethal reply
+    const topPool = ranked.slice(0, Math.min(5, ranked.length));
+    let safePick = topPool[0];
+    let bestSafeScore = -Infinity;
+    for (let i = 0; i < topPool.length; i++) {
+      const cand = topPool[i];
+      board[cand.cell] = myStone;
+      const replyCands = getCandidateCells(board, 2);
+      const topReplies = rankCandidates(board, replyCands, oppStone, myStone, 1.12, 1.0);
+      const oppBest = topReplies[0]?.attack.score ?? 0;
+      board[cand.cell] = 0;
+      const adjusted =
+        cand.priority - (oppBest >= 1_000_000 ? 800_000 : oppBest >= 145_000 ? 120_000 : oppBest * 0.25);
+      if (adjusted > bestSafeScore) {
+        bestSafeScore = adjusted;
+        safePick = cand;
+      }
+    }
     return {
-      row: chosen.row,
-      col: chosen.col,
+      row: safePick.row,
+      col: safePick.col,
       createdThreat:
-        chosen.attack.openFours > 0 ||
-        chosen.attack.halfFours > 0 ||
-        chosen.attack.openThrees >= 2 ||
-        chosen.attack.openThrees === 1,
+        safePick.attack.openFours > 0 ||
+        safePick.attack.halfFours > 0 ||
+        safePick.attack.openThrees >= 1,
     };
   }
 
-  // --- Tier 3: Cat (Master — Fast 2-Ply Alpha-Beta Minimax < 35ms) ---
+  // --- Tier 3: Cat (棋圣 · 2层 Alpha-Beta 深度博弈 < 38ms) ---
   const tStart = performance.now();
-  const TIME_BUDGET_MS = 34;
+  const TIME_BUDGET_MS = 38;
 
-  // Root branching: top 14 candidates by tactical priority (plus ensure top defense moves included)
-  const rootMoves = ranked.slice(0, 14);
+  // Root branching: top 16 candidates by tactical priority (strong defense weighting included)
+  const rootMoves = ranked.slice(0, 16);
   let bestMove = rootMoves[0];
   let bestVal = -Infinity;
   let alpha = -Infinity;
@@ -857,7 +895,7 @@ function computeBestMove(
 
     // Generate player counter-responses around current stones
     const replyCands = getCandidateCells(board, 2);
-    const rankedReplies = rankCandidates(board, replyCands, oppStone, myStone, 1.15, 1.0);
+    const rankedReplies = rankCandidates(board, replyCands, oppStone, myStone, 1.18, 1.0);
 
     let worstReplyVal = Infinity;
 
@@ -867,7 +905,7 @@ function computeBestMove(
     } else {
       // If AI's move created a 4-in-a-row threat, player is forced to block the winning cell(s)
       const forcedBlocks = rankedReplies.filter((r) => r.defense.fives > 0);
-      const repliesToSearch = forcedBlocks.length > 0 ? forcedBlocks : rankedReplies.slice(0, 10);
+      const repliesToSearch = forcedBlocks.length > 0 ? forcedBlocks : rankedReplies.slice(0, 12);
       let localBeta = beta;
       for (let j = 0; j < repliesToSearch.length; j++) {
         const reply = repliesToSearch[j];
@@ -879,11 +917,14 @@ function computeBestMove(
         } else if (reply.attack.score >= 145_000 && forcedBlocks.length === 0) {
           // Player created an unstoppable Open-4 / 4-3
           leafVal = -2_400_000 + evaluateWholeBoard(board, myStone, oppStone) * 0.1;
+        } else if (reply.attack.openThrees >= 2 && forcedBlocks.length === 0) {
+          // Player created a Double-3 fork
+          leafVal = -620_000 + evaluateWholeBoard(board, myStone, oppStone) * 0.25;
         } else {
           leafVal =
             evaluateWholeBoard(board, myStone, oppStone) +
             move.attack.score * 0.22 -
-            reply.attack.score * 0.18;
+            reply.attack.score * 0.24;
         }
 
         board[reply.cell] = 0;
@@ -947,6 +988,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const [stats, setStats] = useState<GomokuStats>(() => loadGomokuStats());
   const [lastAiMs, setLastAiMs] = useState<number | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const turnTokenRef = useRef<number>(0);
@@ -1168,11 +1210,22 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // ESC to close
+  // Fullscreen-first ESC: restore windowed mode before closing modal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1629,26 +1682,56 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         drawStone(sx, sy, stoneR * popScale, m.stone, 1);
       }
 
-      // 9. Glowing Last-Move Marker
+      // 9. Unmistakable Last-Move Highlight Ring (outer luminous perimeter + cardinal ticks + center bullseye)
       if (lastMove && !winningLine) {
         const lx = pad + lastMove.col * step;
         const ly = pad + lastMove.row * step;
-        const pulse = 0.5 + 0.5 * Math.sin(now * 0.007);
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.0075);
+        const outerR = stoneR * (1.08 + pulse * 0.1);
 
-        // Outer breathing halo
-        ctx.strokeStyle =
-          lastMove.stone === 1
-            ? `rgba(56, 189, 248, ${0.62 + pulse * 0.35})`
-            : `rgba(244, 63, 94, ${0.65 + pulse * 0.32})`;
-        ctx.lineWidth = 2;
+        // Soft contrast back-ring so the highlight pops sharply on warm wood
+        ctx.strokeStyle = 'rgba(20, 12, 6, 0.72)';
+        ctx.lineWidth = 4.2;
         ctx.beginPath();
-        ctx.arc(lx, ly, stoneR * (0.48 + pulse * 0.14), 0, Math.PI * 2);
+        ctx.arc(lx, ly, outerR, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Center dot
-        ctx.fillStyle = lastMove.stone === 1 ? '#fde047' : '#f43f5e';
+        // Bright pulsing outer highlight ring around the newest stone
+        ctx.strokeStyle =
+          lastMove.stone === 1
+            ? `rgba(56, 189, 248, ${0.84 + pulse * 0.16})`
+            : `rgba(244, 63, 94, ${0.86 + pulse * 0.14})`;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(lx, ly, 3.1, 0, Math.PI * 2);
+        ctx.arc(lx, ly, outerR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4 crisp cardinal reticle pips outside the stone
+        const tickInner = outerR + 1.5;
+        const tickOuter = outerR + Math.max(3.5, step * 0.14);
+        ctx.strokeStyle = lastMove.stone === 1 ? '#fde047' : '#fb7185';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly - tickInner);
+        ctx.lineTo(lx, ly - tickOuter);
+        ctx.moveTo(lx, ly + tickInner);
+        ctx.lineTo(lx, ly + tickOuter);
+        ctx.moveTo(lx - tickInner, ly);
+        ctx.lineTo(lx - tickOuter, ly);
+        ctx.moveTo(lx + tickInner, ly);
+        ctx.lineTo(lx + tickOuter, ly);
+        ctx.stroke();
+
+        // Crisp inner ring & bullseye center dot on the stone face
+        ctx.strokeStyle = lastMove.stone === 1 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(225, 29, 72, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(lx, ly, stoneR * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = lastMove.stone === 1 ? '#fde047' : '#e11d48';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1733,7 +1816,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   return (
     <div
       data-px-theme="manor-purified"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1741,29 +1824,33 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         }
       }}
     >
-      <div className="px-modal relative w-full max-w-[1060px] h-[min(94dvh,740px)] max-h-[96dvh] text-amber-50">
+      <div
+        ref={modalRef}
+        className="px-modal relative w-full max-w-[1060px] h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
+      >
         <KoiParticleOverlay ref={koiRef} />
-        {/* Top Header */}
-        <div className="px-modal-head gap-3 px-4 py-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="gomoku" size={24} className="!h-8 !w-8" />
-            <div className="min-w-0 flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
-                福瑞星辰五子棋
-              </h2>
-              <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
-                <Sparkles className="w-3 h-3" /> 15×15 暖木星盘
-              </span>
-            </div>
+        {/* Strictly Single-Line Top Header */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="gomoku" size={24} className="!h-7 !w-7 shrink-0" />
+            <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
+              福瑞星辰五子棋
+            </h2>
+            <span className="px-badge hidden md:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
+              <Sparkles className="w-3 h-3 shrink-0" /> 15×15 · {opponent.tierLabel}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="px-plate inline-flex items-center gap-1 text-xs sm:text-sm text-amber-200">
+          <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs text-sky-200 tabular-nums">
+              <span>第 {moves.length} 手</span>
+            </div>
+            <div className="px-plate inline-flex shrink-0 items-center gap-1 text-xs sm:text-sm text-amber-200 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
             </div>
-            <div className="px-plate hidden md:inline-flex text-xs text-violet-200">
-              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+            <div className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 text-xs text-violet-200 tabular-nums">
+              <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span>连胜 {stats.currentStreak}</span>
               <span className="text-violet-300/60">|</span>
               <span>最高 {stats.bestStreak}</span>
@@ -1784,11 +1871,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch justify-center gap-3 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch justify-center gap-2.5 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* Left: Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="px-arcade-stage min-h-[280px]">
+          <div className="px-arcade-stage min-h-[260px]">
             <div
-              className="px-arcade-frame p-1.5 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
+              className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
               style={{ ['--px-aspect' as string]: '1' }}
             >
               <canvas
@@ -1811,12 +1898,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               />
 
               {/* Compact Top Status Pill Overlaid Cleanly */}
-              <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
+              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
                 {status === 'playing' ? (
                   aiThinking ? (
                     <>
                       <span className="inline-block h-2 w-2 rounded-full px-keep-circle bg-violet-400 animate-pulse" />
-                      <span>{opponent.shortName} 落子思考中…</span>
+                      <span>第 {moves.length + 1} 手 · {opponent.shortName}思考中…</span>
                     </>
                   ) : (
                     <>
@@ -1827,36 +1914,58 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                             : 'bg-white border-slate-400'
                         }`}
                       />
-                      <span>轮到你落子（第 {moves.length + 1} 手）</span>
+                      <span>第 {moves.length + 1} 手 · 轮到你落子</span>
                     </>
                   )
                 ) : status === 'player_won' ? (
                   <span className="inline-flex items-center gap-1 text-amber-300">
                     <PixelUiIcon name="trophy" size={12} />
-                    <span>五子连珠！大获全胜 +{lastRewardEarned}</span>
+                    <span>第 {moves.length} 手五子连珠！+{lastRewardEarned}</span>
                     <PixelUiIcon name="honey" size={11} />
                   </span>
                 ) : status === 'ai_won' ? (
-                  <span className="text-rose-300">{opponent.shortName} 五子连珠胜出</span>
+                  <span className="text-rose-300">第 {moves.length} 手 · {opponent.shortName}胜出</span>
                 ) : (
-                  <span className="text-sky-200">满盘和棋 · 势均力敌</span>
+                  <span className="text-sky-200">第 {moves.length} 手 · 满盘和棋</span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Right: Opponent Selection, Live Reaction, Match Controls & Stats */}
-          <div className="w-full lg:w-[376px] flex flex-col justify-between gap-2 min-h-0">
-            {/* 1. 3 Progressive Opponents Selector */}
-            <div className="px-card p-2">
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold tracking-wide text-amber-200/85">
-                  选择福瑞棋手（难度渐进）
+          {/* Right: AI Difficulty, Opponent Selection, Live Reaction, Match Controls & Stats */}
+          <div className="w-full lg:w-[368px] [[data-px-fullscreen=true]_&]:lg:w-[416px] shrink-0 flex flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
+            {/* 1. AI Difficulty Selector (休闲 / 进阶 / 棋圣) + 3 Progressive Opponents */}
+            <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                <span className="text-[11px] font-bold tracking-wide text-amber-200/90 whitespace-nowrap">
+                  AI 难度（{opponent.searchSpec}）
                 </span>
-                <span className="text-[11px] text-amber-300/70">
+                <span className="text-[11px] text-amber-300/75 whitespace-nowrap tabular-nums">
                   胜 {stats.totalWins} · 负 {stats.totalLosses}
                 </span>
               </div>
+
+              {/* Crisp Segmented Difficulty Strip */}
+              <div className="grid grid-cols-3 gap-1 mb-1.5" role="group" aria-label="AI 难度选择">
+                {OPPONENTS.map((opp) => {
+                  const selected = opp.id === opponentId;
+                  return (
+                    <button
+                      key={`diff-${opp.id}`}
+                      type="button"
+                      onClick={() => startNewGame(opp.id, playerSide)}
+                      className={`border-2 py-1 text-[11px] font-extrabold transition-all cursor-pointer ${
+                        selected
+                          ? `bg-gradient-to-b ${opp.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
+                          : 'border-[var(--px-ink)] bg-[#1c1109] text-amber-100/75 hover:border-amber-400/70 hover:bg-[#2b1a0e]'
+                      }`}
+                    >
+                      {opp.tierLabel} {opp.stars}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="grid grid-cols-3 gap-1.5">
                 {OPPONENTS.map((opp) => {
                   const selected = opp.id === opponentId;
@@ -1866,7 +1975,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       key={opp.id}
                       type="button"
                       onClick={() => startNewGame(opp.id, playerSide)}
-                      className={`relative flex flex-col items-center border-2 px-1.5 py-2 text-center transition-all cursor-pointer ${
+                      className={`relative flex flex-col items-center border-2 px-1.5 py-1.5 text-center transition-all cursor-pointer ${
                         selected
                           ? `bg-gradient-to-b ${opp.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
                           : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/80 hover:border-amber-400/70 hover:bg-[#331e11]'
@@ -1884,18 +1993,14 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                         size="xs"
                         tone="amber"
                       />
-                      <span className="mt-1 text-xs font-extrabold leading-tight truncate w-full">
+                      <span className="mt-1 text-[11px] font-extrabold leading-tight truncate w-full">
                         {opp.shortName}
                       </span>
                       <span className="inline-flex items-center gap-0.5 text-[10px] opacity-85 leading-tight mt-0.5">
-                        <span>{opp.tierLabel} · +{opp.reward}</span>
+                        <span>+{opp.reward}</span>
                         <PixelUiIcon name="honey" size={10} />
+                        {wins > 0 && <span className="text-emerald-200 font-bold">· 胜{wins}</span>}
                       </span>
-                      {wins > 0 && (
-                        <span className="mt-1 bg-emerald-950 border border-emerald-400/60 px-1.5 py-px text-[10px] font-bold text-emerald-200">
-                          胜 {wins}
-                        </span>
-                      )}
                     </button>
                   );
                 })}
@@ -1903,8 +2008,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             </div>
 
             {/* 2. Active Opponent Profile & Chinese Speech Bubble */}
-            <div className={`px-card border-2 ${opponent.accentRing} p-2.5`}>
-              <div className="flex items-center gap-2.5">
+            <div className={`px-card border-2 ${opponent.accentRing} p-2 [[data-px-fullscreen=true]_&]:p-2.5`}>
+              <div className="flex items-center gap-2">
                 <StorySpeakerPortrait
                   speakerId={
                     opponent.id === 'puppy'
@@ -1920,21 +2025,21 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-sm font-extrabold text-amber-100 truncate">
+                    <span className="text-xs sm:text-sm font-extrabold text-amber-100 truncate">
                       {opponent.name}
                     </span>
                     <span className={`border px-1.5 py-px text-[10px] font-bold ${opponent.badgeClass}`}>
                       {opponent.stars} {opponent.tierLabel}
                     </span>
                   </div>
-                  <p className="text-[11px] text-amber-100/75 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-amber-100/75 mt-0.5 leading-snug line-clamp-2">
                     {opponent.titleDesc}
                   </p>
                 </div>
               </div>
 
               {/* Speech Bubble */}
-              <div className="relative mt-2 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-xs leading-relaxed text-amber-100">
+              <div className="relative mt-1.5 border-2 border-amber-400/45 bg-[#22140a] px-2.5 py-1.5 text-[11px] sm:text-xs leading-snug text-amber-100">
                 <span className="font-bold text-amber-300 mr-1">「{opponent.shortName}」</span>
                 <span>{speech}</span>
               </div>
@@ -1957,8 +2062,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                     <span>{playerStone === 1 ? '执黑' : '执白'}</span>
                   </span>
                 </div>
-                <span className="text-[11px] text-amber-200/70 shrink-0">
-                  手数 {moves.length}
+                <span className="text-[11px] font-mono text-amber-200/80 shrink-0 tabular-nums">
+                  第 {moves.length} 手
                   {lastAiMs !== null ? ` · AI ${lastAiMs}ms` : ''}
                 </span>
               </div>
@@ -1969,7 +2074,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'black') startNewGame(opponentId, 'black');
                   }}
-                  className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'black'
                       ? 'border-amber-300 bg-amber-600/35 text-amber-100'
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
@@ -1983,7 +2088,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                   onClick={() => {
                     if (playerSide !== 'white') startNewGame(opponentId, 'white');
                   }}
-                  className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 border-2 py-1 text-xs font-bold transition-colors cursor-pointer ${
                     playerSide === 'white'
                       ? 'border-amber-300 bg-amber-600/35 text-amber-100'
                       : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/75 hover:border-amber-400/60'
@@ -1998,7 +2103,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
             {/* 4. Result Banner (only when game ended) OR Quick Tip Strip */}
             {status !== 'playing' ? (
               <div
-                className={`border-2 p-2.5 flex items-center justify-between gap-2 ${
+                className={`border-2 p-2 flex items-center justify-between gap-2 ${
                   status === 'player_won'
                     ? 'border-amber-300 bg-[#3a250d]'
                     : status === 'ai_won'
@@ -2007,11 +2112,11 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold text-amber-100">
+                  <div className="text-xs sm:text-sm font-extrabold text-amber-100">
                     {status === 'player_won' ? (
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="trophy" size={14} />
-                        <span>胜利！获得 +{lastRewardEarned}</span>
+                        <span>胜利！+{lastRewardEarned}</span>
                         <PixelUiIcon name="honey" size={12} />
                       </span>
                     ) : status === 'ai_won' ? (
@@ -2026,10 +2131,10 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-amber-200/80">
+                  <div className="text-[11px] text-amber-200/80 truncate">
                     {status === 'player_won'
-                      ? `当前连胜 ${stats.currentStreak} 局 · 已存入小镇蜜罐钱包`
-                      : '点击重开即可立刻再战一盘'}
+                      ? `第 ${moves.length} 手获胜 · 连胜 ${stats.currentStreak} 局`
+                      : `共行棋第 ${moves.length} 手 · 点击重开再战`}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -2062,7 +2167,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                       </span>
                     </>
                   ) : lastMove ? (
-                    `最近落子：${lastMove.stone === 1 ? '黑棋' : '白棋'} ${formatCoord(lastMove.row, lastMove.col)}`
+                    `最近落子：第 ${moves.length} 手 ${lastMove.stone === 1 ? '黑棋' : '白棋'} ${formatCoord(lastMove.row, lastMove.col)}`
                   ) : (
                     '点击棋盘交叉点即可落子，天元为 H8'
                   )}
@@ -2080,7 +2185,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!canUndo}
                 onClick={handleUndo}
-                className={`flex items-center justify-center gap-1.5 border-2 py-2 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-extrabold transition-all ${
                   canUndo
                     ? 'border-sky-400/75 bg-[#112a40] text-sky-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2094,7 +2199,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 type="button"
                 disabled={!isPlayerTurn}
                 onClick={handleHint}
-                className={`flex items-center justify-center gap-1.5 border-2 py-2 text-xs font-extrabold transition-all ${
+                className={`flex items-center justify-center gap-1.5 border-2 py-1.5 text-xs font-extrabold transition-all ${
                   isPlayerTurn
                     ? 'border-emerald-400/75 bg-[#103025] text-emerald-100 hover:brightness-115 cursor-pointer'
                     : 'border-[var(--px-ink)] bg-[#1f130b] text-amber-200/35 cursor-not-allowed'
@@ -2107,7 +2212,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
               <button
                 type="button"
                 onClick={() => startNewGame(opponentId, playerSide)}
-                className="px-btn px-btn-accent py-2 text-xs"
+                className="px-btn px-btn-accent py-1.5 text-xs"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>重开</span>

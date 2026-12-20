@@ -171,6 +171,7 @@ interface MonopolyGameState {
 }
 
 const STORAGE_KEY = 'dongdong_monopoly_best_v1';
+const SPEED_STORAGE_KEY = 'dongdong_monopoly_speed_v1';
 const LEVEL_LABELS: Readonly<Record<1 | 2 | 3, string>> = {
   1: 'Lv.1 小摊',
   2: 'Lv.2 精品店',
@@ -691,6 +692,22 @@ function saveMonopolySave(data: MonopolySaveData): void {
   }
 }
 
+function loadMonopolyFastMode(): boolean {
+  try {
+    return window.localStorage.getItem(SPEED_STORAGE_KEY) === '2x';
+  } catch {
+    return false;
+  }
+}
+
+function saveMonopolyFastMode(fast: boolean): void {
+  try {
+    window.localStorage.setItem(SPEED_STORAGE_KEY, fast ? '2x' : '1x');
+  } catch {
+    // ignore quota errors
+  }
+}
+
 function getDifficultyMeta(id: DifficultyId): DifficultyMeta {
   return DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
 }
@@ -894,15 +911,17 @@ const DICE_PIPS: Readonly<Record<number, readonly number[]>> = {
 function PixelDice({
   value,
   rolling,
+  fast = false,
 }: {
   value: number;
   rolling: boolean;
+  fast?: boolean;
 }) {
   const pips = DICE_PIPS[value] ?? DICE_PIPS[6];
   return (
     <div
       className={`relative grid grid-cols-3 grid-rows-3 gap-1 p-2 w-14 h-14 border-2 border-[#2a170b] bg-gradient-to-br from-amber-50 to-amber-200 shadow-[3px_3px_0_rgba(0,0,0,0.65)] select-none ${
-        rolling ? 'fmp-dice-tumble' : 'fmp-dice-settle'
+        rolling ? (fast ? 'fmp-dice-tumble-fast' : 'fmp-dice-tumble') : 'fmp-dice-settle'
       }`}
     >
       {Array.from({ length: 9 }).map((_, idx) => {
@@ -936,7 +955,7 @@ export function FurryMonopolyModal({
   onClose,
 }: FurryMonopolyModalProps) {
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('classic');
-  const [fastMode, setFastMode] = useState(false);
+  const [fastMode, setFastMode] = useState<boolean>(() => loadMonopolyFastMode());
   const [honeyCoins, setHoneyCoins] = useState(() => getTownHoneyCoins());
   const [saveData, setSaveData] = useState<MonopolySaveData>(() => loadMonopolySave());
   const [inspectedTile, setInspectedTile] = useState<number | null>(null);
@@ -945,6 +964,7 @@ export function FurryMonopolyModal({
   );
 
   // Authoritative refs for race-free async turn orchestration
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const stateRef = useRef<MonopolyGameState>(game);
   const fastModeRef = useRef(fastMode);
   const runIdRef = useRef(0);
@@ -956,7 +976,13 @@ export function FurryMonopolyModal({
 
   useEffect(() => {
     fastModeRef.current = fastMode;
+    saveMonopolyFastMode(fastMode);
   }, [fastMode]);
+
+  const toggleFastMode = useCallback(() => {
+    soundEngine.playClick();
+    setFastMode((v) => !v);
+  }, []);
 
   const clearAllTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -1043,7 +1069,11 @@ export function FurryMonopolyModal({
         cur.players[cur.turnIndex]?.isAI
       ) {
         const resumeRunId = ++runIdRef.current;
-        schedule(() => executeRollRef.current(resumeRunId), 450, resumeRunId);
+        schedule(
+          () => executeRollRef.current(resumeRunId),
+          fastModeRef.current ? 225 : 450,
+          resumeRunId
+        );
       }
     } else {
       runIdRef.current += 1;
@@ -1058,11 +1088,20 @@ export function FurryMonopolyModal({
     };
   }, [clearAllTimers]);
 
-  // ESC to close
+  // Fullscreen-first ESC handler
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalEl.removeAttribute('data-px-fullscreen');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1263,7 +1302,7 @@ export function FurryMonopolyModal({
         if (activePlayer.isAI) {
           schedule(
             () => executeRollRef.current(runId),
-            fastModeRef.current ? 280 : 520,
+            fastModeRef.current ? 240 : 520,
             runId
           );
         }
@@ -1311,7 +1350,7 @@ export function FurryMonopolyModal({
       if (nextPlayer.isAI) {
         schedule(
           () => executeRollRef.current(runId),
-          fastModeRef.current ? 260 : 540,
+          fastModeRef.current ? 240 : 540,
           runId
         );
       }
@@ -1326,7 +1365,7 @@ export function FurryMonopolyModal({
       const playerIdx = cur.turnIndex;
       const activePlayer = cur.players[playerIdx];
       const tile = BOARD_TILES[tileIndex];
-      const pauseMs = fastModeRef.current ? 360 : 680;
+      const pauseMs = fastModeRef.current ? 320 : 680;
 
       // 1. Start tile
       if (tile.kind === 'start') {
@@ -1454,7 +1493,7 @@ export function FurryMonopolyModal({
               };
             });
           }
-          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 980, runId);
           return;
         }
 
@@ -1524,7 +1563,7 @@ export function FurryMonopolyModal({
               };
             });
           }
-          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 980, runId);
           return;
         }
 
@@ -1578,7 +1617,7 @@ export function FurryMonopolyModal({
               ),
             };
           });
-          schedule(() => advanceTurn(runId), fastModeRef.current ? 520 : 980, runId);
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 980, runId);
           return;
         }
 
@@ -1603,7 +1642,7 @@ export function FurryMonopolyModal({
               'gold'
             ),
           }));
-          schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 880, runId);
+          schedule(() => advanceTurn(runId), fastModeRef.current ? 420 : 880, runId);
           return;
         }
 
@@ -1636,7 +1675,7 @@ export function FurryMonopolyModal({
           });
           schedule(
             () => resolveLanding(runId, nextPos, true),
-            fastModeRef.current ? 450 : 820,
+            fastModeRef.current ? 400 : 820,
             runId
           );
           return;
@@ -1674,11 +1713,11 @@ export function FurryMonopolyModal({
           if (targetTile === 19) {
             schedule(
               () => resolveLanding(runId, targetTile, true),
-              fastModeRef.current ? 480 : 860,
+              fastModeRef.current ? 420 : 860,
               runId
             );
           } else {
-            schedule(() => advanceTurn(runId), fastModeRef.current ? 500 : 920, runId);
+            schedule(() => advanceTurn(runId), fastModeRef.current ? 450 : 920, runId);
           }
           return;
         }
@@ -1981,7 +2020,7 @@ export function FurryMonopolyModal({
         };
       });
 
-      schedule(() => advanceTurn(runId), fastModeRef.current ? 460 : 880, runId);
+      schedule(() => advanceTurn(runId), fastModeRef.current ? 420 : 880, runId);
     },
     [advanceTurn, applyCashCharge, commitState, makeBanner, pushLogEntry, schedule]
   );
@@ -2010,9 +2049,9 @@ export function FurryMonopolyModal({
         ),
       }));
 
-      // Tumble dice frames
-      const tumbleSteps = fastModeRef.current ? 4 : 6;
-      const tumbleInterval = fastModeRef.current ? 45 : 70;
+      // Tumble dice frames (exact 2× speedup in fast mode)
+      const tumbleSteps = fastModeRef.current ? 3 : 6;
+      const tumbleInterval = fastModeRef.current ? 35 : 70;
 
       for (let i = 0; i < tumbleSteps; i++) {
         schedule(
@@ -2029,7 +2068,7 @@ export function FurryMonopolyModal({
       }
 
       // Land on final dice face and hop step-by-step
-      const settleDelay = tumbleSteps * tumbleInterval + 40;
+      const settleDelay = tumbleSteps * tumbleInterval + (fastModeRef.current ? 20 : 40);
       schedule(
         () => {
           commitState((prev) => ({
@@ -2044,7 +2083,13 @@ export function FurryMonopolyModal({
             ),
           }));
 
-          const hopMs = fastModeRef.current ? 85 : activePlayer.isAI ? 110 : 145;
+          const hopMs = fastModeRef.current
+            ? activePlayer.isAI
+              ? 55
+              : 72
+            : activePlayer.isAI
+              ? 110
+              : 145;
           let simulatedPos = stateRef.current.players[playerIdx].pos;
 
           for (let step = 1; step <= finalRoll; step++) {
@@ -2091,7 +2136,7 @@ export function FurryMonopolyModal({
 
           schedule(
             () => resolveLanding(runId, simulatedPos, false),
-            finalRoll * hopMs + (fastModeRef.current ? 110 : 190),
+            finalRoll * hopMs + (fastModeRef.current ? 95 : 190),
             runId
           );
         },
@@ -2158,7 +2203,7 @@ export function FurryMonopolyModal({
       };
     });
 
-    schedule(() => advanceTurn(runId), fastModeRef.current ? 320 : 560, runId);
+    schedule(() => advanceTurn(runId), fastModeRef.current ? 280 : 560, runId);
   }, [advanceTurn, commitState, makeBanner, pushLogEntry, schedule]);
 
   const handleSkipDecision = useCallback(() => {
@@ -2189,7 +2234,7 @@ export function FurryMonopolyModal({
       ),
     }));
 
-    schedule(() => advanceTurn(runId), fastModeRef.current ? 240 : 420, runId);
+    schedule(() => advanceTurn(runId), fastModeRef.current ? 210 : 420, runId);
   }, [advanceTurn, commitState, makeBanner, pushLogEntry, schedule]);
 
   // Start / Restart Match
@@ -2251,11 +2296,17 @@ export function FurryMonopolyModal({
     setGame(lobby);
   }, [character, clearAllTimers, selectedDifficulty]);
 
-  // Spacebar / Enter shortcut for snappy human turns
+  // Spacebar / Enter / F shortcuts for snappy human turns
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFastMode();
+        return;
+      }
       const cur = stateRef.current;
       if (cur.phase === 'ready_roll' && cur.turnIndex === 0 && (e.code === 'Space' || e.key === 'Enter')) {
         e.preventDefault();
@@ -2272,12 +2323,20 @@ export function FurryMonopolyModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, executeRoll, handleConfirmDecision, handleSkipDecision]);
+  }, [open, executeRoll, handleConfirmDecision, handleSkipDecision, toggleFastMode]);
 
   const rankings = useMemo(
     () => getSortedRankings(game.players, game.properties),
     [game.players, game.properties]
   );
+  const maxLedgerNetWorth = useMemo(() => {
+    let best = 1;
+    for (const p of rankings) {
+      const nw = getPlayerNetWorth(p, game.properties);
+      if (nw > best) best = nw;
+    }
+    return best;
+  }, [rankings, game.properties]);
 
   const currentPlayer = game.players[game.turnIndex];
   const isHumanRollReady = game.phase === 'ready_roll' && !currentPlayer.isAI;
@@ -2315,6 +2374,9 @@ export function FurryMonopolyModal({
         .fmp-dice-tumble {
           animation: fmpDiceTumble 150ms linear infinite;
         }
+        .fmp-dice-tumble-fast {
+          animation: fmpDiceTumble 80ms linear infinite;
+        }
         .fmp-dice-settle {
           animation: fmpDiceSettle 200ms cubic-bezier(0.22, 1, 0.36, 1);
         }
@@ -2324,53 +2386,52 @@ export function FurryMonopolyModal({
       `}</style>
 
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label={`福瑞大富翁·${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记`}
         className="px-modal relative w-full max-w-5xl h-[min(95dvh,760px)] max-h-[96dvh] text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
-        {/* Top Compact Header Bar */}
-        <div className="px-modal-head gap-2 px-3 sm:px-4 py-2">
+        {/* Top Compact Single-Line Header Bar */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 sm:px-4 py-1.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex items-center gap-2 min-w-0">
-            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-8 !w-8" />
-            <div className="min-w-0 flex items-center gap-2">
+            <PixelArcadeCartridgeIcon id="monopoly" size={24} className="!h-8 !w-8 shrink-0" />
+            <div className="min-w-0 flex items-center gap-2 flex-nowrap">
               <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
                 福瑞大富翁 · {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}环游记
               </h2>
               {game.phase !== 'lobby' && (
-                <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0">
+                <span className="px-badge hidden md:inline-flex items-center gap-1 text-[11px] shrink-0 whitespace-nowrap">
                   第 {game.round}/{game.maxRounds} 回合
                 </span>
               )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-nowrap">
             <button
               type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setFastMode((v) => !v);
-              }}
-              className={`px-btn text-[11px] ${fastMode ? 'px-btn-accent' : ''}`}
-              title="切换动画与对手速度"
+              onClick={toggleFastMode}
+              aria-pressed={fastMode}
+              className={`px-btn text-[11px] whitespace-nowrap ${fastMode ? 'px-btn-accent' : ''}`}
+              title="回合加速开关：切换 1× / 2× 对手与骰子速度 (快捷键 F)"
             >
-              <FastForward className="w-3.5 h-3.5" />
-              <span>{fastMode ? '2x 极速' : '1x 标准'}</span>
+              <FastForward className="w-3.5 h-3.5 shrink-0" />
+              <span>{fastMode ? '2× 极速' : '1× 标准'}</span>
             </button>
 
             <div
-              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200"
+              className="px-plate inline-flex items-center gap-1 text-xs text-amber-200 whitespace-nowrap"
               title="小镇统一蜜罐币余额"
             >
               <PixelUiIcon name="honey" size={13} />
-              <span>{honeyCoins}</span>
+              <span className="tabular-nums">{honeyCoins}</span>
             </div>
 
-            <div className="px-plate hidden sm:inline-flex text-[11px] text-violet-100">
-              <Trophy className="w-3.5 h-3.5 text-amber-300" />
-              <span>
+            <div className="px-plate hidden sm:inline-flex items-center gap-1 text-[11px] text-violet-100 whitespace-nowrap">
+              <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="tabular-nums">
                 {saveData.wins}胜 · 最高¥{saveData.bestNetWorth}
               </span>
             </div>
@@ -2390,10 +2451,88 @@ export function FurryMonopolyModal({
           </div>
         </div>
 
+        {/* Compact Net Worth & Property Count Overview Bar */}
+        <div
+          className="shrink-0 grid grid-cols-3 gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#140e24] px-2.5 py-1 sm:px-3 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-1.5"
+          aria-label="地产资产概览条"
+        >
+          {rankings.map((p, rankIdx) => {
+            const propCount = getPlayerPropertyCount(p.id, game.properties);
+            const netWorth = getPlayerNetWorth(p, game.properties);
+            const isLeader = rankIdx === 0 && !p.bankrupt;
+            const isTurn =
+              game.phase !== 'lobby' &&
+              game.phase !== 'gameover' &&
+              game.players[game.turnIndex]?.id === p.id;
+            const barPct = p.bankrupt
+              ? 0
+              : Math.max(8, Math.round((netWorth / maxLedgerNetWorth) * 100));
+
+            return (
+              <div
+                key={p.id}
+                style={{
+                  borderColor: isTurn
+                    ? p.color
+                    : isLeader
+                      ? 'rgba(251,191,36,0.65)'
+                      : 'rgba(71,85,105,0.55)',
+                }}
+                className={`relative overflow-hidden border px-2 py-0.5 transition-colors ${
+                  p.bankrupt
+                    ? 'bg-[#100b1d] opacity-55'
+                    : isTurn
+                      ? 'bg-[#261645]'
+                      : 'bg-[#18112e]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5 min-w-0 text-[10px] sm:text-[11px]">
+                  <div className="flex items-center gap-1 min-w-0">
+                    {isLeader ? (
+                      <Crown className="w-3 h-3 text-amber-300 shrink-0" />
+                    ) : (
+                      <span className="text-[10px] font-black text-slate-400 shrink-0">
+                        #{rankIdx + 1}
+                      </span>
+                    )}
+                    <span
+                      style={{ backgroundColor: p.color }}
+                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white/80 text-[9px] font-black text-[#0f172a]"
+                    >
+                      {p.shortTag}
+                    </span>
+                    <span className="font-extrabold text-amber-50 truncate">
+                      {p.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                    <span className="hidden md:inline text-[10px] font-bold text-emerald-300">
+                      现¥{p.cash}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 bg-sky-950/90 border border-sky-400/40 px-1 py-0 text-[10px] font-extrabold text-sky-200">
+                      <Building2 className="w-2.5 h-2.5 shrink-0" />
+                      <span>{propCount}</span>
+                    </span>
+                    <span className="font-black text-amber-200">
+                      {p.bankrupt ? '破产' : `总¥${netWorth}`}
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-0.5 h-1 w-full bg-slate-900/90 overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${barPct}%`, backgroundColor: p.color }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
         {/* Main Content Split: Square 6x6 Perimeter Board + Right Info Sidebar */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
           {/* Left: 20-Tile Square Ring Board */}
-          <div className="px-arcade-stage min-h-[340px]">
+          <div className="px-arcade-stage min-h-[300px] lg:min-h-0">
             <div
               className="px-arcade-frame relative grid grid-cols-6 grid-rows-6 gap-1 p-1.5 border-2 border-[var(--px-ink)] bg-[#120e1e] shadow-[inset_0_0_0_2px_var(--px-frame)]"
               style={{ ['--px-aspect' as string]: '1' }}
@@ -2820,6 +2959,7 @@ export function FurryMonopolyModal({
                           <PixelDice
                             value={game.diceValue}
                             rolling={game.phase === 'rolling'}
+                            fast={fastMode}
                           />
                           <div className="flex flex-col items-start gap-1">
                             <button
@@ -2902,9 +3042,9 @@ export function FurryMonopolyModal({
           </div>
 
           {/* Right Sidebar: Tycoon Standings + Live Town Event Log */}
-          <div className="w-full lg:w-[276px] shrink-0 flex flex-col gap-2 min-h-0">
+          <div className="w-full lg:w-[276px] [[data-px-fullscreen=true]_&]:lg:w-[320px] shrink-0 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
             {/* 3 Tycoon Cards */}
-            <div className="px-card p-2 flex flex-col gap-1.5 shrink-0">
+            <div className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-2 flex flex-col gap-1 [[data-px-fullscreen=true]_&]:gap-1.5 shrink-0">
               <div className="flex items-center justify-between px-0.5">
                 <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
                   <Crown className="w-3.5 h-3.5 text-amber-300" />
@@ -2928,7 +3068,7 @@ export function FurryMonopolyModal({
                     style={{
                       borderColor: isTurn ? p.color : 'rgba(71,85,105,0.65)',
                     }}
-                    className={`border-2 px-2.5 py-1.5 transition-all ${
+                    className={`border-2 px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5 transition-all ${
                       p.bankrupt
                         ? 'bg-[#120d22] opacity-55'
                         : isTurn
@@ -2978,7 +3118,7 @@ export function FurryMonopolyModal({
                       </span>
                     </div>
 
-                    <div className="mt-1.5 grid grid-cols-3 gap-1 border border-[var(--px-ink)] bg-[#0f0a1f] px-1.5 py-1 text-center">
+                    <div className="mt-1 grid grid-cols-3 gap-1 border border-[var(--px-ink)] bg-[#0f0a1f] px-1.5 py-0.5 [[data-px-fullscreen=true]_&]:py-1 text-center tabular-nums">
                       <div>
                         <div className="text-[9px] text-slate-400">现金</div>
                         <div className="text-[11px] font-extrabold text-emerald-300">
@@ -3004,7 +3144,7 @@ export function FurryMonopolyModal({
             </div>
 
             {/* Live Event Feed Log */}
-            <div className="px-card flex-1 min-h-[160px] p-2 flex flex-col overflow-hidden">
+            <div className="px-card flex-1 min-h-[120px] p-1.5 [[data-px-fullscreen=true]_&]:p-2 flex flex-col overflow-hidden">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-800 shrink-0">
                 <span className="flex items-center gap-1 text-xs font-extrabold text-amber-200">
                   <ScrollText className="w-3.5 h-3.5 text-amber-300" />
