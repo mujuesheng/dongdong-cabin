@@ -9,6 +9,7 @@
  *   5. Town Prosperity Coin Sinks (high-value Honey Coin courtyard upgrades + permanent bonuses)
  *   6. Dynamic Achievement Headline News & Context-Aware Friend Congratulation Lines
  *   7. Daily Loop Streak & Cross-System Combo Bonus (fishing, cooking, farming, gifting, dungeon, arcade, quests)
+ *   8. Daily Fortune Active Micro-Blessings (farm_star, fishing_tide, kitchen_hearth, arcade_luck)
  */
 
 import { EDITION } from './editionConfig';
@@ -295,6 +296,19 @@ export function getActiveFriendPerks(): ActiveFriendPerksSummary {
     };
   });
 
+  const activeBlessing = getActiveDailyFortuneBlessing();
+  if (activeBlessing) {
+    if (activeBlessing.id === 'farm_star') {
+      farmYieldMult = Number((farmYieldMult * (1 + activeBlessing.bonusValue)).toFixed(4));
+    } else if (activeBlessing.id === 'fishing_tide') {
+      fishingRarityBoost = Number((fishingRarityBoost + activeBlessing.bonusValue).toFixed(4));
+    } else if (activeBlessing.id === 'kitchen_hearth') {
+      cookingSellMult = Number((cookingSellMult * (1 + activeBlessing.bonusValue)).toFixed(4));
+    } else if (activeBlessing.id === 'arcade_luck') {
+      arcadeCoinMult = Number((arcadeCoinMult * (1 + activeBlessing.bonusValue)).toFixed(4));
+    }
+  }
+
   return {
     farmYieldMult,
     arcadeCoinMult,
@@ -464,6 +478,159 @@ export interface ClaimDailyLoopComboResult {
   readonly summary: DailyLoopStreakSummary;
 }
 
+// ============================================================================
+// 4b. Daily Fortune Active Micro-Blessing System
+// ============================================================================
+
+export type DailyFortuneBlessingId =
+  | 'farm_star'
+  | 'fishing_tide'
+  | 'kitchen_hearth'
+  | 'arcade_luck';
+
+export interface DailyFortuneBlessingDef {
+  readonly id: DailyFortuneBlessingId;
+  readonly name: string;
+  readonly shortLabel: string;
+  readonly effectDesc: string;
+  readonly bonusValue: number;
+  readonly accent: string;
+}
+
+export interface PersistedDailyFortuneBlessing {
+  readonly date: string;
+  readonly blessingId: DailyFortuneBlessingId;
+  readonly slipTier: string;
+}
+
+const DAILY_FORTUNE_BLESSING_ORDER: readonly DailyFortuneBlessingId[] = [
+  'farm_star',
+  'fishing_tide',
+  'kitchen_hearth',
+  'arcade_luck',
+] as const;
+
+const VALID_DAILY_FORTUNE_BLESSINGS: ReadonlySet<string> = new Set<DailyFortuneBlessingId>(
+  DAILY_FORTUNE_BLESSING_ORDER
+);
+
+export const DAILY_FORTUNE_BLESSINGS: Readonly<
+  Record<DailyFortuneBlessingId, DailyFortuneBlessingDef>
+> = {
+  farm_star: {
+    id: 'farm_star',
+    name: '星露丰收祝福',
+    shortLabel: '农场收益 +12%',
+    effectDesc: '今日在像素农场收获作物时，结算蜜罐币额外 +12%，田间星光常伴。',
+    bonusValue: 0.12,
+    accent: '#15803d',
+  },
+  fishing_tide: {
+    id: 'fishing_tide',
+    name: '绒溪潮汐眷顾',
+    shortLabel: '垂钓稀有度 +15%',
+    effectDesc: '今日在绒溪与海滨甩竿垂钓时，稀有与传说鱼群上钩率额外 +15%。',
+    bonusValue: 0.15,
+    accent: '#0369a1',
+  },
+  kitchen_hearth: {
+    id: 'kitchen_hearth',
+    name: '铜锅暖焰加持',
+    shortLabel: '料理售价 +15%',
+    effectDesc: '今日在像素厨房掌勺出锅时，料理售价额外 +15%，锅气与香气更上一层。',
+    bonusValue: 0.15,
+    accent: '#c2410c',
+  },
+  arcade_luck: {
+    id: 'arcade_luck',
+    name: '星穹游艺吉运',
+    shortLabel: '游艺奖励 +15%',
+    effectDesc: '今日在星穹游艺厅与小镇趣味赛局结算时，蜜罐币奖励额外 +15%。',
+    bonusValue: 0.15,
+    accent: '#7c3aed',
+  },
+};
+
+function sanitizeDailyFortuneBlessing(
+  raw: unknown
+): PersistedDailyFortuneBlessing | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const date =
+    typeof obj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.date)
+      ? obj.date
+      : '';
+  const blessingId =
+    typeof obj.blessingId === 'string' && VALID_DAILY_FORTUNE_BLESSINGS.has(obj.blessingId)
+      ? (obj.blessingId as DailyFortuneBlessingId)
+      : null;
+  const slipTier =
+    typeof obj.slipTier === 'string' && obj.slipTier.trim().length > 0
+      ? obj.slipTier.trim().slice(0, 32)
+      : 'good';
+  if (!date || !blessingId) return undefined;
+  return { date, blessingId, slipTier };
+}
+
+function resolveFortuneDateKey(dateStr?: string): string {
+  if (typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return dateStr;
+  }
+  return getLoopLocalDateKey();
+}
+
+function pickDailyFortuneBlessingId(
+  dateKey: string,
+  slipTier: string
+): DailyFortuneBlessingId {
+  const seed = `${dateKey}|${slipTier}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = (hash >>> 0) % DAILY_FORTUNE_BLESSING_ORDER.length;
+  return DAILY_FORTUNE_BLESSING_ORDER[idx] ?? 'farm_star';
+}
+
+/**
+ * Deterministically activates and persists today's Daily Fortune Micro-Blessing
+ * from local `YYYY-MM-DD` + `slipTier`, dispatching `GAMEPLAY_LOOP_CHANGED_EVENT`.
+ */
+export function activateDailyFortuneBlessing(
+  slipTier: string,
+  dateStr?: string
+): DailyFortuneBlessingDef {
+  const targetDate = resolveFortuneDateKey(dateStr);
+  const normalizedTier =
+    typeof slipTier === 'string' && slipTier.trim().length > 0
+      ? slipTier.trim().slice(0, 32)
+      : 'good';
+  const blessingId = pickDailyFortuneBlessingId(targetDate, normalizedTier);
+  const st = loadGameplayLoopState();
+  st.dailyFortuneBlessing = {
+    date: targetDate,
+    blessingId,
+    slipTier: normalizedTier,
+  };
+  saveGameplayLoopState(st);
+  return DAILY_FORTUNE_BLESSINGS[blessingId];
+}
+
+/**
+ * Returns today's active Daily Fortune Micro-Blessing, or `null` if today's
+ * fortune slip has not been drawn yet.
+ */
+export function getActiveDailyFortuneBlessing(
+  dateStr?: string
+): DailyFortuneBlessingDef | null {
+  const targetDate = resolveFortuneDateKey(dateStr);
+  const st = loadGameplayLoopState();
+  const rec = sanitizeDailyFortuneBlessing(st.dailyFortuneBlessing);
+  if (!rec || rec.date !== targetDate) return null;
+  return DAILY_FORTUNE_BLESSINGS[rec.blessingId] ?? null;
+}
+
 function getLoopLocalDateKey(now: Date = new Date()): string {
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -502,6 +669,8 @@ export interface GameplayLoopState {
   lastLoopStreakDate?: string;
   /** Combo tier thresholds (`requiredPillars`) claimed on `dailyLoopDate`. */
   dailyComboClaimedTiers?: number[];
+  /** Today's active Daily Fortune Micro-Blessing (persisted per local YYYY-MM-DD). */
+  dailyFortuneBlessing?: PersistedDailyFortuneBlessing;
 }
 
 const DEFAULT_LOOP_STATE: GameplayLoopState = {
@@ -666,6 +835,7 @@ export function loadGameplayLoopState(): GameplayLoopState {
   try {
     const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<GameplayLoopState>) : null;
+    const cleanBlessing = sanitizeDailyFortuneBlessing(parsed?.dailyFortuneBlessing);
     const state: GameplayLoopState = {
       dishPantry: parsed?.dishPantry && typeof parsed.dishPantry === 'object' ? { ...parsed.dishPantry } : {},
       freshFishStock:
@@ -690,6 +860,7 @@ export function loadGameplayLoopState(): GameplayLoopState {
       lastLoopStreakDate:
         typeof parsed?.lastLoopStreakDate === 'string' ? parsed.lastLoopStreakDate : '',
       dailyComboClaimedTiers: sanitizeClaimedComboTiers(parsed?.dailyComboClaimedTiers),
+      ...(cleanBlessing ? { dailyFortuneBlessing: cleanBlessing } : {}),
     };
 
     // One-time friendly backfill: players who already cooked dishes get 1 pantry bento per recipe
@@ -719,7 +890,14 @@ export function loadGameplayLoopState(): GameplayLoopState {
 export function saveGameplayLoopState(state: GameplayLoopState): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    window.localStorage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(state));
+    const cleanBlessing = sanitizeDailyFortuneBlessing(state.dailyFortuneBlessing);
+    const sanitizedState: GameplayLoopState = { ...state };
+    if (cleanBlessing) {
+      sanitizedState.dailyFortuneBlessing = cleanBlessing;
+    } else {
+      delete sanitizedState.dailyFortuneBlessing;
+    }
+    window.localStorage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(sanitizedState));
     emitLoopChanged();
   } catch {
     // ignore storage quota errors

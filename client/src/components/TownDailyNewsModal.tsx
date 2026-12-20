@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
 import {
   getAchievementSummary,
@@ -9,8 +10,10 @@ import {
   FISH_SPECIES,
   GACHA_ITEMS,
   STAR_CONSTELLATIONS,
+  getDailyFishingForecast,
   getTownHoneyCoins,
   loadTownMeta,
+  type DailyFishingForecast,
 } from '../lib/townEconomy';
 import {
   computePassportProfile,
@@ -22,11 +25,31 @@ import {
 } from '../lib/townQuests';
 import { EDITION } from '../lib/editionConfig';
 import { loadOrCreateCharacter, type CharacterConfig } from '../lib/character';
-import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
+import {
+  FRIEND_BOND_CHANGED_EVENT,
+  FRIEND_BOND_IDS,
+  FRIEND_KEEPSAKES,
+  getUnlockedFriendKeepsakeIds,
+  type FriendBondId,
+} from '../lib/friendBonding';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getDynamicTownHeadlines,
+  getFreshCropStock,
 } from '../lib/townGameplayLoop';
+import {
+  ARCADE_META_UPDATED_EVENT,
+  DAILY_ARCADE_CHALLENGE_REWARD,
+  getArcadeHubSummary,
+  type ArcadeHubSummary,
+} from '../lib/arcadeMeta';
+import {
+  computeDungeonRunGrade,
+  formatRunDuration,
+  loadDungeonClearRecords,
+  type DungeonRunGrade,
+  type DungeonRunGradeTier,
+} from '../lib/dungeonClearRecords';
 import { PixelArcadeCartridgeIcon, type PixelArcadeIconId } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -138,7 +161,41 @@ interface LiveNewspaperSnapshot {
   fishSpeciesUnlocked: number;
   gachaUniqueUnlocked: number;
   starsDiscovered: number;
+  fishingForecast: DailyFishingForecast;
+  crownFishTotal: number;
+  crownFishSpecies: number;
+  arcadeSummary: ArcadeHubSummary;
+  dungeonClearCount: number;
+  dungeonBestGrade: DungeonRunGrade | null;
+  dungeonBestTimeLabel: string | null;
+  keepsakeIds: FriendBondId[];
+  freshCropStock: number;
 }
+
+const ARCADE_ROSTER_ALL_IDS: readonly PixelArcadeIconId[] = [
+  'dungeon', 'dorm', 'train', 'skyrunner3d', 'rhythm', 'breakout', 'pinball',
+  'cipher', 'liarsBar', 'landlord', 'pacman', 'minesweeper', 'gomoku', 'furry2048',
+  'neonsnake', 'memory', 'galaga', 'tetris', 'archery', 'monopoly', 'whack',
+  'mahjong', 'racer', 'gaokao', 'csquiz', 'demidovich', 'leetcode100', 'blackjack', 'bubble',
+];
+
+const ARCADE_STUDY_IDS: ReadonlySet<string> = new Set([
+  'gaokao', 'csquiz', 'demidovich', 'leetcode100',
+]);
+
+const ARCADE_EXTRA_TITLES: Readonly<Record<string, string>> = {
+  train: '星穹像素铁路调度',
+  gaokao: '高考六科·零基础学院',
+  demidovich: '吉米多维奇·LaTeX刷题',
+  leetcode100: '力扣热题 100',
+};
+
+const DUNGEON_GRADE_RANK: Readonly<Record<DungeonRunGradeTier, number>> = {
+  'S+': 4,
+  S: 3,
+  A: 2,
+  B: 1,
+};
 
 // ---------------------------------------------------------------------------
 // 2. Date Helpers, Deterministic Hash & Issue Number
@@ -738,6 +795,18 @@ function readLiveFortuneSnapshot(todayKey: string): LiveFortuneSnapshot {
   }
 }
 
+function getActiveArcadeRosterIds(): readonly string[] {
+  return EDITION.hasStudyFeatures
+    ? ARCADE_ROSTER_ALL_IDS
+    : ARCADE_ROSTER_ALL_IDS.filter((id) => !ARCADE_STUDY_IDS.has(id));
+}
+
+function resolveArcadeGameTitle(gameId: string): string {
+  const fromCatalog = FEATURED_ARCADE_GAMES.find((g) => g.id === gameId);
+  if (fromCatalog) return fromCatalog.title;
+  return ARCADE_EXTRA_TITLES[gameId] ?? '今日精选机台';
+}
+
 function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
   const now = new Date();
   const todayKey = getLocalTodayKey(now);
@@ -758,6 +827,37 @@ function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
   ).length;
   const starsDiscovered = meta.discoveredStars.length;
 
+  const fishingForecast = getDailyFishingForecast(todayKey);
+  const crownValues = Object.values(meta.fishCrownCounts ?? {}).filter((c) => c > 0);
+  const crownFishTotal = crownValues.reduce((sum, c) => sum + c, 0);
+  const crownFishSpecies = crownValues.length;
+
+  const arcadeSummary = getArcadeHubSummary(getActiveArcadeRosterIds(), todayKey);
+
+  const clearRecords = loadDungeonClearRecords();
+  let dungeonBestGrade: DungeonRunGrade | null = null;
+  let bestGradeRank = -1;
+  let bestElapsedMs = Number.POSITIVE_INFINITY;
+  for (const rec of clearRecords) {
+    const graded = computeDungeonRunGrade(rec);
+    const rank = DUNGEON_GRADE_RANK[graded.grade] ?? 0;
+    const elapsed =
+      typeof rec.elapsedMs === 'number' && Number.isFinite(rec.elapsedMs) && rec.elapsedMs > 0
+        ? rec.elapsedMs
+        : Number.POSITIVE_INFINITY;
+    if (rank > bestGradeRank || (rank === bestGradeRank && elapsed < bestElapsedMs)) {
+      bestGradeRank = rank;
+      bestElapsedMs = elapsed;
+      dungeonBestGrade = graded;
+    }
+  }
+  const dungeonBestTimeLabel = Number.isFinite(bestElapsedMs)
+    ? formatRunDuration(bestElapsedMs)
+    : null;
+
+  const keepsakeIds = getUnlockedFriendKeepsakeIds();
+  const freshCropStock = getFreshCropStock();
+
   return {
     todayKey,
     honeyCoins,
@@ -770,6 +870,15 @@ function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
     fishSpeciesUnlocked,
     gachaUniqueUnlocked,
     starsDiscovered,
+    fishingForecast,
+    crownFishTotal,
+    crownFishSpecies,
+    arcadeSummary,
+    dungeonClearCount: clearRecords.length,
+    dungeonBestGrade,
+    dungeonBestTimeLabel,
+    keepsakeIds,
+    freshCropStock,
   };
 }
 
@@ -796,6 +905,7 @@ export function TownDailyNewsModal({
     readLiveNewspaperSnapshot()
   );
   const [headlineTick, setHeadlineTick] = useState(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
   const activeFeaturedPool = useMemo(
     () =>
@@ -849,19 +959,33 @@ export function TownDailyNewsModal({
     window.addEventListener('focus', onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
+    window.addEventListener(ARCADE_META_UPDATED_EVENT, onSync);
+    window.addEventListener('dongdong:coins-changed', onSync);
     return () => {
       window.removeEventListener('storage', onSync);
       window.removeEventListener('focus', onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
+      window.removeEventListener(ARCADE_META_UPDATED_EVENT, onSync);
+      window.removeEventListener('dongdong:coins-changed', onSync);
     };
   }, [open, refreshLive]);
 
-  // Escape key closes modal cleanly
+  // Escape exits fullscreen first, then closes modal cleanly
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          return;
+        }
+        e.preventDefault();
         soundEngine.playClick();
         onClose();
       }
@@ -939,9 +1063,24 @@ export function TownDailyNewsModal({
   const noteCount = stats?.noteCount ?? 39;
   const gameCount = stats?.gameCount ?? activeFeaturedPool.length;
 
-  const { questBoard, achSummary, passport, fortune } = snapshot;
+  const {
+    questBoard,
+    achSummary,
+    passport,
+    fortune,
+    fishingForecast,
+    arcadeSummary,
+    dungeonBestGrade,
+    keepsakeIds,
+  } = snapshot;
   const allBountiesDone =
     questBoard.grandChestClaimed || questBoard.allQuestsClaimed;
+
+  const dailyArcadeTitle = resolveArcadeGameTitle(arcadeSummary.dailyChallenge.gameId);
+  const latestKeepsakeName =
+    keepsakeIds.length > 0
+      ? FRIEND_KEEPSAKES[keepsakeIds[keepsakeIds.length - 1]!]?.name ?? null
+      : null;
 
   // Daily 4-step routine completion count
   const dailyDoneCount =
@@ -967,20 +1106,20 @@ export function TownDailyNewsModal({
       }}
     >
       {/* Handcrafted 16-Bit Warm-Oak Pixel Gazette Window */}
-      <div className="px-modal max-h-[96dvh] w-full max-w-4xl">
-        {/* ==================== 1. SLIM WARM-OAK PIXEL HEADER ==================== */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
+      <div ref={modalRef} className="px-modal max-h-[94dvh] w-full max-w-5xl">
+        {/* ==================== 1. STRICT SINGLE-LINE WARM-OAK PIXEL HEADER ==================== */}
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="news" size={18} />
-            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate text-sm font-black text-[var(--px-head-fg)] sm:text-base">
               {EDITION.isPureGame ? '福瑞小镇日报' : '东东小镇日报'}
             </h2>
-            <span className="hidden font-mono text-xs font-bold text-[#f6e0b3]/85 sm:inline">
+            <span className="hidden shrink-0 font-mono text-xs font-bold text-[#f6e0b3]/85 sm:inline">
               NO.{String(issueNumber).padStart(4, '0')} · {formattedDate}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span className="px-plate hidden items-center gap-1 !py-0.5 text-xs sm:inline-flex">
               <PixelUiIcon name="honey" size={12} />
               <span>{snapshot.honeyCoins}</span>
@@ -992,22 +1131,22 @@ export function TownDailyNewsModal({
                 onClose();
               }}
               aria-label={EDITION.isPureGame ? '关闭福瑞小镇日报' : '关闭东东小镇日报'}
-              className="px-close text-xs font-black"
+              className="px-close"
             >
-              ×
+              <X className="h-4 w-4 stroke-[3]" />
             </button>
           </div>
         </div>
 
         {/* Slim Single-Row Dateline & Citizen Summary */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c8a26a] bg-[#f4e4c1] px-3.5 py-1 sm:px-4">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#5c3518]">
+          <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-[#5c3518]">
             <PixelUiIcon name={weatherTip.icon} size={13} />
-            <span>
+            <span className="truncate">
               {weatherTip.period} · {weatherTip.weather}
             </span>
             <span className="text-[#b88246]">|</span>
-            <span className="font-black text-[#3b210e]">{passport.equippedTitle.name}</span>
+            <span className="shrink-0 font-black text-[#3b210e]">{passport.equippedTitle.name}</span>
           </div>
 
           <button
@@ -1029,7 +1168,8 @@ export function TownDailyNewsModal({
         </div>
 
         {/* ==================== SCROLLABLE NEWSPAPER COLUMNS ==================== */}
-        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-2.5 sm:px-4 sm:py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
+          <div className="mx-auto w-full max-w-6xl space-y-2.5">
           {/* BREAKING NEWS STRIP: Live Dynamic Achievement Headlines (up to 2) */}
           {liveHeadlines.length > 0 && (
             <section className="border border-[#c8a26a] bg-[#fdf3d7] p-2.5">
@@ -1080,6 +1220,187 @@ export function TownDailyNewsModal({
               </div>
             </section>
           )}
+
+          {/* LIVE TOWN DISPATCH STRIP: Real-Time Fishing Tide, Arcade Mastery, Abyss Record, Keepsakes & Crops */}
+          <section className="px-card p-2.5">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#b88246] pb-1.5">
+              <div className="flex items-center gap-1.5">
+                <PixelUiIcon name="compass" size={15} />
+                <h3 className="text-xs font-black tracking-wide text-[#3b210e] sm:text-sm">
+                  今日小镇实时快讯
+                </h3>
+                <span className="border border-[#9a3412] bg-[#ffedd5] px-1.5 py-0.5 text-[10px] font-black text-[#9a3412]">
+                  LIVE 同步
+                </span>
+              </div>
+              <span className="text-[11px] font-bold text-[#6e4926]">
+                鱼汛 · 游艺 · 深渊 · 羁绊与农产实时速报
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Dispatch 1: Daily Fishing Tide Forecast + Crown Giant Fish */}
+              <button
+                type="button"
+                onClick={() => handleJumpAndClose('pond')}
+                disabled={!onJumpZone}
+                className="group flex min-w-0 flex-col justify-between gap-1.5 border-2 border-[#b88246] bg-[#fffaf0] p-2 text-left transition-colors hover:border-[#2e1809] hover:bg-[#fef3d6] disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#1e3a8a]">
+                    <PixelUiIcon name="spring" size={13} />
+                    <span>今日鱼汛预报</span>
+                  </span>
+                  <span className="border border-[#1d4ed8]/40 bg-[#dbeafe] px-1.5 py-0.5 text-[10px] font-black text-[#1e3a8a]">
+                    {fishingForecast.title}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-black text-[#2e1809]">
+                    主汛鱼种：{fishingForecast.featuredSpecies.name}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-[#5c3518]">
+                    <span className="inline-flex items-center gap-0.5 text-[#9a3412]">
+                      <PixelUiIcon name="crown" size={11} />
+                      <span className="tabular-nums">
+                        皇冠巨物 {snapshot.crownFishTotal} 条
+                      </span>
+                    </span>
+                    <span className="text-[#b88246]">·</span>
+                    <span className="tabular-nums">
+                      稀有 +{Math.round(fishingForecast.rareBiteBoost * 100)}%
+                    </span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Dispatch 2: Live Arcade Mastery & Today's Featured Challenge */}
+              <button
+                type="button"
+                onClick={() => handleActionAndClose(onOpenArcade)}
+                disabled={!onOpenArcade}
+                className="group flex min-w-0 flex-col justify-between gap-1.5 border-2 border-[#b88246] bg-[#fffaf0] p-2 text-left transition-colors hover:border-[#2e1809] hover:bg-[#fef3d6] disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#6b21a8]">
+                    <PixelUiIcon name="arcade" size={13} />
+                    <span>游艺厅精通速报</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 border border-[#7e22ce]/40 bg-[#f3e8ff] px-1.5 py-0.5 text-[10px] font-black text-[#6b21a8] tabular-nums">
+                    <PixelUiIcon name="star" size={10} />
+                    <span>
+                      {arcadeSummary.totalStars}/{arcadeSummary.maxStars}
+                    </span>
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-black text-[#2e1809]">
+                    今日主打：{dailyArcadeTitle}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between gap-1 text-[11px] font-bold text-[#5c3518]">
+                    <span className="tabular-nums">
+                      已玩 {arcadeSummary.playedGames}/{arcadeSummary.totalGames} 款
+                    </span>
+                    <span
+                      className={`border px-1 py-0 text-[10px] font-black ${
+                        arcadeSummary.dailyChallenge.claimed
+                          ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
+                          : arcadeSummary.dailyChallenge.played
+                            ? 'border-[#b45309] bg-[#fef08a] text-[#78350f]'
+                            : 'border-[#c89454] bg-[#f4e8ce] text-[#6e4926]'
+                      }`}
+                    >
+                      {arcadeSummary.dailyChallenge.claimed
+                        ? '挑战已领奖'
+                        : arcadeSummary.dailyChallenge.played
+                          ? `待领 +${DAILY_ARCADE_CHALLENGE_REWARD}`
+                          : '待挑战'}
+                    </span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Dispatch 3: Abyss Dungeon Record & Highest Medal */}
+              <button
+                type="button"
+                onClick={() => handleJumpAndClose('dungeon')}
+                disabled={!onJumpZone}
+                className="group flex min-w-0 flex-col justify-between gap-1.5 border-2 border-[#b88246] bg-[#fffaf0] p-2 text-left transition-colors hover:border-[#2e1809] hover:bg-[#fef3d6] disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#9a3412]">
+                    <PixelUiIcon name="sword" size={13} />
+                    <span>深渊地牢战绩</span>
+                  </span>
+                  <span
+                    className="border border-[var(--px-ink)] px-1.5 py-0.5 font-mono text-[10px] font-black"
+                    style={
+                      dungeonBestGrade
+                        ? {
+                            backgroundColor: '#2a170b',
+                            color: dungeonBestGrade.colorHex,
+                          }
+                        : {
+                            backgroundColor: '#f4e8ce',
+                            color: '#6e4926',
+                          }
+                    }
+                  >
+                    {dungeonBestGrade ? `最高 ${dungeonBestGrade.grade}` : '待首通'}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-black text-[#2e1809]">
+                    {dungeonBestGrade
+                      ? dungeonBestGrade.label
+                      : '三层秘境等待勇者登顶'}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] font-bold text-[#5c3518] tabular-nums">
+                    {snapshot.dungeonClearCount > 0
+                      ? `累计通关 ${snapshot.dungeonClearCount} 次${
+                          snapshot.dungeonBestTimeLabel
+                            ? ` · 最佳 ${snapshot.dungeonBestTimeLabel}`
+                            : ''
+                        }`
+                      : '前往地牢赢取 S+/S/A/B 勋章'}
+                  </div>
+                </div>
+              </button>
+
+              {/* Dispatch 4: 7-Friend Lv.5 Keepsakes & Fresh Crop Stock */}
+              <button
+                type="button"
+                onClick={() => handleJumpAndClose('farm')}
+                disabled={!onJumpZone}
+                className="group flex min-w-0 flex-col justify-between gap-1.5 border-2 border-[#b88246] bg-[#fffaf0] p-2 text-left transition-colors hover:border-[#2e1809] hover:bg-[#fef3d6] disabled:cursor-default"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#14532d]">
+                    <PixelUiIcon name="heart" size={13} />
+                    <span>羁绊信物 · 鲜菜仓</span>
+                  </span>
+                  <span className="border border-[#15803d]/40 bg-[#dcfce7] px-1.5 py-0.5 text-[10px] font-black text-[#14532d] tabular-nums">
+                    信物 {keepsakeIds.length}/{FRIEND_BOND_IDS.length}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-black text-[#2e1809]">
+                    {latestKeepsakeName
+                      ? `已藏「${latestKeepsakeName}」等`
+                      : '7 位亲友 Lv.5 信物待收集'}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-bold text-[#5c3518]">
+                    <PixelUiIcon name="honey" size={11} />
+                    <span className="tabular-nums">
+                      鲜菜库存 {snapshot.freshCropStock} 份
+                    </span>
+                    <span className="text-[#b88246]">·</span>
+                    <span className="truncate">厨房可烹便当</span>
+                  </div>
+                </div>
+              </button>
+            </div>
+          </section>
 
           {/* TOP ROW: Featured Arcade Game (Left) + Study Column (Right) */}
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
@@ -1686,6 +2007,7 @@ export function TownDailyNewsModal({
               )}
             </div>
           </section>
+          </div>
         </div>
       </div>
     </div>
