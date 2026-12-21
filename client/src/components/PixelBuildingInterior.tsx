@@ -1173,18 +1173,20 @@ export function PixelBuildingInterior({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
-        if (activeCameoRef.current) {
-          e.preventDefault();
-          setActiveCameo(null);
-        } else if (tavernGachaOpenRef.current) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setTavernGachaOpen(false);
-        } else if (magicShopModalTabRef.current) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setMagicShopModalTab(null);
-        } else if (tavernBoardOpenRef.current) {
+        // Yield to any external or child [role="dialog"] modal (Settings, Guide, WorldMap, Gachapon, MagicShop, Cameo)
+        // so Escape closes the visible topmost dialog instead of double-firing or closing a hidden inline panel.
+        const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+          (el) => !el.hasAttribute('data-interior-inline-dialog')
+        );
+        if (
+          hasExternalDialog ||
+          activeCameoRef.current ||
+          tavernGachaOpenRef.current ||
+          magicShopModalTabRef.current
+        ) {
+          return;
+        }
+        if (tavernBoardOpenRef.current) {
           e.preventDefault();
           soundEngine.playClick();
           setTavernBoardOpen(false);
@@ -1200,20 +1202,14 @@ export function PixelBuildingInterior({
           e.preventDefault();
           soundEngine.playClick();
           setEmoteBarOpen(false);
+        } else if (playerActionRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          clearPlayerActionRef.current();
         } else {
-          const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
-            (el) => !el.hasAttribute('data-interior-inline-dialog')
-          );
-          if (hasExternalDialog) return;
-          if (playerActionRef.current) {
-            e.preventDefault();
-            soundEngine.playClick();
-            clearPlayerActionRef.current();
-          } else {
-            e.preventDefault();
-            soundEngine.playDoorOpen();
-            onExitRef.current();
-          }
+          e.preventDefault();
+          soundEngine.playDoorOpen();
+          onExitRef.current();
         }
         return;
       }
@@ -2557,13 +2553,14 @@ export function PixelBuildingInterior({
           aria-label="雾海守夜人航海志"
           data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onClick={() => setLogbookModalOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setLogbookModalOpen(false);
+          }}
         >
           <div
             data-px-theme="lighthouse"
             data-no-fullscreen="true"
             className="px-modal w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">

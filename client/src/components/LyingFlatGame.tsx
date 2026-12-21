@@ -1696,12 +1696,7 @@ export function LyingFlatGame({
           : lackGold > 0
             ? `金币不足，升级床铺还差 ${lackGold}`
             : `电力不足，升级床铺还差 ${lackPower}`;
-      showHotkeyToast(lackMsg, 'warn', 2000);
-      setBanner(
-        `资源不足！升级【${next.name}】需 ${next.costGold}G${next.costPower > 0 ? ` + ${next.costPower}电` : ''}`,
-        '#fda4af',
-        2200
-      );
+      showHotkeyToast(lackMsg, 'warn', 2100);
       syncHudNow();
       return;
     }
@@ -1746,12 +1741,7 @@ export function LyingFlatGame({
           : lackGold > 0
             ? `金币不足，升级铁门还差 ${lackGold}`
             : `电力不足，升级铁门还差 ${lackPower}`;
-      showHotkeyToast(lackMsg, 'warn', 2000);
-      setBanner(
-        `资源不足！升级【${next.name}】需 ${next.costGold}G${next.costPower > 0 ? ` + ${next.costPower}电` : ''}`,
-        '#fda4af',
-        2200
-      );
+      showHotkeyToast(lackMsg, 'warn', 2100);
       syncHudNow();
       return;
     }
@@ -1905,12 +1895,7 @@ export function LyingFlatGame({
           : lackGold > 0
             ? `金币不足，建造【${label}】还差 ${lackGold}G`
             : `电力不足，建造【${label}】还差 ${lackPower}电`;
-      showHotkeyToast(lackMsg, 'warn', 1900);
-      setBanner(
-        `资源不足！建造【${label}】需 ${costGold}G${costPower > 0 ? ` + ${costPower}电` : ''}`,
-        '#fda4af',
-        2200
-      );
+      showHotkeyToast(lackMsg, 'warn', 2100);
       syncHudNow();
       return;
     }
@@ -2007,12 +1992,7 @@ export function LyingFlatGame({
           : lackGold > 0
             ? `金币不足，升级【${curName}】还差 ${lackGold}G`
             : `电力不足，升级【${curName}】还差 ${lackPower}电`;
-      showHotkeyToast(lackMsg, 'warn', 1950);
-      setBanner(
-        `资源不足！升级需 ${costGold}G${costPower > 0 ? ` + ${costPower}电` : ''}`,
-        '#fda4af',
-        2200
-      );
+      showHotkeyToast(lackMsg, 'warn', 2100);
       syncHudNow();
       return;
     }
@@ -5700,7 +5680,7 @@ export function LyingFlatGame({
                 </span>
               )}
               {hud.inBed && (
-                <span className="px-plate shrink-0 text-[10px] tabular-nums text-emerald-200 sm:text-[11px]">
+                <span className="px-plate !max-w-none shrink-0 whitespace-nowrap text-[10px] tabular-nums text-emerald-200 sm:text-[11px]">
                   <PixelUiIcon name="door" size={13} />
                   {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
                 </span>

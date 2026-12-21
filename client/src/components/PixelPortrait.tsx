@@ -44,6 +44,8 @@ export function resolvePortraitId(
   if (combined.includes('mingsu') || combined.includes('溟溯')) return 'mingsu';
   if (combined.includes('xiaoyu') || combined.includes('萧羽')) return 'xiaoyu';
   if (combined.includes('lingxun') || combined.includes('凌巽')) return 'lingxun';
+  // Prevent 赤狐拉面主厨「阿焰」 (`npc_ayan`) from matching 蓝熊猫「拉面」 via the word "拉面" in his title.
+  if (combined.includes('ayan') || combined.includes('阿焰')) return null;
   if (combined.includes('ramian') || combined.includes('拉面')) return 'ramian';
   if (combined.includes('rf_cui') || combined.includes('崔铭哲')) return 'rf_cui';
   return null;

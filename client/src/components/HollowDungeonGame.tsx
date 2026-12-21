@@ -10189,7 +10189,15 @@ export function HollowDungeonGame({
                 if (trap.kind !== 'pendulum') return false;
                 const bpos = getPendulumBallPos(trap, now);
                 return Math.abs(bpos.x - sim.px) < trap.ballRadius + 32 && bpos.y >= sim.py - 8 && bpos.y <= sim.py + 120;
-              });
+              }) ||
+              sim.bossHazards.some(
+                (hz) =>
+                  hz.kind === 'sweeper_wheel' &&
+                  hz.ageMs >= hz.telegraphMs &&
+                  Math.abs(hz.x - sim.px) < hz.radius + 34 &&
+                  hz.y >= sim.py - 8 &&
+                  hz.y <= sim.py + 120
+              );
 
             if (isHeavySlammer && !hazardBelow && !sim.diveSlamActive) {
               sim.diveSlamActive = true;
@@ -19434,21 +19442,21 @@ export function HollowDungeonGame({
       {selectedClass && !showTouchGamepad && (
         <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-between gap-1.5">
           {!bottomBarCollapsed && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
-            <div className="px-plate pointer-events-auto min-w-0 shrink truncate !px-2 !py-1 text-[10px] font-semibold text-slate-300">
+            <div className="px-plate pointer-events-auto !block min-w-0 max-w-full shrink overflow-hidden text-ellipsis whitespace-nowrap !px-2 !py-1 text-[10px] font-semibold text-slate-300">
               <b className="text-white">
                 {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
-              </b>{' '}
-              移 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b> 跳 ·{' '}
+              </b>
+              移 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b>跳 ·{' '}
               <b className="text-emerald-300">
                 {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}
-              </b>{' '}
-              下台 · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b> 攻 ·{' '}
-              <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲刺 ·{' '}
-              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b> 魂波 ·{' '}
-              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b> 回血 ·{' '}
-              <b className="text-amber-200">1-4</b> 切武 ·{' '}
-              <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b> 交互 ·{' '}
-              <b className="text-white">M</b> 图
+              </b>
+              下台 · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b>攻 ·{' '}
+              <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b>冲 ·{' '}
+              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b>魂 ·{' '}
+              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b>奶 ·{' '}
+              <b className="text-amber-200">1-4</b>武 ·{' '}
+              <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b>互 ·{' '}
+              <b className="text-white">M</b>图
             </div>
           ) : (
             <div />

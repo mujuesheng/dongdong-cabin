@@ -309,7 +309,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         handleClose();

@@ -260,7 +260,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   arcade: {
     badge: '小屋室内',
     tagline: EDITION.hasStudyFeatures
-      ? '可漫步实体像素游艺厅：16台微缩街机、赛车座舱、牌桌与刷题桌'
+      ? '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、牌桌与刷题桌'
       : '可漫步实体像素游艺厅：微缩街机、赛车座舱、弹珠台与桌游牌桌',
     highlights: EDITION.hasStudyFeatures
       ? ['18台微缩可互动机台直达29款游戏', 'OutRun赛车舱 / 弹珠台 / 3D跑酷舱', '吉米多维奇 / 力扣100 / 计科抢答台']
@@ -882,7 +882,13 @@ export function TownGuideModal({
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs font-medium text-[#754a26]">
+                    <p
+                      className={
+                        isLocked
+                          ? 'line-clamp-2 text-xs leading-snug font-medium text-[#754a26]'
+                          : 'truncate text-xs font-medium text-[#754a26]'
+                      }
+                    >
                       {isLocked ? lockInfo.lockReason : meta.tagline}
                     </p>
                   </div>
