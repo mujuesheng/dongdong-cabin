@@ -30,7 +30,7 @@ const CATEGORY_TOAST_STYLE: Record<
     glow: 'rgba(192, 132, 252, 0.30)',
   },
   dorm: {
-    label: '躺平宿舍成就',
+    label: '宿舍防线成就',
     icon: 'door',
     border: '#818cf8',
     accent: '#c7d2fe',
@@ -44,6 +44,26 @@ const CATEGORY_TOAST_STYLE: Record<
     glow: 'rgba(251, 191, 36, 0.32)',
   },
 };
+
+// Town-wide economy/collection achievements stored under the legacy 'dorm' bucket
+// should always announce as 福瑞小镇成就 when unlocked in outdoor/hot-spring/tavern scenes.
+const TOWN_GENERAL_ACHIEVEMENT_IDS = new Set<string>([
+  'dorm_honey_collector',
+  'dorm_gacha_player',
+]);
+
+function resolveToastStyle(def: TownAchievementDef) {
+  if (TOWN_GENERAL_ACHIEVEMENT_IDS.has(def.id)) {
+    return {
+      label: '福瑞小镇成就',
+      icon: (def.id === 'dorm_honey_collector' ? 'honey' : 'sparkle') as PixelUiIconName,
+      border: '#fbbf24',
+      accent: '#fde68a',
+      glow: 'rgba(251, 191, 36, 0.30)',
+    };
+  }
+  return CATEGORY_TOAST_STYLE[def.category] ?? CATEGORY_TOAST_STYLE.arcade;
+}
 
 function readSeenUnlockedIds(): Set<string> | null {
   try {
@@ -191,13 +211,13 @@ export function SteamAchievementToast() {
 
   if (!active) return null;
 
-  const style = CATEGORY_TOAST_STYLE[active.category] ?? CATEGORY_TOAST_STYLE.arcade;
+  const style = resolveToastStyle(active);
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-3 right-3 z-[120] flex max-w-[330px] flex-col items-end sm:top-4 sm:right-4"
+      className="pointer-events-none fixed bottom-3 left-1/2 z-[120] flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center sm:bottom-4"
     >
       <button
         key={active.id}
@@ -208,11 +228,10 @@ export function SteamAchievementToast() {
         }}
         title="点击关闭成就提示"
         style={{
-          animation: 'steamToastIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards',
           boxShadow: `0 0 0 2px #140d1f, 0 0 22px ${style.glow}, 4px 4px 0 #140d1f`,
           borderColor: style.border,
         }}
-        className="pointer-events-auto relative w-[312px] overflow-hidden border-2 bg-[#1a1226]/95 p-2.5 text-left text-[#fffbeb] transition hover:brightness-110"
+        className="px-toast-rise pointer-events-auto relative w-[min(312px,calc(100vw-24px))] overflow-hidden border-2 bg-[#1a1226]/95 p-2.5 text-left text-[#fffbeb] transition hover:brightness-110"
       >
         {/* Pixel gold corner rivets */}
         <span className="pointer-events-none absolute top-1 left-1 h-1 w-1 bg-[#fde047]" />

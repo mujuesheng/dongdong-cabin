@@ -300,15 +300,15 @@ export function FurryClassSelectModal({
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-4 [@media(max-height:540px)]:p-1.5"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto max-h-[calc(100dvh-0.75rem)] w-full max-w-5xl outline-none sm:max-h-[calc(100dvh-2rem)] [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
+        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
       >
         {/* Dungeon Tavern Stone Header */}
-        <div className="px-modal-head flex-nowrap gap-2 px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+        <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
             <h1 className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg [@media(max-height:540px)]:text-sm">
               <PixelUiIcon name="paw" size={19} />
@@ -382,50 +382,43 @@ export function FurryClassSelectModal({
           </div>
         </div>
 
-        {/* Unified Scrollable Body: Saved Run Continue Card + 5 Furry Classes Grid + Live Career Record Bar */}
+        {/* Unified Scrollable Body: Saved Run Continue Card + 5-Column Compact Furry Classes Grid + Slim Bindings & Telemetry Strip */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {savedRunSummary && onContinueRun && (
-            <div className="border-b-2 border-[var(--px-ink)] bg-[#132924]/90 px-3 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-plate inline-flex items-center gap-1 border-emerald-400/70 text-[10px] text-emerald-200">
-                      <PixelUiIcon name="save" size={13} />
-                      <span>冒险存档</span>
+            <div className="border-b-2 border-[var(--px-ink)] bg-[#132924]/90 px-3 py-1.5 sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold text-slate-200">
+                  <span className="px-plate inline-flex items-center gap-1 border-emerald-400/70 text-[10px] text-emerald-200">
+                    <PixelUiIcon name="save" size={12} />
+                    <span>冒险存档</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200">
+                    <span>第 {savedRunSummary.floorLabel} 层 ·</span>
+                    <PixelUiIcon name={resolveBiomeIcon(savedRunSummary.biomeId)} size={13} />
+                    <span>{savedRunSummary.biomeName}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-black text-white">
+                    <PixelUiIcon name={CLASS_ICON_MAP[savedRunSummary.classId]} size={12} />
+                    <span>{savedRunSummary.classLabel}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-rose-300">
+                    <PixelUiIcon name="heart" size={12} />
+                    <span>{savedRunSummary.hp}/{savedRunSummary.maxHp}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-300">
+                    <PixelUiIcon name="coin" size={12} />
+                    <span>{savedRunSummary.gold}G</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-sky-300">
+                    <PixelUiIcon name="sword" size={12} />
+                    <span>{savedRunSummary.weaponCount}把</span>
+                  </span>
+                  {savedRunSummary.relicCount > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-fuchsia-300">
+                      <PixelUiIcon name="treasure" size={12} />
+                      <span>{savedRunSummary.relicCount}遗物</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-black text-amber-200 sm:text-sm">
-                      <span>第 {savedRunSummary.floorLabel} 层 ·</span>
-                      <PixelUiIcon name={resolveBiomeIcon(savedRunSummary.biomeId)} size={14} />
-                      <span>{savedRunSummary.biomeName}</span>
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-slate-200 sm:text-xs [@media(max-height:540px)]:text-[10px]">
-                    <span className="inline-flex items-center gap-1 font-black text-white">
-                      <PixelUiIcon name={CLASS_ICON_MAP[savedRunSummary.classId]} size={13} />
-                      <span>{savedRunSummary.classLabel}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-rose-300">
-                      <PixelUiIcon name="heart" size={13} />
-                      <span>{savedRunSummary.hp}/{savedRunSummary.maxHp}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-amber-300">
-                      <PixelUiIcon name="coin" size={13} />
-                      <span>{savedRunSummary.gold}G</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-sky-300">
-                      <PixelUiIcon name="sword" size={13} />
-                      <span>{savedRunSummary.weaponCount}把</span>
-                    </span>
-                    {savedRunSummary.relicCount > 0 && (
-                      <span className="inline-flex items-center gap-1 text-fuchsia-300">
-                        <PixelUiIcon name="treasure" size={13} />
-                        <span>{savedRunSummary.relicCount}遗物</span>
-                      </span>
-                    )}
-                    <span className="hidden text-[10px] font-normal text-slate-400 sm:inline [@media(max-height:540px)]:hidden">
-                      （新游戏将覆盖进度）
-                    </span>
-                  </div>
+                  )}
                 </div>
 
                 <button
@@ -434,16 +427,16 @@ export function FurryClassSelectModal({
                     soundEngine.playSecretUnlock();
                     onContinueRun();
                   }}
-                  className="px-btn px-btn-accent px-4 py-2 text-xs sm:px-5 sm:text-sm [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5"
+                  className="px-btn px-btn-accent shrink-0 px-3 py-1 text-xs"
                 >
-                  <PixelUiIcon name="play" size={15} />
+                  <PixelUiIcon name="play" size={14} />
                   <span>继续上次冒险</span>
                 </button>
               </div>
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 lg:px-5 lg:py-3.5 [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-2 [@media(max-height:540px)]:p-2.5 md:[@media(max-height:540px)]:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-5 lg:gap-2 lg:px-3.5 lg:py-2.5">
           {FURRY_CLASSES.map((cls) => {
             const starter = getFurryWeaponDef(cls.starterWeaponId);
             const secondaryStarter = cls.secondaryStarterWeaponId
@@ -462,12 +455,12 @@ export function FurryClassSelectModal({
                 style={
                   active
                     ? {
-                        boxShadow: `inset 0 0 0 1px ${cls.badgeColor}, 0 0 18px ${cls.badgeColor}38, 0 3px 0 #09080f`,
+                        boxShadow: `inset 0 0 0 1px ${cls.badgeColor}, 0 0 14px ${cls.badgeColor}38, 0 3px 0 #09080f`,
                         borderColor: cls.badgeColor,
                       }
                     : undefined
                 }
-                className={`px-card group relative flex flex-col p-3 text-left transition-all sm:p-3.5 [@media(max-height:540px)]:p-2 ${
+                className={`px-card group relative flex flex-col p-2.5 text-left transition-all ${
                   active
                     ? 'brightness-110'
                     : 'opacity-90 hover:opacity-100 hover:brightness-108'
@@ -476,150 +469,149 @@ export function FurryClassSelectModal({
                 {active && (
                   <span
                     style={{ backgroundColor: cls.badgeColor }}
-                    className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black text-slate-950 [@media(max-height:540px)]:top-1.5 [@media(max-height:540px)]:right-1.5 [@media(max-height:540px)]:px-1 [@media(max-height:540px)]:text-[9px]"
+                    className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-[2px] border border-[var(--px-ink)] px-1 py-0.5 text-[9px] font-black leading-none text-slate-950"
                   >
-                    <PixelUiIcon name="check" size={11} />
+                    <PixelUiIcon name="check" size={10} />
                     <span>已选</span>
                   </span>
                 )}
 
-                <div className="flex items-center gap-2 [@media(max-height:540px)]:gap-1.5">
+                <div className="flex items-center gap-2">
                   <div
                     style={{
                       borderColor: cls.badgeColor,
                       backgroundColor: `${cls.badgeColor}22`,
                     }}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border-2 shadow-[inset_0_2px_0_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.16)] sm:h-11 sm:w-11 [@media(max-height:540px)]:h-8 [@media(max-height:540px)]:w-8"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border-2 shadow-[inset_0_2px_0_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.16)]"
                   >
-                    <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={24} />
+                    <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={20} />
                   </div>
-                  <div className="min-w-0 pr-10">
-                    <div className="flex flex-wrap items-center gap-1">
-                      <span className="text-sm font-black text-[var(--px-head-fg)] sm:text-base [@media(max-height:540px)]:text-xs">{cls.name}</span>
+                  <div className="min-w-0 pr-8">
+                    <div className="flex items-center gap-1">
+                      <span className="truncate text-sm font-black text-[var(--px-head-fg)]">{cls.name}</span>
                       {cls.maxHpBonus && (
-                        <span className="inline-flex items-center gap-0.5 rounded-[2px] border border-rose-400/50 bg-rose-950/75 px-1.5 py-0.5 text-[10px] font-black text-rose-200 [@media(max-height:540px)]:px-1 [@media(max-height:540px)]:text-[9px]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-rose-400/50 bg-rose-950/75 px-1 py-0.5 text-[9px] font-black leading-none text-rose-200">
                           <span>+{cls.maxHpBonus}</span>
-                          <PixelUiIcon name="heart" size={11} />
-                        </span>
-                      )}
-                      {cls.id === 'summoner' && (
-                        <span className="rounded-[2px] border border-emerald-400/45 bg-emerald-950/70 px-1.5 py-0.5 text-[10px] font-black text-emerald-200 [@media(max-height:540px)]:hidden">
-                          鞭+杖 · 召唤上限{MAX_SUMMON_SLOTS}
-                        </span>
-                      )}
-                      {cls.id === 'student' && (
-                        <span className="rounded-[2px] border border-amber-400/45 bg-amber-950/70 px-1.5 py-0.5 text-[10px] font-black text-amber-200 [@media(max-height:540px)]:hidden">
-                          铅笔+纸飞机 · 全学科流派
+                          <PixelUiIcon name="heart" size={10} />
                         </span>
                       )}
                     </div>
-                    <div className="truncate text-[11px] font-bold text-[var(--px-muted)] [@media(max-height:540px)]:text-[10px]">{cls.title}</div>
+                    <div className="truncate text-[10px] font-bold text-[var(--px-muted)]">{cls.title}</div>
                   </div>
                 </div>
 
-                <p className="mt-1.5 text-xs leading-snug text-[var(--px-fg)]/85 [@media(max-height:540px)]:mt-1 [@media(max-height:540px)]:line-clamp-2 [@media(max-height:540px)]:text-[10px]">{cls.desc}</p>
+                <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-[var(--px-fg)]/85">{cls.desc}</p>
 
                 {/* Starter Weapon Box */}
-                <div className="mt-2 rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1.5 [@media(max-height:540px)]:mt-1.5 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1">
-                  <div className="flex items-center justify-between gap-1.5 text-[11px] [@media(max-height:540px)]:text-[10px]">
-                    <span className="truncate font-bold text-[var(--px-muted)]">
-                      武器库 {getClassWeaponCount(cls.id)} 把
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-black text-[var(--px-head-fg)]">
-                      <PixelUiIcon name={resolveStarterWeaponIcon(cls.id)} size={13} />
-                      <span>{starter.name}</span>
+                <div className="mt-1.5 rounded-[2px] border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1">
+                  <div className="flex items-center justify-between gap-1 text-[10px]">
+                    <span className="inline-flex min-w-0 items-center gap-1 truncate font-black text-[var(--px-head-fg)]">
+                      <PixelUiIcon name={resolveStarterWeaponIcon(cls.id)} size={12} className="shrink-0" />
+                      <span className="truncate">{starter.name}</span>
                       {secondaryStarter && (
                         <span
                           title={secondaryStarter.name}
-                          className="inline-flex items-center gap-0.5 text-[var(--px-muted)]"
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[var(--px-muted)]"
                         >
                           <span>+</span>
                           <PixelUiIcon
                             name={resolveStarterWeaponIcon(cls.id, true)}
-                            size={13}
+                            size={12}
                           />
                         </span>
                       )}
                     </span>
+                    <span className="shrink-0 font-mono text-[9.5px] font-bold text-[var(--px-muted)]">
+                      {getClassWeaponCount(cls.id)}把
+                    </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-1 [@media(max-height:540px)]:hidden">
-                    <span className="text-[10px] font-bold text-[var(--px-muted)]">代表武器：</span>
-                    {cls.highlightWeapons.map((wName) => (
+                  <div className="mt-1 flex flex-wrap items-center gap-1">
+                    {cls.highlightWeapons.slice(0, 2).map((wName) => (
                       <span
                         key={wName}
-                        className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
+                        className="truncate rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 text-[9.5px] font-bold leading-none text-amber-200"
                       >
                         {wName}
                       </span>
                     ))}
+                    {cls.id === 'summoner' && (
+                      <span className="rounded-[2px] border border-emerald-400/45 bg-emerald-950/70 px-1 py-0.5 text-[9.5px] font-black leading-none text-emerald-200">
+                        召唤×{MAX_SUMMON_SLOTS}
+                      </span>
+                    )}
+                    {cls.id === 'student' && (
+                      <span className="rounded-[2px] border border-amber-400/45 bg-amber-950/70 px-1 py-0.5 text-[9.5px] font-black leading-none text-amber-200">
+                        全学科
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Per-Class Mastery Telemetry Strip */}
-                {classStat && classStat.clearCount > 0 ? (
-                  <div
-                    title={`最高连击 ${classStat.bestCombo} · 累计击败 ${classStat.totalEnemies} 名强敌`}
-                    className="mt-1.5 flex items-center gap-1 rounded-[2px] border border-amber-400/35 bg-[#1a1326]/90 px-2 py-0.5 text-[10px] font-bold text-amber-200 tabular-nums [@media(max-height:540px)]:mt-1 [@media(max-height:540px)]:text-[9px]"
-                  >
-                    <PixelUiIcon name="trophy" size={11} className="shrink-0" />
-                    <span className="truncate">
-                      通关 {classStat.clearCount} 次
-                      {classStat.bestGrade && (
-                        <>
-                          {' · 最佳 '}
-                          <span
-                            style={{ color: MASTERY_GRADE_COLOR[classStat.bestGrade] }}
-                            className="font-black"
-                          >
-                            {classStat.bestGrade}
-                          </span>
-                        </>
-                      )}
-                      {classStat.fastestMs !== null && (
-                        <>
-                          {' · '}
-                          <span className="font-mono text-slate-200">
-                            {formatCompactClearClock(classStat.fastestMs)}
-                          </span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="mt-1.5 flex items-center [@media(max-height:540px)]:mt-1">
-                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--px-card-border)]/70 bg-[var(--px-badge-bg)]/70 px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-muted)] [@media(max-height:540px)]:text-[9px]">
+                <div className="mt-auto pt-1.5">
+                  {classStat && classStat.clearCount > 0 ? (
+                    <div
+                      title={`最高连击 ${classStat.bestCombo} · 累计击败 ${classStat.totalEnemies} 名强敌`}
+                      className="flex items-center gap-1 rounded-[2px] border border-amber-400/35 bg-[#1a1326]/90 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-200 tabular-nums"
+                    >
+                      <PixelUiIcon name="trophy" size={10} className="shrink-0" />
+                      <span className="truncate">
+                        通关{classStat.clearCount}次
+                        {classStat.bestGrade && (
+                          <>
+                            {' · '}
+                            <span
+                              style={{ color: MASTERY_GRADE_COLOR[classStat.bestGrade] }}
+                              className="font-black"
+                            >
+                              {classStat.bestGrade}
+                            </span>
+                          </>
+                        )}
+                        {classStat.fastestMs !== null && (
+                          <>
+                            {' · '}
+                            <span className="font-mono text-slate-200">
+                              {formatCompactClearClock(classStat.fastestMs)}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--px-card-border)]/70 bg-[var(--px-badge-bg)]/70 px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--px-muted)]">
                       <PixelUiIcon name="compass" size={10} />
                       <span>待首通</span>
                     </span>
-                  </div>
-                )}
+                  )}
+                </div>
               </button>
             );
           })}
           </div>
 
-          {/* 深渊束缚契约 (Hollow Knight Godhome Self-Imposed Bindings) */}
-          <div className="border-t-2 border-[var(--px-ink)] bg-[#140e1d] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* 深渊束缚契约 Slim Strip */}
+          <div className="border-t-2 border-[var(--px-ink)] bg-[#140e1d] px-3.5 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
                   setBindingsExpanded((v) => !v);
                 }}
-                className="flex items-center gap-1.5 text-left text-xs font-black text-amber-200 hover:text-amber-100"
+                className="flex items-center gap-1.5 text-left text-[11px] font-black text-amber-200 hover:text-amber-100"
               >
                 <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px]">
-                  <PixelUiIcon name="lock" size={13} />
+                  <PixelUiIcon name="lock" size={12} />
                   <span>深渊束缚契约</span>
                 </span>
-                <span className="text-[11px] font-bold text-[var(--px-muted)]">
+                <span className="text-[10.5px] font-bold text-[var(--px-muted)]">
                   {bindingRules.count > 0
                     ? `已启 ${bindingRules.count} 锁 · 蜜罐币 ×${bindingRules.honeyMult.toFixed(2)}`
-                    : '自选 0~5 锁 · 叠加蜜罐币倍率'}
+                    : '0~5 锁叠加蜜罐币倍率'}
                 </span>
                 <span className="text-[10px] text-amber-300/80">
-                  {bindingsExpanded ? '▲ 收起' : '▼ 展开自选'}
+                  {bindingsExpanded ? '▲ 收起' : '▼ 自选'}
                 </span>
               </button>
 
@@ -659,7 +651,7 @@ export function FurryClassSelectModal({
                             : 'border-[var(--px-ink)] bg-[#1e152c] text-slate-300 hover:border-amber-400/70 hover:text-amber-100'
                       }`}
                     >
-                      {preset.isRadiantPreset && <PixelUiIcon name="sparkle" size={11} />}
+                      {preset.isRadiantPreset && <PixelUiIcon name="sparkle" size={10} />}
                       <span>{preset.name}</span>
                       <span className="font-mono text-[9px] opacity-80">
                         {preset.bindings.length}锁
@@ -681,13 +673,13 @@ export function FurryClassSelectModal({
                       : 'cursor-not-allowed border-slate-700/60 bg-slate-950/60 text-slate-500'
                   }`}
                 >
-                  清空束缚
+                  清空
                 </button>
               </div>
             </div>
 
             {bindingsExpanded && (
-              <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
                 {DUNGEON_BINDINGS.map((b) => {
                   const active = selectedBindings.includes(b.id);
                   return (
@@ -707,15 +699,15 @@ export function FurryClassSelectModal({
                             }
                           : undefined
                       }
-                      className={`flex flex-col rounded-[2px] border-2 px-2 py-1.5 text-left transition-all ${
+                      className={`flex flex-col rounded-[2px] border-2 px-2 py-1 text-left transition-all ${
                         active
                           ? 'bg-[#261838] text-white'
                           : 'border-[var(--px-ink)] bg-[#1b1426] text-slate-300 opacity-80 hover:opacity-100'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
-                          <PixelUiIcon name={BINDING_ICON_MAP[b.id]} size={13} />
+                        <span className="inline-flex items-center gap-1 text-[10.5px] font-black">
+                          <PixelUiIcon name={BINDING_ICON_MAP[b.id]} size={12} />
                           <span>{b.name}</span>
                         </span>
                         <span
@@ -728,7 +720,7 @@ export function FurryClassSelectModal({
                           +{b.rewardBonusPct}%
                         </span>
                       </div>
-                      <span className="mt-0.5 text-[10px] leading-tight text-[var(--px-muted)]">
+                      <span className="mt-0.5 text-[9.5px] leading-tight text-[var(--px-muted)]">
                         {b.summary}
                       </span>
                     </button>
@@ -738,92 +730,62 @@ export function FurryClassSelectModal({
             )}
           </div>
 
-          {/* 行前料理便当 & 城镇增益 Compact Pre-Run Buff Strip */}
-          <div className="border-t-2 border-[var(--px-ink)] bg-[#171224] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-            <div className="px-card flex flex-col gap-1.5 px-2.5 py-2 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-amber-200 sm:text-xs">
-                  <PixelUiIcon name="honey" size={14} />
-                  <span>行前料理便当 &amp; 城镇增益</span>
+          {/* Combined Slim Pre-Run Meal / Town Bonuses & Abyss Career Record Bar */}
+          <div className="border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+              {/* Left: Meal Buff / Pantry & Town Perks */}
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-black text-amber-200">
+                  <PixelUiIcon name="honey" size={13} />
+                  <span>行前增益</span>
                 </span>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(townBonuses.dashCdPct > 0 || townBonuses.moveSpeedPct > 0) && (
-                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/60 bg-sky-950/75 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
-                      <PixelUiIcon name="sparkle" size={12} />
-                      <span>
-                        溟溯身法 · 冲刺CD -{townBonuses.dashCdPct}% / 移速 +{townBonuses.moveSpeedPct}%
-                      </span>
-                    </span>
-                  )}
-                  {townBonuses.hasMonument && (
-                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                      <PixelUiIcon name="crown" size={12} />
-                      <span>福瑞荣耀金像 · +1 生命上限 / +10% 金币</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {townBonuses.equippedMeal ? (
-                <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-[2px] border border-emerald-400/60 bg-emerald-950/60 px-2 py-1 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 font-black text-emerald-200">
-                    <PixelUiIcon name="check" size={13} />
+                {townBonuses.equippedMeal ? (
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-400/60 bg-emerald-950/60 px-1.5 py-0.5 text-[10px] font-black text-emerald-200">
+                    <PixelUiIcon name="check" size={11} />
                     <span>
-                      已装备：{townBonuses.equippedMeal.buff.name} ({townBonuses.equippedMeal.buff.shortLabel})
+                      {townBonuses.equippedMeal.buff.name} ({townBonuses.equippedMeal.buff.shortLabel})
                     </span>
-                    {townBonuses.equippedMeal.recipeName !== townBonuses.equippedMeal.buff.name && (
-                      <span className="font-bold text-emerald-300/80">
-                        · {townBonuses.equippedMeal.recipeName}
-                      </span>
-                    )}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-200/90">
-                    <PixelUiIcon name="star" size={11} />
-                    <span>出征自动生效</span>
-                  </span>
-                </div>
-              ) : townBonuses.pantry.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-bold text-[var(--px-muted)]">点击携带便当：</span>
-                  {townBonuses.pantry.map(({ recipe, count, buff }) => (
+                ) : townBonuses.pantry.length > 0 ? (
+                  townBonuses.pantry.slice(0, 3).map(({ recipe, count, buff }) => (
                     <button
                       key={recipe.id}
                       type="button"
                       title={`${recipe.name} -> ${buff.name}：${buff.desc}`}
                       onClick={() => handleEquipMeal(recipe.id)}
                       style={{ borderColor: buff.badgeColor }}
-                      className="inline-flex items-center gap-1 rounded-[2px] border bg-[#221933] px-2 py-0.5 text-[10px] font-black text-[var(--px-head-fg)] transition-all hover:brightness-125"
+                      className="inline-flex items-center gap-1 rounded-[2px] border bg-[#221933] px-1.5 py-0.5 text-[10px] font-black text-[var(--px-head-fg)] transition-all hover:brightness-125"
                     >
-                      <PixelUiIcon name="honey" size={11} />
+                      <PixelUiIcon name="honey" size={10} />
                       <span>{recipe.name}</span>
                       <span className="font-mono text-[9px] text-amber-200">×{count}</span>
-                      <span style={{ color: buff.badgeColor }} className="font-bold">
-                        ({buff.shortLabel})
-                      </span>
                     </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
-                  <PixelUiIcon name="guide" size={12} />
-                  <span>去像素厨房烹饪料理，即可带进地牢触发强力属性 Buff！</span>
-                </div>
-              )}
-            </div>
-          </div>
+                  ))
+                ) : (
+                  <span className="text-[10px] font-bold text-[var(--px-muted)]">
+                    像素厨房烹饪可带料理便当出征
+                  </span>
+                )}
+                {(townBonuses.dashCdPct > 0 || townBonuses.moveSpeedPct > 0) && (
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/60 bg-sky-950/75 px-1.5 py-0.5 text-[9.5px] font-black text-sky-200">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>
+                      冲刺-{townBonuses.dashCdPct}%/移速+{townBonuses.moveSpeedPct}%
+                    </span>
+                  </span>
+                )}
+                {townBonuses.hasMonument && (
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[9.5px] font-black text-amber-200">
+                    <PixelUiIcon name="crown" size={11} />
+                    <span>金像+1心/+10%金</span>
+                  </span>
+                )}
+              </div>
 
-          {/* 深渊荣耀战绩 Compact Live Record Bar */}
-          <div className="border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">
-                <PixelUiIcon name="trophy" size={14} />
-                <span>深渊战绩</span>
-              </span>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">
-                  <PixelUiIcon name="skull" size={13} />
+              {/* Right: Compact Abyss Career Telemetry */}
+              <div className="flex shrink-0 flex-wrap items-center gap-1">
+                <div className="px-plate inline-flex items-center gap-1 text-[10px]">
+                  <PixelUiIcon name="skull" size={12} />
                   <span className="text-violet-300">无尽</span>
                   <span
                     className={`font-mono font-black ${
@@ -834,9 +796,9 @@ export function FurryClassSelectModal({
                   </span>
                 </div>
 
-                <div className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">
-                  <PixelUiIcon name="crown" size={13} />
-                  <span className="text-amber-300">Boss连战</span>
+                <div className="px-plate inline-flex items-center gap-1 text-[10px]">
+                  <PixelUiIcon name="crown" size={12} />
+                  <span className="text-amber-300">连战</span>
                   <span
                     className={`font-mono font-black ${
                       careerStats.bossRushClears > 0 ? 'text-amber-200' : 'text-[var(--px-muted)]'
@@ -846,8 +808,8 @@ export function FurryClassSelectModal({
                   </span>
                 </div>
 
-                <div className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">
-                  <PixelUiIcon name="treasure" size={13} />
+                <div className="px-plate inline-flex items-center gap-1 text-[10px]">
+                  <PixelUiIcon name="treasure" size={12} />
                   <span className="text-fuchsia-300">遗物</span>
                   <span
                     className={`font-mono font-black ${
@@ -862,10 +824,10 @@ export function FurryClassSelectModal({
                   </span>
                 </div>
 
-                <div className="px-plate inline-flex items-center gap-1 text-[10px] sm:text-[11px]">
-                  <PixelUiIcon name="sword" size={13} />
+                <div className="px-plate inline-flex items-center gap-1 text-[10px]">
+                  <PixelUiIcon name="sword" size={12} />
                   <span className="font-mono font-black text-[var(--px-head-fg)]">
-                    {TOTAL_WEAPON_COUNT}把 · {FURRY_CLASSES.length}职业
+                    {TOTAL_WEAPON_COUNT}把·{FURRY_CLASSES.length}职业
                   </span>
                 </div>
               </div>
@@ -874,7 +836,7 @@ export function FurryClassSelectModal({
         </div>
 
         {/* Sticky Compact Bottom Mode Selector & Primary Start Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
           <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
             <button
               type="button"

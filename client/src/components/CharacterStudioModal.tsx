@@ -626,13 +626,16 @@ export function CharacterStudioModal({
   const modalRef = useRef<HTMLDivElement | null>(null);
   const avatarThumbRef = useRef<HTMLCanvasElement | null>(null);
   const exportResetTimerRef = useRef<number | null>(null);
+  const wasOpenRef = useRef(false);
 
+  // Sync active tab only on closed -> open transition so changing species never kicks back to 'pet'
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setTab(initialTab);
       setWardrobeSlots(loadWardrobeSlots());
     }
-  }, [open, initialTab, character.species]);
+    wasOpenRef.current = open;
+  }, [open, initialTab]);
 
   // Fullscreen-first Escape key dismissal (blurs focused inputs first so typing is never interrupted)
   useEffect(() => {
@@ -960,11 +963,11 @@ export function CharacterStudioModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-5xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Oak Cabin Header (Strictly Single-Line flex-nowrap) */}
-        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="dressup" size={18} />
             <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
@@ -1012,12 +1015,12 @@ export function CharacterStudioModal({
         </div>
 
         {/* Body (independent column scroll on desktop so preview & footer never clip at 1280x610) */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-2.5 text-[var(--px-fg)] sm:p-3.5 md:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-2 text-[var(--px-fg)] sm:p-2.5 md:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
           {tab === 'character' ? (
-            <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-3.5 [[data-px-fullscreen=true]_&]:md:gap-5">
+            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               {/* Left live preview + Random Switch + 256x256 Avatar Exporter */}
-              <div className="min-w-0 space-y-2 md:min-h-0 md:w-[300px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[324px] [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
+              <div className="min-w-0 space-y-1.5 md:min-h-0 md:w-[288px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[308px] [[data-px-fullscreen=true]_&]:md:w-[376px] [[data-px-fullscreen=true]_&]:lg:w-[420px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#e0f2fe] via-[#fef3c7] to-[#c98e5b] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-60 [[data-px-fullscreen=true]_&_canvas]:!w-56">
                   <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                     {isSpeciesNicknameLocked(character.species)
                       ? resolveSpeciesNickname(character.species, character.speciesNicknames)
@@ -1113,7 +1116,7 @@ export function CharacterStudioModal({
                   </div>
 
                   {/* Inline 256x256 Crisp Pixel Avatar Exporter Strip */}
-                  <div className="px-card p-3">
+                  <div className="px-card p-2 sm:p-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
@@ -1146,7 +1149,7 @@ export function CharacterStudioModal({
                     </div>
 
                     {/* 4 Crisp Pixel-Art Backdrop Chips */}
-                    <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                    <div className="mt-1.5 grid grid-cols-2 gap-1">
                       {AVATAR_BACKDROP_OPTIONS.map((bg) => {
                         const active = avatarBackdrop === bg.id;
                         return (
@@ -1172,7 +1175,7 @@ export function CharacterStudioModal({
                     </div>
 
                     {/* Optional Include Pet Checkbox */}
-                    <label className="mt-2 flex cursor-pointer items-center justify-between gap-2 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--px-fg)] transition-colors hover:brightness-105">
+                    <label className="mt-1.5 flex cursor-pointer items-center justify-between gap-2 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] px-2 py-1 text-[11px] font-bold text-[var(--px-fg)] transition-colors hover:brightness-105">
                       <span className="flex items-center gap-1.5">
                         <input
                           type="checkbox"
@@ -1195,7 +1198,7 @@ export function CharacterStudioModal({
                     <button
                       type="button"
                       onClick={handleExportAvatarPng}
-                      className={`px-btn mt-2.5 flex w-full py-2 text-[11px] ${
+                      className={`px-btn mt-1.5 flex w-full py-1.5 text-[11px] ${
                         exportJustDone ? '!bg-[#86efac] !text-[#14532d]' : 'px-btn-accent'
                       }`}
                     >
@@ -1214,10 +1217,10 @@ export function CharacterStudioModal({
                   </div>
                 </div>
 
-                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + 7 Bespoke Outfits */}
-                <div className="min-w-0 space-y-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
+                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + Manual Accessories/Colors + 7 Bespoke Outfits */}
+                <div className="min-w-0 space-y-1.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
                   {/* 3 Persistent Saved Wardrobe Look Slots */}
-                  <div className="px-card p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="save" size={14} />
@@ -1330,7 +1333,7 @@ export function CharacterStudioModal({
                   </div>
 
                   {/* Species (1 Canonical Character per Species) */}
-                  <div className="px-card p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="dressup" size={14} />
@@ -1340,7 +1343,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-1.5 grid max-h-36 grid-cols-3 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-32 grid-cols-3 gap-1 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -1398,8 +1401,177 @@ export function CharacterStudioModal({
                     </div>
                   </div>
 
+                  {/* Manual Accessories, Fur Color & Muzzle/Skin Color Customizers */}
+                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                        <PixelUiIcon name="wand" size={14} />
+                        <span>配饰与毛色自定义</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-plate text-[10px]">
+                          {ACCESSORY_LABEL_MAP[character.accessory]}
+                        </span>
+                        {hasCustomInspirationStyling && (
+                          <button
+                            type="button"
+                            onClick={handleResetNativeStyle}
+                            className="border border-[var(--px-ink)]/60 bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-black text-[#593318] transition-colors hover:bg-[#fde08d]"
+                          >
+                            恢复原设
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Accessories Row */}
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {ACCESSORY_OPTIONS.map((acc) => {
+                        const active = character.accessory === acc.id;
+                        return (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              if (acc.id !== 'none') {
+                                preloadNb3AccessorySheets();
+                              }
+                              setLastInspirationNote(null);
+                              setLastLoadedSlot(null);
+                              onChangeCharacter({
+                                ...character,
+                                mode: 'procedural',
+                                accessory: acc.id,
+                              });
+                            }}
+                            className={`px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px] ${
+                              active ? 'px-btn-accent' : ''
+                            }`}
+                          >
+                            <span>{acc.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Fur Color & Skin/Muzzle Color Palettes */}
+                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 border-t border-[var(--px-card-border)] pt-1.5 sm:grid-cols-2">
+                      <div>
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                          <span className="inline-flex items-center gap-1">
+                            <PixelUiIcon name="decor" size={11} />
+                            <span>毛色</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setLastInspirationNote(null);
+                              setLastLoadedSlot(null);
+                              onChangeCharacter({
+                                ...character,
+                                mode: 'procedural',
+                                hairColor: activeNativeAnchor.nativeHair,
+                              });
+                            }}
+                            className="border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1 py-0.2 text-[9px] font-black text-[#593318] hover:bg-[#fde08d]"
+                          >
+                            原设毛色
+                          </button>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {HAIR_FUR_PALETTE.map((c) => {
+                            const active =
+                              character.hairColor.toLowerCase() === c.toLowerCase();
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                aria-label={`选择毛色 ${c}`}
+                                title={`毛色 ${c}`}
+                                onClick={() => {
+                                  soundEngine.playClick();
+                                  setLastInspirationNote(null);
+                                  setLastLoadedSlot(null);
+                                  onChangeCharacter({
+                                    ...character,
+                                    mode: 'procedural',
+                                    hairColor: c,
+                                  });
+                                }}
+                                style={{ backgroundColor: c }}
+                                className={`h-5 w-5 border-2 transition-transform ${
+                                  active
+                                    ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                                    : 'border-black/35 hover:scale-105'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-1 text-[10px] font-black text-[var(--px-muted)]">
+                          <span className="inline-flex items-center gap-1">
+                            <PixelUiIcon name="paw" size={11} />
+                            <span>吻部 / 皮肤色</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setLastInspirationNote(null);
+                              setLastLoadedSlot(null);
+                              onChangeCharacter({
+                                ...character,
+                                mode: 'procedural',
+                                skinColor: activeNativeAnchor.nativeSkin,
+                              });
+                            }}
+                            className="border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1 py-0.2 text-[9px] font-black text-[#593318] hover:bg-[#fde08d]"
+                          >
+                            原设肤色
+                          </button>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {SKIN_MUZZLE_PALETTE.map((c) => {
+                            const active =
+                              character.skinColor.toLowerCase() === c.toLowerCase();
+                            return (
+                              <button
+                                key={c}
+                                type="button"
+                                aria-label={`选择吻部/皮肤色 ${c}`}
+                                title={`吻部/皮肤色 ${c}`}
+                                onClick={() => {
+                                  soundEngine.playClick();
+                                  setLastInspirationNote(null);
+                                  setLastLoadedSlot(null);
+                                  onChangeCharacter({
+                                    ...character,
+                                    mode: 'procedural',
+                                    skinColor: c,
+                                  });
+                                }}
+                                style={{ backgroundColor: c }}
+                                className={`h-5 w-5 border-2 transition-transform ${
+                                  active
+                                    ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                                    : 'border-black/35 hover:scale-105'
+                                }`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
                   {/* 7 Bespoke Species-Tailored Outfits */}
-                  <div className="px-card p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-3.5">
+                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                         <PixelUiIcon name="sparkle" size={14} />
@@ -1411,7 +1583,7 @@ export function CharacterStudioModal({
                         独立配色剪裁 · 贴合物种审美
                       </span>
                     </div>
-                    <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:xl:grid-cols-3">
+                    <div className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2 [[data-px-fullscreen=true]_&]:xl:grid-cols-3">
                       {OUTFIT_OPTIONS.map((o) => {
                         const active = character.outfitStyle === o.id;
                         const bespoke = getSpeciesOutfitMeta(character.species, o.id);
@@ -1434,14 +1606,14 @@ export function CharacterStudioModal({
                                 pantsColor: 'native',
                               });
                             }}
-                            className={`flex min-w-0 items-center gap-2.5 border-2 px-3 py-2 text-left transition-all ${
+                            className={`flex min-w-0 items-center gap-2 border-2 px-2 py-1.5 text-left transition-all ${
                               active
                                 ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
                                 : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:-translate-y-0.5 hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
                             }`}
                           >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center border border-[var(--px-ink)]/25 bg-[#fffaf0]">
-                              <PixelUiIcon name={OUTFIT_STYLE_ICON[o.id]} size={16} />
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[var(--px-ink)]/25 bg-[#fffaf0]">
+                              <PixelUiIcon name={OUTFIT_STYLE_ICON[o.id]} size={15} />
                             </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-1.5">
@@ -1465,10 +1637,10 @@ export function CharacterStudioModal({
             </div>
           ) : (
             /* ========== TAB 2: PET STUDIO ========== */
-            <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:flex-row md:gap-3.5 [[data-px-fullscreen=true]_&]:md:gap-5">
-              <div className="min-w-0 space-y-2.5 md:min-h-0 md:w-[292px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[316px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-3 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-52">
-                  <div className="px-plate mb-2 max-w-full truncate text-xs">
+            <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
+              <div className="min-w-0 space-y-2 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-52">
+                  <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
                     <span>{pet.name || '小屋宠物'}</span>
                   </div>
@@ -1479,22 +1651,22 @@ export function CharacterStudioModal({
                     onChange={(e) => onChangePet({ ...pet, name: e.target.value })}
                     placeholder="给宠物起个名字..."
                     maxLength={12}
-                    className="mt-2 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1.5 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
+                    className="mt-1.5 w-full border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2.5 py-1 text-center text-xs font-bold text-[#3d2210] outline-none focus:border-[var(--px-accent)]"
                   />
                 </div>
-                <p className="px-card flex items-start gap-2 p-3 text-xs leading-relaxed font-semibold text-[var(--px-muted)]">
-                  <PixelUiIcon name="sparkle" size={14} className="mt-0.5 shrink-0" />
+                <p className="px-card flex items-start gap-2 p-2.5 text-[11px] leading-snug font-semibold text-[var(--px-muted)]">
+                  <PixelUiIcon name="sparkle" size={13} className="mt-0.5 shrink-0" />
                   <span>宠物会在小屋自由漫步打盹，点击还能摸摸它并跟随同行～</span>
                 </p>
               </div>
 
-              <div className="min-w-0 space-y-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
-                <div className="px-card p-3 sm:p-3.5">
+              <div className="min-w-0 space-y-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
+                <div className="px-card p-2 sm:p-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                     <PixelUiIcon name="pet" size={14} />
                     <span>选择宠物种类（8 款）</span>
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {PET_SPECIES_OPTIONS.map((sp) => (
                       <button
                         key={sp.id}
@@ -1502,39 +1674,43 @@ export function CharacterStudioModal({
                         onClick={() => {
                           soundEngine.playCatMeow();
                           preloadPetWardrobeNb3(sp.id);
+                          const trimmedPetName = pet.name.trim();
+                          const isDefaultName =
+                            !trimmedPetName ||
+                            PET_SPECIES_OPTIONS.some((opt) => opt.defaultName === trimmedPetName);
                           onChangePet({
                             ...pet,
                             species: sp.id,
                             furColor: sp.defaultFur,
                             accentColor: sp.defaultAccent,
-                            name: sp.defaultName,
+                            name: isDefaultName ? sp.defaultName : pet.name,
                           });
                         }}
-                        className={`flex flex-col items-center border-2 p-2 text-xs font-bold transition-all ${
+                        className={`flex flex-col items-center border-2 p-1.5 text-xs font-bold transition-all ${
                           pet.species === sp.id
                             ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
                             : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)]'
                         }`}
                       >
-                        <span className="relative flex h-8 w-8 items-center justify-center border-2 border-[var(--px-ink)]/40 bg-[#fffaf0]">
-                          <PixelUiIcon name={PET_SPECIES_ICON[sp.id]} size={18} />
+                        <span className="relative flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)]/40 bg-[#fffaf0]">
+                          <PixelUiIcon name={PET_SPECIES_ICON[sp.id]} size={16} />
                           <span
                             className="absolute -right-1 -bottom-1 h-2.5 w-2.5 border border-[var(--px-ink)]"
                             style={{ backgroundColor: sp.defaultFur }}
                           />
                         </span>
-                        <span className="mt-1.5 text-[11px]">{sp.label}</span>
+                        <span className="mt-1 text-[11px]">{sp.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="px-card p-3 sm:p-3.5">
+                <div className="px-card p-2 sm:p-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                     <PixelUiIcon name="dressup" size={14} />
                     <span>宠物装扮</span>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-1.5 flex flex-wrap gap-1">
                     {PET_OUTFIT_OPTIONS.map((o) => (
                       <button
                         key={o.id}
@@ -1544,17 +1720,17 @@ export function CharacterStudioModal({
                           soundEngine.playClick();
                           onChangePet({ ...pet, outfit: o.id });
                         }}
-                        className={`px-btn ${pet.outfit === o.id ? 'px-btn-accent' : ''}`}
+                        className={`px-btn !py-1 !text-[11px] ${pet.outfit === o.id ? 'px-btn-accent' : ''}`}
                       >
-                        <PixelUiIcon name={PET_OUTFIT_ICON[o.id]} size={13} />
+                        <PixelUiIcon name={PET_OUTFIT_ICON[o.id]} size={12} />
                         <span>{o.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="px-card p-3">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="px-card p-2 sm:p-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="decor" size={14} />
                       <span>宠物毛色</span>
@@ -1574,7 +1750,7 @@ export function CharacterStudioModal({
                     </div>
                   </div>
 
-                  <div className="px-card p-3">
+                  <div className="px-card p-2 sm:p-2.5">
                     <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="paw" size={14} />
                       <span>肚皮 / 爪爪配色</span>
@@ -1600,7 +1776,7 @@ export function CharacterStudioModal({
         </div>
 
         {/* Footer confirm */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2 sm:px-5 sm:py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--px-muted)]">
             <PixelUiIcon name="sparkle" size={14} />
             <span>形象自动保存 · ESC 关闭</span>

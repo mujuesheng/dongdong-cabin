@@ -33,9 +33,61 @@ const WATER_TOP_Y = 26;
 
 const PELLETS_PER_REWARD = 10;
 const REWARD_COINS = 5;
-const MAX_SESSION_REWARDS = 3;
+const MAX_DAILY_REWARDS = 3;
 
 const AQUARIUM_THEME_STORAGE_KEY = 'dongdong_aquarium_theme_v1';
+const AQUARIUM_DAILY_FEED_STORAGE_KEY = 'dongdong_aquarium_daily_feed_v1';
+
+interface AquariumDailyFeedRecord {
+  date: string;
+  rewardsClaimed: number;
+  pelletsTowardsNext: number;
+}
+
+function getAquariumLocalDateKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+}
+
+function loadDailyFeedRecord(): AquariumDailyFeedRecord {
+  const today = getAquariumLocalDateKey();
+  if (typeof window === 'undefined') {
+    return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
+  }
+  try {
+    const raw = window.localStorage.getItem(AQUARIUM_DAILY_FEED_STORAGE_KEY);
+    if (!raw) {
+      return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
+    }
+    const parsed = JSON.parse(raw) as Partial<AquariumDailyFeedRecord> | null;
+    if (!parsed || parsed.date !== today) {
+      return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
+    }
+    const rewardsClaimed =
+      typeof parsed.rewardsClaimed === 'number' && Number.isFinite(parsed.rewardsClaimed)
+        ? Math.max(0, Math.min(MAX_DAILY_REWARDS, Math.floor(parsed.rewardsClaimed)))
+        : 0;
+    const pelletsTowardsNext =
+      typeof parsed.pelletsTowardsNext === 'number' &&
+      Number.isFinite(parsed.pelletsTowardsNext)
+        ? Math.max(0, Math.min(PELLETS_PER_REWARD - 1, Math.floor(parsed.pelletsTowardsNext)))
+        : 0;
+    return { date: today, rewardsClaimed, pelletsTowardsNext };
+  } catch {
+    return { date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 };
+  }
+}
+
+function saveDailyFeedRecord(record: AquariumDailyFeedRecord): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(AQUARIUM_DAILY_FEED_STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    // Ignore storage write restrictions
+  }
+}
 
 type TankThemeId = 'morning_bay' | 'deep_coral' | 'aurora_night';
 
@@ -1003,10 +1055,17 @@ export function AquariumModal({
   const [bubbleCurtainActive, setBubbleCurtainActive] = useState<boolean>(false);
   const [pelletsEaten, setPelletsEaten] = useState<number>(0);
   const [feedingCombo, setFeedingCombo] = useState<number>(0);
-  const [sessionRewardsClaimed, setSessionRewardsClaimed] = useState<number>(0);
+  const [dailyRewardsClaimed, setDailyRewardsClaimed] = useState<number>(
+    () => loadDailyFeedRecord().rewardsClaimed
+  );
+  const [pelletsTowardsNext, setPelletsTowardsNext] = useState<number>(
+    () => loadDailyFeedRecord().pelletsTowardsNext
+  );
+  const [tankBox, setTankBox] = useState<{ width: number; height: number } | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef<TankThemeId>(themeId);
   const selectedIdRef = useRef<string | null>(selectedSpeciesId);
@@ -1027,7 +1086,9 @@ export function AquariumModal({
   const lastMunchSoundRef = useRef<number>(0);
   const pelletsEatenRef = useRef<number>(0);
   const feedingComboRef = useRef<number>(0);
-  const sessionRewardsRef = useRef<number>(0);
+  const dailyFeedDateRef = useRef<string>(getAquariumLocalDateKey());
+  const dailyRewardsRef = useRef<number>(loadDailyFeedRecord().rewardsClaimed);
+  const pelletsTowardsNextRef = useRef<number>(loadDailyFeedRecord().pelletsTowardsNext);
   const bubbleCurtainTimerRef = useRef<number>(0);
   const bubbleCurtainEmitAccRef = useRef<number>(0);
 
@@ -1102,7 +1163,7 @@ export function AquariumModal({
           (entry) => entry.milestone.id === tierId
         );
         const titleLabel = matched?.milestone.badgeTitle ?? '鱼种里程碑';
-        showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜂蜜币！`);
+        showToast(`里程碑达成！解锁「${titleLabel}」，获得 +${res.reward} 蜜罐币！`);
       } else {
         soundEngine.playClick();
       }
@@ -1146,11 +1207,13 @@ export function AquariumModal({
     if (!open) return;
 
     const freshMeta = loadTownMeta();
+    const dailyRec = loadDailyFeedRecord();
     setMeta(freshMeta);
     setHoneyCoins(getTownHoneyCoins());
     setPelletsEaten(0);
     setFeedingCombo(0);
-    setSessionRewardsClaimed(0);
+    setDailyRewardsClaimed(dailyRec.rewardsClaimed);
+    setPelletsTowardsNext(dailyRec.pelletsTowardsNext);
     setInspectorVisible(false);
     setIsHoveringFish(false);
     setBubbleCurtainActive(false);
@@ -1160,7 +1223,9 @@ export function AquariumModal({
       window.clearTimeout(feedingComboTimerRef.current);
       feedingComboTimerRef.current = null;
     }
-    sessionRewardsRef.current = 0;
+    dailyFeedDateRef.current = dailyRec.date;
+    dailyRewardsRef.current = dailyRec.rewardsClaimed;
+    pelletsTowardsNextRef.current = dailyRec.pelletsTowardsNext;
     pelletsRef.current = [];
     particlesRef.current = [];
     selectedUidRef.current = null;
@@ -1189,13 +1254,60 @@ export function AquariumModal({
 
     const onStorage = () => {
       const updated = loadTownMeta();
+      const updatedDaily = loadDailyFeedRecord();
       setMeta(updated);
       setHoneyCoins(getTownHoneyCoins());
+      setDailyRewardsClaimed(updatedDaily.rewardsClaimed);
+      setPelletsTowardsNext(updatedDaily.pelletsTowardsNext);
+      dailyFeedDateRef.current = updatedDaily.date;
+      dailyRewardsRef.current = updatedDaily.rewardsClaimed;
+      pelletsTowardsNextRef.current = updatedDaily.pelletsTowardsNext;
       fishRef.current = buildTankFishList(updated.caughtFish);
     };
     window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('storage', onStorage);
+    };
+  }, [open]);
+
+  // Measure tank stage so canvas always fills its stage generously at 720:380 (never squished!)
+  useEffect(() => {
+    if (!open) return;
+    const el = stageRef.current;
+    if (!el) return;
+    const aspect = CANVAS_W / CANVAS_H;
+
+    const updateSize = () => {
+      const sw = el.clientWidth;
+      const sh = el.clientHeight;
+      if (sw <= 0 || sh <= 0) return;
+      let w = sw;
+      let h = w / aspect;
+      if (h > sh) {
+        h = sh;
+        w = h * aspect;
+      }
+      const nextW = Math.max(1, Math.floor(w));
+      const nextH = Math.max(1, Math.floor(h));
+      setTankBox((prev) =>
+        prev && prev.width === nextW && prev.height === nextH
+          ? prev
+          : { width: nextW, height: nextH }
+      );
+    };
+
+    updateSize();
+    const rafId = window.requestAnimationFrame(updateSize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', updateSize);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateSize);
     };
   }, [open]);
 
@@ -1428,23 +1540,52 @@ export function AquariumModal({
       feedingComboTimerRef.current = null;
     }, 4500);
 
-    // Every PELLETS_PER_REWARD pellets eaten -> grant cozy viewing reward up to session cap
-    if (
-      nextCount % PELLETS_PER_REWARD === 0 &&
-      sessionRewardsRef.current < MAX_SESSION_REWARDS
-    ) {
-      const nextRewards = sessionRewardsRef.current + 1;
-      sessionRewardsRef.current = nextRewards;
-      setSessionRewardsClaimed(nextRewards);
-      const updatedCoins = addTownHoneyCoins(REWARD_COINS);
-      setHoneyCoins(updatedCoins);
-      soundEngine.playHeal();
-      if (nextRewards >= MAX_SESSION_REWARDS) {
-        showToast(`水族馆观赏奖励 +${REWARD_COINS} 蜂蜜币！小鱼们今天吃得心满意足啦~`);
+    // Handle local calendar date rollover cleanly
+    const today = getAquariumLocalDateKey();
+    if (dailyFeedDateRef.current !== today) {
+      dailyFeedDateRef.current = today;
+      dailyRewardsRef.current = 0;
+      pelletsTowardsNextRef.current = 0;
+      setDailyRewardsClaimed(0);
+      setPelletsTowardsNext(0);
+      saveDailyFeedRecord({ date: today, rewardsClaimed: 0, pelletsTowardsNext: 0 });
+    }
+
+    // Every PELLETS_PER_REWARD pellets eaten -> grant persisted daily reward up to MAX_DAILY_REWARDS
+    // After 3/3 daily cap, feeding stays freely playable with hearts/bubbles/combo & 0 coins.
+    if (dailyRewardsRef.current < MAX_DAILY_REWARDS) {
+      const nextTowards = pelletsTowardsNextRef.current + 1;
+      if (nextTowards >= PELLETS_PER_REWARD) {
+        pelletsTowardsNextRef.current = 0;
+        const nextRewards = Math.min(MAX_DAILY_REWARDS, dailyRewardsRef.current + 1);
+        dailyRewardsRef.current = nextRewards;
+        setPelletsTowardsNext(0);
+        setDailyRewardsClaimed(nextRewards);
+        saveDailyFeedRecord({
+          date: today,
+          rewardsClaimed: nextRewards,
+          pelletsTowardsNext: 0,
+        });
+        const updatedCoins = addTownHoneyCoins(REWARD_COINS);
+        setHoneyCoins(updatedCoins);
+        soundEngine.playHeal();
+        if (nextRewards >= MAX_DAILY_REWARDS) {
+          showToast(
+            `水族馆观赏奖励 +${REWARD_COINS} 蜜罐币！今日奖励已领满 (${MAX_DAILY_REWARDS}/${MAX_DAILY_REWARDS})，仍可免费喂鱼~`
+          );
+        } else {
+          showToast(
+            `水族馆观赏奖励 +${REWARD_COINS} 蜜罐币！（今日观赏奖励 ${nextRewards}/${MAX_DAILY_REWARDS}）`
+          );
+        }
       } else {
-        showToast(
-          `水族馆观赏奖励 +${REWARD_COINS} 蜂蜜币！（本次观赏奖励 ${nextRewards}/${MAX_SESSION_REWARDS}）`
-        );
+        pelletsTowardsNextRef.current = nextTowards;
+        setPelletsTowardsNext(nextTowards);
+        saveDailyFeedRecord({
+          date: today,
+          rewardsClaimed: dailyRewardsRef.current,
+          pelletsTowardsNext: nextTowards,
+        });
       }
     }
   }, [showToast]);
@@ -2134,8 +2275,8 @@ export function AquariumModal({
     selectedEntry && !selectedEntry.isVisitor && selectedOwnedCount > 0
       ? Math.max(0, Math.floor(Number(trophySummary.crownCounts[selectedEntry.id] ?? 0)))
       : 0;
-  const rewardProgressInCycle = pelletsEaten % PELLETS_PER_REWARD;
-  const rewardsExhausted = sessionRewardsClaimed >= MAX_SESSION_REWARDS;
+  const rewardProgressInCycle = pelletsTowardsNext;
+  const rewardsExhausted = dailyRewardsClaimed >= MAX_DAILY_REWARDS;
 
   const rewardProgressPct = rewardsExhausted
     ? 100
@@ -2241,11 +2382,18 @@ export function AquariumModal({
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
           <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
-            <div className="px-arcade-stage min-h-[210px] lg:min-h-0">
+            <div
+              ref={stageRef}
+              className="relative flex min-h-[220px] min-w-0 flex-1 items-center justify-center overflow-hidden lg:min-h-0"
+            >
               <div
-                className="px-arcade-frame overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
+                className="relative overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
                 style={{
-                  ['--px-aspect' as string]: String(CANVAS_W / CANVAS_H),
+                  width: tankBox ? `${tankBox.width}px` : '100%',
+                  height: tankBox ? `${tankBox.height}px` : 'auto',
+                  aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                  maxWidth: '100%',
+                  maxHeight: '100%',
                   backgroundColor: activeTheme.waterStops[3],
                 }}
               >
@@ -2331,7 +2479,7 @@ export function AquariumModal({
                             ★ 皇冠巨物{selectedCrownCount > 1 ? ` ×${selectedCrownCount}` : ''}
                           </span>
                         )}
-                        {!selectedEntry.isVisitor && (
+                        {!selectedEntry.isVisitor && selectedOwnedCount > 0 && (
                           <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#3b230b] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#fde047]">
                             <PixelUiIcon name="honey" size={10} />
                             <span>{selectedEntry.coins}</span>
@@ -2342,7 +2490,7 @@ export function AquariumModal({
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-[#cfe6f2]">
                     {!selectedEntry.isVisitor && selectedOwnedCount === 0
-                      ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁后就会游进缸里哦！'
+                      ? `栖息于绒溪鱼塘的${selectedRarity.label}级未知鱼种，去垂钓解锁后就会游进缸里哦！`
                       : selectedEntry.desc}
                   </p>
                 </div>
@@ -2455,8 +2603,8 @@ export function AquariumModal({
                   </div>
                   <span className="font-black text-[#fde047] tabular-nums">
                     {rewardsExhausted
-                      ? `${MAX_SESSION_REWARDS}/${MAX_SESSION_REWARDS}`
-                      : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${sessionRewardsClaimed}/${MAX_SESSION_REWARDS})`}
+                      ? `${MAX_DAILY_REWARDS}/${MAX_DAILY_REWARDS}`
+                      : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${dailyRewardsClaimed}/${MAX_DAILY_REWARDS})`}
                   </span>
                 </div>
                 <div className="px-bar mt-1.5 h-2 w-full">
@@ -2510,7 +2658,7 @@ export function AquariumModal({
                       onClick={() => {
                         if (claimable) handleClaimFishingMilestone(milestone.id);
                       }}
-                      title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜂蜜币）`}
+                      title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜜罐币）`}
                       className={`flex items-center justify-center gap-0.5 border px-1 py-0.5 text-[9px] font-black leading-none tabular-nums transition ${
                         claimable
                           ? 'cursor-pointer border-[#92400e] bg-[#fef08a] text-[#451a03] hover:brightness-105'
@@ -2549,7 +2697,7 @@ export function AquariumModal({
                     <div className="flex flex-wrap items-center gap-1">
                       <h3 className="text-xs font-black text-[#102a40] truncate">
                         {!selectedEntry.isVisitor && selectedOwnedCount === 0
-                          ? `？？？ (${selectedEntry.name})`
+                          ? '？？？'
                           : selectedEntry.name}
                       </h3>
                       <span
@@ -2568,9 +2716,9 @@ export function AquariumModal({
                           ? '友善访客'
                           : selectedOwnedCount > 0
                           ? `已捕获 ×${selectedOwnedCount}`
-                          : '尚未捕获'}
+                          : '绒溪鱼塘 · 尚未捕获'}
                       </span>
-                      {!selectedEntry.isVisitor && (
+                      {!selectedEntry.isVisitor && selectedOwnedCount > 0 && (
                         <span className="px-plate !py-0.5 !text-[10px]">
                           <PixelUiIcon name="honey" size={10} />
                           <span>{selectedEntry.coins}</span>
@@ -2603,7 +2751,7 @@ export function AquariumModal({
 
                 <p className="text-[11px] font-bold text-[#3c6582] line-clamp-2 leading-snug">
                   {!selectedEntry.isVisitor && selectedOwnedCount === 0
-                    ? '尚未在绒溪鱼塘捕获此物种，去垂钓解锁并放入水族馆吧！'
+                    ? `栖息地提示：绒溪鱼塘（${selectedRarity.label}级神秘鱼种），前往垂钓解锁后即可在水族馆现身！`
                     : selectedEntry.desc}
                 </p>
 

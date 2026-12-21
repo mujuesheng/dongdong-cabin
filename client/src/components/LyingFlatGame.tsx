@@ -192,6 +192,7 @@ interface SimState {
   wave: number;
   playerId: string;
   playerRoomId: string | null;
+  playerTargetRoomId: string | null;
   playerPath: Array<{ tx: number; ty: number }>;
   minionPaths: Record<string, Array<{ tx: number; ty: number }>>;
   selectedTile: { tx: number; ty: number } | null;
@@ -212,6 +213,9 @@ interface SimState {
   uidSeq: number;
   victoryReason: string;
   rewardHoney: number;
+  totalPlayerDamage: number;
+  peakBedLevel: number;
+  peakDoorLevel: number;
   turretStunMs: number;
   doorUnderAttackMs: number;
   firstShieldUsed: boolean;
@@ -245,6 +249,37 @@ const BUILD_MENU_ORDER: readonly BuildingKind[] = [
   'lightningTower',
   'spellAltar',
 ] as const;
+
+const QUICK_BUILD_KEYS = ['Q', 'E', 'R', 'F'] as const;
+
+const OFFENSIVE_TURRET_KINDS: ReadonlySet<BuildingKind> = new Set([
+  'turret',
+  'iceTower',
+  'lightningTower',
+  'spellAltar',
+  'honeyMortar',
+  'flameDragon',
+  'sakuraBlade',
+  'koiBell',
+]);
+
+function isEmptyTileModalOpen(sim: SimState): boolean {
+  if (sim.phase !== 'playing' || sim.mode === 'hunter' || !sim.playerRoomId || !sim.selectedTile) {
+    return false;
+  }
+  const pl = sim.occupants.find((o) => o.isPlayer);
+  if (!pl?.inBed) return false;
+  const pRm = sim.rooms.find((r) => r.id === sim.playerRoomId);
+  if (!pRm) return false;
+  const { tx, ty } = sim.selectedTile;
+  if ((tx === pRm.bedTx && ty === pRm.bedTy) || (tx === pRm.doorTx && ty === pRm.doorTy)) {
+    return false;
+  }
+  return (
+    pRm.tiles.some((t) => t.tx === tx && t.ty === ty) &&
+    !pRm.buildings.some((b) => b.tx === tx && b.ty === ty)
+  );
+}
 
 const BUILDING_CODEX_TIPS: Readonly<Record<BuildingKind, string>> = {
   turret: '福瑞主力炮台：从绒爪松果炮一路进化至九尾星穹炮！Lv.5 狐火射线塔起需消耗闪电电力。',
@@ -481,6 +516,7 @@ function createFreshSimulation(
     wave: 1,
     playerId,
     playerRoomId: null,
+    playerTargetRoomId: null,
     playerPath: [],
     minionPaths: {},
     selectedTile: null,
@@ -501,6 +537,9 @@ function createFreshSimulation(
     uidSeq: 1,
     victoryReason: '',
     rewardHoney: 0,
+    totalPlayerDamage: 0,
+    peakBedLevel: 1,
+    peakDoorLevel: 1,
     turretStunMs: 0,
     doorUnderAttackMs: 0,
     firstShieldUsed: false,
@@ -543,6 +582,7 @@ export function LyingFlatGame({
     setMasterySummary(getLyingFlatMasterySummary());
   }, []);
   const matchRecordedRef = useRef(false);
+  const matchEndedAtMsRef = useRef(0);
   const [hoveredBuildKind, setHoveredBuildKind] = useState<BuildingKind | null>(null);
   const onVictoryRef = useRef(onVictory);
   onVictoryRef.current = onVictory;
@@ -823,7 +863,10 @@ export function LyingFlatGame({
   // Mobile / Touch Thumbstick + Collapsed Top Utility Menu State
   const detectTouchOrCompactViewport = () => {
     if (typeof window === 'undefined') return false;
-    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+    const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    const hasFinePointer = window.matchMedia('(pointer: fine)').matches;
+    if (hasFinePointer && !hasCoarsePointer) return false;
+    return hasCoarsePointer;
   };
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
     detectTouchOrCompactViewport
@@ -833,7 +876,7 @@ export function LyingFlatGame({
   editingTouchLayoutRef.current = editingTouchLayout;
   const touchUserOverrodeRef = useRef(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
-  const [cameraDockCollapsed, setCameraDockCollapsed] = useState(false);
+  const [cameraDockCollapsed, setCameraDockCollapsed] = useState(true);
   const topMenuOpenRef = useRef(topMenuOpen);
   topMenuOpenRef.current = topMenuOpen;
   const topMenuRef = useRef<HTMLDivElement | null>(null);
@@ -889,8 +932,7 @@ export function LyingFlatGame({
   useEffect(() => {
     const handleViewport = () => {
       if (!touchUserOverrodeRef.current) {
-        const autoTouch =
-          window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+        const autoTouch = detectTouchOrCompactViewport();
         setTouchControlsEnabled(autoTouch);
         if (!autoTouch) clearTouchMovementKeys();
       }
@@ -1002,6 +1044,7 @@ export function LyingFlatGame({
     repairBoostMs: 0,
     repairStationCount: 0,
     hasEmptyTile: false,
+    needsFirstTurretHint: false,
     selectedTile: null as { tx: number; ty: number } | null,
     selectedKind: null as 'empty' | 'bed' | 'door' | 'building' | null,
     selectedBuilding: null as DormBuilding | null,
@@ -1009,6 +1052,9 @@ export function LyingFlatGame({
     bannerColor: '#fde047',
     victoryReason: '',
     rewardHoney: 0,
+    totalPlayerDamage: 0,
+    peakBedLevel: 1,
+    peakDoorLevel: 1,
   });
 
   // Subscribe to Lying Flat BGM status & clean exit/unmount audio lifecycle
@@ -1213,6 +1259,20 @@ export function LyingFlatGame({
             ? '自由视野'
             : '自己宿舍';
 
+    if (pRoom) {
+      sim.peakBedLevel = Math.max(sim.peakBedLevel, pRoom.bedLevel);
+      sim.peakDoorLevel = Math.max(sim.peakDoorLevel, pRoom.doorLevel);
+    }
+
+    const needsFirstTurretHint = Boolean(
+      sim.mode !== 'hunter' &&
+        pRoom &&
+        player?.inBed &&
+        !pRoom.isBreached &&
+        pRoom.gold >= 8 &&
+        !pRoom.buildings.some((b) => OFFENSIVE_TURRET_KINDS.has(b.kind))
+    );
+
     setHud({
       phase: sim.phase,
       mode: sim.mode,
@@ -1282,6 +1342,7 @@ export function LyingFlatGame({
       hasEmptyTile: pRoom
         ? pRoom.tiles.some((t) => !pRoom.buildings.some((b) => b.tx === t.tx && b.ty === t.ty))
         : false,
+      needsFirstTurretHint,
       selectedTile: sim.selectedTile ? { ...sim.selectedTile } : null,
       selectedKind,
       selectedBuilding,
@@ -1289,6 +1350,9 @@ export function LyingFlatGame({
       bannerColor: sim.bannerMsg?.color ?? '#fde047',
       victoryReason: sim.victoryReason,
       rewardHoney: sim.rewardHoney,
+      totalPlayerDamage: Math.round(sim.totalPlayerDamage),
+      peakBedLevel: sim.peakBedLevel,
+      peakDoorLevel: sim.peakDoorLevel,
     });
   };
 
@@ -1437,7 +1501,10 @@ export function LyingFlatGame({
         room.power += bonusPower;
       }
       sim.playerRoomId = room.id;
+      sim.playerTargetRoomId = null;
       sim.playerPath = [];
+      sim.peakBedLevel = Math.max(sim.peakBedLevel, room.bedLevel);
+      sim.peakDoorLevel = Math.max(sim.peakDoorLevel, room.doorLevel);
       sim.cameraTarget = { kind: 'self' };
       const doorPos = tileToWorldCenter(room.doorTx, room.doorTy);
       const clampedBed = clampCameraToBounds(
@@ -1488,7 +1555,9 @@ export function LyingFlatGame({
     lyingFlatBgm.setMood('countdown');
     resetPixelFx();
     matchRecordedRef.current = false;
+    matchEndedAtMsRef.current = 0;
     setHoveredBuildKind(null);
+    setCameraDockCollapsed(true);
     setMode(chosenMode);
     setShopOpen(false);
     setCodexOpen(false);
@@ -1955,7 +2024,7 @@ export function LyingFlatGame({
       handleUpgradeSelectedBuilding();
       return;
     }
-    showHotkeyToast('当前为空地，可按 [1]-[4] 速建或点选建筑按 [U] 升级', 'info', 1800);
+    showHotkeyToast('当前为空地，可按 [Q/E/R/F] 速建或点选建筑按 [U] 升级', 'info', 1800);
   };
 
   const handleSellSelectedTile = () => {
@@ -2057,7 +2126,15 @@ export function LyingFlatGame({
     const sim = simRef.current;
     if (sim.phase !== 'playing') return;
     sim.phase = won ? 'victory' : 'defeat';
+    matchEndedAtMsRef.current = performance.now();
     sim.victoryReason = reason;
+    const endRoom = sim.playerRoomId
+      ? sim.rooms.find((r) => r.id === sim.playerRoomId) ?? null
+      : null;
+    if (endRoom) {
+      sim.peakBedLevel = Math.max(sim.peakBedLevel, endRoom.bedLevel);
+      sim.peakDoorLevel = Math.max(sim.peakDoorLevel, endRoom.doorLevel);
+    }
     let baseHoney: number;
     if (sim.mode === 'hunter') {
       if (won) {
@@ -2255,6 +2332,9 @@ export function LyingFlatGame({
     if (h.state === 'waiting' || sim.phase !== 'playing') return;
 
     h.hp -= dmg;
+    if (sim.mode !== 'hunter' && sourceRoom && sourceRoom.id === sim.playerRoomId) {
+      sim.totalPlayerDamage += dmg;
+    }
     h.hurtFlashMs = 110;
     if (slowMs > 0) h.slowMs = Math.max(h.slowMs, slowMs);
     if (knockbackPx > 0) {
@@ -2382,6 +2462,9 @@ export function LyingFlatGame({
       }
     } else {
       targetRoom.doorHp = Math.max(0, targetRoom.doorHp - h.atkDamage);
+      if (sim.mode === 'hunter') {
+        sim.totalPlayerDamage += h.atkDamage;
+      }
       tryTriggerFirstShield(targetRoom);
       const nowMs = performance.now();
       if (nowMs - fxThrottleRef.current.clawSwipe >= 140) {
@@ -3013,11 +3096,13 @@ export function LyingFlatGame({
       lastTime = now;
       const sim = simRef.current;
 
+      const buildModalPaused = isEmptyTileModalOpen(sim);
       const isPausedByModal =
         shopOpenRef.current ||
         codexOpenRef.current ||
         topMenuOpenRef.current ||
-        editingTouchLayoutRef.current;
+        editingTouchLayoutRef.current ||
+        buildModalPaused;
 
       if (sim.hitstopMs > 0) {
         sim.hitstopMs = Math.max(0, Math.min(75, sim.hitstopMs) - dtMs);
@@ -3236,6 +3321,7 @@ export function LyingFlatGame({
           const pSpeed = 148;
           if (mx !== 0 || my !== 0) {
             sim.playerPath = [];
+            sim.playerTargetRoomId = null;
             const len = Math.hypot(mx, my) || 1;
             const nx = player.x + (mx / len) * pSpeed * dtSec;
             const ny = player.y + (my / len) * pSpeed * dtSec;
@@ -3259,18 +3345,73 @@ export function LyingFlatGame({
             if (canStepTo(nx, player.y)) player.x = nx;
             if (canStepTo(player.x, ny)) player.y = ny;
           } else if (sim.playerPath.length > 0) {
-            const nextT = sim.playerPath[0];
-            const target = tileToWorldCenter(nextT.tx, nextT.ty);
-            const dx = target.x - player.x;
-            const dy = target.y - player.y;
-            const d = Math.hypot(dx, dy);
-            if (d < 5) {
-              sim.playerPath.shift();
-            } else {
-              player.x += (dx / d) * pSpeed * dtSec;
-              player.y += (dy / d) * pSpeed * dtSec;
-              player.facing = dx < 0 ? -1 : 1;
-              player.animPhase += dtSec * 10;
+            const destTile = sim.playerPath[sim.playerPath.length - 1];
+            const targetedRoom = sim.playerTargetRoomId
+              ? sim.rooms.find((r) => r.id === sim.playerTargetRoomId) ?? null
+              : destTile
+                ? sim.rooms.find(
+                    (r) =>
+                      (r.bedTx === destTile.tx && r.bedTy === destTile.ty) ||
+                      (r.doorTx === destTile.tx && r.doorTy === destTile.ty) ||
+                      r.tiles.some((t) => t.tx === destTile.tx && t.ty === destTile.ty)
+                  ) ?? null
+                : null;
+            if (targetedRoom && (targetedRoom.ownerId !== null || targetedRoom.isBreached)) {
+              const unclaimed = sim.rooms.filter((r) => !r.ownerId && !r.isBreached);
+              if (unclaimed.length > 0) {
+                unclaimed.sort((a, b) => {
+                  const ca = tileToWorldCenter(a.bedTx, a.bedTy);
+                  const cb = tileToWorldCenter(b.bedTx, b.bedTy);
+                  return (
+                    Math.hypot(ca.x - player.x, ca.y - player.y) -
+                    Math.hypot(cb.x - player.x, cb.y - player.y)
+                  );
+                });
+                const nextBest = unclaimed[0];
+                const curT = worldToTile(player.x, player.y);
+                const rerouted = findTilePath(
+                  sim.grid,
+                  curT.tx,
+                  curT.ty,
+                  nextBest.bedTx,
+                  nextBest.bedTy,
+                  { tx: nextBest.doorTx, ty: nextBest.doorTy }
+                );
+                sim.playerTargetRoomId = nextBest.id;
+                sim.playerPath =
+                  rerouted.length > 0
+                    ? rerouted
+                    : [{ tx: nextBest.bedTx, ty: nextBest.bedTy }];
+                showHotkeyToast('该宿舍已被抢占，已自动改道最近空房！', 'warn', 2400);
+                setBanner(`该宿舍已被抢占，已自动改道【${nextBest.name}】！`, '#fde047', 2600);
+              } else {
+                sim.playerPath = [];
+                sim.playerTargetRoomId = null;
+              }
+            }
+            if (sim.playerPath.length > 0) {
+              const nextT = sim.playerPath[0];
+              const target = tileToWorldCenter(nextT.tx, nextT.ty);
+              const dx = target.x - player.x;
+              const dy = target.y - player.y;
+              const d = Math.hypot(dx, dy);
+              if (d < 5) {
+                sim.playerPath.shift();
+                if (sim.playerPath.length === 0) {
+                  sim.playerTargetRoomId = null;
+                }
+              } else {
+                player.x += (dx / d) * pSpeed * dtSec;
+                player.y += (dy / d) * pSpeed * dtSec;
+                player.facing = dx < 0 ? -1 : 1;
+                player.animPhase += dtSec * 10;
+                const walkAng = Math.atan2(dy, dx);
+                const diffA = Math.atan2(
+                  Math.sin(walkAng - sim.flashlightAngle),
+                  Math.cos(walkAng - sim.flashlightAngle)
+                );
+                sim.flashlightAngle += diffA * Math.min(1, dtSec * 10);
+              }
             }
           }
 
@@ -4237,8 +4378,29 @@ export function LyingFlatGame({
               }
             }
 
-            // World-space pass: Upgrade Flash Rings + Upgrade Sparkles + Hunter Telegraph + Door Crisis Pings
+            // Empty-tile turret build affordance markers when player is in dorm with >= 8 gold & 0 turrets
+            const pOcc = sim.occupants.find((o) => o.isPlayer);
+            const buildAffordanceTiles =
+              pRoom &&
+              pOcc?.inBed &&
+              !pRoom.isBreached &&
+              pRoom.gold >= 8 &&
+              !pRoom.buildings.some((b) => OFFENSIVE_TURRET_KINDS.has(b.kind))
+                ? pRoom.tiles
+                    .filter((t) => !pRoom.buildings.some((b) => b.tx === t.tx && b.ty === t.ty))
+                    .slice()
+                    .sort(
+                      (a, b) =>
+                        Math.hypot(a.tx - pRoom.doorTx, a.ty - pRoom.doorTy) -
+                        Math.hypot(b.tx - pRoom.doorTx, b.ty - pRoom.doorTy)
+                    )
+                    .slice(0, 3)
+                : [];
+
+            // World-space pass: Build Affordance + Stunned Turret EMP Static + Upgrade Flash Rings + Sparkles + Hunter Telegraph + Door Crisis Pings
             if (
+              buildAffordanceTiles.length > 0 ||
+              sim.turretStunMs > 0 ||
               sim.upgradeRings.length > 0 ||
               upgradeSparklesRef.current.length > 0 ||
               crisisRooms.length > 0 ||
@@ -4254,6 +4416,88 @@ export function LyingFlatGame({
               );
               ctx.scale(ovZoom, ovZoom);
               ctx.translate(-Math.round(sim.camX), -Math.round(sim.camY));
+
+              // 0.5) Empty-Tile Pulsing Integer-Pixel "+ 建塔" Affordance Markers (zero shadowBlur)
+              if (buildAffordanceTiles.length > 0) {
+                for (let idx = 0; idx < buildAffordanceTiles.length; idx++) {
+                  const t = buildAffordanceTiles[idx];
+                  const x0 = Math.round(t.tx * TILE_SIZE);
+                  const y0 = Math.round(t.ty * TILE_SIZE);
+                  const pulse = reducedFlash ? 0.65 : 0.48 + 0.42 * Math.sin(now * 0.006 + idx * 1.15);
+                  const bobY = reducedFlash ? 0 : Math.round(Math.sin(now * 0.006 + idx * 1.15));
+
+                  ctx.globalAlpha = pulse * 0.18;
+                  ctx.fillStyle = '#34d399';
+                  ctx.fillRect(x0 + 2, y0 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+                  // Crisp 2px integer-pixel emerald corner brackets
+                  ctx.globalAlpha = 0.55 + pulse * 0.4;
+                  ctx.fillStyle = '#6ee7b7';
+                  ctx.fillRect(x0 + 2, y0 + 2, 6, 2);
+                  ctx.fillRect(x0 + 2, y0 + 2, 2, 6);
+                  ctx.fillRect(x0 + TILE_SIZE - 8, y0 + 2, 6, 2);
+                  ctx.fillRect(x0 + TILE_SIZE - 4, y0 + 2, 2, 6);
+                  ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 4, 6, 2);
+                  ctx.fillRect(x0 + 2, y0 + TILE_SIZE - 8, 2, 6);
+                  ctx.fillRect(x0 + TILE_SIZE - 8, y0 + TILE_SIZE - 4, 6, 2);
+                  ctx.fillRect(x0 + TILE_SIZE - 4, y0 + TILE_SIZE - 8, 2, 6);
+
+                  // Crisp integer-pixel "+ 建塔" pill tag
+                  const pillX = x0 + 1;
+                  const pillY = y0 + 10 + bobY;
+                  const pillW = TILE_SIZE - 2;
+                  const pillH = 12;
+                  ctx.globalAlpha = 0.92;
+                  ctx.fillStyle = '#34d399';
+                  ctx.fillRect(pillX, pillY, pillW, pillH);
+                  ctx.fillStyle = '#052e16';
+                  ctx.fillRect(pillX + 1, pillY + 1, pillW - 2, pillH - 2);
+                  ctx.font = 'bold 8px monospace';
+                  ctx.textAlign = 'center';
+                  ctx.textBaseline = 'middle';
+                  ctx.fillStyle = '#fef08a';
+                  ctx.fillText('+ 建塔', x0 + Math.round(TILE_SIZE / 2), pillY + 6);
+                }
+                ctx.globalAlpha = 1;
+              }
+
+              // 0.75) Stunned Turrets Crisp Integer-Pixel Purple EMP Static Lines (zero shadowBlur)
+              if (sim.turretStunMs > 0) {
+                const staticFrame = reducedFlash ? 0 : Math.floor(now / 70);
+                for (const rm of sim.rooms) {
+                  if (rm.isBreached) continue;
+                  for (const b of rm.buildings) {
+                    if (!OFFENSIVE_TURRET_KINDS.has(b.kind)) continue;
+                    const x0 = Math.round(b.tx * TILE_SIZE);
+                    const y0 = Math.round(b.ty * TILE_SIZE);
+                    const seed = b.tx * 31 + b.ty * 17 + staticFrame;
+
+                    // Subtle violet EMP tint over stunned turret tile
+                    ctx.globalAlpha = 0.22;
+                    ctx.fillStyle = '#9333ea';
+                    ctx.fillRect(x0 + 2, y0 + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+                    // Crisp 2px stepped horizontal EMP static scan-lines & violet sparks
+                    ctx.globalAlpha = 0.92;
+                    for (let row = 0; row < 3; row++) {
+                      const hSeed = (seed + row * 13) & 7;
+                      const segX = x0 + 3 + (hSeed % 4) * 3;
+                      const segY = y0 + 5 + row * 9 + ((hSeed >> 1) & 1) * 2;
+                      const segW = 10 + (hSeed % 3) * 4;
+                      ctx.fillStyle = row % 2 === 0 ? '#e879f9' : '#c084fc';
+                      ctx.fillRect(segX, segY, segW, 2);
+                      // Stepped pixel glitch notch
+                      ctx.fillStyle = '#fae8ff';
+                      ctx.fillRect(segX + Math.round(segW * 0.5), segY - 2, 4, 2);
+                    }
+                    // Corner static pixels
+                    ctx.fillStyle = '#f0abfc';
+                    ctx.fillRect(x0 + 3, y0 + 3, 2, 2);
+                    ctx.fillRect(x0 + TILE_SIZE - 5, y0 + TILE_SIZE - 5, 2, 2);
+                  }
+                }
+                ctx.globalAlpha = 1;
+              }
 
               // 1) Building / Bed / Door Upgrade Pop Flash Rings
               for (const ring of sim.upgradeRings) {
@@ -4478,7 +4722,7 @@ export function LyingFlatGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keyboard Listeners (WASD movement/pan + 1-4 quick-build / 1-3 defender shortcuts + U upgrade + X/Del/Backspace sell + C recenter + Esc cascade)
+  // Keyboard Listeners (WASD movement/pan + Q/E/R/F quick-build / 1-3 defender shortcuts + U upgrade + X/Del/Backspace sell + C recenter + Esc cascade + Victory/Defeat Enter/R replay)
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
       // Respect IME composition & editable form fields first
@@ -4548,16 +4792,28 @@ export function LyingFlatGame({
       }
 
       const sim = simRef.current;
+
+      // Post-match 650ms-graced Enter / R shortcut for "再来一局"
+      if ((sim.phase === 'victory' || sim.phase === 'defeat') && !e.repeat) {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyR') {
+          if (performance.now() - matchEndedAtMsRef.current >= 650) {
+            e.preventDefault();
+            startGame(sim.mode);
+          }
+          return;
+        }
+      }
+
       sim.keys.add(e.code);
 
       // Camera recenter (C) & zoom (+ / - / 0) hotkeys work in ALL playing modes!
-      const isPausedByModal =
+      const isPausedByOverlay =
         shopOpenRef.current ||
         codexOpenRef.current ||
         topMenuOpenRef.current ||
         editingTouchLayoutRef.current;
 
-      if (sim.phase === 'playing' && !isPausedByModal) {
+      if (sim.phase === 'playing' && !isPausedByOverlay) {
         if (e.code === 'KeyC' && !e.repeat) {
           e.preventDefault();
           handleCenterOnSelf();
@@ -4627,58 +4883,52 @@ export function LyingFlatGame({
           return;
         }
 
-        const digitIdx =
+        // Permanently separated key namespaces:
+        // [1]/[2]/[3] ALWAYS control Bed Upgrade / Door Upgrade / Emergency Repair even when an empty tile is selected!
+        const defenderDigit =
           e.code === 'Digit1' || e.code === 'Numpad1'
-            ? 0
+            ? 1
             : e.code === 'Digit2' || e.code === 'Numpad2'
-              ? 1
+              ? 2
               : e.code === 'Digit3' || e.code === 'Numpad3'
+                ? 3
+                : 0;
+        if (defenderDigit > 0) {
+          e.preventDefault();
+          if (!sim.playerRoomId || !player?.inBed) {
+            showHotkeyToast('请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
+            return;
+          }
+          if (defenderDigit === 1) {
+            handleUpgradeBed();
+            return;
+          }
+          if (defenderDigit === 2) {
+            handleUpgradeDoor();
+            return;
+          }
+          handleQuickRepairAction();
+          return;
+        }
+
+        // [Q]/[E]/[R]/[F] strictly bound to empty-tile quick-build when an empty dorm floor tile is selected!
+        const quickBuildIdx =
+          e.code === 'KeyQ'
+            ? 0
+            : e.code === 'KeyE'
+              ? 1
+              : e.code === 'KeyR'
                 ? 2
-                : e.code === 'Digit4' || e.code === 'Numpad4'
+                : e.code === 'KeyF'
                   ? 3
                   : -1;
-        if (digitIdx >= 0) {
-          const pRoom = sim.playerRoomId
-            ? sim.rooms.find((r) => r.id === sim.playerRoomId) ?? null
-            : null;
-          const isEmptySelected = Boolean(
-            pRoom &&
-              player?.inBed &&
-              sim.selectedTile &&
-              !(sim.selectedTile.tx === pRoom.bedTx && sim.selectedTile.ty === pRoom.bedTy) &&
-              !(sim.selectedTile.tx === pRoom.doorTx && sim.selectedTile.ty === pRoom.doorTy) &&
-              pRoom.tiles.some(
-                (t) => t.tx === sim.selectedTile!.tx && t.ty === sim.selectedTile!.ty
-              ) &&
-              !pRoom.buildings.some(
-                (b) => b.tx === sim.selectedTile!.tx && b.ty === sim.selectedTile!.ty
-              )
-          );
-          if (isEmptySelected) {
-            e.preventDefault();
-            const quickKind = BUILD_MENU_ORDER[digitIdx];
-            if (quickKind) {
-              handleBuildOnSelected(quickKind);
-            }
-            return;
+        if (quickBuildIdx >= 0 && isEmptyTileModalOpen(sim)) {
+          e.preventDefault();
+          const quickKind = BUILD_MENU_ORDER[quickBuildIdx];
+          if (quickKind) {
+            handleBuildOnSelected(quickKind);
           }
-          if (digitIdx <= 2) {
-            e.preventDefault();
-            if (!sim.playerRoomId || !player?.inBed) {
-              showHotkeyToast('请先进入宿舍躺下后再使用 [1][2][3] 升级', 'info', 1800);
-              return;
-            }
-            if (digitIdx === 0) {
-              handleUpgradeBed();
-              return;
-            }
-            if (digitIdx === 1) {
-              handleUpgradeDoor();
-              return;
-            }
-            handleQuickRepairAction();
-            return;
-          }
+          return;
         }
       }
 
@@ -4801,7 +5051,15 @@ export function LyingFlatGame({
     if (!canvas) return;
     const onWheel = (e: WheelEvent) => {
       const sim = simRef.current;
-      if (sim.phase !== 'playing' || shopOpenRef.current || codexOpenRef.current) return;
+      if (
+        sim.phase !== 'playing' ||
+        shopOpenRef.current ||
+        codexOpenRef.current ||
+        topMenuOpenRef.current ||
+        editingTouchLayoutRef.current
+      ) {
+        return;
+      }
       e.preventDefault();
       const pt = clientToCanvasXY(e.clientX, e.clientY);
       if (!pt) return;
@@ -4907,6 +5165,7 @@ export function LyingFlatGame({
         });
         if (path.length > 0) {
           sim.playerPath = path;
+          sim.playerTargetRoomId = clickedRoom.id;
           setBanner(`正在冲向【${clickedRoom.name}】(${clickedRoom.tiles.length}格)...`, '#fde047', 2200);
         } else {
           claimRoomAndSleep(player, clickedRoom);
@@ -4916,6 +5175,7 @@ export function LyingFlatGame({
       }
       // Otherwise click-walk on hallway
       const curT = worldToTile(player.x, player.y);
+      sim.playerTargetRoomId = null;
       sim.playerPath = findTilePath(sim.grid, curT.tx, curT.ty, tile.tx, tile.ty);
       return;
     }
@@ -5162,6 +5422,7 @@ export function LyingFlatGame({
       !codexOpen &&
       !topMenuOpen &&
       touchControlsEnabled &&
+      (isHunterMode || !hud.inBed) &&
       hud.selectedKind !== 'empty') ||
     editingTouchLayout;
 
@@ -5228,7 +5489,7 @@ export function LyingFlatGame({
   return (
     <div
       data-px-theme="dorm"
-      className="game-no-select relative flex h-[100dvh] w-screen select-none flex-col overflow-hidden bg-[#0a0914] text-[var(--px-fg)]"
+      className="game-no-select relative flex h-full w-full select-none flex-col overflow-hidden bg-[#0a0914] text-[var(--px-fg)]"
     >
       {/* Top Slim Pixel Stage Header Bar */}
       <div
@@ -5338,12 +5599,6 @@ export function LyingFlatGame({
                     <PixelUiIcon name="door" size={14} />
                     剩 {hud.aliveHumans} 间
                   </span>
-                  {hud.turretStunSec > 0 && (
-                    <span className="px-plate motion-safe:animate-pulse text-[10px] text-purple-200 tabular-nums">
-                      <PixelUiIcon name="sparkle" size={13} />
-                      停塔 {hud.turretStunSec}s
-                    </span>
-                  )}
                 </>
               ) : (
                 <>
@@ -5423,6 +5678,15 @@ export function LyingFlatGame({
                     存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
                   </span>
                 </>
+              )}
+              {hud.turretStunSec > 0 && (
+                <span
+                  title="暗影猎梦者释放了震慑咆哮，所有炮台暂时停火！"
+                  className="px-plate motion-safe:animate-pulse !border-fuchsia-400/90 !bg-fuchsia-950/90 text-[10px] whitespace-nowrap text-fuchsia-100 tabular-nums"
+                >
+                  <PixelUiIcon name="sparkle" size={13} />
+                  <span>停塔 {hud.turretStunSec}s</span>
+                </span>
               )}
             </div>
           )}
@@ -5599,7 +5863,7 @@ export function LyingFlatGame({
       </div>
 
       {/* Main Panoramic Dormitory Canvas */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#070912]">
+      <div className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-[#070912]">
         <canvas
           ref={canvasRef}
           data-webgl2-scene="action_combat"
@@ -6154,9 +6418,17 @@ export function LyingFlatGame({
         {/* Contextual Bottom Build / Upgrade Dock when in bed (Defender modes only) */}
         {hud.phase === 'playing' && !isHunterMode && hud.inBed && (
           <div className="absolute right-3 bottom-2.5 left-3 z-20 flex flex-col gap-1.5">
+            {/* Crisp 1-Line Turret Onboarding Hint when player has >= 8 gold & 0 turrets */}
+            {hud.needsFirstTurretHint && hud.selectedKind !== 'empty' && (
+              <div className="px-plate pointer-events-none mx-auto inline-flex items-center gap-1.5 border-emerald-400/80 bg-emerald-950/92 px-3 py-1 text-[11px] font-black whitespace-nowrap text-emerald-200">
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>点击寝室内空地建造炮台防线</span>
+              </div>
+            )}
+
             {/* Tile-Specific Contextual Drawer */}
             {hud.selectedKind === 'empty' && (
-              <div data-no-fullscreen="true" className="px-modal p-2">
+              <div data-no-fullscreen="true" className="px-modal w-full p-2">
                 {(() => {
                   const previewKind: BuildingKind = hoveredBuildKind ?? 'turret';
                   const previewName =
@@ -6167,24 +6439,30 @@ export function LyingFlatGame({
                         : SPECIAL_BUILDINGS[previewKind].name;
                   const buildPreview = getBuildingUpgradePreview(previewKind, 0);
                   return (
-                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
-                        <PixelUiIcon name="decor" size={14} />
-                        <span>选择建筑建造于当前空地</span>
-                        <span className="hidden rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.2 text-[9px] font-black text-amber-300 sm:inline">
-                          [1]-[4] 速建 · [Esc] 取消
+                    <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 px-1 text-[11px] font-black text-[var(--px-head-fg)]">
+                      <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+                        <PixelUiIcon name="decor" size={14} className="shrink-0" />
+                        <span className="shrink-0 whitespace-nowrap">选择建筑建造于当前空地</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-cyan-300/75 bg-cyan-950/90 px-1.5 py-0.5 text-[10px] leading-none font-black whitespace-nowrap text-cyan-200">
+                          <PixelUiIcon name="clock" size={11} />
+                          <span>选购中已暂停</span>
+                        </span>
+                        <span className="hidden shrink-0 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] leading-none font-black whitespace-nowrap text-amber-300 md:inline">
+                          [Q][E][R][F] 速建 · [Esc] 取消
                         </span>
                         {buildPreview && (
-                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
-                            <span className="text-slate-200">{previewName}</span>
-                            <span className="text-emerald-300">{buildPreview.deltaLabel}</span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/80 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                            <span className="whitespace-nowrap text-slate-200">{previewName}</span>
+                            <span className="whitespace-nowrap text-emerald-300">
+                              {buildPreview.deltaLabel}
+                            </span>
                             {buildPreview.dpsPer100Gold !== null && (
-                              <span className="text-amber-200">
+                              <span className="whitespace-nowrap text-amber-200">
                                 {buildPreview.dpsPer100Gold} DPS/100金
                               </span>
                             )}
                             <span
-                              className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                                 buildPreview.efficiencyBadge
                               )}`}
                             >
@@ -6192,7 +6470,7 @@ export function LyingFlatGame({
                             </span>
                           </span>
                         )}
-                      </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
@@ -6200,7 +6478,7 @@ export function LyingFlatGame({
                           setHoveredBuildKind(null);
                           syncHudNow();
                         }}
-                        className="px-btn !min-h-[22px] !py-0.5 text-[10px]"
+                        className="px-btn shrink-0 whitespace-nowrap !min-h-[24px] !px-2 !py-0.5 text-[10px]"
                       >
                         关闭 [Esc]
                       </button>
@@ -6233,7 +6511,7 @@ export function LyingFlatGame({
                       ? '+1电力/秒'
                       : SPECIAL_BUILDINGS[kind].shortDesc;
                     const canAfford = hud.gold >= cGold && hud.power >= cPower;
-                    const quickKey = idx < 4 ? idx + 1 : null;
+                    const quickKey = idx < QUICK_BUILD_KEYS.length ? QUICK_BUILD_KEYS[idx] : null;
                     return (
                       <button
                         key={kind}
@@ -6301,15 +6579,17 @@ export function LyingFlatGame({
                       </span>
                       {upgradePreview ? (
                         <>
-                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
-                            <span className="text-emerald-300">{upgradePreview.deltaLabel}</span>
+                          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                            <span className="whitespace-nowrap text-emerald-300">
+                              {upgradePreview.deltaLabel}
+                            </span>
                             {upgradePreview.dpsPer100Gold !== null && (
-                              <span className="text-amber-200">
+                              <span className="whitespace-nowrap text-amber-200">
                                 {upgradePreview.dpsPer100Gold} DPS/100金
                               </span>
                             )}
                             <span
-                              className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                                 upgradePreview.efficiencyBadge
                               )}`}
                             >
@@ -6410,15 +6690,17 @@ export function LyingFlatGame({
                         <span>{title}</span>
                       </span>
                       {upgradePreview && (
-                        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold tabular-nums">
-                          <span className="text-emerald-300">{upgradePreview.deltaLabel}</span>
+                        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-white/15 bg-slate-950/75 px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap tabular-nums">
+                          <span className="whitespace-nowrap text-emerald-300">
+                            {upgradePreview.deltaLabel}
+                          </span>
                           {upgradePreview.dpsPer100Gold !== null && (
-                            <span className="text-amber-200">
+                            <span className="whitespace-nowrap text-amber-200">
                               {upgradePreview.dpsPer100Gold} DPS/100金
                             </span>
                           )}
                           <span
-                            className={`rounded-[2px] border px-1 py-0.2 text-[9px] font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                            className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                               upgradePreview.efficiencyBadge
                             )}`}
                           >
@@ -6777,8 +7059,9 @@ export function LyingFlatGame({
                     <div>
                       {hud.selectedKind === 'empty' ? (
                         <>
-                          <b className="text-amber-300">[1]-[4]</b> 空地速建 ·{' '}
-                          <b className="text-slate-200">[Esc]</b> 关闭建造栏
+                          <b className="text-amber-300">[Q/E/R/F]</b> 空地速建 ·{' '}
+                          <b className="text-emerald-300">[1][2][3]</b> 床/门/修 ·{' '}
+                          <b className="text-slate-200">[Esc]</b> 关闭
                         </>
                       ) : (
                         <>
@@ -7100,6 +7383,47 @@ export function LyingFlatGame({
                 <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/90">
                   {stripLyingFlatUiEmoji(hud.victoryReason)}
                 </p>
+
+                {/* 3-Chip Tactical Match Summary */}
+                {(() => {
+                  const sMin = Math.floor(hud.elapsedNightSec / 60);
+                  const sSec = hud.elapsedNightSec % 60;
+                  const survivalText = `${String(sMin).padStart(2, '0')}:${String(sSec).padStart(2, '0')}`;
+                  return (
+                    <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                      <div className="px-card flex flex-col items-center gap-0.5 px-2 py-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                          <PixelUiIcon name="clock" size={11} />
+                          <span>生存时间</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-cyan-200">
+                          {survivalText}
+                        </span>
+                      </div>
+                      <div className="px-card flex flex-col items-center gap-0.5 px-2 py-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                          <PixelUiIcon name={isHunterMode ? 'skull' : 'door'} size={11} />
+                          <span>{isHunterMode ? '最高等级/破门' : '最高床&门等级'}</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-amber-200">
+                          {isHunterMode
+                            ? `Lv.${hud.hunterLevel} · ${hud.breachedRooms}/7`
+                            : `Lv.${hud.peakBedLevel} / Lv.${hud.peakDoorLevel}`}
+                        </span>
+                      </div>
+                      <div className="px-card flex flex-col items-center gap-0.5 px-2 py-1.5">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                          <PixelUiIcon name="sword" size={11} />
+                          <span>累计输出</span>
+                        </span>
+                        <span className="font-mono text-xs font-black tabular-nums text-rose-200">
+                          {hud.totalPlayerDamage.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="px-plate mt-3 text-xs text-amber-200">
                   <PixelUiIcon name="honey" size={14} />
                   <span>本局 +{hud.rewardHoney} 蜜罐币（当前 {shop.honeyCoins}）</span>
@@ -7108,9 +7432,13 @@ export function LyingFlatGame({
                   <button
                     type="button"
                     onClick={() => startGame(hud.mode)}
+                    title="快捷键 [Enter] 或 [R] 立即再来一局"
                     className="px-btn px-btn-accent px-5 py-2 text-xs"
                   >
-                    再来一局
+                    <span>再来一局</span>
+                    <span className="rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[9px] font-black text-slate-950">
+                      [Enter/R]
+                    </span>
                   </button>
                   <button
                     type="button"

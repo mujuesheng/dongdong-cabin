@@ -452,12 +452,12 @@ export function DungeonMiniMap({
   const rows = Math.max(1, maxGy - minGy + 1);
 
   // Even integer grid dimensions ensure razor-sharp 1px pixel alignment
-  const cellW = expanded ? 86 : 48;
-  const cellH = expanded ? 62 : 34;
-  const padX = expanded ? 28 : 14;
-  const padY = expanded ? 24 : 12;
-  const nodeW = expanded ? 62 : 36;
-  const nodeH = expanded ? 40 : 24;
+  const cellW = expanded ? 86 : 38;
+  const cellH = expanded ? 62 : 26;
+  const padX = expanded ? 28 : 8;
+  const padY = expanded ? 24 : 7;
+  const nodeW = expanded ? 62 : 28;
+  const nodeH = expanded ? 40 : 18;
   const svgW = cols * cellW + padX * 2;
   const svgH = rows * cellH + padY * 2;
 
@@ -536,7 +536,7 @@ export function DungeonMiniMap({
       className={
         expanded
           ? 'h-auto max-h-[62vh] w-full select-none'
-          : 'block h-auto max-h-[126px] w-full max-w-[152px] sm:max-h-[166px] sm:max-w-[244px] [@media(max-height:480px)]:max-h-[76px] [@media(max-height:480px)]:max-w-[144px] select-none'
+          : 'block h-auto max-h-[96px] w-full max-w-[180px] sm:max-h-[112px] sm:max-w-[184px] [@media(max-height:480px)]:max-h-[68px] [@media(max-height:480px)]:max-w-[136px] select-none'
       }
       onMouseLeave={() => setHoveredRoomId(null)}
     >
@@ -620,7 +620,7 @@ export function DungeonMiniMap({
           stroke = '#38bdf8';
         }
 
-        const glyphScale = expanded ? 1.2 : 1;
+        const glyphScale = expanded ? 1.2 : 0.84;
         const glyphY = expanded ? -5 : 0;
 
         let glyph: ReactNode = null;
@@ -949,13 +949,12 @@ export function DungeonMiniMap({
   const explorationBadge = (
     <span
       title={`本层房间探索进度：${exploredCount}/${totalRooms}（${exploredPct}%）`}
-      className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 font-mono text-[9px] font-black leading-none tabular-nums ${
+      className={`inline-flex shrink-0 items-center gap-0.5 border px-1 py-0.5 font-mono text-[8.5px] font-black leading-none tabular-nums ${
         isFloorFullyExplored
           ? 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200'
           : 'border-sky-400/60 bg-slate-950/90 text-sky-200'
       }`}
     >
-      <span className="font-sans text-[8.5px] font-extrabold tracking-tight opacity-85">探索</span>
       <span>
         {exploredCount}/{totalRooms}
       </span>
@@ -973,7 +972,7 @@ export function DungeonMiniMap({
           className="px-modal flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head px-4 py-3">
+          <div className="px-modal-head flex-nowrap px-4 py-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-black text-[var(--px-head-fg)]">
@@ -1157,26 +1156,29 @@ export function DungeonMiniMap({
 
   return (
     <div
-      className={`group px-float-drawer p-2 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:p-1.5 ${
+      className={`group px-float-drawer w-fit max-w-[196px] overflow-hidden p-1.5 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:max-w-[152px] [@media(max-height:480px)]:p-1 ${
         touchOpaque
           ? 'opacity-100'
           : 'opacity-65 hover:opacity-100 focus-within:opacity-100'
       }`}
     >
       {/* Top Bar: Floor Code + Current Room + Exploration Counter + Controls */}
-      <div className="mb-1.5 flex items-center justify-between gap-1.5">
+      <div className="mb-1 flex items-center justify-between gap-1">
         <div className="flex min-w-0 items-center gap-1">
-          <div className="flex min-w-0 items-center gap-1 text-[10px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden">
-            <span className="border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[9px] leading-none text-sky-100">
+          <div
+            title={`${floorMap.floorCode} · ${currentRoom.name}`}
+            className="flex min-w-0 items-center gap-1 text-[9.5px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden"
+          >
+            <span className="shrink-0 border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[8.5px] leading-none text-sky-100">
               {floorMap.floorCode}
             </span>
-            <span className="max-w-[52px] truncate text-slate-100 sm:max-w-[96px]">
+            <span className="max-w-[44px] truncate text-slate-100">
               {currentRoom.name}
             </span>
           </div>
           {explorationBadge}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             title={collapsed ? '展开小地图' : '折叠小地图（放大按键时可收起防遮挡）'}
@@ -1210,7 +1212,7 @@ export function DungeonMiniMap({
               soundEngine.playClick();
               onToggleExpand();
             }}
-            className="flex shrink-0 items-center gap-0.5 border border-slate-700/90 bg-slate-900/85 px-1.5 py-0.5 font-mono text-[9px] font-bold text-slate-200 hover:border-sky-400 hover:text-white"
+            className="flex shrink-0 items-center gap-0.5 border border-slate-700/90 bg-slate-900/85 px-1 py-0.5 font-mono text-[8.5px] font-bold text-slate-200 hover:border-sky-400 hover:text-white"
           >
             <Maximize2 className="h-2.5 w-2.5" />
             M
@@ -1220,11 +1222,11 @@ export function DungeonMiniMap({
 
       {!collapsed && (
         <>
-          <div className="flex items-center justify-center">{renderSvgMap()}</div>
+          <div className="flex items-center justify-center overflow-hidden">{renderSvgMap()}</div>
 
           {/* 2px Crisp Exploration Progress Bar */}
           <div
-            className="mt-1 h-[3px] w-full overflow-hidden border border-slate-800/90 bg-slate-950/90"
+            className="mt-1 h-[2px] w-full overflow-hidden border border-slate-800/90 bg-slate-950/90"
             aria-hidden="true"
           >
             <div
@@ -1236,9 +1238,9 @@ export function DungeonMiniMap({
           </div>
 
           {/* Compact Inline Legend Pill / Live Hover Tooltip (zero viewport clutter) */}
-          <div className="mt-1 hidden h-4 items-center justify-between gap-1 text-[8.5px] font-bold sm:flex [@media(max-height:480px)]:hidden">
+          <div className="mt-1 hidden h-3.5 items-center justify-between gap-1 text-[8px] font-bold sm:flex [@media(max-height:480px)]:hidden">
             {hoveredInfo ? (
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 border border-slate-700/80 bg-slate-950/90 px-1.5 py-0.5 leading-none">
+              <div className="flex min-w-0 flex-1 items-center justify-between gap-1 border border-slate-700/80 bg-slate-950/90 px-1 py-0.5 leading-none">
                 <span className="flex min-w-0 items-center gap-1 truncate">
                   <span
                     className="inline-block h-1.5 w-1.5 shrink-0 border"
@@ -1256,7 +1258,7 @@ export function DungeonMiniMap({
             ) : (
               <div
                 title="图例：蓝框=当前 · 红框=Boss · 金框=宝藏/圣物 · 紫/青=商店/休整 · 虚框=未探（悬停房间查看详情，按 M 看全图）"
-                className="flex w-full items-center justify-between gap-1 border border-slate-800/90 bg-slate-950/75 px-1.5 py-0.5 leading-none text-slate-300"
+                className="flex w-full items-center justify-between gap-1 border border-slate-800/90 bg-slate-950/75 px-1 py-0.5 leading-none text-slate-300"
               >
                 <span className="inline-flex items-center gap-0.5 text-sky-200">
                   <span className="inline-block h-1.5 w-1.5 border border-sky-400 bg-yellow-200" />
@@ -1269,10 +1271,6 @@ export function DungeonMiniMap({
                 <span className="inline-flex items-center gap-0.5 text-amber-200">
                   <span className="inline-block h-1.5 w-1.5 border border-yellow-300 bg-amber-900" />
                   <span>宝</span>
-                </span>
-                <span className="inline-flex items-center gap-0.5 text-teal-200">
-                  <span className="inline-block h-1.5 w-1.5 border border-teal-300 bg-purple-900" />
-                  <span>商/休</span>
                 </span>
                 {hasSecretRoomOnFloor && (
                   <span className="inline-flex items-center gap-0.5 text-rose-200">

@@ -31,6 +31,7 @@ import {
   type PetTrickId,
 } from '../lib/petBonding';
 import {
+  consumeCookedPantryDish,
   getCookingRecipeById,
   loadCookingState,
   type CookingRecipeDef,
@@ -498,16 +499,17 @@ export function PetCareModal({
     () => getPetTrickStatus(bondState),
     [bondState, trickRefreshTick]
   );
-  const recentCookedDishes = useMemo(() => {
-    const unlockedIds = Object.keys(cookingState.cookedCounts).filter(
-      (id) => (cookingState.cookedCounts[id] ?? 0) > 0
+  const pantryCookedDishes = useMemo(() => {
+    const pantry = cookingState.cookedPantry ?? {};
+    const stockedIds = Object.keys(pantry).filter(
+      (id) => (pantry[id] ?? 0) > 0
     );
-    return unlockedIds
+    return stockedIds
       .slice(-3)
       .reverse()
       .map((id) => getCookingRecipeById(id))
       .filter((recipe): recipe is CookingRecipeDef => Boolean(recipe));
-  }, [cookingState.cookedCounts]);
+  }, [cookingState.cookedPantry]);
 
   const homemadeCooldownSec = Math.max(
     0,
@@ -960,7 +962,17 @@ export function PetCareModal({
       return;
     }
 
-    const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
+    const consumed = consumeCookedPantryDish(dish.id);
+    setCookingState(consumed.state);
+    if (!consumed.ok) {
+      soundEngine.playHurt();
+      const emptyLine = `「${dish.name}」的食橱库存已吃完，去像素厨房烹制并装盘入库就能继续投喂啦！`;
+      setDialogue(emptyLine);
+      showToast('warn', '亲手料理库存不足', emptyLine);
+      return;
+    }
+
+    const perfectCount = consumed.state.perfectCounts[dish.id] ?? 0;
     const xpGained = getHomemadeDishXp(dish, perfectCount);
     const current = loadPetBondState();
     const prevLevelInfo = getPetLevelInfo(current.xp);
@@ -1003,7 +1015,7 @@ export function PetCareModal({
       showToast(
         'levelup',
         `亲手料理触发升级至 Lv.${nextLevelInfo.level}「${nextLevelInfo.title}」！`,
-        `开启升级礼盒：获赠 +${levelUpGiftCoins} 蜜罐币 · 羁绊加成提升至 +${nextLevelInfo.level * 2}%`
+        `开启升级礼盒：获赠 +${levelUpGiftCoins} 蜜罐币 · 羁绊加成提升至 +${nextLevelInfo.level * 2}%（余库存 ×${consumed.remaining}）`
       );
     } else {
       soundEngine.playHeal();
@@ -1012,7 +1024,7 @@ export function PetCareModal({
       showToast(
         'care',
         `投喂亲手料理「${dish.name}」· +${xpGained} XP`,
-        `${pet.name}幸福地转起了圈圈${perfectTag}`
+        `${pet.name}幸福地转起了圈圈${perfectTag}（剩余库存 ×${consumed.remaining}）`
       );
     }
   };
@@ -1572,21 +1584,21 @@ export function PetCareModal({
                       <PixelUiIcon name="clock" size={11} />
                       <span>消化中 · {homemadeCooldownSec}s</span>
                     </span>
-                  ) : recentCookedDishes.length > 0 ? (
+                  ) : pantryCookedDishes.length > 0 ? (
                     <span className="truncate text-[10px] font-bold tabular-nums text-[#754a26]">
-                      免费爱心加餐 · 最近 {recentCookedDishes.length} 道拿手菜
+                      消耗 1 份食橱库存 · 可投喂 {pantryCookedDishes.length} 道料理
                     </span>
                   ) : (
                     <span className="shrink-0 text-[10px] font-bold text-[#754a26]">
-                      尚未解锁厨房料理
+                      食橱暂无料理库存
                     </span>
                   )}
                 </div>
 
-                {recentCookedDishes.length > 0 ? (
+                {pantryCookedDishes.length > 0 ? (
                   <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2">
-                    {recentCookedDishes.map((dish) => {
-                      const cookedCount = cookingState.cookedCounts[dish.id] ?? 0;
+                    {pantryCookedDishes.map((dish) => {
+                      const pantryStock = cookingState.cookedPantry?.[dish.id] ?? 0;
                       const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
                       const xpReward = getHomemadeDishXp(dish, perfectCount);
                       const rarityMeta = TOWN_RARITY_META[dish.rarity];
@@ -1620,12 +1632,12 @@ export function PetCareModal({
                           </div>
 
                           <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold tabular-nums text-[#754a26]">
-                            <span>已做 ×{cookedCount}</span>
+                            <span className="font-black text-[#451a03]">库存 ×{pantryStock}</span>
                             {perfectCount > 0 && (
                               <span className="inline-flex items-center gap-0.5 font-black text-[#b45309]">
                                 <span>·</span>
                                 <PixelUiIcon name="star" size={10} />
-                                <span>×{perfectCount}</span>
+                                <span>三星</span>
                               </span>
                             )}
                           </div>
@@ -1657,7 +1669,7 @@ export function PetCareModal({
                       <strong className="font-black text-[#9a3412]">
                         「像素烹饪厨房」
                       </strong>{' '}
-                      掌勺解锁任意暖炉菜谱，即可在此免费投喂给 {pet.name} 品尝！
+                      掌勺并选择「装盘入库」，即可在此消耗库存投喂给 {pet.name} 品尝！
                     </p>
                   </div>
                 )}

@@ -111,6 +111,8 @@ function resolveDormQuickActionIcon(action: DormQuickAction): PixelUiIconName {
 
 export interface DungeonTouchControlsProps {
   mode?: 'dungeon' | 'dorm';
+  /** Optional parent-controlled visibility toggle; when omitted, defaults OFF on fine-pointer non-touch desktop and ON on touch/coarse-pointer devices (honoring persisted user preference). */
+  enabled?: boolean;
   onDirectionChange: (dirs: TouchDirectionState) => void;
   onActionChange?: (action: DungeonTouchAction, pressed: boolean) => void;
   /** Quick tap actions rendered when mode === 'dorm' */
@@ -133,6 +135,42 @@ export interface DungeonTouchControlsProps {
   presetOverride?: TouchLayoutPresetId;
   /** Optional extra className for the root fixed container */
   className?: string;
+}
+
+const DUNGEON_TOUCH_PREF_KEY = 'dongdong_dungeon_touch_pref_v1';
+const DORM_TOUCH_PREF_KEY = 'dongdong_dorm_touch_pref_v1';
+const SHARED_TOUCH_PREF_KEY = 'dongdong_touch_controls_enabled_v1';
+
+function isFinePointerNonTouchDesktop(): boolean {
+  if (typeof window === 'undefined') return false;
+  const isCoarse =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
+  const touchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0;
+  return !isCoarse && touchPoints === 0;
+}
+
+function readPersistedTouchPref(mode: 'dungeon' | 'dorm'): boolean | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const modeKey = mode === 'dorm' ? DORM_TOUCH_PREF_KEY : DUNGEON_TOUCH_PREF_KEY;
+    const modeVal = window.localStorage.getItem(modeKey);
+    if (modeVal === '1' || modeVal === 'true') return true;
+    if (modeVal === '0' || modeVal === 'false') return false;
+
+    const sharedVal = window.localStorage.getItem(SHARED_TOUCH_PREF_KEY);
+    if (sharedVal === '1' || sharedVal === 'true') return true;
+    if (sharedVal === '0' || sharedVal === 'false') return false;
+  } catch {
+    // Ignore storage access errors in restricted/private environments
+  }
+  return null;
+}
+
+function resolveDefaultTouchEnabled(mode: 'dungeon' | 'dorm'): boolean {
+  const persisted = readPersistedTouchPref(mode);
+  if (persisted !== null) return persisted;
+  return !isFinePointerNonTouchDesktop();
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -570,6 +608,7 @@ function DraggableControlWrapper({
 
 export function DungeonTouchControls({
   mode = 'dungeon',
+  enabled,
   onDirectionChange,
   onActionChange,
   dormActions,
@@ -585,6 +624,7 @@ export function DungeonTouchControls({
   presetOverride,
   className = '',
 }: DungeonTouchControlsProps) {
+  const [touchEnabled, setTouchEnabled] = useState<boolean>(() => resolveDefaultTouchEnabled(mode));
   const reducedMotion = usePrefersReducedMotion();
   const stickBaseRef = useRef<HTMLDivElement | null>(null);
   const stickPointerIdRef = useRef<number | null>(null);
@@ -749,11 +789,62 @@ export function DungeonTouchControls({
     emitDirs(ZERO_DIRS);
   }, [emitDirs]);
 
+  // Auto-sync touch visibility on pointer-capability, storage, or real touch-input changes
   useEffect(() => {
-    if (editMode) {
+    const syncTouchCapability = () => {
+      setTouchEnabled(resolveDefaultTouchEnabled(mode));
+    };
+    syncTouchCapability();
+
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === null ||
+        e.key === DUNGEON_TOUCH_PREF_KEY ||
+        e.key === DORM_TOUCH_PREF_KEY ||
+        e.key === SHARED_TOUCH_PREF_KEY
+      ) {
+        syncTouchCapability();
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && readPersistedTouchPref(mode) === null) {
+        setTouchEnabled(true);
+      }
+    };
+
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+
+    let mq: MediaQueryList | null = null;
+    if (typeof window.matchMedia === 'function') {
+      mq = window.matchMedia('(pointer: coarse)');
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', syncTouchCapability);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(syncTouchCapability);
+      }
+    }
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pointerdown', onPointerDown);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', syncTouchCapability);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(syncTouchCapability);
+        }
+      }
+    };
+  }, [mode]);
+
+  const isVisible = editMode || (typeof enabled === 'boolean' ? enabled : touchEnabled);
+
+  useEffect(() => {
+    if (editMode || !isVisible) {
       resetStick();
     }
-  }, [editMode, resetStick]);
+  }, [editMode, isVisible, resetStick]);
 
   useEffect(() => {
     const handleBlur = () => resetStick();
@@ -1075,6 +1166,10 @@ export function DungeonTouchControls({
           { id: 'preview-2', icon: 'settings', label: '快捷操作 2', onPress: () => {} },
         ]
       : [];
+
+  if (!isVisible) {
+    return null;
+  }
 
   return (
     <div

@@ -44,7 +44,7 @@ export interface ActionMeta {
 
 export const DUNGEON_ACTIONS: ActionMeta[] = [
   { id: 'attack', label: '武器攻击 / 连射', emoji: '✦', desc: '朝鼠标光标方向攻击（长按可连射）', allowHold: true },
-  { id: 'dash', label: '暗影冲刺', emoji: '»', desc: '高速无敌位移（需解锁蛾翼披风）' },
+  { id: 'dash', label: '暗影冲刺', emoji: '»', desc: '高速无敌闪避位移，可穿越弹幕、敌人与陷阱' },
   { id: 'spell', label: '灵魂冲击波', emoji: '★', desc: '消耗 25 灵魂向光标发射强力穿透波' },
   { id: 'jump', label: '跳跃 / 二段跳', emoji: '▲', desc: '仅空格跳跃与二段跳（上下键不触发跳跃）' },
   { id: 'moveLeft', label: '向左移动', emoji: '←', desc: '角色向左奔跑', allowHold: true },
@@ -64,7 +64,7 @@ export const DEFAULT_KEYBINDS: KeybindMap = {
   attack: ['mouse0', 'j'],
   dash: ['shift', 'k'],
   spell: ['mouse2', 'u'],
-  heal: ['l', 'h'],
+  heal: ['q', 'h'],
   interact: ['e', 'f'],
 };
 
@@ -75,6 +75,7 @@ export const PRESET_RIGHT_CLICK_DASH: KeybindMap = {
   ...DEFAULT_KEYBINDS,
   dash: ['mouse2', 'shift'],
   spell: ['q', 'u'],
+  heal: ['r', 'h'],
 };
 
 /**
@@ -84,7 +85,7 @@ export const KEYBIND_PRESETS: readonly KeybindPreset[] = [
   {
     id: 'classic_wasd',
     name: '经典 WASD + 鼠键',
-    summary: 'WASD / 方向键移动，空格跳跃，鼠标左键 / J 攻击，Shift / K 冲刺，鼠标右键 / U 魂波，L / H 回血，E / F 交互',
+    summary: 'WASD / 方向键移动，空格跳跃，鼠标左键 / J 攻击，Shift / K 冲刺，鼠标右键 / U 魂波，Q / H 回血，E / F 交互',
     binds: {
       moveLeft: ['a', 'arrowleft'],
       moveRight: ['d', 'arrowright'],
@@ -94,7 +95,7 @@ export const KEYBIND_PRESETS: readonly KeybindPreset[] = [
       attack: ['mouse0', 'j'],
       dash: ['shift', 'k'],
       spell: ['mouse2', 'u'],
-      heal: ['l', 'h'],
+      heal: ['q', 'h'],
       interact: ['e', 'f'],
     },
   },

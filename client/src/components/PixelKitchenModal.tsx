@@ -631,6 +631,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [freshCropStock, setFreshCropStock] = useState<number>(() => getFreshCropStock());
   const [usedFreshFishActive, setUsedFreshFishActive] = useState<boolean>(false);
   const [usedFreshCropActive, setUsedFreshCropActive] = useState<boolean>(false);
+  const [paidIngredientCostActive, setPaidIngredientCostActive] = useState<number>(0);
   const [pantryDishes, setPantryDishes] = useState(() => getPantryDishList());
   const [equippedMeal, setEquippedMeal] = useState(() => getEquippedDungeonMealBuff());
   const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
@@ -643,6 +644,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const recipeRef = useRef<CookingRecipeDef>(COOKING_RECIPES[0]);
   const usedFreshFishRef = useRef<boolean>(false);
   const usedFreshCropRef = useRef<boolean>(false);
+  const paidIngredientCostRef = useRef<number>(0);
   const freshFishStockRef = useRef<number>(getFreshFishStock());
   const freshCropStockRef = useRef<number>(getFreshCropStock());
   const needlePosRef = useRef<number>(0.15);
@@ -782,8 +784,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     setRamianUpgradedLastCook(false);
     usedFreshFishRef.current = false;
     usedFreshCropRef.current = false;
+    paidIngredientCostRef.current = 0;
     setUsedFreshFishActive(false);
     setUsedFreshCropActive(false);
+    setPaidIngredientCostActive(0);
     setGiftingRecipeId(null);
     needlePosRef.current = 0.2;
     needleDirRef.current = 1;
@@ -817,8 +821,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       );
       usedFreshFishRef.current = false;
       usedFreshCropRef.current = false;
+      paidIngredientCostRef.current = 0;
       setUsedFreshFishActive(false);
       setUsedFreshCropActive(false);
+      setPaidIngredientCostActive(0);
       const nextFish = getFreshFishStock();
       setFreshFishStock(nextFish);
       freshFishStockRef.current = nextFish;
@@ -858,10 +864,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
     const usedFish = Boolean(result.usedFreshFish);
     const usedCrop = Boolean(result.usedFreshCrop);
+    const paidCost = Math.max(0, result.coinsSpent);
     usedFreshFishRef.current = usedFish;
     usedFreshCropRef.current = usedCrop;
+    paidIngredientCostRef.current = paidCost;
     setUsedFreshFishActive(usedFish);
     setUsedFreshCropActive(usedCrop);
+    setPaidIngredientCostActive(paidCost);
     if (usedFish) {
       showToast(
         'pantry',
@@ -923,14 +932,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       const recipe = recipeRef.current;
       const wasFreshIngredient =
         usedFreshFishRef.current || usedFreshCropRef.current;
+      const paidIngredientCost = paidIngredientCostRef.current;
       const masteryStars: DishMasteryStars =
-        wasFreshIngredient || grade === 'perfect'
-          ? 3
-          : grade === 'good'
-            ? 2
-            : 1;
+        grade === 'perfect' ? 3 : grade === 'good' ? 2 : 1;
       const outcome = recordCookOutcome(recipe.id, grade, action, {
         skipMastery: true,
+        usedFreshIngredient: wasFreshIngredient,
+        paidIngredientCost,
       });
 
       if (!outcome.ok) return;
@@ -947,8 +955,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
       setRamianUpgradedLastCook(false);
       usedFreshFishRef.current = false;
       usedFreshCropRef.current = false;
+      paidIngredientCostRef.current = 0;
       setUsedFreshFishActive(false);
       setUsedFreshCropActive(false);
+      setPaidIngredientCostActive(0);
       setPantryDishes(getPantryDishList());
       setEquippedMeal(getEquippedDungeonMealBuff());
 
@@ -967,8 +977,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           outcome.pantryAddedCount > 1 ? '（樱花温泉茶亭 +1 份）' : '';
         showToast(
           'pantry',
-          `已打包「${recipe.name}」×${outcome.pantryAddedCount} 进便当盒${bonusNote}`,
-          `可带进地牢触发专属行前增益，或赠送亲友赢取 +90/+140 羁绊值 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
+          `已装盘入库「${recipe.name}」×${outcome.pantryAddedCount}${bonusNote}`,
+          `已存入萌宠与便当食橱，可留给萌宠投喂、带进地牢或赠友 · 厨艺 +${outcome.chefXpGained} XP${titleTag}`
         );
       } else if (action === 'sell') {
         if (grade === 'perfect' || outcome.chefTitleUpgraded) {
@@ -978,15 +988,21 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         }
         spawnKitchenBurst('celebrate', grade);
         if (outcome.sellCapped) {
-          showToast(
-            'sell',
-            `今日摆摊满额 · 返还食材本金 +${outcome.coinsEarned} 蜜罐币`,
-            `${COOK_GRADE_META[grade].shortLabel} · 厨艺 +${outcome.chefXpGained} XP（今日 ${DAILY_COOK_SELL_PROFIT_LIMIT} 份高利售卖已用完，推荐改选打包便当或投喂萌宠）${titleTag}`
-          );
+          if (outcome.coinsEarned <= 0) {
+            showToast(
+              'sell',
+              '+0 蜜罐币（已达今日售卖上限）',
+              `${COOK_GRADE_META[grade].shortLabel} · 鲜摘免费下锅无食材本金返还 · 厨艺 +${outcome.chefXpGained} XP（推荐装盘入库或投喂萌宠）${titleTag}`
+            );
+          } else {
+            showToast(
+              'sell',
+              `今日摆摊满额 · 返还食材本金 +${outcome.coinsEarned} 蜜罐币`,
+              `${COOK_GRADE_META[grade].shortLabel} · 厨艺 +${outcome.chefXpGained} XP（今日 ${DAILY_COOK_SELL_PROFIT_LIMIT} 份高利售卖已用完，推荐改选装盘入库或投喂萌宠）${titleTag}`
+            );
+          }
         } else {
-          const net = wasFreshIngredient
-            ? outcome.coinsEarned
-            : outcome.coinsEarned - recipe.ingredientCost;
+          const net = outcome.coinsEarned - paidIngredientCost;
           showToast(
             grade === 'perfect' ? 'perfect' : 'sell',
             `售卖「${recipe.name}」+${outcome.coinsEarned} 蜜罐币（今日余 ${outcome.dailySellRemaining}/${DAILY_COOK_SELL_PROFIT_LIMIT}）`,
@@ -2217,12 +2233,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       >
                         <span className="inline-flex items-center gap-1 text-[11px] font-black">
                           <PixelUiIcon name="chest" size={12} />
-                          <span>打包进便当盒</span>
+                          <span>装盘入库</span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#ede9fe]">
                           {hasSakuraGazebo
-                            ? `入库 +${pantryPackQty} (茶亭+1)`
-                            : `入库 +${pantryPackQty} · 地牢/赠友`}
+                            ? `入库 +${pantryPackQty} · 萌宠/便当(茶亭+1)`
+                            : `入库 +${pantryPackQty} · 萌宠/地牢/赠友`}
                         </span>
                       </button>
 
@@ -2241,7 +2257,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                           <span>
                             {sellStatus.remainingToday > 0
                               ? `售卖 (${sellStatus.remainingToday}/${sellStatus.limit})`
-                              : `返本 (0/${sellStatus.limit})`}
+                              : paidIngredientCostActive > 0
+                                ? `返本 (0/${sellStatus.limit})`
+                                : `已达上限 (0/${sellStatus.limit})`}
                           </span>
                         </span>
                         <span className="mt-0.5 text-[10px] font-bold text-[#dcfce7]">
@@ -2251,7 +2269,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                               : usedFreshCropActive
                                 ? `+${activeRewards.sellCoins} 币 · 鲜蔬纯赚`
                                 : `+${activeRewards.sellCoins} 币 · 净 +${activeRewards.netProfit}`
-                            : `返本 +${selectedRecipe.ingredientCost} 币`}
+                            : paidIngredientCostActive > 0
+                              ? `返本 +${paidIngredientCostActive} 币`
+                              : '+0 蜜罐币（已达今日售卖上限）'}
                         </span>
                       </button>
 

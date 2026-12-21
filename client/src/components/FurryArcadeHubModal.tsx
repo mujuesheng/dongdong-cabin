@@ -187,7 +187,7 @@ const ARCADE_GAMES: Array<{
     title: '躺平发育·猛鬼宿舍',
     tag: '塔防/扮演鬼',
     difficulty: '难度：经典 / 无尽 / 猎梦者模式',
-    desc: '抢宿舍关门躺平建11种炮台电塔，或切换【猎梦者模式】亲自扮演猛鬼用Q/E/R技能破门！',
+    desc: '抢宿舍关门躺平建15种防御建筑，或切换【猎梦者模式】亲自扮演猛鬼用Q/E/R技能破门！',
     gradient: 'from-violet-950/90 to-rose-950/85',
     border: 'border-violet-400/70',
   },
@@ -912,10 +912,10 @@ export function FurryArcadeHubModal({
               aria-label="街机生涯荣誉条"
               className="flex shrink-0 flex-col gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#190d33] px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:py-1.5"
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
                 {/* Left: 街机生涯荣誉条 */}
                 <div
-                  className="flex min-w-0 items-center gap-2.5"
+                  className="flex min-w-0 flex-1 items-center gap-2.5"
                   title={
                     favoriteGame
                       ? `街机生涯荣誉 · 最常玩：${favoriteGame.title}（${metaSummary.playedCounts[favoriteGame.id] ?? 0} 局）`
@@ -925,20 +925,20 @@ export function FurryArcadeHubModal({
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#2b1457] shadow-[inset_0_2px_0_rgba(232,121,249,0.28)]">
                     <PixelUiIcon name="trophy" size={16} />
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-purple-100">
-                      <span>街机生涯荣誉</span>
-                      <span className="font-mono tabular-nums text-amber-300">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs font-black text-purple-100">
+                      <span className="shrink-0">街机生涯荣誉</span>
+                      <span className="shrink-0 font-mono tabular-nums text-amber-300">
                         {careerStats.totalStars} / {careerStats.maxStars} ★
                       </span>
-                      <span className="inline-flex items-center gap-1 border border-fuchsia-400/65 bg-fuchsia-950/75 px-1.5 py-0 text-[10px] font-black tabular-nums text-fuchsia-200">
+                      <span className="inline-flex shrink-0 items-center gap-1 border border-fuchsia-400/65 bg-fuchsia-950/75 px-1.5 py-0 text-[10px] font-black tabular-nums text-fuchsia-200">
                         <PixelUiIcon name="crown" size={11} />
                         <span>三星大师 {careerStats.masteredCount} 款</span>
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <div className="mt-1 flex flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap">
                       <div
-                        className="h-2 w-36 overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c061c] sm:w-44"
+                        className="h-2 w-28 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c061c] sm:w-36"
                         role="progressbar"
                         aria-valuenow={careerStats.totalStars}
                         aria-valuemin={0}
@@ -950,10 +950,10 @@ export function FurryArcadeHubModal({
                           style={{ width: `${masteryPct}%` }}
                         />
                       </div>
-                      <span className="font-mono text-[10px] font-bold tabular-nums text-cyan-200/90">
+                      <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-cyan-200/90">
                         {masteryPct}%
                       </span>
-                      <span className="text-[10px] font-bold tabular-nums text-purple-200/75">
+                      <span className="shrink-0 text-[10px] font-bold tabular-nums text-purple-200/75">
                         已体验 {careerStats.playedCount}/{availableGames.length} · 累计 {careerStats.totalPlays} 局
                       </span>
                     </div>
@@ -962,29 +962,29 @@ export function FurryArcadeHubModal({
 
                 {/* Right: Daily Featured Challenge Card */}
                 {featuredGame && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/70 via-[#2a134d]/90 to-fuchsia-950/75 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(253,224,71,0.25)] sm:flex-nowrap">
+                  <div className="flex max-w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/70 via-[#2a134d]/90 to-fuchsia-950/75 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(253,224,71,0.25)]">
                     <div className="flex min-w-0 items-center gap-2">
                       <PixelArcadeCartridgeIcon id={featuredGame.id} size={22} />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[10px] font-black tracking-wide text-amber-300">
-                          <span>✦ 今日推荐挑战</span>
+                        <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[10px] font-black tracking-wide text-amber-300">
+                          <span className="shrink-0 whitespace-nowrap">✦ 今日推荐挑战</span>
                           {!dailyState.played && (
-                            <span className="border border-cyan-300/60 bg-cyan-950/80 px-1 py-0 text-[9px] text-cyan-200">
+                            <span className="shrink-0 whitespace-nowrap border border-cyan-300/60 bg-cyan-950/80 px-1 py-0 text-[9px] text-cyan-200">
                               进行中
                             </span>
                           )}
                           {dailyState.played && !dailyState.claimed && (
-                            <span className="border border-amber-300 bg-amber-500/25 px-1 py-0 text-[9px] text-amber-200">
+                            <span className="shrink-0 whitespace-nowrap border border-amber-300 bg-amber-500/25 px-1 py-0 text-[9px] text-amber-200">
                               已完成
                             </span>
                           )}
                           {dailyState.claimed && (
-                            <span className="border border-emerald-400/70 bg-emerald-950/85 px-1 py-0 text-[9px] tabular-nums text-emerald-200">
+                            <span className="shrink-0 whitespace-nowrap border border-emerald-400/70 bg-emerald-950/85 px-1 py-0 text-[9px] tabular-nums text-emerald-200">
                               {claimFlash ? `+${DAILY_ARCADE_CHALLENGE_REWARD} 已入账` : '已达成'}
                             </span>
                           )}
                         </div>
-                        <div className="truncate text-xs font-black text-white">
+                        <div className="max-w-[200px] truncate whitespace-nowrap text-xs font-black text-white">
                           {featuredGame.title}
                         </div>
                       </div>
@@ -994,7 +994,7 @@ export function FurryArcadeHubModal({
                       <button
                         type="button"
                         onClick={() => handleCardClick(featuredGame.id)}
-                        className="px-btn px-btn-accent shrink-0 !px-2.5 !py-1 text-[11px]"
+                        className="px-btn px-btn-accent shrink-0 whitespace-nowrap !px-2.5 !py-1 text-[11px]"
                       >
                         <PixelUiIcon name="play" size={12} />
                         <span>立即开玩</span>
@@ -1003,13 +1003,13 @@ export function FurryArcadeHubModal({
                       <button
                         type="button"
                         onClick={handleClaimDailyChallenge}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 border-2 border-[#0a0518] bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-2.5 py-1 text-[11px] font-black tabular-nums text-[#261304] shadow-[0_0_12px_rgba(251,191,36,0.55),inset_0_2px_0_#fef3c7,0_2px_0_#0a0518] transition hover:brightness-110 active:translate-y-0.5"
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-2 border-[#0a0518] bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-2.5 py-1 text-[11px] font-black tabular-nums text-[#261304] shadow-[0_0_12px_rgba(251,191,36,0.55),inset_0_2px_0_#fef3c7,0_2px_0_#0a0518] transition hover:brightness-110 active:translate-y-0.5"
                       >
                         <PixelUiIcon name="honey" size={12} />
                         <span>领取 +{DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币</span>
                       </button>
                     ) : (
-                      <span className="inline-flex shrink-0 items-center gap-1 border-2 border-emerald-400/75 bg-emerald-950/90 px-2.5 py-1 text-[11px] font-black text-emerald-200">
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 border-emerald-400/75 bg-emerald-950/90 px-2.5 py-1 text-[11px] font-black text-emerald-200">
                         <PixelUiIcon name="check" size={12} />
                         <span>今日已领 ✓</span>
                       </span>
@@ -1020,8 +1020,8 @@ export function FurryArcadeHubModal({
 
               {/* Quick-Launch Recent Games Row (only shown when recentGameIds.length > 0) */}
               {recentGames.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-purple-400/20 pt-1.5">
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black tracking-wide text-cyan-200/90">
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap border-t border-purple-400/20 pt-1.5">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-black tracking-wide text-cyan-200/90">
                     <PixelUiIcon name="clock" size={11} />
                     <span>最近游玩</span>
                   </span>
@@ -1034,7 +1034,7 @@ export function FurryArcadeHubModal({
                         type="button"
                         onClick={() => handleCardClick(rg.id)}
                         title={`快速启动：${rg.title}（已玩 ${rgPlays} 次）`}
-                        className="inline-flex max-w-[180px] cursor-pointer items-center gap-1.5 border border-cyan-400/55 bg-[#23124a]/90 px-2 py-0.5 text-[11px] font-bold text-purple-100 shadow-[inset_0_1px_0_rgba(165,243,252,0.2)] transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-[#2f1864] hover:text-white active:translate-y-0"
+                        className="inline-flex max-w-[168px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-cyan-400/55 bg-[#23124a]/90 px-2 py-0.5 text-[11px] font-bold text-purple-100 shadow-[inset_0_1px_0_rgba(165,243,252,0.2)] transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-[#2f1864] hover:text-white active:translate-y-0"
                       >
                         <PixelArcadeCartridgeIcon id={rg.id} size={15} />
                         <span className="truncate">{rg.title}</span>

@@ -244,12 +244,14 @@ export function FarmSeedBar({
 
   let matureCount = 0;
   let plantableCount = 0;
+  let plantableNetCost = 0;
   let waterableCount = 0;
   const plantedCounts = new Map<string, number>();
 
   for (const plot of localFarmState.plots) {
     if (isEmptyPlot(plot)) {
       plantableCount += 1;
+      plantableNetCost += activeCrop.seedCost;
       continue;
     }
     const cid = normalizeFarmCropId(plot.cropId);
@@ -258,7 +260,10 @@ export function FarmSeedBar({
       matureCount += 1;
     } else {
       if (plot.stage === 0 && cid !== selectedId) {
+        const prevCrop = FARM_CROPS.find((c) => c.id === cid);
+        const prevRefund = prevCrop ? Math.max(0, prevCrop.seedCost) : 0;
         plantableCount += 1;
+        plantableNetCost += activeCrop.seedCost - prevRefund;
       }
       if (isWaterablePlot(plot)) {
         waterableCount += 1;
@@ -333,9 +338,7 @@ export function FarmSeedBar({
     showBatchToast(
       'plant',
       `一键全种「${activeCrop.name}」×${res.plantedCount}`,
-      res.totalCost > 0
-        ? `消耗 ${res.totalCost} 蜜罐币 · ${res.message || '全部空地已播下新苗'}`
-        : res.message || '已免费播下新苗'
+      res.message || '全部空地已播下新苗'
     );
   };
 
@@ -447,12 +450,12 @@ export function FarmSeedBar({
               soundEngine.playClick();
               onBuySprinkler();
             }}
-            title={`购买自动洒水器（${SPRINKLER_COST} 蜜罐币，1.5× 加速）`}
+            title={`购买自动洒水器（${SPRINKLER_COST} 蜜罐币，全田生长速度 1.5×）`}
             className={`px-btn focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${canAffordSprinkler ? '' : 'opacity-65'}`}
           >
             <PixelUiIcon name="rain" size={13} />
-            <PixelUiIcon name="honey" size={12} />
-            <span className="font-mono tabular-nums">{SPRINKLER_COST}</span>
+            <span className="whitespace-nowrap">洒水</span>
+            <span className="font-mono whitespace-nowrap tabular-nums">{SPRINKLER_COST}币</span>
           </button>
         )}
       </div>
@@ -478,8 +481,12 @@ export function FarmSeedBar({
         <button
           type="button"
           onClick={handlePlantAll}
-          title={`用「${activeCrop.name}」（${activeCrop.seedCost} 币/块）一键播满可种田块${
-            plantableCount > 0 ? `（预计 ${plantableCount * activeCrop.seedCost} 币）` : ''
+          title={`用「${activeCrop.name}」（${activeCrop.seedCost} 币/块）一键替换新苗田块${
+            plantableCount > 0
+              ? plantableNetCost < 0
+                ? `（退还旧苗差价 +${Math.abs(plantableNetCost)} 币）`
+                : `（自动退还旧苗费 · 预计净消耗 ${plantableNetCost} 币）`
+              : ''
           }`}
           className={`px-btn !px-2 !py-0.5 !text-[11px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f59e0b] ${
             plantableCount > 0 ? 'px-btn-accent' : 'opacity-65'

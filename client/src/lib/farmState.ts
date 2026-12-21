@@ -141,6 +141,10 @@ export interface BatchPlantFarmResult {
   ok: boolean;
   plantedCount: number;
   totalCost: number;
+  /** Honey Coins refunded from overwritten paid Stage-0 seedlings. */
+  refundedCoins?: number;
+  /** Net Honey Coin delta spent (>0 spent, <0 net refunded to wallet). */
+  netCost?: number;
   state: FarmState;
   message: string;
 }
@@ -749,25 +753,20 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
   }
 
   let availableCoins = getTownHoneyCoins();
-  if (availableCoins < targetCrop.seedCost) {
-    return {
-      ok: false,
-      plantedCount: 0,
-      totalCost: 0,
-      state: current,
-      message: `蜜罐币不足，购买「${targetCrop.name}」种子需要 ${targetCrop.seedCost} 蜜罐币。`,
-    };
-  }
-
   const eligibleSet = new Set(eligibleIndices);
   let plantedCount = 0;
-  let totalCost = 0;
+  let totalRefunded = 0;
+  let netCostDelta = 0;
 
   const nextPlots: FarmPlotState[] = current.plots.map((plot, idx) => {
     if (!eligibleSet.has(idx)) return plot;
-    if (availableCoins < targetCrop.seedCost) return plot;
-    availableCoins -= targetCrop.seedCost;
-    totalCost += targetCrop.seedCost;
+    const prevCrop = resolveFarmCrop(plot.cropId);
+    const refund = Math.max(0, prevCrop.seedCost);
+    const netPlotCost = targetCrop.seedCost - refund;
+    if (availableCoins + refund < targetCrop.seedCost) return plot;
+    availableCoins = availableCoins + refund - targetCrop.seedCost;
+    totalRefunded += refund;
+    netCostDelta += netPlotCost;
     plantedCount += 1;
     return {
       cropId: targetCrop.id,
@@ -776,8 +775,20 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     };
   });
 
-  if (totalCost > 0) {
-    addTownHoneyCoins(-totalCost);
+  if (plantedCount === 0) {
+    return {
+      ok: false,
+      plantedCount: 0,
+      totalCost: 0,
+      refundedCoins: 0,
+      netCost: 0,
+      state: current,
+      message: `蜜罐币不足，购买「${targetCrop.name}」种子需要 ${targetCrop.seedCost} 蜜罐币。`,
+    };
+  }
+
+  if (netCostDelta !== 0) {
+    addTownHoneyCoins(-netCostDelta);
   }
 
   const nextState = saveFarmSave({
@@ -786,15 +797,28 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     plots: nextPlots,
   });
 
+  const totalCost = Math.max(0, netCostDelta);
   const partial = plantedCount < eligibleIndices.length;
+  let costSummary: string;
+  if (netCostDelta < 0) {
+    costSummary = `退还旧苗差价 +${Math.abs(netCostDelta)} 蜜罐币`;
+  } else if (totalRefunded > 0) {
+    costSummary = `退还旧苗 ${totalRefunded} 币，净消耗 ${netCostDelta} 蜜罐币`;
+  } else if (netCostDelta > 0) {
+    costSummary = `消耗 ${netCostDelta} 蜜罐币`;
+  } else {
+    costSummary = '免费种子';
+  }
   const message = partial
-    ? `已播下 ${plantedCount} 块「${targetCrop.name}」（消耗 ${totalCost} 蜜罐币），其余新苗田块蜜罐币不足。`
-    : `已一键播下 ${plantedCount} 块「${targetCrop.name}」（消耗 ${totalCost} 蜜罐币）。`;
+    ? `已播下 ${plantedCount} 块「${targetCrop.name}」（${costSummary}），其余新苗田块蜜罐币不足。`
+    : `已一键播下 ${plantedCount} 块「${targetCrop.name}」（${costSummary}）。`;
 
   return {
     ok: plantedCount > 0,
     plantedCount,
     totalCost,
+    refundedCoins: totalRefunded,
+    netCost: netCostDelta,
     state: nextState,
     message,
   };

@@ -1557,12 +1557,12 @@ function createInitialSim() {
   return {
     roomId: '',
     checkpointRoom: '',
-    checkpointX: 140,
+    checkpointX: 196,
     checkpointY: 590,
-    parkourSafeX: 140,
+    parkourSafeX: 196,
     parkourSafeY: 590,
     activeCheckpointId: null as string | null,
-    px: 140,
+    px: 196,
     py: 590,
     vx: 0,
     vy: 0,
@@ -1575,6 +1575,7 @@ function createInitialSim() {
     attackBufferMs: 0,
     spellBufferMs: 0,
     healBufferMs: 0,
+    soulRejectFeedbackCdMs: 0,
     playerScaleX: 1,
     playerScaleY: 1,
     scaleTimerMs: 0,
@@ -1624,6 +1625,11 @@ function createInitialSim() {
     diveSlamCore: '#fef08a',
     diveSlamRainbow: false,
     floorTransition: null as FloorTransitionState | null,
+    deathSequence: null as {
+      elapsedMs: number;
+      durationMs: number;
+      sourceLabel: string;
+    } | null,
     arrivalBeamMs: 0,
     slashCooldownMs: 0,
     chargeActive: false,
@@ -2001,6 +2007,41 @@ export function HollowDungeonGame({
   const [showKeybinds, setShowKeybinds] = useState(false);
   const [editingTouchLayout, setEditingTouchLayout] = useState(false);
   const [inspectedWeaponIdx, setInspectedWeaponIdx] = useState<number | null>(null);
+  const inspectedWeaponIdxRef = useRef<number | null>(inspectedWeaponIdx);
+  inspectedWeaponIdxRef.current = inspectedWeaponIdx;
+  const [soulRejectPulse, setSoulRejectPulse] = useState<{
+    kind: 'spell' | 'heal';
+    seq: number;
+  } | null>(null);
+  const soulRejectSeqRef = useRef(0);
+  const soulRejectTimerRef = useRef<number | null>(null);
+  const triggerSoulOrbRejectPulse = useCallback((kind: 'spell' | 'heal') => {
+    const nextSeq = ++soulRejectSeqRef.current;
+    setSoulRejectPulse({ kind, seq: nextSeq });
+    if (soulRejectTimerRef.current !== null) {
+      window.clearTimeout(soulRejectTimerRef.current);
+    }
+    soulRejectTimerRef.current = window.setTimeout(() => {
+      setSoulRejectPulse((prev) => (prev && prev.seq === nextSeq ? null : prev));
+      soulRejectTimerRef.current = null;
+    }, 300);
+  }, []);
+  const formatCompactHudKey = (label: string): string => {
+    switch (label) {
+      case '鼠标左键':
+        return '左键';
+      case '鼠标右键':
+        return '右键';
+      case '鼠标中键':
+        return '中键';
+      case '鼠标侧键1':
+        return '侧键1';
+      case '鼠标侧键2':
+        return '侧键2';
+      default:
+        return label;
+    }
+  };
   const [clearRecords, setClearRecords] = useState<DungeonClearRecord[]>(() =>
     loadDungeonClearRecords()
   );
@@ -2531,9 +2572,14 @@ export function HollowDungeonGame({
     } catch {
       // ignore storage failures
     }
-    const coarseOnly =
-      window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches;
-    return coarseOnly || window.innerWidth < 900;
+    const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    const maxTouchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0;
+    // Fine-pointer desktop with zero touch points NEVER auto-enables virtual touch joysticks
+    if (!hasCoarsePointer && maxTouchPoints === 0) {
+      return false;
+    }
+    const coarseOnly = hasCoarsePointer && !window.matchMedia('(hover: hover)').matches;
+    return coarseOnly || (maxTouchPoints > 0 && window.innerWidth < 900);
   };
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
     detectTouchOrCompactViewport
@@ -2736,6 +2782,7 @@ export function HollowDungeonGame({
           if (len > 1) {
             const nextIdx = (activeSlotRef.current + 1) % len;
             setActiveSlot(nextIdx);
+            if (inspectedWeaponIdxRef.current !== null) setInspectedWeaponIdx(null);
             soundEngine.playClick();
           }
         }
@@ -3602,6 +3649,8 @@ export function HollowDungeonGame({
     }
 
     const safe = findSafeRoomPoint(def, spawnX, spawnY);
+    if (inspectedWeaponIdxRef.current !== null) setInspectedWeaponIdx(null);
+    sim.deathSequence = null;
     sim.roomId = nextId;
     sim.px = safe.x;
     sim.py = safe.y;
@@ -3723,10 +3772,23 @@ export function HollowDungeonGame({
       }
     }
 
-    snapCameraToPlayer(sim.cam, spawnX, spawnY - 18, def.width, def.height);
+    snapCameraToPlayer(sim.cam, safe.x, safe.y - 18, def.width, def.height);
+    sim.camRenderX = Math.round(sim.cam.x);
+    sim.camRenderY = Math.round(sim.cam.y);
 
     // Generate rich Dead Cells / Hollow Knight environmental props, breakable props & cracked secret walls!
     sim.roomProps = generateRoomProps(def, map.seed);
+    if (def.kind === 'start') {
+      const benchX = def.bench?.x ?? 128;
+      for (const prop of sim.roomProps) {
+        if (prop.kind === 'signpost') {
+          const minSafeSignX = Math.max(168, benchX + 44);
+          if (prop.x < minSafeSignX) {
+            prop.x = Math.min(def.width - 72, minSafeSignX);
+          }
+        }
+      }
+    }
     sim.destructibles = spawnRoomDestructibles(def, map.biome, map.seed, sim.brokenDestructibleIds);
     if (!(def.id in sim.secretWallsByRoom)) {
       const floorY = def.height - 44;
@@ -3941,7 +4003,7 @@ export function HollowDungeonGame({
     }
     const nextMap = generateFloorMap(stage, subFloor, undefined, runBiomesRef.current[stage]);
     const startRoom = nextMap.rooms[nextMap.startRoomId];
-    const startX = startRoom.bench ? startRoom.bench.x + 28 : 148;
+    const startX = startRoom.bench ? Math.max(196, startRoom.bench.x + 68) : 196;
     const startY = startRoom.bench ? startRoom.bench.y : startRoom.height - 48;
 
     const freshProg: FloorProgress = {
@@ -6537,6 +6599,8 @@ export function HollowDungeonGame({
         showClassSelectRef.current ||
         showInstructorRef.current ||
         showAdminRef.current ||
+        hallOfGodsOpenRef.current ||
+        trainingPickerOpenRef.current ||
         relicDraftRef.current !== null ||
         bossPostDraftRef.current !== null ||
         bossRushClearedRef.current ||
@@ -6555,6 +6619,10 @@ export function HollowDungeonGame({
         return;
       }
       if (k === 'escape') {
+        if (inspectedWeaponIdxRef.current !== null) {
+          setInspectedWeaponIdx(null);
+          return;
+        }
         if (mapExpandedRef.current) {
           setMapExpanded(false);
           return;
@@ -6571,6 +6639,7 @@ export function HollowDungeonGame({
         const inv = inventoryRef.current;
         if (num - 1 < inv.length) {
           setActiveSlot(num - 1);
+          if (inspectedWeaponIdxRef.current !== null) setInspectedWeaponIdx(null);
           soundEngine.playClick();
         }
         return;
@@ -8757,6 +8826,42 @@ export function HollowDungeonGame({
 
       if (sim.arrivalBeamMs > 0) sim.arrivalBeamMs = Math.max(0, sim.arrivalBeamMs - rawDt);
 
+      // Readable Normal-Mode Death Sequence (~760ms): crisp input freeze + dark crimson vignette + lethal source banner before bench reunion!
+      if (sim.deathSequence) {
+        sim.deathSequence.elapsedMs += rawDt;
+        sim.justPressed.clear();
+        const shakeMult = screenShakeEnabledRef.current ? 1 : 0;
+        const sh = stepCameraShakeOnly(sim.cam, rawDt);
+        const tShake = stepTraumaShake(rawDt);
+        sim.camRenderX = Math.round(sim.cam.x) + (sh.shakeOffsetX + tShake.ox) * shakeMult;
+        sim.camRenderY = Math.round(sim.cam.y) + (sh.shakeOffsetY + tShake.oy) * shakeMult;
+        for (const r of sim.shockRings) {
+          r.life -= rawDt;
+          r.radius = r.maxRadius * (1 - r.life / r.maxLife);
+        }
+        compactInPlace(sim.shockRings, (r) => r.life > 0);
+        for (const pt of sim.particles) {
+          pt.x += pt.vx * (rawDt / 16.67);
+          pt.y += pt.vy * (rawDt / 16.67);
+          pt.vy += (pt.gravity ?? 0) * (rawDt / 16.67);
+          pt.life -= rawDt;
+        }
+        compactInPlace(sim.particles, (p) => p.life > 0);
+        if (sim.deathSequence.elapsedMs >= sim.deathSequence.durationMs) {
+          const targetRoom = sim.checkpointRoom || map.startRoomId;
+          sim.deathSequence = null;
+          sim.hp = sim.maxHp;
+          sim.soul = Math.floor(sim.soul / 2);
+          enterRoom(targetRoom, sim.checkpointX, sim.checkpointY);
+          sim.invulnMs = 1100;
+          spawnRing(sim.px, sim.py - 18, 44, '#fef08a', 320);
+          spawnText(sim.px, sim.py - 44, '灵魂在长椅旁重新凝聚', '#fef08a');
+        }
+        renderFrame(now);
+        scheduleNextFrame();
+        return;
+      }
+
       // Smooth 940ms Portal-Warp Floor Transition state machine!
       if (sim.floorTransition) {
         const ft = sim.floorTransition;
@@ -8836,6 +8941,9 @@ export function HollowDungeonGame({
       if (sim.attackBufferMs > 0) sim.attackBufferMs = Math.max(0, sim.attackBufferMs - dt);
       if (sim.spellBufferMs > 0) sim.spellBufferMs = Math.max(0, sim.spellBufferMs - dt);
       if (sim.healBufferMs > 0) sim.healBufferMs = Math.max(0, sim.healBufferMs - dt);
+      if (sim.soulRejectFeedbackCdMs > 0) {
+        sim.soulRejectFeedbackCdMs = Math.max(0, sim.soulRejectFeedbackCdMs - dt);
+      }
       if (sim.grazeCdMs > 0) sim.grazeCdMs = Math.max(0, sim.grazeCdMs - dt);
       // Area-preserving player squash & stretch spring-back (easeOutBack + exponential settle cleanly to 1.0, 1.0!)
       if (sim.scaleTimerMs > 0) {
@@ -8993,6 +9101,9 @@ export function HollowDungeonGame({
 
       if (cutscenePlaying && (isActionInSet(kb, 'jump', jp) || isActionInSet(kb, 'attack', jp))) {
         skipCutscene(sim.cam);
+      }
+      if ((wantAttack || wantSpell) && inspectedWeaponIdxRef.current !== null) {
+        setInspectedWeaponIdx(null);
       }
 
       const useTouchAutoAim =
@@ -11802,51 +11913,62 @@ export function HollowDungeonGame({
       }
 
       // SOUL SPELL: VENGEFUL SPIRIT
-      if (wantSpell && sim.soul >= 25 && sim.spellCooldownMs <= 0) {
+      if (wantSpell && sim.spellCooldownMs <= 0) {
         sim.spellBufferMs = 0;
-        const aimAng = sim.aimAngle;
-        const aimCos = Math.cos(aimAng);
-        const aimSin = Math.sin(aimAng);
-        sim.soul -= 25;
-        sim.spellCooldownMs = 420;
-        sim.vx -= aimCos * 2.8;
-        addShake(sim.cam, 4.0, 140, -aimCos, -aimSin);
-        soundEngine.playDash();
-        pixelFxRef.current.spawn('mana_burst', sim.px + aimCos * 16, sim.py - 18 + aimSin * 14, {
-          scale: 0.52,
-          flip: aimCos < 0,
-          palette: 'arcane',
-          speed: 1.65,
-          maxDuration: 0.55,
-          sfx: false,
-        });
-        spawnRing(sim.px + aimCos * 14, sim.py - 18 + aimSin * 14, 32, '#ffffff', 220);
-        sim.projectiles.push({
-          kind: 'soulBlast',
-          x: sim.px + aimCos * 20,
-          y: sim.py - 18 + aimSin * 20,
-          vx: aimCos * 8.4,
-          vy: aimSin * 8.4,
-          angle: aimAng,
-          damage: 3.4,
-          radius: 15,
-          colorCore: '#ffffff',
-          colorOuter: '#38bdf8',
-          life: 980,
-          maxLife: 980,
-          pierceLeft: 8,
-          bouncesLeft: 0,
-          gravity: 0,
-          hitIds: new Set(),
-          trail: [],
-        });
+        if (sim.soul >= 25) {
+          const aimAng = sim.aimAngle;
+          const aimCos = Math.cos(aimAng);
+          const aimSin = Math.sin(aimAng);
+          sim.soul -= 25;
+          sim.spellCooldownMs = 420;
+          sim.vx -= aimCos * 2.8;
+          addShake(sim.cam, 4.0, 140, -aimCos, -aimSin);
+          soundEngine.playDash();
+          pixelFxRef.current.spawn('mana_burst', sim.px + aimCos * 16, sim.py - 18 + aimSin * 14, {
+            scale: 0.52,
+            flip: aimCos < 0,
+            palette: 'arcane',
+            speed: 1.65,
+            maxDuration: 0.55,
+            sfx: false,
+          });
+          spawnRing(sim.px + aimCos * 14, sim.py - 18 + aimSin * 14, 32, '#ffffff', 220);
+          sim.projectiles.push({
+            kind: 'soulBlast',
+            x: sim.px + aimCos * 20,
+            y: sim.py - 18 + aimSin * 20,
+            vx: aimCos * 8.4,
+            vy: aimSin * 8.4,
+            angle: aimAng,
+            damage: 3.4,
+            radius: 15,
+            colorCore: '#ffffff',
+            colorOuter: '#38bdf8',
+            life: 980,
+            maxLife: 980,
+            pierceLeft: 8,
+            bouncesLeft: 0,
+            gravity: 0,
+            hitIds: new Set(),
+            trail: [],
+          });
+        } else if (sim.soulRejectFeedbackCdMs <= 0) {
+          sim.soulRejectFeedbackCdMs = 340;
+          soundEngine.playLampSwitch(false);
+          triggerSoulOrbRejectPulse('spell');
+          spawnText(sim.px, sim.py - 38, '灵魂不足 25', '#7dd3fc');
+        }
       }
 
       // Focus Soul Heal
       if (wantHeal && getBindingRules().noHeal) {
         sim.healBufferMs = 0;
-        soundEngine.playClick();
-        spawnText(sim.px, sim.py - 38, '断泉之锁：禁止回血', '#f87171');
+        if (sim.soulRejectFeedbackCdMs <= 0) {
+          sim.soulRejectFeedbackCdMs = 340;
+          soundEngine.playLampSwitch(false);
+          triggerSoulOrbRejectPulse('heal');
+          spawnText(sim.px, sim.py - 38, '断泉之锁：禁止回血', '#f87171');
+        }
       } else if (wantHeal && sim.soul >= 33 && sim.hp < sim.maxHp) {
         sim.healBufferMs = 0;
         sim.soul -= 33;
@@ -11861,6 +11983,18 @@ export function HollowDungeonGame({
         spawnParticles(sim.px, sim.py - 18, '#ffffff', 22, 3.0, -0.04);
         spawnInteractAnim('soulFocus', sim.px, sim.py - 18, '#e0f2fe', 620);
         spawnText(sim.px, sim.py - 38, '+1 HP', '#34d399', true);
+      } else if (wantHeal) {
+        sim.healBufferMs = 0;
+        if (sim.soulRejectFeedbackCdMs <= 0) {
+          sim.soulRejectFeedbackCdMs = 340;
+          soundEngine.playLampSwitch(false);
+          triggerSoulOrbRejectPulse('heal');
+          if (sim.hp >= sim.maxHp) {
+            spawnText(sim.px, sim.py - 38, '生命已满', '#a7f3d0');
+          } else {
+            spawnText(sim.px, sim.py - 38, '灵魂不足 33', '#fda4af');
+          }
+        }
       }
 
       // INTERACT ([E]): Portal -> Chest -> Event Shrine -> Bench!
@@ -13684,8 +13818,10 @@ export function HollowDungeonGame({
       const hurtPlayer = (
         sourceX: number,
         isParkourHazard = false,
-        causeKind?: BossLethalCauseKind
+        causeKind?: BossLethalCauseKind,
+        sourceLabel?: string
       ) => {
+        if (sim.deathSequence) return;
         if (sim.dashInvulnMs > 0) {
           if (
             !isParkourHazard &&
@@ -13792,9 +13928,29 @@ export function HollowDungeonGame({
             spawnRing(sim.px, sim.py - 16, 44, '#f59e0b', 300);
             spawnText(sim.px, sim.py - 44, '绒锋试炼重聚 · 满血再战!', '#fde047');
           } else {
-            sim.soul = Math.floor(sim.soul / 2);
-            enterRoom(sim.checkpointRoom || map.startRoomId, sim.checkpointX, sim.checkpointY);
-            spawnText(sim.px, sim.py - 44, '灵魂在长椅旁重新凝聚', '#fef08a');
+            // Readable ~760ms normal-mode death beat (freeze + crimson vignette + lethal source banner) before bench reunion!
+            const lethalSourceLabel = sourceLabel
+              ? stripUiEmojis(sourceLabel)
+              : deathCause
+                ? deathCause.title
+                : isParkourHazard
+                  ? '地牢机关'
+                  : '深渊强敌';
+            sim.hp = 0;
+            sim.vx = 0;
+            sim.vy = 0;
+            sim.invulnMs = 1200;
+            sim.keys.clear();
+            sim.justPressed.clear();
+            kbHeldCodesRef.current.clear();
+            clearAllTouchInputs();
+            clearAllGamepadInputs();
+            sim.deathSequence = {
+              elapsedMs: 0,
+              durationMs: 760,
+              sourceLabel: lethalSourceLabel,
+            };
+            setHud((prev) => ({ ...prev, hp: 0 }));
           }
         } else if (isParkourHazard && (room.kind === 'parkour' || sim.activeCheckpointId)) {
           sim.px = sim.parkourSafeX;
@@ -13821,13 +13977,13 @@ export function HollowDungeonGame({
       for (const sp of room.spikes) {
         // Forgiving core hurtbox (inset cleanly inside visual silhouette so close calls feel fair!)
         if (aabbOverlap(sim.px - 5, sim.py - 23, 10, 21, sp.x + 3, sp.y + 5, sp.w - 6, sp.h - 3)) {
-          hurtPlayer(sp.x + sp.w / 2, true);
+          hurtPlayer(sp.x + sp.w / 2, true, undefined, '尖刺陷阱');
         }
       }
       for (const saw of room.sawblades) {
         const spos = getSawbladePosition(saw, now);
         if (Math.hypot(sim.px - spos.x, sim.py - 16 - spos.y) < saw.radius + 4) {
-          hurtPlayer(spos.x, true);
+          hurtPlayer(spos.x, true, undefined, '旋转锯轮');
         }
       }
       if (room.traps) {
@@ -13835,7 +13991,7 @@ export function HollowDungeonGame({
           if (trap.kind === 'pendulum') {
             const bpos = getPendulumBallPos(trap, now);
             if (Math.hypot(sim.px - bpos.x, sim.py - 16 - bpos.y) < trap.ballRadius + 3) {
-              hurtPlayer(bpos.x, true);
+              hurtPlayer(bpos.x, true, undefined, '重锤摆斧');
             }
           } else if (trap.kind === 'flameVent') {
             const vst = getFlameVentState(trap, now);
@@ -13843,20 +13999,20 @@ export function HollowDungeonGame({
               const jh = trap.jetHeight * vst.ratio;
               const jy = trap.dir === 'up' ? trap.y - jh : trap.y;
               if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, trap.x + 3, jy, Math.max(6, trap.width - 6), jh)) {
-                hurtPlayer(trap.x + trap.width / 2, true);
+                hurtPlayer(trap.x + trap.width / 2, true, undefined, '喷火机关');
               }
             }
           } else if (trap.kind === 'laserGate') {
             const lst = getLaserGateState(trap, now);
             if (lst.active) {
               if (pointToSegmentDist(sim.px, sim.py - 15, trap.x1, trap.y1, trap.x2, trap.y2) < 11) {
-                hurtPlayer((trap.x1 + trap.x2) * 0.5, true);
+                hurtPlayer((trap.x1 + trap.x2) * 0.5, true, undefined, '激光闸门');
               }
             }
           } else if (trap.kind === 'crusher') {
             const cr = getCrusherRect(trap, now);
             if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, cr.x + 2, cr.y + 4, cr.w - 4, cr.h - 2)) {
-              hurtPlayer(cr.x + cr.w / 2, true);
+              hurtPlayer(cr.x + cr.w / 2, true, undefined, '落石压机');
             }
           }
         }
@@ -14053,7 +14209,12 @@ export function HollowDungeonGame({
             spawnRing(en.x, en.y - en.h * 0.5, 30, curWeapon.colorCore, 210);
             // Visual skate bounce sparks only!
           } else if (!en.isTrainingDummy) {
-            hurtPlayer(en.x, false, en.kind === 'boss' ? 'boss_body' : undefined);
+            hurtPlayer(
+              en.x,
+              false,
+              en.kind === 'boss' ? 'boss_body' : undefined,
+              en.biomeBoss?.name ?? en.displayName
+            );
           }
         } else if (
           !en.isTrainingDummy &&
@@ -14580,7 +14741,7 @@ export function HollowDungeonGame({
             // Phase cleanly through enemy projectiles while Shadow Dashing!
             triggerDashDodgeReward(pr.x, pr.y, '闪避');
           } else {
-            hurtPlayer(pr.x, false, 'projectile');
+            hurtPlayer(pr.x, false, 'projectile', '敌方弹幕');
             if (pr.kind === 'bomb') {
               spawnRing(pr.x, pr.y, 34, '#fb923c', 240);
               spawnParticles(pr.x, pr.y, '#fb923c', 12, 3.2, 0.04);
@@ -14605,7 +14766,7 @@ export function HollowDungeonGame({
             spawnParticles(pr.x, pr.y, '#fb923c', 12, 3.2, 0.04);
             soundEngine.playHit();
             if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38) {
-              hurtPlayer(pr.x, false, 'projectile');
+              hurtPlayer(pr.x, false, 'projectile', '爆裂弹幕');
             }
           } else {
             spawnParticles(pr.x, pr.y, pr.color, 6, 2.0, 0.04);
@@ -15312,17 +15473,20 @@ export function HollowDungeonGame({
 
         if (isSittingHere) {
           const pillW = 166;
-          bevelRect(ctx, bx - pillW / 2, by - 74, pillW, 19, '#fef3c7', '#78350f');
+          const pillX = Math.max(camX + 12, Math.min(camX + VIEW_W - pillW - 12, bx - pillW / 2));
+          bevelRect(ctx, pillX, by - 74, pillW, 19, '#fef3c7', '#78350f');
           ctx.fillStyle = '#451a03';
           ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`休憩中 · 移动/跳跃/[${interactKey}] 起身`, bx, by - 61);
+          ctx.fillText(`休憩中 · 移动/跳跃/[${interactKey}] 起身`, pillX + pillW / 2, by - 61);
         } else if (Math.hypot(sim.px - bx, sim.py - by) < 52) {
-          bevelRect(ctx, bx - 58, by - 70, 116, 18, '#fef3c7', '#451a03');
+          const pillW = 116;
+          const pillX = Math.max(camX + 12, Math.min(camX + VIEW_W - pillW - 12, bx - pillW / 2));
+          bevelRect(ctx, pillX, by - 70, pillW, 18, '#fef3c7', '#451a03');
           ctx.fillStyle = '#451a03';
           ctx.font = 'bold 10.5px "Microsoft YaHei", "PingFang SC", sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`[${interactKey}] 坐上长椅休息`, bx, by - 57);
+          ctx.fillText(`[${interactKey}] 坐上长椅休息`, pillX + pillW / 2, by - 57);
         }
       }
 
@@ -17246,6 +17410,60 @@ export function HollowDungeonGame({
         ctx.restore();
       }
 
+      // ---- READABLE NORMAL-MODE DEATH BEAT (~760ms: Dark Crimson Frame Vignette + Lethal Source Banner) ----
+      if (sim.deathSequence) {
+        const ds = sim.deathSequence;
+        const p = Math.max(0, Math.min(1, ds.elapsedMs / ds.durationMs));
+        const inFade = Math.min(1, p * 5);
+        const outFade = p > 0.82 ? Math.max(0, 1 - (p - 0.82) / 0.18) : 1;
+        const alpha = inFade * outFade;
+        const rf = reduceFlashRef.current;
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        // Dark crimson viewport wash + stepped edge vignette frame (zero shadowBlur!)
+        ctx.fillStyle = rf ? `rgba(28, 8, 16, ${(0.44 * alpha).toFixed(3)})` : `rgba(38, 6, 16, ${(0.52 * alpha).toFixed(3)})`;
+        ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+        const edgeT = 22;
+        ctx.fillStyle = `rgba(127, 29, 29, ${(0.42 * alpha).toFixed(3)})`;
+        ctx.fillRect(0, 0, VIEW_W, edgeT);
+        ctx.fillRect(0, VIEW_H - edgeT, VIEW_W, edgeT);
+        ctx.fillRect(0, edgeT, edgeT, VIEW_H - edgeT * 2);
+        ctx.fillRect(VIEW_W - edgeT, edgeT, edgeT, VIEW_H - edgeT * 2);
+        ctx.strokeStyle = `rgba(248, 113, 113, ${(0.72 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(5, 5, VIEW_W - 10, VIEW_H - 10);
+
+        // Centered pixel death plaque naming lethal source & bench reunion penalty
+        ctx.globalAlpha = alpha;
+        const cardW = 312;
+        const cardH = 74;
+        const cardX = Math.round((VIEW_W - cardW) / 2);
+        const cardY = Math.round((VIEW_H - cardH) / 2);
+        bevelRect(ctx, cardX, cardY, cardW, cardH, '#160812', '#ef4444');
+        rect(ctx, cardX + 4, cardY + 3, cardW - 8, 2, '#f87171');
+        rect(ctx, cardX + 4, cardY + cardH - 5, cardW - 8, 2, '#991b1b');
+
+        ctx.textAlign = 'center';
+        ctx.font = '900 13px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#09050c';
+        ctx.fillText(`倒下 · 致命来源：${ds.sourceLabel}`, VIEW_W / 2 + 1, cardY + 29);
+        ctx.fillStyle = '#fecaca';
+        ctx.fillText(`倒下 · 致命来源：${ds.sourceLabel}`, VIEW_W / 2, cardY + 28);
+
+        ctx.font = 'bold 10.5px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText('-50% 灵魂 · 已于长椅重聚', VIEW_W / 2, cardY + 49);
+
+        const barW = cardW - 28;
+        const barX = cardX + 14;
+        const barY = cardY + cardH - 12;
+        rect(ctx, barX, barY, barW, 3, '#3b0a18');
+        rect(ctx, barX, barY, Math.max(4, Math.round(barW * p)), 3, '#f87171');
+        ctx.restore();
+      }
+
       // ---- FAST & CINEMATIC PORTAL-WARP FLOOR TRANSITION OVERLAY (WebGL2 Universal-Transition-Shader + 2D Fallback) ----
       if (sim.floorTransition) {
         const ft = sim.floorTransition;
@@ -17396,6 +17614,10 @@ export function HollowDungeonGame({
     scheduleNextFrame();
     return () => {
       disposed = true;
+      if (soulRejectTimerRef.current !== null) {
+        window.clearTimeout(soulRejectTimerRef.current);
+        soulRejectTimerRef.current = null;
+      }
       cancelAnimationFrame(raf);
       if (rafIdRef.current) {
         cancelAnimationFrame(rafIdRef.current);
@@ -17421,6 +17643,7 @@ export function HollowDungeonGame({
           showInstructorRef.current ||
           showAdminRef.current ||
           showCodexRef.current ||
+          hallOfGodsOpenRef.current ||
           trainingPickerOpenRef.current ||
           relicDraftRef.current !== null ||
           bossRushClearedRef.current ||
@@ -17437,6 +17660,7 @@ export function HollowDungeonGame({
         if (len <= 1) return;
         const nextIdx = (activeSlotRef.current + (e.deltaY > 0 ? 1 : -1) + len) % len;
         setActiveSlot(nextIdx);
+        if (inspectedWeaponIdxRef.current !== null) setInspectedWeaponIdx(null);
         soundEngine.playClick();
       }}
     >
@@ -17471,6 +17695,7 @@ export function HollowDungeonGame({
               showInstructorRef.current ||
               showAdminRef.current ||
               showCodexRef.current ||
+              hallOfGodsOpenRef.current ||
               trainingPickerOpenRef.current ||
               relicDraftRef.current !== null ||
               bossRushClearedRef.current ||
@@ -17518,21 +17743,76 @@ export function HollowDungeonGame({
           className="fixed z-20 flex flex-col items-start gap-1.5"
         >
           <div className="px-hud-bar max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-26rem)] gap-2 px-2.5 py-1.5">
-            <div
-              title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
-              className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#0b1020] shadow-[inset_0_0_0_2px_var(--px-frame-hi),0_2px_0_0_var(--px-ink)]"
-            >
+            <div className="flex shrink-0 items-center gap-1.5">
               <div
-                className="absolute inset-x-0 bottom-0 bg-[#38bdf8] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0369a1] transition-all duration-150"
-                style={{
-                  height: `${hud.soul}%`,
-                  backgroundImage:
-                    'repeating-linear-gradient(0deg, transparent 0px, transparent 5px, rgba(6, 20, 44, 0.28) 5px, rgba(6, 20, 44, 0.28) 6px)',
-                }}
-              />
-              <span className="relative z-10 font-mono text-[10px] font-black text-white [text-shadow:0_1px_0_#09080f,1px_0_0_#09080f,-1px_0_0_#09080f,0_-1px_0_#09080f]">
-                {hud.soul}
-              </span>
+                title={`灵魂容器（命中敌人吸收灵魂，按 ${getActionShortLabel(keybinds, 'spell')} 释放灵魂冲击波 / 按 ${getActionShortLabel(keybinds, 'heal')} 回血）`}
+                className={`relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border-2 bg-[#0b1020] transition-transform duration-100 ${
+                  soulRejectPulse
+                    ? 'scale-105 border-rose-400 shadow-[inset_0_0_0_2px_#fda4af,0_2px_0_0_var(--px-ink)]'
+                    : 'border-[var(--px-ink)] shadow-[inset_0_0_0_2px_var(--px-frame-hi),0_2px_0_0_var(--px-ink)]'
+                }`}
+              >
+                <div
+                  className={`absolute inset-x-0 bottom-0 transition-all duration-150 ${
+                    soulRejectPulse
+                      ? 'bg-[#fb7185] shadow-[inset_0_2px_0_#ffe4e6,inset_0_-2px_0_#be123c]'
+                      : 'bg-[#38bdf8] shadow-[inset_0_2px_0_#e0f2fe,inset_0_-2px_0_#0369a1]'
+                  }`}
+                  style={{
+                    height: `${hud.soul}%`,
+                    backgroundImage:
+                      'repeating-linear-gradient(0deg, transparent 0px, transparent 5px, rgba(6, 20, 44, 0.28) 5px, rgba(6, 20, 44, 0.28) 6px)',
+                  }}
+                />
+                <span className="relative z-10 font-mono text-[10px] font-black text-white [text-shadow:0_1px_0_#09080f,1px_0_0_#09080f,-1px_0_0_#09080f,0_-1px_0_#09080f]">
+                  {hud.soul}
+                </span>
+              </div>
+
+              {/* Live Key + Soul Cost Chips (Spell 25 / Heal 33) */}
+              {(() => {
+                const spellReady = hud.soul >= 25;
+                const noHealBound = resolveBindingRules(activeBindings).noHeal;
+                const healReady = !noHealBound && hud.soul >= 33 && hud.hp < hud.maxHp;
+                const spellKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'));
+                const healKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'));
+                const spellRejected = soulRejectPulse?.kind === 'spell';
+                const healRejected = soulRejectPulse?.kind === 'heal';
+                return (
+                  <div className="flex flex-col gap-0.5 font-mono text-[9.5px] font-black leading-none">
+                    <span
+                      title={`灵魂冲击波：按 ${getActionShortLabel(keybinds, 'spell')} 消耗 25 灵魂`}
+                      className={`inline-flex items-center justify-between gap-1 rounded-[2px] border px-1 py-0.5 transition-colors ${
+                        spellRejected
+                          ? 'border-rose-400 bg-rose-950/90 text-rose-200'
+                          : spellReady
+                            ? 'border-sky-400/75 bg-sky-950/80 text-sky-200'
+                            : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
+                      }`}
+                    >
+                      <span>{spellKeyTxt}</span>
+                      <span className={spellReady ? 'text-cyan-300' : 'text-slate-500'}>25</span>
+                    </span>
+                    <span
+                      title={
+                        noHealBound
+                          ? '断泉之锁生效：禁止灵魂回血'
+                          : `凝聚灵魂回血：按 ${getActionShortLabel(keybinds, 'heal')} 消耗 33 灵魂恢复 1 格生命`
+                      }
+                      className={`inline-flex items-center justify-between gap-1 rounded-[2px] border px-1 py-0.5 transition-colors ${
+                        healRejected
+                          ? 'border-rose-400 bg-rose-950/90 text-rose-200'
+                          : healReady
+                            ? 'border-emerald-400/75 bg-emerald-950/80 text-emerald-200'
+                            : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
+                      }`}
+                    >
+                      <span>{healKeyTxt}</span>
+                      <span className={healReady ? 'text-emerald-300' : 'text-slate-500'}>33</span>
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <div>
@@ -17934,8 +18214,8 @@ export function HollowDungeonGame({
             );
           })()}
 
-          {/* Compact Non-Blocking Loot / Event Toast (Flows cleanly directly below status & weapon bar — mathematically zero overlap!) */}
-          {lootToast && inspectedWeaponIdx === null && (
+          {/* Compact Non-Blocking Loot / Event Toast (Renders independently of weapon inspector so boss tips & loot are never hidden!) */}
+          {lootToast && (
             <div
               data-loot-toast="true"
               className="pointer-events-none max-w-[min(264px,calc(100vw-20px))] sm:max-w-[304px] [@media(max-height:480px)]:max-w-[236px]"
@@ -18962,12 +19242,15 @@ export function HollowDungeonGame({
               <b className="text-white">
                 {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
               </b>{' '}
-              移动 · <b className="text-white">{getActionShortLabel(keybinds, 'jump')}</b> 跳 ·{' '}
+              移动 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b> 跳 ·{' '}
               <b className="text-emerald-300">
                 {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}下台
               </b>{' '}
-              · <b className="text-sky-300">{getActionPrimaryLabel(keybinds, 'attack')}</b> 攻/斩弹 ·{' '}
+              · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b> 攻击 ·{' '}
               <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲刺 ·{' '}
+              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b> 魂波(25) ·{' '}
+              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b> 回血(33) ·{' '}
+              <b className="text-amber-200">1-4/滚轮</b> 切武 ·{' '}
               <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b> 交互 ·{' '}
               <b className="text-white">M</b> 地图
             </div>

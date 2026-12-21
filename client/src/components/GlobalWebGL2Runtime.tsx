@@ -5,8 +5,9 @@
  * into a hardware-accelerated `#version 300 es` WebGL2 HD-2D render surface while preserving
  * 100% of existing mouse/touch hitboxes, SVG overlays, HUDs, modals, and 0-crash fallback.
  *
- * Docked as a tiny translucent Zap micro-tab at the mid-right viewport edge (zero overlap with
- * top HUD bars, minimaps, mystery headers, or bottom virtual gamepads across all viewports!).
+ * Docked as a subtle bottom-right micro-toggle in free-roam and automatically hidden
+ * whenever a dialog, title screen, or touch-layout editor is open so it never collides
+ * with modal borders, scene doors, or right-edge labels.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -174,6 +175,42 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   return { w, h };
 }
 
+function isBlockingOverlayOpen(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
+  if (document.querySelector('[data-touch-edit-mode="true"]')) return true;
+  if (document.querySelector('[role="dialog"]')) return true;
+  if (document.querySelector('[data-title-screen="true"]')) return true;
+  return false;
+}
+
+function formatGpuDisplayName(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'WebGL2 GPU';
+  if (/swiftshader/i.test(trimmed)) return 'SwiftShader 软件渲染 (WebGL2)';
+
+  let clean = trimmed;
+  // Unwrap ANGLE (Vendor, Renderer ..., Backend)
+  const angleMatch = clean.match(/^ANGLE\s*\([^,]+,\s*(.+?)(?:,\s*[^,)]+)?\)$/i);
+  if (angleMatch?.[1]) {
+    clean = angleMatch[1].trim();
+  }
+
+  clean = clean
+    .replace(/^ANGLE\s+Metal\s+Renderer:\s*/i, '')
+    .replace(/\bDirect3D\d*\b.*$/i, '')
+    .replace(/\bvs_\d+_\d+\b.*$/i, '')
+    .replace(/\bps_\d+_\d+\b.*$/i, '')
+    .replace(/\bOpenGL\b.*$/i, '')
+    .replace(/\(0x[0-9a-f]+\)/gi, '')
+    .replace(/\(R\)|\(TM\)|\(C\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .replace(/[,;:\-\s]+$/, '')
+    .trim();
+
+  return clean || trimmed;
+}
+
 const MODE_LABELS: Record<WebGL2QualityMode, { title: string; desc: string }> = {
   hd2d: { title: 'HD-2D', desc: '均衡辉光 + 微浮雕 + 像素拜耳抖动' },
   cinematic: { title: '电影浓郁', desc: '强化暖冷光影、强辉光与体积光束' },
@@ -186,7 +223,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeCount, setActiveCount] = useState(0);
   const [gpuName, setGpuName] = useState('WebGL2 GPU');
-  const [hiddenByTouchEditor, setHiddenByTouchEditor] = useState(false);
+  const [hiddenByOverlay, setHiddenByOverlay] = useState<boolean>(() => isBlockingOverlayOpen());
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => readReducedMotionPref());
 
   const prefsRef = useRef<WebGL2UserPrefs>(prefs);
@@ -406,9 +443,18 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
     };
 
+    const syncOverlayVisibility = () => {
+      const hidden = isBlockingOverlayOpen();
+      setHiddenByOverlay((prev) => {
+        if (prev !== hidden && hidden) {
+          setPanelOpen(false);
+        }
+        return prev === hidden ? prev : hidden;
+      });
+    };
+
     const scanDom = () => {
-      const editingTouch = Boolean(document.querySelector('[data-touch-edit-mode="true"]'));
-      setHiddenByTouchEditor((prev) => (prev === editingTouch ? prev : editingTouch));
+      syncOverlayVisibility();
 
       if (!prefsRef.current.enabled) {
         if (surfaces.size > 0) detachAll();
@@ -469,6 +515,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const mo = new MutationObserver((records) => {
+      syncOverlayVisibility();
       for (const rec of records) {
         const target = rec.target as HTMLElement | null;
         if (target?.getAttribute?.('data-webgl2-output') === 'true') continue;
@@ -481,7 +528,21 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['data-webgl2-scene', 'data-webgl2-ignore', 'data-touch-edit-mode'],
+      attributeFilter: [
+        'data-webgl2-scene',
+        'data-webgl2-ignore',
+        'data-touch-edit-mode',
+        'data-title-screen',
+        'role',
+      ],
+    });
+
+    const rootMo = new MutationObserver(() => {
+      syncOverlayVisibility();
+    });
+    rootMo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-title-screen-open'],
     });
 
     const scanTimer = window.setInterval(scanDom, 900);
@@ -577,21 +638,24 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
       window.removeEventListener('resize', onWindowResize);
       mo.disconnect();
+      rootMo.disconnect();
       detachAll();
     };
   }, [supported]);
 
-  if (!supported || hiddenByTouchEditor) return null;
+  if (!supported || hiddenByOverlay) return null;
+
+  const formattedGpuName = formatGpuDisplayName(gpuName);
 
   return (
     <div
       ref={widgetRef}
       data-px-theme="dungeon"
       data-webgl2-control="true"
-      className="fixed top-1/2 right-1.5 z-[45] flex -translate-y-1/2 items-center gap-1.5 select-none"
+      className="fixed right-2 bottom-2 z-[45] flex flex-col items-end gap-1.5 select-none"
     >
       {panelOpen && (
-        <div className="px-modal w-[236px]">
+        <div className="px-modal w-[256px]">
           <div className="px-modal-head flex-nowrap py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-[#fbbf24]" />
@@ -644,15 +708,15 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold opacity-85">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-bold opacity-85">
               <Monitor className="h-3 w-3" />
               <span>复古CRT</span>
             </span>
             <div className="grid grid-cols-3 gap-1">
               {([
-                { id: 'off', label: '关' },
-                { id: 'subtle', label: '轻' },
-                { id: 'classic', label: '强' },
+                { id: 'off', label: '关闭' },
+                { id: 'subtle', label: '轻度' },
+                { id: 'classic', label: '经典' },
               ] as const).map((c) => {
                 const active = (prefs.crtLevel ?? 'off') === c.id && prefs.enabled;
                 return (
@@ -662,7 +726,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
                     disabled={!prefs.enabled}
                     onClick={() => updatePrefs({ ...prefs, crtLevel: c.id as WebGL2CrtLevel })}
                     data-active={active}
-                    className="px-btn px-1.5 py-0.5 text-[9px] disabled:opacity-45"
+                    className="px-btn !min-h-[24px] px-1.5 py-0.5 text-[10px] whitespace-nowrap disabled:opacity-45"
                   >
                     {c.label}
                   </button>
@@ -671,15 +735,15 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             </div>
           </div>
 
-          <div className="px-card mt-2 px-2 py-1 text-[10px] leading-snug opacity-90">
+          <div className="px-card mt-2 px-2 py-1.5 text-[10px] leading-snug opacity-90">
             <div>
               {prefs.enabled ? `WebGL2 运行中 (${activeCount})` : '原版 2D 模式'}
             </div>
-            <div className="truncate text-[9px] opacity-65" title={gpuName}>
-              {gpuName}
+            <div className="mt-0.5 break-words text-[9px] leading-snug opacity-75" title={gpuName}>
+              {formattedGpuName}
             </div>
             {reducedMotion && (
-              <div className="text-[9px] text-amber-200/80">
+              <div className="mt-0.5 text-[9px] text-amber-200/80">
                 已适配系统减弱动态效果
               </div>
             )}
@@ -688,7 +752,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         </div>
       )}
 
-      {/* Compact Pixel Bevel Right-Edge Micro Toggle */}
+      {/* Compact Pixel Bevel Bottom-Right Corner Micro Toggle */}
       <button
         type="button"
         onClick={() => setPanelOpen((v) => !v)}
@@ -699,7 +763,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             : '原版 2D（点击切换画质）'
         }
         className={`px-btn px-btn-icon transition-opacity ${
-          panelOpen ? 'px-btn-accent opacity-100' : 'opacity-65 hover:opacity-100'
+          panelOpen ? 'px-btn-accent opacity-100' : 'opacity-60 hover:opacity-100'
         }`}
       >
         <Zap className={`h-3.5 w-3.5 ${prefs.enabled ? 'fill-amber-300/40' : ''}`} />
