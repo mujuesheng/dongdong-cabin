@@ -161,14 +161,16 @@ function drawDayLighting(ctx: CanvasRenderingContext2D, tSec: number) {
 }
 
 function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number) {
-  // Warm golden-amber dusk gradient band near horizon (stepped 4px pixel bands)
+  // Softly feathered golden-amber dusk horizon wash (no harsh mid-screen horizontal cutoff)
   const bands: readonly { y: number; h: number; color: string; alpha: number }[] = [
-    { y: 0, h: 18, color: '#7c2d12', alpha: 0.06 },
-    { y: 18, h: 18, color: '#c2410c', alpha: 0.07 },
-    { y: 36, h: 18, color: '#ea580c', alpha: 0.09 },
-    { y: 54, h: 20, color: '#f59e0b', alpha: 0.11 },
-    { y: 74, h: 20, color: '#fbbf24', alpha: 0.10 },
-    { y: 94, h: 18, color: '#fde68a', alpha: 0.065 },
+    { y: 0, h: 16, color: '#7c2d12', alpha: 0.055 },
+    { y: 16, h: 16, color: '#c2410c', alpha: 0.065 },
+    { y: 32, h: 16, color: '#ea580c', alpha: 0.08 },
+    { y: 48, h: 16, color: '#f59e0b', alpha: 0.095 },
+    { y: 64, h: 16, color: '#fbbf24', alpha: 0.08 },
+    { y: 80, h: 14, color: '#fde68a', alpha: 0.055 },
+    { y: 94, h: 14, color: '#fde68a', alpha: 0.032 },
+    { y: 108, h: 14, color: '#fef3c7', alpha: 0.015 },
   ];
   for (let i = 0; i < bands.length; i++) {
     const band = bands[i];
@@ -188,13 +190,15 @@ function drawSunsetLighting(ctx: CanvasRenderingContext2D, tSec: number) {
 }
 
 function drawNightLighting(ctx: CanvasRenderingContext2D, tSec: number) {
-  // Subtle deep-indigo starry canopy vignette at the top (stepped integer bands)
+  // Softly feathered deep-indigo starry canopy at the top (no abrupt mid-screen step line)
   const canopy: readonly { y: number; h: number; color: string; alpha: number }[] = [
-    { y: 0, h: 16, color: '#090d24', alpha: 0.28 },
-    { y: 16, h: 16, color: '#0f1738', alpha: 0.22 },
-    { y: 32, h: 16, color: '#172554', alpha: 0.16 },
-    { y: 48, h: 16, color: '#1e1b4b', alpha: 0.10 },
-    { y: 64, h: 16, color: '#1e1b4b', alpha: 0.05 },
+    { y: 0, h: 14, color: '#090d24', alpha: 0.26 },
+    { y: 14, h: 14, color: '#0f1738', alpha: 0.20 },
+    { y: 28, h: 14, color: '#172554', alpha: 0.145 },
+    { y: 42, h: 14, color: '#1e1b4b', alpha: 0.095 },
+    { y: 56, h: 14, color: '#1e1b4b', alpha: 0.055 },
+    { y: 70, h: 14, color: '#1e1b4b', alpha: 0.028 },
+    { y: 84, h: 14, color: '#1e1b4b', alpha: 0.012 },
   ];
   for (let i = 0; i < canopy.length; i++) {
     const band = canopy[i];

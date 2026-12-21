@@ -505,24 +505,11 @@ export function applyPixelcoreSceneLighting(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // 1. Shared-Ink Crevice & Wall-Floor Contact Occlusion (grounds architecture before light pools)
-  if (preset.crevices && preset.crevices.length > 0) {
-    for (const c of preset.crevices) {
-      const rgb = c.rgb ?? '13, 11, 24';
-      const x0 = Math.round(c.x0 ?? 0);
-      const x1 = Math.round(c.x1 ?? w);
-      const thickness = Math.max(1, Math.round(c.thickness ?? 3));
-      const baseA = c.alpha ?? 0.32;
-      const y = Math.round(c.y);
-      // Crisp 2-step dark ink seam (strong 1-2px core + softer adjacent contact band)
-      ctx.fillStyle = `rgba(${rgb}, ${baseA.toFixed(3)})`;
-      ctx.fillRect(x0, y, x1 - x0, Math.max(1, Math.ceil(thickness * 0.55)));
-      if (thickness >= 2) {
-        ctx.fillStyle = `rgba(${rgb}, ${(baseA * 0.45).toFixed(3)})`;
-        ctx.fillRect(x0, y + Math.ceil(thickness * 0.55), x1 - x0, Math.floor(thickness * 0.65));
-      }
-    }
-  }
+  // 1. Post-process full-width crevice seams intentionally omitted:
+  //    `applyPixelcoreSceneLighting` runs on top of characters, pets, and furniture,
+  //    so drawing horizontal dark bands here sliced visibly across foreground sprites
+  //    at y ≈ 197..258 across indoor rooms, story theaters, landmarks, and mystery scenes.
+  //    Scene background renderers already draw wall-floor baseboards beneath actors.
 
   // 2. Unified Cool-Indigo / Plum Atmospheric Shade ("darkness with pools, not murk")
   if (preset.ambientAlpha && preset.ambientAlpha > 0.005) {
