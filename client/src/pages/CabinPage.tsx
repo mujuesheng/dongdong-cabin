@@ -1290,9 +1290,10 @@ export function CabinPage() {
 
   return (
     <div
-      className="pixel-ui-scope h-full w-full"
+      className="pixel-ui-scope relative flex h-full w-full items-center justify-center overflow-hidden bg-[#120d0a]"
       data-fullscreen-minigame={FULLSCREEN_MINIGAME_ZONES.has(zone) ? 'true' : undefined}
     >
+      <div className="game-stage-viewport h-full w-full">
       {zone === 'dungeon' ? (
         <ErrorBoundary
           label="福瑞地牢冒险"
@@ -1747,6 +1748,84 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
 
+      {/* Global Genshin-Style 6-Region Main Story Tracker HUD locked inside the 16:9 stage viewport */}
+      <MainStoryTrackerHud
+        key={`story-hud-${saveSlotEpoch}`}
+        currentZone={zone}
+        onOpenPassport={() => setPassportOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+        suppressed={showTitleScreen}
+        compactIndoor={
+          zone === 'living' ||
+          zone === 'loft' ||
+          zone === 'sunroom' ||
+          zone === 'arcade' ||
+          zone === 'barn' ||
+          zone === 'windmill' ||
+          zone === 'seaside_cafe' ||
+          zone.endsWith('_interior')
+        }
+        hidden={
+          storyTheaterState !== null ||
+          sideQuestId !== null ||
+          lorePickup !== null ||
+          passportOpen ||
+          mapOpen ||
+          arcadeOpen ||
+          studioOpen ||
+          decoratorOpen ||
+          kitchenOpen ||
+          pauseOpen ||
+          showGameSettings ||
+          zone === 'dungeon' ||
+          zone === 'dorm' ||
+          zone === 'train' ||
+          zone === 'lighthouse_mystery' ||
+          zone === 'ghost_ship' ||
+          zone === 'maple_parade' ||
+          zone === 'snowstorm_manor' ||
+          zone === 'midnight_zoo'
+        }
+      />
+
+      <TownAtmosphereOverlay
+        zone={zone}
+        skyMode={skyMode}
+        active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
+      />
+
+      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
+        <>
+          <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
+            <div className="px-hud-bar inline-flex">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowGameSettings(true);
+                }}
+                title="打开游戏系统设置中心 (F1 / F2)"
+                aria-label="打开游戏系统设置中心"
+                className="px-btn"
+              >
+                <PixelUiIcon name="settings" size={14} />
+                <span>系统设置</span>
+              </button>
+            </div>
+          </div>
+          {autoSaveFlash && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed top-[56px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+            >
+              <PixelUiIcon name="save" size={12} />
+              <span>已自动存档</span>
+            </div>
+          )}
+        </>
+      )}
+      </div>
+
       {showTitleScreen && (
         <FurryTownTitleScreen
           character={character}
@@ -2123,46 +2202,6 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
 
-      {/* Global Genshin-Style 6-Region Main Story Tracker HUD across all outdoor regions */}
-      <MainStoryTrackerHud
-        key={`story-hud-${saveSlotEpoch}`}
-        currentZone={zone}
-        onOpenPassport={() => setPassportOpen(true)}
-        onOpenGuide={() => setGuideOpen(true)}
-        suppressed={showTitleScreen}
-        compactIndoor={
-          zone === 'living' ||
-          zone === 'loft' ||
-          zone === 'sunroom' ||
-          zone === 'arcade' ||
-          zone === 'barn' ||
-          zone === 'windmill' ||
-          zone === 'seaside_cafe' ||
-          zone.endsWith('_interior')
-        }
-        hidden={
-          storyTheaterState !== null ||
-          sideQuestId !== null ||
-          lorePickup !== null ||
-          passportOpen ||
-          mapOpen ||
-          arcadeOpen ||
-          studioOpen ||
-          decoratorOpen ||
-          kitchenOpen ||
-          pauseOpen ||
-          showGameSettings ||
-          zone === 'dungeon' ||
-          zone === 'dorm' ||
-          zone === 'train' ||
-          zone === 'lighthouse_mystery' ||
-          zone === 'ghost_ship' ||
-          zone === 'maple_parade' ||
-          zone === 'snowstorm_manor' ||
-          zone === 'midnight_zoo'
-        }
-      />
-
       {storyTheaterState !== null && (
         <ErrorBoundary
           label="大世界实机主线气泡"
@@ -2437,41 +2476,6 @@ export function CabinPage() {
             />
           </Suspense>
         </ErrorBoundary>
-      )}
-      <TownAtmosphereOverlay
-        zone={zone}
-        skyMode={skyMode}
-        active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
-      />
-      {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
-        <>
-          <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
-            <div className="px-hud-bar inline-flex">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setShowGameSettings(true);
-                }}
-                title="打开游戏系统设置中心 (F1 / F2)"
-                aria-label="打开游戏系统设置中心"
-                className="px-btn"
-              >
-                <PixelUiIcon name="settings" size={14} />
-                <span>系统设置</span>
-              </button>
-            </div>
-          </div>
-          {autoSaveFlash && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none fixed top-[56px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
-            >
-              <PixelUiIcon name="save" size={12} />
-              <span>已自动存档</span>
-            </div>
-          )}
-        </>
       )}
       <FpsCounterBadge />
       {gamepadToast && (

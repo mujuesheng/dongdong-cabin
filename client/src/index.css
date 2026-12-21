@@ -317,18 +317,28 @@
 }
 
 /* ============================================================================
- * Zero-Crop 16:9 Responsive Stage (1080p / 2K / 4K / 16:10 / 21:9 Ultrawide)
- * - Strictly contains the full 16:9 game canvas inside the viewport on every
- *   desktop/landscape aspect ratio (including F11 fullscreen on 16:10 laptops
- *   and 21:9 ultrawide monitors) with ZERO edge cropping and 0px hitbox drift.
+ * Zero-Crop Unified 16:9 Stage Viewport (1080p / 2K / 4K / 16:10 / 21:9)
+ * - `.game-stage-viewport` locks BOTH the 16:9 game canvas AND every scene's
+ *   `position: fixed` HUD (top bar, road signposts, story tracker, action/settings
+ *   buttons) into one centered 16:9 containing block on desktop/landscape.
+ * - Zero edge cropping, 0px hitbox drift, and zero HUD floating in pillarbox/letterbox.
  * - Portrait mobile phones keep full-height horizontal touch panning untouched.
  * ============================================================================ */
 @media (min-width: 768px), (orientation: landscape) {
-  .world-stage-fullbleed {
-    height: auto !important;
+  .game-stage-viewport {
+    position: relative;
     width: min(100vw, calc(100dvh * 16 / 9)) !important;
-    max-width: 100vw !important;
-    max-height: 100dvh !important;
+    height: min(100dvh, calc(100vw * 9 / 16)) !important;
+    overflow: hidden;
+    transform: translateZ(0);
+    contain: layout;
+  }
+
+  .world-stage-fullbleed {
+    height: 100% !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
     border-width: 0 !important;
   }
 }
