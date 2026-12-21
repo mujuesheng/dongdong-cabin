@@ -5,6 +5,7 @@ import type {
   HairStyle,
   OutfitStyle,
   PetConfig,
+  PetOutfit,
   PetSpecies,
 } from './character';
 import { PET_SPECIES_OPTIONS } from './character';
@@ -183,23 +184,54 @@ export const SPECIES_NB3_ANCHORS: Readonly<Record<CharacterSpecies, Nb3SpeciesAn
 };
 
 export interface Nb3PetAnchor {
+  headCx: number;
   headTopY: number;
+  eyeX: number;
   eyeY: number;
+  neckX: number;
   neckY: number;
+  backX: number;
   backY: number;
-  cx: number;
+  headScale: number;
+  neckScale: number;
+  backScale: number;
   srcFurHex: string;
 }
 
+/** Calibrated HD-256 (256x256 per cell, right-facing) anatomical anchors for all 8 companion pets */
 export const PET_NB3_ANCHORS: Readonly<Record<PetSpecies, Nb3PetAnchor>> = {
-  cat: { headTopY: 16, eyeY: 23, neckY: 29, backY: 31, cx: 24, srcFurHex: '#f2aa56' },
-  shiba: { headTopY: 13, eyeY: 21, neckY: 28, backY: 30, cx: 24, srcFurHex: '#eca95b' },
-  bunny: { headTopY: 15, eyeY: 23, neckY: 29, backY: 31, cx: 23, srcFurHex: '#fbf3e5' },
-  fox: { headTopY: 8, eyeY: 17, neckY: 26, backY: 29, cx: 25, srcFurHex: '#f07f38' },
-  duck: { headTopY: 4, eyeY: 14, neckY: 25, backY: 29, cx: 24, srcFurHex: '#ffe140' },
-  dragon: { headTopY: 6, eyeY: 15, neckY: 25, backY: 29, cx: 26, srcFurHex: '#4fb777' },
-  panda: { headTopY: 7, eyeY: 17, neckY: 26, backY: 29, cx: 24, srcFurHex: '#f6f0de' },
-  penguin: { headTopY: 13, eyeY: 20, neckY: 27, backY: 30, cx: 23, srcFurHex: '#253145' },
+  cat: {
+    headCx: 164, headTopY: 74, eyeX: 174, eyeY: 120, neckX: 154, neckY: 160, backX: 104, backY: 166,
+    headScale: 0.34, neckScale: 0.36, backScale: 0.36, srcFurHex: '#f2aa56',
+  },
+  shiba: {
+    headCx: 164, headTopY: 68, eyeX: 174, eyeY: 116, neckX: 156, neckY: 158, backX: 104, backY: 164,
+    headScale: 0.35, neckScale: 0.38, backScale: 0.36, srcFurHex: '#eca95b',
+  },
+  bunny: {
+    headCx: 162, headTopY: 84, eyeX: 172, eyeY: 136, neckX: 154, neckY: 176, backX: 102, backY: 174,
+    headScale: 0.34, neckScale: 0.36, backScale: 0.36, srcFurHex: '#fbf3e5',
+  },
+  fox: {
+    headCx: 166, headTopY: 76, eyeX: 176, eyeY: 128, neckX: 156, neckY: 168, backX: 112, backY: 174,
+    headScale: 0.33, neckScale: 0.35, backScale: 0.34, srcFurHex: '#f07f38',
+  },
+  duck: {
+    headCx: 138, headTopY: 64, eyeX: 148, eyeY: 112, neckX: 138, neckY: 148, backX: 100, backY: 166,
+    headScale: 0.34, neckScale: 0.36, backScale: 0.35, srcFurHex: '#ffe140',
+  },
+  dragon: {
+    headCx: 142, headTopY: 66, eyeX: 154, eyeY: 110, neckX: 140, neckY: 144, backX: 106, backY: 164,
+    headScale: 0.33, neckScale: 0.35, backScale: 0.36, srcFurHex: '#4fb777',
+  },
+  panda: {
+    headCx: 138, headTopY: 60, eyeX: 146, eyeY: 104, neckX: 134, neckY: 144, backX: 100, backY: 164,
+    headScale: 0.36, neckScale: 0.4, backScale: 0.38, srcFurHex: '#1e293b',
+  },
+  penguin: {
+    headCx: 136, headTopY: 62, eyeX: 148, eyeY: 108, neckX: 136, neckY: 144, backX: 98, backY: 164,
+    headScale: 0.36, neckScale: 0.4, backScale: 0.38, srcFurHex: '#253145',
+  },
 };
 
 /**
@@ -229,7 +261,40 @@ interface LoadedSheet {
 }
 
 let charAccSheet: LoadedSheet | null = null;
+let petAccSheet: LoadedSheet | null = null;
 let humanHairSheet: LoadedSheet | null = null;
+
+const NB3_PET_HD_VER = '20261221_pet_hd256_v1';
+
+const PET_ACC_SLOT: Readonly<Record<Exclude<PetOutfit, 'none'>, number>> = {
+  scarf: 0,
+  bowtie: 1,
+  crown: 2,
+  hat: 3,
+  shades: 4,
+  backpack: 5,
+  tophat: 6,
+  wings: 7,
+};
+
+function ensurePetAccSheet(): LoadedSheet | null {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
+  if (!petAccSheet) {
+    const img = new Image();
+    img.decoding = 'async';
+    const entry: LoadedSheet = { img, ready: false };
+    img.onload = () => {
+      entry.ready = img.naturalWidth >= 1024;
+    };
+    img.src = `./sprites/nb3/pet_accessories_256.webp?v=${NB3_PET_HD_VER}`;
+    petAccSheet = entry;
+  }
+  return petAccSheet;
+}
+
+export function preloadNb3PetAccessorySheet(): void {
+  ensurePetAccSheet();
+}
 
 function ensureCharAccSheet(): LoadedSheet | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
@@ -1026,10 +1091,12 @@ export function getCustomizedNb3CharacterCanvas(
 }
 
 /**
- * Pets now use 72 dedicated single-layer native NB3 sprites (`pet_<species>` & `pet_<species>_<outfit>`),
- * so offscreen customization ONLY runs when the user customizes furColor or accentColor!
+ * Pets use crisp native HD-256 4-frame base strips (`pet_<species>.webp`, 1024×256)
+ * plus a layered HD-256 accessory atlas (`pet_accessories_256.webp`, 2048×256) composited
+ * AFTER fur/belly recoloring so outfits are mathematically 100% immune to color bleed!
  */
 export function needsPetCustomization(config: PetConfig): boolean {
+  if (config.outfit !== 'none') return true;
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
   if (!meta) return false;
   return (
@@ -1040,44 +1107,13 @@ export function needsPetCustomization(config: PetConfig): boolean {
 
 type PetPixelRole = 'fur' | 'accent' | 'keep';
 
-function isPetOuterOutline(
-  data: Uint8ClampedArray,
-  sheetW: number,
-  fx0: number,
-  x: number,
-  y: number,
-  cell: number,
-  r: number,
-  g: number,
-  b: number,
-  lum: number,
-  hDeg: number,
-  s: number
-): boolean {
-  if (lum < 36) return true;
-  const isTransparentAt = (nx: number, ny: number): boolean => {
-    if (nx < 0 || nx >= cell || ny < 0 || ny >= cell) return true;
-    return data[(ny * sheetW + fx0 + nx) * 4 + 3] < 128;
-  };
-  const adjTrans =
-    isTransparentAt(x - 1, y) ||
-    isTransparentAt(x + 1, y) ||
-    isTransparentAt(x, y - 1) ||
-    isTransparentAt(x, y + 1);
-  if (adjTrans && lum < 88) return true;
-  // Warm plum/maroon NB3 1px pixel outline
-  if (lum < 92 && s > 0.28 && (hDeg >= 275 || hDeg <= 8)) return true;
-  return false;
-}
-
 /**
- * Per-species chromatic + anatomical spatial classifier for all 8 NB3 pet species.
+ * Per-species chromatic + organic anatomical classifier for all 8 HD-256 companion pets.
  * Strictly isolates `fur` (main coat) vs `accent` (belly/chest/cheeks/paws) vs `keep`
- * (outlines, eyes, rosy cheeks, beaks/feet, and all 8 worn outfits).
+ * (outlines, eyes, rosy cheeks, beaks/feet). Outfits are composited in a separate layer after recoloring.
  */
-function classifyPetPixel(
+function classifyHd256PetPixel(
   species: PetSpecies,
-  outfit: PetConfig['outfit'],
   x: number,
   y: number,
   lum: number,
@@ -1087,9 +1123,10 @@ function classifyPetPixel(
   x0: number,
   x1: number,
   y0: number,
-  y1: number,
-  isOutline: boolean
+  y1: number
 ): PetPixelRole {
+  const isOutline =
+    lum < 48 || (lum < 88 && s > 0.25 && (hDeg >= 280 || hDeg <= 12));
   if (isOutline) return 'keep';
 
   const bw = Math.max(1, x1 - x0);
@@ -1097,132 +1134,171 @@ function classifyPetPixel(
   const nx = (x - x0) / bw; // 0 (back/left) .. 1 (front/right)
   const ny = (y - y0) / bh; // 0 (top) .. 1 (bottom)
 
-  // Protect bright eye specular highlights in upper-front head zone
-  if (
-    ny >= 0.22 &&
-    ny <= 0.56 &&
-    nx >= 0.42 &&
-    nx <= 0.88 &&
-    s < 0.14 &&
-    v > 0.9 &&
-    species !== 'bunny' &&
-    species !== 'panda' &&
-    species !== 'penguin'
-  ) {
-    return 'keep';
-  }
-
-  // Protect worn outfit pixels (scarf, bowtie, crown, wizard hat, shades, backpack, tophat, wings)
-  if (outfit !== 'none') {
-    if (s > 0.52 && (hDeg >= 342 || hDeg <= 12) && v > 0.35) return 'keep';
-    if (species !== 'penguin' && s > 0.42 && hDeg >= 185 && hDeg <= 315) return 'keep';
-    if ((outfit === 'crown' || outfit === 'hat' || outfit === 'tophat') && ny < 0.24) return 'keep';
-    if (outfit === 'shades' && ny >= 0.24 && ny <= 0.48 && nx >= 0.44 && lum < 110) return 'keep';
-    if (
-      outfit === 'wings' &&
-      nx < 0.34 &&
-      ny >= 0.32 &&
-      ny <= 0.72 &&
-      (s < 0.22 || (hDeg >= 175 && hDeg <= 290))
-    ) {
-      return 'keep';
-    }
-  }
-
   if (species === 'cat') {
-    if (hDeg >= 12 && hDeg <= 48) {
-      const isCream = (s < 0.36 && v > 0.78) || (s < 0.42 && v > 0.88 && ny >= 0.42);
-      if (isCream) return 'accent';
-      if (s >= 0.3 && lum >= 65) return 'fur';
-    } else if (s < 0.24 && lum > 155 && ny >= 0.4) {
-      return 'accent';
-    }
+    const eyeWhite = ny >= 0.22 && ny <= 0.48 && nx >= 0.48 && nx <= 0.9 && s < 0.14 && v > 0.9;
+    const pink = (hDeg >= 325 || hDeg <= 14) && s >= 0.22 && s <= 0.62 && v > 0.72 && ny <= 0.56;
+    if (eyeWhite || pink) return 'keep';
+    const warm = hDeg >= 10 && hDeg <= 52;
+    const isCream = (s < 0.28 && v > 0.78) || (s < 0.34 && v > 0.88 && ny >= 0.36);
+    if ((warm && isCream) || (s < 0.22 && lum > 155)) return 'accent';
+    if (warm && s >= 0.26 && lum >= 62) return 'fur';
     return 'keep';
   }
 
   if (species === 'shiba') {
-    if (hDeg >= 14 && hDeg <= 50) {
-      const isCream = (s < 0.38 && v > 0.76) || (s < 0.44 && v > 0.89 && ny >= 0.36);
-      if (isCream) return 'accent';
-      if (s >= 0.32 && lum >= 68) return 'fur';
-    } else if (s < 0.25 && lum > 150 && ny >= 0.35) {
-      return 'accent';
-    }
+    const eyeWhite = ny >= 0.2 && ny <= 0.46 && nx >= 0.48 && nx <= 0.9 && s < 0.14 && v > 0.9;
+    if (eyeWhite) return 'keep';
+    const warm = hDeg >= 12 && hDeg <= 54;
+    const isCream = (s < 0.29 && v > 0.78) || (s < 0.35 && v > 0.89 && ny >= 0.34);
+    if ((warm && isCream) || (s < 0.22 && lum > 155)) return 'accent';
+    if (warm && s >= 0.28 && lum >= 64) return 'fur';
     return 'keep';
   }
 
   if (species === 'fox') {
-    if (lum < 86 && ny >= 0.72) return 'keep'; // Protect dark espresso paws/socks
-    if (hDeg <= 46 || hDeg >= 352) {
-      const isCream = (s < 0.38 && v > 0.76) || (s < 0.44 && v > 0.88);
-      if (isCream) return 'accent';
-      if (s >= 0.38 && lum >= 65) return 'fur';
-    } else if (s < 0.26 && lum > 155) {
-      return 'accent';
-    }
+    const eyeWhite = ny >= 0.22 && ny <= 0.48 && nx >= 0.48 && nx <= 0.9 && s < 0.14 && v > 0.9;
+    if (eyeWhite || (lum < 95 && ny >= 0.7)) return 'keep'; // Protect eyes & dark espresso paws
+    const warm = hDeg <= 48 || hDeg >= 350;
+    const isCream = (s < 0.3 && v > 0.76) || (s < 0.38 && v > 0.88);
+    if ((warm && isCream) || (s < 0.24 && lum > 155)) return 'accent';
+    if (warm && s >= 0.34 && lum >= 62) return 'fur';
     return 'keep';
   }
 
   if (species === 'bunny') {
-    // Protect dark eye iris/sclera
-    if (ny >= 0.24 && ny <= 0.48 && nx >= 0.46 && nx <= 0.82 && lum < 118) return 'keep';
-    const isPink = (hDeg >= 312 || hDeg <= 16) && s >= 0.16 && s <= 0.58 && v > 0.68;
+    if (ny >= 0.22 && ny <= 0.5 && nx >= 0.52 && nx <= 0.88 && lum < 120) return 'keep';
+    const isPink = (hDeg >= 320 || hDeg <= 18) && s >= 0.16 && s <= 0.62 && v > 0.66;
     if (isPink) {
-      // Keep rosy cheek blush & nose cute pink; tint right inner-ear pink with accent; left ear warm shadow follows fur
-      if (ny >= 0.36 && ny <= 0.56 && nx >= 0.52 && nx <= 0.84) return 'keep';
-      if (nx >= 0.78 && ny >= 0.25 && ny <= 0.62) return 'accent';
+      if (ny >= 0.36 && ny <= 0.58 && nx >= 0.5 && nx <= 0.88) return 'keep'; // Rosy cheek & nose
+      if (nx >= 0.78 && ny >= 0.24 && ny <= 0.68) return 'accent'; // Right inner ear
       return 'fur';
     }
-    if (s < 0.24 && lum >= 130) {
-      // Anatomical chest/belly oval + lower paws + tail puff strictly isolated from fur
-      const dxB = (nx - 0.6) / 0.22;
-      const dyB = (ny - 0.73) / 0.2;
+    if (s < 0.24 && lum >= 125) {
+      // Smooth organic ellipses for chest/belly, round cottontail & paw tips (zero sharp seams!)
+      const dxB = (nx - 0.67) / 0.25;
+      const dyB = (ny - 0.79) / 0.21;
       const inBelly = dxB * dxB + dyB * dyB <= 1;
-      const inPaws = ny >= 0.86 && nx >= 0.24 && nx <= 0.84;
-      const inTailPuff = nx <= 0.16 && ny >= 0.62;
-      return inBelly || inPaws || inTailPuff ? 'accent' : 'fur';
+      const dxT = (nx - 0.07) / 0.11;
+      const dyT = (ny - 0.73) / 0.15;
+      const inTail = dxT * dxT + dyT * dyT <= 1;
+      const inPaws = ny >= 0.91 && nx >= 0.26 && nx <= 0.84;
+      return inBelly || inPaws || inTail ? 'accent' : 'fur';
     }
     return 'keep';
   }
 
   if (species === 'duck') {
-    // Preserve natural vibrant orange beak & webbed feet
-    if (hDeg < 36 && s > 0.45) return 'keep';
-    if (hDeg >= 36 && hDeg <= 68 && s >= 0.26 && lum >= 95) {
-      const dxB = (nx - 0.6) / 0.24;
-      const dyB = (ny - 0.71) / 0.19;
-      return dxB * dxB + dyB * dyB <= 1 ? 'accent' : 'fur';
+    if (hDeg < 36 && s > 0.44) return 'keep'; // Natural orange beak & webbed feet
+    if ((hDeg >= 330 || hDeg <= 14) && s >= 0.2 && v > 0.72 && ny <= 0.52) return 'keep'; // Rosy cheeks
+    if (hDeg >= 35 && hDeg <= 70 && s >= 0.18 && lum >= 95) {
+      const dxB = (nx - 0.56) / 0.24;
+      const dyB = (ny - 0.69) / 0.19;
+      const inBelly =
+        dxB * dxB + dyB * dyB <= 1 ||
+        (s < 0.42 && v > 0.88 && ny >= 0.52 && nx >= 0.34 && nx <= 0.8);
+      return inBelly ? 'accent' : 'fur';
     }
     return 'keep';
   }
 
   if (species === 'dragon') {
-    if (hDeg >= 85 && hDeg <= 178 && s >= 0.18 && lum >= 58) return 'fur';
-    if (hDeg >= 22 && hDeg <= 74 && s >= 0.22 && lum >= 105 && ny >= 0.48) return 'accent';
-    if (s < 0.24 && lum >= 160 && ny >= 0.5) return 'accent';
+    const eyeWhite = ny >= 0.18 && ny <= 0.42 && nx >= 0.44 && nx <= 0.88 && s < 0.14 && v > 0.9;
+    if (eyeWhite) return 'keep';
+    if (hDeg >= 78 && hDeg <= 178 && s >= 0.18 && lum >= 52) return 'fur';
+    if (hDeg >= 22 && hDeg <= 74 && s >= 0.22 && lum >= 100 && ny >= 0.44) return 'accent';
     return 'keep';
   }
 
   if (species === 'panda') {
-    // Dark ears, eye-patches, shoulders & limbs -> fur; white face, body & belly -> accent
-    if ((hDeg >= 315 || hDeg <= 15) && s >= 0.18 && v > 0.72) return 'keep'; // Rosy cheeks
-    if (s < 0.24 && lum >= 138) return 'accent';
-    if (s < 0.34 && lum >= 36 && lum <= 122) return 'fur';
+    // Dark markings (ears, eye patches, shoulders, limbs) -> fur; white head & belly -> accent
+    if ((hDeg >= 325 || hDeg <= 16) && s >= 0.16 && v > 0.72) return 'keep'; // Rosy cheeks
+    if (ny >= 0.22 && ny <= 0.4 && nx >= 0.44 && nx <= 0.88 && (lum < 44 || (s < 0.12 && v > 0.92))) {
+      return 'keep';
+    }
+    if (s < 0.24 && lum >= 140) return 'accent';
+    if (s < 0.34 && lum >= 48 && lum <= 128) return 'fur';
     return 'keep';
   }
 
   if (species === 'penguin') {
-    // Preserve natural orange beak & webbed feet
-    if ((hDeg <= 42 || hDeg >= 350) && s > 0.42 && v > 0.5) return 'keep';
-    if (hDeg >= 315 && hDeg <= 355 && s >= 0.18 && v > 0.72) return 'keep'; // Rosy cheeks
+    if ((hDeg <= 42 || hDeg >= 350) && s > 0.4 && v > 0.48) return 'keep'; // Orange beak & feet
+    if (hDeg >= 325 && hDeg <= 358 && s >= 0.16 && v > 0.72) return 'keep'; // Rosy cheeks
+    if (ny >= 0.18 && ny <= 0.4 && nx >= 0.42 && nx <= 0.88 && lum < 52) return 'keep';
     if (s < 0.2 && lum >= 145) return 'accent';
-    if ((hDeg >= 180 && hDeg <= 262 && s >= 0.14 && lum >= 38) || (s < 0.22 && lum >= 42 && lum < 140)) {
+    if ((hDeg >= 182 && hDeg <= 262 && s >= 0.12 && lum >= 44) || (s < 0.22 && lum >= 46 && lum < 142)) {
       return 'fur';
     }
     return 'keep';
   }
 
   return 'keep';
+}
+
+function drawHd256PetAccessory(
+  ctx: CanvasRenderingContext2D,
+  accImg: HTMLImageElement,
+  species: PetSpecies,
+  outfit: Exclude<PetOutfit, 'none'>,
+  anchor: Nb3PetAnchor,
+  frameDy: number,
+  cell: number
+): void {
+  const slot = PET_ACC_SLOT[outfit];
+  if (slot === undefined) return;
+  const sc = cell / 256;
+  const srcCell = accImg.naturalHeight > 0 ? accImg.naturalHeight : 256;
+
+  let sz = 0;
+  let ax = 0;
+  let ay = 0;
+  switch (outfit) {
+    case 'wings': {
+      const liftRatio = species === 'cat' || species === 'shiba' ? 0.88 : 0.76;
+      sz = Math.round(cell * anchor.backScale * 1.72);
+      ax = Math.round(anchor.backX * sc - sz * 0.56);
+      ay = Math.round((anchor.backY + frameDy) * sc - sz * liftRatio);
+      break;
+    }
+    case 'scarf':
+      sz = Math.round(cell * anchor.neckScale * 1.05);
+      ax = Math.round(anchor.neckX * sc - sz * 0.5 - 4 * sc);
+      ay = Math.round((anchor.neckY + frameDy) * sc - sz * 0.44);
+      break;
+    case 'bowtie':
+      sz = Math.round(cell * anchor.neckScale * 0.72);
+      ax = Math.round(anchor.neckX * sc - sz * 0.5 + 8 * sc);
+      ay = Math.round((anchor.neckY + frameDy) * sc - sz * 0.42);
+      break;
+    case 'crown':
+      sz = Math.round(cell * anchor.headScale * 0.82);
+      ax = Math.round(anchor.headCx * sc - sz * 0.5);
+      ay = Math.round((anchor.headTopY + frameDy) * sc - sz * 0.48);
+      break;
+    case 'hat':
+      sz = Math.round(cell * anchor.headScale * 1.24);
+      ax = Math.round(anchor.headCx * sc - sz * 0.5 - 4 * sc);
+      ay = Math.round((anchor.headTopY + frameDy) * sc - sz * 0.48);
+      break;
+    case 'tophat':
+      sz = Math.round(cell * anchor.headScale * 1.04);
+      ax = Math.round(anchor.headCx * sc - sz * 0.5);
+      ay = Math.round((anchor.headTopY + frameDy) * sc - sz * 0.5);
+      break;
+    case 'shades':
+      sz = Math.round(cell * anchor.headScale * 0.96);
+      ax = Math.round(anchor.eyeX * sc - sz * 0.5 - 4 * sc);
+      ay = Math.round((anchor.eyeY + frameDy) * sc - sz * 0.48);
+      break;
+    case 'backpack':
+      sz = Math.round(cell * anchor.backScale * 0.92);
+      ax = Math.round(anchor.backX * sc - sz * 0.5 - 4 * sc);
+      ay = Math.round((anchor.backY + frameDy) * sc - sz * 0.52);
+      break;
+  }
+
+  ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(accImg, slot * srcCell, 0, srcCell, srcCell, ax, ay, sz, sz);
 }
 
 export function getCustomizedNb3PetCanvas(
@@ -1235,13 +1311,17 @@ export function getCustomizedNb3PetCanvas(
   if (!needsPetCustomization(config)) return null;
 
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
+  const anchor = PET_NB3_ANCHORS[config.species];
+  const accSheet = config.outfit !== 'none' ? ensurePetAccSheet() : null;
+  const accReady = Boolean(accSheet?.ready);
 
   const key = [
-    'pet_v3',
+    'pet_hd256_v1',
     config.species,
     config.outfit,
     config.furColor,
     config.accentColor,
+    accReady ? '1' : '0',
     baseImg.src,
     baseImg.naturalWidth,
   ].join('|');
@@ -1251,7 +1331,7 @@ export function getCustomizedNb3PetCanvas(
 
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
-  const cell = h > 0 ? h : 48;
+  const cell = h > 0 ? h : 256;
   const nFrames = Math.max(1, Math.floor(w / cell));
 
   const recolorCanvas = document.createElement('canvas');
@@ -1265,58 +1345,61 @@ export function getCustomizedNb3PetCanvas(
   const furChanged = meta ? !sameHex(config.furColor, meta.defaultFur) : false;
   const accentChanged = meta ? !sameHex(config.accentColor, meta.defaultAccent) : false;
 
-  if (furChanged || accentChanged) {
-    const imgData = rctx.getImageData(0, 0, w, h);
-    const data = imgData.data;
-    const srcCopy = new Uint8ClampedArray(data);
-    const furRefLum = config.species === 'panda' ? 72 : config.species === 'penguin' ? 96 : 156;
-    const accentRefLum =
-      config.species === 'duck' || config.species === 'dragon' ? 172 : 196;
+  // Measure per-frame bounding boxes for both anatomical recoloring AND vertical hop-bob accessory tracking!
+  const imgData = rctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const frameBounds: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];
 
-    for (let f = 0; f < nFrames; f++) {
-      const fx0 = f * cell;
-      let x0 = cell;
-      let x1 = -1;
-      let y0 = h;
-      let y1 = -1;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < cell; x++) {
-          if (srcCopy[(y * w + fx0 + x) * 4 + 3] >= 128) {
-            if (x < x0) x0 = x;
-            if (x > x1) x1 = x;
-            if (y < y0) y0 = y;
-            if (y > y1) y1 = y;
-          }
+  for (let f = 0; f < nFrames; f++) {
+    const fx0 = f * cell;
+    let x0 = cell;
+    let x1 = -1;
+    let y0 = h;
+    let y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < cell; x++) {
+        if (data[(y * w + fx0 + x) * 4 + 3] >= 128) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
         }
       }
-      if (x1 < x0 || y1 < y0) continue;
+    }
+    frameBounds.push({ x0, x1, y0, y1 });
+  }
 
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < cell; x++) {
+  if (furChanged || accentChanged) {
+    const furRefLum = config.species === 'panda' ? 72 : config.species === 'penguin' ? 96 : 156;
+    const accentRefLum = config.species === 'duck' || config.species === 'dragon' ? 178 : 198;
+
+    for (let f = 0; f < nFrames; f++) {
+      const { x0, x1, y0, y1 } = frameBounds[f];
+      if (x1 < x0 || y1 < y0) continue;
+      const fx0 = f * cell;
+
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
           const idx = (y * w + (fx0 + x)) * 4;
-          if (srcCopy[idx + 3] < 128) continue;
-          const r = srcCopy[idx];
-          const g = srcCopy[idx + 1];
-          const b = srcCopy[idx + 2];
+          if (data[idx + 3] < 128) continue;
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
           const lum = rgbLum(r, g, b);
           const [ph, ps, pv] = rgbToHsv(r, g, b);
-          const hDeg = ph * 360;
-          const isOutline = isPetOuterOutline(srcCopy, w, fx0, x, y, cell, r, g, b, lum, hDeg, ps);
 
-          const role = classifyPetPixel(
+          const role = classifyHd256PetPixel(
             config.species,
-            config.outfit,
             x,
             y,
             lum,
-            hDeg,
+            ph * 360,
             ps,
             pv,
             x0,
             x1,
             y0,
-            y1,
-            isOutline
+            y1
           );
 
           if (role === 'fur' && furChanged) {
@@ -1334,6 +1417,46 @@ export function getCustomizedNb3PetCanvas(
       }
     }
     rctx.putImageData(imgData, 0, 0);
+  }
+
+  // Layer 2: Composite crisp HD-256 pet accessory AFTER recoloring (zero color bleed!)
+  if (config.outfit !== 'none' && accReady && accSheet) {
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const octx = out.getContext('2d');
+    if (!octx) {
+      putCache(key, recolorCanvas);
+      return recolorCanvas;
+    }
+
+    const baseTopY = frameBounds[0]?.y0 ?? anchor.headTopY;
+    for (let f = 0; f < nFrames; f++) {
+      const fx = f * cell;
+      const curTopY = frameBounds[f]?.y0 ?? baseTopY;
+      // Track natural hop/bounce vertical shift per frame (scaled back to 256-space)
+      const frameDy = Math.max(-28, Math.min(18, Math.round(((curTopY - baseTopY) * 256) / cell)));
+
+      octx.save();
+      octx.beginPath();
+      octx.rect(fx, 0, cell, cell);
+      octx.clip();
+      octx.translate(fx, 0);
+
+      if (config.outfit === 'wings') {
+        drawHd256PetAccessory(octx, accSheet.img, config.species, 'wings', anchor, frameDy, cell);
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
+      } else {
+        octx.imageSmoothingEnabled = false;
+        octx.drawImage(recolorCanvas, fx, 0, cell, cell, 0, 0, cell, cell);
+        drawHd256PetAccessory(octx, accSheet.img, config.species, config.outfit, anchor, frameDy, cell);
+      }
+      octx.restore();
+    }
+
+    putCache(key, out);
+    return out;
   }
 
   putCache(key, recolorCanvas);

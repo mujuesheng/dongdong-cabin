@@ -295,22 +295,22 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
           facing: 'right' as const,
           moving: isMoving,
           timeMs: t,
-          scale: 1.16,
+          scale: 1.36,
           drawShadow: true,
-          shadowHalfW: 10,
+          shadowHalfW: 12,
           entityKey: `studio_pet_${config.species}_${previewMode}`,
           petConfig: config,
         };
         const drewNb3 =
-          drawNb3Sprite(ctx, petSpriteId, 28, 44, petOpts) ||
-          (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, 28, 44, petOpts));
+          drawNb3Sprite(ctx, petSpriteId, 32, 56, petOpts) ||
+          (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, 32, 56, petOpts));
 
         if (!drewNb3) {
           const phase = isMoving ? Math.floor(t / 200) % 4 : 0;
           const sprite = getPetSpriteCanvas(config, isMoving ? 'walking' : 'idle', phase);
           ctx.fillStyle = 'rgba(24, 14, 8, 0.24)';
-          ctx.fillRect(14, 42, 28, 4);
-          ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 4, 8, 48, 36);
+          ctx.fillRect(16, 52, 32, 4);
+          ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
         }
         ctx.restore();
       }
@@ -324,10 +324,9 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
     <div className="flex flex-col items-center">
       <canvas
         ref={ref}
-        width={224}
-        height={208}
-        className="pixel-art h-36 w-40"
-        style={{ imageRendering: 'pixelated' }}
+        width={256}
+        height={256}
+        className="h-40 w-40"
       />
       <div className="mt-1 inline-flex items-center gap-1 rounded-[2px] border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 p-0.5">
         <button

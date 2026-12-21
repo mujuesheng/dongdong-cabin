@@ -7,6 +7,7 @@ import {
 import {
   getCustomizedNb3CharacterCanvas,
   getCustomizedNb3PetCanvas,
+  preloadNb3PetAccessorySheet,
   resolvePlayerNb3SpriteId,
 } from './nb3Customization';
 
@@ -66,6 +67,10 @@ function cozy48(file: string, worldSize = 30, footY = 43, frames: 1 | 4 = 4): Nb
   return { file, cell: 48, frames, nativeFacing: 'right', footY, worldSize };
 }
 
+function petHd256(file: string, worldSize = 38, footY = 236, frames: 1 | 4 = 4): Nb3SpriteEntry {
+  return { file, cell: 256, frames, nativeFacing: 'right', footY, worldSize };
+}
+
 /**
  * Registry of all 77 verified, extracted NB3 studio-grade sprites bundled in `client/public/sprites/nb3/`.
  * Keys follow clear namespaced IDs:
@@ -110,15 +115,15 @@ export const NB3_SPRITE_MANIFEST: Record<string, Nb3SpriteEntry> = {
   player_mingsu: studio64('player_mingsu', 8, 52, { actionsFile: 'player_mingsu_actions' }),
   town_mingsu: studio64('town_mingsu', 8, 52, { actionsFile: 'town_mingsu_actions' }),
 
-  // === 2. Companion Pets (8 species × 9 native single-layer outfits = 72 sheets!) ===
-  pet_bunny: cozy48('pet_bunny', 36, 43),
-  pet_cat: cozy48('pet_cat', 36, 43),
-  pet_penguin: cozy48('pet_penguin', 36, 43),
-  pet_shiba: cozy48('pet_shiba', 36, 43),
-  pet_fox: cozy48('pet_fox', 36, 43),
-  pet_panda: cozy48('pet_panda', 36, 43),
-  pet_duck: cozy48('pet_duck', 36, 43),
-  pet_dragon: cozy48('pet_dragon', 36, 43),
+  // === 2. Companion Pets (8 species native HD-256 4-frame strips + layered HD-256 outfits!) ===
+  pet_bunny: petHd256('pet_bunny', 38),
+  pet_cat: petHd256('pet_cat', 38),
+  pet_penguin: petHd256('pet_penguin', 38),
+  pet_shiba: petHd256('pet_shiba', 38),
+  pet_fox: petHd256('pet_fox', 38),
+  pet_panda: petHd256('pet_panda', 38),
+  pet_duck: petHd256('pet_duck', 38),
+  pet_dragon: petHd256('pet_dragon', 38),
 
   // === 3. Home Valley Town NPCs (12/12) ===
   town_fox_shopkeeper: studio64('town_fox_shopkeeper', 8, 52),
@@ -263,31 +268,16 @@ if (READY_PER_SKIN_ACTIONS.has('fox_hoodie')) {
   });
 }
 
-// Register all 8 companion pets × 8 single-layer dressed outfits (+ 8 bare = 72 native NB3 pet sheets!)
-const PET_SPECIES_LIST: readonly PetSpecies[] = [
-  'cat', 'shiba', 'bunny', 'fox', 'duck', 'dragon', 'panda', 'penguin',
-];
-const PET_DRESSED_OUTFITS: readonly Exclude<PetOutfit, 'none'>[] = [
-  'scarf', 'bowtie', 'crown', 'hat', 'shades', 'backpack', 'tophat', 'wings',
-];
-for (const psp of PET_SPECIES_LIST) {
-  for (const pout of PET_DRESSED_OUTFITS) {
-    const id = `pet_${psp}_${pout}`;
-    NB3_SPRITE_MANIFEST[id] = cozy48(id, 36, 43);
-  }
-}
-
-/** Resolves the exact single-layer native NB3 sprite ID for any of the 8 pets × 9 outfits (72 sheets!) */
+// Companion pets use 8 crisp HD-256 4-frame base strips (`pet_<species>.webp`) + layered HD-256 outfit atlas (`pet_accessories_256.webp`).
+/** Resolves the HD-256 NB3 base sprite ID for any of the 8 companion pets (outfits are composited cleanly after fur/belly recoloring!) */
 export function resolvePetNb3SpriteId(pet: PetConfig): string {
-  return pet.outfit === 'none' ? `pet_${pet.species}` : `pet_${pet.species}_${pet.outfit}`;
+  return `pet_${pet.species}`;
 }
 
-/** Pre-warm all 9 single-layer native NB3 outfit sheets for a pet species (zero-lag switching in Pet House!) */
+/** Pre-warm the HD-256 base sheet and layered outfit atlas for a pet species (zero-lag switching in Pet House!) */
 export function preloadPetWardrobeNb3(species: PetSpecies): void {
-  preloadNb3Sprites([
-    `pet_${species}`,
-    ...PET_DRESSED_OUTFITS.map((o) => `pet_${species}_${o}`),
-  ]);
+  preloadNb3Sprites([`pet_${species}`]);
+  preloadNb3PetAccessorySheet();
 }
 
 // Warm up core player, yard & flagship sprites automatically in browser environments
@@ -306,6 +296,7 @@ if (typeof window !== 'undefined') {
       'story_snow_fox',
       'mystery_fox_miko',
     ]);
+    preloadNb3PetAccessorySheet();
   });
 }
 
@@ -352,7 +343,8 @@ function getOrLoadSprite(file: string): CachedSprite | null {
     img.onerror = () => {
       if (entry) entry.status = 'error';
     };
-    img.src = `./sprites/nb3/${file}.webp?v=20261217_cal_v6`;
+    const ver = file.startsWith('pet_') ? '20261221_pet_hd256_v1' : '20261217_cal_v6';
+    img.src = `./sprites/nb3/${file}.webp?v=${ver}`;
     spriteCache.set(file, entry);
   }
   return entry;
@@ -1095,6 +1087,11 @@ export function drawNb3Sprite(
     const strideWave = Math.cos((gait.animFrame / 4) * Math.PI * 2) * 0.022;
     turnScaleX *= 1 + strideWave;
     scaleY = 1 - strideWave;
+  } else if (!isMovingNow && meta.frames === 4 && !hasPetIdle2) {
+    // Gentle alive breathing rhythm for HD-256 4-frame companion pets while standing/sitting idle
+    const breath = Math.sin((nowMs + phaseOffsetMs) / 420) * 0.018;
+    scaleY *= 1 + breath;
+    turnScaleX *= 1 - breath * 0.55;
   }
 
   const sourceImg: CanvasImageSource = opts.characterConfig
