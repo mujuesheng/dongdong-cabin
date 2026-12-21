@@ -419,6 +419,7 @@ export function PixelAuroraTown({
         xy.active = false;
         xy.moving = false;
         setActivePanel((p) => (p === 'npc_xiaoyu' ? null : p));
+        setHoveredId((prev) => (prev === 'cameo_aurora_xiaoyu' ? null : prev));
       }
     };
     const syncCameos = () => {

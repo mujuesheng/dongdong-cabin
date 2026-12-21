@@ -1,5 +1,5 @@
 import type { FurryClassId, FurryWeaponId, WeaponRarity } from './furryWeapons';
-import type { DungeonRelicId } from './dungeonRelics';
+import { DUNGEON_RELICS, type DungeonRelicId } from './dungeonRelics';
 import { resolveBindingRules, type DungeonBindingId } from './dungeonBindings';
 import type { RunTalents } from '../components/InstructorUpgradeModal';
 
@@ -34,6 +34,15 @@ export interface DungeonClearRecord {
 
 const CLEAR_RECORDS_STORAGE_KEY = 'dongdong_dungeon_clear_records_v1';
 const MAX_STORED_RECORDS = 30;
+const VALID_RELIC_IDS = new Set<string>(DUNGEON_RELICS.map((r) => r.id));
+
+function sanitizeRelicIds(raw: unknown): DungeonRelicId[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (id): id is DungeonRelicId =>
+      typeof id === 'string' && id.trim().length > 0 && VALID_RELIC_IDS.has(id)
+  );
+}
 
 export function loadDungeonClearRecords(): DungeonClearRecord[] {
   if (typeof window === 'undefined') return [];
@@ -42,13 +51,18 @@ export function loadDungeonClearRecords(): DungeonClearRecord[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is DungeonClearRecord =>
-        Boolean(item) &&
-        typeof item === 'object' &&
-        typeof item.id === 'string' &&
-        typeof item.clearedAt === 'number'
-    );
+    return parsed
+      .filter(
+        (item): item is DungeonClearRecord =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof item.id === 'string' &&
+          typeof item.clearedAt === 'number'
+      )
+      .map((item) => ({
+        ...item,
+        relicIds: sanitizeRelicIds(item.relicIds),
+      }));
   } catch {
     return [];
   }
@@ -62,6 +76,7 @@ export function appendDungeonClearRecord(
     existing.reduce((max, rec) => Math.max(max, rec.runNumber || 0), 0) + 1;
   const record: DungeonClearRecord = {
     ...draft,
+    relicIds: sanitizeRelicIds(draft.relicIds),
     id: `clear_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     clearedAt: Date.now(),
     runNumber: nextRunNumber,

@@ -1982,7 +1982,7 @@ export function getXiaoYuOutdoorRoamPlacement(
     case 'hotspring':
       return { homeX: 276, y: 312, minX: 100, maxX: 420, minY: 298, maxY: 338 };
     case 'market':
-      return { homeX: 392, y: 298, minX: 150, maxX: 500, minY: 268, maxY: 334 };
+      return { homeX: 446, y: 298, minX: 150, maxX: 500, minY: 268, maxY: 334 };
     default:
       return null;
   }

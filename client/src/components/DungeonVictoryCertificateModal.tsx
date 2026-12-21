@@ -1292,11 +1292,12 @@ export function DungeonVictoryCertificateModal({
                       </div>
                     )}
                     <div className="flex flex-wrap gap-1">
-                      {activeRecord.relicIds.map((rid) => {
+                      {activeRecord.relicIds.map((rid, idx) => {
                         const r = getRelicDef(rid);
+                        if (!r) return null;
                         return (
                           <span
-                            key={rid}
+                            key={`${rid}-${idx}`}
                             title={stripOsEmojis(r.desc) || r.desc}
                             className="px-plate text-[10px] text-violet-200"
                           >

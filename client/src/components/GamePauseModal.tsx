@@ -125,7 +125,7 @@ export function GamePauseModal({
   // Audio / Video / Steam state
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
   const [bgmVolume, setBgmVolume] = useState<number>(() => worldBgmEngine.getStatus().volume);
-  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getSfxVolume());
+  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getEffectiveSfxVolume());
   const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(
     () => loadWebGL2Prefs().crtLevel ?? 'off'
   );
@@ -166,7 +166,7 @@ export function GamePauseModal({
     refreshSlots();
     setMuted(worldBgmEngine.getStatus().muted);
     setBgmVolume(worldBgmEngine.getStatus().volume);
-    setSfxVolume(soundEngine.getSfxVolume());
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
     setCrtLevel(loadWebGL2Prefs().crtLevel ?? 'off');
     setIsFullscreen(isAppFullscreen());
     setSteamStatus(getSteamBridgeStatus());
@@ -301,15 +301,23 @@ export function GamePauseModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable);
 
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+        if (inInput && target) {
+          e.preventDefault();
+          e.stopPropagation();
+          target.blur();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -323,6 +331,7 @@ export function GamePauseModal({
       }
 
       if (inInput || view !== 'main') return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
 
       if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
@@ -476,8 +485,21 @@ export function GamePauseModal({
   };
 
   const handleSfxVolumeChange = (nextVol: number) => {
-    soundEngine.setSfxVolume(nextVol);
-    setSfxVolume(soundEngine.getSfxVolume());
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    soundEngine.setSfxMuted(clamped <= 0.001);
+    soundEngine.setSfxVolume(clamped);
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
+  };
+
+  const handleTestSfx = () => {
+    if (soundEngine.isSfxMuted()) {
+      soundEngine.setSfxMuted(false);
+      if (soundEngine.getSfxVolume() <= 0.001) {
+        soundEngine.setSfxVolume(0.8);
+      }
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+    }
+    soundEngine.playSecretUnlock();
   };
 
   const handleSetCrt = (next: WebGL2CrtLevel) => {
@@ -533,9 +555,11 @@ export function GamePauseModal({
   return (
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-3 sm:p-4"
-      onClick={() => {
-        soundEngine.playClick();
-        onResume();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onResume();
+        }
       }}
     >
       <div
@@ -546,7 +570,6 @@ export function GamePauseModal({
         aria-modal="true"
         aria-label="游戏暂停菜单"
         className="px-modal max-h-[92vh] w-full max-w-xl"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Header Bar */}
         <div
@@ -917,7 +940,7 @@ export function GamePauseModal({
                     </span>
                     <button
                       type="button"
-                      onClick={() => soundEngine.playSecretUnlock()}
+                      onClick={handleTestSfx}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"
                     >
                       试听音效

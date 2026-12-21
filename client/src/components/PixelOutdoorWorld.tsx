@@ -67,7 +67,7 @@ import {
 import {
   computeWalkPath,
   findNearestWalkable,
-  HOTSPRING_PET_COLLISION,
+  getOutdoorPetCollision,
   isInsideOnsenPool,
   isPositionWalkable,
   moveWithCollision,
@@ -1641,6 +1641,7 @@ export function PixelOutdoorWorld({
     createZoneNpcs(zone, skyMode, {
       hideDongdong: character.species === 'dongdong',
       hideMingsu: character.species === 'mingsu',
+      playerSpecies: character.species,
     })
   );
   const hoveredNpcIdRef = useRef<string | null>(null);
@@ -1965,6 +1966,7 @@ export function PixelOutdoorWorld({
     const opts = {
       hideDongdong: character.species === 'dongdong',
       hideMingsu: character.species === 'mingsu',
+      playerSpecies: character.species,
     };
     npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone);
     const id = window.setInterval(() => {
@@ -1997,6 +1999,7 @@ export function PixelOutdoorWorld({
       createZoneNpcs(zone, skyMode, {
         hideDongdong: character.species === 'dongdong',
         hideMingsu: character.species === 'mingsu',
+        playerSpecies: character.species,
       }),
       zone
     );
@@ -2004,7 +2007,7 @@ export function PixelOutdoorWorld({
     clearFireworks();
     // Ensure character & pet always spawn on valid dry walkable land and clear of left-edge signpost/settings HUD!
     const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
-    const petColMap = zone === 'hotspring' ? HOTSPRING_PET_COLLISION : colMap;
+    const petColMap = getOutdoorPetCollision(zone, stateRef.current.builtProjects);
     if ((zone === 'market' || zone === 'hotspring') && avatarRef.current.x < 104) {
       const targetAvX = zone === 'market' ? 116 : 112;
       const targetAvY = 304;
@@ -2666,7 +2669,7 @@ export function PixelOutdoorWorld({
 
       // Pet trails playfully behind character outdoors with Schmitt-trigger hysteresis & speed matching!
       const petExcited = performance.now() < petHeartUntilRef.current;
-      const petColMap = s.zone === 'hotspring' ? HOTSPRING_PET_COLLISION : colMap;
+      const petColMap = getOutdoorPetCollision(s.zone, s.builtProjects);
       stepCompanionPetFollow(
         pt,
         { x: av.x, y: av.y, facing: av.facing, moving: av.moving, speed: 92 },

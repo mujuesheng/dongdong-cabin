@@ -617,18 +617,55 @@ const dialogueCursor: Record<TownNpcId, number> = {
 export function createZoneNpcs(
   zone: TownNpcZone,
   skyMode: LivingSkyMode = 'day',
-  options?: { hideDongdong?: boolean; hideMingsu?: boolean }
+  options?: {
+    hideDongdong?: boolean;
+    hideMingsu?: boolean;
+    playerSpecies?: CharacterSpecies;
+  }
 ): TownNpcRuntime[] {
   const snapshot = getLivingWorldSnapshot(skyMode);
   const liveCtx = snapshot.dialogueContext ?? getLivingDialogueContext(skyMode);
-  const placements = ZONE_PLACEMENTS[zone].filter((p) => !snapshot.npcsInTavern.has(p.id));
   const colMap = OUTDOOR_COLLISIONS[zone];
+
+  // Prevent spawning a twin of the player when controlling any named living friend!
+  const playerSpecies = options?.playerSpecies;
+  const dedupeNamedSpecies = new Set<CharacterSpecies>([
+    'dongdong',
+    'mingsu',
+    'lingxun',
+    'cuicuisha',
+    'xiaoyu',
+    'rf_cui',
+    'ramian',
+  ]);
+  const isPlayerClone = (npcId: string): boolean => {
+    if (npcId === 'dongdong' && options?.hideDongdong) return true;
+    if (npcId === 'mingsu' && options?.hideMingsu) return true;
+    if (!playerSpecies || !dedupeNamedSpecies.has(playerSpecies)) return false;
+    return npcId === playerSpecies;
+  };
+
+  const resolveSafeSpawn = (
+    homeX: number,
+    homeY: number,
+    minX: number,
+    maxX: number
+  ): { x: number; y: number } => {
+    if (isPositionWalkable(homeX, homeY, colMap)) {
+      return { x: homeX, y: homeY };
+    }
+    const safe = findNearestWalkable(homeX, homeY, colMap, 64);
+    if (safe) return safe;
+    return { x: Math.max(minX, Math.min(maxX, homeX)), y: homeY };
+  };
+
+  const placements = ZONE_PLACEMENTS[zone].filter(
+    (p) => !snapshot.npcsInTavern.has(p.id) && !isPlayerClone(p.id)
+  );
 
   const list: TownNpcRuntime[] = placements.map((p, idx) => {
     const profile = NPC_PROFILES[p.id];
-    const safeX = isPositionWalkable(p.homeX, p.y, colMap)
-      ? p.homeX
-      : Math.max(p.minX, Math.min(p.maxX, p.homeX));
+    const safe = resolveSafeSpawn(p.homeX, p.y, p.minX, p.maxX);
 
     return {
       id: p.id,
@@ -636,17 +673,17 @@ export function createZoneNpcs(
       emoji: profile.emoji,
       title: profile.title,
       zone,
-      x: safeX,
-      y: p.y,
+      x: safe.x,
+      y: safe.y,
       facing: p.initialDir < 0 ? 'left' : 'right',
       walkPhase: 0,
-      homeX: safeX,
+      homeX: safe.x,
       minX: p.minX,
       maxX: p.maxX,
       minY: p.minY,
       maxY: p.maxY,
-      targetX: safeX,
-      targetY: p.y,
+      targetX: safe.x,
+      targetY: safe.y,
       speed: profile.speed,
       curSpeed: profile.speed,
       dir: p.initialDir,
@@ -656,94 +693,92 @@ export function createZoneNpcs(
     };
   });
 
-  const lxSpot = getLingxunOutdoorRoamPlacement(zone, snapshot);
-  if (lxSpot) {
-    const profile = NPC_PROFILES.lingxun;
-    const safeX = isPositionWalkable(lxSpot.homeX, lxSpot.y, colMap)
-      ? lxSpot.homeX
-      : Math.max(lxSpot.minX, Math.min(lxSpot.maxX, lxSpot.homeX));
-    list.push({
-      id: 'lingxun',
-      name: profile.name,
-      emoji: profile.emoji,
-      title: profile.title,
-      zone,
-      x: safeX,
-      y: lxSpot.y,
-      facing: 'right',
-      walkPhase: 0,
-      homeX: safeX,
-      minX: lxSpot.minX,
-      maxX: lxSpot.maxX,
-      minY: lxSpot.minY,
-      maxY: lxSpot.maxY,
-      targetX: safeX,
-      targetY: lxSpot.y,
-      speed: profile.speed,
-      curSpeed: profile.speed,
-      dir: 1,
-      pauseTimer: 0.9,
-      stuckTime: 0,
-      greeting: resolveDynamicOutdoorGreeting('lingxun', profile.greeting, liveCtx),
-    });
+  if (!isPlayerClone('lingxun')) {
+    const lxSpot = getLingxunOutdoorRoamPlacement(zone, snapshot);
+    if (lxSpot) {
+      const profile = NPC_PROFILES.lingxun;
+      const safe = resolveSafeSpawn(lxSpot.homeX, lxSpot.y, lxSpot.minX, lxSpot.maxX);
+      list.push({
+        id: 'lingxun',
+        name: profile.name,
+        emoji: profile.emoji,
+        title: profile.title,
+        zone,
+        x: safe.x,
+        y: safe.y,
+        facing: 'right',
+        walkPhase: 0,
+        homeX: safe.x,
+        minX: lxSpot.minX,
+        maxX: lxSpot.maxX,
+        minY: lxSpot.minY,
+        maxY: lxSpot.maxY,
+        targetX: safe.x,
+        targetY: safe.y,
+        speed: profile.speed,
+        curSpeed: profile.speed,
+        dir: 1,
+        pauseTimer: 0.9,
+        stuckTime: 0,
+        greeting: resolveDynamicOutdoorGreeting('lingxun', profile.greeting, liveCtx),
+      });
+    }
   }
 
   const csSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
   if (csSpot) {
-    const profile = NPC_PROFILES.cuicuisha;
-    const safeX = isPositionWalkable(csSpot.homeX, csSpot.y, colMap)
-      ? csSpot.homeX
-      : Math.max(csSpot.minX, Math.min(csSpot.maxX, csSpot.homeX));
-    list.push({
-      id: 'cuicuisha',
-      name: profile.name,
-      emoji: profile.emoji,
-      title: profile.title,
-      zone,
-      x: safeX,
-      y: csSpot.y,
-      facing: 'right',
-      walkPhase: 0,
-      homeX: safeX,
-      minX: csSpot.minX,
-      maxX: csSpot.maxX,
-      minY: csSpot.minY,
-      maxY: csSpot.maxY,
-      targetX: safeX,
-      targetY: csSpot.y,
-      speed: profile.speed,
-      curSpeed: profile.speed,
-      dir: 1,
-      pauseTimer: 0.7,
-      stuckTime: 0,
-      greeting: resolveDynamicOutdoorGreeting('cuicuisha', profile.greeting, liveCtx),
-    });
+    if (!isPlayerClone('cuicuisha')) {
+      const profile = NPC_PROFILES.cuicuisha;
+      const safe = resolveSafeSpawn(csSpot.homeX, csSpot.y, csSpot.minX, csSpot.maxX);
+      list.push({
+        id: 'cuicuisha',
+        name: profile.name,
+        emoji: profile.emoji,
+        title: profile.title,
+        zone,
+        x: safe.x,
+        y: safe.y,
+        facing: 'right',
+        walkPhase: 0,
+        homeX: safe.x,
+        minX: csSpot.minX,
+        maxX: csSpot.maxX,
+        minY: csSpot.minY,
+        maxY: csSpot.maxY,
+        targetX: safe.x,
+        targetY: safe.y,
+        speed: profile.speed,
+        curSpeed: profile.speed,
+        dir: 1,
+        pauseTimer: 0.7,
+        stuckTime: 0,
+        greeting: resolveDynamicOutdoorGreeting('cuicuisha', profile.greeting, liveCtx),
+      });
+    }
 
     // 东东 is strictly inseparable from 脆脆鲨 (auto-hidden if player is currently playing as 东东!)
-    if (!options?.hideDongdong) {
+    if (!isPlayerClone('dongdong')) {
       const ddSpot = getDongdongOutdoorRoamPlacement(zone, snapshot);
       if (ddSpot) {
         const ddProfile = NPC_PROFILES.dongdong;
-        const ddSafeX = isPositionWalkable(ddSpot.homeX, ddSpot.y, colMap)
-          ? ddSpot.homeX
-          : Math.max(ddSpot.minX, Math.min(ddSpot.maxX, safeX - 24));
+        const safeDd = resolveSafeSpawn(ddSpot.homeX, ddSpot.y, ddSpot.minX, ddSpot.maxX);
         list.push({
           id: 'dongdong',
           name: ddProfile.name,
           emoji: ddProfile.emoji,
           title: ddProfile.title,
           zone,
-          x: ddSafeX,
-          y: ddSpot.y,
+          x: safeDd.x,
+          y: safeDd.y,
           facing: 'left',
           walkPhase: 0,
-          homeX: ddSafeX,
+          homeX: safeDd.x,
           minX: ddSpot.minX,
           maxX: ddSpot.maxX,
           minY: ddSpot.minY,
           maxY: ddSpot.maxY,
-          targetX: ddSafeX,
-          targetY: ddSpot.y,
+          targetX: safeDd.x,
+          targetY: safeDd.y,
           speed: ddProfile.speed,
           curSpeed: ddProfile.speed,
           dir: -1,
@@ -755,62 +790,60 @@ export function createZoneNpcs(
     }
   }
 
-  const xySpot = getXiaoYuOutdoorRoamPlacement(zone, snapshot);
-  if (xySpot) {
-    const profile = NPC_PROFILES.xiaoyu;
-    const safeX = isPositionWalkable(xySpot.homeX, xySpot.y, colMap)
-      ? xySpot.homeX
-      : Math.max(xySpot.minX, Math.min(xySpot.maxX, xySpot.homeX));
-    list.push({
-      id: 'xiaoyu',
-      name: profile.name,
-      emoji: profile.emoji,
-      title: profile.title,
-      zone,
-      x: safeX,
-      y: xySpot.y,
-      facing: 'left',
-      walkPhase: 0,
-      homeX: safeX,
-      minX: xySpot.minX,
-      maxX: xySpot.maxX,
-      minY: xySpot.minY,
-      maxY: xySpot.maxY,
-      targetX: safeX,
-      targetY: xySpot.y,
-      speed: profile.speed,
-      curSpeed: profile.speed,
-      dir: -1,
-      pauseTimer: 1.0,
-      stuckTime: 0,
-      greeting: resolveDynamicOutdoorGreeting('xiaoyu', profile.greeting, liveCtx),
-    });
+  if (!isPlayerClone('xiaoyu')) {
+    const xySpot = getXiaoYuOutdoorRoamPlacement(zone, snapshot);
+    if (xySpot) {
+      const profile = NPC_PROFILES.xiaoyu;
+      const safe = resolveSafeSpawn(xySpot.homeX, xySpot.y, xySpot.minX, xySpot.maxX);
+      list.push({
+        id: 'xiaoyu',
+        name: profile.name,
+        emoji: profile.emoji,
+        title: profile.title,
+        zone,
+        x: safe.x,
+        y: safe.y,
+        facing: 'left',
+        walkPhase: 0,
+        homeX: safe.x,
+        minX: xySpot.minX,
+        maxX: xySpot.maxX,
+        minY: xySpot.minY,
+        maxY: xySpot.maxY,
+        targetX: safe.x,
+        targetY: safe.y,
+        speed: profile.speed,
+        curSpeed: profile.speed,
+        dir: -1,
+        pauseTimer: 1.0,
+        stuckTime: 0,
+        greeting: resolveDynamicOutdoorGreeting('xiaoyu', profile.greeting, liveCtx),
+      });
+    }
   }
 
-  if (!options?.hideMingsu) {
+  if (!isPlayerClone('mingsu')) {
     const msSpot = getMingSuOutdoorRoamPlacement(zone, snapshot);
     if (msSpot) {
       const profile = NPC_PROFILES.mingsu;
-      const safeX = isPositionWalkable(msSpot.homeX, msSpot.y, colMap)
-        ? msSpot.homeX
-        : Math.max(msSpot.minX, Math.min(msSpot.maxX, msSpot.homeX));
+      const safe = resolveSafeSpawn(msSpot.homeX, msSpot.y, msSpot.minX, msSpot.maxX);
       list.push({
         id: 'mingsu',
         name: profile.name,
         emoji: profile.emoji,
         title: profile.title,
         zone,
-        x: safeX,
-        y: msSpot.y,
+        x: safe.x,
+        y: safe.y,
         facing: 'right',
         walkPhase: 0,
-        homeX: safeX,
+        homeX: safe.x,
         minX: msSpot.minX,
         maxX: msSpot.maxX,
         minY: msSpot.minY,
         maxY: msSpot.maxY,
-        targetX: safeX,
-        targetY: msSpot.y,
+        targetX: safe.x,
+        targetY: safe.y,
         speed: profile.speed,
         curSpeed: profile.speed,
         dir: 1,

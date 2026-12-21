@@ -376,7 +376,7 @@ export const FURRY_CLASSES: FurryClassDef[] = [
     starterWeaponId: 'studentPencilSword',
     secondaryStarterWeaponId: 'studentPaperPlane',
     desc: '脑洞大开的福瑞全能学霸！近战挥舞铅笔尺子与悠悠球，远程发射纸飞机与纸模枪械，施展语数英理化生全学科魔法，还能挥动戒尺召唤飞天粉笔头大军集火横扫！',
-    highlightWeapons: ['折纸战斗机', '微积分矩阵法典', '飞天粉笔头召唤杖', '终极纸模电磁炮'],
+    highlightWeapons: ['折纸战斗机', '微积分球', '飞天粉笔', '纸模轨炮'],
   },
 ];
 

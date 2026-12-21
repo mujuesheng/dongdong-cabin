@@ -235,6 +235,9 @@ export function computeWalkPath(
       bestFallbackIdx = cur;
     }
 
+    const fromX = cur === startIdx ? safeStart.x : cellCenterX(cc);
+    const fromY = cur === startIdx ? safeStart.y : cellCenterY(cr);
+
     for (const [dc, dr, cost] of DIRS) {
       const nc = cc + dc;
       const nr = cr + dr;
@@ -242,12 +245,15 @@ export function computeWalkPath(
       const nIdx = nr * cols + nc;
       if (closed[nIdx] || !walkable[nIdx]) continue;
       // Prevent diagonal corner-cutting across obstacle corners
-      if (dc !== 0 && dr !== 0) {
+      // (exempt start/goal cells whose centers may lie inside an adjacent obstacle)
+      if (dc !== 0 && dr !== 0 && cur !== startIdx && nIdx !== goalIdx) {
         if (!walkable[cr * cols + nc] || !walkable[nr * cols + cc]) continue;
       }
-      // Verify the actual 2px-sampled segment between adjacent cell centers is obstacle-free,
-      // preventing A* from hopping over thin (< cellSize) bollards, lamp posts, or narrow walls!
-      if (!hasLineOfSight(cellCenterX(cc), cellCenterY(cr), cellCenterX(nc), cellCenterY(nr), map, 2)) {
+      // Verify the actual 2px-sampled segment is obstacle-free, using exact safeStart/safeGoal
+      // endpoints when leaving startIdx or entering goalIdx so obstacle-border cells never deadlock!
+      const toX = nIdx === goalIdx ? safeGoal.x : cellCenterX(nc);
+      const toY = nIdx === goalIdx ? safeGoal.y : cellCenterY(nr);
+      if (!hasLineOfSight(fromX, fromY, toX, toY, map, 2)) {
         continue;
       }
       const tentativeG = gScore[cur] + cost;
@@ -532,6 +538,38 @@ export const HOTSPRING_PET_COLLISION: ZoneCollisionMap = {
     { x: 100, y: 204, w: 242, h: 84 },
   ],
 };
+
+/**
+ * Pet-specific Hot Spring collision map when `sakura_gazebo` has been built:
+ * keeps the companion pet dry (blocking the thermal pool basin) AND prevents
+ * walking through the solid raised Sakura Onsen Tea Gazebo deck.
+ */
+export const HOTSPRING_PET_WITH_GAZEBO_COLLISION: ZoneCollisionMap = {
+  bounds: { ...HOTSPRING_PET_COLLISION.bounds },
+  blocked: [
+    ...HOTSPRING_PET_COLLISION.blocked,
+    { x: 498, y: 236, w: 104, h: 38 },
+  ],
+};
+
+export type OutdoorZoneId = keyof typeof OUTDOOR_COLLISIONS;
+
+/**
+ * Resolves the outdoor companion pet collision map for a zone, merging dynamic
+ * built-landmark blockers (such as Hot Spring's `sakura_gazebo`) while keeping
+ * the thermal pool basin impassable for pets.
+ */
+export function getOutdoorPetCollision(
+  zone: OutdoorZoneId,
+  builtProjects: readonly string[] = []
+): ZoneCollisionMap {
+  if (zone === 'hotspring') {
+    return builtProjects.includes('sakura_gazebo')
+      ? HOTSPRING_PET_WITH_GAZEBO_COLLISION
+      : HOTSPRING_PET_COLLISION;
+  }
+  return OUTDOOR_COLLISIONS[zone];
+}
 
 /**
  * Returns true when a character's foot position `(x, y)` in 640×360 logical world space

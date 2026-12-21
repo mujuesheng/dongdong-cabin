@@ -1653,6 +1653,22 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     };
   }, [open, settlePendingSpin]);
 
+  // Settle any in-flight wheel spin if the page is reloaded or closed mid-spin
+  useEffect(() => {
+    if (!open) return;
+    const handlePageExit = () => {
+      if (pendingSpinRef.current) {
+        settlePendingSpin(false);
+      }
+    };
+    window.addEventListener('beforeunload', handlePageExit);
+    window.addEventListener('pagehide', handlePageExit);
+    return () => {
+      window.removeEventListener('beforeunload', handlePageExit);
+      window.removeEventListener('pagehide', handlePageExit);
+    };
+  }, [open, settlePendingSpin]);
+
   // Cleanup timers and RAF on unmount
   useEffect(() => {
     return () => {

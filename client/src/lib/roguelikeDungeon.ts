@@ -4137,7 +4137,7 @@ export function drawFloorPortal(
  * right in the center of the hall!
  */
 export function generateVictoryHallFloor(biomeOverride?: BiomeDef): FloorMap {
-  const biome = biomeOverride ?? getBiomeById('star_sanctum');
+  const biome = biomeOverride ?? getBiomeById('astral');
   const stageBoss = pickBiomeBoss(biome, 36000);
   const w = 720;
   const h = 420;

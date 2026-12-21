@@ -257,15 +257,26 @@ function HoldActionButton({
       pointerIdsRef.current.clear();
       setPressedState(false);
     };
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (!pointerIdsRef.current.has(e.pointerId)) return;
+      pointerIdsRef.current.delete(e.pointerId);
+      if (pointerIdsRef.current.size === 0) {
+        setPressedState(false);
+      }
+    };
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         releaseAll();
       }
     };
     window.addEventListener('blur', releaseAll);
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', releaseAll);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
       document.removeEventListener('visibilitychange', handleVisibility);
       pointerIdsRef.current.clear();
       if (pressedRef.current) {
@@ -361,15 +372,26 @@ function TapActionButton({
       pointerIdsRef.current.clear();
       setPressed(false);
     };
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (!pointerIdsRef.current.has(e.pointerId)) return;
+      pointerIdsRef.current.delete(e.pointerId);
+      if (pointerIdsRef.current.size === 0) {
+        setPressed(false);
+      }
+    };
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         releaseAll();
       }
     };
     window.addEventListener('blur', releaseAll);
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', releaseAll);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
       document.removeEventListener('visibilitychange', handleVisibility);
       pointerIdsRef.current.clear();
     };
@@ -488,15 +510,23 @@ function DraggableControlWrapper({
       dragStateRef.current = null;
       setDragging(false);
     };
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (!dragStateRef.current || dragStateRef.current.pointerId !== e.pointerId) return;
+      cancelDrag();
+    };
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         cancelDrag();
       }
     };
     window.addEventListener('blur', cancelDrag);
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', cancelDrag);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
       document.removeEventListener('visibilitychange', handleVisibility);
       dragStateRef.current = null;
     };
@@ -848,15 +878,23 @@ export function DungeonTouchControls({
 
   useEffect(() => {
     const handleBlur = () => resetStick();
+    const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (stickPointerIdRef.current !== e.pointerId) return;
+      resetStick();
+    };
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.hidden) {
         resetStick();
       }
     };
     window.addEventListener('blur', handleBlur);
+    window.addEventListener('pointerup', handleWindowPointerEnd);
+    window.addEventListener('pointercancel', handleWindowPointerEnd);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('pointerup', handleWindowPointerEnd);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd);
       document.removeEventListener('visibilitychange', handleVisibility);
       stickPointerIdRef.current = null;
       const prev = lastDirsRef.current;

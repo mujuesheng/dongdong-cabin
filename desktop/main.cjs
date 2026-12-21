@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const url = require('node:url');
 const { app, BrowserWindow, dialog, ipcMain, screen, shell } = require('electron');
 
 // ---------------------------------------------------------------------------
@@ -290,7 +291,9 @@ function loadWindowState() {
 }
 
 function saveWindowState(win) {
+  if (!windowStateRestored) return;
   if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) return;
   if (saveStateTimer) {
     clearTimeout(saveStateTimer);
     saveStateTimer = null;
@@ -350,6 +353,7 @@ let prepareQuitInFlight = false;
 let prepareQuitTimer = null;
 let isAppQuitting = false;
 let isShowingRecoveryDialog = false;
+let windowStateRestored = false;
 
 const PREPARE_QUIT_TIMEOUT_MS = 1500;
 
@@ -401,6 +405,7 @@ function toggleWindowFullscreen() {
 }
 
 function scheduleSaveWindowState() {
+  if (!windowStateRestored) return;
   if (saveStateTimer) {
     clearTimeout(saveStateTimer);
   }
@@ -440,6 +445,7 @@ function createMainWindow() {
   allowWindowClose = false;
   prepareQuitInFlight = false;
   isShowingRecoveryDialog = false;
+  windowStateRestored = false;
   if (prepareQuitTimer) {
     clearTimeout(prepareQuitTimer);
     prepareQuitTimer = null;
@@ -489,6 +495,7 @@ function createMainWindow() {
       mainWindow.setFullScreen(true);
     }
     mainWindow.show();
+    windowStateRestored = true;
   });
 
   mainWindow.setMenuBarVisibility(false);
@@ -533,9 +540,11 @@ function createMainWindow() {
   });
 
   // Open external links in OS browser instead of spawning new Electron windows
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url);
+  mainWindow.webContents.setWindowOpenHandler(({ url: externalUrl }) => {
+    if (/^https?:\/\//i.test(externalUrl)) {
+      void shell.openExternal(externalUrl).catch((err) => {
+        console.warn('[FurryTown] shell.openExternal failed:', err);
+      });
     }
     return { action: 'deny' };
   });
@@ -550,17 +559,51 @@ function createMainWindow() {
     }
   })();
 
+  const isAllowedFileNavigation = (parsedUrl) => {
+    try {
+      const entryHtmlPath = path.resolve(resolveEntryHtmlPath());
+      const entryDir = path.dirname(entryHtmlPath);
+      const targetPath = path.resolve(url.fileURLToPath(parsedUrl));
+      const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+      const normTarget = norm(targetPath);
+      if (normTarget === norm(entryHtmlPath)) {
+        return true;
+      }
+      const rel = path.relative(norm(entryDir), normTarget);
+      return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
+    } catch {
+      return false;
+    }
+  };
+
   // Lock navigation to prevent unintended external page loads inside the game shell
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
     const currentUrl = mainWindow ? mainWindow.webContents.getURL() : '';
-    const isAllowed =
-      targetUrl.startsWith('file://') ||
-      (allowedDevOrigin && targetUrl.startsWith(allowedDevOrigin)) ||
-      (currentUrl && targetUrl === currentUrl);
+    let isAllowed = false;
+    if (currentUrl && targetUrl === currentUrl) {
+      isAllowed = true;
+    } else {
+      try {
+        const parsed = new URL(targetUrl);
+        if (parsed.protocol === 'file:') {
+          isAllowed = isAllowedFileNavigation(parsed);
+        } else if (
+          allowedDevOrigin &&
+          (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+          parsed.origin === allowedDevOrigin
+        ) {
+          isAllowed = true;
+        }
+      } catch {
+        isAllowed = false;
+      }
+    }
     if (!isAllowed) {
       event.preventDefault();
       if (/^https?:\/\//i.test(targetUrl)) {
-        void shell.openExternal(targetUrl);
+        void shell.openExternal(targetUrl).catch((err) => {
+          console.warn('[FurryTown] shell.openExternal failed:', err);
+        });
       }
     }
   });
@@ -693,6 +736,7 @@ function createMainWindow() {
     }
     prepareQuitInFlight = false;
     isShowingRecoveryDialog = false;
+    windowStateRestored = false;
     mainWindow = null;
   });
 }

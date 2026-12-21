@@ -12185,7 +12185,7 @@ export function HollowDungeonGame({
               }
             } else if (room.portal.isFinalVictory) {
               // Step through 3-5 Boss Portal -> Enter bespoke 3-6 Victory Hall ("星穹荣耀殿堂")!
-              const nextHall = generateVictoryHallFloor(getBiomeById('star_sanctum'));
+              const nextHall = generateVictoryHallFloor(getBiomeById('astral'));
               triggerFloorTransition({
                 headline: '荣耀降临 · 步入星穹殿堂',
                 fromCode: map.floorCode,

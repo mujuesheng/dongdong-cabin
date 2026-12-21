@@ -93,11 +93,14 @@ const BIOME_ICON_MAP: Readonly<Record<string, PixelUiIconName>> = {
   forest: 'spring',
   temple: 'hall',
   snow: 'winter',
+  snowfield: 'winter',
   fungal: 'sparkle',
+  mushroom: 'sparkle',
   swamp: 'rain',
   candy: 'honey',
   sakura: 'spring',
   toybox: 'chest',
+  secret_toybox: 'chest',
   castle: 'shield',
   crystal: 'star',
   school: 'books',
@@ -106,6 +109,7 @@ const BIOME_ICON_MAP: Readonly<Record<string, PixelUiIconName>> = {
   pyramid: 'sun',
   steampunk: 'settings',
   library: 'book',
+  secret_library: 'book',
   volcano: 'sunset',
   alien: 'cube3d',
   cyber: 'arcade',
@@ -114,6 +118,7 @@ const BIOME_ICON_MAP: Readonly<Record<string, PixelUiIconName>> = {
   graveyard: 'skull',
   palace: 'crown',
   matrix: 'keyboard',
+  secret_matrix: 'keyboard',
 };
 
 function resolveBiomeIcon(biomeId: string): PixelUiIconName {
@@ -268,7 +273,7 @@ export function FurryClassSelectModal({
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (suspendedRef.current) return;
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog = dialogRootRef.current;
       if (ownDialog) {
         const allDialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
@@ -276,6 +281,18 @@ export function FurryClassSelectModal({
         if (ownIdx >= 0 && ownIdx < allDialogs.length - 1) {
           return;
         }
+      }
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        return;
       }
       e.preventDefault();
       e.stopPropagation();

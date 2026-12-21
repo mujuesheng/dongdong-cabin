@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -663,7 +663,7 @@ const ARCHETYPE_META: Record<
   cyberHacker: {
     role: '相位黑客',
     icon: 'arcade',
-    aerial: true,
+    aerial: false,
     baseHp: 46,
     baseSpeed: 3.1,
     badgeClass: 'bg-fuchsia-950/85 text-fuchsia-200 border-fuchsia-400/50',
@@ -867,14 +867,27 @@ export function DungeonCodexModal({
     setEndlessBestFloor(readEndlessBestFloor());
   }, [open]);
 
-  // Close on Escape
+  const modalRef = useRef<HTMLDivElement | null>(null);
+
+  // Fullscreen-first & IME-safe Escape handling
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
@@ -1186,11 +1199,14 @@ export function DungeonCodexModal({
       aria-modal="true"
       aria-label="地牢图鉴"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2 sm:p-4"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="px-modal flex h-[94vh] max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden">
+      <div
+        ref={modalRef}
+        className="px-modal flex h-[94vh] max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden"
+      >
         {/* ======================== Header (Strictly Single-Line) ======================== */}
         <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-5 sm:py-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -1433,7 +1449,7 @@ export function DungeonCodexModal({
                     </span>
                     <span className="inline-flex items-center gap-1 text-yellow-200">
                       <PixelUiIcon name="crown" size={11} />
-                      <span>辉光: 4束缚无伤</span>
+                      <span>辉光: 辐辉之锁(1血无伤)</span>
                     </span>
                     <span>
                       · 显示 <span className="font-mono font-black text-amber-300">{filteredBossEntries.length}</span> /{' '}

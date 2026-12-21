@@ -830,34 +830,48 @@ export function PixelRoomInterior({
       cs.statusLabel = snap.cuicuishaStatusLabel;
       dd.statusLabel = snap.dongdongStatusLabel;
       if (spot) {
-        preloadNb3Sprites(character.species === 'dongdong' ? ['town_cuicuisha'] : ['town_cuicuisha', 'town_dongdong']);
+        const showCs = character.species !== 'cuicuisha';
+        const showDd = character.species !== 'dongdong';
+        const preloadIds: string[] = [];
+        if (showCs) preloadIds.push('town_cuicuisha');
+        if (showDd) preloadIds.push('town_dongdong');
+        if (preloadIds.length > 0) preloadNb3Sprites(preloadIds);
+
         const colMap = INDOOR_COLLISIONS[room];
-        if (!cs.active) {
-          const safe = findNearestWalkable(spot.homeX, spot.y, colMap, 80) ?? { x: spot.homeX, y: spot.y };
-          cs.x = safe.x;
-          cs.y = safe.y;
-          cs.targetX = safe.x;
-          cs.targetY = safe.y;
+        if (showCs) {
+          if (!cs.active) {
+            const safe = findNearestWalkable(spot.homeX, spot.y, colMap, 80) ?? { x: spot.homeX, y: spot.y };
+            cs.x = safe.x;
+            cs.y = safe.y;
+            cs.targetX = safe.x;
+            cs.targetY = safe.y;
+            cs.moving = false;
+            cs.pauseUntil = Date.now() + 1400;
+          }
+          cs.active = true;
+          cs.minX = spot.minX;
+          cs.maxX = spot.maxX;
+          cs.minY = spot.minY;
+          cs.maxY = spot.maxY;
+          cs.greeting = spot.greeting;
+        } else {
+          cs.active = false;
           cs.moving = false;
-          cs.pauseUntil = Date.now() + 1400;
+          setCsDialogOpen(false);
         }
-        cs.active = true;
-        cs.minX = spot.minX;
-        cs.maxX = spot.maxX;
-        cs.minY = spot.minY;
-        cs.maxY = spot.maxY;
-        cs.greeting = spot.greeting;
 
         // 东东 stays strictly inseparable from 脆脆鲨 (auto-hidden when player controls 东东 to guarantee ZERO clones!)
         const ddSpot = getDongdongCabinRoomPlacement(room, snap);
-        if (ddSpot && character.species !== 'dongdong') {
+        if (ddSpot && showDd) {
           if (!dd.active) {
+            const anchorX = cs.active ? cs.x + 24 : ddSpot.homeX;
+            const anchorY = cs.active ? cs.y + 3 : ddSpot.y;
             const safeDd =
-              findNearestWalkable(cs.x + 24, cs.y + 3, colMap, 80) ??
-              findNearestWalkable(ddSpot.homeX, ddSpot.y, colMap, 80) ?? { x: cs.x + 22, y: cs.y + 3 };
+              findNearestWalkable(anchorX, anchorY, colMap, 80) ??
+              findNearestWalkable(ddSpot.homeX, ddSpot.y, colMap, 80) ?? { x: anchorX, y: anchorY };
             dd.x = safeDd.x;
             dd.y = safeDd.y;
-            dd.facing = cs.x < dd.x ? 'left' : 'right';
+            dd.facing = cs.active ? (cs.x < dd.x ? 'left' : 'right') : 'left';
             dd.moving = false;
           }
           dd.active = true;
@@ -2276,8 +2290,12 @@ export function PixelRoomInterior({
       }
 
       // 2c. Tethered inseparable companion AI for 东东 (Dongdong) — Schmitt-trigger hysteresis + speed match (ZERO chattering!)
+      // Follows NPC 脆脆鲨 when active, or warmly follows the player directly when playing as 脆脆鲨!
       const dd = dongdongRef.current;
-      if (dd.active && cs.active) {
+      if (dd.active && (cs.active || s.character.species === 'cuicuisha')) {
+        const leader = cs.active
+          ? { x: cs.x, y: cs.y, moving: cs.moving, facing: cs.facing, idlePose: cs.idlePose }
+          : { x: av.x, y: av.y, moving: av.moving, facing: av.facing, idlePose: null as Nb3ActionPose | null };
         if (!isPositionWalkable(dd.x, dd.y, colMap)) {
           const safeDd = findNearestWalkable(dd.x, dd.y, colMap, 72);
           if (safeDd) {
@@ -2285,33 +2303,33 @@ export function PixelRoomInterior({
             dd.y = safeDd.y;
           }
         }
-        // Only change trailing side while 脆脆鲨 is actively walking (prevents 48px jump on casual idle glances!)
-        if (cs.moving) {
-          dd.followSide = cs.facing === 'right' ? -1 : 1;
+        // Only change trailing side while leader is actively walking (prevents 48px jump on casual idle glances!)
+        if (leader.moving) {
+          dd.followSide = leader.facing === 'right' ? -1 : 1;
         }
-        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + dd.followSide * 24));
-        let anchorY = Math.max(dd.minY, Math.min(dd.maxY, cs.y + 3));
+        let anchorX = Math.max(dd.minX, Math.min(dd.maxX, leader.x + dd.followSide * 24));
+        let anchorY = Math.max(dd.minY, Math.min(dd.maxY, leader.y + 3));
         if (!isPositionWalkable(anchorX, anchorY, colMap)) {
           const altSide: -1 | 1 = dd.followSide === -1 ? 1 : -1;
-          const altX = Math.max(dd.minX, Math.min(dd.maxX, cs.x + altSide * 24));
+          const altX = Math.max(dd.minX, Math.min(dd.maxX, leader.x + altSide * 24));
           if (isPositionWalkable(altX, anchorY, colMap)) {
             dd.followSide = altSide;
             anchorX = altX;
           } else {
-            anchorX = cs.x;
-            anchorY = cs.y;
+            anchorX = leader.x;
+            anchorY = leader.y;
           }
         }
         const ddx = anchorX - dd.x;
         const ddy = anchorY - dd.y;
         const ddist = Math.hypot(ddx, ddy);
-        const leaderDist = Math.hypot(cs.x - dd.x, cs.y - dd.y);
+        const leaderDist = Math.hypot(leader.x - dd.x, leader.y - dd.y);
 
-        // Schmitt-trigger hysteresis: start walking at >14px, settle to idle only when cs stopped & <=5.5px
+        // Schmitt-trigger hysteresis: start walking at >14px, settle to idle only when leader stopped & <=5.5px
         let shouldMove = dd.moving;
         if (!shouldMove) {
           if (ddist > 14 || leaderDist > 38) shouldMove = true;
-        } else if (!cs.moving && ddist <= 5.5 && leaderDist <= 32) {
+        } else if (!leader.moving && ddist <= 5.5 && leaderDist <= 32) {
           shouldMove = false;
         }
 
@@ -2320,7 +2338,7 @@ export function PixelRoomInterior({
           const step =
             leaderDist > 48
               ? 1.1
-              : cs.moving
+              : leader.moving
                 ? Math.max(0.42, Math.min(0.95, 0.72 + (ddist - 8) * 0.035))
                 : Math.min(ddist, 0.72);
           const dres = moveWithCollision(
@@ -2332,17 +2350,17 @@ export function PixelRoomInterior({
           );
           dd.x = dres.x;
           dd.y = dres.y;
-          if (cs.moving && ddist < 16) {
-            dd.facing = cs.facing;
+          if (leader.moving && ddist < 16) {
+            dd.facing = leader.facing;
           } else if (Math.abs(ddx) > 4.5) {
             dd.facing = ddx < 0 ? 'left' : 'right';
           }
-          dd.moving = dres.moved || cs.moving;
+          dd.moving = dres.moved || leader.moving;
         } else {
           dd.moving = false;
-          dd.idlePose = !cs.moving ? cs.idlePose : null;
-          if (Math.abs(cs.x - dd.x) > 8) {
-            dd.facing = cs.x < dd.x ? 'left' : 'right';
+          dd.idlePose = !leader.moving ? leader.idlePose : null;
+          if (Math.abs(leader.x - dd.x) > 8) {
+            dd.facing = leader.x < dd.x ? 'left' : 'right';
           }
         }
       }

@@ -8,6 +8,59 @@ const MINIMIZE_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
 
 const MODAL_OVERLAY_SELECTOR = '.px-modal, [role="dialog"][aria-modal="true"]';
+const TOPMOST_OVERLAY_SELECTOR = '.px-modal, [role="dialog"]';
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function getEffectiveRootZIndex(el: HTMLElement): number {
+  let rootZ = 0;
+  let cur: HTMLElement | null = el;
+  while (
+    cur &&
+    cur !== document.body &&
+    cur !== document.documentElement &&
+    cur.id !== 'root'
+  ) {
+    const style = window.getComputedStyle(cur);
+    if (style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed)) {
+        rootZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return rootZ;
+}
+
+function getTopmostActiveOverlay(): HTMLElement | null {
+  const raw = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_OVERLAY_SELECTOR)
+  ).filter((el) => isModalOverlayVisible(el) && el.getClientRects().length > 0);
+  if (raw.length === 0) return null;
+
+  // Deduplicate outer [role="dialog"] backdrops that simply wrap an inner .px-modal
+  const active = raw.filter((el) => {
+    if (el.classList.contains('px-modal')) return true;
+    return !raw.some(
+      (other) => other !== el && other.classList.contains('px-modal') && el.contains(other)
+    );
+  });
+  if (active.length === 0) return null;
+
+  const ranked = active.map((el, domIndex) => ({
+    el,
+    zIndex: getEffectiveRootZIndex(el),
+    domIndex,
+  }));
+  ranked.sort((a, b) => a.zIndex - b.zIndex || a.domIndex - b.domIndex);
+  return ranked[ranked.length - 1].el;
+}
 
 interface FocusStackEntry {
   modal: HTMLElement;
@@ -369,23 +422,40 @@ export function GlobalModalFullscreenEnhancer() {
     });
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const modals = Array.from(document.querySelectorAll<HTMLElement>('.px-modal')).filter(
-        (m) => m.getAttribute('data-no-fullscreen') !== 'true' && m.getClientRects().length > 0
-      );
-      const topModal = modals[modals.length - 1];
-      if (!topModal) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
 
-      if (e.altKey && e.key === 'Enter') {
-        e.preventDefault();
-        toggleModalFullscreen(topModal);
+      const topOverlay = getTopmostActiveOverlay();
+      if (
+        !topOverlay ||
+        !topOverlay.classList.contains('px-modal') ||
+        topOverlay.getAttribute('data-no-fullscreen') === 'true'
+      ) {
         return;
       }
 
-      // Pressing Escape while in fullscreen restores windowed mode first instead of closing the modal
-      if (e.key === 'Escape' && topModal.getAttribute('data-px-fullscreen') === 'true') {
+      if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !e.repeat &&
+        e.key === 'Enter'
+      ) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        toggleModalFullscreen(topModal);
+        toggleModalFullscreen(topOverlay);
+        return;
+      }
+
+      // Pressing Escape while in fullscreen restores windowed mode first instead of closing the modal,
+      // unless focus is inside an editable input (let input-blur handlers run first).
+      if (e.key === 'Escape' && topOverlay.getAttribute('data-px-fullscreen') === 'true') {
+        if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
+          return;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        toggleModalFullscreen(topOverlay);
       }
     };
 

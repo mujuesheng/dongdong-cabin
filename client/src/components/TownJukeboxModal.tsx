@@ -317,7 +317,7 @@ export function TownJukeboxModal({
     worldBgmEngine.getAmbienceVolume()
   );
   const [sfxVolume, setSfxVolume] = useState<number>(() =>
-    soundEngine.getSfxVolume()
+    soundEngine.getEffectiveSfxVolume()
   );
   const [sfxPreviewHint, setSfxPreviewHint] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<TrackCategoryId>('all');
@@ -356,7 +356,7 @@ export function TownJukeboxModal({
     setBgmStatus(worldBgmEngine.getStatus());
     setBgmVolume(worldBgmEngine.getVolume());
     setAmbienceVolume(worldBgmEngine.getAmbienceVolume());
-    setSfxVolume(soundEngine.getSfxVolume());
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
     setProgress(worldBgmEngine.getPlaybackProgress());
     const unsub = worldBgmEngine.subscribe((next) => {
       setBgmStatus(next);
@@ -914,8 +914,9 @@ export function TownJukeboxModal({
 
   const handleSfxVolumeChange = (nextVal: number) => {
     const clamped = Math.max(0, Math.min(1, nextVal));
-    setSfxVolume(clamped);
+    soundEngine.setSfxMuted(clamped <= 0.001);
     soundEngine.setSfxVolume(clamped);
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
   };
 
   const handleSelectAmbience = (id: TownAmbienceId) => {
@@ -942,7 +943,11 @@ export function TownJukeboxModal({
   };
 
   const handlePreviewSfx = () => {
-    if (sfxVolume <= 0.001) {
+    if (soundEngine.isSfxMuted() && soundEngine.getSfxVolume() > 0.001) {
+      soundEngine.setSfxMuted(false);
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+    }
+    if (soundEngine.getEffectiveSfxVolume() <= 0.001) {
       setSfxPreviewHint('当前音效为 0%');
     } else {
       const idx = sfxPreviewIdxRef.current % 3;
