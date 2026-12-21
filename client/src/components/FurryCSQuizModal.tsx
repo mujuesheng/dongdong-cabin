@@ -2708,11 +2708,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           高考六科零基础学院
                         </span>
                         <span className="bg-[#0a362c] border border-emerald-300/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
-                          6科85讲·180题
+                          6科85讲·613题
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-200/85 mt-1 leading-relaxed">
-                        大白话讲义边学边刷 + 章节打怪RPG + 30/60/90天提分方案 + 5分钟闪电战 + 错题急救本！
+                        名师速查卡 + KaTeX 公式讲义 + 613 题四段详解 + 双栏/专注切换 + 首通新题即时发蜜罐币与满星宝箱！
                       </p>
                     </div>
                   </div>

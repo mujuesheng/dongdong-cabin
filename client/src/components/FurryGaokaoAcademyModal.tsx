@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import 'katex/dist/katex.min.css';
 import ReactMarkdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
 import {
   Award,
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
+  Columns2,
   Flame,
   GraduationCap,
   Lightbulb,
+  ListTree,
   RotateCcw,
   Scissors,
   Shield,
@@ -23,17 +29,20 @@ import {
 import gaokaoCurriculumRaw from '../data/gaokaoCurriculum.json';
 import { type CharacterConfig } from '../lib/character';
 import {
-  COACH_REACTIONS,
   GAOKAO_QUESTIONS_BY_SUBJECT,
   GAOKAO_QUIZ_BANK,
   GAOKAO_STUDY_PLANS,
   SUBJECT_BOSSES,
+  getChapterCheatCard,
+  getFirstMasteryReward,
   getGaokaoLevelInfo,
   type GaokaoQuestion,
   type GaokaoSubjectId,
 } from '../lib/gaokaoQuizBank';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { GaokaoRichText } from './GaokaoRichText';
+import { GaokaoCheatCardBanner, GaokaoDeepExplanationCard } from './GaokaoStudyWidgets';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -176,20 +185,29 @@ const SUBJECT_STYLE: Readonly<
 };
 
 // ============================================================================
-// Persistent Save State
+// Persistent Save State & Economy Constants (High-ROI Loop)
 // ============================================================================
 
 const STORAGE_KEY = 'dongdong_gaokao_academy_v1';
-const DAILY_REWARDED_RUN_CAP = 5;
+const DAILY_REWARDED_RUN_CAP = 12;
+const LESSON_CHECKIN_COINS = 15;
+const LESSON_CHECKIN_XP = 35;
+const CHAPTER_CHEST_COINS = 35;
+const CHAPTER_CHEST_XP = 80;
+const DAILY_CHEST_COINS = 60;
+const DAILY_CHEST_XP = 100;
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 type AcademyTab = 'study' | 'plan' | 'blitz' | 'wrong';
-type StudyMobilePane = 'lesson' | 'quiz';
+type StudyViewMode = 'split' | 'lesson' | 'quiz';
+type DifficultyFilter = 0 | 1 | 2 | 3; // 0 = all
+type DeckFilterMode = 'unmastered' | 'all';
 
 interface GaokaoAcademySave {
   readChapterIds: string[];
   masteredQuestionIds: string[];
   wrongQuestionIds: string[];
+  claimedChapterChestIds: string[];
   xp: number;
   streak: number;
   bestStreak: number;
@@ -221,6 +239,7 @@ function createDefaultSave(): GaokaoAcademySave {
     readChapterIds: [],
     masteredQuestionIds: [],
     wrongQuestionIds: [],
+    claimedChapterChestIds: [],
     xp: 0,
     streak: 0,
     bestStreak: 0,
@@ -251,6 +270,9 @@ function loadSave(): GaokaoAcademySave {
         ? parsed.masteredQuestionIds
         : [],
       wrongQuestionIds: Array.isArray(parsed.wrongQuestionIds) ? parsed.wrongQuestionIds : [],
+      claimedChapterChestIds: Array.isArray(parsed.claimedChapterChestIds)
+        ? parsed.claimedChapterChestIds
+        : [],
       xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? Math.max(0, parsed.xp) : 0,
       streak: typeof parsed.streak === 'number' ? Math.max(0, parsed.streak) : 0,
       bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, parsed.bestStreak) : 0,
@@ -270,7 +292,9 @@ function loadSave(): GaokaoAcademySave {
       dailyReviewCount:
         sameDay && typeof parsed.dailyReviewCount === 'number' ? parsed.dailyReviewCount : 0,
       dailyRewardedRunCount:
-        sameDay && typeof parsed.dailyRewardedRunCount === 'number' && Number.isFinite(parsed.dailyRewardedRunCount)
+        sameDay &&
+        typeof parsed.dailyRewardedRunCount === 'number' &&
+        Number.isFinite(parsed.dailyRewardedRunCount)
           ? Math.max(0, Math.floor(parsed.dailyRewardedRunCount))
           : 0,
       dailyRewardClaimedDate:
@@ -307,18 +331,18 @@ function difficultyBadge(d: 1 | 2 | 3): { label: string; cls: string } {
   if (d === 1) {
     return {
       label: '★ 送分必拿',
-      cls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200',
+      cls: 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200',
     };
   }
   if (d === 2) {
     return {
-      label: '★★ 基础稳拿',
-      cls: 'border-amber-400/50 bg-amber-500/15 text-amber-200',
+      label: '★★ 母题稳拿',
+      cls: 'border-amber-400/55 bg-amber-500/15 text-amber-200',
     };
   }
   return {
-    label: '★★★ 冲刺加分',
-    cls: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-200',
+    label: '★★★ 冲刺拔高',
+    cls: 'border-fuchsia-400/55 bg-fuchsia-500/15 text-fuchsia-200',
   };
 }
 
@@ -333,15 +357,14 @@ function estimateGaokaoScore(save: GaokaoAcademySave): {
 
   for (const sub of SUBJECT_LIST) {
     const full = SUBJECT_STYLE[sub.id].fullScore;
-    const base = Math.round(full * 0.28); // Zero-foundation starting floor (~210/750)
+    const base = Math.round(full * 0.28);
     const readCount = sub.chapters.filter((c) => readSet.has(c.id)).length;
     const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
     const masteredCount = subQs.filter((q) => masteredSet.has(q.id)).length;
 
     const readRatio = sub.chapters.length > 0 ? readCount / sub.chapters.length : 0;
     const quizRatio = subQs.length > 0 ? masteredCount / subQs.length : 0;
-    // Reading chapters + mastering questions smoothly brings score from floor to ~88% of full score
-    const gain = Math.round(full * 0.6 * (readRatio * 0.42 + quizRatio * 0.58));
+    const gain = Math.round(full * 0.64 * (readRatio * 0.35 + quizRatio * 0.65));
     const est = Math.min(full, base + gain);
     bySubject[sub.id] = est;
     total += est;
@@ -354,41 +377,42 @@ function buildChapterBattleDeck(
   subjectId: GaokaoSubjectId,
   chapterId: string,
   masteredIds: Set<string>,
+  diffFilter: DifficultyFilter = 0,
+  deckMode: DeckFilterMode = 'unmastered',
 ): GaokaoQuestion[] {
-  const exact = GAOKAO_QUESTIONS_BY_SUBJECT[subjectId].filter((q) => q.chapterId === chapterId);
-  const subjectAll = GAOKAO_QUESTIONS_BY_SUBJECT[subjectId];
+  const exactAll = GAOKAO_QUESTIONS_BY_SUBJECT[subjectId].filter((q) => q.chapterId === chapterId);
+  let pool = diffFilter === 0 ? exactAll : exactAll.filter((q) => q.difficulty === diffFilter);
+  // If difficulty filter yields 0 in this chapter, fall back to all questions in this chapter
+  if (pool.length === 0) {
+    pool = exactAll;
+  }
 
-  // Prioritize unmastered exact-chapter questions sorted by difficulty 1 -> 3
-  const sortBeginnerFirst = (list: readonly GaokaoQuestion[]) =>
+  const sortOrder = (list: readonly GaokaoQuestion[]) =>
     [...list].sort((a, b) => {
-      const am = masteredIds.has(a.id) ? 1 : 0;
-      const bm = masteredIds.has(b.id) ? 1 : 0;
-      if (am !== bm) return am - bm;
+      if (deckMode === 'unmastered') {
+        const am = masteredIds.has(a.id) ? 1 : 0;
+        const bm = masteredIds.has(b.id) ? 1 : 0;
+        if (am !== bm) return am - bm;
+      }
       return a.difficulty - b.difficulty;
     });
 
-  const orderedExact = sortBeginnerFirst(exact);
-  if (orderedExact.length >= 4) {
-    return orderedExact.slice(0, 6);
-  }
-  // Supplement with beginner-friendly questions from the same subject so every battle has 4~5 questions
-  const used = new Set(orderedExact.map((q) => q.id));
-  const extras = sortBeginnerFirst(subjectAll.filter((q) => !used.has(q.id)));
-  return [...orderedExact, ...extras].slice(0, 5);
+  const ordered = sortOrder(pool);
+  // Up to 8 questions per chapter battle deck (covers every chapter cleanly without overwhelming)
+  return ordered.slice(0, 8);
 }
 
 function buildBlitzDeck(masteredIds: Set<string>): GaokaoQuestion[] {
   const deck: GaokaoQuestion[] = [];
   for (const sub of SUBJECT_LIST) {
     const qs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
-    // Bias toward ★ / ★★ beginner-friendly questions first
-    const beginnerUnmastered = qs.filter((q) => q.difficulty <= 2 && !masteredIds.has(q.id));
-    const beginnerAny = qs.filter((q) => q.difficulty <= 2);
+    const unmastered = qs.filter((q) => !masteredIds.has(q.id));
+    const beginnerUnmastered = unmastered.filter((q) => q.difficulty <= 2);
     const pool =
       beginnerUnmastered.length > 0
         ? beginnerUnmastered
-        : beginnerAny.length > 0
-          ? beginnerAny
+        : unmastered.length > 0
+          ? unmastered
           : qs;
     deck.push(pickRandom(pool));
   }
@@ -414,13 +438,17 @@ export function FurryGaokaoAcademyModal({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [activeTab, setActiveTab] = useState<AcademyTab>('study');
 
-  // Study + RPG Quiz state
+  // Study View & Chapter Drawer state (Option 1: default collapsed drawer + crisp split view)
   const [selectedSubjectId, setSelectedSubjectId] = useState<GaokaoSubjectId>('math');
   const [selectedChapterId, setSelectedChapterId] = useState<string>('math-01');
-  const [mobilePane, setMobilePane] = useState<StudyMobilePane>('lesson');
+  const [viewMode, setViewMode] = useState<StudyViewMode>('split');
+  const [mobilePane, setMobilePane] = useState<'lesson' | 'quiz'>('lesson');
   const [chapterDrawerOpen, setChapterDrawerOpen] = useState<boolean>(false);
+  const [quizCheatCardOpen, setQuizCheatCardOpen] = useState<boolean>(false);
+  const [difficultyFilter, setDifficultyFilter] = useState<DifficultyFilter>(0);
+  const [deckFilterMode, setDeckFilterMode] = useState<DeckFilterMode>('unmastered');
 
-  // Chapter Monster Battle state
+  // Chapter Battle state
   const [battleDeck, setBattleDeck] = useState<GaokaoQuestion[]>([]);
   const [battleIdx, setBattleIdx] = useState<number>(0);
   const [bossHp, setBossHp] = useState<number>(5);
@@ -431,12 +459,14 @@ export function FurryGaokaoAcademyModal({
   const [battleEliminated, setBattleEliminated] = useState<number[]>([]);
   const [battleShowHint, setBattleShowHint] = useState<boolean>(false);
   const [battleSelectedOpt, setBattleSelectedOpt] = useState<number | null>(null);
+  const [battleInstantBonus, setBattleInstantBonus] = useState<{ coins: number; xp: number } | null>(
+    null,
+  );
   const [battleVictoryCoins, setBattleVictoryCoins] = useState<number | null>(null);
   const [battleVictoryXp, setBattleVictoryXp] = useState<number>(0);
   const [battleBossDefeated, setBattleBossDefeated] = useState<boolean>(false);
   const [battleRewardCapped, setBattleRewardCapped] = useState<boolean>(false);
   const [bossHitPulse, setBossHitPulse] = useState<boolean>(false);
-  const [coachSpeech, setCoachSpeech] = useState<string>(() => cleanUiCopy(COACH_REACTIONS.idle[0]));
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Blitz 6-Subject Gauntlet state
@@ -451,6 +481,9 @@ export function FurryGaokaoAcademyModal({
   const [blitzEliminated, setBlitzEliminated] = useState<number[]>([]);
   const [blitzShowHint, setBlitzShowHint] = useState<boolean>(false);
   const [blitzSelectedOpt, setBlitzSelectedOpt] = useState<number | null>(null);
+  const [blitzInstantBonus, setBlitzInstantBonus] = useState<{ coins: number; xp: number } | null>(
+    null,
+  );
   const [blitzStartTs, setBlitzStartTs] = useState<number>(0);
   const [blitzElapsedSec, setBlitzElapsedSec] = useState<number>(0);
   const [blitzRewardCoins, setBlitzRewardCoins] = useState<number>(0);
@@ -462,19 +495,23 @@ export function FurryGaokaoAcademyModal({
   const [wrongBattleDeck, setWrongBattleDeck] = useState<GaokaoQuestion[]>([]);
   const [wrongBattleIdx, setWrongBattleIdx] = useState<number>(0);
   const [wrongBattleSelected, setWrongBattleSelected] = useState<number | null>(null);
-  const [wrongBattleFirstMastery, setWrongBattleFirstMastery] = useState<boolean>(false);
+  const [wrongBattleBonus, setWrongBattleBonus] = useState<{ coins: number; xp: number } | null>(
+    null,
+  );
   const [wrongBattleHint, setWrongBattleHint] = useState<boolean>(false);
   const [wrongBattleCleared, setWrongBattleCleared] = useState<number>(0);
 
-  // Session accuracy tracking (resets each time modal opens)
+  // Session accuracy tracking
   const [sessionAnswered, setSessionAnswered] = useState<number>(0);
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
 
   const saveRef = useRef<GaokaoAcademySave>(save);
   saveRef.current = save;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropPointerDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
+  const quizScrollRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const bossHitTimerRef = useRef<number | null>(null);
   const victoryTimerRef = useRef<number | null>(null);
@@ -487,7 +524,7 @@ export function FurryGaokaoAcademyModal({
     toastTimerRef.current = window.setTimeout(() => {
       setToastMsg(null);
       toastTimerRef.current = null;
-    }, 2600);
+    }, 3000);
   }, []);
 
   const updateSave = useCallback((updater: (prev: GaokaoAcademySave) => GaokaoAcademySave) => {
@@ -512,10 +549,16 @@ export function FurryGaokaoAcademyModal({
   }, []);
 
   const initChapterBattle = useCallback(
-    (subjectId: GaokaoSubjectId, chapterId: string, masteredIds?: Set<string>) => {
-      const mSet = masteredIds ?? new Set(loadSave().masteredQuestionIds);
-      const deck = buildChapterBattleDeck(subjectId, chapterId, mSet);
-      const hp = Math.min(6, Math.max(4, deck.length));
+    (
+      subjectId: GaokaoSubjectId,
+      chapterId: string,
+      masteredIds?: Set<string>,
+      diffFilter: DifficultyFilter = 0,
+      deckMode: DeckFilterMode = 'unmastered',
+    ) => {
+      const mSet = masteredIds ?? new Set(saveRef.current.masteredQuestionIds);
+      const deck = buildChapterBattleDeck(subjectId, chapterId, mSet, diffFilter, deckMode);
+      const hp = Math.min(8, Math.max(4, deck.length));
       setBattleDeck(deck);
       setBattleIdx(0);
       setBossHp(hp);
@@ -526,16 +569,17 @@ export function FurryGaokaoAcademyModal({
       setBattleEliminated([]);
       setBattleShowHint(false);
       setBattleSelectedOpt(null);
+      setBattleInstantBonus(null);
       setBattleVictoryCoins(null);
       setBattleVictoryXp(0);
       setBattleBossDefeated(false);
       setBattleRewardCapped(false);
-      setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.idle)));
+      quizScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [],
   );
 
-  // Sync wallet & save when opened
+  // Sync wallet & save when opened + subscribe to live coins event
   useEffect(() => {
     if (!open) return;
     const loaded = loadSave();
@@ -543,7 +587,16 @@ export function FurryGaokaoAcademyModal({
     setCoins(getTownHoneyCoins());
     setSessionAnswered(0);
     setSessionCorrect(0);
-    initChapterBattle(selectedSubjectId, selectedChapterId, new Set(loaded.masteredQuestionIds));
+    initChapterBattle(
+      selectedSubjectId,
+      selectedChapterId,
+      new Set(loaded.masteredQuestionIds),
+      difficultyFilter,
+      deckFilterMode,
+    );
+    const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -581,21 +634,81 @@ export function FurryGaokaoAcademyModal({
       currentSubject.chapters[0]
     );
   }, [currentSubject, selectedChapterId]);
+  const currentCheatCard = useMemo(
+    () => getChapterCheatCard(currentChapter.id),
+    [currentChapter.id],
+  );
 
   const readChapterSet = useMemo(() => new Set(save.readChapterIds), [save.readChapterIds]);
   const masteredSet = useMemo(
     () => new Set(save.masteredQuestionIds),
     [save.masteredQuestionIds],
   );
+  const claimedChestSet = useMemo(
+    () => new Set(save.claimedChapterChestIds),
+    [save.claimedChapterChestIds],
+  );
   const levelInfo = useMemo(() => getGaokaoLevelInfo(save.xp), [save.xp]);
   const scoreEstimate = useMemo(() => estimateGaokaoScore(save), [save]);
   const currentBoss = SUBJECT_BOSSES[selectedSubjectId];
+
+  const chapterQuestionsMap = useMemo(() => {
+    const map = new Map<string, GaokaoQuestion[]>();
+    for (const q of GAOKAO_QUIZ_BANK) {
+      const list = map.get(q.chapterId);
+      if (list) list.push(q);
+      else map.set(q.chapterId, [q]);
+    }
+    return map;
+  }, []);
+
+  const currentChapterAllQuestions = useMemo(
+    () => chapterQuestionsMap.get(currentChapter.id) ?? [],
+    [chapterQuestionsMap, currentChapter.id],
+  );
+
+  const currentChapterMasteredCount = useMemo(
+    () => currentChapterAllQuestions.filter((q) => masteredSet.has(q.id)).length,
+    [currentChapterAllQuestions, masteredSet],
+  );
+
+  const isCurrentChapterRead = readChapterSet.has(currentChapter.id);
+  const isCurrentChapterAllMastered =
+    currentChapterAllQuestions.length > 0 &&
+    currentChapterMasteredCount >= currentChapterAllQuestions.length;
+  const isCurrentChapterChestClaimed = claimedChestSet.has(currentChapter.id);
+  const canClaimCurrentChapterChest =
+    isCurrentChapterRead && isCurrentChapterAllMastered && !isCurrentChapterChestClaimed;
+
+  const handleClaimChapterChest = useCallback(
+    (chapId: string) => {
+      const chQs = chapterQuestionsMap.get(chapId) ?? [];
+      const s = saveRef.current;
+      const isRead = s.readChapterIds.includes(chapId);
+      const mSet = new Set(s.masteredQuestionIds);
+      const allDone = chQs.length > 0 && chQs.every((q) => mSet.has(q.id));
+      if (!isRead || !allDone || s.claimedChapterChestIds.includes(chapId)) return;
+
+      soundEngine.playSecretUnlock();
+      const updated = addTownHoneyCoins(CHAPTER_CHEST_COINS);
+      setCoins(updated);
+      updateSave((prev) => ({
+        ...prev,
+        xp: prev.xp + CHAPTER_CHEST_XP,
+        claimedChapterChestIds: prev.claimedChapterChestIds.includes(chapId)
+          ? prev.claimedChapterChestIds
+          : [...prev.claimedChapterChestIds, chapId],
+      }));
+      koiRef.current?.victoryShower(0.5, 0.35, 68);
+      showToast(`★ 章节满星通关宝箱已开启！+${CHAPTER_CHEST_COINS} 蜜罐币  +${CHAPTER_CHEST_XP} XP`);
+    },
+    [chapterQuestionsMap, showToast, updateSave],
+  );
 
   const handleSelectSubject = useCallback(
     (subId: GaokaoSubjectId) => {
       soundEngine.playClick();
       const sub = SUBJECT_BY_ID[subId];
-      // Default to first unread lesson (order >= 1) or chapter 0
       const firstLesson =
         sub.chapters.find((c) => c.order >= 1 && !readChapterSet.has(c.id)) ??
         sub.chapters[1] ??
@@ -603,59 +716,103 @@ export function FurryGaokaoAcademyModal({
       setSelectedSubjectId(subId);
       setSelectedChapterId(firstLesson.id);
       setChapterDrawerOpen(false);
-      initChapterBattle(subId, firstLesson.id, masteredSet);
+      setDifficultyFilter(0);
+      initChapterBattle(subId, firstLesson.id, masteredSet, 0, deckFilterMode);
       lessonScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [initChapterBattle, masteredSet, readChapterSet],
+    [deckFilterMode, initChapterBattle, masteredSet, readChapterSet],
   );
 
   const handleSelectChapter = useCallback(
-    (subId: GaokaoSubjectId, chapId: string, switchToLesson = false) => {
+    (subId: GaokaoSubjectId, chapId: string, focusLesson = false) => {
       soundEngine.playClick();
       setSelectedSubjectId(subId);
       setSelectedChapterId(chapId);
       setChapterDrawerOpen(false);
-      if (switchToLesson) {
+      if (focusLesson) {
         setActiveTab('study');
         setMobilePane('lesson');
+        setViewMode((prev) => (prev === 'quiz' ? 'split' : prev));
       }
-      initChapterBattle(subId, chapId, masteredSet);
+      initChapterBattle(subId, chapId, masteredSet, difficultyFilter, deckFilterMode);
       lessonScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [initChapterBattle, masteredSet],
+    [deckFilterMode, difficultyFilter, initChapterBattle, masteredSet],
+  );
+
+  const handleChangeDifficultyFilter = useCallback(
+    (nextDiff: DifficultyFilter) => {
+      soundEngine.playClick();
+      setDifficultyFilter(nextDiff);
+      initChapterBattle(
+        selectedSubjectId,
+        selectedChapterId,
+        masteredSet,
+        nextDiff,
+        deckFilterMode,
+      );
+    },
+    [deckFilterMode, initChapterBattle, masteredSet, selectedChapterId, selectedSubjectId],
+  );
+
+  const handleChangeDeckFilterMode = useCallback(
+    (nextMode: DeckFilterMode) => {
+      soundEngine.playClick();
+      setDeckFilterMode(nextMode);
+      initChapterBattle(
+        selectedSubjectId,
+        selectedChapterId,
+        masteredSet,
+        difficultyFilter,
+        nextMode,
+      );
+    },
+    [difficultyFilter, initChapterBattle, masteredSet, selectedChapterId, selectedSubjectId],
   );
 
   const handleCheckInLesson = useCallback(() => {
     const alreadyRead = readChapterSet.has(currentChapter.id);
     if (!alreadyRead) {
       soundEngine.playSecretUnlock();
-      const updatedCoins = addTownHoneyCoins(5);
+      const updatedCoins = addTownHoneyCoins(LESSON_CHECKIN_COINS);
       setCoins(updatedCoins);
       updateSave((prev) => ({
         ...prev,
         readChapterIds: prev.readChapterIds.includes(currentChapter.id)
           ? prev.readChapterIds
           : [...prev.readChapterIds, currentChapter.id],
-        xp: prev.xp + 15,
+        xp: prev.xp + LESSON_CHECKIN_XP,
         dailyReadCount: prev.dailyReadCount + 1,
       }));
       koiRef.current?.burst(0.35, 0.72, '#34d399', {
-        count: 26,
+        count: 28,
         kind: 'starGlint',
         withPaw: true,
       });
-      showToast('✓ 本节大白话讲义打卡成功！+15 XP  +5 蜜罐币');
+      showToast(
+        `✓ 本节讲义学完打卡！+${LESSON_CHECKIN_COINS} 蜜罐币  +${LESSON_CHECKIN_XP} XP`,
+      );
     } else {
       soundEngine.playClick();
     }
     setMobilePane('quiz');
-  }, [currentChapter.id, readChapterSet, showToast, updateSave]);
+    if (viewMode === 'lesson') {
+      setViewMode('split');
+    }
+  }, [currentChapter.id, readChapterSet, showToast, updateSave, viewMode]);
+
+  const handleGoPrevChapter = useCallback(() => {
+    const idx = currentSubject.chapters.findIndex((c) => c.id === currentChapter.id);
+    if (idx > 0) {
+      handleSelectChapter(currentSubject.id, currentSubject.chapters[idx - 1].id);
+    }
+  }, [currentChapter.id, currentSubject, handleSelectChapter]);
 
   const handleGoNextChapter = useCallback(() => {
     const idx = currentSubject.chapters.findIndex((c) => c.id === currentChapter.id);
     const nextChap = currentSubject.chapters[idx + 1];
     if (nextChap) {
-      handleSelectChapter(currentSubject.id, nextChap.id, true);
+      handleSelectChapter(currentSubject.id, nextChap.id);
     } else {
       const subIdx = SUBJECT_LIST.findIndex((s) => s.id === currentSubject.id);
       const nextSub = SUBJECT_LIST[(subIdx + 1) % SUBJECT_LIST.length];
@@ -664,7 +821,7 @@ export function FurryGaokaoAcademyModal({
   }, [currentChapter.id, currentSubject, handleSelectChapter, handleSelectSubject]);
 
   // ============================================================================
-  // Chapter RPG Quiz Logic
+  // Chapter Quiz Logic (Instant High-ROI First-Mastery Reward!)
   // ============================================================================
 
   const currentBattleQuestion = battleDeck[battleIdx] ?? null;
@@ -684,6 +841,9 @@ export function FurryGaokaoAcademyModal({
         const dmg = isCrit ? 2 : 1;
         const nextHp = Math.max(0, bossHp - dmg);
         const nextCorrect = battleCorrect + 1;
+        const isNewMastery = !saveRef.current.masteredQuestionIds.includes(
+          currentBattleQuestion.id,
+        );
 
         setBattleCombo(nextCombo);
         setBattleCorrect(nextCorrect);
@@ -697,35 +857,51 @@ export function FurryGaokaoAcademyModal({
           bossHitTimerRef.current = null;
         }, 380);
 
+        // Instant first-mastery reward (anti-exploit safe: 1-time per unique question ID!)
+        let instantCoins = 0;
+        let instantXp = 0;
+        if (isNewMastery) {
+          const reward = getFirstMasteryReward(currentBattleQuestion.difficulty);
+          instantCoins = reward.coins;
+          instantXp = reward.xp + (isCrit ? 5 : 0);
+          const updated = addTownHoneyCoins(instantCoins);
+          setCoins(updated);
+          setBattleInstantBonus({ coins: instantCoins, xp: instantXp });
+        } else {
+          instantXp =
+            getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP
+              ? isCrit
+                ? 10
+                : 6
+              : 0;
+          setBattleInstantBonus(null);
+        }
+
         if (isCrit) {
           soundEngine.playSecretUnlock();
           koiRef.current?.electricHit(0.72, 0.32, currentBoss.accentColor, 24);
           koiRef.current?.burst(0.72, 0.36, '#fbbf24', {
-            count: 22,
+            count: 20,
             kind: 'goldCoin',
             withPaw: true,
           });
-          setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.combo)));
         } else {
           soundEngine.playHeal();
           koiRef.current?.burst(0.72, 0.45, '#34d399', {
-            count: 20,
+            count: 18,
             kind: 'starGlint',
             withPaw: true,
           });
-          setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.correct)));
         }
 
-        const xpGain = isCrit ? 15 : 10;
         updateSave((prev) => {
-          const isNewMastery = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
-          const grantPerQXp = isNewMastery || prev.dailyRewardedRunCount < DAILY_REWARDED_RUN_CAP;
+          const fresh = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
           return {
             ...prev,
-            xp: prev.xp + (grantPerQXp ? xpGain : 0),
+            xp: prev.xp + instantXp,
             streak: prev.streak + 1,
             bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            masteredQuestionIds: isNewMastery
+            masteredQuestionIds: fresh
               ? [...prev.masteredQuestionIds, currentBattleQuestion.id]
               : prev.masteredQuestionIds,
             wrongQuestionIds: prev.wrongQuestionIds.filter(
@@ -735,13 +911,12 @@ export function FurryGaokaoAcademyModal({
         });
 
         if (nextHp <= 0) {
-          // Monster Defeated!
           const canEarnRunReward =
             nextCorrect > 0 && getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
           const reward = canEarnRunReward
-            ? Math.min(30, 15 + nextCorrect * 2 + (isCrit ? 5 : 0))
+            ? Math.min(36, 18 + nextCorrect * 3 + (isCrit ? 6 : 0))
             : 0;
-          const bonusXp = canEarnRunReward ? 25 : 0;
+          const bonusXp = canEarnRunReward ? 35 : 0;
           if (reward > 0) {
             const updated = addTownHoneyCoins(reward);
             setCoins(updated);
@@ -750,7 +925,6 @@ export function FurryGaokaoAcademyModal({
           setBattleVictoryXp(bonusXp);
           setBattleBossDefeated(true);
           setBattleRewardCapped(!canEarnRunReward);
-          setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.victory)));
           updateSave((prev) => ({
             ...prev,
             xp: prev.xp + bonusXp,
@@ -771,7 +945,7 @@ export function FurryGaokaoAcademyModal({
       } else {
         soundEngine.playHurt();
         setBattleCombo(0);
-        setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.wrong)));
+        setBattleInstantBonus(null);
         updateSave((prev) => ({
           ...prev,
           streak: 0,
@@ -798,7 +972,6 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     const nextIdx = battleIdx + 1;
     if (nextIdx >= battleDeck.length) {
-      // Finished all questions in deck — require accuracy >= 50% for Boss victory, battleCorrect > 0 for any coins
       if (bossHp > 0) {
         const total = Math.max(1, battleDeck.length);
         const accuracy = battleCorrect / total;
@@ -807,10 +980,10 @@ export function FurryGaokaoAcademyModal({
         const canEarnReward = battleCorrect > 0 && underDailyCap;
         const reward = canEarnReward
           ? defeated
-            ? Math.min(28, 10 + battleCorrect * 3)
-            : battleCorrect * 2
+            ? Math.min(34, 14 + battleCorrect * 3)
+            : battleCorrect * 3
           : 0;
-        const bonusXp = canEarnReward ? (defeated ? 20 : battleCorrect * 4) : 0;
+        const bonusXp = canEarnReward ? (defeated ? 30 : battleCorrect * 6) : 0;
 
         if (reward > 0) {
           const updated = addTownHoneyCoins(reward);
@@ -824,13 +997,6 @@ export function FurryGaokaoAcademyModal({
         if (defeated) {
           setBossHp(0);
           koiRef.current?.victoryShower(0.65, 0.35, 48);
-          setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.victory)));
-        } else {
-          setCoachSpeech(
-            battleCorrect === 0
-              ? '本轮 0 题答对，怪物毫发无损！先回左侧看一遍大白话讲义再来反杀吧！'
-              : '正确率未达 50%，怪物趁机溜走啦！复盘错题后再来一轮就能讨伐成功！',
-          );
         }
 
         if (defeated || canEarnReward) {
@@ -849,8 +1015,10 @@ export function FurryGaokaoAcademyModal({
     }
     setBattleIdx(nextIdx);
     setBattleSelectedOpt(null);
+    setBattleInstantBonus(null);
     setBattleEliminated([]);
     setBattleShowHint(false);
+    quizScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [battleCorrect, battleDeck.length, battleIdx, bossHp, isBattleFinished, updateSave]);
 
   const handleBattleFiftyFifty = useCallback(() => {
@@ -867,7 +1035,6 @@ export function FurryGaokaoAcademyModal({
     const toRemove = shuffle(wrongIndices).slice(0, 2);
     setBattleEliminated(toRemove);
     setBattleFiftyLeft((n) => n - 1);
-    setCoachSpeech('咔嚓！已帮你剪掉两个错误选项，剩下二选一超轻松！');
   }, [battleEliminated.length, battleFiftyLeft, battleSelectedOpt, currentBattleQuestion]);
 
   // ============================================================================
@@ -887,6 +1054,7 @@ export function FurryGaokaoAcademyModal({
     setBlitzEliminated([]);
     setBlitzShowHint(false);
     setBlitzSelectedOpt(null);
+    setBlitzInstantBonus(null);
     setBlitzStartTs(Date.now());
     setBlitzElapsedSec(0);
     setBlitzRewardCoins(0);
@@ -914,6 +1082,20 @@ export function FurryGaokaoAcademyModal({
         setBlitzScore((s) => s + pts);
         setBlitzCorrect((c) => c + 1);
 
+        const isNewMastery = !saveRef.current.masteredQuestionIds.includes(currentBlitzQ.id);
+        let instantXp = 0;
+        if (isNewMastery) {
+          const reward = getFirstMasteryReward(currentBlitzQ.difficulty);
+          const updated = addTownHoneyCoins(reward.coins);
+          setCoins(updated);
+          instantXp = reward.xp;
+          setBlitzInstantBonus(reward);
+        } else {
+          instantXp =
+            getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP ? 10 : 0;
+          setBlitzInstantBonus(null);
+        }
+
         if (nextCombo >= 3) {
           soundEngine.playSecretUnlock();
           koiRef.current?.electricHit(0.5, 0.4, '#fbbf24', 24);
@@ -927,14 +1109,13 @@ export function FurryGaokaoAcademyModal({
         }
 
         updateSave((prev) => {
-          const isNewMastery = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
-          const grantPerQXp = isNewMastery || prev.dailyRewardedRunCount < DAILY_REWARDED_RUN_CAP;
+          const fresh = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
           return {
             ...prev,
-            xp: prev.xp + (grantPerQXp ? 12 : 0),
+            xp: prev.xp + instantXp,
             streak: prev.streak + 1,
             bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            masteredQuestionIds: isNewMastery
+            masteredQuestionIds: fresh
               ? [...prev.masteredQuestionIds, currentBlitzQ.id]
               : prev.masteredQuestionIds,
             wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
@@ -943,6 +1124,7 @@ export function FurryGaokaoAcademyModal({
       } else {
         soundEngine.playHurt();
         setBlitzCombo(0);
+        setBlitzInstantBonus(null);
         updateSave((prev) => ({
           ...prev,
           streak: 0,
@@ -964,10 +1146,10 @@ export function FurryGaokaoAcademyModal({
       const accuracy = blitzCorrect / total;
       const underDailyCap = getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
       const canEarnReward = blitzCorrect > 0 && underDailyCap;
-      const speedBonus = accuracy >= 0.6 ? (elapsed <= 90 ? 8 : elapsed <= 180 ? 4 : 0) : 0;
-      const baseClear = accuracy >= 0.5 ? 10 : 0;
-      const reward = canEarnReward ? baseClear + blitzCorrect * 3 + speedBonus : 0;
-      const bonusXp = canEarnReward ? (accuracy >= 0.5 ? 30 : blitzCorrect * 5) : 0;
+      const speedBonus = accuracy >= 0.6 ? (elapsed <= 120 ? 12 : elapsed <= 240 ? 6 : 0) : 0;
+      const baseClear = accuracy >= 0.5 ? 15 : 0;
+      const reward = canEarnReward ? baseClear + blitzCorrect * 4 + speedBonus : 0;
+      const bonusXp = canEarnReward ? (accuracy >= 0.5 ? 45 : blitzCorrect * 8) : 0;
       if (reward > 0) {
         const updated = addTownHoneyCoins(reward);
         setCoins(updated);
@@ -995,12 +1177,18 @@ export function FurryGaokaoAcademyModal({
     }
     setBlitzIdx((i) => i + 1);
     setBlitzSelectedOpt(null);
+    setBlitzInstantBonus(null);
     setBlitzEliminated([]);
     setBlitzShowHint(false);
   }, [blitzCorrect, blitzDeck.length, blitzIdx, blitzStartTs, updateSave]);
 
   const handleBlitzFifty = useCallback(() => {
-    if (!currentBlitzQ || blitzSelectedOpt !== null || blitzFiftyLeft <= 0 || blitzEliminated.length > 0) {
+    if (
+      !currentBlitzQ ||
+      blitzSelectedOpt !== null ||
+      blitzFiftyLeft <= 0 ||
+      blitzEliminated.length > 0
+    ) {
       return;
     }
     soundEngine.playClick();
@@ -1033,7 +1221,7 @@ export function FurryGaokaoAcademyModal({
       setWrongBattleDeck(shuffle(source));
       setWrongBattleIdx(0);
       setWrongBattleSelected(null);
-      setWrongBattleFirstMastery(false);
+      setWrongBattleBonus(null);
       setWrongBattleHint(false);
       setWrongBattleCleared(0);
       setWrongBattleActive(true);
@@ -1053,11 +1241,13 @@ export function FurryGaokaoAcademyModal({
       if (isCorrect) {
         soundEngine.playSecretUnlock();
         const isFirstMastery = !saveRef.current.masteredQuestionIds.includes(currentWrongQ.id);
-        setWrongBattleFirstMastery(isFirstMastery);
+        let reward: { coins: number; xp: number } | null = null;
         if (isFirstMastery) {
-          const updated = addTownHoneyCoins(3);
+          reward = getFirstMasteryReward(currentWrongQ.difficulty);
+          const updated = addTownHoneyCoins(reward.coins);
           setCoins(updated);
         }
+        setWrongBattleBonus(reward);
         setWrongBattleCleared((c) => c + 1);
         koiRef.current?.burst(0.5, 0.45, '#34d399', {
           count: 26,
@@ -1068,7 +1258,7 @@ export function FurryGaokaoAcademyModal({
           const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
           return {
             ...prev,
-            xp: prev.xp + (fresh ? 12 : 0),
+            xp: prev.xp + (reward ? reward.xp : 6),
             dailyReviewCount: prev.dailyReviewCount + 1,
             wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
             masteredQuestionIds: fresh
@@ -1077,7 +1267,7 @@ export function FurryGaokaoAcademyModal({
           };
         });
       } else {
-        setWrongBattleFirstMastery(false);
+        setWrongBattleBonus(null);
         soundEngine.playHurt();
       }
     },
@@ -1088,7 +1278,7 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     if (wrongBattleIdx + 1 >= wrongBattleDeck.length) {
       setWrongBattleActive(false);
-      setWrongBattleFirstMastery(false);
+      setWrongBattleBonus(null);
       if (wrongBattleCleared > 0) {
         koiRef.current?.victoryShower(0.5, 0.4, 48);
         showToast(`★ 错题消灭战完成！共消灭 ${wrongBattleCleared} 道错题！`);
@@ -1097,7 +1287,7 @@ export function FurryGaokaoAcademyModal({
     }
     setWrongBattleIdx((i) => i + 1);
     setWrongBattleSelected(null);
-    setWrongBattleFirstMastery(false);
+    setWrongBattleBonus(null);
     setWrongBattleHint(false);
   }, [showToast, wrongBattleCleared, wrongBattleDeck.length, wrongBattleIdx]);
 
@@ -1112,18 +1302,18 @@ export function FurryGaokaoAcademyModal({
   const handleClaimDailyReward = useCallback(() => {
     if (!dailyAllDone || dailyClaimed) return;
     soundEngine.playSecretUnlock();
-    const updated = addTownHoneyCoins(25);
+    const updated = addTownHoneyCoins(DAILY_CHEST_COINS);
     setCoins(updated);
     updateSave((prev) => ({
       ...prev,
-      xp: prev.xp + 40,
+      xp: prev.xp + DAILY_CHEST_XP,
       dailyRewardClaimedDate: getTodayKey(),
     }));
-    koiRef.current?.victoryShower(0.5, 0.35, 60);
-    showToast('★ 今日三步学习打卡宝箱已领取！+25 蜜罐币  +40 XP');
+    koiRef.current?.victoryShower(0.5, 0.35, 64);
+    showToast(`★ 今日三步打卡宝箱已领取！+${DAILY_CHEST_COINS} 蜜罐币  +${DAILY_CHEST_XP} XP`);
   }, [dailyAllDone, dailyClaimed, showToast, updateSave]);
 
-  // Keyboard shortcuts (Fullscreen-first Esc close, 1-4 / A-D answer, Enter next)
+  // Capture-phase Keyboard Shortcuts (IME-safe, drawer/fullscreen-first Escape, 1-4 / A-D / Enter)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1154,6 +1344,13 @@ export function FurryGaokaoAcademyModal({
           soundEngine.playClick();
           return;
         }
+        if (quizCheatCardOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setQuizCheatCardOpen(false);
+          soundEngine.playClick();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1171,7 +1368,7 @@ export function FurryGaokaoAcademyModal({
         return;
       }
 
-      if (inInput || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (inInput || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
       const key = e.key.toLowerCase();
       let optIdx: number | null = null;
@@ -1206,8 +1403,8 @@ export function FurryGaokaoAcademyModal({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     activeTab,
     battleEliminated,
@@ -1228,6 +1425,7 @@ export function FurryGaokaoAcademyModal({
     isBattleFinished,
     onClose,
     open,
+    quizCheatCardOpen,
     wrongBattleActive,
     wrongBattleSelected,
   ]);
@@ -1238,107 +1436,104 @@ export function FurryGaokaoAcademyModal({
     GAOKAO_STUDY_PLANS.find((p) => p.id === save.chosenPlan) ?? GAOKAO_STUDY_PLANS[0];
   const sessionAccuracyPct =
     sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
-  const chapterQuestionCounts = new Map<string, number>();
-  for (const q of GAOKAO_QUIZ_BANK) {
-    chapterQuestionCounts.set(q.chapterId, (chapterQuestionCounts.get(q.chapterId) ?? 0) + 1);
-  }
+  const currentChapIdx = currentSubject.chapters.findIndex((c) => c.id === currentChapter.id);
+
+  // Determine desktop grid layout based on chosen viewMode (Option 1: default 2-col split, no 3-col squeeze)
+  const studyGridClass =
+    viewMode === 'split'
+      ? 'grid-cols-1 lg:grid-cols-2'
+      : 'grid-cols-1';
+
+  const showLessonDesktop = viewMode === 'split' || viewMode === 'lesson';
+  const showQuizDesktop = viewMode === 'split' || viewMode === 'quiz';
 
   return (
     <div
       data-px-theme="school"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b0a16]/88 p-1.5 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && backdropPointerDownRef.current) {
           soundEngine.playClick();
           onClose();
         }
+        backdropPointerDownRef.current = false;
       }}
     >
       <style>{`
         @keyframes gkPopIn {
-          0% { transform: translateY(6px) scale(0.985); opacity: 0; }
+          0% { transform: translateY(5px) scale(0.99); opacity: 0; }
           100% { transform: translateY(0) scale(1); opacity: 1; }
         }
         @keyframes gkBossShake {
           0%, 100% { transform: translateX(0); }
-          25% { transform: translateX(-6px) rotate(-2deg); }
-          50% { transform: translateX(6px) rotate(2deg); }
-          75% { transform: translateX(-4px); }
+          25% { transform: translateX(-5px); }
+          50% { transform: translateX(5px); }
+          75% { transform: translateX(-3px); }
         }
-        .gk-pop { animation: gkPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-        .gk-boss-shake { animation: gkBossShake 340ms ease-in-out; }
+        .gk-pop { animation: gkPopIn 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+        .gk-boss-shake { animation: gkBossShake 300ms ease-in-out; }
+        .gk-modal .katex { font-size: 1.03em; color: #e2f2ff; }
+        .gk-modal .katex-display { margin: 0.6em 0; overflow-x: auto; overflow-y: hidden; }
       `}</style>
 
       <div
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="高考突击·六科零基础趣味通关学院"
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-6xl bg-[#0c1222] text-slate-100"
+        aria-label="高考突击·六科零基础通关学院"
+        className="px-modal gk-modal relative h-[min(96dvh,800px)] max-h-[96dvh] w-full max-w-[1220px] bg-[#0c1222] text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
 
         {/* Toast Banner */}
         {toastMsg && (
-          <div className="pointer-events-none absolute top-12 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-1.5 border-2 border-emerald-300 bg-emerald-950 px-3.5 py-1.5 text-xs font-extrabold text-emerald-100 shadow-[3px_3px_0_rgba(0,0,0,0.75)] gk-pop">
+          <div className="pointer-events-none absolute top-11 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-1.5 border-2 border-emerald-300 bg-emerald-950 px-3.5 py-1.5 text-xs font-extrabold text-emerald-100 shadow-[3px_3px_0_rgba(0,0,0,0.75)] gk-pop">
             <PixelUiIcon name="sparkle" size={14} />
             <span>{toastMsg}</span>
           </div>
         )}
 
-        {/* ==================== COMPACT SINGLE-LINE TOP BAR ==================== */}
+        {/* ==================== ROW 1: CLEAN COMPACT HEADER ==================== */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
               <PixelUiIcon name="books" size={16} />
             </div>
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
-              高考突击 · 六科零基础学院
+              高考突击 · 六科通关学院
             </h2>
-            <span className="px-badge hidden sm:inline-flex shrink-0 items-center whitespace-nowrap text-[10px] tabular-nums">
-              Lv.{levelInfo.level} {levelInfo.title}
-            </span>
             <span
-              className="hidden xl:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] font-bold text-amber-100/85 tabular-nums"
-              title={`${character.nickname} · XP ${save.xp}`}
+              className="px-badge hidden sm:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[10px] tabular-nums"
+              title={`${character.nickname} · XP ${save.xp} · 本次正确 ${sessionCorrect}/${sessionAnswered} (${sessionAccuracyPct}%) · 历史最高连胜 ${save.bestStreak}`}
             >
-              <span className="px-bar inline-block h-2 w-20">
-                <span
-                  className="px-bar-fill block bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-300"
-                  style={{ width: `${levelInfo.pct}%` }}
-                />
-              </span>
               <span>
-                {save.readChapterIds.length}/{CURRICULUM.totalChapters}讲 · {save.masteredQuestionIds.length}/{GAOKAO_QUIZ_BANK.length}题
+                Lv.{levelInfo.level} {levelInfo.title}
+              </span>
+              <span className="opacity-75">·</span>
+              <span>
+                {save.masteredQuestionIds.length}/{GAOKAO_QUIZ_BANK.length}题
               </span>
             </span>
           </div>
 
-          {/* Right HUD Pills */}
           <div className="flex shrink-0 items-center gap-1.5">
             <span
-              className="px-plate hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-emerald-200 tabular-nums"
-              title={`本次打开学院累计作答 ${sessionAnswered} 题，答对 ${sessionCorrect} 题（正确率 ${sessionAccuracyPct}%）`}
-            >
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-300" />
-              <span>
-                本次正确 {sessionCorrect}/{sessionAnswered} · {sessionAccuracyPct}%
-              </span>
-            </span>
-            <span
-              className="px-plate shrink-0 whitespace-nowrap text-[11px] text-orange-200 tabular-nums"
-              title={`${character.nickname} · 历史最高连胜：${save.bestStreak}`}
-            >
-              <Flame className="h-3.5 w-3.5 text-orange-400" />
-              <span>{save.streak}</span>
-            </span>
-            <span
-              className="px-plate hidden sm:inline-flex shrink-0 whitespace-nowrap text-[11px] text-cyan-200 tabular-nums"
-              title="根据你已学讲义和掌握真题动态估算的当前总分"
+              className="px-plate hidden md:inline-flex shrink-0 whitespace-nowrap text-[11px] text-cyan-200 tabular-nums"
+              title={`已读 ${save.readChapterIds.length}/${CURRICULUM.totalChapters} 讲 · 已掌握 ${save.masteredQuestionIds.length}/${GAOKAO_QUIZ_BANK.length} 题`}
             >
               <GraduationCap className="h-3.5 w-3.5 text-cyan-300" />
               <span>预估 {scoreEstimate.total}/750</span>
+            </span>
+            <span
+              className="px-plate shrink-0 whitespace-nowrap text-[11px] text-orange-200 tabular-nums"
+              title={`当前连胜 ${save.streak} · 历史最高 ${save.bestStreak}`}
+            >
+              <Flame className="h-3.5 w-3.5 text-orange-400" />
+              <span>{save.streak}</span>
             </span>
             <span className="px-plate shrink-0 whitespace-nowrap text-[11px] text-amber-200 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
@@ -1358,178 +1553,296 @@ export function FurryGaokaoAcademyModal({
           </div>
         </div>
 
-        {/* 4 Main Mode Tabs Bar */}
+        {/* ==================== ROW 2: UNIFIED MODE & VIEW SWITCHER ==================== */}
         <div
           role="tablist"
           aria-label="高考学院模式切换"
-          className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[#131d33] px-3 py-1.5 sm:px-4"
+          className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#131d33] px-3 py-1.5 sm:px-4"
         >
-          {(
-            [
-              { id: 'study', iconName: 'books' as PixelUiIconName, label: '边学边刷', badge: '主线' },
-              {
-                id: 'plan',
-                iconName: 'map' as PixelUiIconName,
-                label: '六科学习方案',
-                badge: dailyAllDone && !dailyClaimed ? '可领奖!' : undefined,
-              },
-              { id: 'blitz', iconName: 'sparkle' as PixelUiIconName, label: '5分钟六科闪电战', badge: '6科连闯' },
-              {
-                id: 'wrong',
-                iconName: 'heart' as PixelUiIconName,
-                label: '错题急救本',
-                badge: wrongQuestions.length > 0 ? `${wrongQuestions.length}题` : '已清空',
-              },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveTab(tab.id);
-                  if (tab.id !== 'wrong') setWrongBattleActive(false);
-                }}
-                className="px-tab shrink-0 py-1 text-[11px]"
-                data-active={active ? 'true' : undefined}
-              >
-                <PixelUiIcon name={tab.iconName} size={13} />
-                <span>{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums border border-[var(--px-ink)] ${
-                      tab.id === 'wrong' && wrongQuestions.length > 0
-                        ? 'bg-rose-900 text-rose-100'
-                        : tab.id === 'plan' && dailyAllDone && !dailyClaimed
-                          ? 'bg-amber-400 text-slate-950 animate-pulse'
-                          : 'bg-black/30 text-inherit'
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            {(
+              [
+                { id: 'study', iconName: 'books' as PixelUiIconName, label: '边学边刷', badge: `${GAOKAO_QUIZ_BANK.length}题` },
+                {
+                  id: 'plan',
+                  iconName: 'map' as PixelUiIconName,
+                  label: '学习方案',
+                  badge: dailyAllDone && !dailyClaimed ? '领+60币!' : undefined,
+                },
+                { id: 'blitz', iconName: 'sparkle' as PixelUiIconName, label: '六科闪电战', badge: '6科连闯' },
+                {
+                  id: 'wrong',
+                  iconName: 'heart' as PixelUiIconName,
+                  label: '错题本',
+                  badge: wrongQuestions.length > 0 ? `${wrongQuestions.length}` : '0',
+                },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveTab(tab.id);
+                    setChapterDrawerOpen(false);
+                    if (tab.id !== 'wrong') setWrongBattleActive(false);
+                  }}
+                  className="px-tab shrink-0 py-1 text-[11px]"
+                  data-active={active ? 'true' : undefined}
+                >
+                  <PixelUiIcon name={tab.iconName} size={13} />
+                  <span>{tab.label}</span>
+                  {tab.badge && (
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums border border-[var(--px-ink)] ${
+                        tab.id === 'wrong' && wrongQuestions.length > 0
+                          ? 'bg-rose-900 text-rose-100'
+                          : tab.id === 'plan' && dailyAllDone && !dailyClaimed
+                            ? 'bg-amber-400 text-slate-950 animate-pulse'
+                            : 'bg-black/30 text-inherit'
+                      }`}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Desktop 3-View Toggle (Split Default / Focus Lesson / Focus Quiz) */}
+          {activeTab === 'study' && (
+            <div className="hidden lg:inline-flex items-center border-2 border-slate-700 bg-slate-950 p-0.5 shrink-0">
+              {(
+                [
+                  { id: 'split', label: '双栏分屏', icon: Columns2 },
+                  { id: 'lesson', label: '专注讲义', icon: BookOpen },
+                  { id: 'quiz', label: '专注刷题', icon: Swords },
+                ] as const
+              ).map((mode) => {
+                const Icon = mode.icon;
+                const active = viewMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setViewMode(mode.id);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+                    <Icon className="h-3 w-3" />
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* ==================== BODY CONTENT ==================== */}
         <div className="min-h-0 flex-1 overflow-hidden flex flex-col">
           {/* ============================================================== */}
-          {/* TAB 1: 边学边刷 (DEFAULT HERO MODE)                            */}
+          {/* TAB 1: 边学边刷 (DECLUTTERED 2-COLUMN SPLIT + COLLAPSIBLE DRAWER) */}
           {/* ============================================================== */}
           {activeTab === 'study' && (
-            <div className="min-h-0 flex-1 flex flex-col overflow-hidden">
-              {/* 6-Subject Switcher Strip */}
-              <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-1.5 [[data-px-fullscreen=true]_&]:py-2">
-                {SUBJECT_LIST.map((sub) => {
-                  const st = SUBJECT_STYLE[sub.id];
-                  const active = sub.id === selectedSubjectId;
-                  const doneCount = sub.chapters.filter((c) => readChapterSet.has(c.id)).length;
-                  return (
+            <div className="min-h-0 flex-1 flex flex-col overflow-hidden relative">
+              {/* Subject Pills + Collapsible Chapter Selector Strip */}
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[#0f172a] px-3 py-1.5">
+                {/* 6 Subjects */}
+                <div className="flex items-center gap-1 overflow-x-auto">
+                  {SUBJECT_LIST.map((sub) => {
+                    const st = SUBJECT_STYLE[sub.id];
+                    const active = sub.id === selectedSubjectId;
+                    const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[sub.id];
+                    const masteredN = subQs.filter((q) => masteredSet.has(q.id)).length;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => handleSelectSubject(sub.id)}
+                        className={`shrink-0 inline-flex items-center gap-1 border-2 px-2 py-1 text-xs font-extrabold transition cursor-pointer ${
+                          active
+                            ? `${st.border} ${st.activeBg} ${st.text}`
+                            : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
+                        }`}
+                      >
+                        <PixelUiIcon name={SUBJECT_ICON_MAP[sub.id]} size={12} />
+                        <span>{sub.name}</span>
+                        <span className="bg-slate-950/70 px-1 text-[10px] font-bold tabular-nums text-slate-300">
+                          {masteredN}/{subQs.length}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Chapter Drawer Trigger + Prev/Next + Mobile Pane Toggle */}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setChapterDrawerOpen((v) => !v);
+                    }}
+                    className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-extrabold transition cursor-pointer max-w-[240px] sm:max-w-[300px] ${
+                      chapterDrawerOpen
+                        ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
+                        : 'border-slate-600 bg-slate-800/90 text-slate-100 hover:border-emerald-400'
+                    }`}
+                    title="展开/收起全部章节目录"
+                  >
+                    <ListTree className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span className="truncate tabular-nums">
+                      {String(currentChapter.order).padStart(2, '0')} {currentChapter.shortTitle}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 shrink-0 text-slate-300 transition-transform ${
+                        chapterDrawerOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  <div className="hidden sm:inline-flex items-center">
                     <button
-                      key={sub.id}
                       type="button"
-                      onClick={() => handleSelectSubject(sub.id)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 border-2 px-2.5 py-1 text-xs font-extrabold transition-all cursor-pointer [[data-px-fullscreen=true]_&]:py-1.5 ${
-                        active
-                          ? `${st.border} ${st.activeBg} ${st.text} ring-1 ring-inset ring-white/15`
-                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
+                      disabled={currentChapIdx <= 0}
+                      onClick={handleGoPrevChapter}
+                      className="border-2 border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-300 hover:border-slate-500 hover:text-white disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      title="上一讲"
+                      aria-label="上一讲"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleGoNextChapter}
+                      className="border-2 border-l-0 border-slate-700 bg-slate-900 px-1.5 py-1 text-slate-300 hover:border-slate-500 hover:text-white cursor-pointer"
+                      title="下一讲"
+                      aria-label="下一讲"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Mobile 2-Pane Switcher */}
+                  <div className="inline-flex lg:hidden border-2 border-slate-700 bg-slate-950 p-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMobilePane('lesson');
+                      }}
+                      className={`px-2 py-0.5 text-[11px] font-black cursor-pointer ${
+                        mobilePane === 'lesson'
+                          ? 'bg-emerald-400 text-slate-950'
+                          : 'text-slate-300'
                       }`}
                     >
-                      <PixelUiIcon name={SUBJECT_ICON_MAP[sub.id]} size={13} />
-                      <span>{sub.name}</span>
-                      <span className="bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-300">
-                        {doneCount}/{sub.chapters.length}
-                      </span>
+                      讲义
                     </button>
-                  );
-                })}
-              </div>
-
-              {/* Mobile / Tablet Chapter Picker + Lesson/Quiz Switcher */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-slate-900 px-3 py-1.5 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setChapterDrawerOpen((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-1.5 border-2 border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-100 max-w-[58%] truncate cursor-pointer"
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                  <span className="truncate">{currentChapter.shortTitle}</span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                </button>
-
-                <div className="inline-flex border-2 border-slate-700 bg-slate-950 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setMobilePane('lesson');
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
-                      mobilePane === 'lesson'
-                        ? 'bg-emerald-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <PixelUiIcon name="books" size={12} />
-                    <span>大白话讲义</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setMobilePane('quiz');
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition cursor-pointer ${
-                      mobilePane === 'quiz'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <PixelUiIcon name="sword" size={12} />
-                    <span>闯关刷题</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setMobilePane('quiz');
+                      }}
+                      className={`px-2 py-0.5 text-[11px] font-black cursor-pointer ${
+                        mobilePane === 'quiz'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-300'
+                      }`}
+                    >
+                      刷题
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Mobile Collapsible Chapter Drawer */}
+              {/* Collapsible Chapter Directory Overlay Drawer (Desktop & Mobile) */}
               {chapterDrawerOpen && (
-                <div className="shrink-0 max-h-56 overflow-y-auto border-b-2 border-emerald-400 bg-[#0b1324] p-2 lg:hidden gk-pop">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="shrink-0 max-h-[55%] overflow-y-auto border-b-2 border-emerald-400 bg-[#0b1324] p-3 shadow-[0_12px_28px_rgba(0,0,0,0.75)] z-30 gk-pop">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black text-emerald-200">
+                      <PixelUiIcon name={SUBJECT_ICON_MAP[currentSubject.id]} size={14} />
+                      <span>
+                        {currentSubject.name}全目录（共 {currentSubject.chapters.length} 讲 · 每讲均配速查卡与专属母题）
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setChapterDrawerOpen(false);
+                      }}
+                      className="text-[11px] font-bold text-slate-300 hover:text-white border border-slate-700 bg-slate-900 px-2 py-0.5 cursor-pointer"
+                    >
+                      收起目录 (Esc)
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                     {currentSubject.chapters.map((ch) => {
                       const isSel = ch.id === currentChapter.id;
-                      const isDone = readChapterSet.has(ch.id);
-                      const qCount = chapterQuestionCounts.get(ch.id) ?? 0;
+                      const isRead = readChapterSet.has(ch.id);
+                      const chQs = chapterQuestionsMap.get(ch.id) ?? [];
+                      const masteredN = chQs.filter((q) => masteredSet.has(q.id)).length;
+                      const allMastered = chQs.length > 0 && masteredN >= chQs.length;
+                      const chestReady = isRead && allMastered && !claimedChestSet.has(ch.id);
+                      const pct =
+                        chQs.length > 0 ? Math.round((masteredN / chQs.length) * 100) : 0;
+
                       return (
                         <button
                           key={ch.id}
                           type="button"
                           onClick={() => handleSelectChapter(currentSubject.id, ch.id)}
-                          className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                          className={`flex flex-col gap-1.5 border-2 px-2.5 py-2 text-left transition cursor-pointer ${
                             isSel
-                              ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100 font-black'
-                              : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-600'
+                              ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
+                              : 'border-slate-800 bg-slate-900/90 text-slate-200 hover:border-slate-500'
                           }`}
                         >
-                          <span className="truncate tabular-nums">
-                            {String(ch.order).padStart(2, '0')} {ch.shortTitle}
-                          </span>
-                          <span className="shrink-0 flex items-center gap-1 text-[10px] tabular-nums">
-                            {qCount > 0 && (
-                              <span className="bg-[#362208] px-1 text-amber-200">
-                                {qCount}题
+                          <div className="flex items-center justify-between gap-1.5 text-xs font-bold">
+                            <span className="truncate tabular-nums">
+                              <span className="text-slate-400 mr-1">
+                                {String(ch.order).padStart(2, '0')}
                               </span>
-                            )}
-                            {isDone && <span className="text-emerald-300">✓</span>}
-                          </span>
+                              {ch.shortTitle}
+                            </span>
+                            {chestReady ? (
+                              <span className="shrink-0 bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950 animate-pulse">
+                                领+35币
+                              </span>
+                            ) : isRead && allMastered ? (
+                              <span className="shrink-0 text-[10px] font-black text-emerald-300">
+                                ★ 满星
+                              </span>
+                            ) : isRead ? (
+                              <span className="shrink-0 text-[10px] font-bold text-sky-300">
+                                已读
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] tabular-nums">
+                            <div className="h-1.5 flex-1 bg-slate-800 overflow-hidden">
+                              <div
+                                className="h-full bg-emerald-400 transition-all"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="text-slate-300 font-bold shrink-0">
+                              {masteredN}/{chQs.length}题
+                            </span>
+                          </div>
                         </button>
                       );
                     })}
@@ -1537,568 +1850,598 @@ export function FurryGaokaoAcademyModal({
                 </div>
               )}
 
-              {/* Main 3-Column Desktop Layout (Sidebar + Lesson Pane + RPG Quiz Pane) */}
-              <div className="min-h-0 flex-1 grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1.12fr)_minmax(0,1fr)] [[data-px-fullscreen=true]_&]:lg:grid-cols-[252px_minmax(0,1.25fr)_minmax(0,1fr)] overflow-hidden">
-                {/* LEFT SIDEBAR: Chapters (Desktop Only) */}
-                <aside className="hidden lg:flex flex-col min-h-0 border-r-2 border-[var(--px-ink)] bg-[#0a101f]">
-                  <div className="shrink-0 border-b-2 border-[var(--px-ink)] px-3 py-2">
-                    <div className="text-xs font-black text-slate-100 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5">
-                        <PixelUiIcon name={SUBJECT_ICON_MAP[currentSubject.id]} size={13} />
-                        <span>{currentSubject.name}目录</span>
-                      </span>
-                      <span className="text-[10px] font-bold tabular-nums text-emerald-300">
-                        {currentSubject.chapters.length} 讲
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-[10px] text-slate-400 leading-snug">
-                      {currentSubject.targetScore}
-                    </p>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto p-1.5 space-y-1">
-                    {currentSubject.chapters.map((ch) => {
-                      const isSel = ch.id === currentChapter.id;
-                      const isDone = readChapterSet.has(ch.id);
-                      const qCount = chapterQuestionCounts.get(ch.id) ?? 0;
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => handleSelectChapter(currentSubject.id, ch.id)}
-                          className={`w-full flex items-start justify-between gap-1.5 border-2 px-2 py-1.5 text-left transition cursor-pointer ${
-                            isSel
-                              ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
-                              : 'border-slate-800/80 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1 text-[11px] font-bold leading-snug">
-                              <span className="shrink-0 text-[10px] font-black tabular-nums text-slate-400">
-                                {String(ch.order).padStart(2, '0')}
-                              </span>
-                              <span className="truncate">{ch.shortTitle}</span>
-                            </div>
-                            <div className="mt-1 flex items-center gap-1.5 text-[10px] tabular-nums">
-                              {isDone ? (
-                                <span className="text-emerald-300 font-bold">✓ 已学</span>
-                              ) : (
-                                <span className="text-slate-500">待学习</span>
-                              )}
-                              {qCount > 0 && (
-                                <span className="inline-flex items-center gap-0.5 bg-[#362208] px-1 text-amber-300 font-bold">
-                                  <PixelUiIcon name="sword" size={10} />
-                                  <span>{qCount}题</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          {isSel && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-emerald-300 mt-0.5" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </aside>
-
-                {/* CENTER PANE: Plain-Chinese Markdown Lesson */}
+              {/* Main Clean Workspace: Spacious 2-Col Split (Default) / Focus Lesson / Focus Quiz */}
+              <div className={`min-h-0 flex-1 grid ${studyGridClass} overflow-hidden`}>
+                {/* LEFT PANE: Master Cheat Card + Clean KaTeX Lesson */}
                 <section
                   ref={lessonScrollRef}
-                  className={`min-h-0 flex-1 overflow-y-auto border-r-2 border-[var(--px-ink)] bg-[#0d1426] p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5 ${
-                    mobilePane === 'lesson' ? 'block' : 'hidden lg:block'
+                  className={`min-h-0 flex-1 overflow-y-auto bg-[#0d1426] p-3.5 sm:p-5 space-y-4 ${
+                    viewMode === 'split' ? 'lg:border-r-2 lg:border-[var(--px-ink)]' : ''
+                  } ${
+                    mobilePane === 'lesson'
+                      ? showLessonDesktop
+                        ? 'block'
+                        : 'block lg:hidden'
+                      : showLessonDesktop
+                        ? 'hidden lg:block'
+                        : 'hidden'
                   }`}
                 >
-                  {/* Lesson Header Banner */}
-                  <div className="mb-3 border-2 border-emerald-400/60 bg-[#0f2424] p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
-                        <PixelUiIcon name={SUBJECT_ICON_MAP[currentSubject.id]} size={12} />
-                        <span>
-                          {currentSubject.name} · {currentSubject.examTag}
+                  <div className={viewMode === 'lesson' ? 'mx-auto max-w-3xl space-y-4' : 'space-y-4'}>
+                    {/* Compact Lesson Header */}
+                    <div className="border-2 border-emerald-400/55 bg-[#0f2424] p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                          <PixelUiIcon name={SUBJECT_ICON_MAP[currentSubject.id]} size={12} />
+                          <span>
+                            {currentSubject.name} · 第 {String(currentChapter.order).padStart(2, '0')} 讲
+                          </span>
                         </span>
-                      </span>
-                      {readChapterSet.has(currentChapter.id) ? (
-                        <span className="inline-flex items-center gap-1 border border-emerald-400/50 bg-emerald-950 px-2.5 py-0.5 text-[10px] font-black text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" /> 已学打卡
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 border border-amber-400/50 bg-[#362208] px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
-                          <span>读完底部打卡 +15 XP & +5</span>
-                          <PixelUiIcon name="honey" size={11} />
-                        </span>
+                        {isCurrentChapterRead ? (
+                          <span className="inline-flex items-center gap-1 border border-emerald-400/50 bg-emerald-950 px-2 py-0.5 text-[10px] font-black text-emerald-200">
+                            <CheckCircle2 className="h-3 w-3" /> 讲义已打卡
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 border border-amber-400/55 bg-[#362208] px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                            <span>读完打卡 +{LESSON_CHECKIN_COINS}</span>
+                            <PixelUiIcon name="honey" size={11} />
+                            <span>&amp; +{LESSON_CHECKIN_XP} XP</span>
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-2 text-base sm:text-lg font-black text-white leading-snug">
+                        {currentChapter.title}
+                      </h3>
+                      {currentChapter.goal && (
+                        <p className="mt-1 text-xs text-amber-200/90 leading-relaxed">
+                          {currentChapter.goal}
+                        </p>
                       )}
                     </div>
-                    <h3 className="mt-1.5 text-sm sm:text-base font-black text-white leading-snug [[data-px-fullscreen=true]_&]:text-lg">
-                      {currentChapter.title}
-                    </h3>
-                    {currentChapter.target && (
-                      <p className="mt-1 flex items-start gap-1 text-xs text-sky-200/90 leading-relaxed">
-                        <PixelUiIcon name="compass" size={12} className="mt-0.5" />
-                        <span>{currentChapter.target}</span>
-                      </p>
-                    )}
-                    {currentChapter.goal && (
-                      <p className="mt-0.5 flex items-start gap-1 text-xs text-amber-200/90 leading-relaxed">
-                        <PixelUiIcon name="trophy" size={12} className="mt-0.5" />
-                        <span>{currentChapter.goal}</span>
-                      </p>
-                    )}
-                  </div>
 
-                  {/* Clean Rendered Markdown */}
-                  <article className="space-y-3 text-[13px] sm:text-sm leading-relaxed text-slate-200">
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        h1: ({ children }) => (
-                          <h1 className="mt-4 mb-2 border-b-2 border-emerald-500/40 pb-1.5 text-lg font-black text-emerald-200">
-                            {children}
-                          </h1>
-                        ),
-                        h2: ({ children }) => (
-                          <h2 className="mt-5 mb-2 flex items-center gap-1.5 border-l-4 border-emerald-400 bg-emerald-950/60 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-100">
-                            {children}
-                          </h2>
-                        ),
-                        h3: ({ children }) => (
-                          <h3 className="mt-4 mb-1.5 text-sm font-extrabold text-amber-200">
-                            {children}
-                          </h3>
-                        ),
-                        p: ({ children }) => (
-                          <p className="my-2 leading-relaxed text-slate-200/95">{children}</p>
-                        ),
-                        blockquote: ({ children }) => (
-                          <blockquote className="my-3 border-2 border-amber-400/50 bg-[#24170a] px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-100/95">
-                            {children}
-                          </blockquote>
-                        ),
-                        ul: ({ children }) => (
-                          <ul className="my-2 list-disc space-y-1 pl-5 text-slate-200">{children}</ul>
-                        ),
-                        ol: ({ children }) => (
-                          <ol className="my-2 list-decimal space-y-1 pl-5 text-slate-200">{children}</ol>
-                        ),
-                        li: ({ children }) => <li className="leading-relaxed">{children}</li>,
-                        strong: ({ children }) => (
-                          <strong className="font-extrabold text-amber-200">{children}</strong>
-                        ),
-                        hr: () => <hr className="my-4 border-slate-700/70" />,
-                        code: ({ children }) => (
-                          <code className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-cyan-200">
-                            {children}
-                          </code>
-                        ),
-                        pre: ({ children }) => (
-                          <pre className="my-3 overflow-x-auto border-2 border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">
-                            {children}
-                          </pre>
-                        ),
-                        table: ({ children }) => (
-                          <div className="my-3 overflow-x-auto border-2 border-slate-700">
-                            <table className="w-full border-collapse text-xs">{children}</table>
-                          </div>
-                        ),
-                        thead: ({ children }) => (
-                          <thead className="bg-slate-800 text-emerald-200">{children}</thead>
-                        ),
-                        th: ({ children }) => (
-                          <th className="border border-slate-700 px-2.5 py-1.5 text-left font-extrabold">
-                            {children}
-                          </th>
-                        ),
-                        td: ({ children }) => (
-                          <td className="border border-slate-700 px-2.5 py-1.5 text-slate-200">
-                            {children}
-                          </td>
-                        ),
-                      }}
-                    >
-                      {currentChapter.markdown}
-                    </ReactMarkdown>
-                  </article>
+                    {/* Master-Teacher Structured Cheat Card (一数 / 黄夫人 / 一化 / 一生) */}
+                    {currentCheatCard && (
+                      <GaokaoCheatCardBanner
+                        key={currentCheatCard.chapterId}
+                        card={currentCheatCard}
+                        defaultExpanded={true}
+                      />
+                    )}
 
-                  {/* Bottom Prominent Lesson Check-in CTA */}
-                  <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-2 border-emerald-400/75 bg-[#0e2624] p-3">
-                    <button
-                      type="button"
-                      onClick={handleCheckInLesson}
-                      className="px-btn px-btn-accent flex-1 py-2 text-xs sm:text-sm"
-                    >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        {readChapterSet.has(currentChapter.id)
-                          ? '本节已打卡 · 立刻去闯关刷题'
-                          : '听懂这节啦！打卡领 +15 XP 并去刷题'}
-                      </span>
-                      <PixelUiIcon name="sword" size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleGoNextChapter}
-                      className="px-btn shrink-0 px-3.5 py-2 text-xs"
-                    >
-                      <span>下一讲</span>
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </button>
+                    {/* Clean Rendered Markdown with KaTeX Support */}
+                    <article className="space-y-3 text-[13.5px] sm:text-sm leading-7 text-slate-200">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm, remarkMath]}
+                        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
+                        components={{
+                          h1: ({ children }) => (
+                            <h1 className="mt-4 mb-2 border-b-2 border-emerald-500/40 pb-1.5 text-lg font-black text-emerald-200">
+                              {children}
+                            </h1>
+                          ),
+                          h2: ({ children }) => (
+                            <h2 className="mt-5 mb-2 flex items-center gap-1.5 border-l-4 border-emerald-400 bg-emerald-950/60 px-3 py-1.5 text-sm sm:text-base font-black text-emerald-100">
+                              {children}
+                            </h2>
+                          ),
+                          h3: ({ children }) => (
+                            <h3 className="mt-4 mb-1.5 text-sm font-extrabold text-amber-200">
+                              {children}
+                            </h3>
+                          ),
+                          p: ({ children }) => (
+                            <p className="my-2 leading-7 text-slate-200/95">{children}</p>
+                          ),
+                          blockquote: ({ children }) => (
+                            <blockquote className="my-3 border-2 border-amber-400/50 bg-[#24170a] px-3.5 py-2.5 text-xs sm:text-[13px] text-amber-100/95">
+                              {children}
+                            </blockquote>
+                          ),
+                          ul: ({ children }) => (
+                            <ul className="my-2 list-disc space-y-1.5 pl-5 text-slate-200">
+                              {children}
+                            </ul>
+                          ),
+                          ol: ({ children }) => (
+                            <ol className="my-2 list-decimal space-y-1.5 pl-5 text-slate-200">
+                              {children}
+                            </ol>
+                          ),
+                          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                          strong: ({ children }) => (
+                            <strong className="font-extrabold text-amber-200">{children}</strong>
+                          ),
+                          hr: () => <hr className="my-4 border-slate-700/70" />,
+                          code: ({ children }) => (
+                            <code className="border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-xs text-cyan-200">
+                              {children}
+                            </code>
+                          ),
+                          pre: ({ children }) => (
+                            <pre className="my-3 overflow-x-auto border-2 border-slate-700 bg-slate-950 p-3 text-xs text-cyan-100">
+                              {children}
+                            </pre>
+                          ),
+                          table: ({ children }) => (
+                            <div className="my-3 overflow-x-auto border-2 border-slate-700">
+                              <table className="w-full border-collapse text-xs">{children}</table>
+                            </div>
+                          ),
+                          thead: ({ children }) => (
+                            <thead className="bg-slate-800 text-emerald-200">{children}</thead>
+                          ),
+                          th: ({ children }) => (
+                            <th className="border border-slate-700 px-2.5 py-1.5 text-left font-extrabold">
+                              {children}
+                            </th>
+                          ),
+                          td: ({ children }) => (
+                            <td className="border border-slate-700 px-2.5 py-1.5 text-slate-200">
+                              {children}
+                            </td>
+                          ),
+                        }}
+                      >
+                        {currentChapter.markdown}
+                      </ReactMarkdown>
+                    </article>
+
+                    {/* Bottom Lesson Check-in & Chapter Mastery CTA */}
+                    <div className="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 border-2 border-emerald-400/70 bg-[#0e2624] p-3">
+                      <button
+                        type="button"
+                        onClick={handleCheckInLesson}
+                        className="px-btn px-btn-accent flex-1 py-2 text-xs sm:text-sm"
+                      >
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        <span>
+                          {isCurrentChapterRead
+                            ? '本节讲义已打卡 · 去刷本节母题'
+                            : `学完这讲！领 +${LESSON_CHECKIN_COINS} 蜜罐币 & +${LESSON_CHECKIN_XP} XP`}
+                        </span>
+                      </button>
+                      {canClaimCurrentChapterChest && (
+                        <button
+                          type="button"
+                          onClick={() => handleClaimChapterChest(currentChapter.id)}
+                          className="inline-flex items-center justify-center gap-1.5 border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-3.5 py-2 text-xs font-black text-slate-950 animate-pulse cursor-pointer"
+                        >
+                          <Trophy className="h-3.5 w-3.5" />
+                          <span>领满星宝箱 +{CHAPTER_CHEST_COINS}币</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleGoNextChapter}
+                        className="px-btn shrink-0 px-3.5 py-2 text-xs"
+                      >
+                        <span>下一讲</span>
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </section>
 
-                {/* RIGHT PANE: Interactive RPG Monster Quiz */}
+                {/* RIGHT PANE: Spacious, Distraction-Free Master Quiz Workspace */}
                 <section
-                  className={`min-h-0 flex-1 overflow-y-auto bg-[#0a1120] p-2.5 sm:p-3 space-y-2 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&]:space-y-3 ${
-                    mobilePane === 'quiz' ? 'block' : 'hidden lg:block'
+                  ref={quizScrollRef}
+                  className={`min-h-0 flex-1 overflow-y-auto bg-[#0a1120] p-3.5 sm:p-5 ${
+                    mobilePane === 'quiz'
+                      ? showQuizDesktop
+                        ? 'block'
+                        : 'block lg:hidden'
+                      : showQuizDesktop
+                        ? 'hidden lg:block'
+                        : 'hidden'
                   }`}
                 >
-                  {/* Cute Chapter Study Monster Banner + HP Bar */}
                   <div
-                    className={`border-2 p-2.5 [[data-px-fullscreen=true]_&]:p-3 transition-all ${currentBoss.badgeClass} ${
-                      bossHitPulse ? 'gk-boss-shake ring-2 ring-amber-300' : ''
-                    }`}
+                    className={`${
+                      viewMode === 'quiz' ? 'mx-auto max-w-3xl' : ''
+                    } space-y-3`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-slate-950 [[data-px-fullscreen=true]_&]:h-11 [[data-px-fullscreen=true]_&]:w-11">
-                          <PixelUiIcon name={BOSS_ICON_MAP[selectedSubjectId]} size={20} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs sm:text-sm font-black text-white truncate">
-                              {currentBoss.name}
-                            </span>
-                            <span className="border border-white/20 bg-slate-950 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
-                              {currentBoss.title}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-slate-200/85 line-clamp-1">
-                            {isBattleFinished ? currentBoss.defeatLine : currentBoss.taunt}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="shrink-0 text-right">
-                        <div className="text-[10px] font-bold text-slate-300">怪物血量</div>
-                        <div className="inline-flex items-center gap-1 text-xs sm:text-sm font-black tabular-nums text-rose-300">
-                          <PixelUiIcon name="heart" size={13} />
-                          <span>
-                            {bossHp} / {bossMaxHp}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Live Monster HP Bar */}
-                    <div className="px-bar mt-2 h-2.5 w-full">
-                      <div
-                        className="px-bar-fill bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-300"
-                        style={{
-                          width: `${Math.max(0, Math.round((bossHp / Math.max(1, bossMaxHp)) * 100))}%`,
-                        }}
-                      />
-                    </div>
-
-                    {/* Battle Status Row */}
-                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1 font-bold tabular-nums text-slate-200">
-                        <PixelUiIcon name="sword" size={12} />
-                        <span>
-                          第 {Math.min(battleIdx + 1, Math.max(1, battleDeck.length))} /{' '}
-                          {Math.max(1, battleDeck.length)} 题
-                        </span>
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {battleCombo >= 2 && (
-                          <span className="inline-flex items-center gap-1 bg-[#362208] border border-orange-400 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-orange-200">
-                            <PixelUiIcon name="firework" size={11} />
-                            <span>
-                              {battleCombo} 连击{battleCombo >= 3 ? ' · 暴击×2伤!' : ''}
-                            </span>
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            initChapterBattle(selectedSubjectId, selectedChapterId, masteredSet);
-                          }}
-                          className="inline-flex items-center gap-1 border border-white/25 bg-slate-950 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-800 cursor-pointer"
-                          title="重新抽本节练习题"
-                        >
-                          <RotateCcw className="h-3 w-3" /> 换题重打
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Furry Coach Speech Bubble */}
-                  <div className="flex items-start gap-2 border-2 border-amber-400/50 bg-[#24170a] px-2.5 py-1.5 text-[11px] sm:text-xs text-amber-100">
-                    <PixelUiIcon name="pet" size={15} className="mt-0.5" />
-                    <p className="leading-snug">{cleanUiCopy(coachSpeech)}</p>
-                  </div>
-
-                  {/* VICTORY / ROUND RESULT CARD */}
-                  {isBattleFinished ? (
+                    {/* Slim Unified Boss HP + Chapter Mastery + Filter Strip (Replaces Bulky Boss Card + Coach Bubble) */}
                     <div
-                      className={`border-2 p-4 text-center space-y-2.5 gk-pop ${
-                        battleBossDefeated
-                          ? 'border-emerald-400 bg-[#0d2622]'
-                          : 'border-amber-400 bg-[#24170a]'
+                      className={`border-2 border-slate-700/90 bg-[#10192d] p-2.5 space-y-2 transition-all ${
+                        bossHitPulse ? 'gk-boss-shake border-amber-300' : ''
                       }`}
                     >
-                      <div className="flex items-center justify-center gap-2">
-                        <PixelUiIcon name={battleBossDefeated ? 'trophy' : 'shield'} size={28} />
-                        <PixelUiIcon name={battleBossDefeated ? 'firework' : 'books'} size={24} />
-                        <PixelUiIcon name={BOSS_ICON_MAP[selectedSubjectId]} size={28} />
-                      </div>
-                      <h4
-                        className={`text-base sm:text-lg font-black ${
-                          battleBossDefeated ? 'text-emerald-200' : 'text-amber-200'
-                        }`}
-                      >
-                        {battleBossDefeated
-                          ? `讨伐成功！${currentBoss.name} 已被击退！`
-                          : `本轮挑战结束！${currentBoss.name} 尚未击退`}
-                      </h4>
-                      <p className="text-xs text-slate-200 leading-relaxed tabular-nums">
-                        本轮答对 <strong className="text-emerald-300">{battleCorrect}</strong> /{' '}
-                        {Math.max(1, battleDeck.length)} 题
-                        {battleCorrect === 0
-                          ? '（0% 正确率不发放奖励，先回看左侧讲义再来挑战吧！）'
-                          : !battleBossDefeated
-                            ? '（正确率达到 50% 即可击退怪物，继续加油！）'
-                            : battleRewardCapped
-                              ? `（今日 ${DAILY_REWARDED_RUN_CAP} 次悬赏已领满，可继续无限自由刷题！）`
-                              : '，章节考点稳稳拿捏！战利品已存入你的钱包：'}
-                      </p>
-                      <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-1.5 text-sm font-black tabular-nums">
-                        <span className="inline-flex items-center gap-1 text-amber-300">
-                          <span>+{battleVictoryCoins}</span>
-                          <PixelUiIcon name="honey" size={14} />
-                          <span>蜜罐币</span>
-                        </span>
-                        <span className="text-cyan-300">+{battleVictoryXp} XP</span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playDoorOpen();
-                            initChapterBattle(selectedSubjectId, selectedChapterId, masteredSet);
-                          }}
-                          className="px-btn px-3.5 py-2 text-xs"
-                        >
-                          <Swords className="h-3.5 w-3.5 text-amber-300" />
-                          再刷一轮巩固
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleGoNextChapter}
-                          className="px-btn px-btn-accent px-4 py-2 text-xs"
-                        >
-                          <span>进入下一讲继续冲</span>
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ) : currentBattleQuestion ? (
-                    /* ACTIVE QUESTION CARD */
-                    <div className="space-y-2 [[data-px-fullscreen=true]_&]:space-y-2.5 gk-pop" key={currentBattleQuestion.id}>
-                      <div className="border-2 border-slate-700 bg-slate-900 p-2.5 sm:p-3 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className={`border px-2 py-0.5 text-[10px] font-black ${
-                                difficultyBadge(currentBattleQuestion.difficulty).cls
-                              }`}
-                            >
-                              {difficultyBadge(currentBattleQuestion.difficulty).label}
-                            </span>
-                            <span className="border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                              {currentBattleQuestion.topic}
-                            </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center border border-white/20 bg-slate-950">
+                            <PixelUiIcon name={BOSS_ICON_MAP[selectedSubjectId]} size={15} />
                           </div>
-                          <span className="text-[10px] font-bold text-slate-300">
-                            {masteredSet.has(currentBattleQuestion.id) ? '★ 已掌握' : '✦ 待攻克'}
-                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-xs font-black text-white">
+                              <span className="truncate">{currentBoss.name}</span>
+                              <span className="text-[10px] font-bold tabular-nums text-rose-300">
+                                HP {bossHp}/{bossMaxHp}
+                              </span>
+                            </div>
+                            <div className="mt-1 h-1.5 w-28 sm:w-36 bg-slate-800 overflow-hidden">
+                              <div
+                                className="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-300"
+                                style={{
+                                  width: `${Math.max(
+                                    0,
+                                    Math.round((bossHp / Math.max(1, bossMaxHp)) * 100),
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
                         </div>
 
-                        <p className="text-xs sm:text-sm font-bold leading-relaxed text-white [[data-px-fullscreen=true]_&]:text-[15px]">
-                          {currentBattleQuestion.prompt}
-                        </p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-extrabold tabular-nums text-slate-200">
+                            第 {Math.min(battleIdx + 1, Math.max(1, battleDeck.length))}/
+                            {Math.max(1, battleDeck.length)} 题
+                          </span>
+                          {battleCombo >= 2 && (
+                            <span className="border border-orange-400 bg-[#362208] px-1.5 py-0.5 text-[10px] font-black tabular-nums text-orange-200">
+                              {battleCombo}连击{battleCombo >= 3 ? ' ×2伤' : ''}
+                            </span>
+                          )}
+                          <span
+                            className="border border-emerald-400/50 bg-emerald-950/70 px-2 py-0.5 text-[10px] font-black tabular-nums text-emerald-200"
+                            title="学完本节讲义且掌握本章全部题目可领 +35 蜜罐币满星宝箱"
+                          >
+                            本章 {currentChapterMasteredCount}/{currentChapterAllQuestions.length} 题
+                          </span>
+                          {canClaimCurrentChapterChest && (
+                            <button
+                              type="button"
+                              onClick={() => handleClaimChapterChest(currentChapter.id)}
+                              className="inline-flex items-center gap-1 border border-amber-300 bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950 animate-pulse cursor-pointer"
+                            >
+                              <Trophy className="h-3 w-3" />
+                              <span>领满星 +{CHAPTER_CHEST_COINS}币</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
-                        {/* Beginner Helper Buttons Row */}
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      {/* Compact Filter Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-800 pt-2">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {(
+                            [
+                              { v: 0 as DifficultyFilter, label: '全难度' },
+                              { v: 1 as DifficultyFilter, label: '★基础' },
+                              { v: 2 as DifficultyFilter, label: '★★母题' },
+                              { v: 3 as DifficultyFilter, label: '★★★拔高' },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.v}
+                              type="button"
+                              onClick={() => handleChangeDifficultyFilter(f.v)}
+                              className={`border px-2 py-0.5 text-[10px] font-extrabold transition cursor-pointer ${
+                                difficultyFilter === f.v
+                                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                                  : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleChangeDeckFilterMode(
+                                deckFilterMode === 'unmastered' ? 'all' : 'unmastered',
+                              )
+                            }
+                            className={`border px-2 py-0.5 text-[10px] font-bold cursor-pointer ${
+                              deckFilterMode === 'unmastered'
+                                ? 'border-amber-400/60 bg-[#362208] text-amber-200'
+                                : 'border-slate-700 bg-slate-900 text-slate-300'
+                            }`}
+                          >
+                            {deckFilterMode === 'unmastered' ? '未掌握优先' : '全题轮刷'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
                               soundEngine.playClick();
-                              setBattleShowHint((v) => !v);
-                              if (!battleShowHint) {
-                                setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.hintUsed)));
-                              }
+                              initChapterBattle(
+                                selectedSubjectId,
+                                selectedChapterId,
+                                masteredSet,
+                                difficultyFilter,
+                                deckFilterMode,
+                              );
                             }}
-                            className="inline-flex items-center gap-1 border-2 border-amber-400/60 bg-[#362208] hover:brightness-115 px-2 py-1 text-[11px] font-bold text-amber-200 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 border border-slate-600 bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:border-slate-400 cursor-pointer"
+                            title="重新抽取本节题目"
                           >
-                            <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
-                            <span>
-                              {battleShowHint ? '收起大白话提示' : '不会？免费看大白话口诀提示'}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={
-                              battleFiftyLeft <= 0 ||
-                              battleSelectedOpt !== null ||
-                              battleEliminated.length > 0
-                            }
-                            onClick={handleBattleFiftyFifty}
-                            className={`inline-flex items-center gap-1 border-2 px-2 py-1 text-[11px] font-bold transition ${
-                              battleFiftyLeft > 0 &&
-                              battleSelectedOpt === null &&
-                              battleEliminated.length === 0
-                                ? 'border-cyan-400/70 bg-[#0d2a3d] text-cyan-200 hover:brightness-115 cursor-pointer'
-                                : 'border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
-                            }`}
-                          >
-                            <Scissors className="h-3 w-3" />
-                            <span className="tabular-nums">排除两错项 ({battleFiftyLeft})</span>
+                            <RotateCcw className="h-3 w-3" />
+                            <span>重抽</span>
                           </button>
                         </div>
-
-                        {battleShowHint && (
-                          <div className="flex items-start gap-1.5 border-2 border-amber-400/60 bg-[#2b1a08] px-2.5 py-1.5 text-xs leading-relaxed text-amber-100 gk-pop">
-                            <PixelUiIcon name="guide" size={14} className="mt-0.5" />
-                            <span>
-                              <strong className="text-amber-300">大白话口诀提示：</strong>
-                              {currentBattleQuestion.metaphorHint}
-                            </span>
-                          </div>
-                        )}
                       </div>
+                    </div>
 
-                      {/* 4 Touch-Friendly Option Cards */}
-                      <div className="grid grid-cols-1 gap-1.5 [[data-px-fullscreen=true]_&]:gap-2">
-                        {currentBattleQuestion.options.map((opt, idx) => {
-                          const isEliminated = battleEliminated.includes(idx);
-                          const revealed = battleSelectedOpt !== null;
-                          const isCorrectOpt = idx === currentBattleQuestion.correctIndex;
-                          const isSelected = battleSelectedOpt === idx;
+                    {/* Optional Inline Quick Cheat Card inside Focus Quiz View */}
+                    {viewMode === 'quiz' && quizCheatCardOpen && currentCheatCard && (
+                      <GaokaoCheatCardBanner
+                        card={currentCheatCard}
+                        defaultExpanded={true}
+                        compact={true}
+                      />
+                    )}
 
-                          let btnCls =
-                            'border-slate-700 bg-slate-900 hover:border-emerald-400 hover:bg-slate-800 text-slate-100 cursor-pointer';
-                          let badgeCls = 'border-slate-600 bg-slate-800 text-slate-200';
-
-                          if (isEliminated && !revealed) {
-                            btnCls =
-                              'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-45 cursor-not-allowed';
-                            badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
-                          } else if (revealed) {
-                            if (isCorrectOpt) {
-                              btnCls =
-                                'border-emerald-400 bg-[#0d2b22] text-emerald-100 cursor-default';
-                              badgeCls = 'border-emerald-400 bg-emerald-400 text-slate-950';
-                            } else if (isSelected) {
-                              btnCls = 'border-rose-400 bg-[#361119] text-rose-100 cursor-default';
-                              badgeCls = 'border-rose-400 bg-rose-400 text-slate-950';
-                            } else {
-                              btnCls =
-                                'border-slate-800 bg-slate-900/70 text-slate-500 cursor-default';
-                              badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
-                            }
-                          }
-
-                          return (
-                            <button
-                              key={`${currentBattleQuestion.id}-${idx}`}
-                              type="button"
-                              disabled={revealed || isEliminated}
-                              onClick={() => handleBattleAnswer(idx)}
-                              className={`flex items-start gap-2 border-2 px-2.5 py-2 text-left transition-all [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-2.5 ${btnCls}`}
-                            >
-                              <span
-                                className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border-2 text-[11px] font-black [[data-px-fullscreen=true]_&]:h-6 [[data-px-fullscreen=true]_&]:w-6 [[data-px-fullscreen=true]_&]:text-xs ${badgeCls}`}
-                              >
-                                {OPTION_LETTERS[idx]}
-                              </span>
-                              <span className="flex-1 text-xs sm:text-[13px] font-semibold leading-snug">
-                                {opt}
-                              </span>
-                              {revealed && isCorrectOpt && (
-                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
-                              )}
-                              {revealed && isSelected && !isCorrectOpt && (
-                                <XCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Instant Friendly Explanation */}
-                      {battleSelectedOpt !== null && (
-                        <div
-                          className={`border-2 p-2.5 space-y-2 gk-pop ${
-                            battleSelectedOpt === currentBattleQuestion.correctIndex
-                              ? 'border-emerald-400 bg-[#0d2b22]'
-                              : 'border-rose-400 bg-[#361119]'
+                    {/* VICTORY / ROUND RESULT CARD */}
+                    {isBattleFinished ? (
+                      <div
+                        className={`border-2 p-5 text-center space-y-3 gk-pop ${
+                          battleBossDefeated
+                            ? 'border-emerald-400 bg-[#0d2622]'
+                            : 'border-amber-400 bg-[#24170a]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-2.5">
+                          <PixelUiIcon
+                            name={battleBossDefeated ? 'trophy' : 'shield'}
+                            size={28}
+                          />
+                          <PixelUiIcon
+                            name={BOSS_ICON_MAP[selectedSubjectId]}
+                            size={28}
+                          />
+                        </div>
+                        <h4
+                          className={`text-base sm:text-lg font-black ${
+                            battleBossDefeated ? 'text-emerald-200' : 'text-amber-200'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span
-                              className={`text-xs font-black ${
-                                battleSelectedOpt === currentBattleQuestion.correctIndex
-                                  ? 'text-emerald-200'
-                                  : 'text-rose-200'
+                          {battleBossDefeated
+                            ? `讨伐成功！${currentBoss.name} 已被击退！`
+                            : `本轮试炼结束！${currentBoss.name} 尚未击退`}
+                        </h4>
+                        <p className="text-xs text-slate-200 leading-relaxed tabular-nums">
+                          本轮答对{' '}
+                          <strong className="text-emerald-300">{battleCorrect}</strong> /{' '}
+                          {Math.max(1, battleDeck.length)} 题 · 本章累计掌握{' '}
+                          <strong className="text-amber-200">
+                            {currentChapterMasteredCount}/{currentChapterAllQuestions.length}
+                          </strong>{' '}
+                          题
+                          {battleRewardCapped
+                            ? `（今日 ${DAILY_REWARDED_RUN_CAP} 轮通关悬赏已满，首次攻克新题仍即时发奖！）`
+                            : ''}
+                        </p>
+                        <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-2 text-sm font-black tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-amber-300">
+                            <span>通关 +{battleVictoryCoins}</span>
+                            <PixelUiIcon name="honey" size={14} />
+                            <span>蜜罐币</span>
+                          </span>
+                          <span className="text-cyan-300">+{battleVictoryXp} XP</span>
+                        </div>
+                        {canClaimCurrentChapterChest && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => handleClaimChapterChest(currentChapter.id)}
+                              className="inline-flex items-center gap-1.5 border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-yellow-300 px-5 py-2 text-xs font-black text-slate-950 animate-pulse cursor-pointer"
+                            >
+                              <Trophy className="h-4 w-4" />
+                              <span>
+                                领取本章满星通关宝箱 (+{CHAPTER_CHEST_COINS} 蜜罐币 +{CHAPTER_CHEST_XP} XP)
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playDoorOpen();
+                              initChapterBattle(
+                                selectedSubjectId,
+                                selectedChapterId,
+                                masteredSet,
+                                difficultyFilter,
+                                deckFilterMode,
+                              );
+                            }}
+                            className="px-btn px-4 py-2 text-xs"
+                          >
+                            <Swords className="h-3.5 w-3.5 text-amber-300" />
+                            <span>再刷一轮本节题</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleGoNextChapter}
+                            className="px-btn px-btn-accent px-4 py-2 text-xs"
+                          >
+                            <span>进入下一讲继续冲</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ) : currentBattleQuestion ? (
+                      /* ACTIVE SPACIOUS QUESTION WORKSPACE */
+                      <div className="space-y-3 gk-pop" key={currentBattleQuestion.id}>
+                        {/* Question Card */}
+                        <div className="border-2 border-slate-700 bg-[#111a2e] p-3.5 sm:p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`border px-2 py-0.5 text-[10px] font-black ${
+                                  difficultyBadge(currentBattleQuestion.difficulty).cls
+                                }`}
+                              >
+                                {difficultyBadge(currentBattleQuestion.difficulty).label}
+                              </span>
+                              <span className="border border-sky-400/40 bg-sky-950/70 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                                {currentBattleQuestion.topic}
+                              </span>
+                            </div>
+                            {masteredSet.has(currentBattleQuestion.id) ? (
+                              <span className="text-[11px] font-black text-emerald-300">
+                                ★ 已掌握
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 border border-amber-400/60 bg-[#362208] px-2 py-0.5 text-[10px] font-black text-amber-200 tabular-nums">
+                                <span>
+                                  首通 +{getFirstMasteryReward(currentBattleQuestion.difficulty).coins}
+                                </span>
+                                <PixelUiIcon name="honey" size={11} />
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="text-[13.5px] sm:text-[15px] font-bold leading-relaxed text-white">
+                            <GaokaoRichText text={currentBattleQuestion.prompt} />
+                          </div>
+
+                          {/* Clean Helper Row */}
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setBattleShowHint((v) => !v);
+                              }}
+                              className="inline-flex items-center gap-1 border border-amber-400/60 bg-[#362208] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition cursor-pointer"
+                            >
+                              <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
+                              <span>{battleShowHint ? '收起提示' : '思路提示'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={
+                                battleFiftyLeft <= 0 ||
+                                battleSelectedOpt !== null ||
+                                battleEliminated.length > 0
+                              }
+                              onClick={handleBattleFiftyFifty}
+                              className={`inline-flex items-center gap-1 border px-2.5 py-1 text-[11px] font-bold transition ${
+                                battleFiftyLeft > 0 &&
+                                battleSelectedOpt === null &&
+                                battleEliminated.length === 0
+                                  ? 'border-cyan-400/70 bg-[#0d2a3d] text-cyan-200 hover:brightness-115 cursor-pointer'
+                                  : 'border-slate-800 bg-slate-900 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              {battleSelectedOpt === currentBattleQuestion.correctIndex
-                                ? '✓ 精准命中！怪物掉血啦！'
-                                : `× 差一点点！正确答案是 ${OPTION_LETTERS[currentBattleQuestion.correctIndex]}（已自动收入错题急救本）`}
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-slate-100">
-                            <strong className="inline-flex items-center gap-1 text-amber-300 mr-1">
-                              <PixelUiIcon name="books" size={12} />
-                              <span>大白话精析：</span>
-                            </strong>
-                            {currentBattleQuestion.explanation}
-                          </p>
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                            {battleSelectedOpt !== currentBattleQuestion.correctIndex ? (
+                              <Scissors className="h-3 w-3" />
+                              <span className="tabular-nums">排错×2 ({battleFiftyLeft})</span>
+                            </button>
+
+                            {viewMode === 'quiz' && currentCheatCard && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  handleSelectChapter(
-                                    currentBattleQuestion.subjectId,
-                                    currentBattleQuestion.chapterId,
-                                    true,
-                                  );
+                                  soundEngine.playClick();
+                                  setQuizCheatCardOpen((v) => !v);
                                 }}
-                                className="inline-flex items-center gap-1 border-2 border-sky-400/60 bg-[#0e263b] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-sky-200 cursor-pointer"
+                                className="inline-flex items-center gap-1 border border-violet-400/60 bg-[#231938] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-violet-200 cursor-pointer"
                               >
-                                <BookOpen className="h-3.5 w-3.5" />
-                                <span>回到对应讲义看看</span>
+                                <Sparkles className="h-3 w-3" />
+                                <span>{quizCheatCardOpen ? '收起速查卡' : '本章速查卡'}</span>
                               </button>
-                            ) : (
-                              <span className="text-[11px] text-emerald-300/90 font-bold">
-                                按 Enter 快速下一题
-                              </span>
                             )}
-                            <button
-                              type="button"
-                              onClick={handleBattleNext}
-                              className="px-btn px-btn-accent px-3.5 py-1.5 text-xs"
-                            >
-                              <span>
-                                {battleIdx + 1 >= battleDeck.length
-                                  ? '结算本轮战利品 ★'
-                                  : '下一题 →'}
-                              </span>
-                            </button>
                           </div>
+
+                          {battleShowHint && (
+                            <div className="flex items-start gap-2 border border-amber-400/55 bg-[#2b1a08] px-3 py-2 text-xs leading-relaxed text-amber-100 gk-pop">
+                              <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-300 mt-0.5" />
+                              <span>
+                                <strong className="text-amber-300">大白话提示：</strong>
+                                <GaokaoRichText text={currentBattleQuestion.metaphorHint} />
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  ) : null}
+
+                        {/* 4 Spacious Option Cards */}
+                        <div className="grid grid-cols-1 gap-2">
+                          {currentBattleQuestion.options.map((opt, idx) => {
+                            const isEliminated = battleEliminated.includes(idx);
+                            const revealed = battleSelectedOpt !== null;
+                            const isCorrectOpt = idx === currentBattleQuestion.correctIndex;
+                            const isSelected = battleSelectedOpt === idx;
+
+                            let btnCls =
+                              'border-slate-700 bg-[#10182b] hover:border-emerald-400 hover:bg-[#16223a] text-slate-100 cursor-pointer';
+                            let badgeCls = 'border-slate-600 bg-slate-800 text-slate-200';
+
+                            if (isEliminated && !revealed) {
+                              btnCls =
+                                'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-45 cursor-not-allowed';
+                              badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
+                            } else if (revealed) {
+                              if (isCorrectOpt) {
+                                btnCls =
+                                  'border-emerald-400 bg-[#0d2b22] text-emerald-100 cursor-default';
+                                badgeCls = 'border-emerald-400 bg-emerald-400 text-slate-950';
+                              } else if (isSelected) {
+                                btnCls =
+                                  'border-rose-400 bg-[#361119] text-rose-100 cursor-default';
+                                badgeCls = 'border-rose-400 bg-rose-400 text-slate-950';
+                              } else {
+                                btnCls =
+                                  'border-slate-800 bg-slate-900/70 text-slate-500 cursor-default';
+                                badgeCls = 'border-slate-800 bg-slate-900 text-slate-600';
+                              }
+                            }
+
+                            return (
+                              <button
+                                key={`${currentBattleQuestion.id}-${idx}`}
+                                type="button"
+                                disabled={revealed || isEliminated}
+                                onClick={() => handleBattleAnswer(idx)}
+                                className={`flex items-start gap-2.5 border-2 px-3 py-2.5 text-left transition-all ${btnCls}`}
+                              >
+                                <span
+                                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-black ${badgeCls}`}
+                                >
+                                  {OPTION_LETTERS[idx]}
+                                </span>
+                                <span className="flex-1 text-xs sm:text-[13.5px] font-semibold leading-relaxed">
+                                  <GaokaoRichText text={opt} />
+                                </span>
+                                {revealed && isCorrectOpt && (
+                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+                                )}
+                                {revealed && isSelected && !isCorrectOpt && (
+                                  <XCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* 4-Part Master-Teacher Deep Explanation */}
+                        {battleSelectedOpt !== null && (
+                          <GaokaoDeepExplanationCard
+                            question={currentBattleQuestion}
+                            isCorrect={battleSelectedOpt === currentBattleQuestion.correctIndex}
+                            firstMasteryBonus={battleInstantBonus}
+                            onJumpToLesson={() => {
+                              setMobilePane('lesson');
+                              if (viewMode === 'quiz') setViewMode('split');
+                              lessonScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            onNext={handleBattleNext}
+                            nextLabel={
+                              battleIdx + 1 >= battleDeck.length
+                                ? '结算本轮战利品 ★'
+                                : '下一题 →'
+                            }
+                            hintFooter="按 Enter 快速下一题 · 1-4 / A-D 快捷作答"
+                          />
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
                 </section>
               </div>
             </div>
@@ -2108,24 +2451,24 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 2: 六科学习方案                                              */}
           {/* ============================================================== */}
           {activeTab === 'plan' && (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5 space-y-3.5 gk-pop">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 gk-pop">
               {/* Daily 3-Step Check-in Treasure Tracker */}
-              <div className="border-2 border-amber-400/75 bg-[#1b1a29] p-3.5">
+              <div className="border-2 border-amber-400/75 bg-[#1b1a29] p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1.5 text-sm sm:text-base font-black text-amber-200">
                         <PixelUiIcon name="clock" size={16} />
-                        <span>今日三步零基础打卡任务</span>
+                        <span>今日三步打卡宝箱（收益全面升级）</span>
                       </span>
                       <span className="inline-flex items-center gap-1 bg-[#362208] border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                        <span>每天可领 +25</span>
+                        <span>每天可领 +{DAILY_CHEST_COINS}</span>
                         <PixelUiIcon name="honey" size={11} />
-                        <span>&amp; +40 XP</span>
+                        <span>&amp; +{DAILY_CHEST_XP} XP</span>
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-300">
-                      不用熬夜死磕！每天只要轻松完成这 3 件小事，分数就会肉眼可见往上蹿！
+                      首读讲义 +{LESSON_CHECKIN_COINS} 币 · 首通新题即时 +4~8 币 · 章节满星 +{CHAPTER_CHEST_COINS} 币 · 每日悬赏上限 {DAILY_REWARDED_RUN_CAP} 轮！
                     </p>
                   </div>
 
@@ -2146,7 +2489,7 @@ export function FurryGaokaoAcademyModal({
                       {dailyClaimed
                         ? '✓ 今日宝箱已领取'
                         : dailyAllDone
-                          ? '领取今日 +25 蜜罐币宝箱'
+                          ? `领取今日 +${DAILY_CHEST_COINS} 蜜罐币宝箱`
                           : `已完成 ${[dailyReadDone, dailyQuizDone, dailyReviewDone].filter(Boolean).length}/3`}
                     </span>
                   </button>
@@ -2156,13 +2499,13 @@ export function FurryGaokaoAcademyModal({
                   {[
                     {
                       done: dailyReadDone,
-                      label: '1. 读懂并打卡 1 节大白话讲义',
+                      label: '1. 学完并打卡 1 节讲义与速查卡',
                       count: `今日 ${save.dailyReadCount}/1`,
                       action: () => setActiveTab('study'),
                     },
                     {
                       done: dailyQuizDone,
-                      label: '2. 打败 1 只章节小怪或完成闪电战',
+                      label: '2. 击退 1 只章节小怪或完成闪电战',
                       count: `今日 ${save.dailyQuizCount}/1`,
                       action: () => {
                         setActiveTab('study');
@@ -2216,7 +2559,7 @@ export function FurryGaokaoAcademyModal({
                         soundEngine.playClick();
                         updateSave((prev) => ({ ...prev, chosenPlan: plan.id }));
                       }}
-                      className={`flex flex-col justify-between border-2 p-3 text-left transition cursor-pointer ${
+                      className={`flex flex-col justify-between border-2 p-3.5 text-left transition cursor-pointer ${
                         active
                           ? `${plan.accentBorder} ${plan.accentBg} ring-1 ring-inset ring-white/15`
                           : 'border-slate-800 bg-slate-900 hover:border-slate-600'
@@ -2239,9 +2582,9 @@ export function FurryGaokaoAcademyModal({
                 })}
               </div>
 
-              {/* Active Plan Summary + Daily Routine & Phases */}
+              {/* Active Plan Daily Routine & Phases */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div className="border-2 border-slate-700 bg-slate-900 p-3.5 space-y-2.5">
+                <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-emerald-200">
                       <PixelUiIcon name="clock" size={14} />
@@ -2256,10 +2599,7 @@ export function FurryGaokaoAcademyModal({
                   </p>
                   <div className="space-y-2">
                     {selectedPlan.dailyBlocks.map((b, i) => (
-                      <div
-                        key={i}
-                        className="border-2 border-slate-800 bg-slate-950 p-2.5"
-                      >
+                      <div key={i} className="border-2 border-slate-800 bg-slate-950 p-2.5">
                         <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
                           <span className="inline-flex items-center gap-1">
                             <PixelUiIcon name="clock" size={11} />
@@ -2267,16 +2607,18 @@ export function FurryGaokaoAcademyModal({
                           </span>
                           <span className="text-amber-200">{b.activity}</span>
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-400 leading-snug">{cleanUiCopy(b.tip)}</p>
+                        <p className="mt-1 text-[11px] text-slate-400 leading-snug">
+                          {cleanUiCopy(b.tip)}
+                        </p>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="border-2 border-slate-700 bg-slate-900 p-3.5 space-y-2.5">
+                <div className="border-2 border-slate-700 bg-slate-900 p-4 space-y-2.5">
                   <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-sky-200">
                     <PixelUiIcon name="map" size={14} />
-                    <span>阶段通关路线图（0 → 450 及格线 → 550+）</span>
+                    <span>阶段通关路线图（0 → 450 及格线 → 580+）</span>
                   </h4>
                   <div className="space-y-2">
                     {selectedPlan.phases.map((ph, i) => (
@@ -2304,16 +2646,18 @@ export function FurryGaokaoAcademyModal({
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h4 className="inline-flex items-center gap-1.5 text-sm font-black text-white">
                     <PixelUiIcon name="trophy" size={15} />
-                    <span>六科零基础“提分性价比（Score-ROI）”排行榜</span>
+                    <span>六科“提分性价比（Score-ROI）”排行榜与直达入口</span>
                   </h4>
                   <span className="text-[11px] text-slate-400">
-                    点任意优先章节，直接跳进大白话讲义开啃！
+                    点任意优先章节，直接跳进名师速查卡与母题库！
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {selectedPlan.subjectMilestones.map((m) => {
                     const st = SUBJECT_STYLE[m.subjectId];
                     const sub = SUBJECT_BY_ID[m.subjectId];
+                    const subQs = GAOKAO_QUESTIONS_BY_SUBJECT[m.subjectId];
+                    const masteredN = subQs.filter((q) => masteredSet.has(q.id)).length;
                     const curEst = scoreEstimate.bySubject[m.subjectId];
                     const pct = Math.min(100, Math.round((curEst / m.targetScore) * 100));
                     return (
@@ -2326,6 +2670,9 @@ export function FurryGaokaoAcademyModal({
                             <span className="inline-flex items-center gap-1.5 text-sm font-black text-white">
                               <PixelUiIcon name={SUBJECT_ICON_MAP[m.subjectId]} size={15} />
                               <span>{m.name}</span>
+                              <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                                ({masteredN}/{subQs.length}题)
+                              </span>
                             </span>
                             <span
                               className={`border border-white/15 px-2 py-0.5 text-[10px] font-black ${st.pillBg} ${st.text}`}
@@ -2382,9 +2729,9 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 3: 5分钟六科闪电战                                           */}
           {/* ============================================================== */}
           {activeTab === 'blitz' && (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-6 gk-pop">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 gk-pop">
               {blitzPhase === 'ready' && (
-                <div className="mx-auto max-w-2xl [[data-px-fullscreen=true]_&]:max-w-3xl border-2 border-amber-400 bg-[#1a1829] p-5 text-center space-y-3.5 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="mx-auto max-w-2xl border-2 border-amber-400 bg-[#1a1829] p-5 text-center space-y-3.5 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
                   <div className="flex items-center justify-center gap-3">
                     <PixelUiIcon name="sparkle" size={28} />
                     <PixelUiIcon name="books" size={32} />
@@ -2394,10 +2741,9 @@ export function FurryGaokaoAcademyModal({
                     5 分钟 · 六科全能闪电战
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                    每轮从 <strong className="text-emerald-300">数·物·化·生·英·语</strong>{' '}
-                    各随机抽取 1 道零基础高性价比送分/基础题（共 6 题）！连续答对叠加{' '}
-                    <strong className="text-orange-300">★ ×1.0 → ×2.5 连击倍率</strong>，
-                    3 分钟内完赛额外触发 <strong className="text-cyan-300">极速宝箱加成</strong>！
+                    每轮从 <strong className="text-emerald-300">数·物·化·生·英·语（{GAOKAO_QUIZ_BANK.length} 题母题库）</strong>{' '}
+                    各抽 1 道未掌握高价值母题！每首通 1 题即时奖 +4~8 蜜罐币，完赛再享{' '}
+                    <strong className="text-cyan-300">极速宝箱加成（最高 +51 币）</strong>！
                   </p>
                   <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
                     {SUBJECT_LIST.map((sub) => (
@@ -2406,22 +2752,23 @@ export function FurryGaokaoAcademyModal({
                         className="border-2 border-slate-700 bg-slate-950 py-2 px-1 text-center flex flex-col items-center gap-1"
                       >
                         <PixelUiIcon name={SUBJECT_ICON_MAP[sub.id]} size={20} />
-                        <div className="text-[11px] font-black text-slate-200">
-                          {sub.name}
+                        <div className="text-[11px] font-black text-slate-200">{sub.name}</div>
+                        <div className="text-[10px] text-slate-400 tabular-nums">
+                          {GAOKAO_QUESTIONS_BY_SUBJECT[sub.id].length}题
                         </div>
                       </div>
                     ))}
                   </div>
                   <div className="inline-flex items-center justify-center gap-1 text-xs text-slate-400 tabular-nums flex-wrap">
                     <span>
-                      累计已完成闪电战：<strong className="text-amber-300">{save.blitzCompleted}</strong>{' '}
+                      已完成闪电战：<strong className="text-amber-300">{save.blitzCompleted}</strong>{' '}
                       轮 · 今日悬赏剩余{' '}
                       <strong className="text-emerald-300">
-                        {Math.max(0, DAILY_REWARDED_RUN_CAP - getTodayRewardedRuns(save))}/{DAILY_REWARDED_RUN_CAP}
+                        {Math.max(0, DAILY_REWARDED_RUN_CAP - getTodayRewardedRuns(save))}/
+                        {DAILY_REWARDED_RUN_CAP}
                       </strong>{' '}
-                      轮 · 正确率≥60%可触发极速加成
+                      轮
                     </span>
-                    <PixelUiIcon name="honey" size={13} />
                   </div>
                   <div>
                     <button
@@ -2437,7 +2784,7 @@ export function FurryGaokaoAcademyModal({
               )}
 
               {blitzPhase === 'playing' && currentBlitzQ && (
-                <div className="mx-auto max-w-3xl [[data-px-fullscreen=true]_&]:max-w-4xl space-y-2.5 [[data-px-fullscreen=true]_&]:space-y-3 gk-pop" key={currentBlitzQ.id}>
+                <div className="mx-auto max-w-3xl space-y-3 gk-pop" key={currentBlitzQ.id}>
                   {/* Blitz HUD */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-amber-400/60 bg-slate-900 px-3 py-2">
                     <div className="flex items-center gap-1.5">
@@ -2478,7 +2825,7 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {/* Question Box */}
-                  <div className="border-2 border-slate-700 bg-slate-900 p-3.5 [[data-px-fullscreen=true]_&]:p-4 space-y-2.5">
+                  <div className="border-2 border-slate-700 bg-[#111a2e] p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
                         <span
@@ -2507,10 +2854,10 @@ export function FurryGaokaoAcademyModal({
                             soundEngine.playClick();
                             setBlitzShowHint((v) => !v);
                           }}
-                          className="inline-flex items-center gap-1 border-2 border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+                          className="inline-flex items-center gap-1 border border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                         >
-                          <PixelUiIcon name="guide" size={12} />
-                          <span>{blitzShowHint ? '收起提示' : '免费看口诀'}</span>
+                          <Lightbulb className="h-3 w-3" />
+                          <span>{blitzShowHint ? '收起提示' : '思路提示'}</span>
                         </button>
                         <button
                           type="button"
@@ -2520,7 +2867,7 @@ export function FurryGaokaoAcademyModal({
                             blitzEliminated.length > 0
                           }
                           onClick={handleBlitzFifty}
-                          className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 border px-2.5 py-1 text-[11px] font-bold ${
                             blitzFiftyLeft > 0 &&
                             blitzSelectedOpt === null &&
                             blitzEliminated.length === 0
@@ -2529,35 +2876,35 @@ export function FurryGaokaoAcademyModal({
                           }`}
                         >
                           <Scissors className="h-3 w-3" />
-                          <span className="tabular-nums">50/50 ({blitzFiftyLeft})</span>
+                          <span className="tabular-nums">排错×2 ({blitzFiftyLeft})</span>
                         </button>
                       </div>
                     </div>
 
-                    <h4 className="text-sm sm:text-base font-bold leading-relaxed text-white">
-                      {currentBlitzQ.prompt}
-                    </h4>
+                    <div className="text-sm sm:text-base font-bold leading-relaxed text-white">
+                      <GaokaoRichText text={currentBlitzQ.prompt} />
+                    </div>
 
                     {blitzShowHint && (
-                      <div className="flex items-start gap-1.5 border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
-                        <PixelUiIcon name="guide" size={13} className="mt-0.5" />
+                      <div className="flex items-start gap-2 border border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
+                        <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-300 mt-0.5" />
                         <span>
-                          <strong className="text-amber-300">大白话提示：</strong>
-                          {currentBlitzQ.metaphorHint}
+                          <strong className="text-amber-300">思路提示：</strong>
+                          <GaokaoRichText text={currentBlitzQ.metaphorHint} />
                         </span>
                       </div>
                     )}
                   </div>
 
                   {/* Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 [[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {currentBlitzQ.options.map((opt, idx) => {
                       const isElim = blitzEliminated.includes(idx);
                       const rev = blitzSelectedOpt !== null;
                       const isCor = idx === currentBlitzQ.correctIndex;
                       const isSel = blitzSelectedOpt === idx;
                       let cls =
-                        'border-slate-700 bg-slate-900 hover:border-amber-400 text-slate-100 cursor-pointer';
+                        'border-slate-700 bg-[#10182b] hover:border-amber-400 text-slate-100 cursor-pointer';
                       if (isElim && !rev) {
                         cls =
                           'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-45 cursor-not-allowed';
@@ -2574,13 +2921,13 @@ export function FurryGaokaoAcademyModal({
                           type="button"
                           disabled={rev || isElim}
                           onClick={() => handleBlitzAnswer(idx)}
-                          className={`flex items-start gap-2.5 border-2 p-2.5 [[data-px-fullscreen=true]_&]:p-3.5 text-left transition ${cls}`}
+                          className={`flex items-start gap-2.5 border-2 p-3 text-left transition ${cls}`}
                         >
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-white/20 bg-slate-950 text-xs font-black">
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="text-xs sm:text-[13px] font-semibold leading-relaxed">
-                            {opt}
+                          <span className="text-xs sm:text-[13.5px] font-semibold leading-relaxed">
+                            <GaokaoRichText text={opt} />
                           </span>
                         </button>
                       );
@@ -2588,22 +2935,19 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {blitzSelectedOpt !== null && (
-                    <div className="border-2 border-emerald-400/65 bg-slate-900 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 gk-pop">
-                      <p className="text-xs leading-relaxed text-slate-200 flex-1">
-                        <strong className="inline-flex items-center gap-1 text-amber-300 mr-1">
-                          <PixelUiIcon name="books" size={12} />
-                          <span>速记解析：</span>
-                        </strong>
-                        {currentBlitzQ.explanation}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleBlitzNext}
-                        className="px-btn px-btn-accent shrink-0 px-4 py-2 text-xs"
-                      >
-                        {blitzIdx + 1 >= blitzDeck.length ? '开启战利品宝箱 ★' : '下一科 →'}
-                      </button>
-                    </div>
+                    <GaokaoDeepExplanationCard
+                      question={currentBlitzQ}
+                      isCorrect={blitzSelectedOpt === currentBlitzQ.correctIndex}
+                      firstMasteryBonus={blitzInstantBonus}
+                      onJumpToLesson={() =>
+                        handleSelectChapter(currentBlitzQ.subjectId, currentBlitzQ.chapterId, true)
+                      }
+                      onNext={handleBlitzNext}
+                      nextLabel={
+                        blitzIdx + 1 >= blitzDeck.length ? '开启战利品宝箱 ★' : '下一科 →'
+                      }
+                      hintFooter="按 Enter 快速下一题"
+                    />
                   )}
                 </div>
               )}
@@ -2623,8 +2967,8 @@ export function FurryGaokaoAcademyModal({
                   {(blitzCorrect === 0 || blitzRewardCapped) && (
                     <p className="text-xs font-bold text-amber-200">
                       {blitzCorrect === 0
-                        ? '本轮 0 题答对不发放悬赏，先去「边学边刷」或「错题急救本」热身吧！'
-                        : `今日 ${DAILY_REWARDED_RUN_CAP} 次悬赏奖励已领满，可继续无限自由练习刷题！`}
+                        ? '本轮 0 题答对不发放通关悬赏，先去「边学边刷」热身吧！'
+                        : `今日 ${DAILY_REWARDED_RUN_CAP} 次通关悬赏已满，首次攻克新题仍即时发奖！`}
                     </p>
                   )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
@@ -2663,7 +3007,7 @@ export function FurryGaokaoAcademyModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      再来一轮闪电战
+                      <span>再来一轮闪电战</span>
                     </button>
                     <button
                       type="button"
@@ -2682,10 +3026,9 @@ export function FurryGaokaoAcademyModal({
           {/* TAB 4: 错题急救本                                               */}
           {/* ============================================================== */}
           {activeTab === 'wrong' && (
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-6 space-y-3.5 gk-pop">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3.5 gk-pop">
               {wrongBattleActive && currentWrongQ ? (
-                /* INSTANT WRONG-QUESTION ELIMINATION BATTLE */
-                <div className="mx-auto max-w-3xl [[data-px-fullscreen=true]_&]:max-w-4xl space-y-2.5 [[data-px-fullscreen=true]_&]:space-y-3 gk-pop" key={currentWrongQ.id}>
+                <div className="mx-auto max-w-3xl space-y-3 gk-pop" key={currentWrongQ.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/75 bg-[#361119] px-3.5 py-2">
                     <div className="flex items-center gap-2">
                       <Shield className="h-4 w-4 text-rose-300" />
@@ -2707,8 +3050,8 @@ export function FurryGaokaoAcademyModal({
                     </div>
                   </div>
 
-                  <div className="border-2 border-slate-700 bg-slate-900 p-3.5 [[data-px-fullscreen=true]_&]:p-4 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="border-2 border-slate-700 bg-[#111a2e] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-200">
                         <PixelUiIcon name={SUBJECT_ICON_MAP[currentWrongQ.subjectId]} size={14} />
                         <span>
@@ -2721,30 +3064,30 @@ export function FurryGaokaoAcademyModal({
                           soundEngine.playClick();
                           setWrongBattleHint((v) => !v);
                         }}
-                        className="inline-flex items-center gap-1 border-2 border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 border border-amber-400/60 bg-[#362208] px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                       >
-                        <PixelUiIcon name="guide" size={12} />
-                        <span>{wrongBattleHint ? '收起提示' : '看大白话提示'}</span>
+                        <Lightbulb className="h-3 w-3" />
+                        <span>{wrongBattleHint ? '收起提示' : '思路提示'}</span>
                       </button>
                     </div>
-                    <p className="text-sm sm:text-base font-bold text-white leading-relaxed">
-                      {currentWrongQ.prompt}
-                    </p>
+                    <div className="text-sm sm:text-base font-bold text-white leading-relaxed">
+                      <GaokaoRichText text={currentWrongQ.prompt} />
+                    </div>
                     {wrongBattleHint && (
-                      <div className="flex items-start gap-1.5 border-2 border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
-                        <PixelUiIcon name="guide" size={13} className="mt-0.5" />
-                        <span>{currentWrongQ.metaphorHint}</span>
+                      <div className="flex items-start gap-2 border border-amber-400/60 bg-[#2b1a08] px-3 py-2 text-xs text-amber-100">
+                        <Lightbulb className="h-3.5 w-3.5 shrink-0 text-amber-300 mt-0.5" />
+                        <GaokaoRichText text={currentWrongQ.metaphorHint} />
                       </div>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 [[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {currentWrongQ.options.map((opt, idx) => {
                       const rev = wrongBattleSelected !== null;
                       const isCor = idx === currentWrongQ.correctIndex;
                       const isSel = wrongBattleSelected === idx;
                       let cls =
-                        'border-slate-700 bg-slate-900 hover:border-emerald-400 text-slate-100 cursor-pointer';
+                        'border-slate-700 bg-[#10182b] hover:border-emerald-400 text-slate-100 cursor-pointer';
                       if (rev) {
                         cls = isCor
                           ? 'border-emerald-400 bg-[#0d2b22] text-emerald-100'
@@ -2758,13 +3101,13 @@ export function FurryGaokaoAcademyModal({
                           type="button"
                           disabled={rev}
                           onClick={() => handleWrongBattleAnswer(idx)}
-                          className={`flex items-start gap-2.5 border-2 p-2.5 [[data-px-fullscreen=true]_&]:p-3.5 text-left transition ${cls}`}
+                          className={`flex items-start gap-2.5 border-2 p-3 text-left transition ${cls}`}
                         >
                           <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-white/20 bg-slate-950 text-xs font-black">
                             {OPTION_LETTERS[idx]}
                           </span>
-                          <span className="text-xs sm:text-[13px] font-semibold leading-relaxed">
-                            {opt}
+                          <span className="text-xs sm:text-[13.5px] font-semibold leading-relaxed">
+                            <GaokaoRichText text={opt} />
                           </span>
                         </button>
                       );
@@ -2772,47 +3115,28 @@ export function FurryGaokaoAcademyModal({
                   </div>
 
                   {wrongBattleSelected !== null && (
-                    <div className="border-2 border-emerald-400/65 bg-slate-900 p-3 space-y-2 gk-pop">
-                      <div className="text-xs font-black text-emerald-200">
-                        {wrongBattleSelected === currentWrongQ.correctIndex
-                          ? wrongBattleFirstMastery
-                            ? '✓ 啪！这道错题已被成功消灭，从错题本永久移除！+3 蜜罐币 +12 XP'
-                            : '✓ 啪！这道错题已被成功消灭，从错题本永久移除！（本题首通奖励已领，本次巩固不重复发奖）'
-                          : `× 还没彻底拿下，先保留在错题本里！正确答案：${OPTION_LETTERS[currentWrongQ.correctIndex]}`}
-                      </div>
-                      <p className="text-xs text-slate-200 leading-relaxed">
-                        {currentWrongQ.explanation}
-                      </p>
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleSelectChapter(
-                              currentWrongQ.subjectId,
-                              currentWrongQ.chapterId,
-                              true,
-                            )
-                          }
-                          className="inline-flex items-center gap-1 border-2 border-sky-400/60 bg-[#0e263b] px-3 py-1.5 text-xs font-bold text-sky-200 cursor-pointer"
-                        >
-                          <PixelUiIcon name="books" size={13} />
-                          <span>去看本节大白话讲义</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleWrongBattleNext}
-                          className="px-btn px-btn-accent px-4 py-2 text-xs"
-                        >
-                          {wrongBattleIdx + 1 >= wrongBattleDeck.length
-                            ? '完成消灭战 ★'
-                            : '下一道错题 →'}
-                        </button>
-                      </div>
-                    </div>
+                    <GaokaoDeepExplanationCard
+                      question={currentWrongQ}
+                      isCorrect={wrongBattleSelected === currentWrongQ.correctIndex}
+                      firstMasteryBonus={wrongBattleBonus}
+                      onJumpToLesson={() =>
+                        handleSelectChapter(
+                          currentWrongQ.subjectId,
+                          currentWrongQ.chapterId,
+                          true,
+                        )
+                      }
+                      onNext={handleWrongBattleNext}
+                      nextLabel={
+                        wrongBattleIdx + 1 >= wrongBattleDeck.length
+                          ? '完成消灭战 ★'
+                          : '下一道错题 →'
+                      }
+                      hintFooter="答对即永久移出错题本 · 按 Enter 下一题"
+                    />
                   )}
                 </div>
               ) : wrongQuestions.length === 0 ? (
-                /* EMPTY STATE */
                 <div className="mx-auto max-w-lg border-2 border-emerald-400/65 bg-[#0d2424] p-6 text-center space-y-3">
                   <div className="flex items-center justify-center gap-3">
                     <PixelUiIcon name="sparkle" size={26} />
@@ -2823,7 +3147,7 @@ export function FurryGaokaoAcademyModal({
                     错题急救本干干净净！0 道未解决错题！
                   </h3>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    只要你在「边学边刷」或「六科闪电战」中做错任何题，小福瑞助教都会自动帮你收进这里，附带大白话口诀和一键回看讲义！
+                    只要在「边学边刷」或「六科闪电战」中做错任何题，系统都会自动收进这里，附带名师四段式详解与一键回看讲义！
                   </p>
                   <div className="flex justify-center gap-2 pt-1">
                     <button
@@ -2847,7 +3171,6 @@ export function FurryGaokaoAcademyModal({
                   </div>
                 </div>
               ) : (
-                /* WRONG QUESTION LIST GROUPED BY SUBJECT */
                 <div className="space-y-3.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-2 border-rose-400/70 bg-[#24131c] p-3.5">
                     <div>
@@ -2856,7 +3179,7 @@ export function FurryGaokaoAcademyModal({
                         <span>错题急救本（待消灭 {wrongQuestions.length} 题）</span>
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-300">
-                        错题就是高考前最值钱的提分矿！在「错题消灭战」里答对一次即可永久移除并赢 +3 蜜罐币！
+                        攻克错题永久移出错题本，首次掌握该题即时发放 +4~8 蜜罐币！
                       </p>
                     </div>
                     <button
@@ -2874,7 +3197,9 @@ export function FurryGaokaoAcademyModal({
                     return (
                       <div key={subject.id} className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className={`inline-flex items-center gap-1.5 text-sm font-black tabular-nums ${st.text}`}>
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-sm font-black tabular-nums ${st.text}`}
+                          >
                             <PixelUiIcon name={SUBJECT_ICON_MAP[subject.id]} size={15} />
                             <span>
                               {subject.name}（{questions.length} 题）
@@ -2885,8 +3210,8 @@ export function FurryGaokaoAcademyModal({
                             onClick={() => startWrongBattle(questions)}
                             className="inline-flex items-center gap-1 border-2 border-amber-400/60 bg-[#362208] hover:brightness-115 px-2.5 py-1 text-[11px] font-bold text-amber-200 cursor-pointer"
                           >
-                            <PixelUiIcon name="sword" size={12} />
-                            <span>只消灭{subject.name}错题</span>
+                            <Swords className="h-3 w-3" />
+                            <span>专攻本学科错题</span>
                           </button>
                         </div>
 
@@ -2896,38 +3221,43 @@ export function FurryGaokaoAcademyModal({
                               key={q.id}
                               className="border-2 border-slate-700 bg-slate-900 p-3 space-y-2"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
-                                  考点：{q.topic}
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <span className="border border-sky-400/40 bg-sky-950/70 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                                  {q.modelTag}
                                 </span>
+                                <span
+                                  className={`border px-1.5 py-0.5 text-[10px] font-black ${
+                                    difficultyBadge(q.difficulty).cls
+                                  }`}
+                                >
+                                  {difficultyBadge(q.difficulty).label}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold text-white leading-relaxed">
+                                <GaokaoRichText text={q.prompt} />
+                              </div>
+                              <div className="text-[11px] text-emerald-200 bg-[#0d2420] border border-emerald-400/35 px-2.5 py-1.5 leading-relaxed">
+                                <strong>口诀：</strong>
+                                <GaokaoRichText text={q.takeaway} />
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    handleSelectChapter(q.subjectId, q.chapterId, true)
-                                  }
-                                  className="inline-flex items-center gap-1 border border-sky-400/60 bg-[#0e263b] hover:brightness-115 px-2 py-0.5 text-[10px] font-bold text-sky-200 cursor-pointer"
+                                  onClick={() => handleSelectChapter(q.subjectId, q.chapterId, true)}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-300 hover:underline cursor-pointer"
                                 >
                                   <BookOpen className="h-3 w-3" />
-                                  看对应讲义
+                                  <span>回看本节讲义</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => startWrongBattle([q])}
+                                  className="inline-flex items-center gap-1 border border-emerald-400/60 bg-emerald-950 px-2.5 py-1 text-[11px] font-black text-emerald-200 hover:brightness-115 cursor-pointer"
+                                >
+                                  <Swords className="h-3 w-3" />
+                                  <span>单题重做</span>
                                 </button>
                               </div>
-                              <p className="text-xs sm:text-[13px] font-bold text-white leading-snug">
-                                {q.prompt}
-                              </p>
-                              <div className="text-xs font-extrabold text-emerald-300">
-                                ✓ 正确答案：{OPTION_LETTERS[q.correctIndex]}.{' '}
-                                {q.options[q.correctIndex]}
-                              </div>
-                              <p className="flex items-start gap-1 border border-amber-400/40 bg-[#24170a] px-2.5 py-1.5 text-[11px] text-amber-100 leading-relaxed">
-                                <PixelUiIcon name="guide" size={12} className="mt-0.5" />
-                                <span>
-                                  <strong className="text-amber-300">口诀：</strong>
-                                  {q.metaphorHint}
-                                </span>
-                              </p>
-                              <p className="text-[11px] text-slate-300 leading-relaxed">
-                                {q.explanation}
-                              </p>
                             </div>
                           ))}
                         </div>
@@ -2938,17 +3268,6 @@ export function FurryGaokaoAcademyModal({
               )}
             </div>
           )}
-        </div>
-
-        {/* Footer Micro-Tip Bar (Desktop Only) */}
-        <div className="hidden sm:flex shrink-0 items-center justify-between border-t-2 border-[var(--px-ink)] bg-[#080d1a] px-4 py-1.5 text-[10px] text-slate-400 [@media(max-height:540px)]:hidden">
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="h-3 w-3 text-emerald-400" />
-            <span>
-              100% 离线内置 6 科 85 讲大白话讲义 + 180 道零基础渐进真题 · 进度自动本地保存
-            </span>
-          </span>
-          <span>快捷键：1-4 / A-D 答题 · Enter 下一题 · Esc 返回</span>
         </div>
       </div>
     </div>

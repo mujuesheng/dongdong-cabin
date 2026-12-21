@@ -372,7 +372,7 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
     accent: '#f43f5e',
     tier: 'front',
     pickerOptions: [
-      { gameId: 'gaokao', emoji: '★', title: '高考六科零基础学院', tag: '85讲+180题闯关', accent: '#34d399' },
+      { gameId: 'gaokao', emoji: '★', title: '高考六科零基础学院', tag: '85讲+613题精讲', accent: '#34d399' },
       { gameId: 'csquiz', emoji: '◆', title: '计科知识竞答擂台', tag: '10科100题', accent: '#f43f5e' },
     ],
   },

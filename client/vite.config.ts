@@ -151,6 +151,15 @@ export default defineConfig({
           ) {
             return 'dungeon-vfx';
           }
+          if (norm.endsWith('/src/data/gaokaoCurriculum.json')) {
+            return 'gaokao-curriculum';
+          }
+          if (norm.includes('/src/lib/gaokao/mathBank')) return 'gaokao-bank-math';
+          if (norm.includes('/src/lib/gaokao/physicsBank')) return 'gaokao-bank-physics';
+          if (norm.includes('/src/lib/gaokao/chemistryBank')) return 'gaokao-bank-chemistry';
+          if (norm.includes('/src/lib/gaokao/biologyBank')) return 'gaokao-bank-biology';
+          if (norm.includes('/src/lib/gaokao/englishBank')) return 'gaokao-bank-english';
+          if (norm.includes('/src/lib/gaokao/chineseBank')) return 'gaokao-bank-chinese';
           return undefined;
         },
       },
