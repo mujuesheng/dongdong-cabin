@@ -268,14 +268,56 @@ if (READY_PER_SKIN_ACTIONS.has('fox_hoodie')) {
   });
 }
 
-// Companion pets use 8 crisp HD-256 4-frame base strips (`pet_<species>.webp`) + layered HD-256 outfit atlas (`pet_accessories_256.webp`).
-/** Resolves the HD-256 NB3 base sprite ID for any of the 8 companion pets (outfits are composited cleanly after fur/belly recoloring!) */
+const PET_BESPOKE_OUTFIT_IDS: readonly Exclude<PetOutfit, 'none'>[] = [
+  'scarf',
+  'bowtie',
+  'crown',
+  'hat',
+  'shades',
+  'backpack',
+  'tophat',
+  'wings',
+];
+
+/**
+ * All 8 companion pet species now ship full bespoke per-outfit HD-256 4-frame walk-cycle sheets
+ * (`pet_<species>_<outfit>.webp`, 8 species × 9 forms = 72 sheets / 288 unique frames!).
+ */
+export const READY_BESPOKE_PET_OUTFIT_SPECIES: ReadonlySet<PetSpecies> = new Set<PetSpecies>([
+  'cat',
+  'shiba',
+  'bunny',
+  'fox',
+  'duck',
+  'dragon',
+  'panda',
+  'penguin',
+]);
+
+for (const sp of READY_BESPOKE_PET_OUTFIT_SPECIES) {
+  for (const outfit of PET_BESPOKE_OUTFIT_IDS) {
+    const key = `pet_${sp}_${outfit}`;
+    NB3_SPRITE_MANIFEST[key] = petHd256(key, 38);
+  }
+}
+
+/** Resolves the HD-256 NB3 sprite ID for any companion pet, routing to bespoke per-outfit walk sheets when ready. */
 export function resolvePetNb3SpriteId(pet: PetConfig): string {
+  if (pet.outfit !== 'none' && READY_BESPOKE_PET_OUTFIT_SPECIES.has(pet.species)) {
+    return `pet_${pet.species}_${pet.outfit}`;
+  }
   return `pet_${pet.species}`;
 }
 
-/** Pre-warm the HD-256 base sheet and layered outfit atlas for a pet species (zero-lag switching in Pet House!) */
+/** Pre-warm the HD-256 base sheet and bespoke outfit sheets (or fallback overlay atlas) for zero-lag Pet House switching. */
 export function preloadPetWardrobeNb3(species: PetSpecies): void {
+  if (READY_BESPOKE_PET_OUTFIT_SPECIES.has(species)) {
+    preloadNb3Sprites([
+      `pet_${species}`,
+      ...PET_BESPOKE_OUTFIT_IDS.map((outfit) => `pet_${species}_${outfit}`),
+    ]);
+    return;
+  }
   preloadNb3Sprites([`pet_${species}`]);
   preloadNb3PetAccessorySheet();
 }
@@ -1094,10 +1136,17 @@ export function drawNb3Sprite(
     turnScaleX *= 1 - breath * 0.55;
   }
 
+  const bespokePetBaked = Boolean(
+    opts.petConfig &&
+      opts.petConfig.outfit !== 'none' &&
+      id === `pet_${opts.petConfig.species}_${opts.petConfig.outfit}`
+  );
   const sourceImg: CanvasImageSource = opts.characterConfig
     ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'walk') ?? cached.img)
     : opts.petConfig
-      ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig) ?? cached.img)
+      ? (getCustomizedNb3PetCanvas(cached.img, opts.petConfig, {
+          bespokeOutfitBaked: bespokePetBaked,
+        }) ?? cached.img)
       : cached.img;
 
   const footDrawY = Math.round(drawY + bobY);

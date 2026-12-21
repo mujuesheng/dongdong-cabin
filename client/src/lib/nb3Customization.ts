@@ -1107,10 +1107,213 @@ export function needsPetCustomization(config: PetConfig): boolean {
 
 type PetPixelRole = 'fur' | 'accent' | 'keep';
 
+/** Native grounded body heights (in 256-space) for each HD-256 pet species so tall hats/crowns never shift face/belly `ny`. */
+const PET_HD256_NATIVE_BODY_H: Record<PetSpecies, number> = {
+  cat: 182,
+  shiba: 182,
+  bunny: 182,
+  fox: 182,
+  duck: 182,
+  dragon: 182,
+  panda: 182,
+  penguin: 182,
+};
+
+/**
+ * Anti-bleed protection mask for bespoke baked HD-256 outfit walk sheets (`pet_<species>_<outfit>.webp`).
+ * Protects scarf, bowtie, crown, wizard hat, sunglasses, explorer backpack, top hat, and starlight wings
+ * from being recolored when the player changes pet fur or belly/paw colors.
+ */
+function isProtectedBakedOutfitPixel(
+  species: PetSpecies,
+  outfit: PetOutfit,
+  nx: number,
+  bodyNy: number,
+  lum: number,
+  hDeg: number,
+  s: number,
+  v: number
+): boolean {
+  if (outfit === 'none') return false;
+
+  const isRed = (hDeg <= 16 || hDeg >= 332) && s >= 0.3;
+  const isGold = hDeg >= 40 && hDeg <= 66 && s >= 0.36;
+  const isBlueNavy = hDeg >= 186 && hDeg <= 262 && s >= 0.18;
+  const isPurple = hDeg >= 225 && hDeg <= 320 && s >= 0.18;
+  const isQuadruped =
+    species === 'cat' || species === 'shiba' || species === 'bunny' || species === 'fox';
+  const headLeft = isQuadruped ? 0.38 : 0.2;
+  const headRight = isQuadruped ? 0.9 : 0.84;
+
+  switch (outfit) {
+    case 'scarf':
+      if (bodyNy >= 0.32 && bodyNy <= 0.88) {
+        if (isRed) return true;
+        // Gold knit stripes / tassels on the scarf
+        if (isGold && bodyNy >= 0.44 && bodyNy <= 0.78 && nx >= 0.14 && nx <= 0.88) {
+          if (species !== 'duck' || (bodyNy >= 0.36 && bodyNy <= 0.62 && s >= 0.5)) return true;
+        }
+      }
+      return false;
+
+    case 'bowtie':
+      if (bodyNy >= 0.4 && bodyNy <= 0.82 && nx >= 0.22 && nx <= 0.94) {
+        if (isRed) return true;
+        if (isBlueNavy && species !== 'penguin') return true;
+      }
+      return false;
+
+    case 'crown':
+      // Strictly above the ear/head top line is 100% crown
+      if (bodyNy <= -0.04) return true;
+      // Crown base nestled strictly BETWEEN the ears/horns (never covering ear tips!)
+      if (bodyNy <= 0.24 && nx >= headLeft && nx <= headRight) {
+        if (bodyNy <= 0.11 && nx >= (isQuadruped ? 0.58 : 0.34) && nx <= (isQuadruped ? 0.78 : 0.7)) {
+          return true;
+        }
+        if (isRed || isBlueNavy) return true;
+        if (isGold && species !== 'duck') return true;
+        if (species === 'duck' && bodyNy <= 0.14 && (s >= 0.55 || hDeg <= 46)) return true;
+      }
+      return false;
+
+    case 'hat':
+      if (bodyNy <= -0.04) return true;
+      if (bodyNy <= 0.34 && nx >= headLeft - 0.04 && nx <= headRight + 0.04) {
+        if (isPurple || (isBlueNavy && species === 'dragon')) return true;
+        if (isGold && (species !== 'duck' || bodyNy <= 0.16)) return true;
+      }
+      return false;
+
+    case 'tophat':
+      if (bodyNy <= -0.04) return true;
+      if (bodyNy <= 0.24 && nx >= headLeft && nx <= headRight) {
+        if (isRed) return true;
+        if (isGold && (species !== 'duck' || (bodyNy <= 0.14 && nx >= 0.42 && nx <= 0.66))) return true;
+        const inHatCol = isQuadruped ? nx >= 0.48 && nx <= 0.82 : nx >= 0.3 && nx <= 0.74;
+        if (inHatCol && bodyNy <= 0.16 && (isBlueNavy || (s < 0.3 && lum < 165))) return true;
+        if (species !== 'panda' && species !== 'penguin' && (isBlueNavy || (s < 0.3 && lum < 165))) {
+          return true;
+        }
+      }
+      return false;
+
+    case 'shades':
+      if (bodyNy >= 0.2 && bodyNy <= 0.5 && nx >= (isQuadruped ? 0.42 : 0.24) && nx <= 0.99) {
+        if (species === 'penguin' && nx < 0.42) return false;
+        const inLensBand =
+          bodyNy >= 0.24 && bodyNy <= 0.38 && nx >= (isQuadruped ? 0.52 : 0.42) && nx <= 0.96;
+        if (isBlueNavy || (hDeg >= 170 && hDeg <= 260 && s >= 0.14)) return true;
+        if (species === 'bunny' || species === 'panda' || species === 'penguin') {
+          if (s < 0.26 && lum < 145) {
+            if (species === 'panda' && lum < 75 && nx < 0.46) return false;
+            return true;
+          }
+          if (inLensBand && s < 0.18 && lum >= 225) return true; // Crisp white specular glare inside lens only
+          return false;
+        }
+        if (s < 0.26 && (lum < 145 || (inLensBand && v > 0.76))) return true;
+      }
+      return false;
+
+    case 'backpack': {
+      if (species === 'penguin') {
+        // Penguin wears warm chestnut-caramel leather backpack + sky-blue sleeping roll
+        if (bodyNy >= 0.32 && bodyNy <= 0.86 && nx >= 0.04 && nx <= 0.72) {
+          if (hDeg >= 14 && hDeg <= 48 && s >= 0.32 && lum >= 50) return true;
+          if (hDeg >= 182 && hDeg <= 212 && s >= 0.32 && v >= 0.58 && nx <= 0.46 && bodyNy <= 0.62) {
+            return true;
+          }
+          if (isGold && nx <= 0.68) return true;
+        }
+        return false;
+      }
+      // Royal-indigo explorer canvas
+      if (isBlueNavy && bodyNy >= 0.34 && bodyNy <= 0.88 && nx >= 0.04 && nx <= 0.78) return true;
+      // Brass buckles
+      if (isGold && bodyNy >= 0.44 && bodyNy <= 0.84 && nx >= 0.1 && nx <= 0.68) {
+        if (species !== 'duck' || (s >= 0.58 && nx <= 0.46)) return true;
+      }
+      // Rolled cream sleeping mat tucked on top of the pack
+      if (
+        bodyNy >= 0.24 &&
+        bodyNy <= 0.58 &&
+        nx >= (isQuadruped ? 0.18 : 0.04) &&
+        nx <= (isQuadruped ? 0.48 : species === 'duck' ? 0.34 : 0.42)
+      ) {
+        if (species === 'duck') {
+          if (s < 0.36 && lum >= 115) return true; // Protect pale cream roll without touching bright yellow feathers
+        } else if (species === 'bunny' || species === 'panda') {
+          if (hDeg >= 20 && hDeg <= 54 && s >= 0.14 && lum >= 115) return true;
+        } else if (s < 0.44 || (hDeg >= 20 && hDeg <= 50 && lum >= 120)) {
+          return true;
+        }
+      }
+      // Dark espresso / caramel leather harness straps crossing chest & waist
+      if (
+        bodyNy >= 0.44 &&
+        bodyNy <= 0.88 &&
+        nx >= (isQuadruped ? 0.2 : 0.12) &&
+        nx <= (isQuadruped ? 0.72 : 0.74)
+      ) {
+        if (species === 'panda') {
+          if (hDeg >= 16 && hDeg <= 48 && s >= 0.28 && lum >= 55) return true;
+        } else if (lum < 122 && ((hDeg >= 10 && hDeg <= 48) || s < 0.35)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    case 'wings': {
+      const wingX0 = isQuadruped ? 0.15 : 0.0;
+      const wingX1 = isQuadruped ? 0.54 : 0.42;
+      const inLeftWing = nx >= wingX0 && nx <= wingX1 && bodyNy >= 0.0 && bodyNy <= 0.66;
+      const inRightWing =
+        (species === 'duck' || species === 'penguin') &&
+        nx >= 0.74 &&
+        nx <= 1.0 &&
+        bodyNy >= 0.26 &&
+        bodyNy <= 0.68;
+
+      if (inLeftWing || inRightWing) {
+        if (species === 'penguin') {
+          // Only bright icy-white/pale-blue/gold wing feathers (never dark navy back!)
+          if (v >= 0.72 && ((hDeg >= 165 && hDeg <= 265) || s < 0.26)) return true;
+          if (hDeg >= 38 && hDeg <= 68 && s >= 0.22 && lum >= 150) return true;
+          return false;
+        }
+        if (species === 'duck') {
+          if ((hDeg >= 165 && hDeg <= 265) || (s < 0.32 && lum >= 145)) return true;
+          if (inRightWing && nx >= 0.8 && (s < 0.45 || lum >= 205)) return true;
+          if (inLeftWing && nx <= 0.3 && (s < 0.45 || lum >= 205)) return true;
+          return false;
+        }
+        if (species === 'bunny' || species === 'panda') {
+          if ((hDeg >= 170 && hDeg <= 255 && s >= 0.09) || (hDeg >= 38 && hDeg <= 68 && s >= 0.22 && lum >= 145)) {
+            return true;
+          }
+          if (nx <= (isQuadruped ? 0.36 : 0.3) && bodyNy <= 0.52 && s < 0.28 && lum >= 150) {
+            return true;
+          }
+          return false;
+        }
+        if (hDeg >= 165 && hDeg <= 265) return true;
+        if (s < 0.28 && lum >= 132) return true;
+        if (hDeg >= 42 && hDeg <= 68 && s >= 0.22 && lum >= 155) return true;
+      }
+      return false;
+    }
+
+    default:
+      return false;
+  }
+}
+
 /**
  * Per-species chromatic + organic anatomical classifier for all 8 HD-256 companion pets.
  * Strictly isolates `fur` (main coat) vs `accent` (belly/chest/cheeks/paws) vs `keep`
- * (outlines, eyes, rosy cheeks, beaks/feet). Outfits are composited in a separate layer after recoloring.
+ * (outlines, eyes, rosy cheeks, beaks/feet, and baked bespoke outfits).
  */
 function classifyHd256PetPixel(
   species: PetSpecies,
@@ -1123,7 +1326,9 @@ function classifyHd256PetPixel(
   x0: number,
   x1: number,
   y0: number,
-  y1: number
+  y1: number,
+  bakedOutfit: PetOutfit = 'none',
+  cell = 256
 ): PetPixelRole {
   const isOutline =
     lum < 48 || (lum < 88 && s > 0.25 && (hDeg >= 280 || hDeg <= 12));
@@ -1132,7 +1337,21 @@ function classifyHd256PetPixel(
   const bw = Math.max(1, x1 - x0);
   const bh = Math.max(1, y1 - y0);
   const nx = (x - x0) / bw; // 0 (back/left) .. 1 (front/right)
-  const ny = (y - y0) / bh; // 0 (top) .. 1 (bottom)
+  // Anchor vertical normalization to grounded feet (`y1`) when a bespoke outfit is baked in
+  // so tall hats, crowns, or raised wings NEVER shift the face/belly coordinate grid!
+  const refBodyH =
+    bakedOutfit !== 'none'
+      ? Math.max(1, Math.min(bh, Math.round((PET_HD256_NATIVE_BODY_H[species] * cell) / 256)))
+      : bh;
+  const bodyY0 = bakedOutfit !== 'none' ? y1 - refBodyH : y0;
+  const ny = (y - bodyY0) / refBodyH; // <0 above head, 0..1 body top-to-feet
+
+  if (
+    bakedOutfit !== 'none' &&
+    isProtectedBakedOutfitPixel(species, bakedOutfit, nx, ny, lum, hDeg, s, v)
+  ) {
+    return 'keep';
+  }
 
   if (species === 'cat') {
     const eyeWhite = ny >= 0.22 && ny <= 0.48 && nx >= 0.48 && nx <= 0.9 && s < 0.14 && v > 0.9;
@@ -1303,20 +1522,30 @@ function drawHd256PetAccessory(
 
 export function getCustomizedNb3PetCanvas(
   baseImg: HTMLImageElement,
-  config: PetConfig
+  config: PetConfig,
+  options?: { bespokeOutfitBaked?: boolean }
 ): HTMLCanvasElement | null {
   if (typeof document === 'undefined' || !baseImg.complete || baseImg.naturalWidth <= 0) {
     return null;
   }
-  if (!needsPetCustomization(config)) return null;
-
+  const bespokeBaked = Boolean(options?.bespokeOutfitBaked && config.outfit !== 'none');
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
+  const furChanged = meta ? !sameHex(config.furColor, meta.defaultFur) : false;
+  const accentChanged = meta ? !sameHex(config.accentColor, meta.defaultAccent) : false;
+
+  if (bespokeBaked) {
+    // Bespoke per-outfit walk sheet already has the outfit baked in! If colors are native, render pristine WebP directly.
+    if (!furChanged && !accentChanged) return null;
+  } else if (!needsPetCustomization(config)) {
+    return null;
+  }
+
   const anchor = PET_NB3_ANCHORS[config.species];
-  const accSheet = config.outfit !== 'none' ? ensurePetAccSheet() : null;
+  const accSheet = !bespokeBaked && config.outfit !== 'none' ? ensurePetAccSheet() : null;
   const accReady = Boolean(accSheet?.ready);
 
   const key = [
-    'pet_hd256_v1',
+    bespokeBaked ? 'pet_hd256_bespoke_v1' : 'pet_hd256_v1',
     config.species,
     config.outfit,
     config.furColor,
@@ -1341,9 +1570,6 @@ export function getCustomizedNb3PetCanvas(
   if (!rctx) return null;
   rctx.imageSmoothingEnabled = false;
   rctx.drawImage(baseImg, 0, 0);
-
-  const furChanged = meta ? !sameHex(config.furColor, meta.defaultFur) : false;
-  const accentChanged = meta ? !sameHex(config.accentColor, meta.defaultAccent) : false;
 
   // Measure per-frame bounding boxes for both anatomical recoloring AND vertical hop-bob accessory tracking!
   const imgData = rctx.getImageData(0, 0, w, h);
@@ -1399,7 +1625,9 @@ export function getCustomizedNb3PetCanvas(
             x0,
             x1,
             y0,
-            y1
+            y1,
+            bespokeBaked ? config.outfit : 'none',
+            cell
           );
 
           if (role === 'fur' && furChanged) {
@@ -1419,8 +1647,8 @@ export function getCustomizedNb3PetCanvas(
     rctx.putImageData(imgData, 0, 0);
   }
 
-  // Layer 2: Composite crisp HD-256 pet accessory AFTER recoloring (zero color bleed!)
-  if (config.outfit !== 'none' && accReady && accSheet) {
+  // Layer 2: Composite fallback HD-256 pet accessory ONLY for species not yet migrated to bespoke per-outfit sheets
+  if (!bespokeBaked && config.outfit !== 'none' && accReady && accSheet) {
     const out = document.createElement('canvas');
     out.width = w;
     out.height = h;
