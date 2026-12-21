@@ -1196,6 +1196,7 @@ export function PixelSeasideTown({
         );
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1205,9 +1206,11 @@ export function PixelSeasideTown({
         }
         if (cameoResultRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           setCameoResult(null);
         } else if (trainCutsceneRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           const mode = trainCutsceneRef.current;
           setTrainCutscene(null);
@@ -1216,18 +1219,22 @@ export function PixelSeasideTown({
           }
         } else if (activePanelRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActivePanel(null);
         } else if (emoteBarOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setEmoteBarOpen(false);
         } else if (moreMenuOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setMoreMenuOpen(false);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         }
@@ -1800,7 +1807,7 @@ export function PixelSeasideTown({
           const seasideExisting = [
             { id: 'alang', x: 512, y: 266 },
             ...SEASIDE_CAMEOS.filter((c) => isSeasideCameoVisible(c, characterRef.current.species)).map((c) => ({
-              id: c.species,
+              id: c.altSpriteId === 'town_dongdong' && characterRef.current.species === c.species ? 'dongdong' : c.species,
               x: c.x,
               y: c.y,
             })),
@@ -2539,7 +2546,7 @@ export function PixelSeasideTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !trainCutscene && !activePanel && !k404LoungeOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               {playerAction.label}
@@ -2586,7 +2593,7 @@ export function PixelSeasideTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !trainCutscene && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),440px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 ${
             playerAction
               ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'
@@ -2736,10 +2743,10 @@ export function PixelSeasideTown({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-xs"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
                 <PixelUiIcon name="emote" size={14} className="shrink-0" />
                 <span className="truncate">角色气泡表情</span>
@@ -2753,7 +2760,7 @@ export function PixelSeasideTown({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5 p-3">
+            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}

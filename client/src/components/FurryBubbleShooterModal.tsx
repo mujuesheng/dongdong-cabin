@@ -34,6 +34,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Grid Geometry (480 x 520, R = 20px, 11 even / 10 odd cols)
@@ -1291,6 +1292,17 @@ export function FurryBubbleShooterModal({
       syncHud();
     }
   }, [playSfx, syncHud]);
+
+  const pauseOnVisibilityHide = useCallback(() => {
+    const s = stateRef.current;
+    s.keys.left = false;
+    s.keys.right = false;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
+    syncHud();
+  }, [syncHud]);
+
+  useVisibilityPause(pauseOnVisibilityHide, open);
 
   const swapBubbles = useCallback(() => {
     const s = stateRef.current;

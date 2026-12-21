@@ -318,6 +318,8 @@ class SpookyAudioSynth {
     volume: number,
     delay = 0
   ) {
+    const master = soundEngine.getEffectiveSfxVolume();
+    if (master <= 0.001) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
@@ -328,9 +330,10 @@ class SpookyAudioSynth {
     if (freqEnd !== freqStart) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
     }
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+    const scaledVol = Math.max(0.0002, volume * master);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
@@ -1266,6 +1269,8 @@ export function SpookyPacManModal({
   const worldRef = useRef<GameWorld | null>(null);
 
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const [showTouchPad, setShowTouchPad] = useState(false);
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [hud, setHud] = useState<HudSnapshot>(() => {
@@ -1340,7 +1345,7 @@ export function SpookyPacManModal({
   const advanceToNextStage = useCallback(() => {
     const w = worldRef.current;
     if (!w || w.phase !== 'stageClear') return;
-    soundEngine.playClick();
+    if (!mutedRef.current) soundEngine.playClick();
     const next = buildStageWorld(w.stage + 1, {
       phase: 'playing',
       score: w.score,
@@ -1379,11 +1384,11 @@ export function SpookyPacManModal({
     if (!w) return;
     if (w.phase === 'playing') {
       w.phase = 'paused';
-      soundEngine.playClick();
+      if (!mutedRef.current) soundEngine.playClick();
       syncHudFromWorld(w);
     } else if (w.phase === 'paused') {
       w.phase = 'playing';
-      soundEngine.playClick();
+      if (!mutedRef.current) soundEngine.playClick();
       syncHudFromWorld(w);
     }
   }, [syncHudFromWorld]);
@@ -1400,6 +1405,7 @@ export function SpookyPacManModal({
   const toggleMute = useCallback(() => {
     setMuted((prev) => {
       const next = !prev;
+      mutedRef.current = next;
       if (audioRef.current) audioRef.current.muted = next;
       return next;
     });
@@ -1432,7 +1438,7 @@ export function SpookyPacManModal({
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
+          if (!mutedRef.current) soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
@@ -1473,7 +1479,7 @@ export function SpookyPacManModal({
         const w = worldRef.current;
         if (w?.phase === 'paused' || (w?.phase === 'gameover' && gameoverGraceReady(w))) {
           e.preventDefault();
-          soundEngine.playClick();
+          if (!mutedRef.current) soundEngine.playClick();
           initFreshGame(true);
         } else if (w?.phase === 'gameover') {
           e.preventDefault();
@@ -1826,7 +1832,7 @@ export function SpookyPacManModal({
             w.bestScore = w.score;
             saveBestScore(w.bestScore);
           }
-          soundEngine.playHeal();
+          if (!mutedRef.current) soundEngine.playHeal();
           emitKoiBurst(w.koiParticles, w.bonusFruit.x, w.bonusFruit.y, '#fb7185', {
             count: 16,
             speed: 145,
@@ -2702,7 +2708,7 @@ export function SpookyPacManModal({
             <button
               type="button"
               onClick={() => {
-                soundEngine.playClick();
+                if (!mutedRef.current) soundEngine.playClick();
                 onClose();
               }}
               title="关闭 (Esc)"
@@ -2833,7 +2839,7 @@ export function SpookyPacManModal({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
+                      if (!mutedRef.current) soundEngine.playClick();
                       const w = worldRef.current;
                       if (w) {
                         w.phase = 'playing';
@@ -2875,7 +2881,7 @@ export function SpookyPacManModal({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playClick();
+                        if (!mutedRef.current) soundEngine.playClick();
                         initFreshGame(true);
                       }}
                       className="px-btn px-4 py-2 text-xs"
@@ -2993,7 +2999,7 @@ export function SpookyPacManModal({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playClick();
+                        if (!mutedRef.current) soundEngine.playClick();
                         initFreshGame(true);
                       }}
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
@@ -3004,7 +3010,7 @@ export function SpookyPacManModal({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playClick();
+                        if (!mutedRef.current) soundEngine.playClick();
                         onClose();
                       }}
                       className="px-btn px-4 py-2 text-xs"

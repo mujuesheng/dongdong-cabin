@@ -214,7 +214,7 @@ export function TownTrophyHallModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
@@ -223,6 +223,7 @@ export function TownTrophyHallModal({
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       e.preventDefault();

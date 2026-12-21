@@ -542,8 +542,28 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     }, 2400);
   }, []);
 
+  const clearAllTimers = useCallback(() => {
+    if (nudgeTimerRef.current !== null) {
+      window.clearTimeout(nudgeTimerRef.current);
+      nudgeTimerRef.current = null;
+    }
+    if (radarTimerRef.current !== null) {
+      window.clearTimeout(radarTimerRef.current);
+      radarTimerRef.current = null;
+    }
+    if (tipTimerRef.current !== null) {
+      window.clearTimeout(tipTimerRef.current);
+      tipTimerRef.current = null;
+    }
+    if (lossHitTimerRef.current !== null) {
+      window.clearTimeout(lossHitTimerRef.current);
+      lossHitTimerRef.current = null;
+    }
+  }, []);
+
   const resetGame = useCallback(
     (targetDiffId: DifficultyId = difficultyId) => {
+      clearAllTimers();
       const target = DIFFICULTY_MAP[targetDiffId];
       setDifficultyId(targetDiffId);
       setBoard(createEmptyBoard(target.rows, target.cols));
@@ -563,7 +583,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setStatusTip(null);
       setCoins(getTownHoneyCoins());
     },
-    [difficultyId]
+    [clearAllTimers, difficultyId]
   );
 
   // Sync wallet & best records whenever modal opens
@@ -610,11 +630,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         const modalEl = modalCardRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -623,12 +644,14 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.repeat) return;
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         soundEngine.playClick();
@@ -639,8 +662,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         resetGame();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [open, onClose, resetGame]);
 
   // High-precision game timer while playing & modal is open; pauses cleanly when closed mid-game
@@ -668,30 +691,12 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   // Cleanup ephemeral timeouts on close and unmount
   useEffect(() => {
-    const clearAll = () => {
-      if (nudgeTimerRef.current !== null) {
-        window.clearTimeout(nudgeTimerRef.current);
-        nudgeTimerRef.current = null;
-      }
-      if (radarTimerRef.current !== null) {
-        window.clearTimeout(radarTimerRef.current);
-        radarTimerRef.current = null;
-      }
-      if (tipTimerRef.current !== null) {
-        window.clearTimeout(tipTimerRef.current);
-        tipTimerRef.current = null;
-      }
-      if (lossHitTimerRef.current !== null) {
-        window.clearTimeout(lossHitTimerRef.current);
-        lossHitTimerRef.current = null;
-      }
-    };
     if (!open) {
-      clearAll();
+      clearAllTimers();
       return;
     }
-    return clearAll;
-  }, [open]);
+    return clearAllTimers;
+  }, [open, clearAllTimers]);
 
   // Derived counters & chord-ready revealed number cells
   const { flaggedCount, revealedSafeCount, chordReadyKeys } = useMemo(() => {

@@ -1451,7 +1451,7 @@ export function HorrorDeathSequenceModal({
   useEffect(() => {
     if (!deathId || !def) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat) return;
 
@@ -1505,8 +1505,8 @@ export function HorrorDeathSequenceModal({
         }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [deathId, def, showDeathCard, epitaphDone, onRetry, onExit, revealDeathCardNow]);
 
   if (!deathId || !def) return null;

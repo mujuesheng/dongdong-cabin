@@ -1976,11 +1976,12 @@ export function FurryMahjongMatchModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         const modalEl = modalCardRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1989,6 +1990,7 @@ export function FurryMahjongMatchModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -1997,6 +1999,7 @@ export function FurryMahjongMatchModal({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
+      if (e.repeat) return;
       const lower = e.key.toLowerCase();
       if (lower === 'h') {
         e.preventDefault();
@@ -2012,8 +2015,8 @@ export function FurryMahjongMatchModal({
         startNewGame(layoutId);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose, handleHint, handleShuffle, handleUndo, startNewGame, layoutId]);
 
   if (!open) return null;

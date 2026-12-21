@@ -762,27 +762,36 @@ export function WorldMapModal({
     const sync = () => setSeason(loadTownSeason());
     const syncStory = () => setStoryVersion((v) => v + 1);
     const syncRadar = () => setRadarTick((t) => t + 1);
+    const syncStorage = () => {
+      setSeason(loadTownSeason());
+      setStoryVersion((v) => v + 1);
+      setRadarTick((t) => t + 1);
+    };
     const radarTimer = window.setInterval(syncRadar, 20000);
     window.addEventListener('dongdong:season-changed', sync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
-    window.addEventListener('storage', syncRadar);
+    window.addEventListener('storage', syncStorage);
     return () => {
       window.clearInterval(radarTimer);
       window.removeEventListener('dongdong:season-changed', sync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncStory);
-      window.removeEventListener('storage', syncRadar);
+      window.removeEventListener('storage', syncStorage);
     };
   }, [open, currentZone]);
 
   const railwayPurified = useMemo(() => {
+    void radarTick;
+    void storyVersion;
     if (!open) return false;
     return isRailwayUnlocked();
-  }, [open]);
+  }, [open, radarTick, storyVersion]);
 
   const storySave = useMemo(() => {
+    void radarTick;
+    void storyVersion;
     if (!open) return loadStoryTheaterSave();
     return loadStoryTheaterSave();
-  }, [open]);
+  }, [open, radarTick, storyVersion]);
 
   const gaokaoCleared = storySave.clearedBooks.includes('gaokao');
   const zhenjiaCleared = storySave.clearedBooks.includes('zhenjiaqianjin');
@@ -793,9 +802,10 @@ export function WorldMapModal({
   const ghostShipCleared = open ? isGhostShipCleared() : false;
   const lighthouseCleared = open ? isLighthouseMysteryCleared() : false;
   const mainStoryState = useMemo(() => {
+    void radarTick;
     void storyVersion;
     return loadMainStoryState();
-  }, [open, storyVersion]);
+  }, [open, radarTick, storyVersion]);
 
   const npcRadarByZone = useMemo(() => {
     if (!open) return {} as Record<string, NpcRadarEntry[]>;
@@ -853,17 +863,20 @@ export function WorldMapModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -1587,20 +1600,26 @@ export function WorldMapModal({
    * LEVEL 3: COUNTRY MAP — 绒星联邦 · 国家全图 (viewBox="0 0 900 470")
    * ======================================================================== */
   const renderCountryMap = () => {
+    const playerInEmeraldProvince = !playerInAurora && !playerInMaple && !playerInCoral;
     const inspectProvince = (
       id: string,
       emoji: string,
       title: string,
       desc: string,
-      isOpen: boolean
+      isOpen: boolean,
+      isCurrent = false
     ) => {
       setInspectedNode({
         id,
         emoji,
         title,
         desc,
-        badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路延伸中',
-        badgeTone: isOpen ? 'current' : 'locked',
+        badgeText: isOpen
+          ? isCurrent
+            ? '已开放 · 当前所在'
+            : '已开放 · 点击进入城市图'
+          : '敬请期待 · 铁路延伸中',
+        badgeTone: isOpen ? (isCurrent ? 'current' : 'open') : 'locked',
         actionLabel: isOpen ? '缩放进入城市图' : undefined,
         onAction: isOpen ? () => goLevel('city') : undefined,
       });
@@ -1727,19 +1746,22 @@ export function WorldMapModal({
               '',
               '星绒海湾省 · 绒海市所在',
               `温暖翠绿的森林山谷与星光海湾交汇之地，绒海市与${VALLEY_DISPLAY_NAME}、潮汐海滨镇均位于此！点击进入城市群图。`,
-              true
+              true,
+              playerInEmeraldProvince
             );
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CurrentLocationBeacon x={410} y={292} color="#ef4444" ringRadius={38} />
+          {playerInEmeraldProvince && (
+            <CurrentLocationBeacon x={410} y={292} color="#ef4444" ringRadius={38} />
+          )}
           <CountryEmeraldBayIcon x={410} y={292} scale={1.12} />
           <MapNodePlaque
             x={410}
             y={356}
             title="星绒海湾省"
-            sub="当前所在 · 点击进入城市图"
-            isCurrent
+            sub={playerInEmeraldProvince ? '当前所在 · 点击进入城市图' : '点击进入城市图'}
+            isCurrent={playerInEmeraldProvince}
             isHovered={hoveredNodeId === 'prov_emerald'}
             isOpen
             accentColor="#16a34a"
@@ -2040,20 +2062,26 @@ export function WorldMapModal({
    * LEVEL 2: CITY MAP — 星绒海湾省 · 城市群图 (viewBox="0 0 900 470")
    * ======================================================================== */
   const renderCityMap = () => {
+    const playerInVelvetSeaCity = !playerInAurora && !playerInMaple && !playerInCoral;
     const inspectCity = (
       id: string,
       emoji: string,
       title: string,
       desc: string,
-      isOpen: boolean
+      isOpen: boolean,
+      isCurrent = false
     ) => {
       setInspectedNode({
         id,
         emoji,
         title,
         desc,
-        badgeText: isOpen ? '已开放 · 当前所在' : '敬请期待 · 铁路规划中',
-        badgeTone: isOpen ? 'current' : 'locked',
+        badgeText: isOpen
+          ? isCurrent
+            ? '已开放 · 当前所在'
+            : '已开放 · 点击看小镇'
+          : '敬请期待 · 铁路规划中',
+        badgeTone: isOpen ? (isCurrent ? 'current' : 'open') : 'locked',
         actionLabel: isOpen ? '进入绒海市小镇群' : undefined,
         onAction: isOpen ? () => goLevel('towns') : undefined,
       });
@@ -2121,19 +2149,26 @@ export function WorldMapModal({
               '',
               '绒海市 · 滨海森林都市圈',
               `背靠翠绿绒谷、面朝星穹海湾的宜居名城，下辖${VALLEY_DISPLAY_NAME}、潮汐灯塔海滨镇与 K404 秘境铁道等特色镇区！点击进入小镇群。`,
-              true
+              true,
+              playerInVelvetSeaCity
             );
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          <CurrentLocationBeacon x={505} y={248} color="#ef4444" ringRadius={38} />
+          {playerInVelvetSeaCity && (
+            <CurrentLocationBeacon x={505} y={248} color="#ef4444" ringRadius={38} />
+          )}
           <CityFluffbayIcon x={505} y={248} scale={1.14} />
           <MapNodePlaque
             x={505}
             y={312}
             title="绒海市"
-            sub="当前所在 · 已开放 · 点击看小镇"
-            isCurrent
+            sub={
+              playerInVelvetSeaCity
+                ? '当前所在 · 已开放 · 点击看小镇'
+                : '已开放 · 点击看小镇'
+            }
+            isCurrent={playerInVelvetSeaCity}
             isHovered={hoveredNodeId === 'city_fluffbay'}
             isOpen
             accentColor="#16a34a"

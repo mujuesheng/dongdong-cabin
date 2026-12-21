@@ -1510,7 +1510,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1524,6 +1524,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -1709,6 +1710,12 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       const today = getTodayDateStr();
       const yesterday = getYesterdayDateStr();
       const current = loadDailyFortuneState();
+      if (current.lastFreeDate === today && current.todayLot !== null) {
+        setFortuneState(current);
+        setIsShaking(false);
+        shakeTimerRef.current = null;
+        return;
+      }
 
       const nextStreak =
         current.lastFreeDate === yesterday

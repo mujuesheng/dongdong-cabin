@@ -1,5 +1,6 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Compass,
   Home,
@@ -357,10 +358,12 @@ export function PixelArcadeHall({
     const id = window.setInterval(refresh, 2500);
     window.addEventListener('focus', refresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
+    window.addEventListener('dongdong:coins-changed', refresh);
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
+      window.removeEventListener('dongdong:coins-changed', refresh);
       if (kioskToastTimerRef.current !== null) {
         window.clearTimeout(kioskToastTimerRef.current);
       }
@@ -505,28 +508,35 @@ export function PixelArcadeHall({
     const isBlockedByExternalOverlay = () =>
       typeof document !== 'undefined' &&
       (document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]')));
+        Array.from(document.querySelectorAll('[role="dialog"]')).some(
+          (el) => !el.hasAttribute('data-arcade-inline-dialog')
+        ));
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isBlockedByExternalOverlay()) return;
       const ui = stateRef.current;
       if (ui.pickerStation) {
         e.preventDefault();
+        e.stopPropagation();
         setPickerStation(null);
         return;
       }
       if (ui.moreMenuOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setMoreMenuOpen(false);
         return;
       }
       if (ui.emotePickerOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setEmotePickerOpen(false);
       }
     };
 
     const onDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.key === 'Escape') return;
       if (isBlockedByExternalOverlay()) {
         keysRef.current.clear();
@@ -969,7 +979,7 @@ export function PixelArcadeHall({
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
       {kioskToast && (
-        <div className="pointer-events-none fixed left-1/2 top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] z-40 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
+        <div className="pointer-events-none fixed left-1/2 top-[max(3.5rem,calc(var(--safe-top)+2.95rem))] z-40 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#fde047] bg-[#1e1b4b]/95 px-4 py-2 text-xs font-black text-[#fef9c3] shadow-[0_4px_0_#09090b]">
           <PixelUiIcon name="crown" size={14} />
           <span>{kioskToast}</span>
         </div>
@@ -1181,7 +1191,7 @@ export function PixelArcadeHall({
             <div
               data-no-fullscreen="true"
               style={getPickerPopoverStyle(pickerStation)}
-              className="px-modal absolute z-30 hidden w-[276px] max-w-[90vw] md:flex [@media(max-height:520px)]:hidden"
+              className="px-modal absolute z-30 hidden w-[276px] max-w-[90%] md:flex [@media(max-height:520px)]:hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="px-modal-head flex-nowrap">
@@ -1246,20 +1256,27 @@ export function PixelArcadeHall({
       </div>
 
       {/* Centered Touch-Friendly Picker Sheet for Portrait Phones (390x844) & Short Landscape (844x390) — Zero Off-Screen Clipping! */}
-      {pickerStation && pickerStation.pickerOptions && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-black/60 md:hidden [@media(max-height:520px)]:flex"
-          onClick={() => {
-            soundEngine.playClick();
-            setPickerStation(null);
-          }}
-        >
+      {pickerStation &&
+        pickerStation.pickerOptions &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="arcade"
+            data-arcade-inline-dialog="picker"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/60 md:hidden [@media(max-height:520px)]:flex"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                soundEngine.playClick();
+                setPickerStation(null);
+              }
+            }}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div
+              data-no-fullscreen="true"
+              className="px-modal max-h-[calc(100dvh-24px)] w-full max-w-sm [@media(max-height:520px)]:max-w-md"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-black">
                   <PixelUiIcon name={getArcadeStationIcon(pickerStation.id)} size={14} />
@@ -1307,16 +1324,17 @@ export function PixelArcadeHall({
                       </div>
                     </div>
                   </div>
-                  <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
-                    <span>开玩</span>
-                    <PixelUiIcon name="play" size={10} />
-                  </span>
-                </button>
-              ))}
+                    <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+                      <span>开玩</span>
+                      <PixelUiIcon name="play" size={10} />
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
       <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
@@ -1410,17 +1428,26 @@ export function PixelArcadeHall({
       </div>
 
       {/* ========== UNIFIED "更多" DRAWER (Mobile Bottom Sheet + Desktop Popover) ========== */}
-      {moreMenuOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onClick={() => setMoreMenuOpen(false)}
-        >
+      {moreMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="arcade"
+            role="dialog"
+            aria-modal="true"
+            aria-label="像素游艺厅 · 快捷工具"
+            data-arcade-inline-dialog="more-menu"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setMoreMenuOpen(false);
+            }}
           >
-            <div className="px-modal-head flex-nowrap">
+            <div
+              data-no-fullscreen="true"
+              className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="arcade" size={15} />
                 <span className="truncate">像素游艺厅 · 快捷工具</span>
@@ -1559,9 +1586,10 @@ export function PixelArcadeHall({
                 <span>去庭院</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Desktop Bottom-Left Control Hint (cleared past bottom-left 系统设置 button & styled in neon purple/cyan for 1280×610) */}
       <div className="px-plate pointer-events-none fixed bottom-[max(0.75rem,var(--safe-bottom))] left-[max(8.25rem,calc(var(--safe-left)+7.75rem))] z-20 hidden items-center gap-1.5 border-[#22d3ee]/70 bg-[#140b29]/95 px-2.5 py-1.5 text-[10px] font-bold text-[#67e8f9] shadow-[0_3px_0_#0a0518] xl:inline-flex">

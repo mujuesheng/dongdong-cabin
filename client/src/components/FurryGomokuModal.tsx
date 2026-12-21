@@ -1214,11 +1214,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1227,12 +1228,13 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose]);
 
   const handlePlayerMove = useCallback(

@@ -962,6 +962,7 @@ export function PixelMapleTown({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -971,13 +972,16 @@ export function PixelMapleTown({
         }
         if (cameoResultRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           setCameoResult(null);
         } else if (activePanelRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActivePanel(null);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         }
@@ -1929,7 +1933,7 @@ export function PixelMapleTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="autumn" size={13} />
@@ -1964,7 +1968,7 @@ export function PixelMapleTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 ${
             playerAction && !activePanel
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'
@@ -2099,10 +2103,10 @@ export function PixelMapleTown({
         >
           <div
             data-px-theme="maple"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={15} className="shrink-0" />
                 <span className="truncate">团子丸鲷鱼烧抹茶摊 · 「团子丸」</span>
@@ -2117,7 +2121,7 @@ export function PixelMapleTown({
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <div className="px-card flex items-start gap-2.5 px-3 py-2.5">
                 <PixelPortrait npcId="shiba_chef" speakerName="团子丸" size="sm" tone="wood" />
                 <p className="text-xs leading-relaxed font-bold">
@@ -2189,10 +2193,10 @@ export function PixelMapleTown({
         >
           <div
             data-px-theme="parade"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
                 <span className="truncate">
@@ -2211,7 +2215,7 @@ export function PixelMapleTown({
               </button>
             </div>
 
-            <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3.5 p-4 text-[var(--px-fg)]">
               <div className="px-card p-3 text-xs leading-relaxed font-semibold">
                 {mapleParadeCleared
                   ? '异象封印早已散去，澄澈秋霞与暖金百灯洒满赤枫石阶。朱红古鸟居下神乐铃声清越，古镇重归温暖与安宁——随时可再访此间，重温那场奇幻的百灯夜行。'
@@ -2295,10 +2299,10 @@ export function PixelMapleTown({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-sm"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">赤枫古巷车站</span>
@@ -2312,7 +2316,7 @@ export function PixelMapleTown({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
               <p className="px-card p-3">
                 秋枫红金专列已在木质站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？
               </p>
@@ -2355,10 +2359,10 @@ export function PixelMapleTown({
           }}
         >
           <div
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="autumn" size={16} className="shrink-0" />
                 <span className="truncate">
@@ -2374,7 +2378,7 @@ export function PixelMapleTown({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <p className="text-[11px] leading-relaxed font-semibold text-[var(--px-muted)]">
                 {activeNpcProfile.intro}
               </p>

@@ -63,10 +63,19 @@ function readInitialCollapsed(): boolean {
   }
 }
 
+function readWelcomeSeen(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
+  try {
+    return window.localStorage.getItem(WELCOME_SEEN_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function shouldShowNewPlayerWelcome(): boolean {
   if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
-    if (window.localStorage.getItem(WELCOME_SEEN_STORAGE_KEY) === 'true') {
+    if (readWelcomeSeen()) {
       return false;
     }
     const isFreshSave =
@@ -190,10 +199,15 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
 
   const handleAcceptWelcomeGift = useCallback(() => {
     if (welcomeClaimedRef.current) return;
+    if (readWelcomeSeen()) {
+      welcomeClaimedRef.current = true;
+      setWelcomeOpen(false);
+      return;
+    }
     welcomeClaimedRef.current = true;
+    persistWelcomeSeen();
     addTownHoneyCoins(WELCOME_GIFT_COINS);
     addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1);
-    persistWelcomeSeen();
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);
     refreshState();
@@ -211,7 +225,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   useEffect(() => {
     if (isSuppressed || hidden || !welcomeOpen) return;
     const onWelcomeKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.repeat) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229 || e.repeat) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
@@ -222,6 +236,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       if (inInput) return;
 
       if (e.key === 'Enter' || e.key === ' ') {
+        if (target?.closest?.('button, a, [role="button"]')) return;
         e.preventDefault();
         e.stopPropagation();
         handleAcceptWelcomeGift();
@@ -398,6 +413,13 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               onKeyDown={
                 onOpenPassport || onOpenGuide
                   ? (e) => {
+                      if (
+                        e.target !== e.currentTarget ||
+                        e.nativeEvent.isComposing ||
+                        e.keyCode === 229
+                      ) {
+                        return;
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         handleOpenPassportCard();

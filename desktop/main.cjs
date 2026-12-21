@@ -75,7 +75,24 @@ initSteamworks();
 function sanitizeSaveFilename(filename) {
   const raw = typeof filename === 'string' ? filename.trim() : '';
   const base = path.basename(raw || 'furry_town_cloud_v1.ddc');
-  return base.replace(/[^a-zA-Z0-9._-]/g, '_') || 'furry_town_cloud_v1.ddc';
+  const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!cleaned || cleaned === '.' || cleaned === '..' || cleaned.startsWith('.')) {
+    return 'furry_town_cloud_v1.ddc';
+  }
+  return cleaned;
+}
+
+function isSteamCloudEnabled() {
+  if (!steamConnected || !steamClient || !steamClient.cloud) return false;
+  const enabledForApp =
+    typeof steamClient.cloud.isEnabledForApp === 'function'
+      ? steamClient.cloud.isEnabledForApp()
+      : true;
+  const enabledForAccount =
+    typeof steamClient.cloud.isEnabledForAccount === 'function'
+      ? steamClient.cloud.isEnabledForAccount()
+      : true;
+  return Boolean(enabledForApp && enabledForAccount);
 }
 
 function getFallbackSavePath(filename) {
@@ -91,11 +108,7 @@ function writeCloudSave(filename, content) {
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.writeFile === 'function') {
     try {
-      const enabled =
-        typeof steamClient.cloud.isEnabledForApp === 'function'
-          ? steamClient.cloud.isEnabledForApp()
-          : true;
-      if (enabled) {
+      if (isSteamCloudEnabled()) {
         viaSteamCloud = Boolean(steamClient.cloud.writeFile(safeName, text));
       }
     } catch (err) {
@@ -143,14 +156,16 @@ function readCloudSave(filename) {
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.readFile === 'function') {
     try {
-      const exists =
-        typeof steamClient.cloud.fileExists === 'function'
-          ? steamClient.cloud.fileExists(safeName)
-          : true;
-      if (exists) {
-        const content = steamClient.cloud.readFile(safeName);
-        if (typeof content === 'string' && content.length > 0) {
-          return { ok: true, content, viaSteamCloud: true };
+      if (isSteamCloudEnabled()) {
+        const exists =
+          typeof steamClient.cloud.fileExists === 'function'
+            ? steamClient.cloud.fileExists(safeName)
+            : true;
+        if (exists) {
+          const content = steamClient.cloud.readFile(safeName);
+          if (typeof content === 'string' && content.length > 0) {
+            return { ok: true, content, viaSteamCloud: true };
+          }
         }
       }
     } catch (err) {

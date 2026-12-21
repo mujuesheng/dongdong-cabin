@@ -1200,7 +1200,25 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1209,23 +1227,6 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
-        return;
-      }
-
-      if (e.key === 'Escape') {
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
-          e.preventDefault();
-          e.stopPropagation();
-          modalRef.current.removeAttribute('data-px-fullscreen');
-          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        e.preventDefault();
-        soundEngine.playClick();
-        onClose();
         return;
       }
 
@@ -1269,8 +1270,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     open,
     phase,

@@ -1122,7 +1122,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     id: 'arcade_monopoly_tycoon',
     category: 'arcade',
     emoji: '◆',
-    title: '东东小镇大亨',
+    title: EDITION.isPureGame ? '福瑞小镇大亨' : '东东小镇大亨',
     desc: '在《福瑞大富翁·小镇环游》中赢下 1 场商业大亨冠军。',
     rewardCoins: 40,
     target: 1,

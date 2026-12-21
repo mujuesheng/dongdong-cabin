@@ -786,7 +786,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
             radius: 4.5,
           });
         }
-        const hitWall = en.x <= 38 || en.x >= room.width - 38;
+        const hitWall = (en.x <= 38 && en.vx <= 0) || (en.x >= room.width - 38 && en.vx >= 0);
         if (hitWall || rt.subTimerMs <= 0) {
           en.x = clampArenaX(room, en.x);
           en.vx = 0;
@@ -863,14 +863,17 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
   if (mv.kind === 'slam_quake') {
     const totalHops = Math.max(3, (mv.count ?? 3));
     if (rt.moveStage === 'windup') {
-      en.aiState = 'jump';
-      en.grounded = false;
-      en.vy = -11.4;
-      en.vx = Math.max(-9.4, Math.min(9.4, dx / 28));
-      rt.moveStage = 'active';
-      rt.subTimerMs = 1350;
-      triggerDangerGlint(rt, 'slam', 260, en.x + en.vx * 14, en.homeFloorY);
-      playDash();
+      en.aiState = 'telegraph';
+      if (rt.subTimerMs <= 0) {
+        en.aiState = 'jump';
+        en.grounded = false;
+        en.vy = -11.4;
+        en.vx = Math.max(-9.4, Math.min(9.4, dx / 28));
+        rt.moveStage = 'active';
+        rt.subTimerMs = 1350;
+        triggerDangerGlint(rt, 'slam', 260, en.x + en.vx * 14, en.homeFloorY);
+        playDash();
+      }
     } else if (rt.moveStage === 'active') {
       en.vy += 0.44 * step;
       en.x = clampArenaX(room, en.x + en.vx * step);
@@ -1443,7 +1446,7 @@ function updateAntiKitePunishCombo(
         radius: 5,
       });
     }
-    const hitWall = en.x <= 38 || en.x >= room.width - 38;
+    const hitWall = (en.x <= 38 && en.vx <= 0) || (en.x >= room.width - 38 && en.vx >= 0);
     if (hitWall || rt.antiKiteTimerMs <= 0) {
       en.x = clampArenaX(room, en.x);
       en.vx = 0;

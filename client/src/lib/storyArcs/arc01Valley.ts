@@ -957,7 +957,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         solvedMessage:
           '尖锐的静电啸叫戛然而止——一盘标着「10.14 00:04:17 · 协议生效」的原始磁带音轨，清晰地响彻了整座空旷的站台。',
       },
-      puzzleTriggerBeatIndex: 6,
+      puzzleTriggerBeatIndex: 5,
       introducesCastIds: ['wangcai_guard', 'rf_cui'],
       rewardCoins: 75,
       beats: [

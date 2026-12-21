@@ -966,6 +966,7 @@ export function PixelCoralIsland({
         );
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -975,13 +976,16 @@ export function PixelCoralIsland({
         }
         if (cameoResultRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           setCameoResult(null);
         } else if (activePanelRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActivePanel(null);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         }
@@ -1957,7 +1961,7 @@ export function PixelCoralIsland({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="summer" size={13} />
@@ -1992,7 +1996,7 @@ export function PixelCoralIsland({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 ${
             playerAction
               ? 'bottom-[max(4.5rem,calc(var(--safe-bottom)+3.5rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'
@@ -2123,10 +2127,10 @@ export function PixelCoralIsland({
         >
           <div
             data-px-theme="coral"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="summer" size={15} className="shrink-0" />
                 <span className="truncate">彩羽椰汁吧 · 调饮师「彩羽」</span>
@@ -2141,7 +2145,7 @@ export function PixelCoralIsland({
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <div className="px-card flex items-start gap-2.5 px-3 py-2.5">
                 <PixelPortrait npcId="parrot_bartender" speakerName="彩羽" size="sm" tone="wood" />
                 <p className="text-xs leading-relaxed font-bold">
@@ -2213,10 +2217,10 @@ export function PixelCoralIsland({
         >
           <div
             data-px-theme="ghostship"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
                 <span className="truncate">
@@ -2235,7 +2239,7 @@ export function PixelCoralIsland({
               </button>
             </div>
 
-            <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3.5 p-4 text-[var(--px-fg)]">
               <div className="px-card p-3 text-xs leading-relaxed font-semibold">
                 {ghostShipCleared
                   ? '海雾与幽影早已消散，晴朗星辉洒满焕然一新的黄金星潮帆船。洁白风帆缀着鎏金星辰罗盘，暖金船灯随澄澈碧潮轻摇——随时可以再次扬帆，重温那段传奇的海岛航海奇谭。'
@@ -2319,10 +2323,10 @@ export function PixelCoralIsland({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-sm"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">珊瑚帆船码头</span>
@@ -2336,7 +2340,7 @@ export function PixelCoralIsland({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
               <p className="px-card p-3">
                 海风轻拂白帆，珊瑚号小帆船已在木码头备好缆绳，准备扬帆返回明媚的「海滨小镇」吗？
               </p>
@@ -2379,10 +2383,10 @@ export function PixelCoralIsland({
           }}
         >
           <div
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={16} className="shrink-0" />
                 <span className="truncate">
@@ -2398,7 +2402,7 @@ export function PixelCoralIsland({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <p className="text-[11px] leading-relaxed font-semibold text-[var(--px-muted)]">
                 {activeNpcProfile.intro}
               </p>

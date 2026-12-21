@@ -1011,8 +1011,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1025,6 +1025,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -1033,13 +1034,12 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       const targetEl = e.target as HTMLElement | null;
       const tag = targetEl?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.repeat) return;
       const key = e.key.toLowerCase();
       if (key === 'p' || key === ' ') {
-        const focusedBtn = targetEl?.closest('button');
-        const isCardBtn = Boolean(focusedBtn?.classList.contains('fmm-card-scene'));
-        if (key === ' ' && !isCardBtn) {
-          e.preventDefault();
-          focusedBtn?.blur();
+        const focusedBtn = targetEl?.closest?.('button, a, [role="button"]');
+        if (key === ' ' && focusedBtn) {
+          return;
         }
         if (peekCharges > 0 && !isPeeking && !isBusy && status !== 'won') {
           e.preventDefault();
@@ -1053,8 +1053,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose, peekCharges, isPeeking, isBusy, status, handleActivatePeek, startBoard, difficultyId]);
 
   const handleCardClick = useCallback(
@@ -1308,7 +1308,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         return {
           gridClass: 'grid-cols-6 gap-1.5',
           maxWidthClass: 'max-w-[580px]',
-          heightClass: 'h-[60px] sm:h-[68px]',
+          heightClass: 'h-[60px] sm:h-[68px] [@media(max-height:660px)]:h-[56px]',
           spriteClass: 'w-6 h-6 sm:w-7 sm:h-7',
           labelClass: 'text-[9px] sm:text-[10px]',
           showTag: false,
@@ -1541,7 +1541,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2 p-2 sm:p-2.5 overflow-y-auto md:overflow-hidden">
           {/* Card Board Arena */}
           <div
-            className={`relative flex-1 min-w-0 flex flex-col items-center justify-center border-2 bg-gradient-to-br p-2 sm:p-2.5 ${difficulty.boardTintClass}`}
+            className={`relative flex-1 shrink-0 md:shrink min-w-0 md:min-h-0 md:overflow-y-auto flex flex-col items-center border-2 bg-gradient-to-br p-2 sm:p-2.5 ${difficulty.boardTintClass}`}
           >
             {/* Peek Active Banner */}
             {isPeeking && (
@@ -1552,7 +1552,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             )}
 
             {/* 3D Memory Grid */}
-            <div className={`w-full ${cardLayout.maxWidthClass} grid ${cardLayout.gridClass}`}>
+            <div className={`w-full ${cardLayout.maxWidthClass} grid ${cardLayout.gridClass} my-auto`}>
               {cards.map((card) => {
                 const isFaceUp = card.flipped || card.matched || isPeeking;
                 const isMismatch = mismatchUids.includes(card.uid);
@@ -1811,7 +1811,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           </div>
 
           {/* Right HUD & Skill Panel */}
-          <div className="w-full md:w-[238px] shrink-0 flex flex-col gap-2">
+          <div className="w-full md:w-[238px] md:min-h-0 md:overflow-y-auto shrink-0 flex flex-col gap-2">
             {/* Live Match Stats */}
             <div className="px-card p-2.5 space-y-2">
               <div className="grid grid-cols-2 gap-1.5">

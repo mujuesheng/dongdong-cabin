@@ -789,6 +789,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   }, [open, clearAllTimers]);
 
   const handleRestart = useCallback(() => {
+    clearAllTimers();
+    setToasts([]);
+    setBoardShake(false);
     soundEngine.playClick();
     const freshTiles = createInitialTiles();
     const maxInit = freshTiles.reduce((m, t) => Math.max(m, t.value), 2);
@@ -821,7 +824,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       persistSaveData(next);
       return next;
     });
-  }, [createInitialTiles]);
+  }, [clearAllTimers, createInitialTiles]);
 
   const handleUndo = useCallback(() => {
     const cur = stateRef.current;
@@ -1053,8 +1056,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1067,6 +1070,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -1093,8 +1097,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       }
     };
 
-    window.addEventListener('keydown', onKeyDown, { capture: true });
-    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose, handleMove]);
 
   const discoveredSet = useMemo(() => new Set<number>(saveData.discoveredTiers), [saveData.discoveredTiers]);

@@ -28,13 +28,16 @@ import {
   RARITY_META,
   TOTAL_WEAPON_COUNT,
   type FurryClassId,
+  type FurryWeaponDef,
   type FurryWeaponId,
   type WeaponBehavior,
   type WeaponRarity,
 } from '../lib/furryWeapons';
 import type { DungeonStage, DungeonSubFloor, EventKind } from '../lib/roguelikeDungeon';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, setTownHoneyCoins } from '../lib/townEconomy';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface AdminDebugModalProps {
   unlocked: boolean;
@@ -72,13 +75,58 @@ const RARITY_FILTERS: { id: 'all' | WeaponRarity; label: string }[] = [
   { id: 'legendary', label: '传奇' },
 ];
 
-const CLASS_EMOJI: Record<FurryClassId, string> = {
-  warrior: '⚔️',
-  ranger: '🏹',
-  mage: '🔮',
-  summoner: '🐾',
-  student: '🎓',
+const CLASS_ICON: Record<FurryClassId, PixelUiIconName> = {
+  warrior: 'sword',
+  ranger: 'bow',
+  mage: 'wand',
+  summoner: 'paw',
+  student: 'book',
 };
+
+const BIOME_ICON_MAP: Record<BiomeBackdropStyle, PixelUiIconName> = {
+  forest: 'spring',
+  temple: 'hall',
+  snow: 'winter',
+  fungal: 'sparkle',
+  swamp: 'rain',
+  candy: 'honey',
+  sakura: 'spring',
+  toybox: 'chest',
+  castle: 'shield',
+  crystal: 'star',
+  school: 'books',
+  office: 'notes',
+  prison: 'lock',
+  pyramid: 'sun',
+  steampunk: 'settings',
+  library: 'book',
+  volcano: 'sunset',
+  alien: 'cube3d',
+  cyber: 'arcade',
+  ocean: 'compass',
+  astral: 'star',
+  graveyard: 'skull',
+  palace: 'crown',
+  matrix: 'keyboard',
+};
+
+function resolveWeaponIcon(weapon: FurryWeaponDef): PixelUiIconName {
+  if (weapon.rainbow) return 'sparkle';
+  if (weapon.burn) return 'firework';
+  if (weapon.chainJumps && weapon.chainJumps > 0) return 'star';
+  switch (weapon.classId) {
+    case 'warrior':
+      return weapon.supportsPogo ? 'sword' : 'dungeon';
+    case 'ranger':
+      return 'bow';
+    case 'mage':
+      return 'wand';
+    case 'summoner':
+      return 'paw';
+    case 'student':
+      return 'book';
+  }
+}
 
 const BEHAVIOR_LABELS: Partial<Record<WeaponBehavior, string>> = {
   meleeSlash: '近战斩击',
@@ -108,36 +156,36 @@ const BEHAVIOR_LABELS: Partial<Record<WeaponBehavior, string>> = {
   summonWhip: '召唤长鞭',
 };
 
-const ENEMY_OPTIONS: { kind: EnemyKind; emoji: string; name: string; desc: string }[] = [
-  { kind: 'slime', emoji: '🟢', name: '史莱姆', desc: '弹跳史莱姆' },
-  { kind: 'crawler', emoji: '🪲', name: '爬虫', desc: '装甲冲锋 / 吐毒' },
-  { kind: 'goblin', emoji: '👺', name: '哥布林', desc: '投掷抛物线炸弹' },
-  { kind: 'furryMerc', emoji: '🐺', name: '狼刃雇佣兵', desc: '近战蓄力突刺斩' },
-  { kind: 'furryCrossbow', emoji: '🏹', name: '福瑞弩手', desc: '激光瞄准高速弩箭' },
-  { kind: 'fungalSpore', emoji: '🦋', name: '孢子飞蛾', desc: '浮空漂浮孢子球' },
-  { kind: 'crystalGolem', emoji: '💎', name: '紫晶傀儡', desc: '重型震地冲击波' },
-  { kind: 'astralMage', emoji: '🦉', name: '星穹法师', desc: '悬空三星爆发弹' },
-  { kind: 'boarCharger', emoji: '🐗', name: '狂暴野猪', desc: '蓄力刨蹄直线冲锋' },
-  { kind: 'mantisAssassin', emoji: '🦗', name: '暗影螳螂', desc: '闪现背刺+双爪斩' },
-  { kind: 'shieldKnight', emoji: '🛡️', name: '重盾铁卫犬', desc: '正面格挡+盾冲震波' },
-  { kind: 'yetiCrusher', emoji: '🐻', name: '雪原巨熊', desc: '跳砸双震荡波+冰坠' },
-  { kind: 'mimicBox', emoji: '📦', name: '伪装宝箱怪', desc: '张口扑咬+弹跳利齿' },
-  { kind: 'sawDrone', emoji: '⚙️', name: '锯刃无人机', desc: '锁敌高速锯轮俯冲' },
-  { kind: 'skeletonWarrior', emoji: '💀', name: '骸骨剑士', desc: '骨刃突刺+回旋骨镖' },
-  { kind: 'candyBazooka', emoji: '🍬', name: '糖果礼花炮', desc: '空中裂变6向子母弹' },
-  { kind: 'chalkSniper', emoji: '✏️', name: '粉笔狙击猫', desc: '红线瞄准3连弹跳粉笔' },
-  { kind: 'mortarTurtle', emoji: '🐢', name: '重炮龟炮手', desc: '3连高抛迫击炮弹' },
-  { kind: 'flamethrowerImp', emoji: '🔥', name: '喷火小恶魔', desc: '5连扇形火焰喷射' },
-  { kind: 'laserTurret', emoji: '📡', name: '激光浮游炮', desc: '红线锁敌4连电磁束' },
-  { kind: 'boomerangFox', emoji: '🦊', name: '飞镖忍狐', desc: '灵巧跳跃+双回旋镖' },
-  { kind: 'spiralWeaver', emoji: '🌀', name: '织法星枭', desc: '旋转6向螺旋弹幕' },
-  { kind: 'frostWisp', emoji: '❄️', name: '极寒冰霜灵', desc: '8向菱形冰晶环爆发' },
-  { kind: 'thunderHawk', emoji: '⚡', name: '雷鸣猎鹰', desc: '高空掠过垂直落雷' },
-  { kind: 'acidPuffer', emoji: '🐡', name: '剧毒河豚', desc: '膨胀示警+8向毒刺环' },
-  { kind: 'necroAcolyte', emoji: '👻', name: '幽冥唤灵巫', desc: '闪现+慢速追踪灵骷' },
-  { kind: 'magmaElemental', emoji: '🌋', name: '熔岩巨灵', desc: '三连震荡波+喷涌熔岩' },
-  { kind: 'cyberHacker', emoji: '💻', name: '赛博黑客猫', desc: '故障瞬移+双螺旋波束' },
-  { kind: 'boss', emoji: '👑', name: '阶段首领', desc: '当前主题大 Boss' },
+const ENEMY_OPTIONS: { kind: EnemyKind; icon: PixelUiIconName; name: string; desc: string }[] = [
+  { kind: 'slime', icon: 'sparkle', name: '史莱姆', desc: '弹跳史莱姆' },
+  { kind: 'crawler', icon: 'dungeon', name: '爬虫', desc: '装甲冲锋 / 吐毒' },
+  { kind: 'goblin', icon: 'firework', name: '哥布林', desc: '投掷抛物线炸弹' },
+  { kind: 'furryMerc', icon: 'sword', name: '狼刃雇佣兵', desc: '近战蓄力突刺斩' },
+  { kind: 'furryCrossbow', icon: 'bow', name: '福瑞弩手', desc: '激光瞄准高速弩箭' },
+  { kind: 'fungalSpore', icon: 'spring', name: '孢子飞蛾', desc: '浮空漂浮孢子球' },
+  { kind: 'crystalGolem', icon: 'star', name: '紫晶傀儡', desc: '重型震地冲击波' },
+  { kind: 'astralMage', icon: 'wand', name: '星穹法师', desc: '悬空三星爆发弹' },
+  { kind: 'boarCharger', icon: 'warning', name: '狂暴野猪', desc: '蓄力刨蹄直线冲锋' },
+  { kind: 'mantisAssassin', icon: 'sword', name: '暗影螳螂', desc: '闪现背刺+双爪斩' },
+  { kind: 'shieldKnight', icon: 'shield', name: '重盾铁卫犬', desc: '正面格挡+盾冲震波' },
+  { kind: 'yetiCrusher', icon: 'winter', name: '雪原巨熊', desc: '跳砸双震荡波+冰坠' },
+  { kind: 'mimicBox', icon: 'chest', name: '伪装宝箱怪', desc: '张口扑咬+弹跳利齿' },
+  { kind: 'sawDrone', icon: 'settings', name: '锯刃无人机', desc: '锁敌高速锯轮俯冲' },
+  { kind: 'skeletonWarrior', icon: 'skull', name: '骸骨剑士', desc: '骨刃突刺+回旋骨镖' },
+  { kind: 'candyBazooka', icon: 'honey', name: '糖果礼花炮', desc: '空中裂变6向子母弹' },
+  { kind: 'chalkSniper', icon: 'notes', name: '粉笔狙击猫', desc: '红线瞄准3连弹跳粉笔' },
+  { kind: 'mortarTurtle', icon: 'shield', name: '重炮龟炮手', desc: '3连高抛迫击炮弹' },
+  { kind: 'flamethrowerImp', icon: 'firework', name: '喷火小恶魔', desc: '5连扇形火焰喷射' },
+  { kind: 'laserTurret', icon: 'cube3d', name: '激光浮游炮', desc: '红线锁敌4连电磁束' },
+  { kind: 'boomerangFox', icon: 'paw', name: '飞镖忍狐', desc: '灵巧跳跃+双回旋镖' },
+  { kind: 'spiralWeaver', icon: 'wand', name: '织法星枭', desc: '旋转6向螺旋弹幕' },
+  { kind: 'frostWisp', icon: 'winter', name: '极寒冰霜灵', desc: '8向菱形冰晶环爆发' },
+  { kind: 'thunderHawk', icon: 'star', name: '雷鸣猎鹰', desc: '高空掠过垂直落雷' },
+  { kind: 'acidPuffer', icon: 'rain', name: '剧毒河豚', desc: '膨胀示警+8向毒刺环' },
+  { kind: 'necroAcolyte', icon: 'skull', name: '幽冥唤灵巫', desc: '闪现+慢速追踪灵骷' },
+  { kind: 'magmaElemental', icon: 'sunset', name: '熔岩巨灵', desc: '三连震荡波+喷涌熔岩' },
+  { kind: 'cyberHacker', icon: 'arcade', name: '赛博黑客猫', desc: '故障瞬移+双螺旋波束' },
+  { kind: 'boss', icon: 'crown', name: '阶段首领', desc: '当前主题大 Boss' },
 ];
 
 const SKILL_LABELS: Record<BiomeSignatureSkill, string> = {
@@ -165,49 +213,49 @@ const SKILL_LABELS: Record<BiomeSignatureSkill, string> = {
 
 const NPC_OPTIONS: {
   kind: EventKind;
-  emoji: string;
+  icon: PixelUiIconName;
   label: string;
   desc: string;
   accentClass: string;
 }[] = [
   {
     kind: 'instructor',
-    emoji: '🐕',
+    icon: 'paw',
     label: '召唤柯基教官',
     desc: '打开柯基教官金币天赋特训营',
     accentClass: 'border-amber-400/60 bg-amber-950/50 hover:border-amber-300 text-amber-100',
   },
   {
     kind: 'blacksmith',
-    emoji: '🐻',
+    icon: 'sword',
     label: '召唤棕熊铁匠',
     desc: '棕熊铁匠打造/重铸强化武器',
     accentClass: 'border-orange-400/60 bg-orange-950/50 hover:border-orange-300 text-orange-100',
   },
   {
     kind: 'tavern',
-    emoji: '🐱',
+    icon: 'honey',
     label: '召唤橘猫酒馆',
     desc: '橘猫店长饮品增益与休整补给',
     accentClass: 'border-yellow-400/60 bg-yellow-950/50 hover:border-yellow-300 text-yellow-100',
   },
   {
     kind: 'mercenary',
-    emoji: '🐺',
+    icon: 'shield',
     label: '召唤雇佣兵',
     desc: '雇佣兽耳战友并肩作战',
     accentClass: 'border-emerald-400/60 bg-emerald-950/50 hover:border-emerald-300 text-emerald-100',
   },
   {
     kind: 'fountain',
-    emoji: '⛲',
+    icon: 'sparkle',
     label: '许愿灵泉',
     desc: '回复生命 / 神秘祝福',
     accentClass: 'border-sky-400/60 bg-sky-950/50 hover:border-sky-300 text-sky-100',
   },
   {
     kind: 'gacha',
-    emoji: '🎰',
+    icon: 'fortune',
     label: '幸运盲盒',
     desc: '扭蛋机抽取随机惊喜',
     accentClass: 'border-fuchsia-400/60 bg-fuchsia-950/50 hover:border-fuchsia-300 text-fuchsia-100',
@@ -235,6 +283,7 @@ export function AdminDebugModal({
   onSpawnEventNpc,
 }: AdminDebugModalProps): JSX.Element {
   // Password gate state
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -299,13 +348,29 @@ export function AdminDebugModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (e.key === 'Escape') {
+      if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.isComposing || e.keyCode === 229) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
-        soundEngine.playClick();
-        onClose();
+        e.stopImmediatePropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
@@ -414,7 +479,8 @@ export function AdminDebugModal({
         onTouchStart={(e) => e.stopPropagation()}
       >
         <div
-          className="px-modal my-auto w-full max-w-md"
+          ref={modalRef}
+          className="px-modal my-auto max-h-full w-full max-w-md"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head">
@@ -469,12 +535,15 @@ export function AdminDebugModal({
               </div>
             )}
 
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-[11px] text-slate-400">
-              💡 使用东东的小屋后台管理员密码（默认{' '}
-              <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-amber-300">
-                admin123
-              </code>
-              ）
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-[11px] text-slate-400">
+              <PixelUiIcon name="guide" size={13} />
+              <span>
+                使用{EDITION.isPureGame ? '福瑞小镇' : '东东的小屋'}后台管理员密码（默认{' '}
+                <code className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-amber-300">
+                  admin123
+                </code>
+                ）
+              </span>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1">
@@ -509,20 +578,22 @@ export function AdminDebugModal({
       aria-modal="true"
       aria-label="管理员作弊台"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-2.5 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2.5 sm:p-4"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >
       <div
-        className="px-modal my-auto max-h-[92dvh] w-full max-w-5xl"
+        ref={modalRef}
+        className="px-modal flex h-full max-h-full w-full max-w-5xl flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Console Header */}
-        <div className="px-modal-head flex-wrap gap-2">
+        <div className="px-modal-head shrink-0 flex-wrap gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-black tracking-wide sm:text-base">
-              🛠️ 管理员作弊台
+            <h2 className="inline-flex items-center gap-1.5 text-sm font-black tracking-wide sm:text-base">
+              <PixelUiIcon name="admin" size={16} />
+              <span>管理员作弊台</span>
             </h2>
             <span className="px-plate font-mono text-[11px]">
               {currentStage}-{currentSubFloor}
@@ -559,16 +630,17 @@ export function AdminDebugModal({
         </div>
 
         {/* 4-Tab Bar */}
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-800 bg-slate-900/80 px-5 py-2.5">
+        <div className="flex shrink-0 flex-wrap gap-1.5 border-b border-slate-800 bg-slate-900/80 px-5 py-2.5">
           {(
             [
-              { id: 'stage', label: '🗺️ 地图与关卡', icon: MapIcon },
-              { id: 'weapons', label: `⚔️ 全武器库 (${TOTAL_WEAPON_COUNT})`, icon: Swords },
-              { id: 'enemies', label: '👾 生成敌人', icon: Skull },
-              { id: 'status', label: '⚡ 状态与特殊NPC', icon: Zap },
+              { id: 'stage', label: '地图与关卡', icon: MapIcon },
+              { id: 'weapons', label: `全武器库 (${TOTAL_WEAPON_COUNT})`, icon: Swords },
+              { id: 'enemies', label: '生成敌人', icon: Skull },
+              { id: 'status', label: '状态与特殊NPC', icon: Zap },
             ] as const
           ).map((tab) => {
             const active = activeTab === tab.id;
+            const TabIcon = tab.icon;
             return (
               <button
                 key={tab.id}
@@ -577,20 +649,21 @@ export function AdminDebugModal({
                   soundEngine.playClick();
                   setActiveTab(tab.id);
                 }}
-                className={`rounded-xl border px-3.5 py-2 text-xs font-black transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-black transition ${
                   active
                     ? 'border-amber-300/80 bg-amber-500/20 text-amber-200 shadow-[0_0_16px_rgba(250,204,21,0.2)]'
                     : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-100'
                 }`}
               >
-                {tab.label}
+                <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {/* ================================================================ */}
           {/* TAB 1: Map & Stage Jumper (All 24 Biomes)                        */}
           {/* ================================================================ */}
@@ -630,14 +703,14 @@ export function AdminDebugModal({
                           soundEngine.playClick();
                           setSelectedSubFloor(sf);
                         }}
-                        className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-black transition ${
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-mono text-xs font-black transition ${
                           selectedSubFloor === sf
                             ? 'border-amber-400 bg-amber-500/25 text-amber-100'
                             : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500 hover:text-white'
                         }`}
                       >
-                        {selectedStage}-{sf}
-                        {sf === 5 ? ' 👑' : ''}
+                        <span>{selectedStage}-{sf}</span>
+                        {sf === 5 && <PixelUiIcon name="crown" size={12} />}
                       </button>
                     ))}
                   </div>
@@ -653,7 +726,7 @@ export function AdminDebugModal({
                   className="inline-flex items-center gap-1.5 rounded-xl border-2 border-indigo-400/80 bg-indigo-600/30 px-4 py-2 text-xs font-black text-indigo-100 transition hover:bg-indigo-500/40"
                 >
                   <Dices className="h-4 w-4" />
-                  🎲 随机本层主题
+                  <span>随机本层主题</span>
                 </button>
               </div>
 
@@ -679,30 +752,31 @@ export function AdminDebugModal({
                           <button
                             key={biome.id}
                             type="button"
-                            onClick={() => {
-                              soundEngine.playSecretUnlock();
-                              onJumpToStage(selectedStage, selectedSubFloor, biome.id);
-                              showToast(`已跳转：${biome.emoji} ${biome.name} (${selectedStage}-${selectedSubFloor})`);
-                            }}
-                            className={`group relative flex flex-col rounded-xl border-2 p-2.5 text-left transition ${
-                              isCurrent
-                                ? 'border-sky-400 bg-sky-950/60 shadow-[0_0_18px_rgba(56,189,248,0.28)]'
-                                : biome.isSecret
-                                  ? 'border-fuchsia-500/60 bg-fuchsia-950/35 hover:border-fuchsia-300 hover:bg-fuchsia-950/55'
-                                  : 'border-slate-800 bg-slate-900/75 hover:border-amber-400/70 hover:bg-slate-900'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-lg leading-none">{biome.emoji}</span>
-                              <div className="flex items-center gap-1">
-                                <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] font-black text-slate-300">
-                                  S{biome.stage}
-                                </span>
-                                {biome.isSecret && (
-                                  <span className="rounded bg-fuchsia-500/30 px-1.5 py-0.5 text-[9px] font-black text-fuchsia-200">
-                                    ✨隐藏
+                              onClick={() => {
+                                soundEngine.playSecretUnlock();
+                                onJumpToStage(selectedStage, selectedSubFloor, biome.id);
+                                showToast(`已跳转：${biome.name} (${selectedStage}-${selectedSubFloor})`);
+                              }}
+                              className={`group relative flex flex-col rounded-xl border-2 p-2.5 text-left transition ${
+                                isCurrent
+                                  ? 'border-sky-400 bg-sky-950/60 shadow-[0_0_18px_rgba(56,189,248,0.28)]'
+                                  : biome.isSecret
+                                    ? 'border-fuchsia-500/60 bg-fuchsia-950/35 hover:border-fuchsia-300 hover:bg-fuchsia-950/55'
+                                    : 'border-slate-800 bg-slate-900/75 hover:border-amber-400/70 hover:bg-slate-900'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={18} />
+                                <div className="flex items-center gap-1">
+                                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] font-black text-slate-300">
+                                    S{biome.stage}
                                   </span>
-                                )}
+                                  {biome.isSecret && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-fuchsia-500/30 px-1.5 py-0.5 text-[9px] font-black text-fuchsia-200">
+                                      <PixelUiIcon name="sparkle" size={10} />
+                                      <span>隐藏</span>
+                                    </span>
+                                  )}
                                 {isCurrent && (
                                   <span className="rounded bg-sky-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
                                     当前
@@ -728,9 +802,9 @@ export function AdminDebugModal({
           {/* TAB 2: Full Weapon Armory (117+)                                 */}
           {/* ================================================================ */}
           {activeTab === 'weapons' && (
-            <div className="space-y-3">
+            <div className="flex h-full min-h-0 flex-col gap-3">
               {/* Filter Bar */}
-              <div className="flex flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
+              <div className="flex shrink-0 flex-col gap-2.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* Class Pills */}
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -814,7 +888,7 @@ export function AdminDebugModal({
               </div>
 
               {/* Scrollable Weapon Grid */}
-              <div className="grid max-h-[48vh] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid min-h-[120px] flex-1 content-start grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredWeapons.map((w) => {
                   const rm = RARITY_META[w.rarity];
                   const justGranted = lastGrantedId === w.id;
@@ -828,7 +902,7 @@ export function AdminDebugModal({
                         soundEngine.playSecretUnlock();
                         onGrantWeapon(w.id);
                         setLastGrantedId(w.id);
-                        showToast(`已发放武器：${w.emoji} ${w.name}`);
+                        showToast(`已发放武器：${w.name}`);
                         if (grantTimerRef.current) window.clearTimeout(grantTimerRef.current);
                         grantTimerRef.current = window.setTimeout(() => setLastGrantedId(null), 1200);
                       }}
@@ -838,22 +912,30 @@ export function AdminDebugModal({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="text-lg leading-none">{w.emoji}</span>
+                          <PixelUiIcon name={resolveWeaponIcon(w)} size={18} />
                           <div className="min-w-0">
                             <div className="truncate text-xs font-black text-white">{w.name}</div>
                             <div className="truncate text-[10px] opacity-70">{w.enName}</div>
                           </div>
                         </div>
                         <span
-                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}
+                          className={`inline-flex shrink-0 items-center gap-0.5 rounded-md border px-1.5 py-0.5 text-[10px] font-black ${rm.badgeClass}`}
                         >
-                          {justGranted ? '✓ 已发放' : rm.label}
+                          {justGranted ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              <span>已发放</span>
+                            </>
+                          ) : (
+                            rm.label
+                          )}
                         </span>
                       </div>
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[10px] font-bold">
                         <span className="inline-flex items-center gap-1 rounded bg-slate-950/70 px-1.5 py-0.5 text-amber-200">
-                          {CLASS_EMOJI[w.classId]} 伤害 {w.damage}
+                          <PixelUiIcon name={CLASS_ICON[w.classId]} size={12} />
+                          <span>伤害 {w.damage}</span>
                         </span>
                         <span className="rounded bg-slate-950/70 px-1.5 py-0.5 text-sky-200">
                           {behaviorLabel}
@@ -876,8 +958,8 @@ export function AdminDebugModal({
           {/* TAB 3: Enemy Spawner (480 Biome-Native Enemies + 29 Base Kinds)  */}
           {/* ================================================================ */}
           {activeTab === 'enemies' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex h-full min-h-0 flex-col gap-3">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -885,13 +967,14 @@ export function AdminDebugModal({
                       soundEngine.playClick();
                       setEnemyBrowseMode('biome480');
                     }}
-                    className={`rounded-xl border-2 px-3 py-1.5 text-xs font-black transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition ${
                       enemyBrowseMode === 'biome480'
                         ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                         : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-white'
                     }`}
                   >
-                    🌍 24 地图专属敌人 ({TOTAL_BIOME_ENEMY_COUNT} 种)
+                    <PixelUiIcon name="map" size={13} />
+                    <span>24 地图专属敌人 ({TOTAL_BIOME_ENEMY_COUNT} 种)</span>
                   </button>
                   <button
                     type="button"
@@ -899,13 +982,14 @@ export function AdminDebugModal({
                       soundEngine.playClick();
                       setEnemyBrowseMode('archetype');
                     }}
-                    className={`rounded-xl border-2 px-3 py-1.5 text-xs font-black transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition ${
                       enemyBrowseMode === 'archetype'
                         ? 'border-sky-400 bg-sky-500/20 text-sky-100'
                         : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-white'
                     }`}
                   >
-                    ⚙️ 29 种基础原型 + 首领
+                    <PixelUiIcon name="settings" size={13} />
+                    <span>29 种基础原型 + 首领</span>
                   </button>
                 </div>
                 <span className="text-[11px] font-bold text-slate-400">
@@ -914,9 +998,9 @@ export function AdminDebugModal({
               </div>
 
               {enemyBrowseMode === 'biome480' ? (
-                <div className="space-y-3">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
                   {/* 24-Biome Quick Picker */}
-                  <div className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/75 p-2.5">
+                  <div className="flex max-h-[34%] shrink-0 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900/75 p-2.5">
                     {DUNGEON_BIOMES.map((b) => {
                       const active = enemyBiomeFilter === b.backdropStyle;
                       return (
@@ -928,20 +1012,21 @@ export function AdminDebugModal({
                             setEnemyBiomeFilter(b.backdropStyle);
                             setSelectedBiomeSpecId(BIOME_ENEMY_CATALOG[b.backdropStyle][0].id);
                           }}
-                          className={`rounded-lg border px-2 py-1 text-[11px] font-black transition ${
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-black transition ${
                             active
                               ? 'border-amber-300 bg-amber-500/25 text-amber-100'
                               : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'
                           }`}
                         >
-                          {b.emoji} {b.name}
+                          <PixelUiIcon name={BIOME_ICON_MAP[b.backdropStyle]} size={12} />
+                          <span>{b.name}</span>
                         </button>
                       );
                     })}
                   </div>
 
                   {/* 20 Native Enemies of Selected Biome */}
-                  <div className="grid max-h-[34vh] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                  <div className="grid min-h-[120px] flex-1 content-start grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
                     {BIOME_ENEMY_CATALOG[enemyBiomeFilter].map((spec) => {
                       const active = selectedBiomeSpecId === spec.id;
                       return (
@@ -966,8 +1051,9 @@ export function AdminDebugModal({
                             <span className="truncate text-xs font-black text-white">{spec.name}</span>
                           </div>
                           <div className="mt-1.5 flex items-center justify-between gap-1 text-[10px] font-bold">
-                            <span className="truncate rounded bg-slate-950/80 px-1.5 py-0.5 text-amber-200">
-                              ⚡ {SKILL_LABELS[spec.combat.skill]}
+                            <span className="inline-flex min-w-0 items-center gap-1 truncate rounded bg-slate-950/80 px-1.5 py-0.5 text-amber-200">
+                              <Zap className="h-3 w-3 shrink-0 text-amber-300" />
+                              <span className="truncate">{SKILL_LABELS[spec.combat.skill]}</span>
                             </span>
                             <span className="shrink-0 text-slate-400">
                               ×{spec.combat.hpMult.toFixed(2)}HP
@@ -979,9 +1065,9 @@ export function AdminDebugModal({
                   </div>
                 </div>
               ) : (
-                <div>
-                  <div className="mb-2 text-xs font-black text-slate-300">选择基础原型或 Boss：</div>
-                  <div className="grid max-h-[38vh] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="mb-2 shrink-0 text-xs font-black text-slate-300">选择基础原型或 Boss：</div>
+                  <div className="grid min-h-[120px] flex-1 content-start grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
                     {ENEMY_OPTIONS.map((opt) => {
                       const active = selectedEnemy === opt.kind;
                       const isBossOpt = opt.kind === 'boss';
@@ -1001,8 +1087,8 @@ export function AdminDebugModal({
                               : 'border-slate-800 bg-slate-900/75 hover:border-slate-600'
                           }`}
                         >
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/80 text-xl">
-                            {opt.emoji}
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/80">
+                            <PixelUiIcon name={opt.icon} size={20} />
                           </div>
                           <div className="min-w-0">
                             <div className="truncate text-xs font-black text-white">{opt.name}</div>
@@ -1016,7 +1102,7 @@ export function AdminDebugModal({
               )}
 
               {/* Quantity + Elite Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-black text-slate-300">生成数量：</span>
                   {SPAWN_COUNTS.map((cnt) => (
@@ -1048,12 +1134,15 @@ export function AdminDebugModal({
                     }}
                     className="h-4 w-4 accent-orange-500"
                   />
-                  <span className="text-xs font-black text-orange-200">🔥 精英强化（高血量/紫橙光环）</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-black text-orange-200">
+                    <PixelUiIcon name="firework" size={13} />
+                    <span>精英强化（高血量/紫橙光环）</span>
+                  </span>
                 </label>
               </div>
 
               {/* Action Buttons */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid shrink-0 grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1075,7 +1164,7 @@ export function AdminDebugModal({
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-5 py-3.5 text-sm font-black text-slate-950 shadow-[0_0_24px_rgba(251,146,60,0.35)] transition hover:brightness-110 active:scale-[0.98]"
                 >
                   <Zap className="h-4 w-4" />
-                  ⚡ 在前方生成敌人
+                  <span>在前方生成敌人</span>
                 </button>
 
                 <button
@@ -1088,7 +1177,7 @@ export function AdminDebugModal({
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-rose-400/80 bg-rose-950/75 px-5 py-3.5 text-sm font-black text-rose-100 transition hover:border-rose-300 hover:bg-rose-900/90 active:scale-[0.98]"
                 >
                   <Trash2 className="h-4 w-4" />
-                  🧹 一键清空当前房敌人
+                  <span>一键清空当前房敌人</span>
                 </button>
               </div>
             </div>
@@ -1102,7 +1191,10 @@ export function AdminDebugModal({
               {/* Quick Player Buffs + Arbitrary Gold & Town Honey Coin Editors */}
               <div className="space-y-3">
                 <div className="px-card space-y-2.5 p-3">
-                  <div className="text-xs font-black text-amber-200">🪙 地牢局内金币自由调整：</div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-black text-amber-200">
+                    <PixelUiIcon name="coin" size={14} />
+                    <span>地牢局内金币自由调整：</span>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       type="number"
@@ -1144,7 +1236,10 @@ export function AdminDebugModal({
 
                 <div className="px-card space-y-2.5 p-3">
                   <div className="flex items-center justify-between text-xs font-black text-amber-200">
-                    <span>🍯 全站通用蜜罐币直接设定：</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>全站通用蜜罐币直接设定：</span>
+                    </span>
                     <span className="px-plate">当前 {getTownHoneyCoins().toLocaleString()}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1164,7 +1259,7 @@ export function AdminDebugModal({
                         const next = setTownHoneyCoins(Number(townCoinsInput) || 0);
                         setTownCoinsInput(String(next));
                         soundEngine.playSecretUnlock();
-                        showToast(`通用蜜罐币已设为 ${next.toLocaleString()} 🍯`);
+                        showToast(`通用蜜罐币已设为 ${next.toLocaleString()}`);
                       }}
                       className="px-btn px-btn-accent"
                     >
@@ -1178,7 +1273,7 @@ export function AdminDebugModal({
                           const next = setTownHoneyCoins(val);
                           setTownCoinsInput(String(next));
                           soundEngine.playSecretUnlock();
-                          showToast(`通用蜜罐币已设为 ${next.toLocaleString()} 🍯`);
+                          showToast(`通用蜜罐币已设为 ${next.toLocaleString()}`);
                         }}
                         className="px-btn"
                       >
@@ -1198,7 +1293,7 @@ export function AdminDebugModal({
                   className="px-btn px-btn-accent w-full py-2.5 text-xs"
                 >
                   <Heart className="h-4 w-4" />
-                  <span>💖 满血满魂 + 10 召唤栏位</span>
+                  <span>满血满魂 + 10 召唤栏位</span>
                 </button>
               </div>
 
@@ -1216,11 +1311,11 @@ export function AdminDebugModal({
                       onClick={() => {
                         soundEngine.playSecretUnlock();
                         onSpawnEventNpc(npc.kind);
-                        showToast(`已在身旁召唤：${npc.emoji} ${npc.label}`);
+                        showToast(`已在身旁召唤：${npc.label}`);
                       }}
                       className={`flex items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition active:scale-[0.98] ${npc.accentClass}`}
                     >
-                      <span className="text-2xl leading-none">{npc.emoji}</span>
+                      <PixelUiIcon name={npc.icon} size={22} />
                       <div className="min-w-0">
                         <div className="truncate text-xs font-black">{npc.label}</div>
                         <div className="truncate text-[10px] opacity-75">{npc.desc}</div>
@@ -1234,8 +1329,11 @@ export function AdminDebugModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/90 px-5 py-2.5 text-[11px] text-slate-400">
-          <span>⚙️ 管理员调试操作实时生效，按 ESC 随时返回地牢测试</span>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/90 px-5 py-2.5 text-[11px] text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <PixelUiIcon name="settings" size={13} />
+            <span>管理员调试操作实时生效，按 ESC 随时返回地牢测试</span>
+          </span>
           <button
             type="button"
             onClick={handleClose}

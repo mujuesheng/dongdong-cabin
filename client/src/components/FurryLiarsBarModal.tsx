@@ -1139,11 +1139,12 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1152,12 +1153,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
   }, [open, onClose]);
 
   const buildInitialSeats = useCallback((): SeatState[] => {
@@ -1448,7 +1450,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             const table = activeTableRef.current;
             const prize = isFreePracticeRef.current ? 0 : table.winReward;
             if (prize > 0) {
-              const nextBalance = addTownHoneyCoins(prize);
+              const principal = Math.min(prize, table.entryFee);
+              const profit = Math.max(0, prize - principal);
+              let nextBalance = getTownHoneyCoins();
+              if (principal > 0) {
+                nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
+              }
+              if (profit > 0) {
+                nextBalance = addTownHoneyCoins(profit);
+              }
               setCoins(nextBalance);
               setSessionProfit((p) => p + prize);
             }

@@ -1407,6 +1407,17 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }, 3800);
   };
 
+  const handleEnterZooGate = () => {
+    const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+    if (gateQuest && gateQuest.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
+      return;
+    }
+    soundEngine.playDoorOpen();
+    onChangeZoneRef.current('midnight_zoo');
+  };
+
   const interactNearestRef = useRef<() => boolean>(() => false);
   interactNearestRef.current = () => {
     const now = performance.now();
@@ -1418,14 +1429,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }
     if (Math.hypot(s.playerX - 320, s.playerY - 266) < 105) {
       lastInteractAtRef.current = now;
-      const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
-      if (gateQuest && gateQuest.gateSatisfied) {
-        soundEngine.playPageTurn();
-        openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
-        return true;
-      }
-      soundEngine.playDoorOpen();
-      onChangeZoneRef.current('midnight_zoo');
+      handleEnterZooGate();
       return true;
     }
     return false;
@@ -1669,14 +1673,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           s.walking = s.pathQueue.length > 0;
           if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
             s.pendingEnterZoo = false;
-            const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
-            if (gateQuest && gateQuest.gateSatisfied) {
-              soundEngine.playPageTurn();
-              openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
-            } else {
-              soundEngine.playDoorOpen();
-              onChangeZoneRef.current('midnight_zoo');
-            }
+            handleEnterZooGate();
           }
         } else {
           const speed = Math.min(dist, 134 * dt);
@@ -1704,14 +1701,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
               if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
                 s.pendingEnterZoo = false;
                 if (Math.hypot(s.playerX - 320, s.playerY - 266) < 110) {
-                  const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
-                  if (gateQuest && gateQuest.gateSatisfied) {
-                    soundEngine.playPageTurn();
-                    openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
-                  } else {
-                    soundEngine.playDoorOpen();
-                    onChangeZoneRef.current('midnight_zoo');
-                  }
+                  handleEnterZooGate();
                 }
               }
             }
@@ -1936,7 +1926,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Notice Toast */}
       {toast && (
-        <div className="pointer-events-none fixed top-14 left-1/2 z-30 w-[min(92vw,520px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed top-14 left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
             {toast}
           </div>
@@ -1944,7 +1934,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       )}
 
       {/* Floating Bottom Quick-Action Pill */}
-      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+      <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center">
         <div className="px-hud-bar pointer-events-auto flex items-center gap-2 px-3 py-1.5 text-xs">
           <span className="truncate text-[var(--px-muted)]">
             {zooCleared
@@ -1953,10 +1943,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => {
-              soundEngine.playDoorOpen();
-              onChangeZone('midnight_zoo');
-            }}
+            onClick={handleEnterZooGate}
             className="px-btn px-btn-accent shrink-0 px-3 py-1"
           >
             <PixelUiIcon name={zooCleared ? 'sparkle' : 'door'} size={14} />

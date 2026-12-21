@@ -246,7 +246,7 @@ export function spawnRoomDestructibles(
   seed: number,
   brokenIds?: ReadonlySet<string>
 ): RoomDestructible[] {
-  if (room.kind === 'parkour') return [];
+  if (room.kind === 'parkour' || room.victoryTrophy) return [];
 
   const rng = createHashRng((seed ^ hashStr(room.id) ^ 0x51f15e) >>> 0);
   const pool = BIOME_DESTRUCTIBLES[biome.backdropStyle] ?? ['stoneStatue', 'streetLamp', 'woodCrate', 'clayPot'];
@@ -294,6 +294,45 @@ export function spawnRoomDestructibles(
     }
     for (const sp of room.spikes) {
       if (x + 22 > sp.x && x - 22 < sp.x + sp.w && Math.abs(y - (sp.y + sp.h)) < 36) return false;
+    }
+    for (const saw of room.sawblades) {
+      const ex = saw.endX ?? saw.x;
+      const ey = saw.endY ?? saw.y;
+      const pad = saw.radius + 26;
+      const minX = Math.min(saw.x, ex) - pad;
+      const maxX = Math.max(saw.x, ex) + pad;
+      const minY = Math.min(saw.y, ey) - pad;
+      const maxY = Math.max(saw.y, ey) + pad;
+      if (x + 22 > minX && x - 22 < maxX && y - 42 < maxY && y + 6 > minY) return false;
+    }
+    for (const tr of room.traps ?? []) {
+      let minX = 0;
+      let maxX = 0;
+      let minY = 0;
+      let maxY = 0;
+      if (tr.kind === 'pendulum') {
+        const reach = tr.armLength + tr.ballRadius + 16;
+        minX = tr.pivotX - reach;
+        maxX = tr.pivotX + reach;
+        minY = tr.pivotY;
+        maxY = tr.pivotY + reach;
+      } else if (tr.kind === 'flameVent') {
+        minX = tr.x - 16;
+        maxX = tr.x + tr.width + 16;
+        minY = tr.dir === 'up' ? tr.y - tr.jetHeight - 16 : tr.y - 16;
+        maxY = tr.dir === 'up' ? tr.y + 16 : tr.y + tr.jetHeight + 16;
+      } else if (tr.kind === 'laserGate') {
+        minX = Math.min(tr.x1, tr.x2) - 20;
+        maxX = Math.max(tr.x1, tr.x2) + 20;
+        minY = Math.min(tr.y1, tr.y2) - 20;
+        maxY = Math.max(tr.y1, tr.y2) + 20;
+      } else {
+        minX = tr.x - 16;
+        maxX = tr.x + tr.w + 16;
+        minY = tr.topY - 16;
+        maxY = tr.bottomY + tr.h + 16;
+      }
+      if (x + 22 > minX && x - 22 < maxX && y - 42 < maxY && y + 6 > minY) return false;
     }
     for (const p of room.platforms) {
       if (p.y === y) continue;

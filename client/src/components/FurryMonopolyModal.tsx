@@ -965,6 +965,11 @@ export function FurryMonopolyModal({
 
   // Authoritative refs for race-free async turn orchestration
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const characterRef = useRef(character);
+  const selectedDifficultyRef = useRef(selectedDifficulty);
+  characterRef.current = character;
+  selectedDifficultyRef.current = selectedDifficulty;
   const stateRef = useRef<MonopolyGameState>(game);
   const fastModeRef = useRef(fastMode);
   const runIdRef = useRef(0);
@@ -1044,14 +1049,16 @@ export function FurryMonopolyModal({
     []
   );
 
-  // Sync wallet, character, and recover any interrupted animation when modal opens/closes
+  // Sync wallet, character, and recover any interrupted animation strictly on open transitions
   useEffect(() => {
-    if (open) {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (open && !wasOpen) {
       setHoneyCoins(getTownHoneyCoins());
       setSaveData(loadMonopolySave());
       const cur = stateRef.current;
       if (cur.phase === 'lobby') {
-        const synced = createLobbyState(character, selectedDifficulty);
+        const synced = createLobbyState(characterRef.current, selectedDifficultyRef.current);
         stateRef.current = synced;
         setGame(synced);
       } else if (
@@ -1061,7 +1068,7 @@ export function FurryMonopolyModal({
       ) {
         runIdRef.current += 1;
         clearAllTimers();
-        const freshLobby = createLobbyState(character, cur.difficulty);
+        const freshLobby = createLobbyState(characterRef.current, cur.difficulty);
         stateRef.current = freshLobby;
         setGame(freshLobby);
       } else if (
@@ -1075,11 +1082,21 @@ export function FurryMonopolyModal({
           resumeRunId
         );
       }
-    } else {
+    } else if (!open && wasOpen) {
       runIdRef.current += 1;
       clearAllTimers();
     }
-  }, [open, character, selectedDifficulty, clearAllTimers, schedule]);
+  }, [open, clearAllTimers, schedule]);
+
+  // Keep lobby preview synced when character or difficulty changes while idle in lobby
+  useEffect(() => {
+    if (!open) return;
+    if (stateRef.current.phase === 'lobby') {
+      const synced = createLobbyState(character, selectedDifficulty);
+      stateRef.current = synced;
+      setGame(synced);
+    }
+  }, [open, character, selectedDifficulty]);
 
   useEffect(() => {
     return () => {
@@ -1111,8 +1128,8 @@ export function FurryMonopolyModal({
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose]);
 
   // Helper: settle cash deduction with automatic property liquidation if needed
@@ -2311,7 +2328,8 @@ export function FurryMonopolyModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const target = e.target as HTMLElement | null;
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === 'KeyF' || e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -2322,6 +2340,7 @@ export function FurryMonopolyModal({
       }
       const cur = stateRef.current;
       if (cur.phase === 'lobby' && (e.code === 'Space' || e.key === 'Enter')) {
+        if (target?.closest?.('button, a, [role="button"]')) return;
         e.preventDefault();
         if (!e.repeat) {
           startNewGame(selectedDifficulty);
@@ -2329,6 +2348,7 @@ export function FurryMonopolyModal({
         return;
       }
       if (cur.phase === 'gameover' && (e.code === 'Space' || e.key === 'Enter')) {
+        if (target?.closest?.('button, a, [role="button"]')) return;
         e.preventDefault();
         if (!e.repeat && performance.now() - gameOverAtPerfMsRef.current >= 650) {
           startNewGame(cur.difficulty);
@@ -2336,11 +2356,15 @@ export function FurryMonopolyModal({
         return;
       }
       if (cur.phase === 'ready_roll' && cur.turnIndex === 0 && (e.code === 'Space' || e.key === 'Enter')) {
+        if (target?.closest?.('button, a, [role="button"]')) return;
         e.preventDefault();
         if (!e.repeat) {
           executeRoll(runIdRef.current);
         }
       } else if (cur.phase === 'decision' && cur.pendingDecision) {
+        if (e.key === 'Enter' && target?.closest?.('button, a, [role="button"]')) {
+          return;
+        }
         if ((e.key === 'Enter' || e.key.toLowerCase() === 'b') && !e.repeat) {
           e.preventDefault();
           handleConfirmDecision();
@@ -2350,8 +2374,8 @@ export function FurryMonopolyModal({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     open,
     executeRoll,

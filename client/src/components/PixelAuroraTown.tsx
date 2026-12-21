@@ -1105,6 +1105,7 @@ export function PixelAuroraTown({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1114,13 +1115,16 @@ export function PixelAuroraTown({
         }
         if (cameoResultRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           setCameoResult(null);
         } else if (activePanelRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActivePanel(null);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         }
@@ -1595,7 +1599,8 @@ export function PixelAuroraTown({
                 }
               }
             } else {
-              const xres = moveWithCollision(xy.x, xy.y, (xdx / xdist) * 0.78, (xdy / xdist) * 0.78, AURORA_COLLISION);
+              const step = 0.78 * dt * 60;
+              const xres = moveWithCollision(xy.x, xy.y, (xdx / xdist) * step, (xdy / xdist) * step, AURORA_COLLISION);
               xy.x = xres.x;
               xy.y = xres.y;
               if (Math.abs(xdx) > 0.35) xy.facing = xdx < 0 ? 'left' : 'right';
@@ -1886,7 +1891,11 @@ export function PixelAuroraTown({
             { id: 'npc_penguin', x: 356, y: 250 },
             { id: 'npc_ranger', x: 488, y: 264 },
             { id: 'cocoa_bar', x: 148, y: 272 },
-            { id: 'lingxun', x: AURORA_STARGAZE_TRIO_SPOT.x, y: AURORA_STARGAZE_TRIO_SPOT.y },
+            {
+              id: characterRef.current.species === AURORA_STARGAZE_TRIO_SPOT.species ? 'dongdong' : 'lingxun',
+              x: AURORA_STARGAZE_TRIO_SPOT.x,
+              y: AURORA_STARGAZE_TRIO_SPOT.y,
+            },
             ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
               ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
               : []),
@@ -2299,7 +2308,7 @@ export function PixelAuroraTown({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {playerAction && !activePanel && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="winter" size={13} />
@@ -2334,7 +2343,7 @@ export function PixelAuroraTown({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2 ${
             playerAction && !activePanel
               ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))]'
               : 'bottom-[max(1rem,var(--safe-bottom))]'
@@ -2469,10 +2478,10 @@ export function PixelAuroraTown({
         >
           <div
             data-px-theme="aurora"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={15} className="shrink-0" />
                 <span className="truncate">霜糖热可可木屋 · 店主「霜糖」</span>
@@ -2487,7 +2496,7 @@ export function PixelAuroraTown({
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <div className="px-card flex items-start gap-2.5 px-3 py-2.5">
                 <PixelPortrait npcId="frost_fox" speakerName="霜糖" size="sm" tone="sky" />
                 <p className="text-xs leading-relaxed font-bold">
@@ -2559,10 +2568,10 @@ export function PixelAuroraTown({
         >
           <div
             data-px-theme={manorCleared ? 'manor-purified' : 'manor'}
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="sparkle" size={15} className="shrink-0" />
                 <span className="truncate">
@@ -2581,7 +2590,7 @@ export function PixelAuroraTown({
               </button>
             </div>
 
-            <div className="space-y-3.5 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3.5 p-4 text-[var(--px-fg)]">
               <div className="px-card p-3 text-xs leading-relaxed font-semibold">
                 {manorCleared
                   ? '笼罩雪松古堡的镜魅阴霾已随黎明彻底散去！温暖的橡木双开门大敞，壁炉炊烟袅袅升起，彩灯与冬青花环点亮了整座阿尔卑斯暖庄——你可以随时推门重温那场精彩的推理传奇！'
@@ -2665,10 +2674,10 @@ export function PixelAuroraTown({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-sm"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">极光雪岭车站</span>
@@ -2682,7 +2691,7 @@ export function PixelAuroraTown({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
               <p className="px-card p-3">
                 雪国蒸汽专列已在站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？
               </p>
@@ -2726,10 +2735,10 @@ export function PixelAuroraTown({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-sm"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="paw" size={16} className="shrink-0" />
                 <span className="truncate">
@@ -2745,7 +2754,7 @@ export function PixelAuroraTown({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <p className="text-[11px] leading-relaxed font-semibold text-[var(--px-muted)]">
                 {activeNpcProfile.intro}
               </p>

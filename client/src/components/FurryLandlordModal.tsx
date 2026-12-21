@@ -2392,7 +2392,25 @@ export function FurryLandlordModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -2404,26 +2422,9 @@ export function FurryLandlordModal({
         return;
       }
 
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
-          e.preventDefault();
-          e.stopPropagation();
-          modalRef.current.removeAttribute('data-px-fullscreen');
-          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        e.preventDefault();
-        soundEngine.playClick();
-        onClose();
-        return;
-      }
-
       if (phase === 'lobby' || phase === 'settled') {
         if (e.code === 'Space' || e.key === 'Enter') {
+          if (target?.closest?.('button, a, [role="button"]')) return;
           e.preventDefault();
           startNewMatch(arenaId);
         }
@@ -2462,6 +2463,7 @@ export function FurryLandlordModal({
           soundEngine.playClick();
           setSelectedIds(new Set());
         } else if (e.code === 'Space' || e.key === 'Enter') {
+          if (target?.closest?.('button, a, [role="button"]')) return;
           e.preventDefault();
           if (selectedCards.length > 0) {
             handlePlayerPlayClick();
@@ -2472,8 +2474,8 @@ export function FurryLandlordModal({
       }
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     open,
     onClose,

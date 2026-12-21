@@ -717,7 +717,7 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
       locationLabel: '赤枫古镇 · 竹林狐面祠',
       backdrop: 'inst_maple_bamboo_fox_shrine.webp',
       synopsis:
-        '竹林祠堂石灯下，第三份卷宗彻底摊开：八年前合影上站在东东身旁、在绒谷副本里被刀片彻底刮去的身影，正是{player}本人！43 号调度名册揭开了 00:04 坍塌夜与失忆的真正起因，而当面质询绯樱后，东东七年前甘愿瞒天过海的苦衷也终于大白于天下。',
+        '竹林祠堂石灯下，第三份卷宗彻底摊开：八年前合影上站在东东身旁、在绒谷副本里被刀片彻底刮去的身影，正是你本人！43 号调度名册揭开了 00:04 坍塌夜与失忆的真正起因，而当面质询绯樱后，东东七年前甘愿瞒天过海的苦衷也终于大白于天下。',
       objectiveLine: '前往竹林狐面祠，核验原版八年前合影与 43/44 号调度名册，并追问绯樱隐瞒七年的真相',
       targetZone: 'maple_town',
       targetNpcIds: ['npc_fox_miko', 'npc_raccoon'],
@@ -730,8 +730,8 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
         witnessName: '脆脆鲨',
         witnessId: 'cuicuisha',
         testimony:
-          '可{player}明明刚来山谷没几天，脑子里什么都不记得——照片上站在东东旁边的那个人，会不会只是长得特别像？',
-        questionPrompt: '哪份卷宗铁证能直接证实{player}就是八年前站在东东身旁、并在 00:04 被推出信号室的 43 号副调度员？',
+          '可你明明刚来山谷没几天，脑子里什么都不记得——照片上站在东东旁边的那个人，会不会只是长得特别像？',
+        questionPrompt: '哪份卷宗铁证能直接证实你就是八年前站在东东身旁、并在 00:04 被推出信号室的 43 号副调度员？',
         clues: [
           {
             id: 'clue_maple_photo_date',
@@ -744,7 +744,7 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
             tag: '核心铁证',
             title: 'K404 43/44 号联票调度单与急诊失忆记录',
             detail:
-              '43 号栏赫然印着{player}的姓名与「K404 夜间副调度员 · 绒谷扳道员搭档」编号，钢印与你口袋里的焦边铜票完全一致；附页急诊摘要写明：十月十四日 00:04 信号室坍塌瞬间被搭档推离险区，颅脑外伤致逆行性失忆，邻座 44 号正是年幼的脆脆鲨。',
+              '43 号栏赫然印着你的姓名与「K404 夜间副调度员 · 绒谷扳道员搭档」编号，钢印与你口袋里的焦边铜票完全一致；附页急诊摘要写明：十月十四日 00:04 信号室坍塌瞬间被搭档推离险区，颅脑外伤致逆行性失忆，邻座 44 号正是年幼的脆脆鲨。',
           },
           {
             id: 'clue_maple_wax_seal',
@@ -756,14 +756,14 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
             id: 'clue_maple_umbrella_mark',
             tag: '茶巷证物',
             title: '断伞骨内侧冲压的「10.14」出厂批次号',
-            detail: '只能证实东东在事故后曾秘密来到赤枫镇，不能直接将画中人与{player}绑定。',
+            detail: '只能证实东东在事故后曾秘密来到赤枫镇，不能直接将画中人与你绑定。',
           },
         ],
         correctClueId: 'clue_maple_seat43_dispatch',
         wrongFeedback:
           '这份线索只能佐证时间或来源，还不足以打消脆脆鲨的怀疑——仔细核对印着姓名编号与 00:04 急诊记录的那份铁道单据！',
         solvedMessage:
-          '核验成立！八年前合影里被刀片从东东身旁刮去的身影，正是{player}本人——K404 夜间副调度员、43 号铺位的持票人！',
+          '核验成立！八年前合影里被刀片从东东身旁刮去的身影，正是你本人——K404 夜间副调度员、43 号铺位的持票人！',
       },
       puzzleTriggerBeatIndex: 5,
       introducesCastIds: ['feiying', 'youzhijun'],
@@ -1114,7 +1114,7 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
                 id: 'clue_maple_unredacted_roster',
                 title: '第三份卷宗 · 未涂黑的 43/44 号调度名册',
                 summary:
-                  '原版八年前合影与调度单证实：{player}即东东的搭档（43 号副调度员），00:04 坍塌夜被东东推出信号室而重创失忆；邻座 44 号是脆脆鲨。你决定认回这个名字，直面 00:04 的一切。',
+                  '原版八年前合影与调度单证实：你即东东的搭档（43 号副调度员），00:04 坍塌夜被东东推出信号室而重创失忆；邻座 44 号是脆脆鲨。你决定认回这个名字，直面 00:04 的一切。',
               },
               stanceDelta: { truth: 2 },
               trustDelta: { dongdong: 2, cuicuisha: 2 },
@@ -1147,7 +1147,7 @@ export const ARC_04_MAPLE: StoryRegionArcDef = {
                 id: 'clue_maple_unredacted_roster',
                 title: '第三份卷宗 · 未涂黑的 43/44 号调度名册',
                 summary:
-                  '原版八年前合影与调度单证实：{player}即东东的搭档（43 号副调度员），00:04 坍塌夜被东东推出信号室而重创失忆；邻座 44 号是脆脆鲨。你坦诚仍觉自己像个陌生人，不确定能否承接东东七年的等待。',
+                  '原版八年前合影与调度单证实：你即东东的搭档（43 号副调度员），00:04 坍塌夜被东东推出信号室而重创失忆；邻座 44 号是脆脆鲨。你坦诚仍觉自己像个陌生人，不确定能否承接东东七年的等待。',
               },
               stanceDelta: { shelter: 1, truth: 1 },
               trustDelta: { mingsu: 1 },

@@ -28,6 +28,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { worldBgmEngine } from '../lib/worldBgm';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1053,7 +1054,9 @@ class RhythmAudioController {
 
     const ctx = new AudioCtx();
     const master = ctx.createGain();
-    master.gain.setValueAtTime(this.muted ? 0 : 0.78, ctx.currentTime);
+    const st = worldBgmEngine.getStatus();
+    const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
+    master.gain.setValueAtTime(g, ctx.currentTime);
     master.connect(ctx.destination);
 
     // Pre-generate crisp white noise buffer for snare/hi-hat synthesis
@@ -1074,11 +1077,17 @@ class RhythmAudioController {
     return ctx;
   }
 
+  public syncGlobalGain(): void {
+    if (this.ctx && this.masterGain) {
+      const st = worldBgmEngine.getStatus();
+      const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
+      this.masterGain.gain.setValueAtTime(g, this.ctx.currentTime);
+    }
+  }
+
   public setMuted(m: boolean): void {
     this.muted = m;
-    if (this.ctx && this.masterGain) {
-      this.masterGain.gain.setValueAtTime(m ? 0 : 0.78, this.ctx.currentTime);
-    }
+    this.syncGlobalGain();
   }
 
   public pause(): void {
@@ -2277,6 +2286,7 @@ export function FurryRhythmModal({
       }
 
       stopAudioEngine();
+      worldBgmEngine.setExternalMute(false);
       if (accuracy >= 65) {
         emitKoiVictoryShower(rt.koiParticles, CANVAS_W * 0.5, HW_JUDGE_Y - 40, isFullCombo ? 38 : 26);
       }
@@ -2622,6 +2632,7 @@ export function FurryRhythmModal({
       setResults(null);
 
       // Pause cozy town BGM during rhythm track so audio stays crystal clear
+      worldBgmEngine.setExternalMute(true);
       if (soundEngine.bgmPlaying) {
         wasTownBgmPlayingRef.current = true;
         soundEngine.stopBgm();
@@ -2643,6 +2654,7 @@ export function FurryRhythmModal({
 
   const returnToSongSelect = useCallback(() => {
     stopAudioEngine();
+    worldBgmEngine.setExternalMute(false);
     setResults(null);
     const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
@@ -2725,6 +2737,7 @@ export function FurryRhythmModal({
     if (!open) {
       clearPointerReleaseTimers();
       stopAudioEngine();
+      worldBgmEngine.setExternalMute(false);
       if (wasTownBgmPlayingRef.current) {
         wasTownBgmPlayingRef.current = false;
         soundEngine.startBgm();
@@ -2742,12 +2755,21 @@ export function FurryRhythmModal({
     return () => {
       clearPointerReleaseTimers();
       stopAudioEngine();
+      worldBgmEngine.setExternalMute(false);
       if (wasTownBgmPlayingRef.current) {
         wasTownBgmPlayingRef.current = false;
         soundEngine.startBgm();
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Live-sync Rhythm master gain with global BGM mute & volume while mounted
+  useEffect(() => {
+    if (!open) return;
+    return worldBgmEngine.subscribe(() => {
+      audioRef.current?.syncGlobalGain();
+    });
   }, [open]);
 
   // Update preview backdrop when changing selected song on the select screen
@@ -3177,7 +3199,7 @@ export function FurryRhythmModal({
             <button
               type="button"
               onClick={() => {
-                soundEngine.playClick();
+                if (!mutedRef.current) soundEngine.playClick();
                 stopAudioEngine();
                 onClose();
               }}
@@ -3240,7 +3262,7 @@ export function FurryRhythmModal({
                           key={song.id}
                           type="button"
                           onClick={() => {
-                            soundEngine.playClick();
+                            if (!mutedRef.current) soundEngine.playClick();
                             setSelectedSongId(song.id);
                           }}
                           className={`group relative flex flex-col justify-between border-2 bg-gradient-to-b ${song.cardGrad} p-3 text-left transition-all cursor-pointer ${

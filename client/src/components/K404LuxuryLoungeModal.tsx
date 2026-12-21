@@ -1045,6 +1045,7 @@ export function K404LuxuryLoungeModal({
   currentZone,
 }: K404LuxuryLoungeModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropPointerDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
@@ -1283,6 +1284,20 @@ export function K404LuxuryLoungeModal({
     };
   }, []);
 
+  // Keep honey coin balance live while open
+  useEffect(() => {
+    if (!open) return;
+    const syncCoins = () => {
+      setCoins(getTownHoneyCoins());
+    };
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('storage', syncCoins);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('storage', syncCoins);
+    };
+  }, [open]);
+
   // Reset character cleanly when opening & bind WASD / Arrows / E / 1-3 / M / Escape (fullscreen-first)
   useEffect(() => {
     if (!open) return;
@@ -1300,6 +1315,7 @@ export function K404LuxuryLoungeModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         const fsModal =
@@ -1586,7 +1602,14 @@ export function K404LuxuryLoungeModal({
       role="dialog"
       aria-modal="true"
       aria-label="K404 星穹豪华观景车厢"
-      onClick={onClose}
+      onPointerDown={(e) => {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
+        backdropPointerDownRef.current = false;
+        if (shouldClose) onClose();
+      }}
     >
       <div
         ref={modalRef}

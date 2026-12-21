@@ -273,6 +273,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   const timersRef = useRef<number[]>([]);
   const openRef = useRef(open);
   openRef.current = open;
+  const spinningRef = useRef(false);
+  const backdropPointerDownRef = useRef(false);
 
   const clearAllTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -283,6 +285,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
   const handleClose = useCallback(() => {
     clearAllTimers();
+    spinningRef.current = false;
     setIsSpinning(false);
     soundEngine.playClick();
     onClose();
@@ -293,35 +296,62 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     if (open) {
       setCoins(getTownHoneyCoins());
       setMeta(loadTownMeta());
+      spinningRef.current = false;
       setIsSpinning(false);
       setLowCoinNotice(null);
     } else {
       clearAllTimers();
+      spinningRef.current = false;
       setIsSpinning(false);
     }
   }, [open, clearAllTimers]);
+
+  // Keep honey coin balance live while open
+  useEffect(() => {
+    if (!open) return;
+    const syncCoins = () => {
+      setCoins(getTownHoneyCoins());
+    };
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('storage', syncCoins);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('storage', syncCoins);
+    };
+  }, [open]);
 
   useEffect(() => {
     return () => clearAllTimers();
   }, [clearAllTimers]);
 
-  // Escape key closes modal
+  // Escape key closes modal (fullscreen-first, capture phase)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.dispatchEvent(new Event('resize'));
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         handleClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, handleClose]);
 
   const triggerSpin = useCallback(
     (mode: 'single' | 'multi') => {
-      if (isSpinning) return;
+      if (spinningRef.current || isSpinning) return;
       const needed = mode === 'single' ? SINGLE_COST : MULTI_COST;
       const latestCoins = getTownHoneyCoins();
       setCoins(latestCoins);
@@ -334,6 +364,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         return;
       }
 
+      spinningRef.current = true;
       setLowCoinNotice(null);
       clearAllTimers();
 
@@ -344,6 +375,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       if (mode === 'single') {
         const res = spinGachapon(SINGLE_COST);
         if (!res.ok || !res.item) {
+          spinningRef.current = false;
           setCoins(res.coinsLeft);
           return;
         }
@@ -370,7 +402,10 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         }
       }
 
-      if (pulls.length === 0) return;
+      if (pulls.length === 0) {
+        spinningRef.current = false;
+        return;
+      }
 
       // Update coins immediately, defer cabinet/prize reveal until 750ms shake finishes
       setCoins(remainingCoins);
@@ -391,6 +426,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
       const finishTimer = window.setTimeout(() => {
         timersRef.current = [];
+        spinningRef.current = false;
         if (!openRef.current) return;
         setIsSpinning(false);
         setRevealedPrizes(pulls);
@@ -461,7 +497,14 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
-      onClick={handleClose}
+      onPointerDown={(e) => {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
+        backdropPointerDownRef.current = false;
+        if (shouldClose) handleClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="风语酒馆幸运扭蛋机"
@@ -526,6 +569,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 type="button"
                 onClick={() => {
                   clearAllTimers();
+                  spinningRef.current = false;
                   setIsSpinning(false);
                   soundEngine.playClick();
                   onClose();

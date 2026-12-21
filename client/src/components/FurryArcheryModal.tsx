@@ -39,6 +39,7 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -422,12 +423,17 @@ function getStreakMultiplier(streak: number): number {
   return 1.0;
 }
 
-function computeMedalAndCoins(score: number, bullseyes: number): {
+function computeMedalAndCoins(score: number, bullseyes: number, totalHits = 1): {
   title: string;
   icon: PixelUiIconName;
   color: string;
   coins: number;
 } {
+  // Require at least one target hit and 100+ score to earn settlement coins (prevent 0-hit AFK farming)
+  if (totalHits === 0 || score < 100) {
+    return { title: '青铜新星', icon: 'bow', color: '#fb923c', coins: 0 };
+  }
+
   // Base 20..95 honey coins based on total score + bullseye mastery
   const scoreCoins = Math.round(score / 42);
   const bullseyeBonus = bullseyes * 3;
@@ -1573,7 +1579,7 @@ export function FurryArcheryModal({
   }));
 
   const syncHudFromEngine = useCallback((st: EngineState) => {
-    const medal = computeMedalAndCoins(st.score, st.bullseyes);
+    const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
     setHud({
       phase: st.phase,
       roundIndex: st.roundIndex,
@@ -1799,6 +1805,19 @@ export function FurryArcheryModal({
     }
   }, [playSfx, syncHudFromEngine]);
 
+  const pauseOnVisibilityHide = useCallback(() => {
+    keysRef.current = { up: false, down: false, space: false };
+    const st = engineRef.current;
+    st.isCharging = false;
+    st.drawPower = 0;
+    st.chargeDir = 1;
+    if (st.phase !== 'playing') return;
+    st.phase = 'paused';
+    syncHudFromEngine(st);
+  }, [syncHudFromEngine]);
+
+  useVisibilityPause(pauseOnVisibilityHide, open);
+
   const advanceToNextRound = useCallback(() => {
     const st = engineRef.current;
     if (st.phase !== 'roundClear') return;
@@ -1968,9 +1987,12 @@ export function FurryArcheryModal({
     let hudAccum = 0;
 
     const finishMatch = (st: EngineState) => {
-      const medal = computeMedalAndCoins(st.score, st.bullseyes);
-      st.matchCoins = medal.coins;
-      addTownHoneyCoins(medal.coins);
+      const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
+      const settlementCoins = st.totalHits === 0 || st.score < 100 ? 0 : medal.coins;
+      st.matchCoins = settlementCoins;
+      if (settlementCoins > 0) {
+        addTownHoneyCoins(settlementCoins);
+      }
 
       const prevBest = loadBestRecord();
       const nextBest: ArcheryBestRecord = {
@@ -1983,7 +2005,10 @@ export function FurryArcheryModal({
 
       st.phase = 'finished';
       st.phaseEnteredAt = performance.now();
-      st.lastCallout = `${medal.title} · 奖励 +${medal.coins} 蜜罐币`;
+      st.lastCallout =
+        settlementCoins > 0
+          ? `${medal.title} · 奖励 +${settlementCoins} 蜜罐币`
+          : `${medal.title} · 命中不足，未获结算奖励`;
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
       playSfx(() => soundEngine.playSecretUnlock());
@@ -2645,12 +2670,15 @@ export function FurryArcheryModal({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rectBounds = canvas.getBoundingClientRect();
+    if (rectBounds.width <= 0 || rectBounds.height <= 0) return;
     const lx = ((clientX - rectBounds.left) / rectBounds.width) * CANVAS_W;
     const ly = ((clientY - rectBounds.top) / rectBounds.height) * CANVAS_H;
     const dx = Math.max(18, lx - BOW_X);
     const dy = ly - BOW_Y;
     const angle = clamp(Math.atan2(dy, dx), MIN_AIM_ANGLE, MAX_AIM_ANGLE);
-    engineRef.current.aimAngle = angle;
+    if (Number.isFinite(angle)) {
+      engineRef.current.aimAngle = angle;
+    }
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {

@@ -1637,6 +1637,25 @@ export function PixelOutdoorWorld({
   });
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
+  const clearGamepadDirs = () => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+  };
   const zoneCooldownRef = useRef<number>(0);
   const npcsRef = useRef<TownNpcRuntime[]>(
     createZoneNpcs(zone, skyMode, {
@@ -2056,6 +2075,7 @@ export function PixelOutdoorWorld({
       emotePickerOpen
     ) {
       keysRef.current.clear();
+      clearGamepadDirs();
     }
   }, [
     dialogue,
@@ -2094,7 +2114,7 @@ export function PixelOutdoorWorld({
     };
 
     const onEscapeCapture = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true') return;
       const s = stateRef.current;
       if (s.fishing || s.gachaSpinning || s.k404LoungeOpen || s.hasActiveCameo || hasExternalDialog()) {
@@ -2102,37 +2122,42 @@ export function PixelOutdoorWorld({
       }
       if (s.stationBoardOpen) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         setStationBoardOpen(false);
         return;
       }
       if (s.mobileMenuOpen) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         setMobileMenuOpen(false);
         return;
       }
       if (s.emotePickerOpen) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         setEmotePickerOpen(false);
         return;
       }
       if (s.hasDialogue) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         setDialogue(null);
         return;
       }
       if (activeActionRef.current) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         clearActiveActionRef.current(true);
       }
     };
 
     const down = (e: KeyboardEvent) => {
-      if (e.isComposing || e.key === 'Escape') return;
+      if (e.isComposing || e.keyCode === 229 || e.key === 'Escape') return;
       const targetEl = e.target as HTMLElement | null;
       const isTextInput = Boolean(
         targetEl &&
@@ -2174,6 +2199,7 @@ export function PixelOutdoorWorld({
 
       if (isOverlayBlocked()) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -2217,9 +2243,13 @@ export function PixelOutdoorWorld({
     };
     const clearHeldKeys = () => {
       keysRef.current.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
     window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', down);
@@ -2228,6 +2258,7 @@ export function PixelOutdoorWorld({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
@@ -2238,26 +2269,6 @@ export function PixelOutdoorWorld({
 
   // Native Gamepad navigation & movement (source-separated from keyboard keys)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-    };
-
     const unsubscribe = subscribeGamepadFrame((snap) => {
       if (!snap.connected) {
         clearGamepadDirs();
@@ -2334,6 +2345,11 @@ export function PixelOutdoorWorld({
 
       if (snap.justPressed.spell && !s.hasDialogue) {
         setEmotePickerOpen((v) => !v);
+      }
+
+      if (s.hasDialogue || s.emotePickerOpen) {
+        clearGamepadDirs();
+        return;
       }
 
       const gp = gamepadDirsRef.current;
@@ -2419,8 +2435,9 @@ export function PixelOutdoorWorld({
         s.emotePickerOpen ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"]'));
-      if (overlayLocked && keys.size > 0) {
-        keys.clear();
+      if (overlayLocked) {
+        if (keys.size > 0) keys.clear();
+        clearGamepadDirs();
       }
 
       if (activeCutscene.active) {
@@ -6613,7 +6630,7 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
+          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
@@ -6628,7 +6645,7 @@ export function PixelOutdoorWorld({
       {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (
         <div
           role="status"
-          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
+          className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
         >
           <span className="whitespace-nowrap">
             WASD 移动 · Shift 奔跑 · E 对话/交互 · M 地图 · F1 设置
@@ -6659,7 +6676,7 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]"
+            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]"
           >
             <PixelUiIcon name="sparkle" size={12} />
             <span className="truncate text-xs font-black text-[#451a03]">
@@ -6748,7 +6765,7 @@ export function PixelOutdoorWorld({
 
       {/* Hot Spring Free-Wading Action Pill (Onsen Sakura Steam Banter Cameo + Step Out) */}
       {!dialogue && !activeAction && zone === 'hotspring' && soaking && (
-        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]">
+        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]">
           <PixelUiIcon name="spring" size={12} />
           <span className="truncate text-xs font-black text-[#451a03]">
             樱花露天泡汤中
@@ -6782,50 +6799,50 @@ export function PixelOutdoorWorld({
       )}
 
       {/* Share the picker across keyboard and touch layouts. */}
+      {!dialogue && emotePickerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="角色动作与表情"
+          data-outdoor-inline-dialog="emote-picker"
+          className={`stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(max(0.75rem,var(--safe-bottom))+3rem)] z-30 flex max-h-[calc(100%-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+2.75rem)] ${soaking || fishingModalOpen ? 'hidden md:flex' : ''}`}
+        >
+          {PLAYER_EMOTES.map((em) => (
+            <button
+              key={em.id}
+              type="button"
+              onClick={() => triggerPlayerEmote(em.id)}
+              className="px-btn shrink-0 justify-between px-2 py-1 text-left max-md:!min-h-9"
+            >
+              <span className="flex items-center gap-1.5">
+                <PixelUiIcon
+                  name={
+                    em.id === 'wave'
+                      ? 'paw'
+                      : em.id === 'heart'
+                        ? 'heart'
+                        : em.id === 'music'
+                          ? 'music'
+                          : em.id === 'sparkle'
+                            ? 'firework'
+                            : em.id === 'tea'
+                              ? 'honey'
+                              : em.id === 'sit'
+                                ? 'sunset'
+                                : 'star'
+                  }
+                  size={13}
+                />
+                <span>{em.label}</span>
+              </span>
+              <span className="font-mono text-[10px] opacity-75">{em.key}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {!dialogue && (
         <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
           <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
-            {emotePickerOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="角色动作与表情"
-                data-outdoor-inline-dialog="emote-picker"
-                className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-110px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl"
-              >
-                {PLAYER_EMOTES.map((em) => (
-                  <button
-                    key={em.id}
-                    type="button"
-                    onClick={() => triggerPlayerEmote(em.id)}
-                    className="px-btn shrink-0 justify-between px-2 py-1 text-left max-md:!min-h-9"
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <PixelUiIcon
-                        name={
-                          em.id === 'wave'
-                            ? 'paw'
-                            : em.id === 'heart'
-                              ? 'heart'
-                              : em.id === 'music'
-                                ? 'music'
-                                : em.id === 'sparkle'
-                                  ? 'firework'
-                                  : em.id === 'tea'
-                                    ? 'honey'
-                                    : em.id === 'sit'
-                                      ? 'sunset'
-                                      : 'star'
-                        }
-                        size={13}
-                      />
-                      <span>{em.label}</span>
-                    </span>
-                    <span className="font-mono text-[10px] opacity-75">{em.key}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -7178,22 +7195,25 @@ export function PixelOutdoorWorld({
           setStationBoardOpen(false);
           onChangeZone(destZone);
         };
-        return (
+        if (typeof document === 'undefined') return null;
+        return createPortal(
           <div
             role="dialog"
             aria-modal="true"
             aria-label="森林车站铁路售票处"
             data-outdoor-inline-dialog="station-board"
             data-px-theme="train"
-            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
-            onClick={() => setStationBoardOpen(false)}
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/75"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setStationBoardOpen(false);
+            }}
           >
             <div
               data-no-fullscreen="true"
               className="px-modal game-no-select max-h-[calc(100dvh-20px)] w-full max-w-lg"
-              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
             >
-              <div className="px-modal-head flex-nowrap">
+              <div className="px-modal-head shrink-0 flex-nowrap">
                 <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
                   <PixelUiIcon name="compass" size={16} />
                   <span className="truncate">{cleared ? '站长阿彻 · 铁路售票处' : '售票员阿彻 · 森林车站'}</span>
@@ -7207,7 +7227,7 @@ export function PixelOutdoorWorld({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              <div className="overflow-y-auto p-3.5">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
                 <div className="px-card p-2.5 text-[11px] leading-relaxed">
                   {cleared
                     ? '「迷雾彻底散去啦！自由选择目的地，也可随时换乘 K404 星穹专列！」'
@@ -7263,7 +7283,7 @@ export function PixelOutdoorWorld({
                 </div>
               )}
 
-              <div className="mt-3 max-h-[54vh] space-y-2.5 overflow-y-auto pr-1">
+              <div className="mt-3 space-y-2.5 pr-1">
                 {/* FEDERATION RAIL NETWORK: 4 OPEN DESTINATION TOWNS */}
                 <div className="inline-flex items-center gap-1 text-[11px] font-black tracking-wide text-amber-300/90">
                   <PixelUiIcon name="map" size={13} />
@@ -7526,7 +7546,8 @@ export function PixelOutdoorWorld({
               </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
@@ -7565,18 +7586,22 @@ export function PixelOutdoorWorld({
       />
 
       {/* Non-blocking Main Story Lock / Hint Toast Banner (floats cleanly above Station Board & HUD) */}
-      {lockHintToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[60] w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2"
-        >
-          <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
-            <PixelUiIcon name="lock" size={13} className="shrink-0" />
-            <span>{lockHintToast}</span>
-          </div>
-        </div>
-      )}
+      {lockHintToast &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="status"
+            aria-live="polite"
+            data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
+            className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[80] w-[min(calc(100%-1.5rem),460px)] -translate-x-1/2"
+          >
+            <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
+              <PixelUiIcon name="lock" size={13} className="shrink-0" />
+              <span>{lockHintToast}</span>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

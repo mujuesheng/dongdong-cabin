@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   addTownHoneyCoins,
@@ -421,6 +421,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const [tab, setTab] = useState<'shop' | 'bard'>(initialTab);
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [save, setSave] = useState<RfMagicShopSave>(() => loadMagicShopSave());
+  const saveRef = useRef<RfMagicShopSave>(save);
+  const backdropPointerDownRef = useRef<boolean>(false);
   const [feedback, setFeedback] = useState<string>(
     '欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
   );
@@ -431,21 +433,51 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   });
 
   useEffect(() => {
+    const syncCoins = () => {
+      setCoins(getTownHoneyCoins());
+    };
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('storage', syncCoins);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('storage', syncCoins);
+    };
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.dispatchEvent(new Event('resize'));
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     // Notice: closing the modal intentionally KEEPS RF's chosen bard BGM playing in the Magic Shop!
-    return () => window.removeEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
   const handleBuyOrUse = (item: RfMagicTrinket) => {
-    const owned = save.ownedIds.includes(item.id);
+    const diskSave = loadMagicShopSave();
+    const latest: RfMagicShopSave = {
+      ownedIds: Array.from(new Set([...saveRef.current.ownedIds, ...diskSave.ownedIds])),
+      healsCount: Math.max(saveRef.current.healsCount, diskSave.healsCount),
+    };
+    const owned = latest.ownedIds.includes(item.id);
     if (owned) {
+      saveRef.current = latest;
+      setSave(latest);
       soundEngine.playSecretUnlock();
       setFeedback(item.castText);
       onCastVfx(item.castText, item.color, false);
@@ -453,15 +485,17 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     }
     const curCoins = getTownHoneyCoins();
     if (curCoins < item.price) {
+      setCoins(curCoins);
       soundEngine.playClick();
       setFeedback(`蜜罐币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
       return;
     }
     const nextCoins = addTownHoneyCoins(-item.price);
     const nextSave: RfMagicShopSave = {
-      ...save,
-      ownedIds: [...save.ownedIds, item.id],
+      ...latest,
+      ownedIds: Array.from(new Set([...latest.ownedIds, item.id])),
     };
+    saveRef.current = nextSave;
     saveMagicShopSave(nextSave);
     setSave(nextSave);
     setCoins(nextCoins);
@@ -479,7 +513,13 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const res = claimDailyActivityReward('rf_bard_heal' as DailyCozyActivityId, 10, 2);
     setCoins(res.coinsTotal);
     onCoinsChange(res.coinsTotal);
-    const nextSave: RfMagicShopSave = { ...save, healsCount: save.healsCount + 1 };
+    const diskSave = loadMagicShopSave();
+    const latest: RfMagicShopSave = {
+      ownedIds: Array.from(new Set([...saveRef.current.ownedIds, ...diskSave.ownedIds])),
+      healsCount: Math.max(saveRef.current.healsCount, diskSave.healsCount),
+    };
+    const nextSave: RfMagicShopSave = { ...latest, healsCount: latest.healsCount + 1 };
+    saveRef.current = nextSave;
     saveMagicShopSave(nextSave);
     setSave(nextSave);
     const rewardSuffix = res.granted
@@ -500,7 +540,14 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
-      onClick={onClose}
+      onPointerDown={(e) => {
+        backdropPointerDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
+        backdropPointerDownRef.current = false;
+        if (shouldClose) onClose();
+      }}
     >
       <div
         className="px-modal flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden"

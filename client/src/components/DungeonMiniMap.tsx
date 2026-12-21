@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, Eye, Maximize2, X } from 'lucide-react';
 import type { FloorMap, RoguelikeRoomDef } from '../lib/roguelikeDungeon';
 import { soundEngine } from '../lib/sound';
@@ -388,6 +388,7 @@ export function DungeonMiniMap({
   onToggleExpand,
   onFastTravel,
 }: DungeonMiniMapProps) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [touchOpaque, setTouchOpaque] = useState(false);
   const [hoveredRoomId, setHoveredRoomId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(() =>
@@ -411,6 +412,38 @@ export function DungeonMiniMap({
       motionQuery.removeEventListener('change', syncMotion);
     };
   }, []);
+
+  // Fullscreen-first & IME-safe capture-phase Escape handling when expanded
+  useEffect(() => {
+    if (!expanded) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.isComposing || e.keyCode === 229) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      soundEngine.playClick();
+      onToggleExpand();
+    };
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
+  }, [expanded, onToggleExpand]);
 
   const visitedSet = new Set(visitedIds);
   const dynamicChestSet = new Set(roomsWithUnopenedChest ?? []);
@@ -535,7 +568,7 @@ export function DungeonMiniMap({
       preserveAspectRatio="xMidYMid meet"
       className={
         expanded
-          ? 'h-auto max-h-[62vh] w-full select-none'
+          ? 'min-h-0 flex-1 h-full max-h-full w-full select-none'
           : 'block h-auto max-h-[96px] w-full max-w-[180px] sm:max-h-[112px] sm:max-w-[184px] [@media(max-height:480px)]:max-h-[68px] [@media(max-height:480px)]:max-w-[136px] select-none'
       }
       onMouseLeave={() => setHoveredRoomId(null)}
@@ -969,13 +1002,21 @@ export function DungeonMiniMap({
         aria-label="地牢全图"
         data-px-theme="dungeon"
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-3 sm:p-4"
-        onClick={onToggleExpand}
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          if (e.target === e.currentTarget) {
+            soundEngine.playClick();
+            onToggleExpand();
+          }
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div
-          className="px-modal flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden"
+          ref={modalRef}
+          className="px-modal flex max-h-full w-full max-w-3xl flex-col overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-modal-head flex-nowrap px-4 py-3">
+          <div className="px-modal-head shrink-0 flex-nowrap px-4 py-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-black text-[var(--px-head-fg)]">
@@ -1011,10 +1052,10 @@ export function DungeonMiniMap({
             </button>
           </div>
 
-          <div className="px-4 pt-3 pb-2">{renderSvgMap()}</div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3 pb-2">{renderSvgMap()}</div>
 
           {/* Live single-line hover readout in expanded mode (fixed height, zero layout shift) */}
-          <div className="flex h-7 items-center justify-between border-t border-slate-800/90 bg-slate-950/75 px-4 text-[11px] font-bold">
+          <div className="flex h-7 shrink-0 items-center justify-between border-t border-slate-800/90 bg-slate-950/75 px-4 text-[11px] font-bold">
             {hoveredInfo ? (
               <div className="flex min-w-0 items-center gap-2 truncate">
                 <span
@@ -1038,7 +1079,7 @@ export function DungeonMiniMap({
           </div>
 
           {/* Full Semantic Pixel-Art Legend matching exact map badges */}
-          <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-slate-300">
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-x-3.5 gap-y-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-4 py-2.5 text-[11px] font-bold text-slate-300">
             <span className="inline-flex items-center gap-1.5 text-sky-200">
               <svg width="20" height="14" viewBox="-10 -7 20 14" shapeRendering="crispEdges">
                 <rect x={-9} y={-6} width={18} height={12} fill="#1e293b" stroke="#38bdf8" strokeWidth={1.5} />

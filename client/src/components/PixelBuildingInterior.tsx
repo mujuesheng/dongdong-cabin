@@ -262,6 +262,25 @@ export function PixelBuildingInterior({
   const pendingHotspotRef = useRef<InteriorHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
+  const clearGamepadDirs = () => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+  };
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -422,6 +441,7 @@ export function PixelBuildingInterior({
     preActionSafePosRef.current = null;
     pendingHotspotRef.current = null;
     keysRef.current.clear();
+    clearGamepadDirs();
     petBubbleRef.current = null;
     clearPendingDialogTimer();
     playerActionRef.current = null;
@@ -1155,6 +1175,7 @@ export function PixelBuildingInterior({
       emoteBarOpen
     ) {
       keysRef.current.clear();
+      clearGamepadDirs();
     }
   }, [
     activeNpcDialog,
@@ -1169,7 +1190,7 @@ export function PixelBuildingInterior({
   // Keyboard WASD/Arrows + E/Enter interact + Fullscreen-first ESC stand-up / close / exit!
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'Escape') {
@@ -1179,6 +1200,7 @@ export function PixelBuildingInterior({
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1201,26 +1223,32 @@ export function PixelBuildingInterior({
         }
         if (tavernBoardOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setTavernBoardOpen(false);
         } else if (logbookModalOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setLogbookModalOpen(false);
         } else if (activeNpcDialogRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActiveNpcDialog(null);
         } else if (emoteBarOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setEmoteBarOpen(false);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         } else {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playDoorOpen();
           onExitRef.current();
         }
@@ -1235,6 +1263,7 @@ export function PixelBuildingInterior({
         Boolean(document.querySelector('[role="dialog"]'))
       ) {
         keysRef.current.clear();
+        clearGamepadDirs();
         return;
       }
 
@@ -1277,9 +1306,13 @@ export function PixelBuildingInterior({
     };
     const onBlur = () => {
       keysRef.current.clear();
+      clearGamepadDirs();
     };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -1288,6 +1321,7 @@ export function PixelBuildingInterior({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -1297,26 +1331,6 @@ export function PixelBuildingInterior({
 
   // Native Gamepad movement & interaction inside building interiors
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-    };
-
     const unsubscribe = subscribeGamepadFrame((snap) => {
       if (!snap.connected) {
         clearGamepadDirs();
@@ -1460,6 +1474,11 @@ export function PixelBuildingInterior({
         emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"]'));
+
+      if (inputBlocked) {
+        if (keysRef.current.size > 0) keysRef.current.clear();
+        clearGamepadDirs();
+      }
 
       // Movement & A* pathing
       if (activeAction) {
@@ -1938,7 +1957,7 @@ export function PixelBuildingInterior({
 
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100vw-1.5rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <PixelUiIcon name="sparkle" size={12} />
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
@@ -2008,7 +2027,7 @@ export function PixelBuildingInterior({
 
       {/* ========== WELCOME / FEEDBACK TOAST BANNER ========== */}
       {toastMsg && !playerAction && !activeNpcDialog && !logbookModalOpen && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),480px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 w-[min(calc(100%-1.5rem),480px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
             {stripLeadingEmoji(toastMsg)}
           </div>
@@ -2167,10 +2186,10 @@ export function PixelBuildingInterior({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-xs"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
                 <PixelUiIcon name="emote" size={14} className="shrink-0" />
                 <span className="truncate">角色气泡表情</span>
@@ -2184,7 +2203,7 @@ export function PixelBuildingInterior({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5 p-3">
+            <div className="min-h-0 flex-1 overflow-y-auto flex flex-wrap gap-1.5 p-3">
               {PLAYER_EMOTES.map((em) => (
                 <button
                   key={em.id}
@@ -2215,10 +2234,10 @@ export function PixelBuildingInterior({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-lg"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap items-start gap-2 sm:items-center">
+            <div className="px-modal-head shrink-0 flex-nowrap items-start gap-2 sm:items-center">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <PixelUiIcon name="paw" size={16} className="shrink-0" />
@@ -2243,7 +2262,7 @@ export function PixelBuildingInterior({
               </button>
             </div>
 
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               {activeNpcDialog.dailyGiftEarned > 0 && (
                 <div className="px-card flex items-center gap-1.5 border-[var(--px-accent)] px-3 py-1.5 text-xs font-black">
                   <PixelUiIcon name="sparkle" size={13} />
@@ -2586,9 +2605,9 @@ export function PixelBuildingInterior({
           <div
             data-px-theme="lighthouse"
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-md"
+            className="px-modal max-h-[calc(100%-16px)] w-full max-w-md"
           >
-            <div className="px-modal-head flex-nowrap gap-2">
+            <div className="px-modal-head shrink-0 flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} className="shrink-0" />
                 <span className="truncate">《雾海守夜人航海志》</span>
@@ -2602,7 +2621,7 @@ export function PixelBuildingInterior({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+            <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               <p className="px-card p-3 text-xs leading-relaxed font-bold">
                 泛黄的航海羊皮纸上密密麻麻记着潮汐时刻与航标倾角，夹页里留着老海鸥船长「白帆」手绘的星穹罗盘——每当浓雾笼罩绒海，古灯塔顶层的菲涅耳透镜便会映出一段来自旧时光的温暖回声……
               </p>

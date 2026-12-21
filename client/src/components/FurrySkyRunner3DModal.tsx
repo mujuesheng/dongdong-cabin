@@ -2504,6 +2504,11 @@ export function FurrySkyRunner3DModal({
       disposableMaterials.clear();
 
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore WebGL context loss errors during teardown
+      }
       if (canvasEl.parentNode === container) {
         container.removeChild(canvasEl);
       }

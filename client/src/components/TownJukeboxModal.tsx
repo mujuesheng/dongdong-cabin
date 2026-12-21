@@ -898,7 +898,17 @@ export function TownJukeboxModal({
 
   const handleToggleMute = () => {
     worldBgmEngine.unlock();
-    worldBgmEngine.toggleMute();
+    if (bgmStatus.muted || bgmVolume <= 0.001) {
+      if (bgmVolume <= 0.001) {
+        setBgmVolume(0.52);
+        worldBgmEngine.setVolume(0.52);
+      }
+      if (bgmStatus.muted) {
+        worldBgmEngine.setMuted(false);
+      }
+    } else {
+      worldBgmEngine.setMuted(true);
+    }
     soundEngine.playClick();
   };
 
@@ -979,6 +989,10 @@ export function TownJukeboxModal({
     if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
     }
+    if (bgmVolume <= 0.001) {
+      setBgmVolume(0.52);
+      worldBgmEngine.setVolume(0.52);
+    }
     worldBgmEngine.lockZone(track.id);
   };
 
@@ -1010,7 +1024,8 @@ export function TownJukeboxModal({
   const activeModeMeta =
     PLAYBACK_MODE_OPTIONS.find((m) => m.id === bgmStatus.playbackMode) ??
     PLAYBACK_MODE_OPTIONS[0];
-  const isAudiblyPlaying = bgmStatus.playing && !bgmStatus.muted && bgmVolume > 0.001;
+  const isMutedOrSilent = bgmStatus.muted || bgmVolume <= 0.001;
+  const isAudiblyPlaying = bgmStatus.playing && !isMutedOrSilent;
 
   return (
     <div
@@ -1050,29 +1065,51 @@ export function TownJukeboxModal({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={handleToggleMute}
+              onClick={
+                !isMutedOrSilent && !bgmStatus.playing
+                  ? handleTogglePlayPause
+                  : handleToggleMute
+              }
               className="px-btn !text-xs"
               style={
-                bgmStatus.muted
+                isMutedOrSilent
                   ? {
                       backgroundColor: '#b91c1c',
                       backgroundImage:
                         'linear-gradient(180deg, #dc2626 0%, #dc2626 56%, #991b1b 56%, #991b1b 100%)',
                       color: '#fff1f2',
                     }
-                  : {
-                      backgroundColor: '#15803d',
-                      backgroundImage:
-                        'linear-gradient(180deg, #22c55e 0%, #22c55e 56%, #15803d 56%, #15803d 100%)',
-                      color: '#f0fdf4',
-                    }
+                  : !bgmStatus.playing
+                    ? {
+                        backgroundColor: '#b45309',
+                        backgroundImage:
+                          'linear-gradient(180deg, #d97706 0%, #d97706 56%, #92400e 56%, #92400e 100%)',
+                        color: '#fffbeb',
+                      }
+                    : {
+                        backgroundColor: '#15803d',
+                        backgroundImage:
+                          'linear-gradient(180deg, #22c55e 0%, #22c55e 56%, #15803d 56%, #15803d 100%)',
+                        color: '#f0fdf4',
+                      }
               }
-              title={bgmStatus.muted ? '取消静音' : '静音背景音乐'}
+              title={
+                isMutedOrSilent
+                  ? '取消静音'
+                  : !bgmStatus.playing
+                    ? '继续播放背景音乐'
+                    : '静音背景音乐'
+              }
             >
-              {bgmStatus.muted ? (
+              {isMutedOrSilent ? (
                 <>
                   <PixelUiIcon name="mute" size={15} />
                   <span>已静音</span>
+                </>
+              ) : !bgmStatus.playing ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" />
+                  <span>已暂停</span>
                 </>
               ) : (
                 <>
@@ -1207,9 +1244,9 @@ export function TownJukeboxModal({
                   type="button"
                   onClick={handleToggleMute}
                   className="px-btn px-btn-icon shrink-0"
-                  aria-label={bgmStatus.muted ? '开启 BGM' : '静音 BGM'}
+                  aria-label={isMutedOrSilent ? '开启 BGM' : '静音 BGM'}
                 >
-                  {bgmStatus.muted || bgmVolume <= 0.001 ? (
+                  {isMutedOrSilent ? (
                     <PixelUiIcon name="mute" size={15} />
                   ) : (
                     <PixelUiIcon name="volume" size={15} />

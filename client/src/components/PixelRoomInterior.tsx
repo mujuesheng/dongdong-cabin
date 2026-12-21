@@ -277,7 +277,7 @@ const SUNROOM_BOXES: HotspotBox[] = [
   { id: 'toLiving', label: '回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 72, walkX: 56, walkY: 236 },
   { id: 'trophyCase', label: '传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 72, walkX: 134, walkY: 232 },
   { id: 'specimenCase', label: '海洋贝壳与水族柜', x: 196, y: 74, w: 94, h: 128, tx: 242, ty: 72, walkX: 236, walkY: 234 },
-  { id: 'telescope', label: '穹顶望远镜与星象仪', x: 294, y: 126, w: 94, h: 134, tx: 340, ty: 112, walkX: 306, walkY: 244 },
+  { id: 'telescope', label: '穹顶望远镜与星象仪', x: 294, y: 126, w: 94, h: 134, tx: 340, ty: 112, walkX: 282, walkY: 236 },
   { id: 'archiveWall', label: 'K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 68, walkX: 446, walkY: 234 },
   { id: 'starTea', label: '星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 538, ty: 76, walkX: 564, walkY: 272 },
 ];
@@ -693,6 +693,7 @@ export function PixelRoomInterior({
   useEffect(() => {
     return () => {
       keysRef.current.clear();
+      clearGamepadDirs();
       if (cozyToastTimerRef.current !== null) {
         window.clearTimeout(cozyToastTimerRef.current);
         cozyToastTimerRef.current = null;
@@ -721,6 +722,25 @@ export function PixelRoomInterior({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
+  const clearGamepadDirs = () => {
+    const gp = gamepadDirsRef.current;
+    if (gp.left) {
+      gp.left = false;
+      keysRef.current.delete('gp_left');
+    }
+    if (gp.right) {
+      gp.right = false;
+      keysRef.current.delete('gp_right');
+    }
+    if (gp.up) {
+      gp.up = false;
+      keysRef.current.delete('gp_up');
+    }
+    if (gp.down) {
+      gp.down = false;
+      keysRef.current.delete('gp_down');
+    }
+  };
   const activeActionRef = useRef<WorldPlayerActionState | null>(null);
   const [activeAction, setActiveAction] = useState<WorldPlayerActionState | null>(null);
   const pendingActionRef = useRef<(() => void) | null>(null);
@@ -1752,6 +1772,7 @@ export function PixelRoomInterior({
       );
 
     const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
       // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
       if (hasExternalDialog()) return;
@@ -1761,46 +1782,55 @@ export function PixelRoomInterior({
 
       if (h.observatoryOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setObservatoryOpen(false);
         return;
       }
       if (h.csDialogOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setCsDialogOpen(false);
         return;
       }
       if (h.ddDialogOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setDdDialogOpen(false);
         return;
       }
       if (h.mobileMenuOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setMobileMenuOpen(false);
         return;
       }
       if (h.chestModalOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setChestModalOpen(false);
         return;
       }
       if (h.journalOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setJournalOpen(false);
         return;
       }
       if (h.dialogue) {
         e.preventDefault();
+        e.stopPropagation();
         setDialogue(null);
         return;
       }
       if (h.emotePickerOpen) {
         e.preventDefault();
+        e.stopPropagation();
         setEmotePickerOpen(false);
         return;
       }
       if (h.resting || activeActionRef.current) {
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         if (h.resting) {
           setResting(false);
@@ -1812,6 +1842,7 @@ export function PixelRoomInterior({
     };
 
     const down = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || isTitleScreenOpen()) return;
       if (e.key === 'Escape') return;
       const h = keyHandlersRef.current;
@@ -1879,9 +1910,15 @@ export function PixelRoomInterior({
       }
     };
     const up = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
-    const clearHeldKeys = () => keysRef.current.clear();
+    const clearHeldKeys = () => {
+      keysRef.current.clear();
+      clearGamepadDirs();
+    };
     const onVisibilityChange = () => {
-      if (document.hidden) keysRef.current.clear();
+      if (document.hidden) {
+        keysRef.current.clear();
+        clearGamepadDirs();
+      }
     };
     window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', down);
@@ -1930,26 +1967,6 @@ export function PixelRoomInterior({
 
   // Native Gamepad navigation & movement (source-separated from keyboard keys)
   useEffect(() => {
-    const clearGamepadDirs = () => {
-      const gp = gamepadDirsRef.current;
-      if (gp.left) {
-        gp.left = false;
-        keysRef.current.delete('gp_left');
-      }
-      if (gp.right) {
-        gp.right = false;
-        keysRef.current.delete('gp_right');
-      }
-      if (gp.up) {
-        gp.up = false;
-        keysRef.current.delete('gp_up');
-      }
-      if (gp.down) {
-        gp.down = false;
-        keysRef.current.delete('gp_down');
-      }
-    };
-
     const unsubscribe = subscribeGamepadFrame((snap) => {
       if (!snap.connected) {
         clearGamepadDirs();
@@ -2019,6 +2036,11 @@ export function PixelRoomInterior({
         setEmotePickerOpen((v) => !v);
       }
 
+      if (h.hasDialogue || h.emotePickerOpen) {
+        clearGamepadDirs();
+        return;
+      }
+
       const gp = gamepadDirsRef.current;
       const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
         if (active && !gp[dir]) {
@@ -2081,6 +2103,7 @@ export function PixelRoomInterior({
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
+        clearGamepadDirs();
         if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
         if (pendingActionRef.current) pendingActionRef.current = null;
         av.moving = false;
@@ -2275,7 +2298,7 @@ export function PixelRoomInterior({
               }
             }
           } else {
-            const step = 0.72;
+            const step = 0.72 * dt * 60;
             const cres = moveWithCollision(cs.x, cs.y, (cdx / cdist) * step, (cdy / cdist) * step, colMap);
             cs.x = cres.x;
             cs.y = cres.y;
@@ -2336,12 +2359,13 @@ export function PixelRoomInterior({
 
         if (shouldMove) {
           dd.idlePose = null;
-          const step =
+          const baseStep =
             leaderDist > 48
               ? 1.1
               : leader.moving
                 ? Math.max(0.42, Math.min(0.95, 0.72 + (ddist - 8) * 0.035))
-                : Math.min(ddist, 0.72);
+                : 0.72;
+          const step = Math.min(ddist, baseStep * dt * 60);
           const dres = moveWithCollision(
             dd.x,
             dd.y,
@@ -2677,9 +2701,18 @@ export function PixelRoomInterior({
           const hProg = fromState
             ? 1 - (s.petHeartUntil - now) / 1400
             : 1 - (petHeartUntilRef.current - perfNow) / 2000;
+          const hx = Math.round(pt.x - 3);
+          const hy = Math.round(pt.y - 30 - hProg * 20);
           ctx.fillStyle = '#f43f5e';
-          ctx.font = 'bold 14px monospace';
-          ctx.fillText('', Math.round(pt.x - 5), Math.round(pt.y - 26 - hProg * 20));
+          ctx.fillRect(hx + 1, hy, 2, 1);
+          ctx.fillRect(hx + 4, hy, 2, 1);
+          ctx.fillRect(hx, hy + 1, 7, 2);
+          ctx.fillRect(hx + 1, hy + 3, 5, 1);
+          ctx.fillRect(hx + 2, hy + 4, 3, 1);
+          ctx.fillRect(hx + 3, hy + 5, 1, 1);
+          ctx.fillStyle = '#fda4af';
+          ctx.fillRect(hx + 1, hy + 1, 2, 1);
+          ctx.fillRect(hx + 1, hy + 2, 1, 1);
         }
         const bubbleText = getActivePetBubbleText(
           {
@@ -3901,7 +3934,7 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-[max(1rem,var(--safe-bottom))] md:flex-nowrap md:gap-2">
+        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-[max(1rem,var(--safe-bottom))] md:flex-nowrap md:gap-2">
           <PixelUiIcon name="sparkle" size={12} />
           <span className="truncate text-xs font-black text-[#3d2210]">
             {stripLeadingEmoji(activeAction.label)}
@@ -3939,7 +3972,7 @@ export function PixelRoomInterior({
 
       {/* Cozy Daily Indoor Warmth Pixel Toast (non-blocking) */}
       {cozyToast && !dialogue && (
-        <div className="pointer-events-none fixed top-[max(3.35rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-30 w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),440px)] -translate-x-1/2 md:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]">
+        <div className="pointer-events-none fixed top-[max(3.35rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-30 w-[min(calc(100%-1.5rem),440px)] -translate-x-1/2 md:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]">
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3 py-1.5 text-center text-xs font-black text-[#3d2210]">
             <PixelUiIcon name="sparkle" size={13} />
             <span>{cozyToast}</span>
@@ -4009,19 +4042,24 @@ export function PixelRoomInterior({
       )}
 
       {/* Mystery Chest Puzzle Modal */}
-      {chestModalOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
-          onClick={() => setChestModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="角落里的神秘木箱"
-          data-room-inline-dialog="chest"
-        >
+      {chestModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/75"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setChestModalOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="角落里的神秘木箱"
+            data-room-inline-dialog="chest"
           >
+            <div
+              className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-base font-black">
                 {chestUnlocked ? <Sparkles className="h-5 w-5 text-amber-600" /> : <Lock className="h-5 w-5 text-amber-800" />}
@@ -4085,21 +4123,30 @@ export function PixelRoomInterior({
                 </button>
               </>
             )}
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Exploration Journal Modal */}
-      {journalOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
-          onClick={() => setJournalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="小屋探索图鉴"
-          data-room-inline-dialog="journal"
-        >
-          <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
+      {journalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/75"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setJournalOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="小屋探索图鉴"
+            data-room-inline-dialog="journal"
+          >
+            <div
+              className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
               <div className="flex items-center gap-2 text-base font-black">
                 <Trophy className="h-5 w-5 text-amber-700" />
@@ -4142,9 +4189,10 @@ export function PixelRoomInterior({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Built-in Observatory Dome Stargazing & Shooting Star Wish Modal */}
       {observatoryOpen && (() => {
@@ -4188,10 +4236,14 @@ export function PixelRoomInterior({
           }
         };
 
-        return (
+        if (typeof document === 'undefined') return null;
+        return createPortal(
           <div
-            className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80"
-            onClick={() => setObservatoryOpen(false)}
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/80"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setObservatoryOpen(false);
+            }}
             role="dialog"
             aria-modal="true"
             aria-label="穹顶观星与流星许愿台"
@@ -4199,10 +4251,10 @@ export function PixelRoomInterior({
           >
             <div
               className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden border-[3px] border-amber-400 bg-[#0d1333] text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
-              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-amber-400/30 bg-[#171f4d]/85 px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between border-b border-amber-400/30 bg-[#171f4d]/85 px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-400/70 bg-indigo-950">
                     <PixelUiIcon name="star" size={20} />
@@ -4407,23 +4459,29 @@ export function PixelRoomInterior({
                 </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
-      {csDialogOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
-          onClick={() => setCsDialogOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={CUICUISHA_PROFILE.name}
-          data-room-inline-dialog="cuicuisha"
-        >
+      {csDialogOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 sm:items-center"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setCsDialogOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={CUICUISHA_PROFILE.name}
+            data-room-inline-dialog="cuicuisha"
           >
+            <div
+              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="flex items-start justify-between gap-3 border-b border-sky-500/30 pb-3">
               <div className="flex items-center gap-3">
                 <PixelPortrait
@@ -4519,23 +4577,29 @@ export function PixelRoomInterior({
                 <span>贴贴抱抱</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
-      {ddDialogOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
-          onClick={() => setDdDialogOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={DONGDONG_PROFILE.name}
-          data-room-inline-dialog="dongdong"
-        >
+      {ddDialogOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 sm:items-center"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setDdDialogOpen(false);
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={DONGDONG_PROFILE.name}
+            data-room-inline-dialog="dongdong"
           >
+            <div
+              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-3">
               <div className="flex items-center gap-3">
                 <PixelPortrait
@@ -4631,9 +4695,10 @@ export function PixelRoomInterior({
                 <span>贴贴东东</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
 
       <RoomModals
         active={activeModal}

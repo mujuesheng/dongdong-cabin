@@ -403,6 +403,7 @@ export function TownPassportModal({
     'arcs' | 'endings' | 'sidequests' | 'lore' | 'cast' | 'milestones'
   >('arcs');
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
+  const [showAllClues, setShowAllClues] = useState(false);
   const [castRegionFilter, setCastRegionFilter] = useState<'all' | StoryRegionId>('all');
   const [selectedStoryRegion, setSelectedStoryRegion] = useState<StoryRegionId>(() => {
     const active = getCurrentActiveStoryNode();
@@ -491,7 +492,7 @@ export function TownPassportModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
       const openDialogs = document.querySelectorAll('[role="dialog"]');
       if (
         openDialogs.length > 0 &&
@@ -505,6 +506,7 @@ export function TownPassportModal({
       );
       if (fsModal) {
         e.preventDefault();
+        e.stopPropagation();
         fsModal.removeAttribute('data-px-fullscreen');
         fsModal
           .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
@@ -514,6 +516,7 @@ export function TownPassportModal({
         return;
       }
       e.preventDefault();
+      e.stopPropagation();
       soundEngine.playClick();
       onClose();
     };
@@ -2004,11 +2007,30 @@ export function TownPassportModal({
                     {/* Case-File Clues (only if collected) */}
                     {st.collectedCaseClues.length > 0 && (
                       <div>
-                        <h4 className="mb-2 text-xs font-black text-[#5c3416]">
-                          已收录关键物证 ({st.collectedCaseClues.length})
-                        </h4>
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-black text-[#5c3416]">
+                            已收录关键物证 ({st.collectedCaseClues.length})
+                          </h4>
+                          {st.collectedCaseClues.length > 6 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setShowAllClues((prev) => !prev);
+                              }}
+                              className="cursor-pointer border border-[#b88246] bg-[#fff3d1] px-2 py-0.5 text-[11px] font-black text-[#5c3416] hover:bg-[#fde68a]"
+                            >
+                              {showAllClues
+                                ? '收起'
+                                : `展开全部 (${st.collectedCaseClues.length})`}
+                            </button>
+                          )}
+                        </div>
                         <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
-                          {st.collectedCaseClues.slice(0, 6).map((clue) => (
+                          {(showAllClues
+                            ? st.collectedCaseClues
+                            : st.collectedCaseClues.slice(0, 6)
+                          ).map((clue) => (
                             <div
                               key={clue.id}
                               className="border border-[#d4b078] bg-[#fffaf0] px-3 py-2 text-xs text-[#4a2810]"

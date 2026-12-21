@@ -61,13 +61,39 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
   useEffect(() => {
     if (!result) return;
+    const isEditableElement = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (fsModal) {
+          e.preventDefault();
+          e.stopPropagation();
+          fsModal.removeAttribute('data-px-fullscreen');
+          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.dispatchEvent(new Event('resize'));
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
         onClose();
       } else if (e.key === ' ' || e.key === 'Enter') {
+        if (
+          e.repeat ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey ||
+          isEditableElement(e.target) ||
+          isEditableElement(document.activeElement)
+        ) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         if (isTyping) {

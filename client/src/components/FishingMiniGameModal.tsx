@@ -506,11 +506,14 @@ export function FishingMiniGameModal({
     onClose();
   }, [clearAllTimers, stopLoop, onClose]);
 
-  // Sync wallet & codex whenever modal opens; clean up on close
+  // Sync wallet & codex whenever modal opens (and live across cross-modal/tab updates); clean up on close
   useEffect(() => {
     if (open) {
-      setCoins(getTownHoneyCoins());
-      setMeta(loadTownMeta());
+      const syncWalletAndCodex = () => {
+        setCoins(getTownHoneyCoins());
+        setMeta(loadTownMeta());
+      };
+      syncWalletAndCodex();
       setPhase('idle');
       setActiveFish(null);
       setOutcome(null);
@@ -520,6 +523,12 @@ export function FishingMiniGameModal({
       setIsHoldingInput(false);
       setMilestoneNotice(null);
       koiParticlesRef.current = [];
+      window.addEventListener('dongdong:coins-changed', syncWalletAndCodex);
+      window.addEventListener('storage', syncWalletAndCodex);
+      return () => {
+        window.removeEventListener('dongdong:coins-changed', syncWalletAndCodex);
+        window.removeEventListener('storage', syncWalletAndCodex);
+      };
     } else {
       clearAllTimers();
       stopLoop();
@@ -604,7 +613,7 @@ export function FishingMiniGameModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -613,9 +622,20 @@ export function FishingMiniGameModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
-        // Fullscreen-first Escape: allow GlobalModalFullscreenEnhancer to exit fullscreen first
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        // Fullscreen-first Escape
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          modalRef.current
+            .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+            ?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
+        e.stopPropagation();
         handleClose();
         return;
       }

@@ -818,7 +818,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '青壳',
     backdrop: 'inst_ship_chart_room.webp',
     synopsis:
-      '造船六十载的海龟老船匠青壳决定封锯归隐，临行前却始终卡在最后一只「三环贝母袖珍罗盘」的偏磁校准上。在旧海图室的油灯光里，他请{player}一同拨正外、中、内三环星轨刻度。',
+      '造船六十载的海龟老船匠青壳决定封锯归隐，临行前却始终卡在最后一只「三环贝母袖珍罗盘」的偏磁校准上。在旧海图室的油灯光里，他请你一同拨正外、中、内三环星轨刻度。',
     keepsakeName: '青壳亲制贝母袖珍罗盘',
     rewardCoins: 95,
     requiresFinale: true,
@@ -1106,7 +1106,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '团子丸',
     backdrop: 'inst_maple_teahouse.webp',
     synopsis:
-      '赤枫古镇刚恢复太平，茶寮里就爆发了一场事关美食尊严的「世纪大辩论」——元气吃货脆脆鲨与柴犬鲷鱼烧师傅团子丸各执一词，非要拉着{player}充当最高裁判，裁定鲷鱼烧到底该从哪一头下嘴！',
+      '赤枫古镇刚恢复太平，茶寮里就爆发了一场事关美食尊严的「世纪大辩论」——元气吃货脆脆鲨与柴犬鲷鱼烧师傅团子丸各执一词，非要拉着你充当最高裁判，裁定鲷鱼烧到底该从哪一头下嘴！',
     keepsakeName: '赤枫金星美食品鉴徽章',
     rewardCoins: 75,
     beats: [
@@ -1271,7 +1271,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '圆滚滚',
     backdrop: 'outer_aurora.webp',
     synopsis:
-      '暴雪停歇后的星光冰湖清澈如镜。戴着条纹冷帽的企鹅滑冰教练圆滚滚雄心勃勃，发誓要在极光最亮的一晚教{player}练成招牌「极光三连旋转跳」，雪狐霜糖则端着热可可在湖畔当起了啦啦队长。',
+      '暴雪停歇后的星光冰湖清澈如镜。戴着条纹冷帽的企鹅滑冰教练圆滚滚雄心勃勃，发誓要在极光最亮的一晚教你练成招牌「极光三连旋转跳」，雪狐霜糖则端着热可可在湖畔当起了啦啦队长。',
     keepsakeName: '圆滚滚的亮银滑冰哨',
     rewardCoins: 85,
     beats: [
@@ -1412,7 +1412,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '萧羽',
     backdrop: 'outer_aurora.webp',
     synopsis:
-      '北极熊守望冰岩在清扫祈愿钟楼顶层时，无意间带{player}看见了铜钟梁柱上密密麻麻的划痕——那是七年来，霜翼龙狼萧羽每逢深夜独自往返极光雪镇与福瑞绒谷、寻找解锚之法时留下的航程记号。',
+      '北极熊守望冰岩在清扫祈愿钟楼顶层时，无意间带你看见了铜钟梁柱上密密麻麻的划痕——那是七年来，霜翼龙狼萧羽每逢深夜独自往返极光雪镇与福瑞绒谷、寻找解锚之法时留下的航程记号。',
     keepsakeName: '霜翼极光纪念羽',
     rewardCoins: 100,
     requiresNodeId: 'q05_6',
@@ -1725,7 +1725,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     leadSpeakerName: '东东',
     backdrop: 'outer_seaside.webp',
     synopsis:
-      '404 静默潮汐彻底落幕后的第一个晴朗清晨，卸下七年活体锚钉的东东终于拿着那张「往返不限期」的烫金车票来到潮汐灯塔海滨镇。在脆脆鲨、凌巽、阿浪与{player}的簇拥下，他拍下了人生第一张海滨拍立得。',
+      '404 静默潮汐彻底落幕后的第一个晴朗清晨，卸下七年活体锚钉的东东终于拿着那张「往返不限期」的烫金车票来到潮汐灯塔海滨镇。在脆脆鲨、凌巽、阿浪与你的簇拥下，他拍下了人生第一张海滨拍立得。',
     keepsakeName: '东东的海滨初见拍立得',
     rewardCoins: 150,
     beats: [
@@ -1842,13 +1842,8 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       },
       {
         id: 'sq12_b10',
-        speakerId: 'dongdong',
-        speakerName: '东东',
-        speakerTitle: '小屋主人 · 暖阳赤狐',
-        expression: 'happy',
-        coStarId: 'cuicuisha',
-        coStarName: '脆脆鲨',
-        coStarExpression: 'happy',
+        speakerId: null,
+        speakerName: '旁白',
         mood: 'warm',
         text: '东东用马克笔在相纸白边上歪歪扭扭写下一行小字：「致 {player} —— 离开篱笆后的第一片海，往后珊瑚岛、赤枫镇和极光雪湖，也要一起去拍满整本相册！」',
       },

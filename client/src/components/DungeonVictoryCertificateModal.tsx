@@ -622,7 +622,7 @@ export function DungeonVictoryCertificateModal({
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div ref={modalRef} className="px-modal max-h-[96dvh] w-full max-w-4xl">
+      <div ref={modalRef} className="px-modal max-h-full w-full max-w-4xl">
         {/* Compact Single-Line Golden Triumph Header (zero <p> subtitle) */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">

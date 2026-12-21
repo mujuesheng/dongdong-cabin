@@ -35,6 +35,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -1033,6 +1034,18 @@ export function FurryNeonSnakeModal({
       syncHudNow();
     }
   }, [playSfx, syncHudNow]);
+
+  const pauseOnVisibilityHide = useCallback(() => {
+    const s = stateRef.current;
+    s.boostInputKey = false;
+    s.boostInputTouch = false;
+    s.boosting = false;
+    if (s.phase !== 'playing') return;
+    s.phase = 'paused';
+    syncHudNow();
+  }, [syncHudNow]);
+
+  useVisibilityPause(pauseOnVisibilityHide, open);
 
   // Keyboard listener (WASD / Arrows / Shift & Space turbo / P pause / R restart / Fullscreen-First Esc)
   useEffect(() => {

@@ -869,14 +869,20 @@ export function DungeonCodexModal({
 
   const modalRef = useRef<HTMLDivElement | null>(null);
 
-  // Fullscreen-first & IME-safe Escape handling
+  // Fullscreen-first & IME-safe Escape handling (capture phase so parent never closes Codex early)
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
+      if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.isComposing || e.keyCode === 229) {
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         modalRef.current.removeAttribute('data-px-fullscreen');
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -887,10 +893,11 @@ export function DungeonCodexModal({
       }
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       onClose();
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
   }, [open, onClose]);
 
   // Reset weapon pagination when filters or sort change
@@ -1200,12 +1207,14 @@ export function DungeonCodexModal({
       aria-label="地牢图鉴"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2 sm:p-4"
       onMouseDown={(e) => {
+        e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
       }}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <div
         ref={modalRef}
-        className="px-modal flex h-[94vh] max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden"
+        className="px-modal flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden"
       >
         {/* ======================== Header (Strictly Single-Line) ======================== */}
         <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-5 sm:py-2">

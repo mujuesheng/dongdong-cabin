@@ -37,6 +37,7 @@ import {
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -1674,6 +1675,20 @@ export function FurryTetrisModal({
       syncHud();
     }
   }, [playSfx, syncHud]);
+
+  const pauseOnVisibilityHide = useCallback(() => {
+    const st = stateRef.current;
+    st.heldLeft = false;
+    st.heldRight = false;
+    st.heldDown = false;
+    st.horizDir = 0;
+    st.softDropAcc = 0;
+    if (st.phase !== 'playing') return;
+    st.phase = 'paused';
+    syncHud();
+  }, [syncHud]);
+
+  useVisibilityPause(pauseOnVisibilityHide, open);
 
   // -------------------------------------------------------------------------
   // Keyboard Controls (Full Cleanup on Unmount / Close)

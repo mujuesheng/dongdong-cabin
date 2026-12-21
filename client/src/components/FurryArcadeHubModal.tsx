@@ -680,6 +680,7 @@ export function FurryArcadeHubModal({
   const [recordRev, setRecordRev] = useState(0);
   const [claimFlash, setClaimFlash] = useState(false);
   const directLaunchRef = useRef(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const availableGames = useMemo(
@@ -730,19 +731,33 @@ export function FurryArcadeHubModal({
   useEffect(() => {
     if (!open || activeMini) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && !e.defaultPrevented) {
         if (document.fullscreenElement) {
           return;
         }
-        if (
-          searchQuery.trim().length > 0 &&
-          document.activeElement === searchInputRef.current
-        ) {
+        if (document.activeElement === searchInputRef.current) {
           e.preventDefault();
-          setSearchQuery('');
+          e.stopPropagation();
+          if (searchQuery.length > 0) {
+            setSearchQuery('');
+          } else {
+            searchInputRef.current?.blur();
+          }
+          return;
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -905,11 +920,16 @@ export function FurryArcadeHubModal({
           aria-label="福瑞像素游艺厅"
           data-px-theme="arcade"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5 sm:p-4"
-          onClick={onClose}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              soundEngine.playClick();
+              onClose();
+            }
+          }}
         >
           <div
+            ref={modalRef}
             className="px-modal max-h-[94dvh] w-full max-w-4xl"
-            onClick={(e) => e.stopPropagation()}
           >
             {/* Header (single-line, zero subtitle) */}
             <div className="px-modal-head flex-nowrap px-3.5 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">

@@ -941,7 +941,7 @@ export function PixelStoryLandmarkHub({
       );
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
       const targetEl = e.target as HTMLElement | null;
       if (
         targetEl &&
@@ -977,18 +977,22 @@ export function PixelStoryLandmarkHub({
         }
         if (activeModalRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setActiveModal(null);
         } else if (emoteBarOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setEmoteBarOpen(false);
         } else if (moreMenuOpenRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setMoreMenuOpen(false);
         } else if (playerActionRef.current) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           clearPlayerActionRef.current();
         } else {
@@ -1865,7 +1869,7 @@ export function PixelStoryLandmarkHub({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94vw] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="sparkle" size={13} />
@@ -1925,7 +1929,7 @@ export function PixelStoryLandmarkHub({
       {/* ========== FLOATING TOAST BANNER ========== */}
       {toastMsg && !theaterOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92vw,460px)] -translate-x-1/2 ${
+          className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
               ? 'bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.4rem))]'
               : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'

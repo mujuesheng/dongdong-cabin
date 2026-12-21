@@ -2101,7 +2101,17 @@ function wireRoomExits(rooms: Record<string, RoguelikeRoomDef>): void {
 }
 
 export function getSafeRoomTeleportSpawn(rm: RoguelikeRoomDef): { x: number; y: number } {
-  const floorY = rm.height - FLOOR_H;
+  const bottomFloorPlatform = rm.platforms
+    .filter(
+      (p) =>
+        !p.oneWay &&
+        !p.bounce &&
+        p.y > rm.height * 0.5 &&
+        p.y + p.h >= rm.height - 8 &&
+        p.w >= 96
+    )
+    .sort((a, b) => b.w - a.w)[0];
+  const floorY = bottomFloorPlatform ? bottomFloorPlatform.y : rm.height - FLOOR_H;
   const hasSolidFloorAt = (x: number, y: number): boolean =>
     rm.platforms.some(
       (p) =>
@@ -2726,7 +2736,7 @@ export function drawParallaxBackdrop(
   // 1. Stepped atmospheric pixel gradient bands (crisp retro sky/cavern depth)
   rect(ctx, 0, 0, W, 110, pal.skyTop);
   rect(ctx, 0, 110, W, 130, pal.skyMid);
-  rect(ctx, 0, 240, W, 120, pal.skyBot);
+  rect(ctx, 0, 240, W, Math.max(120, H - 240), pal.skyBot);
   // Subtle dithered horizon seam
   for (let x = 0; x < W; x += 4) {
     rect(ctx, x, 108, 2, 2, pal.skyMid);

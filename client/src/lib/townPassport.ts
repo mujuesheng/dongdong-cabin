@@ -13,6 +13,7 @@ import { getArcadeMasteryTier, loadArcadeMeta } from './arcadeMeta';
 import { loadExplorationProgress } from './character';
 import { computeDungeonRunGrade, loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadDiscoveredRelics } from './dungeonRelics';
+import { EDITION } from './editionConfig';
 import { loadFarmSave } from './farmState';
 import {
   FRIEND_BOND_IDS,
@@ -231,7 +232,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     emoji: '✦',
     color: '#166534',
     bg: '#dcfce7',
-    unlockHint: '初到东东小镇默认解锁',
+    unlockHint: `初到${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}默认解锁`,
     isUnlocked: () => true,
   },
   {
@@ -333,7 +334,7 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
   },
   {
     id: 'town_legend',
-    name: '东东小镇传奇',
+    name: EDITION.isPureGame ? '福瑞小镇传奇' : '东东小镇传奇',
     emoji: '★',
     color: '#78350f',
     bg: '#fde68a',
@@ -592,8 +593,7 @@ export function computePassportProfile(): PassportProfile {
   // Pillar 2: 地牢肉鸽 (relics, boss/dungeon exploration)
   const relicScore = Math.min(55, (relicsDiscovered / 8) * 55);
   const dungeonEntryScore = explored.includes('dungeon') || dungeonClearedCount > 0 ? 15 : 0;
-  const bossDefeated =
-    hollowBossDefeated || dungeonClearedCount > 0 || explored.includes('dungeon');
+  const bossDefeated = hollowBossDefeated || dungeonClearedCount > 0;
   const bossScore = bossDefeated ? 25 : 0;
   const loreBonus = Math.min(
     5,
