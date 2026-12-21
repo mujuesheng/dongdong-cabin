@@ -317,17 +317,18 @@
 }
 
 /* ============================================================================
- * Smart Edge-to-Edge 16:9 Responsive Stage (1080p / 2K / 4K / 16:10 / Ultrawide)
- * - Eliminates left/right black bars on 2K (2560x1440), 1080p, 4K & 16:10 displays
- *   while preserving exact 16:9 aspect ratio (ZERO horizontal stretching!).
- * - Caps vertical full-bleed at 1.18x viewport height so extreme 21:9 ultrawide
- *   monitors never crop roofs or walkable ground.
+ * Zero-Crop 16:9 Responsive Stage (1080p / 2K / 4K / 16:10 / 21:9 Ultrawide)
+ * - Strictly contains the full 16:9 game canvas inside the viewport on every
+ *   desktop/landscape aspect ratio (including F11 fullscreen on 16:10 laptops
+ *   and 21:9 ultrawide monitors) with ZERO edge cropping and 0px hitbox drift.
  * - Portrait mobile phones keep full-height horizontal touch panning untouched.
  * ============================================================================ */
 @media (min-width: 768px), (orientation: landscape) {
   .world-stage-fullbleed {
     height: auto !important;
-    width: min(max(100vw, calc(100dvh * 16 / 9)), calc(100dvh * 16 / 9 * 1.18)) !important;
+    width: min(100vw, calc(100dvh * 16 / 9)) !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
     border-width: 0 !important;
   }
 }
