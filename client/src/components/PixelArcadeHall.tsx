@@ -48,6 +48,7 @@ import {
 } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { EDITION } from '../lib/editionConfig';
 
 export interface PixelArcadeHallProps {
   skyMode: SkyMode;
@@ -497,24 +498,41 @@ export function PixelArcadeHall({
   const onLaunchArcadeGameRef = useRef(onLaunchArcadeGame);
   onLaunchArcadeGameRef.current = onLaunchArcadeGame;
 
+  const arcadeCatalogCount = EDITION.hasStudyFeatures ? 29 : 25;
+
   // Keyboard movement + [E] interact + Escape dismissal (mounted once via refs — zero listener thrashing!)
   useEffect(() => {
-    const onDown = (e: KeyboardEvent) => {
+    const isBlockedByExternalOverlay = () =>
+      typeof document !== 'undefined' &&
+      (document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]')));
+
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || isBlockedByExternalOverlay()) return;
       const ui = stateRef.current;
-      if (e.key === 'Escape') {
-        if (ui.pickerStation) {
-          setPickerStation(null);
-          return;
-        }
-        if (ui.moreMenuOpen) {
-          setMoreMenuOpen(false);
-          return;
-        }
-        if (ui.emotePickerOpen) {
-          setEmotePickerOpen(false);
-        }
+      if (ui.pickerStation) {
+        e.preventDefault();
+        setPickerStation(null);
         return;
       }
+      if (ui.moreMenuOpen) {
+        e.preventDefault();
+        setMoreMenuOpen(false);
+        return;
+      }
+      if (ui.emotePickerOpen) {
+        e.preventDefault();
+        setEmotePickerOpen(false);
+      }
+    };
+
+    const onDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key === 'Escape') return;
+      if (isBlockedByExternalOverlay()) {
+        keysRef.current.clear();
+        return;
+      }
+      const ui = stateRef.current;
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const targetEl = e.target as HTMLElement | null;
@@ -536,6 +554,13 @@ export function PixelArcadeHall({
         if (ui.pickerStation) setPickerStation(null);
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && ui.nearbyId && !ui.pickerStation) {
+        if (
+          (k === ' ' || k === 'enter') &&
+          targetEl &&
+          Boolean(targetEl.closest('button, a, [role="button"]'))
+        ) {
+          return;
+        }
         e.preventDefault();
         const st = (ui.hasTrophyKiosk
           ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
@@ -560,12 +585,14 @@ export function PixelArcadeHall({
     const onVisibilityChange = () => {
       if (document.hidden) keysRef.current.clear();
     };
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', onBlur);
@@ -590,61 +617,74 @@ export function PixelArcadeHall({
       const pt = petRef.current;
 
       // 1. Update Player Avatar with dt-normalized smooth sliding collision (native 1280x720)
-      let vx = 0;
-      let vy = 0;
-      if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) vx += 1;
-      if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-      if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+      const overlayLocked =
+        s.moreMenuOpen ||
+        (typeof document !== 'undefined' &&
+          (document.documentElement.dataset.titleScreenOpen === 'true' ||
+            Boolean(document.querySelector('[role="dialog"]'))));
 
-      if (vx !== 0 || vy !== 0) {
-        const len = Math.hypot(vx, vy) || 1;
-        const speed = 5.4 * frameScale;
-        const dx = (vx / len) * speed;
-        const dy = (vy / len) * speed;
-        const res = moveWithCollision(av.x, av.y, dx, dy, ARCADE_HALL_COLLISION);
-        av.x = res.x;
-        av.y = res.y;
-        if (vx < 0) av.facing = 'left';
-        if (vx > 0) av.facing = 'right';
-        av.moving = res.moved;
-      } else if (pathQueueRef.current.length > 0) {
-        const wp = pathQueueRef.current[0]!;
-        const tx = wp.x - av.x;
-        const ty = wp.y - av.y;
-        const dist = Math.hypot(tx, ty);
-        if (dist <= 7) {
-          av.x = wp.x;
-          av.y = wp.y;
-          pathQueueRef.current.shift();
-          av.moving = pathQueueRef.current.length > 0;
-        } else {
-          const step = Math.min(dist, 6.4 * frameScale);
-          const res = moveWithCollision(
-            av.x,
-            av.y,
-            (tx / dist) * step,
-            (ty / dist) * step,
-            ARCADE_HALL_COLLISION
-          );
+      if (overlayLocked) {
+        if (keys.size > 0) keys.clear();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingStationRef.current) pendingStationRef.current = null;
+        av.moving = false;
+      } else {
+        let vx = 0;
+        let vy = 0;
+        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          const len = Math.hypot(vx, vy) || 1;
+          const speed = 5.4 * frameScale;
+          const dx = (vx / len) * speed;
+          const dy = (vy / len) * speed;
+          const res = moveWithCollision(av.x, av.y, dx, dy, ARCADE_HALL_COLLISION);
           av.x = res.x;
           av.y = res.y;
-          if (Math.abs(tx) > 0.5) av.facing = tx < 0 ? 'left' : 'right';
+          if (vx < 0) av.facing = 'left';
+          if (vx > 0) av.facing = 'right';
           av.moving = res.moved;
-          if (!res.moved) {
-            const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
-            const reroute = finalGoal
-              ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, ARCADE_HALL_COLLISION, 16)
-              : [];
-            if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 4) {
-              pathQueueRef.current = reroute;
-            } else {
-              pathQueueRef.current.shift();
+        } else if (pathQueueRef.current.length > 0) {
+          const wp = pathQueueRef.current[0]!;
+          const tx = wp.x - av.x;
+          const ty = wp.y - av.y;
+          const dist = Math.hypot(tx, ty);
+          if (dist <= 7) {
+            av.x = wp.x;
+            av.y = wp.y;
+            pathQueueRef.current.shift();
+            av.moving = pathQueueRef.current.length > 0;
+          } else {
+            const step = Math.min(dist, 6.4 * frameScale);
+            const res = moveWithCollision(
+              av.x,
+              av.y,
+              (tx / dist) * step,
+              (ty / dist) * step,
+              ARCADE_HALL_COLLISION
+            );
+            av.x = res.x;
+            av.y = res.y;
+            if (Math.abs(tx) > 0.5) av.facing = tx < 0 ? 'left' : 'right';
+            av.moving = res.moved;
+            if (!res.moved) {
+              const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+              const reroute = finalGoal
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, ARCADE_HALL_COLLISION, 16)
+                : [];
+              if (reroute.length > 0 && Math.hypot(reroute[0]!.x - wp.x, reroute[0]!.y - wp.y) > 4) {
+                pathQueueRef.current = reroute;
+              } else {
+                pathQueueRef.current.shift();
+              }
             }
           }
+        } else {
+          av.moving = false;
         }
-      } else {
-        av.moving = false;
       }
 
       // Launch pending station only once the player arrives within reach (cancel if blocked far away)
@@ -996,14 +1036,22 @@ export function PixelArcadeHall({
               // Compact mode when showing all 18 tags; crisp high-legibility detail pill when focused
               const useDetail = isFocused && !showAllTags;
               const glyph = getStationGlyph(st, isFeatured);
+              const resolvedLabel =
+                st.id === 'hub_kiosk' ? `全部${arcadeCatalogCount}款总目录机` : st.label;
+              const resolvedShortLabel =
+                st.id === 'hub_kiosk' ? `${arcadeCatalogCount}款总目录` : st.shortLabel;
+              const resolvedSubLabel =
+                st.id === 'hub_kiosk'
+                  ? `一键浏览全站${arcadeCatalogCount}款完整游戏`
+                  : st.subLabel;
               const titleText = useDetail
-                ? `${glyph} ${st.label}`
-                : `${glyph} ${st.shortLabel}`;
+                ? `${glyph} ${resolvedLabel}`
+                : `${glyph} ${resolvedShortLabel}`;
               const baseHint = isNear
                 ? '按 [E] / 点击游玩'
                 : st.pickerOptions
                   ? `点击挑 ${st.pickerOptions.length} 款`
-                  : st.subLabel;
+                  : resolvedSubLabel;
               const hintText = isFeatured ? `今日精选 · ${baseHint}` : baseHint;
 
               const titleFs = useDetail ? 12.2 : 10;
@@ -1391,7 +1439,7 @@ export function PixelArcadeHall({
                 className="px-btn flex min-h-[54px] flex-col gap-0.5 px-2 py-2"
               >
                 <PixelUiIcon name="gamepad" size={16} />
-                <span>29款目录</span>
+                <span>{arcadeCatalogCount}款目录</span>
               </button>
               <button
                 type="button"
@@ -1515,8 +1563,8 @@ export function PixelArcadeHall({
       </div>
 
       {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
-      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
-        <div className="relative">
+      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden items-center gap-3 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
+        <div className="px-hud-bar relative shrink-0">
           {emotePickerOpen && (
             <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">
               <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">

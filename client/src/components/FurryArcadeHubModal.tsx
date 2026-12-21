@@ -85,7 +85,13 @@ const FurryCipherVaultModal = lazy(() =>
 
 function ArcadeMiniLoadingFallback({ label = '正在启动像素街机卡带...' }: { label?: string }) {
   return (
-    <div data-px-theme="arcade" className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      data-px-theme="arcade"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#090814]/90 p-4"
+    >
       <div className="px-modal items-center gap-3 px-7 py-5 text-center">
         <div className="flex items-center gap-2 animate-pulse">
           <PixelUiIcon name="arcade" size={24} />
@@ -831,6 +837,9 @@ export function FurryArcadeHubModal({
     <>
       {!activeMini && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="福瑞像素游艺厅"
           data-px-theme="arcade"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5 sm:p-4"
           onClick={onClose}

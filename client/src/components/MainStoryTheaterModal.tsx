@@ -459,6 +459,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     (choiceOverride?: string) => {
       if (completedRef.current) return;
       completedRef.current = true;
+      setPuzzleOpen(false);
       setAutoPlay(false);
       setConfirmSkipArmed(false);
       finishedAtRef.current = Date.now();
@@ -968,7 +969,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       )}
 
       {/* ========== 1. EMBEDDED INTERACTIVE PUZZLE OVERLAY (Translucent scrim keeps world visible) ========== */}
-      {puzzleOpen && node.puzzle && (
+      {puzzleOpen && !finished && node.puzzle && (
         <div
           data-no-scrim="true"
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"

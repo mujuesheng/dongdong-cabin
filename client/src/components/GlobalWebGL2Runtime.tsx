@@ -181,6 +181,7 @@ function isBlockingOverlayOpen(): boolean {
   if (document.querySelector('[data-touch-edit-mode="true"]')) return true;
   if (document.querySelector('[role="dialog"]')) return true;
   if (document.querySelector('[data-title-screen="true"]')) return true;
+  if (document.querySelector('[data-fullscreen-minigame="true"]')) return true;
   return false;
 }
 
@@ -285,13 +286,17 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPanelOpen(false);
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPanelOpen(false);
+      }
     };
     window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [panelOpen]);
 
@@ -533,6 +538,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         'data-webgl2-ignore',
         'data-touch-edit-mode',
         'data-title-screen',
+        'data-fullscreen-minigame',
         'role',
       ],
     });
@@ -652,10 +658,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       ref={widgetRef}
       data-px-theme="dungeon"
       data-webgl2-control="true"
-      className="fixed right-2 bottom-2 z-[45] flex flex-col items-end gap-1.5 select-none"
+      className="fixed right-1.5 top-[44%] z-[45] flex -translate-y-1/2 items-center select-none"
     >
       {panelOpen && (
-        <div className="px-modal w-[256px]">
+        <div
+          data-webgl2-panel="true"
+          className="px-modal absolute right-full top-1/2 mr-1.5 w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2"
+        >
           <div className="px-modal-head flex-nowrap py-1.5 px-2.5">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-[#fbbf24]" />

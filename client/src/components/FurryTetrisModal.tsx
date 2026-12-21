@@ -2267,6 +2267,9 @@ export function FurryTetrisModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="霓虹像素俄罗斯方块"
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}

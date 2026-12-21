@@ -250,7 +250,7 @@ class MinigameAudioSynth {
 
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    if (soundEngine.getSfxVolume() <= 0.001) return null;
+    if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
@@ -265,7 +265,7 @@ class MinigameAudioSynth {
   }
 
   private vol(base: number): number {
-    return Math.max(0.0005, base * soundEngine.getSfxVolume());
+    return Math.max(0.0005, base * soundEngine.getEffectiveSfxVolume());
   }
 
   public playRatchet(pitchScale = 1): void {

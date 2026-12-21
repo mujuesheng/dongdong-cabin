@@ -299,6 +299,7 @@ export function AdminDebugModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -403,6 +404,9 @@ export function AdminDebugModal({
   if (!unlocked) {
     return (
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="管理员验证"
         data-px-theme="dungeon"
         className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-3 pt-4 sm:items-center sm:p-4"
         onMouseDown={(e) => e.stopPropagation()}
@@ -501,6 +505,9 @@ export function AdminDebugModal({
   // ============================================================================
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="管理员作弊台"
       data-px-theme="dungeon"
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-2.5 sm:items-center sm:p-4"
       onMouseDown={(e) => e.stopPropagation()}

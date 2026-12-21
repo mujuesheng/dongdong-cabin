@@ -13,6 +13,7 @@ import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
 // ---------------------------------------------------------------------------
 
 export const PET_BOND_STORAGE_KEY = 'dongdong_pet_bond_v1';
+export const DAILY_FREE_BRUSH_XP_CAP = 3;
 
 export type PetMood = 'ecstatic' | 'happy' | 'cozy';
 
@@ -29,6 +30,8 @@ export interface PetBondState {
   brushesCount: number;
   playsCount: number;
   lastFreeBrushDate: string; // 'YYYY-MM-DD' or ''
+  dailyBrushXpCount?: number;
+  lastBrushDate?: string; // 'YYYY-MM-DD' or ''
   mood: PetMood;
 }
 
@@ -191,7 +194,7 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
     cost: 0,
     xp: 5,
     dailyFirstXp: 15,
-    subtitle: '免费 · 每日首梳 +15 XP，随时可重复 +5 XP',
+    subtitle: '免费 · 每日首梳 +15 XP，前 3 次梳毛可获 XP',
     description: '顺着毛发轻轻梳理，小家伙会舒服得发出咕噜咕噜的撒娇声～',
     category: 'brush',
     moodAfter: 'happy',
@@ -207,7 +210,7 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
     emoji: '◆',
     cost: 6,
     xp: 25,
-    subtitle: '6 · +25 XP',
+    subtitle: '6 蜜罐币 · +25 XP',
     description: '农场现摘甜草莓制作的香脆冻干，酸酸甜甜超开胃！',
     category: 'treat',
     moodAfter: 'happy',
@@ -223,7 +226,7 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
     emoji: '◆',
     cost: 12,
     xp: 55,
-    subtitle: '12 · +55 XP',
+    subtitle: '12 蜜罐币 · +55 XP',
     description: '湖畔小摊炭火慢烘的鲜香鱼干，萌宠们最抵挡不住的美味！',
     category: 'treat',
     moodAfter: 'ecstatic',
@@ -239,7 +242,7 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
     emoji: '◆',
     cost: 24,
     xp: 120,
-    subtitle: '24 · +120 XP',
+    subtitle: '24 蜜罐币 · +120 XP',
     description: '淋满东东小镇特产槐花蜜的松软松饼蛋糕，奢华级羁绊大餐！',
     category: 'treat',
     moodAfter: 'ecstatic',
@@ -385,6 +388,8 @@ function createDefaultPetBondState(): PetBondState {
     brushesCount: 0,
     playsCount: 0,
     lastFreeBrushDate: '',
+    dailyBrushXpCount: 0,
+    lastBrushDate: '',
     mood: 'cozy',
   };
 }
@@ -407,6 +412,9 @@ export function loadPetBondState(): PetBondState {
     const levelInfo = getPetLevelInfo(xp);
     const lastFreeBrushDate =
       typeof obj.lastFreeBrushDate === 'string' ? obj.lastFreeBrushDate : '';
+    const lastBrushDate =
+      typeof obj.lastBrushDate === 'string' ? obj.lastBrushDate : '';
+    const dailyBrushXpCount = toSafeNonNegInt(obj.dailyBrushXpCount, 0);
 
     return {
       xp,
@@ -415,6 +423,8 @@ export function loadPetBondState(): PetBondState {
       brushesCount: toSafeNonNegInt(obj.brushesCount, 0),
       playsCount: toSafeNonNegInt(obj.playsCount, 0),
       lastFreeBrushDate,
+      dailyBrushXpCount,
+      lastBrushDate,
       mood: sanitizeMood(obj.mood),
     };
   } catch {
@@ -433,6 +443,9 @@ export function savePetBondState(state: PetBondState): PetBondState {
     playsCount: toSafeNonNegInt(state.playsCount, 0),
     lastFreeBrushDate:
       typeof state.lastFreeBrushDate === 'string' ? state.lastFreeBrushDate : '',
+    dailyBrushXpCount: toSafeNonNegInt(state.dailyBrushXpCount, 0),
+    lastBrushDate:
+      typeof state.lastBrushDate === 'string' ? state.lastBrushDate : '',
     mood: sanitizeMood(state.mood),
   };
 
@@ -508,7 +521,7 @@ export function performPetCareAction(
       levelUpGiftCoins: 0,
       coinsLeft: currentCoins,
       usedDailyFreeBrush: false,
-      reactionLine: `蜜罐币还差 ${action.cost - currentCoins} ，先免费温柔梳毛或去小镇赚点零花钱吧～`,
+      reactionLine: `蜜罐币还差 ${action.cost - currentCoins} 枚，先免费温柔梳毛或去小镇赚点零花钱吧～`,
     };
   }
 
@@ -517,11 +530,22 @@ export function performPetCareAction(
   }
 
   const todayKey = getTodayDateKey();
+  const isBrushAction = action.id === 'brush';
+  const prevDailyBrushCount =
+    currentState.lastBrushDate === todayKey
+      ? toSafeNonNegInt(currentState.dailyBrushXpCount, 0)
+      : currentState.lastFreeBrushDate === todayKey
+        ? 1
+        : 0;
   const usedDailyFreeBrush =
-    action.id === 'brush' && currentState.lastFreeBrushDate !== todayKey;
-  const xpGained = usedDailyFreeBrush
-    ? (action.dailyFirstXp ?? action.xp)
-    : action.xp;
+    isBrushAction && currentState.lastFreeBrushDate !== todayKey;
+  const brushXpCapReached =
+    isBrushAction && prevDailyBrushCount >= DAILY_FREE_BRUSH_XP_CAP;
+  const xpGained = brushXpCapReached
+    ? 0
+    : usedDailyFreeBrush
+      ? (action.dailyFirstXp ?? action.xp)
+      : action.xp;
 
   const prevLevel = currentLevelInfo.level;
   const nextXp = currentState.xp + xpGained;
@@ -546,6 +570,13 @@ export function performPetCareAction(
         ? 'ecstatic'
         : action.moodAfter;
 
+  const nextDailyBrushXpCount = isBrushAction
+    ? Math.min(DAILY_FREE_BRUSH_XP_CAP, prevDailyBrushCount + (xpGained > 0 ? 1 : 0))
+    : toSafeNonNegInt(currentState.dailyBrushXpCount, 0);
+  const nextLastBrushDate = isBrushAction
+    ? todayKey
+    : (currentState.lastBrushDate ?? '');
+
   const nextState = savePetBondState({
     xp: nextXp,
     level: nextLevelInfo.level,
@@ -561,8 +592,15 @@ export function performPetCareAction(
     lastFreeBrushDate: usedDailyFreeBrush
       ? todayKey
       : currentState.lastFreeBrushDate,
+    dailyBrushXpCount: nextDailyBrushXpCount,
+    lastBrushDate: nextLastBrushDate,
     mood: nextMood,
   });
+
+  const baseReaction = pickRandom(action.reactions);
+  const reactionLine = brushXpCapReached
+    ? `${baseReaction}（今日 ${DAILY_FREE_BRUSH_XP_CAP} 次免费梳毛亲密经验已达上限，明天再来或投喂小零食继续升温吧～）`
+    : baseReaction;
 
   return {
     ok: true,
@@ -577,7 +615,7 @@ export function performPetCareAction(
     levelUpGiftCoins,
     coinsLeft: getTownHoneyCoins(),
     usedDailyFreeBrush,
-    reactionLine: pickRandom(action.reactions),
+    reactionLine,
   };
 }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
+import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type CommandActionId =
@@ -566,7 +567,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     kind: 'action',
     actionId: 'backup',
     title: '全站存档备份与迁移舱',
-    subtitle: `一键导出 / 恢复全站角色、53 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
+    subtitle: `一键导出 / 恢复全站角色、${TOWN_ACHIEVEMENTS.length} 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
     category: '系统工具',
     keywords: 'save backup export import json restore settings cundang beifen shezhi xitong daochu daoru qianyi 备份 存档 设置 系统设置 导出 导入 恢复 迁移 数据',
   },

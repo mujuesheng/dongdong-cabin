@@ -799,7 +799,7 @@ export function giveFriendGift(
   if (gift.cost > 0 && currentCoins < gift.cost) {
     return {
       ok: false,
-      error: `蜜罐币不足（需要 ${gift.cost} 蜂蜜币，当前 ${currentCoins} 蜂蜜币）`,
+      error: `蜜罐币不足（需要 ${gift.cost} 蜜罐币，当前 ${currentCoins} 蜜罐币）`,
       replyText: '',
       reactionAction: gift.reactionAction,
       leveledUp: false,

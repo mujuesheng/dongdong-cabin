@@ -139,7 +139,7 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   furry_town_gameplay_loop_v1: { label: '小镇繁荣建设与便当盒状态', category: 'pastoral_collection' },
   furry_town_cameo_eggs_v1: { label: '小镇彩蛋与访客偶遇记录', category: 'pastoral_collection' },
   furry_town_friend_memories_v1: { label: '亲友回忆相簿与剧情节点', category: 'pastoral_collection' },
-  dongdong_town_meta_v1: { label: '小镇蜂蜜币经济与扭蛋图鉴', category: 'pastoral_collection' },
+  dongdong_town_meta_v1: { label: '小镇蜜罐币经济与扭蛋图鉴', category: 'pastoral_collection' },
   dongdong_farm_v1: { label: '像素农场与作物成长', category: 'pastoral_collection' },
   dongdong_cooking_v1: { label: '像素厨房料理与食谱', category: 'pastoral_collection' },
   dongdong_claimed_ach_v1: { label: '已领取成就奖杯记录', category: 'pastoral_collection' },
@@ -159,7 +159,7 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_hall_of_gods_v1: { label: '众神殿堂 24 雕像进度', category: 'arcade_dungeon' },
   dongdong_boss_rush_clears_v1: { label: 'Boss 车轮战通关纪录', category: 'arcade_dungeon' },
   dongdong_endless_tower_best_v1: { label: '无尽试炼塔最高层数', category: 'arcade_dungeon' },
-  dongdong_lying_flat_v1: { label: '躺平发育 / 蜂蜜币与猛鬼宿舍存档', category: 'arcade_dungeon' },
+  dongdong_lying_flat_v1: { label: '躺平发育 / 蜜罐币与猛鬼宿舍存档', category: 'arcade_dungeon' },
   dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
@@ -955,7 +955,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                   <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
                     <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
                       <PixelUiIcon name="honey" size={11} />
-                      <span className="truncate">蜂蜜币</span>
+                      <span className="truncate">蜜罐币</span>
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
                       {currentSummary.coins}
@@ -1296,7 +1296,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
                       {/* Incoming Save Content Preview Grid */}
                       <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                         <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">蜂蜜币</div>
+                          <div className="text-[10px] font-bold opacity-75">蜜罐币</div>
                           <div className="font-mono text-xs font-black tabular-nums">
                             {pendingJsonImport.summary.coins}
                           </div>
@@ -1660,7 +1660,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
 
               <p className="mt-2.5 text-[11px] font-bold leading-relaxed text-[var(--px-muted)]">
                 <PixelUiIcon name="sparkle" size={13} className="mr-1 -mt-0.5" />
-                实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜂蜜币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
+                实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜜罐币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
               </p>
             </section>
           )}

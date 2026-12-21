@@ -1885,7 +1885,7 @@ export function K404LuxuryLoungeModal({
                     <span className="truncate">星穹海盐特调吧台</span>
                   </div>
                   <span className="px-badge shrink-0 text-[10px] tabular-nums">
-                    {dailyRewardClaimed ? '免费无限续杯' : '每日首杯 +12 蜂蜜币'}
+                    {dailyRewardClaimed ? '免费无限续杯' : '每日首杯 +12 蜜罐币'}
                   </span>
                 </div>
 
@@ -1941,7 +1941,7 @@ export function K404LuxuryLoungeModal({
                       {drinkBanner.rewarded ? (
                         <span className="inline-flex shrink-0 items-center gap-1 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] text-[#241004] tabular-nums">
                           <PixelUiIcon name="honey" size={11} />
-                          <span>+12 蜂蜜币</span>
+                          <span>+12 蜜罐币</span>
                         </span>
                       ) : (
                         <span className="shrink-0 text-[10px] text-[#f7c98e]">VIP 免费畅饮</span>

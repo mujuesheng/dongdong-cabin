@@ -500,6 +500,7 @@ export function TownPassportModal({
       ) {
         return;
       }
+      e.preventDefault();
       soundEngine.playClick();
       onClose();
     };

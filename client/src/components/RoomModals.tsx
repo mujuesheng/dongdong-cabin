@@ -115,6 +115,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape' && !previewResource && !previewImage) {
         e.preventDefault();
         onClose();
@@ -307,6 +308,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   return (
     <>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={modalHeader.title}
+        data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
         className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/58 p-2 sm:p-4"
         onClick={onClose}

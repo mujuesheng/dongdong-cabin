@@ -1725,74 +1725,81 @@ export function PixelRoomInterior({
     triggerPlayerEmote,
   };
 
-  // Keyboard movement + [E] interact + clean Escape dismissal (mounted once via ref-backed handlers)
+  // Keyboard movement + [E] interact + clean Escape dismissal (mounted once via refs — zero listener thrashing!)
   useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      const h = keyHandlersRef.current;
+    const isTitleScreenOpen = () =>
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset.titleScreenOpen === 'true';
+    const hasExternalDialog = () =>
+      typeof document !== 'undefined' &&
+      Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        (el) => !el.hasAttribute('data-room-inline-dialog')
+      );
 
-      if (e.key === 'Escape') {
-        if (h.observatoryOpen) {
-          e.preventDefault();
-          setObservatoryOpen(false);
-          return;
-        }
-        if (h.csDialogOpen) {
-          e.preventDefault();
-          setCsDialogOpen(false);
-          return;
-        }
-        if (h.ddDialogOpen) {
-          e.preventDefault();
-          setDdDialogOpen(false);
-          return;
-        }
-        if (h.mobileMenuOpen) {
-          e.preventDefault();
-          setMobileMenuOpen(false);
-          return;
-        }
-        if (h.chestModalOpen) {
-          e.preventDefault();
-          setChestModalOpen(false);
-          return;
-        }
-        if (h.journalOpen) {
-          e.preventDefault();
-          setJournalOpen(false);
-          return;
-        }
-        if (h.activeModal) {
-          e.preventDefault();
-          setActiveModal(null);
-          return;
-        }
-        // Let any higher-level external modal (e.g. WorldMap, Pause, Kitchen) handle Escape itself
-        if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
-          return;
-        }
-        if (h.dialogue) {
-          e.preventDefault();
-          setDialogue(null);
-          return;
-        }
-        if (h.emotePickerOpen) {
-          e.preventDefault();
-          setEmotePickerOpen(false);
-          return;
-        }
-        if (h.resting || activeActionRef.current) {
-          e.preventDefault();
-          if (h.resting) {
-            setResting(false);
-          }
-          if (activeActionRef.current) {
-            h.clearActiveAction();
-          }
-          return;
-        }
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
+      // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
+      if (hasExternalDialog()) return;
+      const h = keyHandlersRef.current;
+      // RoomModals manages its own Escape (including preview sub-modals) and carries role="dialog"
+      if (h.activeModal) return;
+
+      if (h.observatoryOpen) {
+        e.preventDefault();
+        setObservatoryOpen(false);
         return;
       }
+      if (h.csDialogOpen) {
+        e.preventDefault();
+        setCsDialogOpen(false);
+        return;
+      }
+      if (h.ddDialogOpen) {
+        e.preventDefault();
+        setDdDialogOpen(false);
+        return;
+      }
+      if (h.mobileMenuOpen) {
+        e.preventDefault();
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (h.chestModalOpen) {
+        e.preventDefault();
+        setChestModalOpen(false);
+        return;
+      }
+      if (h.journalOpen) {
+        e.preventDefault();
+        setJournalOpen(false);
+        return;
+      }
+      if (h.dialogue) {
+        e.preventDefault();
+        setDialogue(null);
+        return;
+      }
+      if (h.emotePickerOpen) {
+        e.preventDefault();
+        setEmotePickerOpen(false);
+        return;
+      }
+      if (h.resting || activeActionRef.current) {
+        e.preventDefault();
+        soundEngine.playClick();
+        if (h.resting) {
+          setResting(false);
+        }
+        if (activeActionRef.current) {
+          h.clearActiveAction();
+        }
+      }
+    };
+
+    const down = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || isTitleScreenOpen()) return;
+      if (e.key === 'Escape') return;
+      const h = keyHandlersRef.current;
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const targetEl = e.target as HTMLElement | null;
@@ -1823,7 +1830,7 @@ export function PixelRoomInterior({
         if (
           (k === ' ' || k === 'enter') &&
           targetEl &&
-          (targetEl.tagName === 'BUTTON' || Boolean(targetEl.closest('button')))
+          Boolean(targetEl.closest('button, a, [role="button"]'))
         ) {
           return;
         }
@@ -1840,6 +1847,13 @@ export function PixelRoomInterior({
         pathQueueRef.current = [];
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && h.nearbyId) {
+        if (
+          (k === ' ' || k === 'enter') &&
+          targetEl &&
+          Boolean(targetEl.closest('button, a, [role="button"]'))
+        ) {
+          return;
+        }
         e.preventDefault();
         h.triggerHotspot(h.nearbyId, false);
       } else if (!e.repeat && !h.dialogue) {
@@ -1854,11 +1868,13 @@ export function PixelRoomInterior({
     const onVisibilityChange = () => {
       if (document.hidden) keysRef.current.clear();
     };
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clearHeldKeys);
@@ -2033,72 +2049,94 @@ export function PixelRoomInterior({
 
       // 1. Update avatar position with real indoor furniture collision!
       const colMap = INDOOR_COLLISIONS[s.room];
-      let dx = 0;
-      let dy = 0;
-      const speed = 120 * dt;
-      if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
-      if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
-      if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
-      if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) dy += speed;
-      if (dx !== 0 && dy !== 0) {
-        dx *= Math.SQRT1_2;
-        dy *= Math.SQRT1_2;
-      }
+      const kh = keyHandlersRef.current;
+      const overlayLocked =
+        Boolean(kh.activeModal) ||
+        kh.chestModalOpen ||
+        kh.journalOpen ||
+        kh.observatoryOpen ||
+        kh.csDialogOpen ||
+        kh.ddDialogOpen ||
+        kh.mobileMenuOpen ||
+        Boolean(kh.dialogue) ||
+        kh.emotePickerOpen ||
+        (typeof document !== 'undefined' &&
+          (document.documentElement.dataset.titleScreenOpen === 'true' ||
+            Boolean(document.querySelector('[role="dialog"]'))));
 
-      if (dx !== 0 || dy !== 0) {
-        pathQueueRef.current = [];
-        pendingActionRef.current = null;
-        if (activeActionRef.current) {
-          activeActionRef.current = null;
-          setActiveAction(null);
+      if (overlayLocked) {
+        if (keys.size > 0) keys.clear();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingActionRef.current) pendingActionRef.current = null;
+        av.moving = false;
+      } else {
+        let dx = 0;
+        let dy = 0;
+        const speed = 120 * dt;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) dx += speed;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) dy -= speed;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) dy += speed;
+        if (dx !== 0 && dy !== 0) {
+          dx *= Math.SQRT1_2;
+          dy *= Math.SQRT1_2;
         }
-        const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
-        av.x = res.x;
-        av.y = res.y;
-        if (dx < 0) av.facing = 'left';
-        if (dx > 0) av.facing = 'right';
-        av.moving = res.moved;
-      } else if (pathQueueRef.current.length > 0) {
-        const wp = pathQueueRef.current[0];
-        const tx = wp.x - av.x;
-        const ty = wp.y - av.y;
-        const dist = Math.hypot(tx, ty);
-        if (dist <= 3.6) {
-          av.x = wp.x;
-          av.y = wp.y;
-          pathQueueRef.current.shift();
-          av.moving = pathQueueRef.current.length > 0;
-        } else {
-          const step = Math.min(dist, 126 * dt);
-          const res = moveWithCollision(av.x, av.y, (tx / dist) * step, (ty / dist) * step, colMap);
+
+        if (dx !== 0 || dy !== 0) {
+          pathQueueRef.current = [];
+          pendingActionRef.current = null;
+          if (activeActionRef.current) {
+            activeActionRef.current = null;
+            setActiveAction(null);
+          }
+          const res = moveWithCollision(av.x, av.y, dx, dy, colMap);
           av.x = res.x;
           av.y = res.y;
-          av.facing = tx < 0 ? 'left' : 'right';
+          if (dx < 0) av.facing = 'left';
+          if (dx > 0) av.facing = 'right';
           av.moving = res.moved;
-          if (!res.moved) {
-            const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
-            const reroute = finalGoal
-              ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, colMap, 8)
-              : [];
-            if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
-              pathQueueRef.current = reroute;
-            } else {
-              pathQueueRef.current.shift();
+        } else if (pathQueueRef.current.length > 0) {
+          const wp = pathQueueRef.current[0];
+          const tx = wp.x - av.x;
+          const ty = wp.y - av.y;
+          const dist = Math.hypot(tx, ty);
+          if (dist <= 3.6) {
+            av.x = wp.x;
+            av.y = wp.y;
+            pathQueueRef.current.shift();
+            av.moving = pathQueueRef.current.length > 0;
+          } else {
+            const step = Math.min(dist, 126 * dt);
+            const res = moveWithCollision(av.x, av.y, (tx / dist) * step, (ty / dist) * step, colMap);
+            av.x = res.x;
+            av.y = res.y;
+            av.facing = tx < 0 ? 'left' : 'right';
+            av.moving = res.moved;
+            if (!res.moved) {
+              const finalGoal = pathQueueRef.current[pathQueueRef.current.length - 1];
+              const reroute = finalGoal
+                ? computeWalkPath(av.x, av.y, finalGoal.x, finalGoal.y, colMap, 8)
+                : [];
+              if (reroute.length > 0 && Math.hypot(reroute[0].x - wp.x, reroute[0].y - wp.y) > 2) {
+                pathQueueRef.current = reroute;
+              } else {
+                pathQueueRef.current.shift();
+              }
             }
           }
-        }
-        if (pathQueueRef.current.length === 0 && pendingActionRef.current) {
-          const arriveFn = pendingActionRef.current;
-          pendingActionRef.current = null;
+          if (pathQueueRef.current.length === 0 && pendingActionRef.current) {
+            const arriveFn = pendingActionRef.current;
+            pendingActionRef.current = null;
+            av.moving = false;
+            arriveFn();
+          }
+        } else {
           av.moving = false;
-          arriveFn();
-        }
-      } else {
-        av.moving = false;
-        if (pendingActionRef.current) {
-          const arriveFn = pendingActionRef.current;
-          pendingActionRef.current = null;
-          arriveFn();
+          if (pendingActionRef.current) {
+            const arriveFn = pendingActionRef.current;
+            pendingActionRef.current = null;
+            arriveFn();
+          }
         }
       }
 
@@ -3170,6 +3208,7 @@ export function PixelRoomInterior({
           role="dialog"
           aria-modal="true"
           aria-label="小屋菜单"
+          data-room-inline-dialog="mobile-menu"
         >
           <div
             data-no-fullscreen="true"
@@ -3936,6 +3975,7 @@ export function PixelRoomInterior({
           role="dialog"
           aria-modal="true"
           aria-label="角落里的神秘木箱"
+          data-room-inline-dialog="chest"
         >
           <div
             className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
@@ -4016,6 +4056,7 @@ export function PixelRoomInterior({
           role="dialog"
           aria-modal="true"
           aria-label="小屋探索图鉴"
+          data-room-inline-dialog="journal"
         >
           <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
@@ -4113,6 +4154,7 @@ export function PixelRoomInterior({
             role="dialog"
             aria-modal="true"
             aria-label="穹顶观星与流星许愿台"
+            data-room-inline-dialog="observatory"
           >
             <div
               className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden border-[3px] border-amber-400 bg-[#0d1333] text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
@@ -4335,6 +4377,7 @@ export function PixelRoomInterior({
           role="dialog"
           aria-modal="true"
           aria-label={CUICUISHA_PROFILE.name}
+          data-room-inline-dialog="cuicuisha"
         >
           <div
             className="w-full max-w-md border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
@@ -4446,6 +4489,7 @@ export function PixelRoomInterior({
           role="dialog"
           aria-modal="true"
           aria-label={DONGDONG_PROFILE.name}
+          data-room-inline-dialog="dongdong"
         >
           <div
             className="w-full max-w-md border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"

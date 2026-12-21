@@ -1329,7 +1329,7 @@ export function AquariumModal({
 
   // Gentle aquatic rising bloop chime for the starlight bubble curtain
   const playBubbleBloopChime = useCallback(() => {
-    const sfxVol = soundEngine.getSfxVolume();
+    const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
     try {
       const AudioCtx =

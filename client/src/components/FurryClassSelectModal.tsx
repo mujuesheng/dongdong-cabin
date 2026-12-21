@@ -69,6 +69,7 @@ interface FurryClassSelectModalProps {
   clearRecordCount?: number;
   onOpenClearRecords?: () => void;
   onExitToCabin: () => void;
+  suspended?: boolean;
 }
 
 const CLASS_ICON_MAP: Record<FurryClassId, PixelUiIconName> = {
@@ -234,6 +235,7 @@ export function FurryClassSelectModal({
   clearRecordCount = 0,
   onOpenClearRecords,
   onExitToCabin,
+  suspended = false,
 }: FurryClassSelectModalProps) {
   const [selected, setSelected] = useState<FurryClassId>(initialClass);
   const [selectedBindings, setSelectedBindings] = useState<DungeonBindingId[]>(() =>
@@ -251,9 +253,12 @@ export function FurryClassSelectModal({
     setSelectedBindings(next);
     saveBindingPrefs(next);
   };
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const onExitRef = useRef(onExitToCabin);
   onExitRef.current = onExitToCabin;
+  const suspendedRef = useRef(suspended);
+  suspendedRef.current = suspended;
 
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
@@ -262,7 +267,16 @@ export function FurryClassSelectModal({
       setTownBonuses(readTownDungeonBonuses());
     };
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (suspendedRef.current) return;
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      const ownDialog = dialogRootRef.current;
+      if (ownDialog) {
+        const allDialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
+        const ownIdx = allDialogs.indexOf(ownDialog);
+        if (ownIdx >= 0 && ownIdx < allDialogs.length - 1) {
+          return;
+        }
+      }
       e.preventDefault();
       e.stopPropagation();
       soundEngine.playDoorOpen();
@@ -296,6 +310,7 @@ export function FurryClassSelectModal({
 
   return (
     <div
+      ref={dialogRootRef}
       role="dialog"
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"

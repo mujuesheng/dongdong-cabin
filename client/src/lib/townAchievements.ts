@@ -921,7 +921,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   {
     id: 'dorm_honey_collector',
     category: 'dorm',
-    emoji: '蜂蜜币',
+    emoji: '◆',
     title: '蜜罐收藏家',
     desc: '全站通用蜜罐币余额达到 100 枚。',
     rewardCoins: 30,

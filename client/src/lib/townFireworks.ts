@@ -170,7 +170,7 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer | null {
 function getEffectiveVolume(withAudio: boolean): number {
   if (!withAudio) return 0;
   try {
-    const vol = soundEngine.getSfxVolume();
+    const vol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(vol) || vol <= 0.001) return 0;
     return clamp(vol, 0, 1);
   } catch {

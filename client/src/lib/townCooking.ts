@@ -25,6 +25,7 @@ import {
   addFreshFishStock,
   consumeFreshCropForCooking,
   consumeFreshFishForCooking,
+  decrementPantryDishCount,
   getActiveFriendPerks,
   getFreshCropStock,
   isFarmProduceRecipe,
@@ -618,7 +619,35 @@ export interface ConsumeCookedPantryResult {
 }
 
 /**
- * Consumes 1 portion of a cooked dish from `cookedPantry` (e.g. when feeding a pet in PetCareModal).
+ * Decrements `cookedPantry[recipeId]` by up to `count` units (clamped at 0).
+ * Used to synchronize `cookedPantry` when `townGameplayLoop` consumes a dish from `dishPantry`.
+ */
+export function decrementCookedPantryCount(recipeId: string, count = 1): number {
+  const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (!safeId || safeCount <= 0) return 0;
+  const current = loadCookingState();
+  const prevCount = current.cookedPantry?.[safeId] ?? 0;
+  if (prevCount <= 0) return 0;
+  const nextCount = Math.max(0, prevCount - safeCount);
+  const nextPantry: Record<string, number> = {
+    ...(current.cookedPantry ?? {}),
+  };
+  if (nextCount > 0) {
+    nextPantry[safeId] = nextCount;
+  } else {
+    delete nextPantry[safeId];
+  }
+  saveCookingState({
+    ...current,
+    cookedPantry: nextPantry,
+  });
+  return nextCount;
+}
+
+/**
+ * Consumes 1 portion of a cooked dish from `cookedPantry` (e.g. when feeding a pet in PetCareModal)
+ * and decrements the matching unit from `townGameplayLoop.dishPantry` to prevent double-usage.
  */
 export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryResult {
   const current = loadCookingState();
@@ -644,6 +673,7 @@ export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryRe
     ...current,
     cookedPantry: nextPantry,
   });
+  decrementPantryDishCount(safeId, 1);
   return {
     ok: true,
     remaining: nextCount,

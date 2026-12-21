@@ -245,6 +245,7 @@ class WorldBgmEngine {
   private cabinDecorTheme: FurnitureStyleId | null = null;
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
+  private externalMuted = false;
   private ducked = false;
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
@@ -275,6 +276,10 @@ class WorldBgmEngine {
 
   private getDuckScale(): number {
     return this.ducked ? DUCK_GAIN_SCALE : 1.0;
+  }
+
+  private isEffectivelyMuted(): boolean {
+    return this.muted || this.externalMuted;
   }
 
   private getEffectivePlayerVolume(): number {
@@ -486,7 +491,7 @@ class WorldBgmEngine {
       skyLabel: SKY_LABELS[this.currentSky],
       muted: this.muted,
       volume: this.volume,
-      playing: this.isPlaying && !this.muted && this.volume > 0.001 && this.currentZone !== null,
+      playing: this.isPlaying && !this.isEffectivelyMuted() && this.volume > 0.001 && this.currentZone !== null,
       ducked: this.ducked,
       ambience: this.ambience,
       ambienceVolume: this.ambienceVolume,
@@ -578,7 +583,7 @@ class WorldBgmEngine {
   /** Returns normalized [0..1] energy bars for live Jukebox vinyl visualization. */
   public getVisualizerBars(barCount = 16): number[] {
     const out = new Array<number>(barCount).fill(0);
-    if (!this.isPlaying || this.muted || this.volume <= 0.001 || !this.currentZone) {
+    if (!this.isPlaying || this.isEffectivelyMuted() || this.volume <= 0.001 || !this.currentZone) {
       return out;
     }
 
@@ -993,7 +998,7 @@ class WorldBgmEngine {
     const shouldWatch =
       typeof window !== 'undefined' &&
       this.isPlaying &&
-      !this.muted &&
+      !this.isEffectivelyMuted() &&
       this.volume > 0.001 &&
       this.currentZone !== null &&
       this.playbackMode !== 'single';
@@ -1012,7 +1017,7 @@ class WorldBgmEngine {
   private checkAutoAdvance(): void {
     if (
       !this.isPlaying ||
-      this.muted ||
+      this.isEffectivelyMuted() ||
       this.volume <= 0.001 ||
       !this.currentZone ||
       this.playbackMode === 'single'
@@ -1186,6 +1191,7 @@ class WorldBgmEngine {
 
   public dispose(): void {
     this.isPlaying = false;
+    this.externalMuted = false;
     this.ducked = false;
     this.clearAutoAdvanceTimer();
     this.clearGestureHook();
@@ -1218,21 +1224,19 @@ class WorldBgmEngine {
     return this.muted;
   }
 
-  public setMuted(muted: boolean): void {
-    this.muted = Boolean(muted);
-    this.savePersistence();
-    const rampSec = 0.14;
+  private applyEffectiveMuteState(rampSec = 0.14): void {
+    const effectiveMuted = this.isEffectivelyMuted();
     try {
-      this.player.setMuted(this.muted, rampSec);
+      this.player.setMuted(effectiveMuted, rampSec);
     } catch {
       // Guard HTML5 audio mute errors
     }
     try {
-      setInstanceAmbientMuted(this.muted);
+      setInstanceAmbientMuted(effectiveMuted);
     } catch {
       // Guard external ambient mute sync
     }
-    if (!this.muted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
+    if (!effectiveMuted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
       this.ensureAmbienceAudio();
       if (this.ctx?.state === 'suspended') {
         this.safeResumeAmbienceContext(() => {
@@ -1245,6 +1249,23 @@ class WorldBgmEngine {
     this.syncAmbienceLayer(rampSec);
     this.syncAutoAdvanceTimer();
     this.emit();
+  }
+
+  public setMuted(muted: boolean): void {
+    this.muted = Boolean(muted);
+    this.savePersistence();
+    this.applyEffectiveMuteState(0.14);
+  }
+
+  /**
+   * Transiently silences world BGM for an active overlay track (e.g. Magic Shop bard)
+   * without overwriting the user's persisted `bgmMuted` preference in localStorage.
+   */
+  public setExternalMute(muted: boolean): void {
+    const next = Boolean(muted);
+    if (this.externalMuted === next) return;
+    this.externalMuted = next;
+    this.applyEffectiveMuteState(0.14);
   }
 
   public setVolume(v: number): void {
@@ -1299,7 +1320,7 @@ class WorldBgmEngine {
   // --------------------------------------------------------------------------
 
   private getEffectiveNightGain(): number {
-    if (this.muted || !this.isPlaying || this.volume <= 0.001) return 0.0001;
+    if (this.isEffectivelyMuted() || !this.isPlaying || this.volume <= 0.001) return 0.0001;
     return Math.max(0.0001, this.volume * 0.34 * this.getDuckScale());
   }
 
@@ -1311,7 +1332,7 @@ class WorldBgmEngine {
   private syncNightAmbience(gainRampSec = 0.2): void {
     const shouldPlayBed =
       this.isPlaying &&
-      !this.muted &&
+      !this.isEffectivelyMuted() &&
       this.volume > 0.001 &&
       this.currentSky === 'night' &&
       this.ctx?.state === 'running';
@@ -1443,7 +1464,7 @@ class WorldBgmEngine {
 
   private getEffectiveAmbienceGain(): number {
     if (
-      this.muted ||
+      this.isEffectivelyMuted() ||
       !this.isPlaying ||
       this.ambience === 'off' ||
       this.ambienceVolume <= 0.001
@@ -1461,7 +1482,7 @@ class WorldBgmEngine {
   private syncAmbienceLayer(gainRampSec = 0.18): void {
     const shouldPlay =
       this.isPlaying &&
-      !this.muted &&
+      !this.isEffectivelyMuted() &&
       this.ambience !== 'off' &&
       this.ambienceVolume > 0.001 &&
       this.ctx?.state === 'running';

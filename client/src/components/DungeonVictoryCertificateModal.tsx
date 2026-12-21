@@ -964,7 +964,7 @@ export function DungeonVictoryCertificateModal({
                       {bindingRules.isMasteryGlow ? '辐辉神居全锁印记' : '深渊束缚通关印记'}
                     </span>
                     <span className="ml-1 font-mono text-[10px] tabular-nums text-amber-300">
-                      ({bindingRules.count} 锁 · 蜂蜜币 ×{bindingRules.honeyMult.toFixed(2)})
+                      ({bindingRules.count} 锁 · 蜜罐币 ×{bindingRules.honeyMult.toFixed(2)})
                     </span>
                   </span>
                   <div className="flex flex-wrap items-center gap-1">

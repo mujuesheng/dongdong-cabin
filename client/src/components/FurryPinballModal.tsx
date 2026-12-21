@@ -490,7 +490,7 @@ class PinballSynth {
   ) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    const master = soundEngine.getSfxVolume();
+    const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
 
     const now = ctx.currentTime + delay;
@@ -3038,6 +3038,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="霓虹弹珠台"
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
       onClick={onClose}

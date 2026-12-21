@@ -163,13 +163,18 @@ export function FarmSeedBar({
       return;
     }
     const handleKeyDown = (evt: KeyboardEvent) => {
+      if (evt.defaultPrevented) return;
       if (evt.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+          return;
+        }
+        evt.preventDefault();
         setPickerOpen(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [pickerOpen]);
 

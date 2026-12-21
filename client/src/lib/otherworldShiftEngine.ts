@@ -99,7 +99,7 @@ let owAudioCtx: AudioContext | null = null;
 
 function getOtherworldAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (soundEngine.getSfxVolume() <= 0.001) return null;
+  if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
   try {
     if (!owAudioCtx) {
       const AC =
@@ -121,7 +121,7 @@ export function playOtherworldShiftSfx(entering: boolean): void {
   const ctx = getOtherworldAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const vol = Math.max(0.18, Math.min(1, soundEngine.getSfxVolume()));
+  const vol = Math.max(0.18, Math.min(1, soundEngine.getEffectiveSfxVolume()));
 
   if (entering) {
     // 1. Sub-bass reality collapse drop (110Hz -> 32Hz)

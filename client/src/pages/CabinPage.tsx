@@ -519,7 +519,7 @@ export function CabinPage() {
       setZone((cur) => {
         if (cur !== next) {
           lastZoneRef.current = cur;
-          if (cur !== 'dorm' && cur !== 'dungeon' && cur !== 'train') {
+          if (!FULLSCREEN_MINIGAME_ZONES.has(cur)) {
             previousZoneRef.current = cur;
           }
         }
@@ -848,6 +848,7 @@ export function CabinPage() {
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (pauseOpen) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
@@ -947,7 +948,7 @@ export function CabinPage() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
-      } else if (e.key === '/' && !isTyping && zone !== 'dungeon' && zone !== 'dorm' && zone !== 'train') {
+      } else if (e.key === '/' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(zone) && !hasOpenDomDialog()) {
         e.preventDefault();
         setPaletteOpen(true);
       }
@@ -1261,7 +1262,10 @@ export function CabinPage() {
   const isOutdoor = OUTDOOR_SET.has(zone);
 
   return (
-    <div className="pixel-ui-scope h-full w-full">
+    <div
+      className="pixel-ui-scope h-full w-full"
+      data-fullscreen-minigame={FULLSCREEN_MINIGAME_ZONES.has(zone) ? 'true' : undefined}
+    >
       {zone === 'dungeon' ? (
         <ErrorBoundary
           label="福瑞地牢冒险"
@@ -2400,32 +2404,34 @@ export function CabinPage() {
         active={!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone)}
       />
       {!showTitleScreen && !FULLSCREEN_MINIGAME_ZONES.has(zone) && (
-        <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
-          <div className="px-hud-bar inline-flex">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setShowGameSettings(true);
-              }}
-              title="打开游戏系统设置中心 (F1 / F2)"
-              aria-label="打开游戏系统设置中心"
-              className="px-btn"
-            >
-              <PixelUiIcon name="settings" size={14} />
-              <span>系统设置</span>
-            </button>
+        <>
+          <div className="fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-2 z-20 flex items-center gap-2 md:bottom-3 md:left-3">
+            <div className="px-hud-bar inline-flex">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowGameSettings(true);
+                }}
+                title="打开游戏系统设置中心 (F1 / F2)"
+                aria-label="打开游戏系统设置中心"
+                className="px-btn"
+              >
+                <PixelUiIcon name="settings" size={14} />
+                <span>系统设置</span>
+              </button>
+            </div>
           </div>
           {autoSaveFlash && (
             <div
               aria-hidden="true"
-              className="pointer-events-none inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+              className="pointer-events-none fixed top-[56px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
             >
               <PixelUiIcon name="save" size={12} />
               <span>已自动存档</span>
             </div>
           )}
-        </div>
+        </>
       )}
       <FpsCounterBadge />
       {gamepadToast && (

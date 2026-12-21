@@ -137,7 +137,8 @@ function readUserSfxVolume(): number {
   try {
     const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
     if (!raw) return 0.8;
-    const parsed = JSON.parse(raw) as { sfxVolume?: unknown };
+    const parsed = JSON.parse(raw) as { sfxVolume?: unknown; sfxMuted?: unknown };
+    if (parsed.sfxMuted === true) return 0;
     if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
       return Math.max(0, Math.min(1, parsed.sfxVolume));
     }

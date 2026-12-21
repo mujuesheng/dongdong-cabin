@@ -89,13 +89,13 @@ export function KeybindSettingsModal({
   const modalRef = useRef<HTMLDivElement>(null);
 
   const playTactileClick = useCallback(() => {
-    if (soundEngine.getSfxVolume() > 0.001) {
+    if (soundEngine.getEffectiveSfxVolume() > 0.001) {
       soundEngine.playClick();
     }
   }, []);
 
   const playTactileSwitch = useCallback((positive: boolean) => {
-    if (soundEngine.getSfxVolume() > 0.001) {
+    if (soundEngine.getEffectiveSfxVolume() > 0.001) {
       soundEngine.playLampSwitch(positive);
     }
   }, []);

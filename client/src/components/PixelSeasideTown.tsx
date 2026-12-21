@@ -434,7 +434,7 @@ function drawCoastalBrassBell(
 
 function playGentleRailRhythm() {
   if (typeof window === 'undefined') return;
-  const vol = soundEngine.getSfxVolume();
+  const vol = soundEngine.getEffectiveSfxVolume();
   if (vol <= 0.01) return;
   try {
     const AudioCtx =

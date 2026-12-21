@@ -897,7 +897,7 @@ class WeaponSfxEngine {
 
   private getVolumeScale(): number {
     if (this.muted) return 0;
-    const vol = soundEngine.getSfxVolume();
+    const vol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(vol) || vol <= 0.001) return 0;
     return Math.min(1, Math.max(0, vol));
   }

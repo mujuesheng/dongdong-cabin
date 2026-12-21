@@ -917,7 +917,7 @@ const BELL_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
 
 function playChimeTone(bellIdx: number): void {
   try {
-    const sfxVol = soundEngine.getSfxVolume();
+    const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;

@@ -171,7 +171,13 @@ export const BARD_BGM_EVENT = 'dongdong:rf-bard-bgm-changed';
 let activeBardAudio: HTMLAudioElement | null = null;
 let activeBardSongIdx = 0;
 let activeBardMuted = false;
-let bgmWasUnmutedBeforeBard = false;
+let bardWorldBgmUnsub: (() => void) | null = null;
+let lastObservedWorldMuted = false;
+
+function computeBardAudioVolume(worldBgmVolume: number): number {
+  if (!Number.isFinite(worldBgmVolume) || worldBgmVolume <= 0.001) return 0;
+  return Math.max(0, Math.min(1, worldBgmVolume * 0.75));
+}
 
 export function getSavedMagicShopSongIdx(): number {
   try {
@@ -201,6 +207,10 @@ function broadcastBardStatus(): void {
 }
 
 export function stopMagicShopBardBgm(): void {
+  if (bardWorldBgmUnsub) {
+    bardWorldBgmUnsub();
+    bardWorldBgmUnsub = null;
+  }
   if (activeBardAudio) {
     try {
       activeBardAudio.pause();
@@ -210,19 +220,21 @@ export function stopMagicShopBardBgm(): void {
     }
     activeBardAudio = null;
   }
-  if (bgmWasUnmutedBeforeBard) {
-    bgmWasUnmutedBeforeBard = false;
-    worldBgmEngine.setMuted(false);
-  }
+  worldBgmEngine.setExternalMute(false);
   broadcastBardStatus();
 }
 
 export function setMagicShopBardMuted(muted: boolean): void {
   activeBardMuted = muted;
   if (activeBardAudio) {
-    activeBardAudio.muted = muted;
-    if (!muted && activeBardAudio.paused) {
+    const bgmStat = worldBgmEngine.getStatus();
+    const vol = computeBardAudioVolume(bgmStat.volume);
+    activeBardAudio.volume = vol;
+    activeBardAudio.muted = muted || vol <= 0.001;
+    if (!muted && vol > 0.001 && activeBardAudio.paused) {
       activeBardAudio.play().catch(() => {});
+    } else if (muted && !activeBardAudio.paused) {
+      activeBardAudio.pause();
     }
   }
   broadcastBardStatus();
@@ -246,6 +258,10 @@ export function startMagicShopBardBgm(songIdx?: number): void {
   }
 
   // Stop previous track cleanly without restoring worldBgm yet
+  if (bardWorldBgmUnsub) {
+    bardWorldBgmUnsub();
+    bardWorldBgmUnsub = null;
+  }
   if (activeBardAudio) {
     try {
       activeBardAudio.pause();
@@ -257,32 +273,53 @@ export function startMagicShopBardBgm(songIdx?: number): void {
   }
 
   try {
+    worldBgmEngine.setExternalMute(true);
     const bgmStat = worldBgmEngine.getStatus();
-    if (!bgmStat.muted) {
-      bgmWasUnmutedBeforeBard = true;
-      worldBgmEngine.setMuted(true);
-    }
-    activeBardMuted = false;
+    lastObservedWorldMuted = bgmStat.muted;
+    activeBardMuted = bgmStat.muted;
+    const initialVol = computeBardAudioVolume(bgmStat.volume);
     const audio = new Audio(song.audioSrc);
     audio.loop = true;
-    audio.volume = 0.56;
-    audio.muted = false;
+    audio.volume = initialVol;
+    audio.muted = activeBardMuted || initialVol <= 0.001;
     activeBardAudio = audio;
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Browser autoplay policy until user gesture: unlock gently on first pointer/key
-        const retryOnGesture = () => {
-          window.removeEventListener('pointerdown', retryOnGesture);
-          window.removeEventListener('keydown', retryOnGesture);
-          if (activeBardAudio === audio && !activeBardMuted) {
-            audio.play().catch(() => playBardHealingMelody(song.notes));
-            broadcastBardStatus();
-          }
-        };
-        window.addEventListener('pointerdown', retryOnGesture, { once: true });
-        window.addEventListener('keydown', retryOnGesture, { once: true });
-      });
+
+    bardWorldBgmUnsub = worldBgmEngine.subscribe((nextStat) => {
+      if (activeBardAudio !== audio) return;
+      const nextVol = computeBardAudioVolume(nextStat.volume);
+      audio.volume = nextVol;
+      if (nextStat.muted !== lastObservedWorldMuted) {
+        lastObservedWorldMuted = nextStat.muted;
+        activeBardMuted = nextStat.muted;
+        audio.muted = activeBardMuted || nextVol <= 0.001;
+        if (activeBardMuted || nextVol <= 0.001) {
+          if (!audio.paused) audio.pause();
+        } else if (audio.paused) {
+          audio.play().catch(() => {});
+        }
+        broadcastBardStatus();
+      } else {
+        audio.muted = activeBardMuted || nextVol <= 0.001;
+      }
+    });
+
+    if (!activeBardMuted && initialVol > 0.001) {
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Browser autoplay policy until user gesture: unlock gently on first pointer/key
+          const retryOnGesture = () => {
+            window.removeEventListener('pointerdown', retryOnGesture);
+            window.removeEventListener('keydown', retryOnGesture);
+            if (activeBardAudio === audio && !activeBardMuted && audio.volume > 0.001) {
+              audio.play().catch(() => playBardHealingMelody(song.notes));
+              broadcastBardStatus();
+            }
+          };
+          window.addEventListener('pointerdown', retryOnGesture, { once: true });
+          window.addEventListener('keydown', retryOnGesture, { once: true });
+        });
+      }
     }
   } catch {
     playBardHealingMelody(song.notes);
@@ -324,6 +361,8 @@ function saveMagicShopSave(next: RfMagicShopSave): void {
 
 /** Synthesizes a warm plucked-harp/lute healing arpeggio via WebAudio (zero external files!) */
 export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS[0].notes): void {
+  const sfxVol = soundEngine.getEffectiveSfxVolume();
+  if (sfxVol <= 0.001) return;
   try {
     const AudioCtx =
       window.AudioContext ||
@@ -342,7 +381,7 @@ export function playBardHealingMelody(notes: readonly number[] = BARD_HEAL_SONGS
       overtone.frequency.setValueAtTime(freq * 2, t);
 
       gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.11, t + 0.025);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.11 * sfxVol), t + 0.025);
       gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.62);
 
       const overGain = ctx.createGain();
@@ -393,7 +432,11 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     // Notice: closing the modal intentionally KEEPS RF's chosen bard BGM playing in the Magic Shop!
@@ -411,7 +454,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const curCoins = getTownHoneyCoins();
     if (curCoins < item.price) {
       soundEngine.playClick();
-      setFeedback(`蜂蜜金币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
+      setFeedback(`蜜罐币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
       return;
     }
     const nextCoins = addTownHoneyCoins(-item.price);
@@ -451,6 +494,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="星弦魔法铺"
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"

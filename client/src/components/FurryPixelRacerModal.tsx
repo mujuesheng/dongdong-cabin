@@ -1956,6 +1956,7 @@ export function FurryPixelRacerModal({
       }
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1995,6 +1996,9 @@ export function FurryPixelRacerModal({
       }
 
       if ((e.key === 'Enter' || e.key === ' ') && (eng.phase === 'ready' || eng.phase === 'finished')) {
+        if (Boolean((e.target as HTMLElement | null)?.closest?.('button, a, [role="button"]'))) {
+          return;
+        }
         e.preventDefault();
         if (!e.repeat && finishGraceReady) {
           startRace();
@@ -2802,6 +2806,9 @@ export function FurryPixelRacerModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞像素赛车"
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2"
       onClick={(e) => {

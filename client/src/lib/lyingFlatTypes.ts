@@ -796,7 +796,7 @@ export const SPECIAL_BUILDINGS: Readonly<Record<SpecialBuildingKind, SpecialBuil
   honeyMortar: {
     kind: 'honeyMortar',
     name: '熊熊蜂蜜炮',
-    emoji: '蜂蜜币',
+    emoji: '◆',
     category: 'offense',
     shortDesc: '黏蜜减速 45% + 溅射',
     description: '棕熊蜂蜜陶罐炮台，抛射金黄蜂蜜团黏住猛鬼双脚，大幅减速 3.2 秒并溅射甜蜜火花。',

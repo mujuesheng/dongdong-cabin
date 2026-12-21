@@ -2258,6 +2258,7 @@ export function FurryLandlordModal({
       }
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -2358,6 +2359,9 @@ export function FurryLandlordModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞斗地主"
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-4"
       onClick={(e) => {

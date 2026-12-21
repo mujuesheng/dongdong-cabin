@@ -567,7 +567,20 @@ export function LyingFlatGame({
   onOpenMap,
   onVictory,
 }: LyingFlatGameProps) {
+  const dormRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hasExternalDialog = useCallback((): boolean => {
+    if (typeof document === 'undefined') return false;
+    const root = dormRootRef.current;
+    const dialogs = document.querySelectorAll('[role="dialog"]');
+    for (let i = 0; i < dialogs.length; i++) {
+      const el = dialogs[i];
+      if (!root || !root.contains(el)) {
+        return true;
+      }
+    }
+    return false;
+  }, []);
   const [shop, setShop] = useState<LyingFlatShopState>(() => loadLyingFlatSave());
   const shopRef = useRef(shop);
   shopRef.current = shop;
@@ -4725,18 +4738,23 @@ export function LyingFlatGame({
   // Keyboard Listeners (WASD movement/pan + Q/E/R/F quick-build / 1-3 defender shortcuts + U upgrade + X/Del/Backspace sell + C recenter + Esc cascade + Victory/Defeat Enter/R replay)
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
-      // Respect IME composition & editable form fields first
-      if (e.isComposing || e.keyCode === 229) return;
+      // Respect already-consumed events, IME composition, editable fields & external dialogs first
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
+      const activeEl =
+        typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+      const isEditable = (el: HTMLElement | null) =>
+        Boolean(
+          el &&
+            (el.tagName === 'INPUT' ||
+              el.tagName === 'TEXTAREA' ||
+              el.tagName === 'SELECT' ||
+              el.isContentEditable)
+        );
+      if (isEditable(target) || isEditable(activeEl)) {
         return;
       }
+      if (hasExternalDialog()) return;
 
       if (e.key === 'Escape') {
         if (editingTouchLayoutRef.current) {
@@ -4792,10 +4810,14 @@ export function LyingFlatGame({
       }
 
       const sim = simRef.current;
+      const isInteractiveTarget = Boolean(target?.closest?.('button, a, [role="button"]'));
 
       // Post-match 650ms-graced Enter / R shortcut for "再来一局"
       if ((sim.phase === 'victory' || sim.phase === 'defeat') && !e.repeat) {
-        if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyR') {
+        if (
+          ((e.code === 'Enter' || e.code === 'NumpadEnter') && !isInteractiveTarget) ||
+          e.code === 'KeyR'
+        ) {
           if (performance.now() - matchEndedAtMsRef.current >= 650) {
             e.preventDefault();
             startGame(sim.mode);
@@ -4944,7 +4966,12 @@ export function LyingFlatGame({
         syncHudNow();
         return;
       }
-      if ((e.code === 'KeyE' || e.code === 'Space') && sim.phase === 'playing' && !sim.playerRoomId && !e.repeat) {
+      if (
+        (e.code === 'KeyE' || (e.code === 'Space' && !isInteractiveTarget)) &&
+        sim.phase === 'playing' &&
+        !sim.playerRoomId &&
+        !e.repeat
+      ) {
         e.preventDefault();
         handleQuickClaimNearestRoom();
       }
@@ -5488,6 +5515,7 @@ export function LyingFlatGame({
 
   return (
     <div
+      ref={dormRootRef}
       data-px-theme="dorm"
       className="game-no-select relative flex h-full w-full select-none flex-col overflow-hidden bg-[#0a0914] text-[var(--px-fg)]"
     >

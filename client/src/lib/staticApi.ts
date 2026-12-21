@@ -248,9 +248,9 @@ export const staticApi = {
     const created: GuestbookEntry = {
       id: Date.now(),
       nickname: payload.nickname.trim().slice(0, 24) || '路过小动物',
-      species_emoji: payload.species_emoji || '🦊',
+      species_emoji: payload.species_emoji || '◆',
       title_badge: payload.title_badge || '远道访客',
-      mood_sticker: payload.mood_sticker || '✨',
+      mood_sticker: payload.mood_sticker || '✦',
       card_color: payload.card_color || 'cream',
       message: payload.message.trim().slice(0, 240),
       likes: 0,

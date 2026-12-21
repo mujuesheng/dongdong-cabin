@@ -58,6 +58,8 @@ export interface FarmPlotState {
   manualBoostedStage?: number;
   /** 记录本茬作物是否曾被手动浇水滋润（成熟收获时提升星辉品质概率） */
   wasWatered?: boolean;
+  /** Actual Honey Coins paid to plant this seedling (0 for default/free starter seeds). */
+  paidSeedCost?: number;
 }
 
 export interface FarmSaveState {
@@ -225,6 +227,7 @@ export function createDefaultFarmSave(): FarmSaveState {
       cropId: entry.cropId,
       stage: entry.stage,
       wateredAt: 0,
+      paidSeedCost: 0,
     })),
     selectedSeedId: DEFAULT_STARTER_CROP_ID,
     hasSprinkler: false,
@@ -261,6 +264,9 @@ function sanitizeFarmSave(raw: unknown): FarmSaveState {
     }
     if (plotObj.wasWatered === true) {
       sanitizedPlot.wasWatered = true;
+    }
+    if (typeof plotObj.paidSeedCost === 'number' && Number.isFinite(plotObj.paidSeedCost)) {
+      sanitizedPlot.paidSeedCost = Math.max(0, Math.floor(plotObj.paidSeedCost));
     }
     return sanitizedPlot;
   });
@@ -548,6 +554,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
       stage: nextStage,
       wateredAt: nextWateredAt,
       ...(nextManualBoost !== undefined ? { manualBoostedStage: nextManualBoost } : {}),
+      ...(plot.paidSeedCost !== undefined ? { paidSeedCost: plot.paidSeedCost } : {}),
       wasWatered: true,
     };
     const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
@@ -603,6 +610,7 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     cropId: replantedCrop.id,
     stage: 0,
     wateredAt: now,
+    paidSeedCost: seedCostSpent,
   };
   const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
   const nextState = saveFarmSave({
@@ -678,19 +686,23 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     freshCropsAdded += isStarQuality ? 2 : 1;
 
     let replantedCrop: FarmCropDef;
+    let paidSeedCost = 0;
     if (harvestRes.coinsTotal >= desiredSeed.seedCost) {
       replantedCrop = desiredSeed;
+      paidSeedCost = desiredSeed.seedCost;
       if (desiredSeed.seedCost > 0) {
         addTownHoneyCoins(-desiredSeed.seedCost);
       }
     } else {
       replantedCrop = starterCrop;
+      paidSeedCost = 0;
     }
 
     return {
       cropId: replantedCrop.id,
       stage: 0 as FarmStage,
       wateredAt: safeNow,
+      paidSeedCost,
     };
   });
 
@@ -761,7 +773,7 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
   const nextPlots: FarmPlotState[] = current.plots.map((plot, idx) => {
     if (!eligibleSet.has(idx)) return plot;
     const prevCrop = resolveFarmCrop(plot.cropId);
-    const refund = Math.max(0, prevCrop.seedCost);
+    const refund = Math.max(0, Math.min(prevCrop.seedCost, plot.paidSeedCost ?? 0));
     const netPlotCost = targetCrop.seedCost - refund;
     if (availableCoins + refund < targetCrop.seedCost) return plot;
     availableCoins = availableCoins + refund - targetCrop.seedCost;
@@ -772,6 +784,7 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
       cropId: targetCrop.id,
       stage: 0 as FarmStage,
       wateredAt: safeNow,
+      paidSeedCost: targetCrop.seedCost,
     };
   });
 
@@ -860,6 +873,7 @@ export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResul
       stage: nextStage,
       wateredAt: nextWateredAt,
       ...(nextManualBoost !== undefined ? { manualBoostedStage: nextManualBoost } : {}),
+      ...(plot.paidSeedCost !== undefined ? { paidSeedCost: plot.paidSeedCost } : {}),
       wasWatered: true,
     };
   });
@@ -920,6 +934,7 @@ export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickRes
       stage: nextStage,
       wateredAt: nextWateredAt,
       ...(plot.wasWatered ? { wasWatered: true } : {}),
+      ...(plot.paidSeedCost !== undefined ? { paidSeedCost: plot.paidSeedCost } : {}),
     };
   });
 
@@ -1051,6 +1066,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
       cropId: replantedCrop.id,
       stage: 0,
       wateredAt: harvestAt,
+      paidSeedCost: seedCostSpent,
     };
     totalHarvested += 1;
     autoHarvestedCount += 1;
@@ -1102,6 +1118,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
             cropId: plots[i].cropId,
             stage: (plots[i].stage + 1) as FarmStage,
             wateredAt: cursorTs,
+            ...(plots[i].paidSeedCost !== undefined ? { paidSeedCost: plots[i].paidSeedCost } : {}),
           };
           wateredCount += 1;
         } else {

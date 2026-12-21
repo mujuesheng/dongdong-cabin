@@ -258,7 +258,7 @@ class HorrorAudioEngine {
 
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    if (soundEngine.getSfxVolume() <= 0.001) return null;
+    if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
     try {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -275,7 +275,7 @@ class HorrorAudioEngine {
   }
 
   private vol(): number {
-    return Math.max(0.15, Math.min(1, soundEngine.getSfxVolume()));
+    return Math.max(0.15, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   }
 
   /** Crisp tactile stone / brass switch button click (`咔嗒`). */

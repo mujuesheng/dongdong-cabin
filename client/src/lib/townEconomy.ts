@@ -1018,10 +1018,13 @@ export function getTownHoneyCoins(): number {
  * Safely adds or subtracts Honey Coins (clamped at >= 0) and persists via `saveLyingFlatSave`.
  * Returns the updated Honey Coin balance.
  */
-export function addTownHoneyCoins(delta: number): number {
+export function addTownHoneyCoins(
+  delta: number,
+  opts?: { skipArcadeMultiplier?: boolean }
+): number {
   const save = loadLyingFlatSave();
   let safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
-  if (safeDelta > 0 && arcadeCoinScopeActive) {
+  if (safeDelta > 0 && arcadeCoinScopeActive && !opts?.skipArcadeMultiplier) {
     const mult = getArcadeCoinMultiplierDirect();
     if (mult > 1) {
       safeDelta = Math.round(safeDelta * mult);

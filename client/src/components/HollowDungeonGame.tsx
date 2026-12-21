@@ -195,6 +195,7 @@ import {
   drawWhipLashVfx,
   drawWhipTagVfx,
   drawZenithSword,
+  getClassWeaponCount,
   getClassWeapons,
   getFurryClassDef,
   getFurryWeaponDef,
@@ -2611,6 +2612,19 @@ export function HollowDungeonGame({
   const menuOpenRef = useRef(menuOpen);
   menuOpenRef.current = menuOpen;
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const dungeonRootRef = useRef<HTMLDivElement | null>(null);
+  const hasExternalDialog = useCallback((): boolean => {
+    if (typeof document === 'undefined') return false;
+    const root = dungeonRootRef.current;
+    const dialogs = document.querySelectorAll('[role="dialog"]');
+    for (let i = 0; i < dialogs.length; i++) {
+      const el = dialogs[i];
+      if (!root || !root.contains(el)) {
+        return true;
+      }
+    }
+    return false;
+  }, []);
   const [isNarrowPortrait, setIsNarrowPortrait] = useState<boolean>(
     () =>
       typeof window !== 'undefined' &&
@@ -2861,7 +2875,11 @@ export function HollowDungeonGame({
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.defaultPrevented || hasExternalDialog()) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMenuOpen(false);
+      }
     };
     window.addEventListener('pointerdown', handleOutside);
     window.addEventListener('keydown', handleEsc);
@@ -3424,11 +3442,12 @@ export function HollowDungeonGame({
         bRules.noHeal || bRules.maxHpCap !== null ? '满藏祝福：灵魂充能!' : '满藏祝福：+1最大生命 & 满魂!',
         '#f472b6'
       );
+      const classWeaponCount = getClassWeaponCount(clsId);
       showLootBanner(
         `${sourceTitle} 获得本职业全图鉴祝福！`,
         bRules.noHeal || bRules.maxHpCap !== null
-          ? '本职业 27 把武器已集齐！（神居束缚生效，仅补充允许上限内的生命/灵魂）'
-          : '本职业 27 把武器已集齐！额外 +1 最大生命值并回满状态。'
+          ? `本职业 ${classWeaponCount} 把武器已集齐！（神居束缚生效，仅补充允许上限内的生命/灵魂）`
+          : `本职业 ${classWeaponCount} 把武器已集齐！额外 +1 最大生命值并回满状态。`
       );
       return null;
     }
@@ -6561,8 +6580,21 @@ export function HollowDungeonGame({
   // Global Keyboard + Mouse Listeners
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (hasExternalDialog()) return;
       if (trainingPickerOpenRef.current) {
         if (e.key === 'Escape') {
+          e.preventDefault();
           setTrainingPickerOpen(false);
           trainingPickerOpenRef.current = false;
         }
@@ -6570,6 +6602,7 @@ export function HollowDungeonGame({
       }
       if (showCodexRef.current) {
         if (e.key === 'Escape') {
+          e.preventDefault();
           setShowCodex(false);
           showCodexRef.current = false;
         }
@@ -6620,14 +6653,17 @@ export function HollowDungeonGame({
       }
       if (k === 'escape') {
         if (inspectedWeaponIdxRef.current !== null) {
+          e.preventDefault();
           setInspectedWeaponIdx(null);
           return;
         }
         if (mapExpandedRef.current) {
+          e.preventDefault();
           setMapExpanded(false);
           return;
         }
         if (isCutsceneActive(simRef.current.cam)) {
+          e.preventDefault();
           skipCutscene(simRef.current.cam);
           return;
         }
@@ -6731,7 +6767,7 @@ export function HollowDungeonGame({
       const dt = Math.min(64, Math.max(0, now - lastFrameMs));
       lastFrameMs = now;
 
-      if (!snap.connected || isTypingInInput()) {
+      if (!snap.connected || isTypingInInput() || hasExternalDialog()) {
         clearAllGamepadInputs();
         return;
       }
@@ -7940,7 +7976,7 @@ export function HollowDungeonGame({
               honeyEarned: honeyReward,
             });
             showLootBanner(
-              `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 蜂蜜币）`,
+              `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 蜜罐币）`,
               `挑选【本职业专属天赋三选一】与【必出金武三选一】后迎战第 ${curRound + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战！`
             );
           } else {
@@ -8122,7 +8158,7 @@ export function HollowDungeonGame({
         });
         simRef.current.secretBanner = {
           title: '✦ 隐藏暗室发现! ✦',
-          subtitle: `隐藏宝藏已显露 · 走近拾取 +${sw.rewardGold}G & +${sw.rewardHoney}蜂蜜币`,
+          subtitle: `隐藏宝藏已显露 · 走近拾取 +${sw.rewardGold}G & +${sw.rewardHoney}蜜罐币`,
           accentHex: '#f59e0b',
           secondaryHex: '#fef08a',
           elapsedMs: 0,
@@ -15046,7 +15082,7 @@ export function HollowDungeonGame({
           spawnText(
             sw.x + (sw.side === 'left' ? 56 : -56),
             sw.y + 10,
-            `隐藏宝藏 +${sw.rewardGold}G & +${sw.rewardHoney}蜂蜜币!`,
+            `隐藏宝藏 +${sw.rewardGold}G & +${sw.rewardHoney}蜜罐币!`,
             '#fde047',
             true
           );
@@ -17631,6 +17667,7 @@ export function HollowDungeonGame({
 
   return (
     <div
+      ref={dungeonRootRef}
       data-px-theme="dungeon"
       className="game-no-select relative h-full w-full overflow-hidden bg-[#070a14] select-none"
       onContextMenu={(e) => e.preventDefault()}
@@ -19443,6 +19480,7 @@ export function HollowDungeonGame({
               }
             }}
             onExitToCabin={() => handleExitToCabin(false)}
+            suspended={hallOfGodsOpen || victoryCertificate !== null}
           />
         </div>
       )}

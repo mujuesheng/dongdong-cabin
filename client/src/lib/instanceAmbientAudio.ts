@@ -210,6 +210,13 @@ interface AmbientVoiceGraph {
 function readPersistedGlobalMuted(): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
+    const prefsRaw = window.localStorage.getItem('dongdong_audio_prefs_v1');
+    if (prefsRaw) {
+      const prefs = JSON.parse(prefsRaw) as { bgmMuted?: unknown } | null;
+      if (prefs && typeof prefs.bgmMuted === 'boolean') {
+        return prefs.bgmMuted;
+      }
+    }
     const raw = window.localStorage.getItem('dongdong_world_bgm_v1');
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { muted?: unknown } | null;
@@ -344,7 +351,7 @@ class InstanceAmbientAudioEngine {
 
   private computeTargetMasterGain(): number {
     if (this.muted) return 0.0001;
-    const sfxVol = soundEngine.getSfxVolume();
+    const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return 0.0001;
     const baseScaled = clamp(
       BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5) * (0.45 + 0.55 * sfxVol),

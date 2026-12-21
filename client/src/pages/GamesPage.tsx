@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { GameItem } from '../types';
 import { PreviewModal } from '../components/PreviewModal';
+import { PixelUiIcon, type PixelUiIconName } from '../components/PixelUiIcons';
 
 export function GamesPage() {
   const { notify } = useApp();
@@ -59,22 +60,24 @@ export function GamesPage() {
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-2 md:grid-cols-4 sm:gap-2.5">
-          {[
-            { emoji: '🐾', title: '福瑞的地牢冒险', sub: '5职业·24生态·504武器' },
-            { emoji: '🌙', title: '躺平发育·猛鬼宿舍', sub: '塔防 / 扮演猎梦者' },
-            { emoji: '🌌', title: '3D 星穹滑翔跑酷', sub: 'Three.js WebGL 实景' },
-            { emoji: '⚡', title: '霓虹像素弹珠台', sub: '4倍物理·3球狂欢' },
-            { emoji: '🫧', title: '福瑞星光泡泡龙', sub: '六边形星光消消乐' },
-            { emoji: '🃏', title: '福瑞幸运 21 点', sub: '茶馆狐狸荷官牌局' },
-            { emoji: '🧠', title: '计科期末刷题擂台', sub: '100道真题 · 10大科目' },
-            { emoji: '🏎️', title: '霓虹 OutRun 赛车', sub: '伪3D极速漂移竞速' },
-          ].map((item) => (
+          {(
+            [
+              { icon: 'dungeon', title: '福瑞的地牢冒险', sub: '5职业·24生态·504武器' },
+              { icon: 'skull', title: '躺平发育·猛鬼宿舍', sub: '塔防 / 扮演猎梦者' },
+              { icon: 'cube3d', title: '3D 星穹滑翔跑酷', sub: 'Three.js WebGL 实景' },
+              { icon: 'arcade', title: '霓虹像素弹珠台', sub: '4倍物理·3球狂欢' },
+              { icon: 'sparkle', title: '福瑞星光泡泡龙', sub: '六边形星光消消乐' },
+              { icon: 'fortune', title: '福瑞幸运 21 点', sub: '茶馆狐狸荷官牌局' },
+              { icon: 'books', title: '计科期末刷题擂台', sub: '100道真题 · 10大科目' },
+              { icon: 'gamepad', title: '霓虹 OutRun 赛车', sub: '伪3D极速漂移竞速' },
+            ] as const satisfies readonly { icon: PixelUiIconName; title: string; sub: string }[]
+          ).map((item) => (
             <Link
               key={item.title}
               to="/"
               className="group flex min-h-[52px] items-center gap-2 rounded-xl border border-rose-200/90 bg-white/80 px-2.5 py-2 text-left transition hover:-translate-y-0.5 hover:border-violet-400 hover:bg-white sm:gap-2.5 sm:px-3 dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:hover:border-violet-500"
             >
-              <span className="shrink-0 text-lg leading-none sm:text-xl">{item.emoji}</span>
+              <PixelUiIcon name={item.icon} size={20} className="shrink-0" />
               <div className="min-w-0">
                 <div className="truncate text-xs font-black text-zinc-900 group-hover:text-violet-700 dark:text-zinc-100 dark:group-hover:text-violet-300">
                   {item.title}

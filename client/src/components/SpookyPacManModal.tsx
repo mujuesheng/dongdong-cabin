@@ -1259,6 +1259,7 @@ export function SpookyPacManModal({
   character: CharacterConfig;
   onClose: () => void;
 }) {
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const lightCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<SpookyAudioSynth | null>(null);
@@ -1338,7 +1339,7 @@ export function SpookyPacManModal({
 
   const advanceToNextStage = useCallback(() => {
     const w = worldRef.current;
-    if (!w) return;
+    if (!w || w.phase !== 'stageClear') return;
     soundEngine.playClick();
     const next = buildStageWorld(w.stage + 1, {
       phase: 'playing',
@@ -1420,10 +1421,12 @@ export function SpookyPacManModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
-        if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        const fsModal = modalRef.current?.matches('.px-modal[data-px-fullscreen="true"]')
+          ? modalRef.current
+          : modalRef.current?.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]') ?? null;
         if (fsModal) {
           e.preventDefault();
           fsModal.removeAttribute('data-px-fullscreen');
@@ -1442,6 +1445,9 @@ export function SpookyPacManModal({
         return;
       }
 
+      const targetEl = e.target as HTMLElement | null;
+      const isInteractiveTarget = Boolean(targetEl?.closest?.('button, a, [role="button"]'));
+
       if (
         key === 'arrowup' ||
         key === 'arrowdown' ||
@@ -1451,7 +1457,7 @@ export function SpookyPacManModal({
         key === 'a' ||
         key === 's' ||
         key === 'd' ||
-        key === ' '
+        (key === ' ' && !isInteractiveTarget)
       ) {
         e.preventDefault();
       }
@@ -1483,27 +1489,36 @@ export function SpookyPacManModal({
         return;
       }
       if (key === ' ' && !e.repeat) {
+        if (isInteractiveTarget) return;
         const w = worldRef.current;
         if (w?.phase === 'ready') {
+          e.preventDefault();
           w.phase = 'playing';
           syncHudFromWorld(w);
         } else if (w?.phase === 'stageClear') {
+          e.preventDefault();
           advanceToNextStage();
         } else if (w?.phase === 'gameover') {
+          e.preventDefault();
           if (gameoverGraceReady(w)) initFreshGame(true);
         } else if (w?.phase === 'playing' || w?.phase === 'paused') {
+          e.preventDefault();
           togglePause();
         }
         return;
       }
       if (key === 'enter' && !e.repeat) {
+        if (isInteractiveTarget) return;
         const w = worldRef.current;
         if (w?.phase === 'ready') {
+          e.preventDefault();
           w.phase = 'playing';
           syncHudFromWorld(w);
         } else if (w?.phase === 'stageClear') {
+          e.preventDefault();
           advanceToNextStage();
         } else if (w?.phase === 'gameover') {
+          e.preventDefault();
           if (gameoverGraceReady(w)) initFreshGame(true);
         }
         return;
@@ -2634,7 +2649,10 @@ export function SpookyPacManModal({
       aria-modal="true"
       aria-label="实时 2D 光追手电筒 · 恐怖吃豆人"
     >
-      <div className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100">
+      <div
+        ref={modalRef}
+        className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[920px] text-slate-100"
+      >
         {/* Top Arcade Header Bar */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-2">

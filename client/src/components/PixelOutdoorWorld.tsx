@@ -106,12 +106,17 @@ import {
   type ProsperityProjectId,
 } from '../lib/townGameplayLoop';
 import {
+  drawCanvasQuestBeacon,
   getActiveStoryGroundSpotForZone,
   getMainStoryFriendLine,
   getWorldZoneLockInfo,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
+import {
+  drawCanvasLorePickup,
+  getUncollectedLorePickupsForZone,
+} from '../lib/storyArcs/worldLoreEggs';
 import {
   drawZoneStoryAndLoreOverlays,
   getActiveStoryCutscene,
@@ -1449,6 +1454,8 @@ export function PixelOutdoorWorld({
   const navigate = useNavigate();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
+  const onChangeZoneRef = useRef(onChangeZone);
+  onChangeZoneRef.current = onChangeZone;
 
   const [entering, setEntering] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
@@ -1945,6 +1952,10 @@ export function PixelOutdoorWorld({
     setDialogue(null);
     setActiveCameo(null);
     setEmotePickerOpen(false);
+    setStationBoardOpen(false);
+    setFishingModalOpen(false);
+    setGachaModalOpen(false);
+    setK404LoungeOpen(false);
     setNearbyId(null);
     setLockHintToast(null);
     if (zone !== 'station') {
@@ -2029,8 +2040,46 @@ export function PixelOutdoorWorld({
       return false;
     };
 
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (document.documentElement.dataset.titleScreenOpen === 'true') return;
+      const s = stateRef.current;
+      if (s.fishing || s.gachaSpinning || s.k404LoungeOpen || s.hasActiveCameo || hasExternalDialog()) {
+        return;
+      }
+      if (s.stationBoardOpen) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setStationBoardOpen(false);
+        return;
+      }
+      if (s.mobileMenuOpen) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (s.emotePickerOpen) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setEmotePickerOpen(false);
+        return;
+      }
+      if (s.hasDialogue) {
+        e.preventDefault();
+        soundEngine.playClick();
+        setDialogue(null);
+        return;
+      }
+      if (activeActionRef.current) {
+        e.preventDefault();
+        soundEngine.playClick();
+        clearActiveActionRef.current(true);
+      }
+    };
+
     const down = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.key === 'Escape') return;
       const targetEl = e.target as HTMLElement | null;
       const isTextInput = Boolean(
         targetEl &&
@@ -2039,45 +2088,6 @@ export function PixelOutdoorWorld({
             targetEl.tagName === 'SELECT' ||
             targetEl.isContentEditable)
       );
-
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        const s = stateRef.current;
-        if (s.fishing || s.gachaSpinning || s.k404LoungeOpen || s.hasActiveCameo || hasExternalDialog()) {
-          return;
-        }
-        if (s.stationBoardOpen) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setStationBoardOpen(false);
-          return;
-        }
-        if (s.mobileMenuOpen) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setMobileMenuOpen(false);
-          return;
-        }
-        if (s.emotePickerOpen) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setEmotePickerOpen(false);
-          return;
-        }
-        if (s.hasDialogue) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setDialogue(null);
-          return;
-        }
-        if (activeActionRef.current) {
-          e.preventDefault();
-          soundEngine.playClick();
-          clearActiveActionRef.current(true);
-          return;
-        }
-        return;
-      }
 
       if (e.ctrlKey || e.metaKey || e.altKey || isTextInput) return;
 
@@ -2130,11 +2140,11 @@ export function PixelOutdoorWorld({
       }
 
       if (!e.repeat) {
+        const isFocusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
         if (
           k === 'e' ||
           k === 'f' ||
-          e.code === 'Space' ||
-          (k === 'enter' && targetEl?.tagName !== 'BUTTON')
+          ((e.code === 'Space' || k === 'enter') && !isFocusedInteractive)
         ) {
           e.preventDefault();
           quickInteractRef.current();
@@ -2158,12 +2168,14 @@ export function PixelOutdoorWorld({
     const onVisibilityChange = () => {
       if (document.hidden) keysRef.current.clear();
     };
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clearHeldKeys);
@@ -2214,7 +2226,11 @@ export function PixelOutdoorWorld({
       const s = stateRef.current;
       const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some((el) => {
         const inlineKind = el.getAttribute('data-outdoor-inline-dialog');
-        return inlineKind !== 'mobile-menu' && inlineKind !== 'dialogue';
+        return (
+          inlineKind !== 'mobile-menu' &&
+          inlineKind !== 'dialogue' &&
+          inlineKind !== 'emote-picker'
+        );
       });
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
@@ -2568,7 +2584,7 @@ export function PixelOutdoorWorld({
           pt.x = 612;
           pt.y = 308;
           soundEngine.playClick();
-          onChangeZone(OUTDOOR_ORDER[curIdx - 1]);
+          onChangeZoneRef.current(OUTDOOR_ORDER[curIdx - 1]);
         } else if (av.x >= 622 && curIdx < OUTDOOR_ORDER.length - 1) {
           zoneCooldownRef.current = now + 700;
           pathQueueRef.current = [];
@@ -2577,7 +2593,7 @@ export function PixelOutdoorWorld({
           pt.x = 24;
           pt.y = 308;
           soundEngine.playClick();
-          onChangeZone(OUTDOOR_ORDER[curIdx + 1]);
+          onChangeZoneRef.current(OUTDOOR_ORDER[curIdx + 1]);
         }
       }
 
@@ -2882,7 +2898,62 @@ export function PixelOutdoorWorld({
           if (shot && ent.actor) ctx = shot.layer();
         }
         if (!shot) {
-          drawZoneStoryAndLoreOverlays(ctx, zone, timeMs / 1000);
+          const activeSpot = getActiveStoryGroundSpotForZone(s.zone);
+          const npcNearStorySpot = Boolean(
+            activeSpot &&
+              npcsRef.current.some(
+                (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
+              )
+          );
+          if (activeSpot && npcNearStorySpot && !activeCutscene.active) {
+            // Draw lore scrolls normally, then lift the story [!] beacon cleanly above any nearby NPC's nametag!
+            const lorePickups = getUncollectedLorePickupsForZone(s.zone);
+            for (const item of lorePickups) {
+              drawCanvasLorePickup(ctx, item.spot.x, item.spot.y, tSec, item.spot.shortLabel, false);
+            }
+            const sx = Math.round(activeSpot.x);
+            const sy = Math.round(activeSpot.y);
+            const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
+            const gateReady = activeSpot.gateSatisfied;
+            ctx.save();
+            ctx.fillStyle = gateReady
+              ? `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`
+              : `rgba(56, 189, 248, ${(0.14 + pulse * 0.12).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 18 + pulse * 2, 7 + pulse, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let i = 0; i < 3; i++) {
+              const phase = (tSec * 0.8 + i * 0.33) % 1;
+              const mx = sx + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
+              const my = Math.round(sy - phase * 26);
+              ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
+              ctx.fillRect(mx, my, 2, 2);
+            }
+            // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
+            drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
+            ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+            const tagText = gateReady ? `主线 · ${activeSpot.shortLabel}` : `主线前置 · ${activeSpot.shortLabel}`;
+            const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
+            const bx = Math.round(sx - tw / 2);
+            const by = sy - 90;
+            ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
+            ctx.fillRect(bx, by, tw, 15);
+            ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
+            ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tagText, sx, by + 7.5);
+            ctx.restore();
+          } else {
+            drawZoneStoryAndLoreOverlays(ctx, s.zone, tSec);
+          }
         }
 
         // Pixelcore 2D time-of-day lighting, sun/moon shafts, practical lantern/window pools & water speculars (640x360 world pass, before floating bubbles/popups)
@@ -3053,7 +3124,7 @@ export function PixelOutdoorWorld({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [onChangeZone]);
+  }, []);
 
   const handleSkyClick = (e: React.MouseEvent<SVGRectElement>) => {
     const svg = e.currentTarget.ownerSVGElement;
@@ -5565,8 +5636,8 @@ export function PixelOutdoorWorld({
           title={`前往左侧区域：${ZONE_LABELS[leftZone]}`}
           className={`group fixed left-[max(0.75rem,var(--safe-left))] z-[15] hidden w-[11.5%] min-w-[84px] max-w-[126px] cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:block [@media(orientation:landscape)]:block ${
             zone === 'farm'
-              ? 'bottom-[max(4.75rem,calc(var(--safe-bottom)+4.25rem))]'
-              : 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.75rem))]'
+              ? 'bottom-[calc(8.4rem+var(--safe-bottom))] md:bottom-[max(4.75rem,calc(var(--safe-bottom)+4.25rem))]'
+              : 'bottom-[calc(6.75rem+var(--safe-bottom))] md:bottom-[max(4.25rem,calc(var(--safe-bottom)+3.75rem))]'
           }`}
         >
           <svg
@@ -5690,7 +5761,7 @@ export function PixelOutdoorWorld({
           className={`group fixed left-[max(0.5rem,var(--safe-left))] z-10 cursor-pointer border-0 bg-transparent p-0 transition-transform duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-y-0 md:hidden [@media(orientation:landscape)]:hidden ${
             zone === 'farm'
               ? 'bottom-[calc(8.4rem+var(--safe-bottom))]'
-              : 'bottom-[calc(4.3rem+var(--safe-bottom))]'
+              : 'bottom-[calc(6.75rem+var(--safe-bottom))]'
           }`}
         >
           <svg
@@ -6273,6 +6344,23 @@ export function PixelOutdoorWorld({
         >
           <PixelUiIcon name="map" size={14} />
           <span>地图</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (zone === 'yard') {
+              handleEnterCabin();
+            } else {
+              soundEngine.playDoorOpen();
+              onChangeZone('living');
+            }
+          }}
+          className="px-btn"
+          title="进入小屋"
+        >
+          <PixelUiIcon name="door" size={14} />
+          <span>进屋</span>
         </button>
 
         {zone !== 'yard' && (

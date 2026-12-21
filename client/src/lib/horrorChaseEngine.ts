@@ -168,7 +168,7 @@ let chaseAudioCtx: AudioContext | null = null;
 
 function getChaseAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (soundEngine.getSfxVolume() <= 0.001) return null;
+  if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
   try {
     if (!chaseAudioCtx) {
       const AC =
@@ -191,7 +191,7 @@ export function playMonsterSpawnRoar(): void {
   const ctx = getChaseAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const vol = Math.max(0.2, Math.min(1, soundEngine.getSfxVolume()));
+  const vol = Math.max(0.2, Math.min(1, soundEngine.getEffectiveSfxVolume()));
 
   // Waveshaper for raw monstrous vocal grit
   const shaper = ctx.createWaveShaper();
@@ -265,7 +265,7 @@ function playProximityHeartbeat(proximity: number): void {
   const ctx = getChaseAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const vol = Math.max(0.16, Math.min(1, soundEngine.getSfxVolume())) * (0.26 + proximity * 0.36);
+  const vol = Math.max(0.16, Math.min(1, soundEngine.getEffectiveSfxVolume())) * (0.26 + proximity * 0.36);
 
   for (let i = 0; i < 2; i++) {
     const offset = i === 0 ? 0 : 0.14;
@@ -290,7 +290,7 @@ export function playChaseEscapeSlam(): void {
   const ctx = getChaseAudioCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const vol = Math.max(0.18, Math.min(1, soundEngine.getSfxVolume()));
+  const vol = Math.max(0.18, Math.min(1, soundEngine.getEffectiveSfxVolume()));
 
   const thud = ctx.createOscillator();
   const g = ctx.createGain();

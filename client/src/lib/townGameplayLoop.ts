@@ -14,7 +14,7 @@
 
 import { EDITION } from './editionConfig';
 import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta, type RarityTier } from './townEconomy';
-import { COOKING_RECIPES, loadCookingState, type CookingRecipeDef } from './townCooking';
+import { COOKING_RECIPES, decrementCookedPantryCount, loadCookingState, type CookingRecipeDef } from './townCooking';
 import {
   FRIEND_BOND_CHANGED_EVENT,
   FRIEND_BOND_PROFILES,
@@ -1170,6 +1170,27 @@ export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
   return st;
 }
 
+/**
+ * Decrements `dishPantry[recipeId]` by up to `count` units (clamped at 0).
+ * Used to synchronize `dishPantry` when `townCooking.consumeCookedPantryDish` consumes a dish.
+ */
+export function decrementPantryDishCount(recipeId: string, count = 1): number {
+  const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (!safeId || safeCount <= 0) return 0;
+  const st = loadGameplayLoopState();
+  const prev = st.dishPantry[safeId] ?? 0;
+  if (prev <= 0) return 0;
+  const next = Math.max(0, prev - safeCount);
+  if (next > 0) {
+    st.dishPantry[safeId] = next;
+  } else {
+    delete st.dishPantry[safeId];
+  }
+  saveGameplayLoopState(st);
+  return next;
+}
+
 export function getPantryDishList(): Array<{
   recipe: CookingRecipeDef;
   count: number;
@@ -1205,6 +1226,7 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   st.equippedMealBuffId = buff.id;
   st.equippedMealRecipeName = recipe.name;
   saveGameplayLoopState(st);
+  decrementCookedPantryCount(recipeId, 1);
   return { ok: true, buff, recipeName: recipe.name };
 }
 
@@ -1307,6 +1329,7 @@ export function giftCookedDishToFriend(
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
   applyDailyLoopPillarOnState(st, 'friend_gift');
   saveGameplayLoopState(st);
+  decrementCookedPantryCount(recipeId, 1);
 
   const bondState = loadFriendBondState();
   const prevRec = bondState[friendId] ?? { xp: 0, giftsGiven: 0 };

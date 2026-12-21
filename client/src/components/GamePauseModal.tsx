@@ -309,6 +309,7 @@ export function GamePauseModal({
           target.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -334,6 +335,10 @@ export function GamePauseModal({
         soundEngine.playClick();
         setFocusedIdx((prev) => (prev - 1 + mainMenuItems.length) % mainMenuItems.length);
       } else if (e.key === 'Enter' || e.key === ' ') {
+        const interactiveTarget = target?.closest('button, a, [role="button"]');
+        if (interactiveTarget && !interactiveTarget.hasAttribute('data-pause-action')) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         mainMenuItems[focusedIdx]?.run();
