@@ -3,6 +3,7 @@ import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
@@ -6075,20 +6076,27 @@ export function PixelOutdoorWorld({
       </div>
 
       {/* ========== UNIFIED PIXEL MENU DRAWER ========== */}
-      {mobileMenuOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onClick={() => setMobileMenuOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="小镇菜单"
-          data-outdoor-inline-dialog="mobile-menu"
-        >
+      {mobileMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                setMobileMenuOpen(false);
+              }
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="小镇菜单"
+            data-outdoor-inline-dialog="mobile-menu"
           >
+            <div
+              data-no-fullscreen="true"
+              className="px-modal safe-pb max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="px-modal-head flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-xs font-black tracking-wide sm:text-sm">
                 <span className="inline-flex shrink-0 items-center gap-1.5">
@@ -6449,8 +6457,9 @@ export function PixelOutdoorWorld({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== DESKTOP SLIM PIXEL TOP-LEFT HUD (>= 768px) ========== */}
       <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex [@media(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(max-height:460px)]:left-[max(0.5rem,var(--safe-left))]">

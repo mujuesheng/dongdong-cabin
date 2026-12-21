@@ -2098,6 +2098,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const runSlotConsumedRef = useRef<boolean>(false);
   const liveCoinsEarnedRef = useRef<number>(0);
   const bossHpRef = useRef<number>(100);
+  const deadlineRef = useRef<number>(0);
+  const timeLeftMsRef = useRef<number>(timeLeftMs);
+  timeLeftMsRef.current = timeLeftMs;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
@@ -2358,21 +2361,19 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setFiftyFiftyLeft((prev) => Math.max(0, prev - 1));
   }, [phase, currentQuestion, currentAnswer, fiftyFiftyLeft, eliminatedIndices.length]);
 
-  // Countdown timer effect
+  // Countdown timer effect (wall-clock deadline prevents background-tab throttling drift)
   useEffect(() => {
     if (!open || phase !== 'playing' || untimedMode || currentAnswer !== null || !currentQuestion) {
       return;
     }
+    deadlineRef.current = Date.now() + timeLeftMsRef.current;
     const tickMs = 100;
     const timer = window.setInterval(() => {
-      setTimeLeftMs((prev) => {
-        const next = prev - tickMs;
-        if (next <= 0) {
-          window.clearInterval(timer);
-          return 0;
-        }
-        return next;
-      });
+      const remaining = Math.max(0, deadlineRef.current - Date.now());
+      setTimeLeftMs(remaining);
+      if (remaining <= 0) {
+        window.clearInterval(timer);
+      }
     }, tickMs);
 
     return () => window.clearInterval(timer);
@@ -2787,7 +2788,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                   <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
                     <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-200/85">
-                      <span>首通 +10/+18/+28</span>
+                      <span>首通 +12/+22/+36</span>
                       <PixelUiIcon name="honey" size={11} />
                     </span>
                     <span className="inline-flex items-center gap-1 border border-cyan-950 bg-gradient-to-r from-emerald-300 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-cyan-200">

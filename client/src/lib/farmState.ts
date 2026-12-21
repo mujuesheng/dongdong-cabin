@@ -1037,7 +1037,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     let replantedCrop: FarmCropDef;
 
     if (useDirectRecord) {
-      const res = recordFarmHarvest(crop.id, bonusCoins);
+      const res = recordFarmHarvest(crop.id, bonusCoins, { skipArcadeMultiplier: true });
       coinsEarned = res.coinsEarned;
       simCoins = res.coinsTotal;
       recordedOneHarvest = true;
@@ -1045,7 +1045,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
         replantedCrop = desiredSeed;
         seedCostSpent = desiredSeed.seedCost;
         if (seedCostSpent > 0) {
-          simCoins = addTownHoneyCoins(-seedCostSpent);
+          simCoins = addTownHoneyCoins(-seedCostSpent, { skipArcadeMultiplier: true });
         }
       } else {
         replantedCrop = starterCrop;
@@ -1137,7 +1137,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
   let finalCoins = getTownHoneyCoins();
   const walletDelta = simCoins - finalCoins;
   if (walletDelta !== 0) {
-    finalCoins = addTownHoneyCoins(walletDelta);
+    finalCoins = addTownHoneyCoins(walletDelta, { skipArcadeMultiplier: true });
   }
 
   const ticked = growthRes.ticked || harvestedCount > 0 || wateredCount > 0;

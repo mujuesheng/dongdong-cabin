@@ -159,6 +159,51 @@ export function GlobalModalFullscreenEnhancer() {
       });
     };
 
+    const syncFullscreenBackdrop = (modal: HTMLElement, isFs: boolean) => {
+      const parent = modal.parentElement;
+      if (
+        !parent ||
+        parent === document.body ||
+        parent === document.documentElement ||
+        parent.id === 'root' ||
+        parent.classList.contains('game-stage-viewport') ||
+        parent.classList.contains('world-stage-fullbleed')
+      ) {
+        return;
+      }
+      if (isFs) {
+        parent.setAttribute('data-px-fullscreen-backdrop', 'true');
+      } else {
+        const hasOtherFsChild = Array.from(parent.children).some(
+          (child) =>
+            child !== modal &&
+            child instanceof HTMLElement &&
+            child.classList.contains('px-modal') &&
+            child.getAttribute('data-px-fullscreen') === 'true'
+        );
+        if (!hasOtherFsChild) {
+          parent.removeAttribute('data-px-fullscreen-backdrop');
+        }
+      }
+    };
+
+    const pruneStaleFullscreenBackdrops = () => {
+      const backdrops = document.querySelectorAll<HTMLElement>(
+        '[data-px-fullscreen-backdrop="true"]'
+      );
+      backdrops.forEach((backdrop) => {
+        const hasFsChild = Array.from(backdrop.children).some(
+          (child) =>
+            child instanceof HTMLElement &&
+            child.classList.contains('px-modal') &&
+            child.getAttribute('data-px-fullscreen') === 'true'
+        );
+        if (!hasFsChild) {
+          backdrop.removeAttribute('data-px-fullscreen-backdrop');
+        }
+      });
+    };
+
     const toggleModalFullscreen = (modal: HTMLElement, btn?: HTMLButtonElement | null) => {
       const next = modal.getAttribute('data-px-fullscreen') !== 'true';
       if (next) {
@@ -166,6 +211,7 @@ export function GlobalModalFullscreenEnhancer() {
       } else {
         modal.removeAttribute('data-px-fullscreen');
       }
+      syncFullscreenBackdrop(modal, next);
       const targetBtn = btn ?? modal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
       if (targetBtn) syncButtonState(targetBtn, next);
       try {
@@ -183,9 +229,12 @@ export function GlobalModalFullscreenEnhancer() {
       injectedButtons.forEach((btn) => {
         if (!btn.isConnected) injectedButtons.delete(btn);
       });
+      pruneStaleFullscreenBackdrops();
 
       const modals = document.querySelectorAll<HTMLElement>('.px-modal');
       modals.forEach((modal) => {
+        const isFs = modal.getAttribute('data-px-fullscreen') === 'true';
+        syncFullscreenBackdrop(modal, isFs);
         if (modal.getAttribute('data-no-fullscreen') === 'true') return;
         // Skip tiny confirmation/alert popups (< 340x260) that shouldn't go fullscreen
         const rect = modal.getBoundingClientRect();
@@ -194,7 +243,6 @@ export function GlobalModalFullscreenEnhancer() {
         const head = modal.querySelector<HTMLElement>('.px-modal-head');
         if (!head || head.closest('.px-modal') !== modal) return;
 
-        const isFs = modal.getAttribute('data-px-fullscreen') === 'true';
         const existingBtn = head.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         if (existingBtn && existingBtn.closest('.px-modal-head') === head) {
           syncButtonState(existingBtn, isFs);
@@ -403,9 +451,11 @@ export function GlobalModalFullscreenEnhancer() {
           m.attributeName === 'data-px-fullscreen' &&
           m.target instanceof HTMLElement
         ) {
+          const isFs = m.target.getAttribute('data-px-fullscreen') === 'true';
+          syncFullscreenBackdrop(m.target, isFs);
           const btn = m.target.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           if (btn && btn.closest('.px-modal') === m.target) {
-            syncButtonState(btn, m.target.getAttribute('data-px-fullscreen') === 'true');
+            syncButtonState(btn, isFs);
           }
         }
       }
@@ -428,7 +478,9 @@ export function GlobalModalFullscreenEnhancer() {
       if (
         !topOverlay ||
         !topOverlay.classList.contains('px-modal') ||
-        topOverlay.getAttribute('data-no-fullscreen') === 'true'
+        topOverlay.getAttribute('data-no-fullscreen') === 'true' ||
+        topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+        Boolean(topOverlay.closest('[data-keybind-capturing="true"]'))
       ) {
         return;
       }
@@ -476,6 +528,9 @@ export function GlobalModalFullscreenEnhancer() {
         if (btn.isConnected) btn.remove();
       });
       injectedButtons.clear();
+      document
+        .querySelectorAll<HTMLElement>('[data-px-fullscreen-backdrop="true"]')
+        .forEach((el) => el.removeAttribute('data-px-fullscreen-backdrop'));
       focusStack.length = 0;
       lastFocusedEl = null;
     };

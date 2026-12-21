@@ -367,20 +367,24 @@ function compileShader(gl: WebGL2RenderingContext, type: number, src: string): W
 
 function createProgram(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: string): WebGLProgram {
   const vs = compileShader(gl, gl.VERTEX_SHADER, vertSrc);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fragSrc);
-  const prog = gl.createProgram();
-  if (!prog) throw new Error('WebGL2: failed to create program');
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(prog) || 'unknown link error';
-    gl.deleteProgram(prog);
-    throw new Error(`WebGL2 program link error: ${log}`);
+  let fs: WebGLShader | null = null;
+  try {
+    fs = compileShader(gl, gl.FRAGMENT_SHADER, fragSrc);
+    const prog = gl.createProgram();
+    if (!prog) throw new Error('WebGL2: failed to create program');
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog) || 'unknown link error';
+      gl.deleteProgram(prog);
+      throw new Error(`WebGL2 program link error: ${log}`);
+    }
+    return prog;
+  } finally {
+    gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
   }
-  return prog;
 }
 
 interface BloomTarget {
@@ -393,7 +397,11 @@ interface BloomTarget {
 function createBloomTarget(gl: WebGL2RenderingContext, w: number, h: number): BloomTarget {
   const tex = gl.createTexture();
   const fbo = gl.createFramebuffer();
-  if (!tex || !fbo) throw new Error('WebGL2: failed to create bloom target');
+  if (!tex || !fbo) {
+    if (tex) gl.deleteTexture(tex);
+    if (fbo) gl.deleteFramebuffer(fbo);
+    throw new Error('WebGL2: failed to create bloom target');
+  }
 
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -475,9 +483,12 @@ export class WebGL2PixelEngine {
   private handleContextLost = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
+    this.bloomA = null;
+    this.bloomB = null;
   };
 
   private handleContextRestored = () => {
+    if (this.disposed) return;
     this.contextLost = false;
     this.init();
   };
@@ -487,6 +498,16 @@ export class WebGL2PixelEngine {
   }
 
   private init(): void {
+    this.bloomA = null;
+    this.bloomB = null;
+    this.vao = null;
+    this.sceneTex = null;
+    this.extractProg = null;
+    this.blurProg = null;
+    this.compositeProg = null;
+    this.srcW = 0;
+    this.srcH = 0;
+
     const gl = this.canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -512,6 +533,9 @@ export class WebGL2PixelEngine {
 
       this.vao = gl.createVertexArray();
       this.sceneTex = gl.createTexture();
+      if (!this.vao || !this.sceneTex) {
+        throw new Error('WebGL2: failed to allocate VAO or scene texture');
+      }
       gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
       // Crisp NEAREST filtering preserves exact 16-bit pixel edges!
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -564,6 +588,22 @@ export class WebGL2PixelEngine {
       this.srcH = 0;
     } catch (err) {
       console.warn('[WebGL2PixelEngine] init failed, falling back to 2D:', err);
+      try {
+        if (this.sceneTex) gl.deleteTexture(this.sceneTex);
+        if (this.vao) gl.deleteVertexArray(this.vao);
+        if (this.extractProg) gl.deleteProgram(this.extractProg);
+        if (this.blurProg) gl.deleteProgram(this.blurProg);
+        if (this.compositeProg) gl.deleteProgram(this.compositeProg);
+      } catch {
+        // Ignore cleanup errors on lost or invalid context
+      }
+      this.sceneTex = null;
+      this.vao = null;
+      this.extractProg = null;
+      this.blurProg = null;
+      this.compositeProg = null;
+      this.bloomA = null;
+      this.bloomB = null;
       this.gl = null;
     }
   }
@@ -721,11 +761,26 @@ export class WebGL2PixelEngine {
       gl.deleteTexture(this.bloomB.tex);
       this.bloomB = null;
     }
-    if (this.sceneTex) gl.deleteTexture(this.sceneTex);
-    if (this.vao) gl.deleteVertexArray(this.vao);
-    if (this.extractProg) gl.deleteProgram(this.extractProg);
-    if (this.blurProg) gl.deleteProgram(this.blurProg);
-    if (this.compositeProg) gl.deleteProgram(this.compositeProg);
+    if (this.sceneTex) {
+      gl.deleteTexture(this.sceneTex);
+      this.sceneTex = null;
+    }
+    if (this.vao) {
+      gl.deleteVertexArray(this.vao);
+      this.vao = null;
+    }
+    if (this.extractProg) {
+      gl.deleteProgram(this.extractProg);
+      this.extractProg = null;
+    }
+    if (this.blurProg) {
+      gl.deleteProgram(this.blurProg);
+      this.blurProg = null;
+    }
+    if (this.compositeProg) {
+      gl.deleteProgram(this.compositeProg);
+      this.compositeProg = null;
+    }
     // Eagerly release GPU WebGL2 context slot so rapid scene switching never hits browser/WebView context limits
     try {
       gl.getExtension('WEBGL_lose_context')?.loseContext();

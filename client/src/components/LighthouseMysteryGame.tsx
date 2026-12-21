@@ -454,6 +454,14 @@ export function LighthouseMysteryGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    if (worldBgmEngine.getStatus().muted !== nextMuted) {
+      worldBgmEngine.setMuted(nextMuted);
+    }
+  }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
@@ -703,6 +711,7 @@ export function LighthouseMysteryGame({
       bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
+      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
     };
   }, [clearTimers]);
 
@@ -2712,7 +2721,7 @@ export function LighthouseMysteryGame({
         }}
       >
         <div
-          className="px-modal max-h-[96dvh] w-full max-w-2xl"
+          className="px-modal max-h-[96%] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2988,11 +2997,11 @@ export function LighthouseMysteryGame({
       <div
         ref={rootRef}
         data-px-theme="lighthouse"
-        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-[var(--px-fg)]"
+        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -3137,11 +3146,11 @@ export function LighthouseMysteryGame({
       <div
         ref={rootRef}
         data-px-theme="lighthouse"
-        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-[var(--px-fg)]"
+        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <button
               type="button"
@@ -3254,7 +3263,7 @@ export function LighthouseMysteryGame({
     <div
       ref={rootRef}
       data-px-theme="lighthouse"
-      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-[var(--px-fg)]"
+      className="game-no-select relative flex h-full w-full flex-col overflow-hidden bg-[#050c18] text-[var(--px-fg)]"
     >
       <KoiParticleOverlay ref={koiRef} />
 
@@ -3426,7 +3435,7 @@ export function LighthouseMysteryGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  setMuted((m) => !m);
+                  handleToggleMute();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3524,14 +3533,15 @@ export function LighthouseMysteryGame({
       </div>
 
       {/* MAIN 16:9 KOI-DENSITY LIGHTHOUSE STAGE */}
-      <main
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1 max-md:p-0 [@media(max-height:540px)]:p-0"
-        style={{ containerType: 'size' }}
-      >
+      <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914] px-2 py-1 max-md:p-0 [@media(max-height:540px)]:p-0">
         <div
-          className="relative aspect-video h-auto max-h-full w-[min(100%,calc((100dvh-164px)*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
-          style={{ containerType: 'inline-size' }}
+          className="relative flex h-full w-full items-center justify-center"
+          style={{ containerType: 'size' }}
         >
+          <div
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:border-0 [@media(max-height:540px)]:border-0"
+            style={{ containerType: 'size' }}
+          >
           <canvas
             ref={canvasRef}
             data-webgl2-scene="horror_mystery"
@@ -3673,6 +3683,7 @@ export function LighthouseMysteryGame({
               </div>
             </div>
           )}
+          </div>
         </div>
       </main>
 
@@ -3929,7 +3940,7 @@ export function LighthouseMysteryGame({
           >
             <span>← 返回</span>
           </button>
-          <span className="px-plate inline-flex max-w-[44vw] items-center gap-1 truncate !py-1 !text-[10px]">
+          <span className="px-plate inline-flex max-w-[44%] items-center gap-1 truncate !py-1 !text-[10px]">
             <PixelUiIcon name="hall" size={12} />
             <span className="truncate">{currentFloor.floorNumber}F·{currentFloor.name} · {chapterProgress.currentAct}/5幕</span>
           </span>
@@ -3955,7 +3966,7 @@ export function LighthouseMysteryGame({
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] space-y-2.5 overflow-y-auto p-2.5 text-xs">
               {/* Group 1: Narrative Cue & Death Count */}
               <div className="px-card space-y-1.5 p-2">
                 <div className="flex flex-wrap items-center justify-between gap-1">
@@ -4110,7 +4121,7 @@ export function LighthouseMysteryGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setMuted((m) => !m)}
+                    onClick={handleToggleMute}
                     className="px-btn !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">
@@ -4246,7 +4257,7 @@ export function LighthouseMysteryGame({
               </div>
 
               {/* Bottom-Right: Contextual Inspect / Mechanism / Objective Jump */}
-              <div className="fixed right-2 bottom-2 z-30 flex max-w-[54vw] flex-wrap items-center justify-end gap-1">
+              <div className="fixed right-2 bottom-2 z-30 flex max-w-[54%] flex-wrap items-center justify-end gap-1">
                 {nearbyHotspotId === PRISM_LENS_HOTSPOT.id ? (
                   <button
                     type="button"

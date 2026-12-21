@@ -117,6 +117,8 @@ export interface WorldBgmStatus {
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const LEGACY_STORAGE_KEY = 'dongdong_world_bgm_v1';
+const LEGACY_BGM_STATE_EVENT = 'dongdong:legacy-bgm-state';
+const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
 const CROSSFADE_SEC = 0.85;
 const DEFAULT_VOLUME = 0.75;
 const DEFAULT_AMBIENCE: TownAmbienceId = 'off';
@@ -248,6 +250,8 @@ class WorldBgmEngine {
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
   private externalMuted = false;
+  private legacyBgmActive = false;
+  private legacyBgmCleanup: (() => void) | null = null;
   private ducked = false;
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
@@ -274,6 +278,35 @@ class WorldBgmEngine {
         },
       },
     });
+    this.bindLegacyBgmSync();
+  }
+
+  private bindLegacyBgmSync(): void {
+    if (typeof window === 'undefined' || this.legacyBgmCleanup) return;
+    const onLegacyBgmState = (e: Event) => {
+      const detail = (e as CustomEvent<{ playing?: unknown }>).detail;
+      const next = Boolean(detail?.playing);
+      if (this.legacyBgmActive === next) return;
+      this.legacyBgmActive = next;
+      this.applyEffectiveMuteState(0.14);
+    };
+    window.addEventListener(LEGACY_BGM_STATE_EVENT, onLegacyBgmState);
+    this.legacyBgmCleanup = () => {
+      window.removeEventListener(LEGACY_BGM_STATE_EVENT, onLegacyBgmState);
+    };
+  }
+
+  private dispatchBgmPrefsSync(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent<{ muted: boolean; volume: number }>(WORLD_BGM_PREFS_EVENT, {
+          detail: { muted: this.muted, volume: this.volume },
+        })
+      );
+    } catch {
+      // Ignore environments without CustomEvent/dispatchEvent
+    }
   }
 
   private getDuckScale(): number {
@@ -281,7 +314,7 @@ class WorldBgmEngine {
   }
 
   private isEffectivelyMuted(): boolean {
-    return this.muted || this.externalMuted;
+    return this.muted || this.externalMuted || this.legacyBgmActive;
   }
 
   private getEffectivePlayerVolume(): number {
@@ -711,17 +744,20 @@ class WorldBgmEngine {
       return;
     }
     if (ctx.state === 'suspended') {
+      this.hookFirstUserGesture();
       try {
         const promise = ctx.resume();
         if (promise && typeof promise.then === 'function') {
           promise
             .then(() => {
-              onRunning?.();
+              if (this.ctx === ctx && ctx.state === 'running') {
+                onRunning?.();
+              }
             })
             .catch(() => {
               this.hookFirstUserGesture();
             });
-        } else {
+        } else if ((ctx.state as AudioContextState) === 'running') {
           onRunning?.();
         }
       } catch {
@@ -969,7 +1005,7 @@ class WorldBgmEngine {
 
   public togglePlayPause(): boolean {
     const currentlyAudible =
-      this.isPlaying && !this.muted && this.volume > 0.001 && this.currentZone !== null;
+      this.isPlaying && !this.isEffectivelyMuted() && this.volume > 0.001 && this.currentZone !== null;
     if (currentlyAudible) {
       this.setMuted(true);
       return false;
@@ -1195,7 +1231,12 @@ class WorldBgmEngine {
   public dispose(): void {
     this.isPlaying = false;
     this.externalMuted = false;
+    this.legacyBgmActive = false;
     this.ducked = false;
+    if (this.legacyBgmCleanup) {
+      this.legacyBgmCleanup();
+      this.legacyBgmCleanup = null;
+    }
     this.clearAutoAdvanceTimer();
     this.clearGestureHook();
     this.flushPendingCleanupTimers();
@@ -1204,7 +1245,7 @@ class WorldBgmEngine {
       this.nightBedStopTimer = null;
     }
     try {
-      this.player.stop(0.035);
+      this.player.stop(0);
     } catch {
       // Guard HTML5 audio stop errors
     }
@@ -1258,6 +1299,7 @@ class WorldBgmEngine {
     const next = Boolean(muted);
     this.muted = next;
     this.savePersistence();
+    this.dispatchBgmPrefsSync();
     this.applyEffectiveMuteState(0.14);
     try {
       if (dungeonBgmEngine.getStatus().muted !== next) {
@@ -1290,6 +1332,7 @@ class WorldBgmEngine {
     if (!Number.isFinite(v)) return;
     this.volume = clamp(v, 0, 1);
     this.savePersistence();
+    this.dispatchBgmPrefsSync();
     try {
       this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
     } catch {
@@ -1645,7 +1688,11 @@ class WorldBgmEngine {
       const id = window.setTimeout(() => {
         const idx = rig.timers.indexOf(id);
         if (idx !== -1) rig.timers.splice(idx, 1);
-        if (rig.disposed || !this.ctx || this.ctx.state !== 'running') return;
+        if (rig.disposed || !this.ctx || this.ctx.state === 'closed') return;
+        if (this.ctx.state !== 'running') {
+          scheduleRigTimer(1000, fn);
+          return;
+        }
         try {
           fn();
         } catch {

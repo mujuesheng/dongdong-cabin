@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
@@ -188,6 +189,7 @@ interface MapleCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
   readonly altSpriteId?: string;
+  readonly altSpecies?: CharacterConfig['species'];
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies: boolean;
   readonly name: string;
@@ -204,7 +206,7 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     id: 'maple_mingsu_cap',
     spriteId: 'town_mingsu',
     species: 'mingsu',
-    keepWhenSameSpecies: true,
+    keepWhenSameSpecies: false,
     name: '溟溯',
     accent: '#facc15',
     x: 182,
@@ -229,7 +231,8 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
   {
     id: 'maple_shrine_lantern_tea',
     spriteId: 'town_xiaoyu',
-    altSpriteId: 'town_rf_cuimingzhe',
+    altSpriteId: 'town_lingxun',
+    altSpecies: 'lingxun',
     species: 'xiaoyu',
     keepWhenSameSpecies: true,
     name: '灯下茗谈',
@@ -522,7 +525,7 @@ export function PixelMapleTown({
 
   // Preload NB3 cameo friend sprites & sync discovery markers
   useEffect(() => {
-    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe', 'town_xiaoyu']);
+    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe', 'town_xiaoyu', 'town_lingxun']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
@@ -1550,7 +1553,7 @@ export function PixelMapleTown({
             { id: 'npc_raccoon', x: 418, y: 268 },
             { id: 'taiyaki', x: 162, y: 274 },
             ...MAPLE_CAMEOS.filter((c) => isMapleCameoVisible(c, characterRef.current.species)).map((c) => ({
-              id: c.species,
+              id: c.altSpecies && characterRef.current.species === c.species ? c.altSpecies : c.species,
               x: c.x,
               y: c.y,
             })),
@@ -2090,7 +2093,9 @@ export function PixelMapleTown({
           aria-label="团子丸鲷鱼烧抹茶摊"
           data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="maple"
@@ -2178,7 +2183,9 @@ export function PixelMapleTown({
           aria-label={mapleParadeCleared ? '赤枫祈愿鸟居（已净化）' : '百鬼鸟居（异象封印）'}
           data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="parade"
@@ -2282,7 +2289,9 @@ export function PixelMapleTown({
           aria-label="赤枫古巷车站"
           data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2341,7 +2350,9 @@ export function PixelMapleTown({
           aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
           data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             className="px-modal w-full max-w-md"
@@ -2448,7 +2459,11 @@ export function PixelMapleTown({
         </div>
       )}
 
-      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />,
+          document.body
+        )}
     </div>
   );
 }

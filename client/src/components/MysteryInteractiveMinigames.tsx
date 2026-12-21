@@ -6229,7 +6229,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     >
       <div
         ref={modalRef}
-        className="px-modal relative flex w-full max-w-xl max-h-[min(96dvh,calc(100dvh-16px))] flex-col overflow-hidden text-slate-100"
+        className="px-modal relative flex w-full max-w-xl max-h-[min(96%,calc(100%-16px))] flex-col overflow-hidden text-slate-100"
       >
         {/* Strictly Single-Line Header */}
         <div className="px-modal-head shrink-0 flex-nowrap items-center gap-2 px-3.5 py-2 [@media(max-height:640px)]:py-1.5">

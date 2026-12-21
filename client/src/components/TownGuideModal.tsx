@@ -1033,14 +1033,14 @@ export function TownGuideModal({
                       <PixelUiIcon name="fortune" size={14} />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-bold text-[#754a26]">今日签运加成</span>
+                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
+                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#754a26]">今日签运加成</span>
                         {liveBuffSnapshot.fortuneBlessing ? (
-                          <span className="border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                          <span className="shrink-0 whitespace-nowrap border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
                             生效中
                           </span>
                         ) : (
-                          <span className="border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
+                          <span className="shrink-0 whitespace-nowrap border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
                             待抽取
                           </span>
                         )}
@@ -1070,9 +1070,9 @@ export function TownGuideModal({
                       <PixelUiIcon name="rain" size={14} />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-bold text-[#0c4a6e]">今日鱼汛预报</span>
-                        <span className="border border-[#0369a1] bg-[#e0f2fe] px-1 text-[9px] font-black text-[#075985]">
+                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
+                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#0c4a6e]">今日鱼汛预报</span>
+                        <span className="shrink-0 whitespace-nowrap border border-[#0369a1] bg-[#e0f2fe] px-1 text-[9px] font-black text-[#075985]">
                           {TOWN_RARITY_META[liveBuffSnapshot.fishingForecast.featuredSpecies.rarity].label}UP
                         </span>
                       </div>
@@ -1104,18 +1104,18 @@ export function TownGuideModal({
                       <PixelUiIcon name="arcade" size={14} />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="text-[10px] font-bold text-[#581c87]">今日游艺挑战</span>
+                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
+                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#581c87]">今日游艺挑战</span>
                         {liveBuffSnapshot.arcadeSummary.dailyChallenge.claimed ? (
-                          <span className="border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
+                          <span className="shrink-0 whitespace-nowrap border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
                             已领奖
                           </span>
                         ) : liveBuffSnapshot.arcadeSummary.dailyChallenge.played ? (
-                          <span className="border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
+                          <span className="shrink-0 whitespace-nowrap border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
                             可领 +{DAILY_ARCADE_CHALLENGE_REWARD}
                           </span>
                         ) : (
-                          <span className="border border-[#7e22ce] bg-[#f3e8ff] px-1 text-[9px] font-black text-[#6b21a8]">
+                          <span className="shrink-0 whitespace-nowrap border border-[#7e22ce] bg-[#f3e8ff] px-1 text-[9px] font-black text-[#6b21a8]">
                             待挑战 +{DAILY_ARCADE_CHALLENGE_REWARD}
                           </span>
                         )}

@@ -438,9 +438,9 @@ const ACTION_ENTRIES: CommandEntry[] = [
     kind: 'action',
     actionId: 'trophy',
     title: '小镇成就荣誉殿堂',
-    subtitle: `查看 53 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
+    subtitle: `查看 ${TOWN_ACHIEVEMENTS.length} 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
     category: '特色玩法',
-    badge: '53 项',
+    badge: `${TOWN_ACHIEVEMENTS.length} 项`,
     keywords: 'trophy achievement badge hall reward 45 chengjiu jiangbei rongyu xunzhang diantang 成就 奖杯 荣誉 勋章 殿堂 解锁 奖励 收集',
   },
   {
@@ -761,6 +761,7 @@ export function CommandPaletteModal({
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const backdropDownRef = useRef(false);
 
   // Reset state, refresh recent history & autofocus input whenever the palette opens
   useEffect(() => {
@@ -925,9 +926,12 @@ export function CommandPaletteModal({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -936,6 +940,7 @@ export function CommandPaletteModal({
       if (e.key === 'ArrowDown') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         if (visualEntries.length > 0) {
           setSelectedIndex((prev) => (prev + 1) % visualEntries.length);
         }
@@ -945,15 +950,21 @@ export function CommandPaletteModal({
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         if (visualEntries.length > 0) {
           setSelectedIndex((prev) => (prev - 1 + visualEntries.length) % visualEntries.length);
         }
         return;
       }
 
-      if (e.key === 'Enter' && !e.isComposing) {
+      if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button:not([role="option"])')) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         const current = visualEntries[selectedIndex];
         if (current) {
           executeEntry(current);
@@ -986,6 +997,7 @@ export function CommandPaletteModal({
         role="option"
         aria-selected={isSelected}
         onMouseEnter={() => setSelectedIndex(index)}
+        onFocus={() => setSelectedIndex(index)}
         onClick={() => executeEntry(entry)}
         className={`group flex w-full cursor-pointer items-center gap-3 border-2 px-3 py-1.5 text-left transition-colors ${
           isSelected
@@ -1051,9 +1063,16 @@ export function CommandPaletteModal({
       role="dialog"
       aria-modal="true"
       aria-label="快捷传送"
-      onClick={() => {
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-5 sm:pt-7"
     >

@@ -998,9 +998,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   aria-modal="true"
                   aria-label="AI 引擎设置"
                   data-no-fullscreen="true"
-                  className="px-modal absolute right-0 top-10 z-50 w-[330px] sm:w-[370px] bg-[#0f162b] p-4"
+                  className="px-modal absolute right-0 top-10 z-50 flex max-h-[min(80dvh,490px)] w-[330px] sm:w-[370px] flex-col bg-[#0f162b] p-4"
                 >
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex shrink-0 items-center justify-between mb-3">
                     <div className="flex items-center gap-1.5 text-xs font-black text-cyan-200">
                       <Bot className="h-4 w-4" />
                       <span>AI 评阅引擎设置</span>
@@ -1015,6 +1015,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     </button>
                   </div>
 
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                   {/* Mode Switch */}
                   <div className="grid grid-cols-2 gap-2 mb-3">
                     <button
@@ -1120,8 +1121,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       </div>
                     </div>
                   )}
+                  </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5 text-[10px] text-slate-400">
+                  <div className="mt-3 flex shrink-0 items-center justify-between border-t border-slate-800 pt-2.5 text-[10px] text-slate-400">
                     <span>配置自动保存于本地</span>
                     <button
                       type="button"

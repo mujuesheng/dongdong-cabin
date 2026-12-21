@@ -36,13 +36,42 @@ export interface SideQuestTheaterModalProps {
   onCompleted?: () => void;
 }
 
-function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl) return true;
+function hasExternalTopDialog(rootEl: HTMLElement | null): boolean {
+  if (!rootEl) return false;
   const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
     (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
   );
   const ownIdx = dialogs.indexOf(rootEl);
-  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+  if (ownIdx < 0) return false;
+  for (let i = ownIdx + 1; i < dialogs.length; i += 1) {
+    if (!rootEl.contains(dialogs[i])) return true;
+  }
+  return false;
+}
+
+function isInteractiveControlTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return Boolean(
+    target.closest(
+      'button, a[href], [role="button"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], summary',
+    ),
+  );
+}
+
+function exitActiveModalFullscreen(): boolean {
+  const fsModals = Array.from(
+    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
+  ).filter((el) => el.getClientRects().length > 0);
+  const topFs = fsModals[fsModals.length - 1];
+  if (!topFs) return false;
+  topFs.removeAttribute('data-px-fullscreen');
+  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+  fsBtn?.setAttribute('aria-pressed', 'false');
+  soundEngine.playClick();
+  window.requestAnimationFrame(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  return true;
 }
 
 /**
@@ -369,7 +398,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
         return;
       }
-      if (!isTopmostDialog(dialogRootRef.current)) {
+      if (hasExternalTopDialog(dialogRootRef.current)) {
         return;
       }
       const target = ev.target as HTMLElement | null;
@@ -382,15 +411,27 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       ) {
         return;
       }
-      if (backlogOpen || puzzleOpen) {
-        // StoryBacklogModal & MainStoryPuzzleStage own keyboard events while open
+      if (backlogOpen) {
+        // StoryBacklogModal owns fullscreen-first Escape & L while open
         return;
       }
       if (ev.key === 'Escape') {
+        if (exitActiveModalFullscreen()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          return;
+        }
+        if (document.fullscreenElement) {
+          return;
+        }
         ev.preventDefault();
         ev.stopPropagation();
         soundEngine.playClick();
         onClose();
+        return;
+      }
+      if (puzzleOpen) {
+        // MainStoryPuzzleStage owns non-Escape shortcuts (e.g. H) while open
         return;
       }
       const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
@@ -416,7 +457,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         }
       }
       if (!hasModifier && !finished && (ev.key === ' ' || ev.key === 'Enter')) {
+        if (isInteractiveControlTarget(ev.target)) {
+          return;
+        }
         ev.preventDefault();
+        ev.stopPropagation();
         handleAdvance();
       }
     };
@@ -470,7 +515,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       )}
 
       {/* Slim Floating Top Ribbon */}
-      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-30 flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]">
+      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]">
         <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
           <span>{categoryLabel}</span>
@@ -529,9 +574,13 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {!finished && puzzleOpen && quest.puzzle && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[52px] pb-3"
         >
-          <MainStoryPuzzleStage puzzle={quest.puzzle} onSolved={handlePuzzleSolved} />
+          <MainStoryPuzzleStage
+            puzzle={quest.puzzle}
+            onSolved={handlePuzzleSolved}
+            onCancel={onClose}
+          />
         </div>
       )}
 
@@ -539,10 +588,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {finished && result && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 p-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[52px] pb-3"
         >
           <div
-            className="w-full max-w-[480px] border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
+            className="max-h-[min(92%,calc(100%-64px))] w-full max-w-[480px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.75)',
             }}
@@ -591,25 +640,26 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed z-20 cursor-pointer transition-all duration-200"
+          className="pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200"
           style={
             isNarratorBeat
               ? {
                   left: '50%',
                   top: '14%',
                   transform: 'translateX(-50%)',
-                  width: 'min(460px, 86vw)',
+                  width: 'min(460px, 86%)',
+                  maxHeight: 'calc(96% - 110px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,
                   bottom: `${bubblePos.bottomPct}%`,
                   transform: 'translateX(-50%)',
-                  width: 'min(400px, 82vw)',
+                  width: 'min(400px, 82%)',
                 }
           }
         >
           <div
-            className={`max-h-[46vh] overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
+            className={`min-h-0 flex-1 overflow-y-auto border-2 px-3 py-2.5 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] transition-transform duration-150 ${
               beatPulse === 'shake'
                 ? 'translate-x-1.5 -translate-y-0.5'
                 : beatPulse === 'strike'
@@ -654,7 +704,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           </div>
 
           {!isNarratorBeat && (
-            <div className="relative h-1.5 w-full">
+            <div className="relative h-1.5 w-full shrink-0">
               <div
                 style={{ left: `${bubblePos.tailLeftPct}%` }}
                 className="absolute -top-1.5 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
@@ -663,7 +713,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           )}
 
           {waitingForChoice && currentBeat.choices && (
-            <div onClick={(e) => e.stopPropagation()} className="mt-2.5 grid gap-1.5">
+            <div onClick={(e) => e.stopPropagation()} className="mt-2.5 grid shrink-0 gap-1.5">
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
@@ -690,10 +740,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto max-w-3xl cursor-pointer"
+          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-3xl cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (
-            <div onClick={(e) => e.stopPropagation()} className="mb-2 grid gap-1.5">
+            <div onClick={(e) => e.stopPropagation()} className="mb-2 grid shrink-0 gap-1.5">
               {currentBeat.choices.map((choice, idx) => (
                 <button
                   key={choice.id}
@@ -709,7 +759,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
               ))}
             </div>
           )}
-          <div className="border-2 border-purple-400/85 bg-[#160d20]/94 px-3.5 py-2.5 text-purple-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
+          <div className="min-h-0 overflow-y-auto border-2 border-purple-400/85 bg-[#160d20]/94 px-3.5 py-2.5 text-purple-50 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]">
             <div className="flex items-start gap-2.5">
               <StorySpeakerPortrait
                 speakerId={activeSpeakerId ?? undefined}

@@ -661,7 +661,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         aria-modal="true"
         aria-label={`${safeTitle} 剧情回放`}
         onClick={(e) => e.stopPropagation()}
-        className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-3xl"
+        className="px-modal h-[min(94%,720px)] max-h-[96%] w-full max-w-3xl"
       >
         {/* Compact Single-Line Pixel Header (zero <p> subtitles, auto-compatible with fullscreen enhancer) */}
         <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">

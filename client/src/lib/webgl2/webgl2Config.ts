@@ -99,10 +99,10 @@ export function saveWebGL2Prefs(next: WebGL2UserPrefs): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(WEBGL2_PREFS_KEY, JSON.stringify(next));
-    window.dispatchEvent(new CustomEvent(WEBGL2_PREFS_EVENT, { detail: next }));
   } catch {
     // Ignore restricted storage
   }
+  window.dispatchEvent(new CustomEvent(WEBGL2_PREFS_EVENT, { detail: next }));
 }
 
 export const WEBGL2_SCENE_PROFILES: Record<WebGL2SceneProfileId, WebGL2SceneShaderParams> = {

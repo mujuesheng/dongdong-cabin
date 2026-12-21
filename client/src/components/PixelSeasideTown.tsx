@@ -1,5 +1,6 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -91,6 +92,7 @@ import {
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
   MAIN_STORY_CHANGED_EVENT,
+  getWorldZoneLockInfo,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -2487,7 +2489,7 @@ export function PixelSeasideTown({
           data-seaside-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#120906]"
         >
-          <div className="relative aspect-video w-[min(100vw,calc(100dvh*16/9))] overflow-hidden">
+          <div className="relative aspect-video h-full max-w-full overflow-hidden">
             <canvas
               ref={trainCanvasRef}
               width={SEASIDE_W * 2}
@@ -2728,7 +2730,9 @@ export function PixelSeasideTown({
           aria-label="角色气泡表情"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onClick={() => setEmoteBarOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEmoteBarOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2774,11 +2778,13 @@ export function PixelSeasideTown({
           aria-label="潮汐灯塔海滨镇快捷工具"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onClick={() => setMoreMenuOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setMoreMenuOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal safe-pb max-h-[calc(100dvh-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
+            className="px-modal safe-pb max-h-[calc(100%-16px)] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3007,10 +3013,12 @@ export function PixelSeasideTown({
           aria-label="潮汐赶海滩"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
-            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3175,10 +3183,12 @@ export function PixelSeasideTown({
           aria-label="深海灯塔栈桥海钓挑战"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
-            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3440,11 +3450,13 @@ export function PixelSeasideTown({
           aria-label="灯塔顶层观景台"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="lighthouse"
-            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-lg"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3575,10 +3587,12 @@ export function PixelSeasideTown({
           aria-label="浪花海鲜小馆"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
-            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-2xl"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3698,11 +3712,13 @@ export function PixelSeasideTown({
           aria-label="东东观海车站专列时刻表"
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal game-no-select max-h-[calc(100dvh-16px)] w-full max-w-md"
+            className="px-modal game-no-select max-h-[calc(100%-16px)] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -3796,66 +3812,67 @@ export function PixelSeasideTown({
                   <span>联运直达其他小镇站点（免费换乘）</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setActivePanel(null);
-                      onChangeZone('aurora');
-                    }}
-                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="winter" size={13} />
-                      <span>极光雪松镇</span>
-                    </span>
-                    <span className="text-[9px] font-bold opacity-80">北境雪国 · 暴风雪山庄</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setActivePanel(null);
-                      onChangeZone('maple_town');
-                    }}
-                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="autumn" size={13} />
-                      <span>赤枫古镇</span>
-                    </span>
-                    <span className="text-[9px] font-bold opacity-80">丹枫红灯 · 百鬼夜行</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setActivePanel(null);
-                      onChangeZone('coral_island');
-                    }}
-                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="summer" size={13} />
-                      <span>珊瑚珍珠岛</span>
-                    </span>
-                    <span className="text-[9px] font-bold opacity-80">跨海联运 · 星潮幽灵船</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setActivePanel(null);
-                      onChangeZone('train');
-                    }}
-                    className="px-btn flex flex-col items-start px-2.5 py-1.5 text-left"
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <PixelUiIcon name="dungeon" size={13} />
-                      <span>K404 午夜列车</span>
-                    </span>
-                    <span className="text-[9px] font-bold opacity-80">规则怪谈支线</span>
-                  </button>
+                  {(
+                    [
+                      {
+                        zone: 'aurora' as WorldZone,
+                        icon: 'winter' as PixelUiIconName,
+                        label: '极光雪松镇',
+                        subtitle: '北境雪国 · 暴风雪山庄',
+                      },
+                      {
+                        zone: 'maple_town' as WorldZone,
+                        icon: 'autumn' as PixelUiIconName,
+                        label: '赤枫古镇',
+                        subtitle: '丹枫红灯 · 百鬼夜行',
+                      },
+                      {
+                        zone: 'coral_island' as WorldZone,
+                        icon: 'summer' as PixelUiIconName,
+                        label: '珊瑚珍珠岛',
+                        subtitle: '跨海联运 · 星潮幽灵船',
+                      },
+                      {
+                        zone: 'train' as WorldZone,
+                        icon: 'dungeon' as PixelUiIconName,
+                        label: 'K404 午夜列车',
+                        subtitle: '规则怪谈支线',
+                      },
+                    ] as const
+                  ).map((dest) => {
+                    const lockInfo = getWorldZoneLockInfo(dest.zone);
+                    const locked = !lockInfo.unlocked;
+                    return (
+                      <button
+                        key={dest.zone}
+                        type="button"
+                        disabled={locked}
+                        title={locked ? lockInfo.lockReason || '主线尚未解锁' : `${dest.label} · ${dest.subtitle}`}
+                        onClick={() => {
+                          const liveLock = getWorldZoneLockInfo(dest.zone);
+                          if (!liveLock.unlocked) {
+                            soundEngine.playClick();
+                            showToast(liveLock.lockReason || '该区域尚未解锁，请先推进主线剧情');
+                            return;
+                          }
+                          soundEngine.playDoorOpen();
+                          setActivePanel(null);
+                          onChangeZone(dest.zone);
+                        }}
+                        className={`px-btn flex flex-col items-start px-2.5 py-1.5 text-left ${
+                          locked ? 'cursor-not-allowed opacity-55' : ''
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name={locked ? 'lock' : dest.icon} size={13} />
+                          <span>{dest.label}</span>
+                        </span>
+                        <span className="line-clamp-2 text-[9px] font-bold opacity-80">
+                          {locked ? lockInfo.lockReason || '主线未解锁' : dest.subtitle}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -3866,24 +3883,32 @@ export function PixelSeasideTown({
       {/* ========================================================================
           EXTRA INTERIOR SCENE: K404 星穹豪华观景车厢 (VIP Starlight Lounge)
          ======================================================================== */}
-      <K404LuxuryLoungeModal
-        open={k404LoungeOpen}
-        character={character}
-        pet={pet}
-        currentZone="seaside"
-        onClose={() => {
-          setK404LoungeOpen(false);
-          setCoins(getTownHoneyCoins());
-        }}
-        onTravelTo={(zone) => {
-          setK404LoungeOpen(false);
-          if (zone === 'station') {
-            handleReturnToStation(true);
-          }
-        }}
-      />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <K404LuxuryLoungeModal
+            open={k404LoungeOpen}
+            character={character}
+            pet={pet}
+            currentZone="seaside"
+            onClose={() => {
+              setK404LoungeOpen(false);
+              setCoins(getTownHoneyCoins());
+            }}
+            onTravelTo={(zone) => {
+              setK404LoungeOpen(false);
+              if (zone === 'station') {
+                handleReturnToStation(true);
+              }
+            }}
+          />,
+          document.body
+        )}
 
-      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />,
+          document.body
+        )}
     </div>
   );
 }

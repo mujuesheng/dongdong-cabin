@@ -127,10 +127,13 @@ export function TreasureHuntModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation?.();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -138,12 +141,14 @@ export function TreasureHuntModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
         soundEngine.playClick();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [open, onClose]);
 
   useEffect(() => {
@@ -232,9 +237,11 @@ export function TreasureHuntModal({
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2.5"
-      onClick={() => {
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       role="dialog"
       aria-modal="true"

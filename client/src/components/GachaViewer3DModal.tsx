@@ -2110,6 +2110,17 @@ export function GachaViewer3DModal({
     };
   }, [open, initialItemId]);
 
+  // Keep honey coin balance synchronized whenever coins change anywhere in town
+  useEffect(() => {
+    const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('storage', syncCoins);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('storage', syncCoins);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       if (setBonusToastTimerRef.current !== null) {
@@ -2277,8 +2288,8 @@ export function GachaViewer3DModal({
 
     setWebglError(null);
 
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 320);
+    const width = Math.max(container.clientWidth, 240);
+    const height = Math.max(container.clientHeight, 160);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -2461,9 +2472,6 @@ export function GachaViewer3DModal({
       applyStudio,
     };
 
-    // Build initial figurine immediately
-    rebuildFigurine();
-
     // Pointer drag & wheel zoom handlers
     const dom = renderer.domElement;
 
@@ -2520,7 +2528,7 @@ export function GachaViewer3DModal({
     const syncViewportSize = (rawW: number, rawH: number) => {
       if (destroyed || contextLost) return;
       const w = Math.max(Math.floor(rawW), 200);
-      const h = Math.max(Math.floor(rawH), 200);
+      const h = Math.max(Math.floor(rawH), 140);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -2682,6 +2690,11 @@ export function GachaViewer3DModal({
       sparkleGeo.dispose();
       sparkleMaterials.forEach((m) => m.dispose());
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if WebGL context is already lost
+      }
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -2779,12 +2792,12 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] md:grid-rows-[minmax(0,1fr)] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
-          <div className="flex min-h-0 flex-col border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
+          <div className="flex min-h-0 flex-col overflow-hidden border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
             <div
-              className="relative min-h-[220px] flex-1 overflow-hidden select-none md:min-h-0"
+              className="relative h-[240px] shrink-0 overflow-hidden select-none md:h-auto md:min-h-[160px] md:shrink md:flex-1"
               style={{ background: activeStudio.bgStyle }}
             >
               {/* Three.js Canvas Mount */}

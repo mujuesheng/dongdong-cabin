@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
@@ -2462,7 +2463,9 @@ export function PixelAuroraTown({
           aria-label="霜糖热可可木屋"
           data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="aurora"
@@ -2550,7 +2553,9 @@ export function PixelAuroraTown({
           aria-label={manorCleared ? '雪松暖庄（已净化）' : '暴风雪山庄 · 雪松古堡密室录'}
           data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme={manorCleared ? 'manor-purified' : 'manor'}
@@ -2654,7 +2659,9 @@ export function PixelAuroraTown({
           aria-label="极光雪岭车站"
           data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2713,7 +2720,9 @@ export function PixelAuroraTown({
           aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
           data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2791,7 +2800,11 @@ export function PixelAuroraTown({
         </div>
       )}
 
-      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />,
+          document.body
+        )}
     </div>
   );
 }

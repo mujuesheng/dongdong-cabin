@@ -566,7 +566,7 @@ export function CharacterStudioModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
       const active = document.activeElement as HTMLElement | null;
       if (
@@ -576,6 +576,8 @@ export function CharacterStudioModal({
           active.tagName === 'SELECT' ||
           active.isContentEditable)
       ) {
+        e.preventDefault();
+        e.stopPropagation();
         active.blur();
         return;
       }
@@ -586,6 +588,7 @@ export function CharacterStudioModal({
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       e.preventDefault();

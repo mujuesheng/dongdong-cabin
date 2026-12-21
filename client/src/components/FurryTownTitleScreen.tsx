@@ -26,6 +26,9 @@ import {
   getUnlockedFriendKeepsakeIds,
 } from '../lib/friendBonding';
 import { worldBgmEngine } from '../lib/worldBgm';
+import { dungeonBgmEngine } from '../lib/dungeonBgm';
+import { lyingFlatBgm } from '../lib/lyingFlatBgm';
+import { setInstanceAmbientMuted } from '../lib/instanceAmbientAudio';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
@@ -189,8 +192,14 @@ function SlotPortraitCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let raf = 0;
-    const draw = (now: number) => {
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = Boolean(mq?.matches);
+    let raf: number | null = null;
+
+    const renderFrame = (now: number) => {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, 64, 44);
@@ -209,11 +218,66 @@ function SlotPortraitCanvas({
       if (character) {
         drawWorldCharacter(ctx, pet ? 43 : 32, 39, character, 'right', false, now, false);
       }
-      raf = window.requestAnimationFrame(draw);
     };
 
-    raf = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(raf);
+    const stopLoop = () => {
+      if (raf !== null) {
+        window.cancelAnimationFrame(raf);
+        raf = null;
+      }
+    };
+
+    const loop = (now: number) => {
+      if (document.hidden || reducedMotion) {
+        raf = null;
+        return;
+      }
+      renderFrame(now);
+      raf = window.requestAnimationFrame(loop);
+    };
+
+    const syncPlayback = () => {
+      if (reducedMotion) {
+        stopLoop();
+        renderFrame(0);
+        return;
+      }
+      if (document.hidden) {
+        stopLoop();
+        return;
+      }
+      if (raf === null) {
+        raf = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const onVisibilityChange = () => syncPlayback();
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      syncPlayback();
+    };
+
+    syncPlayback();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onMotionChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(onMotionChange);
+        }
+      }
+    };
   }, [character, pet]);
 
   return (
@@ -240,14 +304,30 @@ export function FurryTownTitleScreen({
   const keyArtRef = useRef<HTMLImageElement | null>(null);
   const menuListRef = useRef<HTMLDivElement | null>(null);
   const menuButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const saveSlotsModalRef = useRef<HTMLDivElement | null>(null);
+  const settingsModalRef = useRef<HTMLDivElement | null>(null);
+  const saveSlotsBackdropDownRef = useRef(false);
+  const settingsBackdropDownRef = useRef(false);
+  const enteringRef = useRef(false);
+  const startTimerRef = useRef<number | null>(null);
 
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [saveSlotsOpen, setSaveSlotsOpen] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(0);
   const [saveRevision, setSaveRevision] = useState(0);
+  const [keyArtReady, setKeyArtReady] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [entering, setEntering] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (startTimerRef.current !== null) {
+        window.clearTimeout(startTimerRef.current);
+        startTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Save slots state (3 independent localStorage slots)
   const [slots, setSlots] = useState<[SaveSlotSummary, SaveSlotSummary, SaveSlotSummary]>(() => {
@@ -265,7 +345,7 @@ export function FurryTownTitleScreen({
   // Audio / Video / Steam settings state
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
   const [bgmVolume, setBgmVolume] = useState<number>(() => worldBgmEngine.getStatus().volume);
-  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getSfxVolume());
+  const [sfxVolume, setSfxVolume] = useState<number>(() => soundEngine.getEffectiveSfxVolume());
   const [crtLevel, setCrtLevel] = useState<WebGL2CrtLevel>(
     () => loadWebGL2Prefs().crtLevel ?? 'off'
   );
@@ -320,6 +400,25 @@ export function FurryTownTitleScreen({
     return subscribeGamepadConnection((info) => {
       setGamepadName(info.connected ? info.padName : null);
     });
+  }, []);
+
+  // Keep BGM & SFX audio controls in sync with global engines
+  useEffect(() => {
+    const unsubBgm = worldBgmEngine.subscribe((next) => {
+      setMuted(next.muted);
+      setBgmVolume(next.volume);
+    });
+    const onSfxChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      setSfxVolume(
+        typeof detail === 'number' ? detail : soundEngine.getEffectiveSfxVolume()
+      );
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    return () => {
+      unsubBgm();
+      window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    };
   }, []);
 
   const activeSlot = slots[activeSlotId - 1];
@@ -413,20 +512,33 @@ export function FurryTownTitleScreen({
     img.src = titleKeyArtUrl;
     img.onload = () => {
       keyArtRef.current = img;
+      setKeyArtReady(true);
     };
   }, []);
 
   // Live 60fps Panoramic Key-Art Compositor (640x360 logical x2 = 1280x720, zero blur!)
-  // Draws key art + sky/season grading + moving viaduct steam train + chimney/onsen steam +
-  // seasonal particles + live foreground protagonist & companion!
+  // Pauses cleanly when tab is hidden and renders a single static frame on prefers-reduced-motion: reduce.
   useEffect(() => {
+    void keyArtReady;
     const particles = createSeasonalParticles(season);
-    let raf = 0;
+    const mq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = Boolean(mq?.matches);
+    let raf: number | null = null;
     let lastTs = 0;
 
-    const render = (now: number) => {
-      const dt = lastTs > 0 ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000)) : 1 / 60;
-      lastTs = now;
+    const renderFrame = (now: number, advanceMotion: boolean) => {
+      const dt =
+        advanceMotion && lastTs > 0
+          ? Math.min(0.05, Math.max(0, (now - lastTs) / 1000))
+          : advanceMotion
+          ? 1 / 60
+          : 0;
+      if (advanceMotion) {
+        lastTs = now;
+      }
       const step = dt * 60;
       const canvas = canvasRef.current;
       if (canvas) {
@@ -465,7 +577,7 @@ export function FurryTownTitleScreen({
 
           // 3. Animated Pixel Steam Train chugging across the stone viaduct bridge!
           // Bridge rail line runs cleanly from (352, 206) down-right to (598, 248)
-          const cycle = ((now * 0.022) % 340) / 340;
+          const cycle = advanceMotion ? ((now * 0.022) % 340) / 340 : 0.42;
           const t = cycle;
           const trainX = 342 + t * 265;
           const trainY = 204 + t * 44;
@@ -499,7 +611,7 @@ export function FurryTownTitleScreen({
           }
 
           // 4. Lighthouse warm rotating beacon beam & cottage chimney smoke wisps
-          const beaconOn = Math.sin(now * 0.0028) > -0.1;
+          const beaconOn = !advanceMotion || Math.sin(now * 0.0028) > -0.1;
           if (beaconOn) {
             ctx.fillStyle =
               skyMode === 'night' ? 'rgba(254, 240, 138, 0.52)' : 'rgba(254, 240, 138, 0.28)';
@@ -537,12 +649,14 @@ export function FurryTownTitleScreen({
 
           // 5. Seasonal floating pixel particles (sakura / fireflies / maple / snow)
           for (const pt of particles) {
-            pt.x += (pt.vx + Math.sin(now * 0.0018 + pt.phase) * 0.14) * step;
-            pt.y += pt.vy * step;
-            if (pt.x < -6) pt.x = 644;
-            if (pt.x > 646) pt.x = -4;
-            if (pt.y > 364) pt.y = -4;
-            if (pt.y < -6) pt.y = 362;
+            if (advanceMotion) {
+              pt.x += (pt.vx + Math.sin(now * 0.0018 + pt.phase) * 0.14) * step;
+              pt.y += pt.vy * step;
+              if (pt.x < -6) pt.x = 644;
+              if (pt.x > 646) pt.x = -4;
+              if (pt.y > 364) pt.y = -4;
+              if (pt.y < -6) pt.y = 362;
+            }
             const alpha =
               season === 'summer'
                 ? 0.45 + 0.55 * Math.abs(Math.sin(now * 0.004 + pt.phase))
@@ -559,15 +673,74 @@ export function FurryTownTitleScreen({
           drawWorldCharacter(ctx, 160, 334, character, 'right', false, now, false);
         }
       }
+    };
+
+    const stopLoop = () => {
+      if (raf !== null) {
+        window.cancelAnimationFrame(raf);
+        raf = null;
+      }
+      lastTs = 0;
+    };
+
+    const render = (now: number) => {
+      if (document.hidden || reducedMotion) {
+        raf = null;
+        lastTs = 0;
+        return;
+      }
+      renderFrame(now, true);
       raf = window.requestAnimationFrame(render);
     };
-    raf = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(raf);
-  }, [character, pet, skyMode, season]);
+
+    const syncPlayback = () => {
+      if (reducedMotion) {
+        stopLoop();
+        renderFrame(0, false);
+        return;
+      }
+      if (document.hidden) {
+        stopLoop();
+        return;
+      }
+      if (raf === null) {
+        raf = window.requestAnimationFrame(render);
+      }
+    };
+
+    const onVisibilityChange = () => syncPlayback();
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      syncPlayback();
+    };
+
+    syncPlayback();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (mq) {
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMotionChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onMotionChange);
+      }
+    }
+
+    return () => {
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (mq) {
+        if (typeof mq.removeEventListener === 'function') {
+          mq.removeEventListener('change', onMotionChange);
+        } else if (typeof mq.removeListener === 'function') {
+          mq.removeListener(onMotionChange);
+        }
+      }
+    };
+  }, [character, pet, skyMode, season, keyArtReady]);
 
   const handleBegin = useCallback(
     (openStudioAfter: boolean) => {
-      if (entering) return;
+      if (enteringRef.current) return;
+      enteringRef.current = true;
       if (activeSlot.empty) {
         createNewSaveInSlot(activeSlotId);
         refreshSlots();
@@ -576,16 +749,18 @@ export function FurryTownTitleScreen({
       setEntering(true);
       soundEngine.playSecretUnlock();
       worldBgmEngine.unlock();
-      window.setTimeout(() => {
+      startTimerRef.current = window.setTimeout(() => {
+        startTimerRef.current = null;
         onStartGame(openStudioAfter);
       }, 220);
     },
-    [entering, activeSlot.empty, activeSlotId, refreshSlots, onSaveSlotChanged, onStartGame]
+    [activeSlot.empty, activeSlotId, refreshSlots, onSaveSlotChanged, onStartGame]
   );
 
   const handleEnterSlot = useCallback(
     (slotId: SaveSlotId) => {
-      if (entering) return;
+      if (enteringRef.current) return;
+      enteringRef.current = true;
       soundEngine.playSecretUnlock();
       worldBgmEngine.unlock();
       switchToSaveSlot(slotId);
@@ -594,15 +769,17 @@ export function FurryTownTitleScreen({
       setSaveSlotsOpen(false);
       setConfirmDeleteSlot(null);
       setEntering(true);
-      window.setTimeout(() => {
+      startTimerRef.current = window.setTimeout(() => {
+        startTimerRef.current = null;
         onStartGame(false);
       }, 220);
     },
-    [entering, refreshSlots, onSaveSlotChanged, onStartGame]
+    [refreshSlots, onSaveSlotChanged, onStartGame]
   );
 
   const handleCreateSlot = useCallback(
     (slotId: SaveSlotId) => {
+      if (enteringRef.current) return;
       soundEngine.playSecretUnlock();
       const draft = newSlotNames[slotId]?.trim() || undefined;
       createNewSaveInSlot(slotId, draft);
@@ -617,8 +794,9 @@ export function FurryTownTitleScreen({
 
   const handleDuplicateSlot = useCallback(
     (fromSlot: SaveSlotId) => {
-      if (!firstEmptySlotId) return;
+      if (enteringRef.current || !firstEmptySlotId) return;
       soundEngine.playClick();
+      setConfirmDeleteSlot(null);
       const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
       if (copied) {
         refreshSlots();
@@ -631,6 +809,7 @@ export function FurryTownTitleScreen({
 
   const handleConfirmDeleteSlot = useCallback(
     (slotId: SaveSlotId) => {
+      if (enteringRef.current) return;
       soundEngine.playClick();
       deleteSaveSlot(slotId);
       setConfirmDeleteSlot(null);
@@ -686,7 +865,7 @@ export function FurryTownTitleScreen({
           setIsFullscreen(isAppFullscreen());
           setBgmVolume(worldBgmEngine.getStatus().volume);
           setMuted(worldBgmEngine.getStatus().muted);
-          setSfxVolume(soundEngine.getSfxVolume());
+          setSfxVolume(soundEngine.getEffectiveSfxVolume());
           setSettingsOpen(true);
         },
       },
@@ -738,7 +917,23 @@ export function FurryTownTitleScreen({
 
   // Full keyboard navigation (ArrowUp/Down/W/S/Home/End + Enter/Space + Escape)
   useEffect(() => {
+    const exitModalFullscreenIfNeeded = (modalEl: HTMLDivElement | null): boolean => {
+      if (modalEl?.getAttribute('data-px-fullscreen') !== 'true') return false;
+      const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+      if (fsBtn) {
+        fsBtn.click();
+      } else {
+        modalEl.removeAttribute('data-px-fullscreen');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+      }
+      return true;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
@@ -753,14 +948,27 @@ export function FurryTownTitleScreen({
       if (hasExternalModalOpen()) return;
 
       if (e.key === 'Escape') {
+        if (inInput && target) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          target.blur();
+          return;
+        }
         if (settingsOpen) {
           e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          if (exitModalFullscreenIfNeeded(settingsModalRef.current)) return;
           soundEngine.playClick();
           setSettingsOpen(false);
           return;
         }
         if (saveSlotsOpen) {
           e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          if (exitModalFullscreenIfNeeded(saveSlotsModalRef.current)) return;
           soundEngine.playClick();
           setConfirmDeleteSlot(null);
           setSaveSlotsOpen(false);
@@ -843,17 +1051,8 @@ export function FurryTownTitleScreen({
       if (hasExternalModalOpen()) return;
       const st = navStateRef.current;
       if (st.entering) return;
-      if (st.anyModalOpen) {
-        if (snap.justPressed.cancel) {
-          soundEngine.playClick();
-          if (st.settingsOpen) setSettingsOpen(false);
-          if (st.saveSlotsOpen) {
-            setConfirmDeleteSlot(null);
-            setSaveSlotsOpen(false);
-          }
-        }
-        return;
-      }
+      // Yield to GlobalGamepadFocusNavigator while a title modal is open so fullscreen-first exit + Escape work cleanly
+      if (st.anyModalOpen) return;
 
       if (st.menuActions.length === 0) return;
 
@@ -876,22 +1075,51 @@ export function FurryTownTitleScreen({
   const toggleMute = () => {
     worldBgmEngine.unlock();
     worldBgmEngine.toggleMute();
-    setMuted(worldBgmEngine.getStatus().muted);
+    const nextMuted = worldBgmEngine.getStatus().muted;
+    dungeonBgmEngine.setMuted(nextMuted);
+    lyingFlatBgm.setMuted(nextMuted);
+    setInstanceAmbientMuted(nextMuted);
+    setMuted(nextMuted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
     worldBgmEngine.unlock();
-    worldBgmEngine.setVolume(nextVol);
+    if (clamped <= 0.001) {
+      worldBgmEngine.setMuted(true);
+      dungeonBgmEngine.setMuted(true);
+      lyingFlatBgm.setMuted(true);
+      setInstanceAmbientMuted(true);
+      setMuted(true);
+      return;
+    }
+    worldBgmEngine.setVolume(clamped);
+    dungeonBgmEngine.setVolume(clamped);
+    lyingFlatBgm.setVolume(clamped);
     setBgmVolume(worldBgmEngine.getStatus().volume);
-    if (nextVol > 0 && muted) {
+    if (muted) {
       worldBgmEngine.setMuted(false);
+      dungeonBgmEngine.setMuted(false);
+      lyingFlatBgm.setMuted(false);
+      setInstanceAmbientMuted(false);
       setMuted(false);
     }
   };
 
   const handleSfxVolumeChange = (nextVol: number) => {
-    soundEngine.setSfxVolume(nextVol);
-    setSfxVolume(soundEngine.getSfxVolume());
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    soundEngine.setSfxMuted(clamped <= 0.001);
+    soundEngine.setSfxVolume(clamped);
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
+  };
+
+  const handleTestSfx = () => {
+    soundEngine.setSfxMuted(false);
+    if (soundEngine.getEffectiveSfxVolume() <= 0.001) {
+      soundEngine.setSfxVolume(0.5);
+    }
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
+    soundEngine.playSecretUnlock();
   };
 
   const handleSetCrt = (next: WebGL2CrtLevel) => {
@@ -957,7 +1185,7 @@ export function FurryTownTitleScreen({
         ref={canvasRef}
         width={1280}
         height={720}
-        className="pixel-art pointer-events-none absolute inset-0 h-full w-full object-cover"
+        className="pixel-art pointer-events-none absolute inset-0 h-full w-full object-cover object-[28%_center] sm:object-center"
       />
 
       {/* Subtle top/bottom vignette keeping the central valley completely unobstructed */}
@@ -1022,7 +1250,7 @@ export function FurryTownTitleScreen({
       {/* Golden-Ratio Title Composition: Logo floating cleanly in upper sky negative space,
           Live Save Plaque + Command Menu anchored neatly to lower-right so cottage/bridge/onsen/lighthouse
           and foreground protagonist showcase stay 100% unobstructed at 1280x610! */}
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 py-2 sm:px-8 sm:py-3">
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-between overflow-y-auto px-4 py-2 sm:px-8 sm:py-3">
         {/* Upper Sky Negative Space: Handcrafted Wooden Town Signboard */}
         <div className="stardew-wood anim-bob mt-0.5 px-6 py-2.5 text-center sm:mt-1 sm:px-8 sm:py-3">
           <div className="flex items-center justify-center gap-2.5">
@@ -1200,13 +1428,26 @@ export function FurryTownTitleScreen({
         <div
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-2.5 sm:p-4"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
+            saveSlotsBackdropDownRef.current =
+              e.target === e.currentTarget &&
+              saveSlotsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+          }}
+          onClick={(e) => {
+            const shouldClose = saveSlotsBackdropDownRef.current;
+            saveSlotsBackdropDownRef.current = false;
+            if (
+              shouldClose &&
+              e.target === e.currentTarget &&
+              saveSlotsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+            ) {
+              soundEngine.playClick();
               setConfirmDeleteSlot(null);
               setSaveSlotsOpen(false);
             }
           }}
         >
           <div
+            ref={saveSlotsModalRef}
             data-px-theme="cabin"
             data-testid="save-slots-panel"
             role="dialog"
@@ -1485,18 +1726,33 @@ export function FurryTownTitleScreen({
         <div
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setSettingsOpen(false);
+            settingsBackdropDownRef.current =
+              e.target === e.currentTarget &&
+              settingsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+          }}
+          onClick={(e) => {
+            const shouldClose = settingsBackdropDownRef.current;
+            settingsBackdropDownRef.current = false;
+            if (
+              shouldClose &&
+              e.target === e.currentTarget &&
+              settingsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+            ) {
+              soundEngine.playClick();
+              setSettingsOpen(false);
+            }
           }}
         >
           <div
+            ref={settingsModalRef}
             data-px-theme="cabin"
             data-testid="title-settings-modal"
             role="dialog"
             aria-modal="true"
             aria-label="画面与音频设置"
-            className="px-modal max-h-[92vh] w-full max-w-md"
+            className="px-modal flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden"
           >
-            <div className="px-modal-head">
+            <div className="px-modal-head shrink-0">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="settings" size={17} />
                 <h2 className="text-sm font-black">《{EDITION.appTitle}》画面与音频设置</h2>
@@ -1514,7 +1770,7 @@ export function FurryTownTitleScreen({
               </button>
             </div>
 
-            <div className="flex flex-col gap-3 overflow-y-auto p-4">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
               {statusToast && (
                 <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-black text-[#3b210e]">
                   <PixelUiIcon name="check" size={13} />
@@ -1546,7 +1802,7 @@ export function FurryTownTitleScreen({
                   type="range"
                   min={0}
                   max={100}
-                  value={Math.round(bgmVolume * 100)}
+                  value={muted ? 0 : Math.round(bgmVolume * 100)}
                   onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
                   aria-label="背景音乐音量"
                   className="mt-2 w-full accent-[#b47822]"
@@ -1566,7 +1822,7 @@ export function FurryTownTitleScreen({
                     </span>
                     <button
                       type="button"
-                      onClick={() => soundEngine.playSecretUnlock()}
+                      onClick={handleTestSfx}
                       className="px-btn !min-h-[24px] !px-2 text-[10px]"
                     >
                       试听

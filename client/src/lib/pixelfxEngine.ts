@@ -347,10 +347,11 @@ export class PixelFxManager {
     const h = Math.max(32, Math.min(280, Math.round(rawH)));
     const originX = Math.min(w - 1, Math.max(0, Math.round(rawOx)));
     const originY = Math.min(h - 1, Math.max(0, Math.round(rawOy)));
+    const placedOriginX = opts.flip ? Math.max(0, Math.min(w - 1, w - originX)) : originX;
 
     const fxOpts: Record<string, unknown> = {
       ...(opts.extra ?? {}),
-      x: originX,
+      x: placedOriginX,
       y: originY,
       flip: Boolean(opts.flip),
       light: opts.light ?? 0.95,
@@ -405,7 +406,7 @@ export class PixelFxManager {
         y,
         w,
         h,
-        originX,
+        originX: placedOriginX,
         originY,
         scale: opts.scale ?? 1,
         flip: Boolean(opts.flip),
@@ -484,7 +485,7 @@ export class PixelFxManager {
       const effScale = item.scale * zoom;
       const drawW = item.w * effScale;
       const drawH = item.h * effScale;
-      const pivotX = item.flip ? item.w - item.originX : item.originX;
+      const pivotX = item.originX;
       const pivotY = item.originY;
 
       ctx.save();

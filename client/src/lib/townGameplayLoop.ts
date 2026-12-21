@@ -1048,7 +1048,6 @@ export function consumeFreshFishForCooking(recipeId: string): boolean {
   const st = loadGameplayLoopState();
   if (st.freshFishStock <= 0) return false;
   st.freshFishStock -= 1;
-  applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return true;
 }
@@ -1090,7 +1089,6 @@ export function consumeFreshCropForCooking(): boolean {
   const current = st.freshCropStock ?? 0;
   if (current <= 0) return false;
   st.freshCropStock = current - 1;
-  applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return true;
 }

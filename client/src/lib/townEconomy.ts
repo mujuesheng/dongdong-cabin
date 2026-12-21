@@ -1706,7 +1706,11 @@ export interface FarmHarvestResult {
 /**
  * Records a Pixel Farm crop harvest and adds the corresponding Honey Coin proceeds.
  */
-export function recordFarmHarvest(cropId?: string, bonusCoins = 0): FarmHarvestResult {
+export function recordFarmHarvest(
+  cropId?: string,
+  bonusCoins = 0,
+  opts?: { skipArcadeMultiplier?: boolean }
+): FarmHarvestResult {
   const meta = loadTownMeta();
   meta.farmHarvests += 1;
   saveTownMeta(meta);
@@ -1714,7 +1718,7 @@ export function recordFarmHarvest(cropId?: string, bonusCoins = 0): FarmHarvestR
   const crop = cropId ? getFarmCropById(cropId) : undefined;
   const safeBonus = Number.isFinite(bonusCoins) ? Math.max(0, Math.floor(bonusCoins)) : 0;
   const coinsEarned = (crop?.sellCoins ?? 0) + safeBonus;
-  const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned) : getTownHoneyCoins();
+  const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned, opts) : getTownHoneyCoins();
 
   return {
     meta,

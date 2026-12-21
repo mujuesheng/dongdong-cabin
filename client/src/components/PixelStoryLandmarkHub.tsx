@@ -1,5 +1,6 @@
 import { usePhotoCapture, type TakePhoto } from '../lib/photoCapture';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
@@ -2083,7 +2084,7 @@ export function PixelStoryLandmarkHub({
           aria-label="角色气泡表情"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
-          onClick={(e) => {
+          onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               soundEngine.playClick();
               setEmoteBarOpen(false);
@@ -2092,7 +2093,7 @@ export function PixelStoryLandmarkHub({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-xs"
+            className="px-modal max-h-[96%] w-full max-w-xs"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2134,7 +2135,7 @@ export function PixelStoryLandmarkHub({
           aria-label={`${meta.name} 快捷工具与地标传送`}
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
-          onClick={(e) => {
+          onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               soundEngine.playClick();
               setMoreMenuOpen(false);
@@ -2143,7 +2144,7 @@ export function PixelStoryLandmarkHub({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal safe-pb max-h-[96dvh] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
+            className="px-modal safe-pb max-h-[96%] w-full max-w-sm [@media(max-height:520px)]:max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2327,10 +2328,12 @@ export function PixelStoryLandmarkHub({
           aria-label="苏晴 · 《重启高三》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
-            className="px-modal max-h-[96dvh] w-full max-w-xl"
+            className="px-modal max-h-[96%] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2450,11 +2453,13 @@ export function PixelStoryLandmarkHub({
           aria-label="绒谷第一学园 · 高考倒计时牌"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2529,11 +2534,13 @@ export function PixelStoryLandmarkHub({
           aria-label="学园光荣榜 · 荣誉展示柜"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2603,11 +2610,13 @@ export function PixelStoryLandmarkHub({
           aria-label="校门 404 路公交站牌"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-sm"
+            className="px-modal max-h-[96%] w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2688,10 +2697,12 @@ export function PixelStoryLandmarkHub({
           aria-label="沈昭宁 · 《真假千金》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
-            className="px-modal max-h-[96dvh] w-full max-w-xl"
+            className="px-modal max-h-[96%] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2832,11 +2843,13 @@ export function PixelStoryLandmarkHub({
           aria-label="昭盛星光许愿喷泉"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2909,11 +2922,13 @@ export function PixelStoryLandmarkHub({
           aria-label="星穹紫金总裁专车 · Z-404"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2971,11 +2986,13 @@ export function PixelStoryLandmarkHub({
           aria-label="昭盛大厅 · 实时股权与商战线索"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3049,10 +3066,12 @@ export function PixelStoryLandmarkHub({
           aria-label="林越与爷爷 · 《末世重生》"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
-            className="px-modal max-h-[96dvh] w-full max-w-xl"
+            className="px-modal max-h-[96%] w-full max-w-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3185,11 +3204,13 @@ export function PixelStoryLandmarkHub({
           aria-label="72小时物资囤积箱"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3260,11 +3281,13 @@ export function PixelStoryLandmarkHub({
           aria-label="屋顶太阳能菜园监控终端"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3331,11 +3354,13 @@ export function PixelStoryLandmarkHub({
           aria-label="焊死钢铁大门 · 堡垒防御读数"
           data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
-          onClick={() => setActiveModal(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveModal(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal max-h-[96dvh] w-full max-w-md"
+            className="px-modal max-h-[96%] w-full max-w-md"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -3391,22 +3416,25 @@ export function PixelStoryLandmarkHub({
       )}
 
       {/* ========== FULLSCREEN STORY THEATER OVERLAY (ALL 3 PLAYABLE 11-ACT STORY DUNGEONS!) ========== */}
-      {theaterOpen && (
-        <div className="fixed inset-0 z-[70] bg-black">
-          <StoryTheaterGame
-            book={LANDMARK_STORY_BOOKS[landmark]}
-            onExit={() => {
-              setTheaterOpen(false);
-              setStorySave(loadStoryTheaterSave());
-              setCoins(getTownHoneyCoins());
-            }}
-            onOpenMap={() => {
-              setTheaterOpen(false);
-              onOpenMap();
-            }}
-          />
-        </div>
-      )}
+      {theaterOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] bg-black">
+            <StoryTheaterGame
+              book={LANDMARK_STORY_BOOKS[landmark]}
+              onExit={() => {
+                setTheaterOpen(false);
+                setStorySave(loadStoryTheaterSave());
+                setCoins(getTownHoneyCoins());
+              }}
+              onOpenMap={() => {
+                setTheaterOpen(false);
+                onOpenMap();
+              }}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

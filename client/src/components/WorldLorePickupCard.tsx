@@ -26,8 +26,18 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
   useEffect(() => {
     if (!egg) return;
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+        return;
+      }
       if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') {
+        if (ev.key === 'Escape' && document.fullscreenElement) {
+          return;
+        }
         ev.preventDefault();
+        ev.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -55,14 +65,17 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       role="dialog"
       aria-modal="false"
       aria-label={`拾取奇闻残卷：${egg.title}`}
-      onClick={() => {
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+          soundEngine.playClick();
+          onClose();
+        }
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf5e0] text-[#3b210e]"
+        className="flex max-h-[88%] w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf5e0] text-[#3b210e]"
         style={{
           boxShadow: 'inset 0 0 0 2px #b87c47, 0 6px 0 rgba(10,6,3,0.75)',
         }}

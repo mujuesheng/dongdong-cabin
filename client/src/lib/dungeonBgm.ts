@@ -95,9 +95,12 @@ class DungeonBgmEngine {
       try {
         const savedMute = window.localStorage.getItem('dongdong_dungeon_bgm_muted');
         if (savedMute === '1') this.muted = true;
-        const savedVol = Number(window.localStorage.getItem('dongdong_dungeon_bgm_vol'));
-        if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-          this.volume = savedVol;
+        const rawVol = window.localStorage.getItem('dongdong_dungeon_bgm_vol');
+        if (rawVol !== null && rawVol.trim() !== '') {
+          const savedVol = Number(rawVol);
+          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+            this.volume = savedVol;
+          }
         }
       } catch {
         // Ignore restricted storage

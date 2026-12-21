@@ -8,7 +8,8 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
-  api,
+  IS_STATIC_MODE,
+  type CreateGuestbookPayload,
   type GuestbookCardColor,
   type GuestbookEntry,
 } from '../lib/api';
@@ -32,6 +33,152 @@ export interface GuestbookModalProps {
 }
 
 const LIKED_STORAGE_KEY = 'dongdong_guestbook_liked_v1';
+const LOCAL_GUESTBOOK_STORAGE_KEY = 'dongdong_local_guestbook_v1';
+
+const SEED_LOCAL_GUESTBOOK_ENTRIES: readonly GuestbookEntry[] = [
+  {
+    id: 101,
+    nickname: '东东',
+    species_emoji: '✦',
+    title_badge: '小镇名誉镇长',
+    mood_sticker: 'sparkle',
+    card_color: 'cream',
+    message: '欢迎来到福瑞小镇做客！客厅暖炉一直为你留着余温，累了就来二楼阁楼听听黑胶、去夜市逛逛吧～',
+    likes: 18,
+    created_at: '2026-04-01 09:30',
+  },
+  {
+    id: 102,
+    nickname: '脆脆鲨',
+    species_emoji: '✦',
+    title_badge: '游艺厅星辰',
+    mood_sticker: 'gamepad',
+    card_color: 'sky',
+    message: '夜市实体游艺厅的霓虹弹珠台和星穹赛车都调校好啦，随时来刷榜领今日游艺挑战赏金！',
+    likes: 14,
+    created_at: '2026-04-02 14:20',
+  },
+  {
+    id: 103,
+    nickname: '阿焰',
+    species_emoji: '✦',
+    title_badge: '暖炉大厨',
+    mood_sticker: 'heart',
+    card_color: 'cream',
+    message: '今夜的豚骨拉面高汤熬足了六小时，逛完温泉或钓完鱼记得来拉面馆暖暖胃，溏心蛋管够！',
+    likes: 12,
+    created_at: '2026-04-03 19:45',
+  },
+  {
+    id: 104,
+    nickname: '拉面',
+    species_emoji: '✦',
+    title_badge: '萌宠伙伴',
+    mood_sticker: 'paw',
+    card_color: 'mint',
+    message: '一楼客厅的像素厨房新添了不少拿手食谱，带上农场鲜蔬和池塘鲜鱼下锅还能免食材费哦～',
+    likes: 11,
+    created_at: '2026-04-04 11:15',
+  },
+  {
+    id: 105,
+    nickname: '溟溯',
+    species_emoji: '✦',
+    title_badge: '星穹守望者',
+    mood_sticker: 'spring',
+    card_color: 'sakura',
+    message: '山顶观星台今晚能见度绝佳，如果捡到散落的星象线索，别忘了去星穹展馆转转机关锁。',
+    likes: 15,
+    created_at: '2026-04-05 21:10',
+  },
+];
+
+function isValidGuestbookEntry(raw: unknown): raw is GuestbookEntry {
+  if (!raw || typeof raw !== 'object') return false;
+  const obj = raw as Record<string, unknown>;
+  return (
+    typeof obj.id === 'number' &&
+    Number.isFinite(obj.id) &&
+    typeof obj.nickname === 'string' &&
+    typeof obj.message === 'string'
+  );
+}
+
+function loadLocalGuestbookEntries(): GuestbookEntry[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+    }
+    const raw = window.localStorage.getItem(LOCAL_GUESTBOOK_STORAGE_KEY);
+    if (!raw) {
+      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    const valid = parsed.filter(isValidGuestbookEntry);
+    if (valid.length === 0) {
+      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    return valid;
+  } catch {
+    return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+  }
+}
+
+function saveLocalGuestbookEntries(entries: GuestbookEntry[]): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(
+        LOCAL_GUESTBOOK_STORAGE_KEY,
+        JSON.stringify(entries.slice(0, 60))
+      );
+    }
+  } catch {
+    // ignore storage quota / private mode errors
+  }
+}
+
+function formatLocalTimestamp(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
+function createLocalGuestbookEntry(
+  payload: CreateGuestbookPayload,
+  existing: readonly GuestbookEntry[]
+): GuestbookEntry {
+  const maxId = existing.reduce((acc, item) => Math.max(acc, item.id), 1000);
+  const nextId = Math.max(maxId + 1, Math.floor(Date.now() % 1_000_000_000));
+  return {
+    id: nextId,
+    nickname: payload.nickname.trim().slice(0, 24) || '绒谷旅人',
+    species_emoji: payload.species_emoji || '✦',
+    title_badge: payload.title_badge || '小镇访客',
+    mood_sticker: payload.mood_sticker || 'sparkle',
+    card_color: payload.card_color || 'cream',
+    message: payload.message.trim().slice(0, 220),
+    likes: 0,
+    created_at: formatLocalTimestamp(),
+  };
+}
+
+function isJsonResponse(res: Response): boolean {
+  const ct = res.headers.get('content-type');
+  return Boolean(ct && ct.toLowerCase().includes('application/json'));
+}
 
 interface PaperTheme {
   id: GuestbookCardColor;
@@ -264,6 +411,7 @@ function resolveEntrySpeciesIcon(entry: GuestbookEntry): PixelUiIconName {
   const nick = entry.nickname || '';
   if (nick.includes('东东')) return 'music';
   if (nick.includes('脆脆鲨')) return 'star';
+  if (nick.includes('阿焰')) return 'firework';
   if (nick.includes('拉面')) return 'jukebox';
   if (nick.includes('溟溯')) return 'firework';
   if (nick.includes('萧羽')) return 'winter';
@@ -334,6 +482,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const justPinnedTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
+  const localModeRef = useRef<boolean>(IS_STATIC_MODE);
 
   const clearPinnedTimer = useCallback(() => {
     if (justPinnedTimerRef.current !== null) {
@@ -395,13 +544,36 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const fetchEntries = useCallback(async () => {
     setLoading(true);
     setLoadError('');
+    if (IS_STATIC_MODE || localModeRef.current) {
+      localModeRef.current = true;
+      const localList = loadLocalGuestbookEntries();
+      if (isMountedRef.current) {
+        setEntries(localList);
+        setLoading(false);
+      }
+      return;
+    }
+
     try {
-      const data = await api.getGuestbook();
+      const res = await fetch('/api/guestbook', { credentials: 'include' });
+      if (!res.ok || !isJsonResponse(res)) {
+        localModeRef.current = true;
+        if (!isMountedRef.current) return;
+        setEntries(loadLocalGuestbookEntries());
+        return;
+      }
+      const data: unknown = await res.json();
       if (!isMountedRef.current) return;
-      setEntries(data);
-    } catch (err) {
+      if (Array.isArray(data)) {
+        setEntries(data.filter(isValidGuestbookEntry));
+      } else {
+        localModeRef.current = true;
+        setEntries(loadLocalGuestbookEntries());
+      }
+    } catch {
+      localModeRef.current = true;
       if (!isMountedRef.current) return;
-      setLoadError(err instanceof Error ? err.message : '加载明信片墙失败，请稍后重试');
+      setEntries(loadLocalGuestbookEntries());
     } finally {
       if (isMountedRef.current) {
         setLoading(false);
@@ -484,18 +656,28 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
     setSubmitting(true);
     setSubmitError('');
-    try {
-      const created = await api.postGuestbook({
-        nickname: cleanNick,
-        species_emoji: '✦',
-        title_badge: equippedTitle.name,
-        mood_sticker: activeSticker.wire,
-        card_color: cardColor,
-        message: cleanMsg,
-      });
+    setLoadError('');
+    const payload: CreateGuestbookPayload = {
+      nickname: cleanNick,
+      species_emoji: '✦',
+      title_badge: equippedTitle.name,
+      mood_sticker: activeSticker.wire,
+      card_color: cardColor,
+      message: cleanMsg,
+    };
+
+    const commitCreated = (created: GuestbookEntry, persistLocally: boolean) => {
       if (!isMountedRef.current) return;
       soundEngine.playSecretUnlock();
-      setEntries((prev) => [created, ...prev.filter((item) => item.id !== created.id)].slice(0, 60));
+      setLoadError('');
+      setEntries((prev) => {
+        const base = prev.length > 0 ? prev : persistLocally ? loadLocalGuestbookEntries() : [];
+        const next = [created, ...base.filter((item) => item.id !== created.id)].slice(0, 60);
+        if (persistLocally) {
+          saveLocalGuestbookEntries(next);
+        }
+        return next;
+      });
       setMessage('');
       if (colorFilter !== 'all' && colorFilter !== cardColor) {
         setColorFilter('all');
@@ -507,9 +689,43 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         if (!isMountedRef.current) return;
         setJustPinnedId((curr) => (curr === created.id ? null : curr));
       }, 4500);
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      setSubmitError(err instanceof Error ? err.message : '钉上明信片失败，请重试');
+    };
+
+    try {
+      if (IS_STATIC_MODE || localModeRef.current) {
+        localModeRef.current = true;
+        const localCurrent = loadLocalGuestbookEntries();
+        const created = createLocalGuestbookEntry(payload, localCurrent);
+        commitCreated(created, true);
+        return;
+      }
+
+      const res = await fetch('/api/guestbook', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok || !isJsonResponse(res)) {
+        localModeRef.current = true;
+        const localCurrent = loadLocalGuestbookEntries();
+        const created = createLocalGuestbookEntry(payload, localCurrent);
+        commitCreated(created, true);
+        return;
+      }
+      const created: unknown = await res.json();
+      if (!isValidGuestbookEntry(created)) {
+        localModeRef.current = true;
+        const localCurrent = loadLocalGuestbookEntries();
+        commitCreated(createLocalGuestbookEntry(payload, localCurrent), true);
+        return;
+      }
+      commitCreated(created, false);
+    } catch {
+      localModeRef.current = true;
+      const localCurrent = loadLocalGuestbookEntries();
+      const created = createLocalGuestbookEntry(payload, localCurrent);
+      commitCreated(created, true);
     } finally {
       if (isMountedRef.current) {
         setSubmitting(false);
@@ -539,15 +755,63 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     soundEngine.playClick();
     setLikingIds((prev) => new Set(prev).add(entryId));
 
-    // Optimistic update
+    const commitLocalLike = () => {
+      setEntries((prev) => {
+        const next = prev.map((item) =>
+          item.id === entryId ? { ...item, likes: item.likes + 1 } : item
+        );
+        saveLocalGuestbookEntries(next);
+        return next;
+      });
+      setLikedIds((prev) => {
+        const next = new Set(prev);
+        next.add(entryId);
+        saveLikedIds(next);
+        return next;
+      });
+    };
+
+    if (IS_STATIC_MODE || localModeRef.current) {
+      localModeRef.current = true;
+      commitLocalLike();
+      setLikingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(entryId);
+        return next;
+      });
+      return;
+    }
+
+    // Optimistic update for backend mode
     setEntries((prev) =>
       prev.map((item) => (item.id === entryId ? { ...item, likes: item.likes + 1 } : item))
     );
 
     try {
-      const updated = await api.likeGuestbook(entryId);
+      const res = await fetch(`/api/guestbook/${entryId}/like`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (!res.ok || !isJsonResponse(res)) {
+        localModeRef.current = true;
+        if (!isMountedRef.current) return;
+        setEntries((prev) => {
+          saveLocalGuestbookEntries(prev);
+          return prev;
+        });
+        setLikedIds((prev) => {
+          const next = new Set(prev);
+          next.add(entryId);
+          saveLikedIds(next);
+          return next;
+        });
+        return;
+      }
+      const updated: unknown = await res.json();
       if (!isMountedRef.current) return;
-      setEntries((prev) => prev.map((item) => (item.id === entryId ? updated : item)));
+      if (isValidGuestbookEntry(updated)) {
+        setEntries((prev) => prev.map((item) => (item.id === entryId ? updated : item)));
+      }
       setLikedIds((prev) => {
         const next = new Set(prev);
         next.add(entryId);
@@ -555,13 +819,18 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         return next;
       });
     } catch {
+      localModeRef.current = true;
       if (!isMountedRef.current) return;
-      // Roll back optimistic increment on failure
-      setEntries((prev) =>
-        prev.map((item) =>
-          item.id === entryId ? { ...item, likes: Math.max(0, item.likes - 1) } : item
-        )
-      );
+      setEntries((prev) => {
+        saveLocalGuestbookEntries(prev);
+        return prev;
+      });
+      setLikedIds((prev) => {
+        const next = new Set(prev);
+        next.add(entryId);
+        saveLikedIds(next);
+        return next;
+      });
     } finally {
       if (isMountedRef.current) {
         setLikingIds((prev) => {

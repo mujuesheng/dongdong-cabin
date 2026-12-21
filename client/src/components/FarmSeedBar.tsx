@@ -376,7 +376,7 @@ export function FarmSeedBar({
 
   return (
     <div
-      className="fixed top-[calc(max(0.45rem,env(safe-area-inset-top))+42px)] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 md:top-3 [@media(max-height:460px)]:top-2"
+      className="fixed top-[calc(max(0.75rem,var(--safe-top))+44px)] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1 [@media(max-height:460px)]:top-2 [@media(min-width:1536px)_and_(min-height:860px)]:top-3"
       aria-label="像素农场选种与一键耕作栏"
     >
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}

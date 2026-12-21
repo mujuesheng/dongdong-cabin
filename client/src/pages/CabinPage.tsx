@@ -6,6 +6,7 @@ import { PixelLoadingOverlay } from '../components/PixelLoadingOverlay';
 import { PixelUiIcon } from '../components/PixelUiIcons';
 import { TownAtmosphereOverlay } from '../components/TownAtmosphereOverlay';
 import {
+  setInstanceAmbientMuted,
   startInstanceAmbient,
   stopInstanceAmbient,
   unlockInstanceAmbient,
@@ -463,6 +464,13 @@ export function CabinPage() {
   } | null>(null);
   const gamepadToastTimerRef = useRef<number | null>(null);
   const gamepadToastSeqRef = useRef(0);
+  const [zoneLockToast, setZoneLockToast] = useState<{
+    label: string;
+    reason: string;
+    id: number;
+  } | null>(null);
+  const zoneLockToastTimerRef = useRef<number | null>(null);
+  const zoneLockToastSeqRef = useRef(0);
   const [sceneTransition, setSceneTransition] = useState<{
     phase: PixelTransitionPhase;
     kind: PixelTransitionKind;
@@ -487,10 +495,32 @@ export function CabinPage() {
     sceneTransitionTimersRef.current = [];
   };
 
+  const showZoneLockToast = (targetZone: WorldZone, lockReason: string) => {
+    const label =
+      ZONE_TRANSITION_LABELS[targetZone] ?? ZONE_PRESENCE_LABELS[targetZone] ?? '未解锁区域';
+    zoneLockToastSeqRef.current += 1;
+    setZoneLockToast({
+      label,
+      reason: lockReason || '请先推进主线剧情以解锁该区域',
+      id: zoneLockToastSeqRef.current,
+    });
+    if (zoneLockToastTimerRef.current !== null) {
+      window.clearTimeout(zoneLockToastTimerRef.current);
+    }
+    zoneLockToastTimerRef.current = window.setTimeout(() => {
+      setZoneLockToast(null);
+      zoneLockToastTimerRef.current = null;
+    }, 3200);
+  };
+
   useEffect(() => {
     return () => {
       clearSceneTransitionTimers();
       pendingZoneRef.current = null;
+      if (zoneLockToastTimerRef.current !== null) {
+        window.clearTimeout(zoneLockToastTimerRef.current);
+        zoneLockToastTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -498,6 +528,13 @@ export function CabinPage() {
     // Ignore redundant navigation to the already-active or already-pending zone
     const effectiveTarget = pendingZoneRef.current ?? zoneRef.current;
     if (next === effectiveTarget) return;
+
+    // Enforce central region progression locks so direct transfers/shortcuts cannot bypass locks
+    const lockInfo = getWorldZoneLockInfo(next);
+    if (!lockInfo.unlocked) {
+      showZoneLockToast(next, lockInfo.lockReason);
+      return;
+    }
 
     clearSceneTransitionTimers();
     pendingZoneRef.current = next;
@@ -785,6 +822,7 @@ export function CabinPage() {
 
     if (ambientId) {
       townAmbientOwnedRef.current = true;
+      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
       startInstanceAmbient(ambientId, 0.42);
     } else if (townAmbientOwnedRef.current) {
       townAmbientOwnedRef.current = false;
@@ -1099,6 +1137,10 @@ export function CabinPage() {
       zoneRef.current = 'yard';
       setZone('yard');
     }
+    setStoryTheaterState(null);
+    setSideQuestId(null);
+    setLorePickup(null);
+    setZoneLockToast(null);
     setSaveSlotEpoch((n) => n + 1);
     refreshAchievements();
     if (typeof window !== 'undefined') {
@@ -1297,11 +1339,12 @@ export function CabinPage() {
       {zone === 'dungeon' ? (
         <ErrorBoundary
           label="福瑞地牢冒险"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => setZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载福瑞地牢冒险中..." />}>
             <HollowDungeonGame
+              key={`dungeon-${saveSlotEpoch}`}
               character={character}
               pet={pet}
               returnZone={previousZoneRef.current}
@@ -1314,11 +1357,12 @@ export function CabinPage() {
       ) : zone === 'dorm' ? (
         <ErrorBoundary
           label="猛鬼宿舍战局"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('yard')}
         >
           <Suspense fallback={<LazyModalFallback label="加载猛鬼宿舍战局中..." />}>
             <LyingFlatGame
+              key={`dorm-${saveSlotEpoch}`}
               character={character}
               returnZone={previousZoneRef.current}
               onExitToWorld={navigateToZone}
@@ -1330,11 +1374,12 @@ export function CabinPage() {
       ) : zone === 'train' ? (
         <ErrorBoundary
           label="K404 午夜规则怪谈列车"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('station')}
         >
           <Suspense fallback={<LazyModalFallback label="K404 次午夜列车进站中..." />}>
             <MidnightTrainGame
+              key={`train-${saveSlotEpoch}`}
               character={character}
               returnZone={previousZoneRef.current}
               onExitToWorld={navigateToZone}
@@ -1376,11 +1421,12 @@ export function CabinPage() {
       ) : zone === 'ghost_ship' ? (
         <ErrorBoundary
           label="星潮幽灵船 · 珍珠罗盘航海录"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('coral_island')}
         >
           <Suspense fallback={<LazyModalFallback label="登上星潮幽灵古帆船中..." />}>
             <GhostShipMysteryGame
+              key={`ghost-ship-${saveSlotEpoch}`}
               character={character}
               onExit={() => navigateToZone('coral_island')}
               onCleared={() => {
@@ -1431,11 +1477,12 @@ export function CabinPage() {
       ) : zone === 'midnight_zoo' ? (
         <ErrorBoundary
           label="404 午夜动物园 · 守则怪谈漫游"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('zoo_plaza')}
         >
           <Suspense fallback={<LazyModalFallback label="推开 404 午夜动物园铁门中..." />}>
             <MidnightZooGame
+              key={`midnight-zoo-${saveSlotEpoch}`}
               character={character}
               onExit={() => navigateToZone('zoo_plaza')}
               onCleared={() => {
@@ -1448,11 +1495,12 @@ export function CabinPage() {
       ) : zone === 'maple_parade' ? (
         <ErrorBoundary
           label="赤枫百鬼夜行 · 红灯笼守则录"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('maple_town')}
         >
           <Suspense fallback={<LazyModalFallback label="步入赤枫红灯笼鸟居巷中..." />}>
             <MapleNightParadeGame
+              key={`maple-parade-${saveSlotEpoch}`}
               character={character}
               onExit={() => navigateToZone('maple_town')}
               onCleared={() => {
@@ -1486,11 +1534,12 @@ export function CabinPage() {
       ) : zone === 'lighthouse_mystery' ? (
         <ErrorBoundary
           label="雾海灯塔 · 守夜人回声"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('lighthouse_interior')}
         >
           <Suspense fallback={<LazyModalFallback label="登临雾海古灯塔中..." />}>
             <LighthouseMysteryGame
+              key={`lighthouse-mystery-${saveSlotEpoch}`}
               character={character}
               onExit={() => navigateToZone('lighthouse_interior')}
               onCleared={() => {
@@ -1503,11 +1552,12 @@ export function CabinPage() {
       ) : zone === 'snowstorm_manor' ? (
         <ErrorBoundary
           label="暴风雪山庄 · 雪松古堡密室录"
-          resetKey={zone}
+          resetKey={`${zone}-${saveSlotEpoch}`}
           onReset={() => navigateToZone('aurora')}
         >
           <Suspense fallback={<LazyModalFallback label="踏入暴风雪山庄古堡中..." />}>
             <SnowstormManorGame
+              key={`snowstorm-manor-${saveSlotEpoch}`}
               character={character}
               onExit={() => navigateToZone('aurora')}
               onCleared={() => {
@@ -1816,13 +1866,57 @@ export function CabinPage() {
           {autoSaveFlash && (
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed top-[56px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+              className="pointer-events-none fixed bottom-[calc(4.1rem+env(safe-area-inset-bottom))] left-[118px] z-30 inline-flex items-center gap-1.5 border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2.5 py-1 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] md:bottom-3 md:left-[122px]"
             >
               <PixelUiIcon name="save" size={12} />
               <span>已自动存档</span>
             </div>
           )}
         </>
+      )}
+
+      {storyTheaterState !== null && (
+        <ErrorBoundary
+          label="大世界实机主线气泡"
+          overlay
+          resetKey={`${storyTheaterState.nodeId}-${saveSlotEpoch}`}
+          onClose={() => setStoryTheaterState(null)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载主线剧情中..." />}>
+            <MainStoryTheaterModal
+              open={storyTheaterState !== null}
+              nodeId={storyTheaterState.nodeId}
+              anchor={storyTheaterState.anchor}
+              playerName={character.nickname}
+              onClose={() => setStoryTheaterState(null)}
+              onNodeCompleted={() => {
+                setEquippedTitle(getEquippedTitle());
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
+      {sideQuestId !== null && (
+        <ErrorBoundary
+          label="支线传说剧场"
+          overlay
+          resetKey={`${sideQuestId}-${saveSlotEpoch}`}
+          onClose={() => setSideQuestId(null)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载支线传说剧场中..." />}>
+            <SideQuestTheaterModal
+              open={sideQuestId !== null}
+              questId={sideQuestId}
+              playerName={character.nickname}
+              onClose={() => setSideQuestId(null)}
+              onCompleted={() => {
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
       </div>
 
@@ -2202,29 +2296,6 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
 
-      {storyTheaterState !== null && (
-        <ErrorBoundary
-          label="大世界实机主线气泡"
-          overlay
-          resetKey={storyTheaterState.nodeId}
-          onClose={() => setStoryTheaterState(null)}
-        >
-          <Suspense fallback={<LazyModalFallback label="加载主线剧情中..." />}>
-            <MainStoryTheaterModal
-              open={storyTheaterState !== null}
-              nodeId={storyTheaterState.nodeId}
-              anchor={storyTheaterState.anchor}
-              playerName={character.nickname}
-              onClose={() => setStoryTheaterState(null)}
-              onNodeCompleted={() => {
-                setEquippedTitle(getEquippedTitle());
-                refreshAchievements();
-              }}
-            />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-
       {lorePickup !== null && (
         <WorldLorePickupCard
           eggId={lorePickup.eggId}
@@ -2235,27 +2306,6 @@ export function CabinPage() {
             refreshAchievements();
           }}
         />
-      )}
-
-      {sideQuestId !== null && (
-        <ErrorBoundary
-          label="支线传说剧场"
-          overlay
-          resetKey={sideQuestId}
-          onClose={() => setSideQuestId(null)}
-        >
-          <Suspense fallback={<LazyModalFallback label="加载支线传说剧场中..." />}>
-            <SideQuestTheaterModal
-              open={sideQuestId !== null}
-              questId={sideQuestId}
-              playerName={character.nickname}
-              onClose={() => setSideQuestId(null)}
-              onCompleted={() => {
-                refreshAchievements();
-              }}
-            />
-          </Suspense>
-        </ErrorBoundary>
       )}
 
       {jukeboxOpen && (
@@ -2478,6 +2528,26 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
       <FpsCounterBadge />
+      {zoneLockToast && (
+        <div
+          key={zoneLockToast.id}
+          role="status"
+          aria-live="polite"
+          data-zone-lock-toast="true"
+          className="pointer-events-none fixed top-16 left-1/2 z-[125] max-w-[92vw] -translate-x-1/2 select-none"
+        >
+          <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
+            <PixelUiIcon name="lock" size={14} />
+            <span className="whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">
+              {zoneLockToast.label}暂未解锁
+            </span>
+            <span className="text-[#c9a477]">·</span>
+            <span className="text-xs font-bold text-[#fef3c7]">
+              {zoneLockToast.reason}
+            </span>
+          </div>
+        </div>
+      )}
       {gamepadToast && (
         <div
           key={gamepadToast.id}

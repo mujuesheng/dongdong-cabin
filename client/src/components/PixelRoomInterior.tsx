@@ -3,6 +3,7 @@ import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Sparkles, Trophy, X } from 'lucide-react';
 import { soundEngine } from '../lib/sound';
@@ -255,7 +256,7 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
   { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 88, walkX: 508, walkY: 236 },
-  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 562, ty: 48, walkX: 512, walkY: 256 },
+  { id: 'mural', label: '像素挂画 · 点击创作', x: 540, y: 30, w: 58, h: 66, tx: 569, ty: 86, walkX: 512, walkY: 256 },
   { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
   { id: 'vinyl', label: '唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
@@ -3219,20 +3220,27 @@ export function PixelRoomInterior({
       </div>
 
       {/* ========== UNIFIED PIXEL MENU DRAWER ========== */}
-      {mobileMenuOpen && (
-        <div
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
-          onClick={() => setMobileMenuOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="小屋菜单"
-          data-room-inline-dialog="mobile-menu"
-        >
+      {mobileMenuOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            data-no-fullscreen="true"
-            className="px-modal safe-pb max-h-[82dvh] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
-            onClick={(e) => e.stopPropagation()}
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) {
+                setMobileMenuOpen(false);
+              }
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="小屋菜单"
+            data-room-inline-dialog="mobile-menu"
           >
+            <div
+              data-no-fullscreen="true"
+              className="px-modal safe-pb max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
             <div className="px-modal-head flex-nowrap">
               <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
                 <span className="inline-flex shrink-0 items-center gap-1.5">
@@ -3360,6 +3368,20 @@ export function PixelRoomInterior({
                   <PixelUiIcon name="decor" size={20} />
                   <span>小屋装修</span>
                 </button>
+                {onOpenMuralStudio && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenMuralStudio();
+                    }}
+                    className="px-tile-btn"
+                  >
+                    <PixelUiIcon name="sparkle" size={20} />
+                    <span>像素画板</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -3604,8 +3626,9 @@ export function PixelRoomInterior({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ========== DESKTOP SLIM PIXEL TOP-LEFT HUD (>= 768px) ========== */}
       <div className="px-hud-bar fixed top-[max(0.75rem,var(--safe-top))] left-[max(0.75rem,var(--safe-left))] z-20 hidden md:inline-flex">

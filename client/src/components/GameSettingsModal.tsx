@@ -35,7 +35,11 @@ import {
   setInstanceAmbientMuted,
   syncInstanceAmbientVolume,
 } from '../lib/instanceAmbientAudio';
-import { isAppFullscreen, toggleAppFullscreen } from '../lib/steamBridge';
+import {
+  isAppFullscreen,
+  subscribeDesktopFullscreenChange,
+  toggleAppFullscreen,
+} from '../lib/steamBridge';
 import {
   TOWN_AMBIENCE_OPTIONS,
   worldBgmEngine,
@@ -382,7 +386,19 @@ export function GameSettingsModal({
   );
   const [sfxTestPulse, setSfxTestPulse] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
+  const backdropDownRef = useRef(false);
+  const initialOpenOnMountRef = useRef(open);
+  const sfxTestTimerRef = useRef<number | null>(null);
   const lastSfxPreviewAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (sfxTestTimerRef.current !== null) {
+        window.clearTimeout(sfxTestTimerRef.current);
+        sfxTestTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const playTactileClick = useCallback(() => {
     if (soundEngine.getEffectiveSfxVolume() > 0.001) {
@@ -398,17 +414,24 @@ export function GameSettingsModal({
 
   // Sync live audio, settings, gamepad, and fullscreen state while open
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initialOpenOnMountRef.current = false;
+      return;
+    }
 
-    const latestBgm = worldBgmEngine.getStatus();
-    setBgmStatus(latestBgm);
-    setBgmVolume(worldBgmEngine.getVolume());
-    setAmbienceVolume(latestBgm.ambienceVolume);
-    setSfxVolume(soundEngine.getEffectiveSfxVolume());
-    setGameSettings(loadGameSettings());
-    setGamepadInfo(getConnectedGamepadInfo());
-    setKeybinds(loadKeybinds());
-    setFullscreen(isAppFullscreen());
+    if (initialOpenOnMountRef.current) {
+      initialOpenOnMountRef.current = false;
+    } else {
+      const latestBgm = worldBgmEngine.getStatus();
+      setBgmStatus(latestBgm);
+      setBgmVolume(worldBgmEngine.getVolume());
+      setAmbienceVolume(latestBgm.ambienceVolume);
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+      setGameSettings(loadGameSettings());
+      setGamepadInfo(getConnectedGamepadInfo());
+      setKeybinds(loadKeybinds());
+      setFullscreen(isAppFullscreen());
+    }
 
     const unsubBgm = worldBgmEngine.subscribe((next) => {
       setBgmStatus(next);
@@ -424,6 +447,10 @@ export function GameSettingsModal({
       });
     });
 
+    const unsubFullscreen = subscribeDesktopFullscreenChange((fs) => {
+      setFullscreen(fs);
+    });
+
     const onSfxChange = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       setSfxVolume(
@@ -436,10 +463,6 @@ export function GameSettingsModal({
       setGameSettings(detail ?? loadGameSettings());
     };
 
-    const onFullscreenChange = () => {
-      setFullscreen(isAppFullscreen());
-    };
-
     const onStorageChange = (ev: StorageEvent) => {
       if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
         setKeybinds(loadKeybinds());
@@ -449,15 +472,14 @@ export function GameSettingsModal({
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
     window.addEventListener('storage', onStorageChange);
-    document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return () => {
       unsubBgm();
       unsubGamepad();
+      unsubFullscreen();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
       window.removeEventListener('storage', onStorageChange);
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
   }, [open]);
 
@@ -465,11 +487,12 @@ export function GameSettingsModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
       const modalEl = modalRef.current;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         if (fsBtn) {
           fsBtn.click();
@@ -484,6 +507,7 @@ export function GameSettingsModal({
       }
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       playTactileClick();
       onClose();
     };
@@ -495,11 +519,19 @@ export function GameSettingsModal({
     (nextVol: number) => {
       const clamped = Math.max(0, Math.min(1, nextVol));
       worldBgmEngine.unlock();
+      if (clamped <= 0.001) {
+        // Mute without wiping previous non-zero volume so unmuting restores it
+        worldBgmEngine.setMuted(true);
+        dungeonBgmEngine.setMuted(true);
+        lyingFlatBgm.setMuted(true);
+        setInstanceAmbientMuted(true);
+        return;
+      }
       worldBgmEngine.setVolume(clamped);
       dungeonBgmEngine.setVolume(clamped);
       lyingFlatBgm.setVolume(clamped);
       setBgmVolume(clamped);
-      if (clamped > 0 && bgmStatus.muted) {
+      if (bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
         dungeonBgmEngine.setMuted(false);
         lyingFlatBgm.setMuted(false);
@@ -541,8 +573,14 @@ export function GameSettingsModal({
     }
     setSfxVolume(soundEngine.getEffectiveSfxVolume());
     soundEngine.playSecretUnlock();
+    if (sfxTestTimerRef.current !== null) {
+      window.clearTimeout(sfxTestTimerRef.current);
+    }
     setSfxTestPulse(true);
-    window.setTimeout(() => setSfxTestPulse(false), 360);
+    sfxTestTimerRef.current = window.setTimeout(() => {
+      sfxTestTimerRef.current = null;
+      setSfxTestPulse(false);
+    }, 360);
   }, []);
 
   const handleAmbienceVolumeChange = useCallback(
@@ -657,8 +695,16 @@ export function GameSettingsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="game-settings-center-title"
+      onMouseDown={(e) => {
+        backdropDownRef.current =
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
       onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
         if (
+          shouldClose &&
           e.target === e.currentTarget &&
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
         ) {
@@ -1192,7 +1238,8 @@ export function GameSettingsModal({
                           data-keybind-conflict-state="clean"
                           className="inline-flex shrink-0 items-center gap-1 border border-[#15803d] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d]"
                         >
-                          <span>✓ 键位无冲突</span>
+                          <PixelUiIcon name="check" size={11} />
+                          <span>键位无冲突</span>
                         </span>
                       )}
                     </div>

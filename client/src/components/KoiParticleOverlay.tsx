@@ -116,6 +116,12 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
     const fxMgrRef = useRef<PixelFxManager | null>(null);
     const rafRef = useRef<number | null>(null);
     const lastTsRef = useRef<number>(0);
+    const sizeRef = useRef<{ w: number; h: number; dpr: number; initialized: boolean }>({
+      w: 640,
+      h: 480,
+      dpr: 1,
+      initialized: false,
+    });
 
     const getFxMgr = useCallback(() => {
       if (!fxMgrRef.current) {
@@ -124,19 +130,29 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       return fxMgrRef.current;
     }, []);
 
+    const applyCanvasDimensions = useCallback((rawW: number, rawH: number) => {
+      const canvas = canvasRef.current;
+      const w = Math.max(1, Math.round(rawW));
+      const h = Math.max(1, Math.round(rawH));
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      sizeRef.current = { w, h, dpr, initialized: true };
+      if (canvas) {
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+      }
+      return sizeRef.current;
+    }, []);
+
     const syncCanvasSize = useCallback(() => {
       const canvas = canvasRef.current;
-      if (!canvas) return { w: 640, h: 480 };
+      if (!canvas) return sizeRef.current;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-      }
-      return { w, h, dpr };
-    }, []);
+      return applyCanvasDimensions(rect.width, rect.height);
+    }, [applyCanvasDimensions]);
 
     const tick = useCallback(
       (ts: number) => {
@@ -157,7 +173,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
         const dtSec = lastTsRef.current ? Math.min(0.05, (ts - lastTsRef.current) / 1000) : 1 / 60;
         lastTsRef.current = ts;
 
-        const { w, h, dpr = 1 } = syncCanvasSize();
+        const { w, h, dpr } = sizeRef.current;
         if (pool.length > 0) {
           updateKoiParticles(pool, dtSec);
         }
@@ -184,20 +200,26 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           lastTsRef.current = 0;
         }
       },
-      [syncCanvasSize]
+      []
     );
 
     const wakeLoop = useCallback(() => {
       const hasWork = poolRef.current.length > 0 || (fxMgrRef.current?.count ?? 0) > 0;
       if (rafRef.current === null && hasWork) {
+        if (!sizeRef.current.initialized || sizeRef.current.w <= 1 || sizeRef.current.h <= 1) {
+          syncCanvasSize();
+        }
         lastTsRef.current = performance.now();
         rafRef.current = requestAnimationFrame(tick);
       }
-    }, [tick]);
+    }, [syncCanvasSize, tick]);
 
     const resolveCoords = useCallback(
       (nx: number, ny: number, normalized = true) => {
-        const { w, h } = syncCanvasSize();
+        const { w, h } =
+          sizeRef.current.initialized && sizeRef.current.w > 1 && sizeRef.current.h > 1
+            ? sizeRef.current
+            : syncCanvasSize();
         if (normalized) {
           return { x: nx * w, y: ny * h };
         }
@@ -263,7 +285,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           const canvas = canvasRef.current;
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
-          syncCanvasSize();
+          applyCanvasDimensions(rect.width, rect.height);
           const x = clientX - rect.left;
           const y = clientY - rect.top;
           emitKoiBurst(poolRef.current, x, y, color, {
@@ -280,11 +302,31 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           wakeLoop();
         },
       }),
-      [getFxMgr, resolveCoords, syncCanvasSize, wakeLoop]
+      [applyCanvasDimensions, getFxMgr, resolveCoords, wakeLoop]
     );
 
     useEffect(() => {
+      const canvas = canvasRef.current;
+      syncCanvasSize();
+      let ro: ResizeObserver | null = null;
+      if (canvas && typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver((entries) => {
+          const entry = entries[0];
+          if (entry && entry.contentRect.width > 0 && entry.contentRect.height > 0) {
+            applyCanvasDimensions(entry.contentRect.width, entry.contentRect.height);
+          } else {
+            syncCanvasSize();
+          }
+        });
+        ro.observe(canvas);
+      }
+      const onResize = () => {
+        syncCanvasSize();
+      };
+      window.addEventListener('resize', onResize);
       return () => {
+        ro?.disconnect();
+        window.removeEventListener('resize', onResize);
         if (rafRef.current !== null) {
           cancelAnimationFrame(rafRef.current);
           rafRef.current = null;
@@ -292,7 +334,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
         poolRef.current.length = 0;
         fxMgrRef.current?.clear();
       };
-    }, []);
+    }, [applyCanvasDimensions, syncCanvasSize]);
 
     return (
       <canvas

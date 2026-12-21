@@ -1102,6 +1102,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -1116,8 +1117,19 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         onClose();
         return;
       }
+      const target = e.target as HTMLElement | null;
+      const targetTag = target?.tagName ?? '';
+      const isInteractiveControl =
+        targetTag === 'BUTTON' ||
+        targetTag === 'INPUT' ||
+        targetTag === 'TEXTAREA' ||
+        targetTag === 'SELECT' ||
+        targetTag === 'A' ||
+        Boolean(target?.isContentEditable);
+
       if (isFinaleCard) {
         if (e.key === 'Enter' || e.key === ' ') {
+          if (isInteractiveControl) return;
           e.preventDefault();
           soundEngine.playClick();
           onClose();
@@ -1125,6 +1137,14 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         return;
       }
       if (isChoiceStep && !isTyping) {
+        if (
+          targetTag === 'INPUT' ||
+          targetTag === 'TEXTAREA' ||
+          targetTag === 'SELECT' ||
+          Boolean(target?.isContentEditable)
+        ) {
+          return;
+        }
         if (e.key === '1') {
           e.preventDefault();
           handlePickChoice(0);
@@ -1137,6 +1157,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         }
       }
       if (e.key === ' ' || e.key === 'Enter') {
+        if (isInteractiveControl) return;
         e.preventDefault();
         handleAdvance();
       }

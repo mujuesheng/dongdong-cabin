@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import type { CharacterConfig, PetConfig } from '../lib/character';
@@ -20,6 +21,7 @@ import {
   INTERIOR_H,
   INTERIOR_W,
   claimInteriorNpcDailyGift,
+  getInteriorPlayerCloneNpcId,
   renderBuildingInteriorScene,
   type BuildingInteriorId,
   type InteriorHotspotDef,
@@ -112,6 +114,7 @@ function getLocalDateKey(now = new Date()): string {
 const TAVERN_PLAYER_CLONE_PATRON_ID: Readonly<Partial<Record<CharacterConfig['species'], string>>> = {
   dongdong: 'npc_dongdong',
   cuicuisha: 'npc_cuicuisha',
+  mingsu: 'npc_mingsu',
   lingxun: 'npc_lingxun',
   xiaoyu: 'npc_xiaoyu',
   ramian: 'patron_ramian',
@@ -153,17 +156,27 @@ export function PixelBuildingInterior({
   });
 
   const playerClonePatronId = TAVERN_PLAYER_CLONE_PATRON_ID[character.species];
+  const playerCloneStaticNpcId = getInteriorPlayerCloneNpcId(character.species);
+  const effectiveAbsentInteriorNpcs = useMemo<ReadonlySet<string>>(() => {
+    if (!playerCloneStaticNpcId) return livingSnapshot.absentInteriorNpcs;
+    const merged = new Set(livingSnapshot.absentInteriorNpcs);
+    merged.add(playerCloneStaticNpcId);
+    return merged;
+  }, [livingSnapshot.absentInteriorNpcs, playerCloneStaticNpcId]);
+
   const tavernPatrons: readonly TavernDynamicPatron[] =
     buildingId === 'tavern_interior'
-      ? livingSnapshot.tavernPatrons.filter((p) => p.id !== playerClonePatronId)
+      ? livingSnapshot.tavernPatrons.filter(
+          (p) => p.id !== playerClonePatronId && p.id !== playerCloneStaticNpcId
+        )
       : buildingId === 'ramen_interior'
         ? livingSnapshot.ramenPatrons.filter(
-            (p) => !(character.species === 'mingsu' && p.id === 'npc_mingsu')
+            (p) => p.id !== playerClonePatronId && p.id !== playerCloneStaticNpcId
           )
         : [];
 
   const filteredBaseHotspots = baseHotspots.filter(
-    (sp) => sp.kind !== 'npc' || !sp.npcId || !livingSnapshot.absentInteriorNpcs.has(sp.npcId)
+    (sp) => sp.kind !== 'npc' || !sp.npcId || !effectiveAbsentInteriorNpcs.has(sp.npcId)
   );
 
   const hotspots: readonly InteriorHotspotDef[] =
@@ -199,7 +212,7 @@ export function PixelBuildingInterior({
         ]
       : filteredBaseHotspots;
 
-  const npcs = staticNpcs.filter((n) => !livingSnapshot.absentInteriorNpcs.has(n.id));
+  const npcs = staticNpcs.filter((n) => !effectiveAbsentInteriorNpcs.has(n.id));
 
   // Core UI state
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
@@ -271,7 +284,7 @@ export function PixelBuildingInterior({
   const magicShopModalTabRef = useRef<'shop' | 'bard' | null>(null);
   const emoteBarOpenRef = useRef<boolean>(false);
   const tavernPatronsRef = useRef<readonly TavernDynamicPatron[]>(tavernPatrons);
-  const absentInteriorNpcsRef = useRef<ReadonlySet<string>>(livingSnapshot.absentInteriorNpcs);
+  const absentInteriorNpcsRef = useRef<ReadonlySet<string>>(effectiveAbsentInteriorNpcs);
   const effectiveHotspotsRef = useRef<readonly InteriorHotspotDef[]>(hotspots);
 
   buildingIdRef.current = buildingId;
@@ -287,7 +300,7 @@ export function PixelBuildingInterior({
   magicShopModalTabRef.current = magicShopModalTab;
   emoteBarOpenRef.current = emoteBarOpen;
   tavernPatronsRef.current = tavernPatrons;
-  absentInteriorNpcsRef.current = livingSnapshot.absentInteriorNpcs;
+  absentInteriorNpcsRef.current = effectiveAbsentInteriorNpcs;
   effectiveHotspotsRef.current = hotspots;
   modalOpenRef.current = Boolean(
     activeNpcDialog ||
@@ -2148,7 +2161,9 @@ export function PixelBuildingInterior({
           aria-label="角色气泡表情"
           data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
-          onClick={() => setEmoteBarOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEmoteBarOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2194,7 +2209,9 @@ export function PixelBuildingInterior({
           aria-label={activeNpcDialog.npc.name}
           data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center"
-          onClick={() => setActiveNpcDialog(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActiveNpcDialog(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2352,21 +2369,24 @@ export function PixelBuildingInterior({
       )}
 
       {/* ========== RF CUI MINGZHE MAGIC SHOP & BARD HEAL MODAL ========== */}
-      {magicShopModalTab && (
-        <RfMagicShopModal
-          initialTab={magicShopModalTab}
-          onClose={() => setMagicShopModalTab(null)}
-          onCoinsChange={(nextCoins) => setCoins(nextCoins)}
-          onCastVfx={(text, color, isHealSong) => {
-            const tx = isHealSong ? 356 : 168;
-            const ty = isHealSong ? 210 : 210;
-            vfxRef.current.spawnSparkBurst(tx, ty, color, isHealSong ? 22 : 16, text);
-            koiRef.current?.burst(tx / INTERIOR_W, ty / INTERIOR_H, color, {
-              count: isHealSong ? 24 : 16,
-            });
-          }}
-        />
-      )}
+      {magicShopModalTab &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <RfMagicShopModal
+            initialTab={magicShopModalTab}
+            onClose={() => setMagicShopModalTab(null)}
+            onCoinsChange={(nextCoins) => setCoins(nextCoins)}
+            onCastVfx={(text, color, isHealSong) => {
+              const tx = isHealSong ? 356 : 168;
+              const ty = isHealSong ? 210 : 210;
+              vfxRef.current.spawnSparkBurst(tx, ty, color, isHealSong ? 22 : 16, text);
+              koiRef.current?.burst(tx / INTERIOR_W, ty / INTERIOR_H, color, {
+                count: isHealSong ? 24 : 16,
+              });
+            }}
+          />,
+          document.body
+        )}
 
       {/* ========== WINDWHISPER TAVERN COMMISSION BOARD & LIVING WORLD TRACKER ========== */}
       {tavernBoardOpen && (
@@ -2376,11 +2396,13 @@ export function PixelBuildingInterior({
           aria-label="风语酒馆委托悬赏板"
           data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setTavernBoardOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setTavernBoardOpen(false);
+          }}
         >
           <div
             data-px-theme="cabin"
-            className="px-modal w-full max-w-lg max-h-[88dvh] overflow-y-auto"
+            className="px-modal w-full max-w-lg max-h-[88%] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head flex-nowrap gap-2">
@@ -2537,13 +2559,17 @@ export function PixelBuildingInterior({
       )}
 
       {/* Classic 16-item Gachapon Modal preserved inside Windwhisper Tavern corner */}
-      <GachaponModal
-        open={tavernGachaOpen}
-        onClose={() => {
-          setTavernGachaOpen(false);
-          setCoins(getTownHoneyCoins());
-        }}
-      />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <GachaponModal
+            open={tavernGachaOpen}
+            onClose={() => {
+              setTavernGachaOpen(false);
+              setCoins(getTownHoneyCoins());
+            }}
+          />,
+          document.body
+        )}
 
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
       {logbookModalOpen && (
@@ -2611,13 +2637,17 @@ export function PixelBuildingInterior({
         </div>
       )}
 
-      <FriendCameoDialogCard
-        result={activeCameo}
-        onClose={() => {
-          setActiveCameo(null);
-          setCoins(getTownHoneyCoins());
-        }}
-      />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendCameoDialogCard
+            result={activeCameo}
+            onClose={() => {
+              setActiveCameo(null);
+              setCoins(getTownHoneyCoins());
+            }}
+          />,
+          document.body
+        )}
     </div>
   );
 }

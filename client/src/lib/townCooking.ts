@@ -22,14 +22,15 @@ import {
 } from './petBonding';
 import {
   addDishToPantry,
-  addFreshFishStock,
   consumeFreshCropForCooking,
   consumeFreshFishForCooking,
   decrementPantryDishCount,
   getActiveFriendPerks,
   getFreshCropStock,
+  getFreshFishStock,
   isFarmProduceRecipe,
   loadGameplayLoopState,
+  recordDailyLoopPillar,
   saveGameplayLoopState,
   type GameplayLoopState,
 } from './townGameplayLoop';
@@ -929,7 +930,13 @@ export function refundCookingIngredients(
   const recipe = getCookingRecipeById(recipeId);
   if (!recipe) return getTownHoneyCoins();
   if (usedFreshFish) {
-    addFreshFishStock(1);
+    const st = loadGameplayLoopState();
+    const currentStock =
+      typeof st.freshFishStock === 'number' && Number.isFinite(st.freshFishStock)
+        ? Math.max(0, Math.floor(st.freshFishStock))
+        : getFreshFishStock();
+    st.freshFishStock = Math.min(999, currentStock + 1);
+    saveGameplayLoopState(st);
     return getTownHoneyCoins();
   }
   if (usedFreshCrop) {
@@ -992,6 +999,7 @@ export function recordCookOutcome(
   }
 
   const rewards = computeDishRewards(recipe, grade);
+  recordDailyLoopPillar('cooking');
   if (!options?.skipMastery) {
     const masteryStars: DishMasteryStars =
       options?.stars ??

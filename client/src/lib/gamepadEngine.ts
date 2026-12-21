@@ -172,9 +172,33 @@ function isEditableElementFocused(): boolean {
   );
 }
 
-function hasOpenDialog(): boolean {
+function isOverlayElementVisible(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+  if (el.offsetWidth <= 0 || el.offsetHeight <= 0) return false;
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity || '1') <= 0.01
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isUiOverlayActive(): boolean {
   if (typeof document === 'undefined') return false;
-  return Boolean(document.querySelector('[role="dialog"]'));
+  const overlays = document.querySelectorAll<HTMLElement>(
+    '.px-modal, [role="dialog"], [data-gamepad-scope="modal"], [data-title-screen]',
+  );
+  for (const el of overlays) {
+    if (isOverlayElementVisible(el)) return true;
+  }
+  return false;
 }
 
 function isRawButtonDown(pad: Gamepad, index: number, analogThreshold = 0.5): boolean {
@@ -556,7 +580,8 @@ class GamepadEngine {
 
     if (
       (typeof document !== 'undefined' && document.visibilityState !== 'visible') ||
-      isEditableElementFocused()
+      isEditableElementFocused() ||
+      isUiOverlayActive()
     ) {
       this.releaseAllSynthKeys();
       this.synthRafId = window.requestAnimationFrame(this.synthTick);
@@ -592,13 +617,9 @@ class GamepadEngine {
     if (isRawButtonDown(pad, 0)) {
       addKey(resolveActionKey(kb.jump, { key: ' ', code: 'Space' }));
     }
-    // Button 1 (B / Circle) -> Escape when dialog open, else Dash
+    // Button 1 (B / Circle) -> Dash (UI overlays suppress synthTick above)
     if (isRawButtonDown(pad, 1)) {
-      if (hasOpenDialog()) {
-        addKey({ key: 'Escape', code: 'Escape' });
-      } else {
-        addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
-      }
+      addKey(resolveActionKey(kb.dash, { key: 'Shift', code: 'ShiftLeft' }));
     }
     // Button 2 (X / Square) -> Attack
     if (isRawButtonDown(pad, 2)) {

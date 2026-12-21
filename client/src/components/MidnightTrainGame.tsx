@@ -400,6 +400,14 @@ export function MidnightTrainGame({
   const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    if (worldBgmEngine.getStatus().muted !== nextMuted) {
+      worldBgmEngine.setMuted(nextMuted);
+    }
+  }, []);
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
@@ -574,6 +582,7 @@ export function MidnightTrainGame({
       bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
+      setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
     };
   }, [clearTimers]);
 
@@ -2317,7 +2326,7 @@ export function MidnightTrainGame({
         }}
       >
         <div
-          className="px-modal max-h-[96dvh] w-full max-w-2xl"
+          className="px-modal max-h-[96%] w-full max-w-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2585,7 +2594,7 @@ export function MidnightTrainGame({
         }}
       >
         <div
-          className="px-modal max-h-[96dvh] w-full max-w-3xl"
+          className="px-modal max-h-[96%] w-full max-w-3xl"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
@@ -2717,11 +2726,11 @@ export function MidnightTrainGame({
       <div
         ref={rootRef}
         data-px-theme="train"
-        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-[var(--px-fg)]"
+        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           {/* Header with unmistakable Return button */}
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -2910,11 +2919,11 @@ export function MidnightTrainGame({
       <div
         ref={rootRef}
         data-px-theme="train"
-        className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-[var(--px-fg)]"
+        className="game-no-select relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div data-no-fullscreen="true" className="px-modal max-h-[96dvh] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="px-plate !h-9 !w-9 shrink-0 justify-center !p-0">
@@ -3066,7 +3075,7 @@ export function MidnightTrainGame({
     <div
       ref={rootRef}
       data-px-theme="train"
-      className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-[var(--px-fg)]"
+      className="game-no-select relative flex h-full w-full flex-col overflow-hidden bg-[#070a14] text-[var(--px-fg)]"
     >
       <KoiParticleOverlay ref={koiRef} />
 
@@ -3205,7 +3214,7 @@ export function MidnightTrainGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  setMuted((m) => !m);
+                  handleToggleMute();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3324,7 +3333,7 @@ export function MidnightTrainGame({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-500/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.75)] max-md:border-0 [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
             <canvas
@@ -3493,7 +3502,7 @@ export function MidnightTrainGame({
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Exit + Carriage Badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-92px)] items-center gap-1">
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
             onClick={() => handleExitTrain(returnZone)}
@@ -3538,7 +3547,7 @@ export function MidnightTrainGame({
               className="fixed inset-0 z-40 bg-[#06050c]/75"
               onClick={() => setMobileMenuOpen(false)}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs">
               {/* Current Carriage Status & Objective Cue */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -3684,7 +3693,7 @@ export function MidnightTrainGame({
                   )}
                   <button
                     type="button"
-                    onClick={() => setMuted((m) => !m)}
+                    onClick={handleToggleMute}
                     className="px-btn col-span-2 !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">
@@ -3865,7 +3874,7 @@ export function MidnightTrainGame({
             </div>
 
             {/* Bottom-Right Compact Floating Investigate / Next Carriage Pills */}
-            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56vw] flex-wrap items-center justify-end gap-1">
+            <div className="fixed right-2 bottom-2 z-30 flex max-w-[56%] flex-wrap items-center justify-end gap-1">
               {nearbyClue && (
                 <button
                   type="button"

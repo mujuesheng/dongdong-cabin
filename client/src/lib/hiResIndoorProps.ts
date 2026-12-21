@@ -943,8 +943,9 @@ export function drawHiResLivingForegroundProps(
 
   // -------------------------------------------------------------------------
   // 2A. Ornate Carved Gallery Frame + Custom 16x16 Mural (fx=1096, fy=76, 84x84)
+  // Always render the gallery frame so players can see & click the hanging painting even before saving a custom mural!
   // -------------------------------------------------------------------------
-  if (customMural) {
+  {
     const fx = 1096;
     const fy = 76;
     const frameW = 84;
@@ -1002,13 +1003,31 @@ export function drawHiResLivingForegroundProps(
     const ay = fy + Math.floor((frameH - artSpan) / 2);
     rect(ctx, ax, ay, artSpan, artSpan, '#fffaf0');
 
-    for (let idx = 0; idx < customMural.length; idx++) {
-      const col = customMural[idx];
-      if (!col) continue;
-      const colX = ax + (idx % safeSize) * cellPx;
-      const colY = ay + Math.floor(idx / safeSize) * cellPx;
-      ctx.fillStyle = col;
-      ctx.fillRect(colX, colY, cellPx, cellPx);
+    if (customMural) {
+      for (let idx = 0; idx < customMural.length; idx++) {
+        const col = customMural[idx];
+        if (!col) continue;
+        const colX = ax + (idx % safeSize) * cellPx;
+        const colY = ay + Math.floor(idx / safeSize) * cellPx;
+        ctx.fillStyle = col;
+        ctx.fillRect(colX, colY, cellPx, cellPx);
+      }
+    } else {
+      // Default charming Furry Town twilight meadow miniature painting
+      rect(ctx, ax, ay, artSpan, 24, '#7dd3fc');
+      rect(ctx, ax, ay + 16, artSpan, 16, '#fde68a');
+      rect(ctx, ax + 44, ay + 8, 10, 10, '#fef08a');
+      rect(ctx, ax + 46, ay + 10, 6, 6, '#ffffff');
+      rect(ctx, ax, ay + 32, artSpan, 14, '#4ade80');
+      rect(ctx, ax, ay + 44, artSpan, artSpan - 44, '#15803d');
+      // Tiny cozy red-roof cabin silhouette
+      rect(ctx, ax + 14, ay + 28, 16, 12, '#fef3c7');
+      rect(ctx, ax + 12, ay + 24, 20, 5, '#dc2626');
+      rect(ctx, ax + 16, ay + 21, 12, 3, '#ef4444');
+      rect(ctx, ax + 20, ay + 33, 5, 7, '#78350f');
+      // Tiny blossom dot accents
+      rect(ctx, ax + 44, ay + 42, 4, 4, '#f472b6');
+      rect(ctx, ax + 52, ay + 48, 4, 4, '#fbbf24');
     }
 
     // Tiny engraved brass gallery nameplate below frame

@@ -286,6 +286,8 @@ export function PixelCanvasStudioModal({
   // Refs for smooth drag-painting without stale closures
   const gridRef = useRef<string[]>(grid);
   gridRef.current = grid;
+  const undoStackRef = useRef<string[][]>(undoStack);
+  undoStackRef.current = undoStack;
   const isDrawingRef = useRef<boolean>(false);
   const dragModeRef = useRef<'paint' | 'erase'>('paint');
   const lastCellRef = useRef<{ col: number; row: number } | null>(null);
@@ -323,14 +325,21 @@ export function PixelCanvasStudioModal({
     };
   }, []);
 
-  // Load persisted mural & reward state whenever modal opens
+  // Load persisted mural & reward state whenever modal opens (and reset drag refs on open/close)
   useEffect(() => {
+    isDrawingRef.current = false;
+    lastCellRef.current = null;
+    strokeSnapshotRef.current = null;
+    strokeMutatedRef.current = false;
     if (!open) return;
     const saved = loadCustomMural();
-    setGrid(saved ?? createEmptyMuralGrid());
+    const initialGrid = saved ?? createEmptyMuralGrid();
+    gridRef.current = initialGrid;
+    setGrid(initialGrid);
     setHasSavedOnWall(Boolean(saved));
     setHasUnsavedChanges(false);
     setJustAppliedToCabin(false);
+    undoStackRef.current = [];
     setUndoStack([]);
     setHoverCell(null);
     setStatusToast(null);
@@ -344,22 +353,25 @@ export function PixelCanvasStudioModal({
   const pushUndoSnapshot = useCallback((snapshot: string[]) => {
     setHasUnsavedChanges(true);
     setJustAppliedToCabin(false);
-    setUndoStack((prev) => {
-      const next = [...prev, snapshot];
-      return next.length > MAX_UNDO_STEPS ? next.slice(next.length - MAX_UNDO_STEPS) : next;
-    });
+    const next = [...undoStackRef.current, snapshot];
+    const trimmed =
+      next.length > MAX_UNDO_STEPS ? next.slice(next.length - MAX_UNDO_STEPS) : next;
+    undoStackRef.current = trimmed;
+    setUndoStack(trimmed);
   }, []);
 
   const handleUndo = useCallback(() => {
-    setUndoStack((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setGrid(last);
-      setHasUnsavedChanges(true);
-      setJustAppliedToCabin(false);
-      soundEngine.playClick();
-      return prev.slice(0, -1);
-    });
+    const prev = undoStackRef.current;
+    if (prev.length === 0) return;
+    const last = prev[prev.length - 1];
+    const next = prev.slice(0, -1);
+    undoStackRef.current = next;
+    setUndoStack(next);
+    gridRef.current = last;
+    setGrid(last);
+    setHasUnsavedChanges(true);
+    setJustAppliedToCabin(false);
+    soundEngine.playClick();
   }, []);
 
   const toggleMirrorMode = useCallback(() => {
@@ -381,11 +393,12 @@ export function PixelCanvasStudioModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -394,11 +407,12 @@ export function PixelCanvasStudioModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
         return;
@@ -741,7 +755,11 @@ export function PixelCanvasStudioModal({
 
       // Right-click acts as instant eraser regardless of current tool
       if (e.button === 2) {
-        e.currentTarget.setPointerCapture(e.pointerId);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore synthetic or unsupported pointer capture failures
+        }
         isDrawingRef.current = true;
         dragModeRef.current = 'erase';
         strokeSnapshotRef.current = [...gridRef.current];
@@ -783,7 +801,11 @@ export function PixelCanvasStudioModal({
       }
 
       // Brush or Eraser drag start
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic or unsupported pointer capture failures
+      }
       isDrawingRef.current = true;
       const mode: 'paint' | 'erase' = tool === 'eraser' ? 'erase' : 'paint';
       dragModeRef.current = mode;
@@ -1194,6 +1216,7 @@ export function PixelCanvasStudioModal({
                       onPointerMove={handlePointerMove}
                       onPointerUp={finishStroke}
                       onPointerCancel={finishStroke}
+                      onLostPointerCapture={finishStroke}
                       onPointerLeave={() => {
                         setHoverCell(null);
                       }}

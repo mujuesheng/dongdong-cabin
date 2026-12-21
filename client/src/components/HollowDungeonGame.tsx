@@ -11797,6 +11797,17 @@ export function HollowDungeonGame({
                   oldest.slotCost -= 1;
                   const nextSegs = Math.min(10, Math.max(2, oldest.slotCost));
                   oldest.segmentCount = nextSegs;
+                  const dragonWeapon = oldest.weaponId
+                    ? getFurryWeaponDef(oldest.weaponId as FurryWeaponId)
+                    : null;
+                  if (dragonWeapon) {
+                    const dragonForgeMult = 1 + (upgradesRef.current[dragonWeapon.id] ?? 0) * 0.2;
+                    const baseDragonDmg = Math.round(dragonWeapon.damage * dragonForgeMult * 10) / 10;
+                    oldest.damage =
+                      Math.round((baseDragonDmg + (oldest.slotCost - 1) * 0.9) * 10) / 10;
+                  } else {
+                    oldest.damage = Math.max(1, Math.round((oldest.damage - 0.9) * 10) / 10);
+                  }
                   if (oldest.segments && oldest.segments.length > nextSegs) {
                     oldest.segments.length = nextSegs;
                   }
@@ -18594,7 +18605,7 @@ export function HollowDungeonGame({
                   />
                   <div
                     role="menu"
-                    className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:680px)]:grid [@media(max-height:680px)]:w-[min(350px,calc(100vw-20px))] [@media(max-height:680px)]:grid-cols-2 [@media(max-height:680px)]:gap-1.5 [@media(max-height:680px)]:p-2"
+                    className="px-float-drawer fixed top-12 right-2 z-[80] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:680px)]:grid [@media(max-height:680px)]:w-[min(350px,calc(100%-20px))] [@media(max-height:680px)]:grid-cols-2 [@media(max-height:680px)]:gap-1.5 [@media(max-height:680px)]:p-2"
                   >
                   <button
                     type="button"
@@ -19133,7 +19144,7 @@ export function HollowDungeonGame({
           </div>
           {/* Centered Ornate Pixel Boss Title Banner with Golden Flanking Rules */}
           <div
-            className="absolute inset-x-0 top-14 flex flex-col items-center px-4 sm:top-20"
+            className="absolute inset-x-0 top-[128px] flex flex-col items-center px-4 [@media(max-height:480px)]:top-10"
             style={{ animation: 'pxBossIntroPlaque 1.3s ease-out forwards' }}
           >
             <div className="relative border-2 border-[#120b1e] bg-[#140c24]/94 px-5 py-2 text-center shadow-[0_4px_0_#07040d,inset_0_0_0_1px_#5b3d85]">
@@ -19193,7 +19204,7 @@ export function HollowDungeonGame({
       )}
 
       {banner && selectedClass && !bossIntroBanner && !bossDefeatBanner && (
-        <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-14 z-20 flex flex-col items-center sm:top-20 [@media(max-height:480px)]:top-9">
+        <div className="dungeon-room-title pointer-events-none fixed inset-x-0 top-[130px] z-20 flex flex-col items-center [@media(max-height:480px)]:top-9">
           <div className="px-hud-bar !flex-col !gap-0 px-4 py-1 text-center sm:px-6 sm:py-1.5">
             <div className="text-sm font-black tracking-[0.16em] text-[var(--px-head-fg)] sm:text-base">
               {stripUiEmojis(banner.title)}
@@ -19379,9 +19390,9 @@ export function HollowDungeonGame({
       {popup && (
         <div
           onClick={dismissPopup}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/78 p-4"
+          className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#06050c]/78 p-4"
         >
-          <div className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center">
+          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-md cursor-pointer overflow-y-auto text-center">
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="sparkle" size={16} />
@@ -19536,7 +19547,24 @@ export function HollowDungeonGame({
                 {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
               </span>
             </button>
-            {isParkourMode || trainingMode || endlessTowerInfo.active ? (
+            {isParkourMode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  returnFromParkour(false);
+                }}
+                title={
+                  savedFloorCode
+                    ? `放弃当前试炼，返回已保存的 ${savedFloorCode} 层原进度`
+                    : '退出当前试炼，返回肉鸽主线地牢'
+                }
+                className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-emerald-200"
+              >
+                <Swords className="h-3 w-3 shrink-0" />
+                {savedFloorCode ? `回 ${savedFloorCode}` : '回主线'}
+              </button>
+            ) : trainingMode || endlessTowerInfo.active || bossRushInfo.active || hallOfGodsRef.current.active ? (
               <button
                 type="button"
                 onClick={() => {
@@ -19554,9 +19582,9 @@ export function HollowDungeonGame({
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
-                  startParkourChallenge(selectedClass);
+                  enterParkourMidRun();
                 }}
-                title="进入绒锋试炼跑酷挑战"
+                title="暂存当前地牢进度，进入绒锋试炼跑酷挑战"
                 className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-rose-200"
               >
                 <Compass className="h-3 w-3 shrink-0" />
@@ -19628,7 +19656,7 @@ export function HollowDungeonGame({
 
       {/* 4-Class Roguelike Start Screen (Cleanly scrollable on mobile phones!) */}
       {selectedClass === null && (
-        <div className="max-md:[&_[role=dialog]]:items-start max-md:[&_[role=dialog]]:overflow-y-auto max-md:[&_[role=dialog]>div]:my-0 max-md:[&_[role=dialog]>div]:max-h-[94dvh] max-md:[&_[role=dialog]>div]:overflow-y-auto max-md:[&_[role=dialog]>div>div]:flex-none max-md:[&_[role=dialog]>div>div]:overflow-visible">
+        <div className="max-md:[&_[role=dialog]]:items-start max-md:[&_[role=dialog]]:overflow-y-auto max-md:[&_[role=dialog]>div]:my-0 max-md:[&_[role=dialog]>div]:max-h-[94%] max-md:[&_[role=dialog]>div]:overflow-y-auto max-md:[&_[role=dialog]>div>div]:flex-none max-md:[&_[role=dialog]>div>div]:overflow-visible">
           <FurryClassSelectModal
             initialClass={savedRunSummary?.classId ?? classRef.current}
             savedRunSummary={savedRunSummary}
@@ -19661,7 +19689,16 @@ export function HollowDungeonGame({
             initialClass={hallOfGodsDraft.classId}
             initialBindings={hallOfGodsDraft.bindings}
             onChallengeBoss={startHallOfGodsDuel}
-            onClose={() => setHallOfGodsOpen(false)}
+            onClose={() => {
+              setHallOfGodsOpen(false);
+              if (floorMapRef.current?.floorCode === '众神殿堂' && !hallOfGodsRef.current?.active) {
+                simRef.current.keys.clear();
+                simRef.current.justPressed.clear();
+                clearAllTouchInputs();
+                showClassSelectRef.current = true;
+                setSelectedClass(null);
+              }
+            }}
           />
         </Suspense>
       )}
@@ -19670,11 +19707,11 @@ export function HollowDungeonGame({
       {selectedClass && trainingMode && trainingPickerOpen && (
         <div
           onClick={() => setTrainingPickerOpen(false)}
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-[#06050c]/82 p-2.5 sm:p-3"
+          className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2.5 sm:p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-4xl"
+            className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-4xl"
           >
             {/* Header */}
             <div className="px-modal-head flex-nowrap px-4 py-2.5">
@@ -19868,7 +19905,7 @@ export function HollowDungeonGame({
       {/* Endless Abyss Tower Floor Clear Intermission Reward Modal */}
       {selectedClass && endlessTowerInfo.active && endlessIntermission && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl">
+          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl">
             <div className="px-modal-head flex-nowrap gap-2 px-4 py-2.5">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="dungeon" size={18} />
@@ -20139,7 +20176,7 @@ export function HollowDungeonGame({
       {/* Endless Abyss Tower Run Defeat Summary Modal */}
       {selectedClass && endlessTowerInfo.active && endlessGameOver && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
+          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center">
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="dungeon" size={17} />
@@ -20222,7 +20259,7 @@ export function HollowDungeonGame({
       {/* Celebratory Boss Rush 5/5 Clear Banner Modal */}
       {selectedClass && bossRushInfo.active && bossRushInfo.cleared && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-lg text-center">
+          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-lg text-center">
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name="crown" size={18} />
@@ -20302,7 +20339,7 @@ export function HollowDungeonGame({
 
         return (
           <div className="fixed inset-0 z-[76] flex items-center justify-center overflow-y-auto bg-[#06050c]/86 p-2.5 sm:p-4">
-            <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-3xl text-center">
+            <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-3xl text-center">
               <div className="px-modal-head flex-nowrap gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="crown" size={18} />
@@ -20671,7 +20708,7 @@ export function HollowDungeonGame({
       {/* 3-Choice Roguelike Relic Synergy Draft Modal (Elite & Boss Clear Reward!) */}
       {relicDraftChoices && relicDraftChoices.length > 0 && (
         <div className="fixed inset-0 z-[75] flex items-center justify-center overflow-y-auto bg-[#06050c]/84 p-2.5 sm:p-4">
-          <div className="px-modal my-auto max-h-[calc(100dvh-16px)] w-full max-w-2xl text-center">
+          <div className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-2xl text-center">
             <div className="px-modal-head flex-nowrap justify-center">
               <h3 className="flex min-w-0 items-center justify-center gap-1.5 text-base font-black text-[var(--px-head-fg)]">
                 <PixelUiIcon name={bossRushInfo.active ? 'crown' : 'sparkle'} size={17} />

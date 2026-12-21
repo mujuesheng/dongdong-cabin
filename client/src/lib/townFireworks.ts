@@ -26,6 +26,7 @@ const REF_W = 1280;
 const REF_H = 720;
 const MAX_SPARKS = 640;
 const MAX_ROCKETS = 24;
+const MAX_PENDING_LAUNCHES = 24;
 const MAX_CONCURRENT_VOICES = 6;
 const MIN_AUDIO_INTERVAL_MS = 32;
 
@@ -133,6 +134,10 @@ function pick<T>(arr: readonly T[]): T {
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   try {
+    if (audioCtx && audioCtx.state === 'closed') {
+      audioCtx = null;
+      cachedNoiseBuffer = null;
+    }
     if (!audioCtx) {
       const Ctor =
         window.AudioContext ||
@@ -188,17 +193,26 @@ function canPlayVoice(): boolean {
 
 function playLaunchWhoosh(withAudio: boolean): void {
   const vol = getEffectiveVolume(withAudio);
-  if (vol <= 0 || !canPlayVoice()) return;
+  if (vol <= 0) return;
+
+  let voiceReleased = true;
+  const releaseVoice = () => {
+    if (voiceReleased) return;
+    voiceReleased = true;
+    activeVoices = Math.max(0, activeVoices - 1);
+  };
 
   try {
     const ctx = ensureAudioContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const noiseBuf = getNoiseBuffer(ctx);
     if (!noiseBuf) return;
+    if (!canPlayVoice()) return;
 
     const now = ctx.currentTime;
     const dur = 0.24;
     activeVoices += 1;
+    voiceReleased = false;
 
     const src = ctx.createBufferSource();
     src.buffer = noiseBuf;
@@ -220,7 +234,7 @@ function playLaunchWhoosh(withAudio: boolean): void {
     gain.connect(ctx.destination);
 
     src.onended = () => {
-      activeVoices = Math.max(0, activeVoices - 1);
+      releaseVoice();
       try {
         src.disconnect();
         filter.disconnect();
@@ -232,19 +246,37 @@ function playLaunchWhoosh(withAudio: boolean): void {
     src.start(now);
     src.stop(now + dur + 0.02);
   } catch {
-    activeVoices = Math.max(0, activeVoices - 1);
+    releaseVoice();
   }
 }
 
 function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): void {
   const vol = getEffectiveVolume(withAudio);
-  if (vol <= 0 || !canPlayVoice()) return;
+  if (vol <= 0) return;
+
+  let voiceReleased = true;
+  const releaseVoice = () => {
+    if (voiceReleased) return;
+    voiceReleased = true;
+    activeVoices = Math.max(0, activeVoices - 1);
+  };
 
   try {
     const ctx = ensureAudioContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
+    if (!canPlayVoice()) return;
+
     const now = ctx.currentTime;
     activeVoices += 1;
+    voiceReleased = false;
+
+    let remainingSources = 0;
+    const onSourceFinished = () => {
+      remainingSources -= 1;
+      if (remainingSources <= 0) {
+        releaseVoice();
+      }
+    };
 
     // 1. Crisp low-mid pop thump
     const osc = ctx.createOscillator();
@@ -266,12 +298,21 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
 
     osc.connect(popGain);
     popGain.connect(ctx.destination);
+    remainingSources += 1;
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        popGain.disconnect();
+      } catch {
+        // Ignore teardown issues
+      }
+      onSourceFinished();
+    };
     osc.start(now);
     osc.stop(now + 0.15);
 
     // 2. Crisp pixel crackle bursts (bandpass noise)
     const noiseBuf = getNoiseBuffer(ctx);
-    let lastNode: AudioScheduledSourceNode = osc;
     if (noiseBuf) {
       const crackleCount = pattern === 'golden_willow' ? 3 : 2;
       for (let i = 0; i < crackleCount; i++) {
@@ -293,16 +334,22 @@ function playBurstPopAndCrackle(pattern: FireworkPattern, withAudio: boolean): v
         nSrc.connect(hp);
         hp.connect(nGain);
         nGain.connect(ctx.destination);
+        remainingSources += 1;
+        nSrc.onended = () => {
+          try {
+            nSrc.disconnect();
+            hp.disconnect();
+            nGain.disconnect();
+          } catch {
+            // Ignore teardown issues
+          }
+          onSourceFinished();
+        };
         nSrc.start(now + delay, Math.random() * 0.15, crackDur + 0.01);
-        lastNode = nSrc;
       }
     }
-
-    lastNode.onended = () => {
-      activeVoices = Math.max(0, activeVoices - 1);
-    };
   } catch {
-    activeVoices = Math.max(0, activeVoices - 1);
+    releaseVoice();
   }
 }
 
@@ -784,6 +831,9 @@ export function launchFireworkShow(count = 5, withAudio = true): void {
     if (delayMs <= 0) {
       spawnRocketNow(xNorm, yNorm, pattern, withAudio);
     } else {
+      if (pendingLaunches.length >= MAX_PENDING_LAUNCHES) {
+        pendingLaunches.shift();
+      }
       pendingLaunches.push({
         delayMs,
         xNorm,

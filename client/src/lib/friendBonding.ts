@@ -11,6 +11,14 @@ import type { PixelUiIconName } from '../components/PixelUiIcons';
 
 export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
 export const FRIEND_BOND_CHANGED_EVENT = 'dongdong:friend-bond-changed';
+export const DAILY_FREE_WARM_TEA_LIMIT = 2;
+
+function getFriendBondLocalDateKey(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export type FriendBondId =
   | 'dongdong'
@@ -55,7 +63,7 @@ export const FRIEND_GIFTS: readonly FriendGiftDef[] = [
     cost: 0,
     bondXp: 15,
     reactionAction: 'sip_tea',
-    desc: '免费暖心热茶，小酌一口增加 15 点羁绊值。',
+    desc: '免费暖心热茶，小酌一口增加 15 点羁绊值（每位亲友每日限 2 杯）。',
   },
   {
     id: 'ramen_bowl',
@@ -534,6 +542,8 @@ export interface FriendBondProgress {
   giftsGiven: number;
   lastGiftAt?: number;
   giftCounts?: Partial<Record<FriendGiftId, number>>;
+  freeTeaDate?: string;
+  freeTeaCount?: number;
 }
 
 function sanitizeProgress(raw: unknown): FriendBondProgress | null {
@@ -567,11 +577,22 @@ function sanitizeProgress(raw: unknown): FriendBondProgress | null {
     }
   }
 
+  const freeTeaDate =
+    typeof obj.freeTeaDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.freeTeaDate.trim())
+      ? obj.freeTeaDate.trim()
+      : undefined;
+  const freeTeaCount =
+    typeof obj.freeTeaCount === 'number' && Number.isFinite(obj.freeTeaCount)
+      ? Math.max(0, Math.floor(obj.freeTeaCount))
+      : undefined;
+
   return {
     xp,
     giftsGiven,
     ...(lastGiftAt !== undefined ? { lastGiftAt } : {}),
     ...(giftCounts ? { giftCounts } : {}),
+    ...(freeTeaDate !== undefined ? { freeTeaDate } : {}),
+    ...(freeTeaDate !== undefined && freeTeaCount !== undefined ? { freeTeaCount } : {}),
   };
 }
 
@@ -592,11 +613,27 @@ export function loadFriendBondState(): Record<string, FriendBondProgress> {
       if (!prev) {
         out[canonical] = sanitized;
       } else {
+        const mergedFreeTeaDate =
+          (prev.freeTeaDate ?? '') >= (sanitized.freeTeaDate ?? '')
+            ? prev.freeTeaDate
+            : sanitized.freeTeaDate;
+        const mergedFreeTeaCount =
+          mergedFreeTeaDate
+            ? prev.freeTeaDate === mergedFreeTeaDate && sanitized.freeTeaDate === mergedFreeTeaDate
+              ? Math.max(prev.freeTeaCount ?? 0, sanitized.freeTeaCount ?? 0)
+              : prev.freeTeaDate === mergedFreeTeaDate
+                ? prev.freeTeaCount
+                : sanitized.freeTeaCount
+            : undefined;
         out[canonical] = {
           xp: Math.max(prev.xp, sanitized.xp),
           giftsGiven: Math.max(prev.giftsGiven, sanitized.giftsGiven),
           lastGiftAt: Math.max(prev.lastGiftAt ?? 0, sanitized.lastGiftAt ?? 0) || undefined,
           giftCounts: { ...(prev.giftCounts ?? {}), ...(sanitized.giftCounts ?? {}) },
+          ...(mergedFreeTeaDate ? { freeTeaDate: mergedFreeTeaDate } : {}),
+          ...(mergedFreeTeaDate && mergedFreeTeaCount !== undefined
+            ? { freeTeaCount: mergedFreeTeaCount }
+            : {}),
         };
       }
     }
@@ -676,6 +713,30 @@ export interface FriendBondInfo {
   maxBondTitle: string;
   maxBondQuote: string;
   tierMilestoneQuote?: string;
+  freeTeaUsedToday: number;
+  freeTeaRemainingToday: number;
+  freeTeaDailyLimit: number;
+}
+
+export function getFriendDailyFreeTeaStatus(
+  friendId: string,
+  now: Date = new Date()
+): { usedToday: number; remainingToday: number; dailyLimit: number } {
+  const canonical = resolveFriendBondId(friendId);
+  if (!canonical) {
+    return { usedToday: 0, remainingToday: 0, dailyLimit: DAILY_FREE_WARM_TEA_LIMIT };
+  }
+  const todayKey = getFriendBondLocalDateKey(now);
+  const progress = loadFriendBondState()[canonical];
+  const usedToday =
+    progress && progress.freeTeaDate === todayKey
+      ? Math.min(DAILY_FREE_WARM_TEA_LIMIT, Math.max(0, Math.floor(progress.freeTeaCount ?? 0)))
+      : 0;
+  return {
+    usedToday,
+    remainingToday: Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - usedToday),
+    dailyLimit: DAILY_FREE_WARM_TEA_LIMIT,
+  };
 }
 
 export function getFriendBondInfo(friendId: string): FriendBondInfo {
@@ -692,6 +753,9 @@ export function getFriendBondInfo(friendId: string): FriendBondInfo {
       title: BASE_LEVEL_TITLES[0],
       maxBondTitle: '',
       maxBondQuote: '',
+      freeTeaUsedToday: 0,
+      freeTeaRemainingToday: 0,
+      freeTeaDailyLimit: DAILY_FREE_WARM_TEA_LIMIT,
     };
   }
 
@@ -703,6 +767,12 @@ export function getFriendBondInfo(friendId: string): FriendBondInfo {
     ? profile.maxBondTitle
     : BASE_LEVEL_TITLES[Math.max(0, Math.min(BASE_LEVEL_TITLES.length - 1, level - 1))];
   const tierMilestoneQuote = getFriendBondMilestoneLine(canonical, level);
+  const todayKey = getFriendBondLocalDateKey();
+  const freeTeaUsedToday =
+    progress.freeTeaDate === todayKey
+      ? Math.min(DAILY_FREE_WARM_TEA_LIMIT, Math.max(0, Math.floor(progress.freeTeaCount ?? 0)))
+      : 0;
+  const freeTeaRemainingToday = Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - freeTeaUsedToday);
 
   return {
     friendId: canonical,
@@ -716,6 +786,9 @@ export function getFriendBondInfo(friendId: string): FriendBondInfo {
     maxBondTitle: profile.maxBondTitle,
     maxBondQuote: profile.maxBondQuote,
     ...(tierMilestoneQuote ? { tierMilestoneQuote } : {}),
+    freeTeaUsedToday,
+    freeTeaRemainingToday,
+    freeTeaDailyLimit: DAILY_FREE_WARM_TEA_LIMIT,
   };
 }
 
@@ -730,6 +803,7 @@ export interface GiveFriendGiftResult {
   milestoneMessage?: string;
   xpGained?: number;
   coinsLeft?: number;
+  freeTeaRemainingToday?: number;
 }
 
 function hasBuiltStarlightGarlandDirect(): boolean {
@@ -783,6 +857,23 @@ export function giveFriendGift(
   const prevLevelInfo = computeLevelFromXp(prev.xp);
 
   const currentCoins = getTownHoneyCoins();
+  const todayKey = getFriendBondLocalDateKey();
+  const freeTeaUsedBefore =
+    prev.freeTeaDate === todayKey ? Math.max(0, Math.floor(prev.freeTeaCount ?? 0)) : 0;
+
+  if (giftId === 'warm_tea' && freeTeaUsedBefore >= DAILY_FREE_WARM_TEA_LIMIT) {
+    return {
+      ok: false,
+      error: `今日免费暖茶已达上限（${DAILY_FREE_WARM_TEA_LIMIT}/${DAILY_FREE_WARM_TEA_LIMIT}），明天再来或赠礼吧`,
+      replyText: '',
+      reactionAction: gift.reactionAction,
+      leveledUp: false,
+      newLevel: prevLevelInfo.level,
+      coinsLeft: currentCoins,
+      freeTeaRemainingToday: 0,
+    };
+  }
+
   if (gift.cost > 0 && currentCoins < gift.cost) {
     return {
       ok: false,
@@ -804,6 +895,14 @@ export function giveFriendGift(
     ...(prev.giftCounts ?? {}),
     [giftId]: (prev.giftCounts?.[giftId] ?? 0) + 1,
   };
+  const nextFreeTeaDate = giftId === 'warm_tea' ? todayKey : prev.freeTeaDate;
+  const nextFreeTeaCount =
+    giftId === 'warm_tea' ? freeTeaUsedBefore + 1 : prev.freeTeaCount;
+  const freeTeaRemainingToday = Math.max(
+    0,
+    DAILY_FREE_WARM_TEA_LIMIT -
+      (nextFreeTeaDate === todayKey ? Math.max(0, Math.floor(nextFreeTeaCount ?? 0)) : 0)
+  );
 
   const nextState: Record<string, FriendBondProgress> = {
     ...state,
@@ -812,6 +911,10 @@ export function giveFriendGift(
       giftsGiven: nextGiftsGiven,
       lastGiftAt: Date.now(),
       giftCounts: nextGiftCounts,
+      ...(nextFreeTeaDate ? { freeTeaDate: nextFreeTeaDate } : {}),
+      ...(nextFreeTeaDate && nextFreeTeaCount !== undefined
+        ? { freeTeaCount: nextFreeTeaCount }
+        : {}),
     },
   };
   saveFriendBondState(nextState);
@@ -850,6 +953,7 @@ export function giveFriendGift(
     ...(milestoneMessage ? { milestoneMessage } : {}),
     xpGained,
     coinsLeft,
+    freeTeaRemainingToday,
   };
 }
 

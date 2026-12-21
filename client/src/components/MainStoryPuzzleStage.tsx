@@ -9,7 +9,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Lightbulb, RotateCcw } from 'lucide-react';
+import { Lightbulb, RotateCcw, X } from 'lucide-react';
 import type {
   CompassAlignPuzzleSpec,
   EvidenceDeductionPuzzleSpec,
@@ -25,6 +25,7 @@ import { PixelUiIcon } from './PixelUiIcons';
 export interface MainStoryPuzzleStageProps {
   puzzle: StoryPuzzleSpec;
   onSolved: () => void;
+  onCancel?: () => void;
 }
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -922,24 +923,47 @@ const LanternMatrixPuzzle: React.FC<{
 
 const BELL_FREQS = [523.25, 587.33, 659.25, 783.99, 880.0]; // C5 D5 E5 G5 A5
 
+let sharedChimeAudioCtx: AudioContext | null = null;
+
+function getSharedChimeAudioCtx(): AudioContext | null {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedChimeAudioCtx || sharedChimeAudioCtx.state === 'closed') {
+    sharedChimeAudioCtx = new AudioCtx();
+  }
+  return sharedChimeAudioCtx;
+}
+
 function playChimeTone(bellIdx: number): void {
   try {
     const sfxVol = soundEngine.getEffectiveSfxVolume();
     if (sfxVol <= 0.001) return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
-    gain.gain.setValueAtTime(Math.max(0.001, 0.16 * sfxVol), ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.44);
-    window.setTimeout(() => void ctx.close(), 520);
+    const ctx = getSharedChimeAudioCtx();
+    if (!ctx) return;
+    const scheduleTone = () => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = BELL_FREQS[bellIdx] ?? 523.25;
+      gain.gain.setValueAtTime(Math.max(0.001, 0.16 * sfxVol), now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
+      osc.start(now);
+      osc.stop(now + 0.44);
+    };
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(scheduleTone).catch(() => soundEngine.playEasterEggChime());
+    } else {
+      scheduleTone();
+    }
   } catch {
     soundEngine.playEasterEggChime();
   }
@@ -1135,6 +1159,7 @@ const RhythmChimePuzzle: React.FC<{
 export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
   puzzle,
   onSolved,
+  onCancel,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [showHint, setShowHint] = useState(false);
@@ -1180,6 +1205,12 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
         if (document.fullscreenElement) {
           return;
         }
+        if (onCancel) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          soundEngine.playClick();
+          onCancel();
+        }
         return;
       }
       if (
@@ -1200,7 +1231,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [isSolved]);
+  }, [isSolved, onCancel]);
 
   const hintMessage = getPuzzleHintMessage(puzzle);
 
@@ -1211,7 +1242,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`机关互动 · ${puzzle.title}`}
-      className="px-modal mx-auto flex max-h-[min(92dvh,calc(100dvh-64px))] w-full max-w-[680px] flex-col overflow-hidden text-[#3b210e]"
+      className="px-modal mx-auto flex max-h-[min(92%,calc(100%-64px))] w-full max-w-[680px] flex-col overflow-hidden text-[#3b210e]"
       style={
         {
           '--px-ink': '#2a170b',
@@ -1264,6 +1295,20 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
             <RotateCcw className="h-3 w-3 shrink-0" />
             <span>重置机关</span>
           </button>
+          {onCancel && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                onCancel();
+              }}
+              className="px-close !h-6 !w-6 shrink-0"
+              aria-label="退出机关"
+              title="退出机关 (Esc)"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -1264,11 +1264,27 @@ export function AquariumModal({
       pelletsTowardsNextRef.current = updatedDaily.pelletsTowardsNext;
       fishRef.current = buildTankFishList(updated.caughtFish);
     };
+    const onCoinsChanged = () => {
+      setHoneyCoins(getTownHoneyCoins());
+    };
     window.addEventListener('storage', onStorage);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     return () => {
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     };
   }, [open]);
+
+  // Keep honey coin balance synchronized even across mount/unmount or external wallet payouts
+  useEffect(() => {
+    const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
+    window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('storage', syncCoins);
+    return () => {
+      window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('storage', syncCoins);
+    };
+  }, []);
 
   // Measure tank stage so canvas always fills its stage generously at 720:380 (never squished!)
   useEffect(() => {
@@ -2384,7 +2400,7 @@ export function AquariumModal({
         {/* ==================== Viewport-Fit Main Content ==================== */}
         <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 items-stretch [[data-px-fullscreen=true]_&]:gap-3.5">
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden items-stretch [[data-px-fullscreen=true]_&]:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
@@ -2510,11 +2526,11 @@ export function AquariumModal({
                 </div>
               )}
 
-              {/* Playful Feeding Combo Pill (Bottom-Right of Tank when fish are munching) */}
+              {/* Playful Feeding Combo Pill (Top-Right of Tank, cleanly separated from bottom welcome banner & top-left inspector) */}
               {feedingCombo > 0 && (
                 <div
                   className={`pointer-events-none absolute right-2.5 z-20 inline-flex items-center gap-1 border-2 border-[#0a1f30] px-2.5 py-1 text-xs font-black tabular-nums shadow-[3px_3px_0_0_rgba(10,31,48,0.65)] ${
-                    hasCaughtAnyFish ? 'bottom-2.5' : 'bottom-14'
+                    toast ? 'top-10' : 'top-2.5'
                   } ${
                     feedingCombo >= 10
                       ? 'bg-[#fde047] text-[#451a03]'
@@ -2553,7 +2569,7 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:min-h-0 lg:overflow-y-auto flex flex-col gap-2">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:overflow-y-auto flex flex-col gap-1.5 pr-0.5">
             {/* Feeding & Tank Controls Panel */}
             <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0">
               <div className="flex items-center gap-1.5">
@@ -2681,7 +2697,7 @@ export function AquariumModal({
 
             {/* Selected Fish Info Card */}
             {selectedEntry && selectedRarity && (
-              <div className="px-card p-2.5 flex flex-1 min-h-0 flex-col justify-between gap-1.5">
+              <div className="px-card shrink-0 p-2 flex flex-col justify-between gap-1.5">
                 <div className="flex items-start gap-2">
                   <div
                     className="w-14 h-12 flex items-center justify-center border-2 border-[#0a1f30] shrink-0 shadow-[inset_0_2px_0_rgba(255,255,255,0.45)]"

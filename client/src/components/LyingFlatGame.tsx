@@ -208,6 +208,7 @@ interface SimState {
   emergencyRepairCdMs: number;
   hunterRageCdMs: number;
   hunterRecallCdMs: number;
+  hunterRepathCdMs: number;
   roomAttackMs: Record<string, number>;
   keys: Set<string>;
   uidSeq: number;
@@ -322,6 +323,96 @@ function canHunterStepAt(sim: SimState, wx: number, wy: number): boolean {
     return false;
   }
   return true;
+}
+
+function findHunterPath(
+  sim: SimState,
+  goalTx: number,
+  goalTy: number
+): Array<{ tx: number; ty: number }> {
+  const curT = worldToTile(sim.hunter.x, sim.hunter.y);
+  const insideRm = findRoomContainingTile(sim.rooms, curT.tx, curT.ty);
+  const allowDoor =
+    insideRm && (!insideRm.doorClosed || insideRm.isBreached)
+      ? { tx: insideRm.doorTx, ty: insideRm.doorTy }
+      : undefined;
+  return findTilePath(sim.grid, curT.tx, curT.ty, goalTx, goalTy, allowDoor);
+}
+
+function stepHunterWithCollision(
+  sim: SimState,
+  vx: number,
+  vy: number,
+  dtSec: number
+): boolean {
+  const h = sim.hunter;
+  let moved = false;
+  if (vx !== 0) {
+    const nx = h.x + vx * dtSec;
+    if (canHunterStepAt(sim, nx, h.y)) {
+      h.x = nx;
+      moved = true;
+    }
+  }
+  if (vy !== 0) {
+    const ny = h.y + vy * dtSec;
+    if (canHunterStepAt(sim, h.x, ny)) {
+      h.y = ny;
+      moved = true;
+    }
+  }
+  if (Math.abs(vx) > 0.5) {
+    h.facing = vx < 0 ? -1 : 1;
+  }
+  return moved;
+}
+
+function steerHunterTowardAdjacentWalkable(
+  sim: SimState,
+  goalX: number,
+  goalY: number,
+  speed: number,
+  dtSec: number
+): boolean {
+  const h = sim.hunter;
+  const curT = worldToTile(h.x, h.y);
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  let bestTarget: { x: number; y: number; dist: number } | null = null;
+  for (const [ox, oy] of dirs) {
+    const ntx = curT.tx + ox;
+    const nty = curT.ty + oy;
+    const tile = sim.grid[nty]?.[ntx];
+    if (tile !== 'hallway' && tile !== 'fountain') continue;
+    const center = tileToWorldCenter(ntx, nty);
+    if (!canHunterStepAt(sim, center.x, center.y)) continue;
+    const dist = Math.hypot(goalX - center.x, goalY - center.y);
+    if (!bestTarget || dist < bestTarget.dist) {
+      bestTarget = { x: center.x, y: center.y, dist };
+    }
+  }
+  if (!bestTarget) return false;
+  const dx = bestTarget.x - h.x;
+  const dy = bestTarget.y - h.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= 0.5) return false;
+  const stepSpeed = Math.min(speed, d / Math.max(dtSec, 0.001));
+  if (stepHunterWithCollision(sim, (dx / d) * stepSpeed, (dy / d) * stepSpeed, dtSec)) {
+    return true;
+  }
+  // If currently wedged on a wall corner, nudge cleanly toward the verified walkable neighbor center
+  if (!canHunterStepAt(sim, h.x, h.y)) {
+    const step = Math.min(d, speed * dtSec);
+    h.x += (dx / d) * step;
+    h.y += (dy / d) * step;
+    if (Math.abs(dx) > 0.5) h.facing = dx < 0 ? -1 : 1;
+    return true;
+  }
+  return false;
 }
 
 const BUILDING_CODEX_TIPS: Readonly<Record<BuildingKind, string>> = {
@@ -576,6 +667,7 @@ function createFreshSimulation(
     emergencyRepairCdMs: 0,
     hunterRageCdMs: 0,
     hunterRecallCdMs: 0,
+    hunterRepathCdMs: 0,
     roomAttackMs: {},
     keys: new Set<string>(),
     uidSeq: 1,
@@ -1677,7 +1769,7 @@ export function LyingFlatGame({
   const handleUpgradeBed = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached) return;
     if (room.bedLevel >= MAX_BED_LEVEL) {
       showHotkeyToast(`床铺已达当前最高等级 (Lv.${room.bedLevel})`, 'max', 1800);
       return;
@@ -1722,7 +1814,7 @@ export function LyingFlatGame({
   const handleUpgradeDoor = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached) return;
     if (room.doorLevel >= MAX_DOOR_LEVEL) {
       showHotkeyToast(`铁门已达当前最高等级 (Lv.${room.doorLevel})`, 'max', 1800);
       return;
@@ -1775,7 +1867,15 @@ export function LyingFlatGame({
   const handleEmergencyRepair = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room || sim.emergencyRepairCdMs > 0 || room.doorHp >= room.doorMaxHp) return;
+    if (
+      sim.phase !== 'playing' ||
+      !room ||
+      room.isBreached ||
+      sim.emergencyRepairCdMs > 0 ||
+      room.doorHp >= room.doorMaxHp
+    ) {
+      return;
+    }
     sim.emergencyRepairCdMs = EMERGENCY_REPAIR_CD_MS;
     room.repairBoostMs = 4200;
     const healAmt = Math.round(room.doorMaxHp * 0.28);
@@ -1796,7 +1896,7 @@ export function LyingFlatGame({
   const handleQuickRepairAction = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached) return;
 
     if (room.doorHp < room.doorMaxHp && sim.emergencyRepairCdMs <= 0) {
       handleEmergencyRepair();
@@ -1853,7 +1953,7 @@ export function LyingFlatGame({
   const handleBuildOnSelected = (kind: BuildingKind) => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room || !sim.selectedTile) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached || !sim.selectedTile) return;
     const { tx, ty } = sim.selectedTile;
     if (!room.tiles.some((t) => t.tx === tx && t.ty === ty)) return;
     if (room.buildings.some((b) => b.tx === tx && b.ty === ty)) return;
@@ -1939,7 +2039,7 @@ export function LyingFlatGame({
   const handleUpgradeSelectedBuilding = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room || !sim.selectedTile) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached || !sim.selectedTile) return;
     const b = room.buildings.find(
       (x) => x.tx === sim.selectedTile!.tx && x.ty === sim.selectedTile!.ty
     );
@@ -2025,7 +2125,7 @@ export function LyingFlatGame({
   const handleSellSelectedBuilding = () => {
     const sim = simRef.current;
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room || !sim.selectedTile) return;
+    if (sim.phase !== 'playing' || !room || room.isBreached || !sim.selectedTile) return;
     const idx = room.buildings.findIndex(
       (x) => x.tx === sim.selectedTile!.tx && x.ty === sim.selectedTile!.ty
     );
@@ -2063,7 +2163,7 @@ export function LyingFlatGame({
     if (sim.phase !== 'playing' || sim.mode === 'hunter') return;
     const player = sim.occupants.find((o) => o.isPlayer);
     const room = sim.rooms.find((r) => r.id === sim.playerRoomId);
-    if (!room || !player?.inBed) {
+    if (!room || room.isBreached || !player?.inBed) {
       showHotkeyToast('请先进入宿舍躺下后再使用 [U] 升级', 'info', 1700);
       return;
     }
@@ -2500,8 +2600,8 @@ export function LyingFlatGame({
     } else if (sim.mode !== 'hunter' && h.hp / h.maxHp < 0.26 && h.state !== 'retreatHeal') {
       h.state = 'retreatHeal';
       h.targetRoomId = null;
-      const curT = worldToTile(h.x, h.y);
-      h.path = findTilePath(sim.grid, curT.tx, curT.ty, sim.fountainCenter.tx, sim.fountainCenter.ty);
+      h.path = findHunterPath(sim, sim.fountainCenter.tx, sim.fountainCenter.ty);
+      sim.hunterRepathCdMs = 400;
       setBanner('猎梦者被打成残血，正逃回中央血泉回血！', '#f9a8d4', 2800);
     }
   };
@@ -4129,6 +4229,7 @@ export function LyingFlatGame({
         if (h.shockAnimMs > 0) h.shockAnimMs = Math.max(0, h.shockAnimMs - dtMs);
         if (h.atkCdMs > 0) h.atkCdMs = Math.max(0, h.atkCdMs - dtMs);
         if (h.shockCdMs > 0) h.shockCdMs = Math.max(0, h.shockCdMs - dtMs);
+        if (sim.hunterRepathCdMs > 0) sim.hunterRepathCdMs = Math.max(0, sim.hunterRepathCdMs - dtMs);
 
         if (h.state !== 'waiting' && sim.mode !== 'hunter') {
           const effSpeed =
@@ -4141,19 +4242,49 @@ export function LyingFlatGame({
               const dx = nxt.x - h.x;
               const dy = nxt.y - h.y;
               const d = Math.hypot(dx, dy);
-              if (d < 8) h.path.shift();
-              else {
-                h.x += (dx / d) * effSpeed * 1.15 * dtSec;
-                h.y += (dy / d) * effSpeed * 1.15 * dtSec;
-                h.facing = dx < 0 ? -1 : 1;
+              if (d < 8) {
+                h.path.shift();
+              } else {
+                const moved = stepHunterWithCollision(
+                  sim,
+                  (dx / d) * effSpeed * 1.15,
+                  (dy / d) * effSpeed * 1.15,
+                  dtSec
+                );
+                if (!moved && sim.hunterRepathCdMs <= 0) {
+                  h.path = findHunterPath(sim, sim.fountainCenter.tx, sim.fountainCenter.ty);
+                  sim.hunterRepathCdMs = 400;
+                }
               }
             } else {
               const dx = fc.x - h.x;
               const dy = fc.y - h.y;
               const d = Math.hypot(dx, dy);
               if (d > 14) {
-                h.x += (dx / d) * effSpeed * dtSec;
-                h.y += (dy / d) * effSpeed * dtSec;
+                const curT = worldToTile(h.x, h.y);
+                const nearFountain =
+                  (curT.tx === sim.fountainCenter.tx && curT.ty === sim.fountainCenter.ty) ||
+                  d <= TILE_SIZE * 1.25;
+                if (nearFountain) {
+                  const stepSpeed = Math.min(effSpeed, d / Math.max(dtSec, 0.001));
+                  stepHunterWithCollision(sim, (dx / d) * stepSpeed, (dy / d) * stepSpeed, dtSec);
+                } else {
+                  if (sim.hunterRepathCdMs <= 0) {
+                    h.path = findHunterPath(sim, sim.fountainCenter.tx, sim.fountainCenter.ty);
+                    sim.hunterRepathCdMs = 400;
+                  }
+                  if (h.path.length === 0) {
+                    const moved = stepHunterWithCollision(
+                      sim,
+                      (dx / d) * effSpeed,
+                      (dy / d) * effSpeed,
+                      dtSec
+                    );
+                    if (!moved) {
+                      steerHunterTowardAdjacentWalkable(sim, fc.x, fc.y, effSpeed, dtSec);
+                    }
+                  }
+                }
               } else {
                 // Heal rapidly at Blood Fountain!
                 h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.22 * dtSec);
@@ -4184,16 +4315,23 @@ export function LyingFlatGame({
                   player.alive = false;
                   finishGame(false, '未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
                 } else {
-                  h.x += (dx / d) * effSpeed * dtSec;
-                  h.y += (dy / d) * effSpeed * dtSec;
+                  const moved = stepHunterWithCollision(
+                    sim,
+                    (dx / d) * effSpeed,
+                    (dy / d) * effSpeed,
+                    dtSec
+                  );
+                  if (!moved) {
+                    steerHunterTowardAdjacentWalkable(sim, player.x, player.y, effSpeed, dtSec);
+                  }
                 }
               }
             } else {
               const chosen = occupied[Math.floor(Math.random() * occupied.length)];
               h.targetRoomId = chosen.id;
-              const curT = worldToTile(h.x, h.y);
               const outT = getDoorOutsideTile(chosen);
-              h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+              h.path = findHunterPath(sim, outT.tx, outT.ty);
+              sim.hunterRepathCdMs = 400;
               h.state = 'chaseRoom';
             }
           } else if (h.state === 'chaseRoom') {
@@ -4215,9 +4353,17 @@ export function LyingFlatGame({
                 if (d < 8) {
                   h.path.shift();
                 } else {
-                  h.x += (dx / d) * effSpeed * dtSec;
-                  h.y += (dy / d) * effSpeed * dtSec;
-                  h.facing = dx < 0 ? -1 : 1;
+                  const moved = stepHunterWithCollision(
+                    sim,
+                    (dx / d) * effSpeed,
+                    (dy / d) * effSpeed,
+                    dtSec
+                  );
+                  if (!moved && sim.hunterRepathCdMs <= 0) {
+                    const outT = getDoorOutsideTile(targetRoom);
+                    h.path = findHunterPath(sim, outT.tx, outT.ty);
+                    sim.hunterRepathCdMs = 400;
+                  }
                 }
               } else {
                 const outT = getDoorOutsideTile(targetRoom);
@@ -4233,12 +4379,44 @@ export function LyingFlatGame({
                 } else {
                   const curT = worldToTile(h.x, h.y);
                   if ((curT.tx === outT.tx && curT.ty === outT.ty) || d <= TILE_SIZE * 1.5) {
-                    const step = Math.min(d, effSpeed * dtSec);
-                    h.x += (dx / d) * step;
-                    h.y += (dy / d) * step;
-                    if (Math.abs(dx) > 0.5) h.facing = dx < 0 ? -1 : 1;
+                    const stepSpeed = Math.min(effSpeed, d / Math.max(dtSec, 0.001));
+                    stepHunterWithCollision(sim, (dx / d) * stepSpeed, (dy / d) * stepSpeed, dtSec);
                   } else {
-                    h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+                    if (sim.hunterRepathCdMs <= 0) {
+                      const nextPath = findHunterPath(sim, outT.tx, outT.ty);
+                      sim.hunterRepathCdMs = 400;
+                      if (nextPath.length > 0) {
+                        h.path = nextPath;
+                      } else {
+                        const altRooms = sim.rooms
+                          .filter((r) => r.id !== targetRoom.id && r.ownerId && !r.isBreached)
+                          .sort((a, b) => {
+                            const pa = tileToWorldCenter(a.doorTx, a.doorTy);
+                            const pb = tileToWorldCenter(b.doorTx, b.doorTy);
+                            return Math.hypot(pa.x - h.x, pa.y - h.y) - Math.hypot(pb.x - h.x, pb.y - h.y);
+                          });
+                        for (const alt of altRooms) {
+                          const altOut = getDoorOutsideTile(alt);
+                          const altPath = findHunterPath(sim, altOut.tx, altOut.ty);
+                          if (altPath.length > 0) {
+                            h.targetRoomId = alt.id;
+                            h.path = altPath;
+                            break;
+                          }
+                        }
+                      }
+                    }
+                    if (h.path.length === 0) {
+                      const moved = stepHunterWithCollision(
+                        sim,
+                        (dx / d) * effSpeed,
+                        (dy / d) * effSpeed,
+                        dtSec
+                      );
+                      if (!moved) {
+                        steerHunterTowardAdjacentWalkable(sim, outPos.x, outPos.y, effSpeed, dtSec);
+                      }
+                    }
                   }
                 }
               }
@@ -4251,9 +4429,9 @@ export function LyingFlatGame({
               const outT = getDoorOutsideTile(targetRoom);
               const outPos = tileToWorldCenter(outT.tx, outT.ty);
               if (Math.hypot(outPos.x - h.x, outPos.y - h.y) > 26) {
-                const curT = worldToTile(h.x, h.y);
                 h.state = 'chaseRoom';
-                h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+                h.path = findHunterPath(sim, outT.tx, outT.ty);
+                sim.hunterRepathCdMs = 400;
               } else {
                 const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
                 h.facing = dPos.x >= h.x ? 1 : -1;
@@ -5867,7 +6045,7 @@ export function LyingFlatGame({
               />
               <div
                 role="menu"
-                className="px-float-drawer absolute top-full right-0 z-[80] mt-1.5 flex max-h-[calc(100dvh-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100vw-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
+                className="px-float-drawer fixed top-12 right-2 z-[80] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:540px)]:grid [@media(max-height:540px)]:w-[min(320px,calc(100%-20px))] [@media(max-height:540px)]:grid-cols-2 [@media(max-height:540px)]:gap-1.5"
               >
               {hud.phase === 'playing' && (
                 <button
@@ -7610,11 +7788,11 @@ export function LyingFlatGame({
         {/* Honey Coin Permanent Shop & Dormitory Skins Modal */}
         {shopOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/82 p-2"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
             onClick={() => setShopOpen(false)}
           >
             <div
-              className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-4xl"
+              className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-4xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
@@ -7899,11 +8077,11 @@ export function LyingFlatGame({
         {/* Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
         {codexOpen && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/82 p-2"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
             onClick={() => setCodexOpen(false)}
           >
             <div
-              className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-5xl"
+              className="px-modal my-auto max-h-[calc(100%-16px)] w-full max-w-5xl"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}

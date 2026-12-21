@@ -10,14 +10,21 @@
  * Strictly collects and restores only `dongdong_*` and `furry_town_*` localStorage keys.
  */
 
+import { EDITION } from './editionConfig';
 import { isManagedSaveKey } from '../utils/saveIntegrity';
-import { saveActiveSlotSnapshot } from './saveSlotManager';
+import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
 
 const SYNC_APP_ID = 'dongdong-cabin';
 
-const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set([
+const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_demidovich_ai_cfg_v1',
+]);
+
+const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
+  ...SLOT_PRESERVED_PREF_KEYS,
   'furry_town_settings_v1',
-  'dongdong_audio_prefs_v1',
+  'lying_flat_bgm_muted',
+  'lying_flat_bgm_volume',
 ]);
 
 export type SyncCodeFormat = 'DDC1' | 'DDC0';
@@ -162,7 +169,7 @@ function collectDongdongLocalStorage(): { data: Record<string, string>; keyCount
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key && isManagedSaveKey(key)) {
+      if (key && isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key)) {
         keys.push(key);
       }
     }
@@ -292,7 +299,7 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   if (appId !== SYNC_APP_ID) {
     return {
       ok: false,
-      error: `同步码应用标识不匹配（非《东东的小屋》官方同步码）。`,
+      error: `同步码应用标识不匹配（非${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}官方同步码）。`,
     };
   }
 
@@ -303,7 +310,12 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
 
   const safeData: Record<string, string> = {};
   for (const [k, v] of Object.entries(rawDict as Record<string, unknown>)) {
-    if (typeof k === 'string' && isManagedSaveKey(k) && typeof v === 'string') {
+    if (
+      typeof k === 'string' &&
+      isManagedSaveKey(k) &&
+      !EXCLUDED_SECRET_KEYS.has(k) &&
+      typeof v === 'string'
+    ) {
       safeData[k] = v;
     }
   }
@@ -347,7 +359,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
   const storage = window.localStorage;
   const entriesToWrite: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(data)) {
-    if (isManagedSaveKey(key) && typeof value === 'string') {
+    if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
       entriesToWrite.push([key, value]);
     }
   }
@@ -359,7 +371,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
   const previousSnapshot = new Map<string, string>();
   for (let i = 0; i < storage.length; i += 1) {
     const existingKey = storage.key(i);
-    if (existingKey && isManagedSaveKey(existingKey)) {
+    if (existingKey && isManagedSaveKey(existingKey) && !EXCLUDED_SECRET_KEYS.has(existingKey)) {
       const existingValue = storage.getItem(existingKey);
       if (existingValue !== null) {
         previousSnapshot.set(existingKey, existingValue);
@@ -386,12 +398,10 @@ export function applyCompactSyncData(data: Record<string, string>): number {
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {
-      if (!previousSnapshot.has(key)) {
-        try {
-          storage.removeItem(key);
-        } catch {
-          // Best-effort rollback
-        }
+      try {
+        storage.removeItem(key);
+      } catch {
+        // Best-effort rollback
       }
     }
     for (const [key, prevVal] of previousSnapshot.entries()) {

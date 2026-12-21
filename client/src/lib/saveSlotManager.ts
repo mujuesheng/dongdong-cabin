@@ -59,9 +59,43 @@ export const SLOT_EXTRA_KEYS = [
   'furry_town_world_lore_v1',
 ] as const;
 
+/**
+ * Global user/device preferences (audio, keybinds, touch controls, VN speed,
+ * rendering/calibration, and AI API config) that MUST persist across save-slot
+ * creation, switching, duplication, and deletion instead of being wiped or
+ * overwritten per slot.
+ */
+export const SLOT_PRESERVED_PREF_KEYS = [
+  // Audio & BGM preferences
+  'dongdong_audio_prefs_v1',
+  'dongdong_world_bgm_v1',
+  'dongdong_jukebox_mode_v1',
+  'dongdong_dungeon_bgm_muted',
+  'dongdong_dungeon_bgm_vol',
+  // Keybinds & touch control preferences
+  'dongdong_dungeon_keybinds_v1',
+  'dongdong_dungeon_touch_pref_v1',
+  'dongdong_dorm_touch_pref_v1',
+  'dongdong_touch_controls_enabled_v1',
+  'dongdong_touch_controls_layout_v1',
+  // UI, feel, calibration, VN speed & rendering preferences
+  'dongdong_vn_auto_speed_v1',
+  'dongdong_webgl2_prefs_v1',
+  'dongdong_dungeon_feel_v1',
+  'dongdong_dungeon_bottombar_collapsed_v1',
+  'dongdong_gacha_lighting_v1',
+  'dongdong_monopoly_speed_v1',
+  'dongdong_rhythm_offset_ms_v1',
+  'dongdong_cmd_recent_v1',
+  // User AI provider / API key configuration
+  'dongdong_demidovich_ai_cfg_v1',
+] as const;
+
 const SLOT_EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_EXTRA_KEYS);
+const SLOT_PRESERVED_PREF_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_PRESERVED_PREF_KEYS);
 
 function isSlotManagedKey(key: string): boolean {
+  if (SLOT_PRESERVED_PREF_KEY_SET.has(key)) return false;
   return key.startsWith(DONGDONG_KEY_PREFIX) || SLOT_EXTRA_KEY_SET.has(key);
 }
 

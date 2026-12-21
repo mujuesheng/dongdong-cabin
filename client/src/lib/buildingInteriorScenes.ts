@@ -639,6 +639,22 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
   tavern_interior: [],
 };
 
+export const INTERIOR_PLAYER_CLONE_NPC_ID: Readonly<
+  Partial<Record<CharacterConfig['species'], string>>
+> = {
+  dongdong: 'npc_dongdong',
+  cuicuisha: 'npc_cuicuisha',
+  mingsu: 'npc_mingsu',
+  xiaoyu: 'npc_xiaoyu',
+  ramian: 'npc_ramian',
+  rf_cui: 'npc_rf_cui',
+  lingxun: 'npc_lingxun',
+};
+
+export function getInteriorPlayerCloneNpcId(species: CharacterConfig['species']): string | null {
+  return INTERIOR_PLAYER_CLONE_NPC_ID[species] ?? null;
+}
+
 export const BUILDING_INTERIOR_COLLISIONS: Readonly<Record<BuildingInteriorId, ZoneCollisionMap>> = {
   barn: {
     bounds: { x: 36, y: 222, w: 568, h: 122 },
@@ -6707,9 +6723,10 @@ export function renderBuildingInteriorScene(
   }
 
   // 2. Depth-sort player, companion pet, interior-exclusive NPCs, and living tavern patrons by foot Y!
-  // Strictly honor `absentInteriorNpcs` so an NPC visiting Windwhisper Tavern NEVER duplicates in their own shop!
+  // Strictly honor `absentInteriorNpcs` and player-species deduplication so an NPC NEVER clones the player or duplicates across rooms!
+  const playerCloneNpcId = getInteriorPlayerCloneNpcId(character.species);
   const npcs = BUILDING_INTERIOR_NPCS[buildingId].filter(
-    (npc) => !absentInteriorNpcs?.has(npc.id)
+    (npc) => !absentInteriorNpcs?.has(npc.id) && npc.id !== playerCloneNpcId
   );
   const drawables: Array<{ y: number; draw: () => void }> = [];
 

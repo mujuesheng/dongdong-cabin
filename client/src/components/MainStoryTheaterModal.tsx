@@ -848,7 +848,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[54px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
+        className="pointer-events-auto fixed top-[54px] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -956,7 +956,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             }`}
           >
             <PixelUiIcon name={confirmSkipArmed ? 'warning' : 'play'} size={9} />
-            <span>{confirmSkipArmed ? '再点确认跳过' : '跳过'}</span>
+            <span>{confirmSkipArmed ? '确认跳过' : '跳过'}</span>
           </button>
         )}
         <button
@@ -1010,7 +1010,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           data-no-scrim="true"
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"
         >
-          <MainStoryPuzzleStage puzzle={node.puzzle} onSolved={handlePuzzleSolved} />
+          <MainStoryPuzzleStage
+            puzzle={node.puzzle}
+            onSolved={handlePuzzleSolved}
+            onCancel={onClose}
+          />
         </div>
       )}
 
@@ -1022,7 +1026,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         >
           <div
             data-no-fullscreen="true"
-            className="max-h-[min(92dvh,calc(100dvh-104px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
+            className="max-h-[min(92%,calc(100%-104px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
             style={{
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
             }}
@@ -1188,21 +1192,21 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed z-20 flex max-h-[calc(96dvh-62px)] cursor-pointer flex-col transition-all duration-200"
+          className="pointer-events-auto fixed z-20 flex max-h-[calc(96%-62px)] cursor-pointer flex-col transition-all duration-200"
           style={
             isNarratorBeat
               ? {
                   left: '50%',
                   top: chapterBanner ? '22%' : '16%',
                   transform: 'translateX(-50%)',
-                  width: 'min(480px, 88vw)',
-                  maxHeight: 'calc(96dvh - 132px)',
+                  width: 'min(480px, 88%)',
+                  maxHeight: 'calc(96% - 132px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,
                   bottom: `${bubblePos.bottomPct}%`,
                   transform: 'translateX(-50%)',
-                  width: 'min(410px, 82vw)',
+                  width: 'min(410px, 82%)',
                 }
           }
         >
@@ -1340,7 +1344,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96dvh-62px)] max-w-3xl cursor-pointer flex-col"
+          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-[min(42rem,calc(100%-240px))] cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (
             <div

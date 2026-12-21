@@ -338,13 +338,17 @@ if (typeof window !== 'undefined') {
       'story_snow_fox',
       'mystery_fox_miko',
     ]);
-    preloadNb3PetAccessorySheet();
   });
 }
+
+const SPRITE_RETRY_DELAY_MS = 5000;
+const SPRITE_MAX_RETRIES = 2;
 
 interface CachedSprite {
   img: HTMLImageElement;
   status: 'loading' | 'ready' | 'error';
+  errorAtMs?: number;
+  retries?: number;
 }
 
 const spriteCache = new Map<string, CachedSprite>();
@@ -369,26 +373,57 @@ interface GaitState {
 
 const gaitTracker = new Map<string, GaitState>();
 
+function nowTimestampMs(): number {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+function createCachedSpriteEntry(src: string, retries: number): CachedSprite {
+  const img = new Image();
+  img.decoding = 'async';
+  const entry: CachedSprite = { img, status: 'loading', retries };
+  img.onload = () => {
+    if (img.naturalWidth > 0) {
+      entry.status = 'ready';
+    } else {
+      entry.status = 'error';
+      entry.errorAtMs = nowTimestampMs();
+    }
+  };
+  img.onerror = () => {
+    entry.status = 'error';
+    entry.errorAtMs = nowTimestampMs();
+  };
+  img.src = src;
+  return entry;
+}
+
+function canRetryCachedSprite(entry: CachedSprite): boolean {
+  if (entry.status !== 'error') return false;
+  const retries = entry.retries ?? 0;
+  if (retries >= SPRITE_MAX_RETRIES || entry.errorAtMs === undefined) return false;
+  return nowTimestampMs() - entry.errorAtMs >= SPRITE_RETRY_DELAY_MS;
+}
+
 function getOrLoadSprite(file: string): CachedSprite | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   // The default Dongdong walk and pose sheets are byte-identical to the hoodie versions.
   if (file === 'player_dongdong') file = 'player_dongdong_hoodie';
   if (file === 'player_dongdong_actions') file = 'player_dongdong_hoodie_actions';
+  const ver = file.startsWith('pet_') ? '20261221_pet_hd256_v1' : '20261217_cal_v6';
   let entry = spriteCache.get(file);
-  if (!entry) {
-    const img = new Image();
-    img.decoding = 'async';
-    entry = { img, status: 'loading' };
-    img.onload = () => {
-      if (entry) entry.status = img.naturalWidth > 0 ? 'ready' : 'error';
-    };
-    img.onerror = () => {
-      if (entry) entry.status = 'error';
-    };
-    const ver = file.startsWith('pet_') ? '20261221_pet_hd256_v1' : '20261217_cal_v6';
-    img.src = `./sprites/nb3/${file}.webp?v=${ver}`;
-    spriteCache.set(file, entry);
+  if (entry) {
+    if (canRetryCachedSprite(entry)) {
+      const nextRetries = (entry.retries ?? 0) + 1;
+      entry = createCachedSpriteEntry(
+        `./sprites/nb3/${file}.webp?v=${ver}&retry=${nextRetries}`,
+        nextRetries
+      );
+      spriteCache.set(file, entry);
+    }
+    return entry;
   }
+  entry = createCachedSpriteEntry(`./sprites/nb3/${file}.webp?v=${ver}`, 0);
+  spriteCache.set(file, entry);
   return entry;
 }
 
@@ -536,20 +571,21 @@ const action8fCache = new Map<string, CachedSprite>();
 
 function getOrLoadAction8f(key: string): CachedSprite | null {
   if (!READY_8F_ACTIONS.has(key)) return null;
-  let entry = action8fCache.get(key);
-  if (entry) return entry;
   if (typeof Image === 'undefined') return null;
-
-  const img = new Image();
-  entry = { img, status: 'loading' };
+  let entry = action8fCache.get(key);
+  if (entry) {
+    if (canRetryCachedSprite(entry)) {
+      const nextRetries = (entry.retries ?? 0) + 1;
+      entry = createCachedSpriteEntry(
+        `./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`,
+        nextRetries
+      );
+      action8fCache.set(key, entry);
+    }
+    return entry;
+  }
+  entry = createCachedSpriteEntry(`./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}`, 0);
   action8fCache.set(key, entry);
-  img.onload = () => {
-    if (entry) entry.status = img.naturalWidth > 0 ? 'ready' : 'error';
-  };
-  img.onerror = () => {
-    if (entry) entry.status = 'error';
-  };
-  img.src = `./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}`;
   return entry;
 }
 
@@ -1111,18 +1147,18 @@ export function drawNb3Sprite(
   const absTurn = Math.abs(gait.turnX);
   let turnScaleX = absTurn < 0.99 ? Math.max(0.45, absTurn) : 1;
   let scaleY = 1;
-  if (hasFrontIdleFrame && gait.poseSwitchMs > 0) {
-    const sinceSwitch = nowMs - gait.poseSwitchMs;
-    if (sinceSwitch >= 0 && sinceSwitch < 105) {
-      const p = sinceSwitch / 105;
-      const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
-      // Gentle cosine ease: 0.80 -> 1.0 + subtle foot-planted settle squash when stopping
-      turnScaleX = Math.min(turnScaleX, 0.80 + 0.20 * ease);
-      if (!isMovingNow) {
-        const settle = Math.sin(Math.PI * p) * 0.035;
-        turnScaleX *= 1 + settle;
-        scaleY = 1 - settle;
-      }
+  const sinceSwitch = nowMs - gait.poseSwitchMs;
+  const inPoseSwitch =
+    hasFrontIdleFrame && gait.poseSwitchMs > 0 && sinceSwitch >= 0 && sinceSwitch < 105;
+  if (inPoseSwitch) {
+    const p = sinceSwitch / 105;
+    const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+    // Gentle cosine ease: 0.80 -> 1.0 + subtle foot-planted settle squash when stopping
+    turnScaleX = Math.min(turnScaleX, 0.80 + 0.20 * ease);
+    if (!isMovingNow) {
+      const settle = Math.sin(Math.PI * p) * 0.035;
+      turnScaleX *= 1 + settle;
+      scaleY = 1 - settle;
     }
   } else if (isMovingNow && meta.frames === 8) {
     // Subtle 2% stride squash on foot-plant frames (0, 4) & lift on passing frames (2, 6) for weighty gait

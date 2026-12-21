@@ -12,10 +12,60 @@ const FOCUSABLE_SELECTOR =
 
 const MODAL_SCOPE_SELECTOR = '.px-modal, [role="dialog"], [data-gamepad-scope="modal"]';
 
-function isEditableElement(el: Element | null): el is HTMLElement {
+function isEditableElement(el: Element | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
   const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = ((el as HTMLInputElement).type || 'text').toLowerCase();
+    return (
+      type !== 'range' &&
+      type !== 'checkbox' &&
+      type !== 'radio' &&
+      type !== 'button' &&
+      type !== 'submit' &&
+      type !== 'reset'
+    );
+  }
+  return false;
+}
+
+function stepRangeInput(input: HTMLInputElement, dir: 'left' | 'right'): boolean {
+  const prev = input.value;
+  const min = input.min !== '' ? Number(input.min) : 0;
+  const max = input.max !== '' ? Number(input.max) : 100;
+  const stepAttr = input.step && input.step !== 'any' ? Number(input.step) : 1;
+  const baseStep = Number.isFinite(stepAttr) && stepAttr > 0 ? stepAttr : 1;
+  const rangeSpan = Number.isFinite(max - min) && max > min ? max - min : 100;
+  const stepCount =
+    baseStep < rangeSpan / 20 ? Math.max(1, Math.round(rangeSpan / 20 / baseStep)) : 1;
+  try {
+    if (dir === 'right') {
+      input.stepUp(stepCount);
+    } else {
+      input.stepDown(stepCount);
+    }
+  } catch {
+    const curVal = Number(prev) || min;
+    const nextVal = Math.max(
+      min,
+      Math.min(max, curVal + (dir === 'right' ? 1 : -1) * baseStep * stepCount)
+    );
+    input.value = String(nextVal);
+  }
+  const next = input.value;
+  if (next === prev) return false;
+  const nativeSetter = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value'
+  )?.set;
+  if (nativeSetter) {
+    nativeSetter.call(input, next);
+  }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
 }
 
 function prefersReducedMotion(): boolean {
@@ -44,7 +94,25 @@ function isElementDisabledOrInert(el: HTMLElement): boolean {
   return Boolean(el.closest('[aria-hidden="true"], [inert], [hidden]'));
 }
 
-function isElementVisible(el: HTMLElement, boundary?: HTMLElement | null): boolean {
+function hasBlockedAncestor(el: HTMLElement): boolean {
+  let parent: HTMLElement | null = el.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const pStyle = window.getComputedStyle(parent);
+    if (
+      pStyle.display === 'none' ||
+      pStyle.visibility === 'hidden' ||
+      pStyle.visibility === 'collapse' ||
+      pStyle.pointerEvents === 'none' ||
+      Number.parseFloat(pStyle.opacity || '1') <= 0.01
+    ) {
+      return true;
+    }
+    parent = parent.parentElement;
+  }
+  return false;
+}
+
+function isElementVisible(el: HTMLElement, _boundary?: HTMLElement | null): boolean {
   if (!el.isConnected) return false;
   if (isElementDisabledOrInert(el)) return false;
   if (el.getClientRects().length === 0) return false;
@@ -62,74 +130,80 @@ function isElementVisible(el: HTMLElement, boundary?: HTMLElement | null): boole
   if (rect.width < 10 || rect.height < 10) {
     return false;
   }
-  // Ensure no ancestor inside the modal scope is faded out completely
-  let parent: HTMLElement | null = el.parentElement;
-  while (parent && parent !== boundary && parent !== document.body) {
-    const pStyle = window.getComputedStyle(parent);
-    if (
-      pStyle.display === 'none' ||
-      pStyle.visibility === 'hidden' ||
-      Number.parseFloat(pStyle.opacity || '1') <= 0.01
-    ) {
-      return false;
-    }
-    parent = parent.parentElement;
-  }
-  return true;
+  return !hasBlockedAncestor(el);
 }
 
-function getEffectiveZIndex(el: HTMLElement): number {
-  let maxZ = el.matches('.px-modal[data-px-fullscreen="true"]') ? 80 : 0;
+interface StackingLayer {
+  el: HTMLElement;
+  z: number;
+}
+
+function getStackingChain(el: HTMLElement): StackingLayer[] {
+  const chain: StackingLayer[] = [];
   let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body && cur !== document.documentElement) {
+  while (
+    cur &&
+    cur !== document.body &&
+    cur !== document.documentElement &&
+    cur.id !== 'root'
+  ) {
     const style = window.getComputedStyle(cur);
-    if (style.position !== 'static' && style.zIndex !== 'auto') {
+    if (style.zIndex !== 'auto') {
       const parsed = Number.parseInt(style.zIndex, 10);
-      if (Number.isFinite(parsed) && parsed > maxZ) {
-        maxZ = parsed;
+      if (Number.isFinite(parsed)) {
+        chain.push({ el: cur, z: parsed });
       }
     }
     cur = cur.parentElement;
   }
-  return maxZ;
+  chain.reverse();
+  if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
+    chain.push({ el, z: 80 });
+  }
+  return chain;
+}
+
+function compareOverlayStackingOrder(a: HTMLElement, b: HTMLElement): number {
+  if (a === b) return 0;
+  const chainA = getStackingChain(a);
+  const chainB = getStackingChain(b);
+  const len = Math.max(chainA.length, chainB.length);
+  for (let i = 0; i < len; i++) {
+    const layerA = chainA[i];
+    const layerB = chainB[i];
+    if (layerA && layerB && layerA.el === layerB.el) continue;
+    const zA = layerA?.z ?? 0;
+    const zB = layerB?.z ?? 0;
+    if (zA !== zB) return zA - zB;
+    break;
+  }
+  const pos = a.compareDocumentPosition(b);
+  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+  return 0;
 }
 
 function isValidModalCandidate(el: HTMLElement): boolean {
   if (!el.isConnected) return false;
-  if (el.closest('[data-gamepad-owned="true"], [aria-hidden="true"], [inert]')) return false;
+  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
   const style = window.getComputedStyle(el);
   if (
     style.display === 'none' ||
     style.visibility === 'hidden' ||
+    style.visibility === 'collapse' ||
     style.pointerEvents === 'none' ||
     Number.parseFloat(style.opacity || '1') <= 0.01
   ) {
     return false;
   }
+  if (hasBlockedAncestor(el)) return false;
   const rect = el.getBoundingClientRect();
   return rect.width >= 120 && rect.height >= 60;
 }
 
 function findTopmostGamepadScope(): HTMLElement | null {
-  // 1. If any fullscreen .px-modal is open, lock focus strictly to the topmost fullscreen .px-modal.
-  const fullscreenModals = Array.from(
-    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
-  ).filter(isValidModalCandidate);
-
-  if (fullscreenModals.length > 0) {
-    let topFs = fullscreenModals[0];
-    let topZ = getEffectiveZIndex(topFs);
-    for (let i = 1; i < fullscreenModals.length; i++) {
-      const z = getEffectiveZIndex(fullscreenModals[i]);
-      if (z >= topZ) {
-        topZ = z;
-        topFs = fullscreenModals[i];
-      }
-    }
-    return topFs;
-  }
-
-  // 2. Otherwise collect all visible modal scopes and drop outer wrappers that contain an inner .px-modal/dialog.
+  // Rank ALL visible modal overlays (including [data-gamepad-owned="true"] and fullscreen modals)
+  // together by effective stacking-context z-index + DOM order FIRST.
   const rawCandidates = Array.from(
     document.querySelectorAll<HTMLElement>(MODAL_SCOPE_SELECTOR)
   ).filter(isValidModalCandidate);
@@ -139,33 +213,27 @@ function findTopmostGamepadScope(): HTMLElement | null {
   const leafCandidates = rawCandidates.filter(
     (candidate) => !rawCandidates.some((other) => other !== candidate && candidate.contains(other))
   );
+  if (leafCandidates.length === 0) return null;
 
-  let topmost = leafCandidates[0];
-  let topZ = getEffectiveZIndex(topmost);
-  for (let i = 1; i < leafCandidates.length; i++) {
-    const z = getEffectiveZIndex(leafCandidates[i]);
-    // Tie-break by later DOM order (topmost in same stacking context)
-    if (z >= topZ) {
-      topZ = z;
-      topmost = leafCandidates[i];
-    }
+  leafCandidates.sort(compareOverlayStackingOrder);
+  const topmost = leafCandidates[leafCandidates.length - 1] ?? null;
+  if (!topmost) return null;
+
+  // Yield cleanly when the true topmost overlay owns its own gamepad handling
+  if (topmost.closest('[data-gamepad-owned="true"]')) {
+    return null;
   }
-  return topmost ?? null;
+  return topmost;
 }
 
 function getHigherModalOverlays(scope: HTMLElement): Array<{ el: HTMLElement; rect: DOMRect }> {
-  const scopeZ = getEffectiveZIndex(scope);
   const higher: Array<{ el: HTMLElement; rect: DOMRect }> = [];
   const overlays = document.querySelectorAll<HTMLElement>(MODAL_SCOPE_SELECTOR);
   for (const overlay of overlays) {
     if (overlay === scope || overlay.contains(scope)) continue;
     if (!isValidModalCandidate(overlay)) continue;
     if (overlay.getAttribute('aria-modal') === 'false') continue;
-    const overlayZ = getEffectiveZIndex(overlay);
-    const isLaterInDom = Boolean(
-      scope.compareDocumentPosition(overlay) & Node.DOCUMENT_POSITION_FOLLOWING
-    );
-    if (overlayZ > scopeZ || (overlayZ === scopeZ && isLaterInDom)) {
+    if (compareOverlayStackingOrder(scope, overlay) < 0) {
       higher.push({ el: overlay, rect: overlay.getBoundingClientRect() });
     }
   }
@@ -376,23 +444,34 @@ export function GlobalGamepadFocusNavigator() {
       }
     };
 
-    // Guard against native focus drifting onto hidden background HUD buttons while a modal is open
+    // Guard against native focus drifting onto hidden background HUD buttons while a modal is open,
+    // and keep tracked focus synced when a modal (e.g. CommandPaletteModal) autofocuses an inner control.
     const handleFocusIn = (e: FocusEvent) => {
       if (!active) return;
       const scope = findTopmostGamepadScope();
       if (!scope) return;
       const target = e.target;
-      if (target instanceof HTMLElement && !scope.contains(target)) {
-        const focusables = getFocusableElements(scope);
-        const fallback =
-          focusedRef.current &&
-          scope.contains(focusedRef.current) &&
-          focusables.includes(focusedRef.current)
-            ? focusedRef.current
-            : pickPreferredInitialFocus(focusables);
-        if (fallback) {
-          applyFocus(fallback, scope);
+      if (!(target instanceof HTMLElement)) return;
+      if (scope.contains(target)) {
+        const el: HTMLElement = target;
+        if (focusedRef.current && focusedRef.current !== el) {
+          focusedRef.current.removeAttribute('data-gp-focus');
         }
+        focusedRef.current = el;
+        if (!isEditableElement(el)) {
+          el.setAttribute('data-gp-focus', 'true');
+        }
+        return;
+      }
+      const focusables = getFocusableElements(scope);
+      const fallback =
+        focusedRef.current &&
+        scope.contains(focusedRef.current) &&
+        focusables.includes(focusedRef.current)
+          ? focusedRef.current
+          : pickPreferredInitialFocus(focusables);
+      if (fallback) {
+        applyFocus(fallback, scope);
       }
     };
     document.addEventListener('focusin', handleFocusIn, true);
@@ -413,7 +492,11 @@ export function GlobalGamepadFocusNavigator() {
       if (lastScopeRef.current !== scope) {
         lastScopeRef.current = scope;
         setHasModalScope(true);
-        if (isEditableElement(document.activeElement) && scope.contains(document.activeElement)) {
+        if (
+          document.activeElement instanceof HTMLElement &&
+          isEditableElement(document.activeElement) &&
+          scope.contains(document.activeElement)
+        ) {
           focusedRef.current = document.activeElement;
           return;
         }
@@ -427,7 +510,9 @@ export function GlobalGamepadFocusNavigator() {
       if (focusables.length === 0) return;
 
       const activeEditableInScope =
-        isEditableElement(document.activeElement) && scope.contains(document.activeElement)
+        document.activeElement instanceof HTMLElement &&
+        isEditableElement(document.activeElement) &&
+        scope.contains(document.activeElement)
           ? document.activeElement
           : null;
 
@@ -469,6 +554,16 @@ export function GlobalGamepadFocusNavigator() {
               : null;
 
       if (dir && current) {
+        if (
+          (dir === 'left' || dir === 'right') &&
+          current instanceof HTMLInputElement &&
+          current.type === 'range'
+        ) {
+          if (stepRangeInput(current, dir)) {
+            soundEngine.playClick();
+          }
+          return;
+        }
         const next = pickSpatialNext(current, focusables, dir);
         if (next !== current) {
           soundEngine.playClick();
@@ -484,8 +579,12 @@ export function GlobalGamepadFocusNavigator() {
       }
 
       if (snap.justPressed.cancel) {
-        // Match Escape ergonomics: exit fullscreen first before closing the modal
-        if (scope.getAttribute('data-px-fullscreen') === 'true') {
+        // Match Escape ergonomics: exit fullscreen first before closing the modal,
+        // unless keybind capture is active (let Escape cancel keybind recording).
+        const isCapturingKeybind =
+          scope.getAttribute('data-keybind-capturing') === 'true' ||
+          Boolean(scope.closest('[data-keybind-capturing="true"]'));
+        if (scope.getAttribute('data-px-fullscreen') === 'true' && !isCapturingKeybind) {
           const fsBtn = scope.querySelector<HTMLElement>('.px-fullscreen-btn');
           if (fsBtn && isElementVisible(fsBtn, scope)) {
             fsBtn.click();

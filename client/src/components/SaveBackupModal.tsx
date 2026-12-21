@@ -15,7 +15,7 @@ import {
   type ExportSyncCodeResult,
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
-import { saveActiveSlotSnapshot } from '../lib/saveSlotManager';
+import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from '../lib/saveSlotManager';
 import { invalidateGameSettingsCache } from '../lib/gameSettings';
 import {
   downloadHonorCardPng,
@@ -243,6 +243,17 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
   return { label: key.replace(/^(dongdong_|furry_town_)/, ''), category: 'character_decor' };
 }
 
+const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_demidovich_ai_cfg_v1',
+]);
+
+const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
+  ...SLOT_PRESERVED_PREF_KEYS,
+  'furry_town_settings_v1',
+  'lying_flat_bgm_muted',
+  'lying_flat_bgm_volume',
+]);
+
 function scanLocalStorageSaves(): ScannedSaveEntry[] {
   if (typeof window === 'undefined') return [];
   const entries: ScannedSaveEntry[] = [];
@@ -250,7 +261,7 @@ function scanLocalStorageSaves(): ScannedSaveEntry[] {
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key || !isManagedSaveKey(key)) continue;
+      if (!key || !isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
       const value = storage.getItem(key);
       if (value === null) continue;
       const { label, category } = classifySaveKey(key);
@@ -330,7 +341,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const [honorCardUrl, setHonorCardUrl] = useState<string>('');
   const [honorCardRefreshedAt, setHonorCardRefreshedAt] = useState<string | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const syncVerifySeqRef = useRef<number>(0);
   const copyTimerRef = useRef<number | null>(null);
   const syncCopyTimerRef = useRef<number | null>(null);
   const exportTimerRef = useRef<number | null>(null);
@@ -373,8 +386,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
   // Debounced auto-verify when pasting a compact sync code
   useEffect(() => {
+    const seq = ++syncVerifySeqRef.current;
     const trimmed = syncPasteInput.trim();
     if (!trimmed) {
+      setSyncVerifying(false);
       setSyncPreview(null);
       setConfirmSyncRestore(false);
       return;
@@ -384,7 +399,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     setConfirmSyncRestore(false);
     const timer = window.setTimeout(async () => {
       const res = await previewCompactSyncCode(trimmed);
-      if (!cancelled) {
+      if (!cancelled && syncVerifySeqRef.current === seq) {
         setSyncPreview(res);
         setSyncVerifying(false);
       }
@@ -398,21 +413,36 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('[data-px-fullscreen="true"]');
-        if (fsModal) {
-          e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          return;
-        }
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Escape') return;
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable)
+      ) {
         e.preventDefault();
-        soundEngine.playClick();
-        onClose();
+        e.stopPropagation();
+        active.blur();
+        return;
       }
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalEl.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -558,11 +588,13 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, [syncExport]);
 
   const handleManualVerifySyncCode = useCallback(async () => {
+    const seq = ++syncVerifySeqRef.current;
     soundEngine.playClick();
     setImportError(null);
     setSyncVerifying(true);
     setConfirmSyncRestore(false);
     const res = await previewCompactSyncCode(syncPasteInput);
+    if (syncVerifySeqRef.current !== seq) return;
     setSyncPreview(res);
     setSyncVerifying(false);
     if (!res.ok) {
@@ -628,19 +660,19 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
-      const safeEntries = Object.entries(validation.entries).filter(([key]) =>
-        isManagedSaveKey(key)
+      const safeEntries = Object.entries(validation.entries).filter(
+        ([key]) => isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key)
       );
       const incomingKeySet = new Set(safeEntries.map(([key]) => key));
-      const preservedPrefKeys = new Set([
-        'furry_town_settings_v1',
-        'dongdong_audio_prefs_v1',
-      ]);
       const storage = window.localStorage;
       const previousSnapshot = new Map<string, string>();
       for (let i = 0; i < storage.length; i += 1) {
         const existingKey = storage.key(i);
-        if (existingKey && isManagedSaveKey(existingKey)) {
+        if (
+          existingKey &&
+          isManagedSaveKey(existingKey) &&
+          !EXCLUDED_SECRET_KEYS.has(existingKey)
+        ) {
           const existingVal = storage.getItem(existingKey);
           if (existingVal !== null) {
             previousSnapshot.set(existingKey, existingVal);
@@ -652,25 +684,23 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       let restoredBytes = 0;
       try {
         for (const existingKey of previousSnapshot.keys()) {
-          if (!incomingKeySet.has(existingKey) && !preservedPrefKeys.has(existingKey)) {
+          if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
             storage.removeItem(existingKey);
           }
         }
         for (const [key, value] of safeEntries) {
-          // Double guard: strictly only write managed live save keys
-          if (!isManagedSaveKey(key)) continue;
+          // Double guard: strictly only write managed non-secret live save keys
+          if (!isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
           storage.setItem(key, value);
           writtenKeys.push(key);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);
         }
       } catch {
         for (const key of writtenKeys) {
-          if (!previousSnapshot.has(key)) {
-            try {
-              storage.removeItem(key);
-            } catch {
-              // Best-effort rollback
-            }
+          try {
+            storage.removeItem(key);
+          } catch {
+            // Best-effort rollback
           }
         }
         for (const [key, prevVal] of previousSnapshot.entries()) {
@@ -785,7 +815,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -793,7 +823,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }}
     >
       {/* 16-Bit Cabin Oak & Parchment Save Vault */}
-      <div className="px-modal w-full max-w-3xl max-h-[96dvh]">
+      <div ref={modalRef} className="px-modal w-full max-w-3xl max-h-[96dvh]">
         {/* ==================== Slim Single-Line Oak Vault Header ==================== */}
         <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-3.5 !py-2">
           <div className="flex min-w-0 items-center gap-2">

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
@@ -194,6 +195,7 @@ interface CoralCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
   readonly altSpriteId?: string;
+  readonly altSpecies?: CharacterConfig['species'];
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
@@ -233,7 +235,8 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
   {
     id: 'coral_twilight_arcade_bet',
     spriteId: 'town_rf_cuimingzhe',
-    altSpriteId: 'town_cuicuisha',
+    altSpriteId: 'town_lingxun',
+    altSpecies: 'lingxun',
     species: 'rf_cui',
     keepWhenSameSpecies: true,
     name: '漂流瓶谜约',
@@ -533,7 +536,7 @@ export function PixelCoralIsland({
 
   // Preload NB3 cameo friend sprites & sync discovery state
   useEffect(() => {
-    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong', 'town_rf_cuimingzhe']);
+    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong', 'town_rf_cuimingzhe', 'town_lingxun']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         coral_cuicuisha_shells: isFriendCameoDiscovered('coral_cuicuisha_shells'),
@@ -1520,7 +1523,7 @@ export function PixelCoralIsland({
             { id: 'npc_dolphin', x: 318, y: 272 },
             { id: 'coconut_bar', x: 174, y: 272 },
             ...CORAL_CAMEOS.filter((c) => isCoralCameoVisible(c, characterRef.current.species)).map((c) => ({
-              id: c.species,
+              id: c.altSpecies && characterRef.current.species === c.species ? c.altSpecies : c.species,
               x: c.x,
               y: c.y,
             })),
@@ -2114,7 +2117,9 @@ export function PixelCoralIsland({
           aria-label="彩羽椰汁吧"
           data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="coral"
@@ -2202,7 +2207,9 @@ export function PixelCoralIsland({
           aria-label="星潮幽灵帆船栈桥"
           data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-px-theme="ghostship"
@@ -2306,7 +2313,9 @@ export function PixelCoralIsland({
           aria-label="珊瑚帆船码头"
           data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -2365,7 +2374,9 @@ export function PixelCoralIsland({
           aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
           data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
-          onClick={() => setActivePanel(null)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setActivePanel(null);
+          }}
         >
           <div
             className="px-modal w-full max-w-md"
@@ -2471,7 +2482,11 @@ export function PixelCoralIsland({
         </div>
       )}
 
-      <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendCameoDialogCard result={cameoResult} onClose={() => setCameoResult(null)} />,
+          document.body
+        )}
     </div>
   );
 }

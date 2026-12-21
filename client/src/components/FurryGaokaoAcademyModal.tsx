@@ -462,6 +462,7 @@ export function FurryGaokaoAcademyModal({
   const [wrongBattleDeck, setWrongBattleDeck] = useState<GaokaoQuestion[]>([]);
   const [wrongBattleIdx, setWrongBattleIdx] = useState<number>(0);
   const [wrongBattleSelected, setWrongBattleSelected] = useState<number | null>(null);
+  const [wrongBattleFirstMastery, setWrongBattleFirstMastery] = useState<boolean>(false);
   const [wrongBattleHint, setWrongBattleHint] = useState<boolean>(false);
   const [wrongBattleCleared, setWrongBattleCleared] = useState<number>(0);
 
@@ -1032,6 +1033,7 @@ export function FurryGaokaoAcademyModal({
       setWrongBattleDeck(shuffle(source));
       setWrongBattleIdx(0);
       setWrongBattleSelected(null);
+      setWrongBattleFirstMastery(false);
       setWrongBattleHint(false);
       setWrongBattleCleared(0);
       setWrongBattleActive(true);
@@ -1051,6 +1053,7 @@ export function FurryGaokaoAcademyModal({
       if (isCorrect) {
         soundEngine.playSecretUnlock();
         const isFirstMastery = !saveRef.current.masteredQuestionIds.includes(currentWrongQ.id);
+        setWrongBattleFirstMastery(isFirstMastery);
         if (isFirstMastery) {
           const updated = addTownHoneyCoins(3);
           setCoins(updated);
@@ -1074,6 +1077,7 @@ export function FurryGaokaoAcademyModal({
           };
         });
       } else {
+        setWrongBattleFirstMastery(false);
         soundEngine.playHurt();
       }
     },
@@ -1084,6 +1088,7 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     if (wrongBattleIdx + 1 >= wrongBattleDeck.length) {
       setWrongBattleActive(false);
+      setWrongBattleFirstMastery(false);
       if (wrongBattleCleared > 0) {
         koiRef.current?.victoryShower(0.5, 0.4, 48);
         showToast(`★ 错题消灭战完成！共消灭 ${wrongBattleCleared} 道错题！`);
@@ -1092,6 +1097,7 @@ export function FurryGaokaoAcademyModal({
     }
     setWrongBattleIdx((i) => i + 1);
     setWrongBattleSelected(null);
+    setWrongBattleFirstMastery(false);
     setWrongBattleHint(false);
   }, [showToast, wrongBattleCleared, wrongBattleDeck.length, wrongBattleIdx]);
 
@@ -2769,7 +2775,9 @@ export function FurryGaokaoAcademyModal({
                     <div className="border-2 border-emerald-400/65 bg-slate-900 p-3 space-y-2 gk-pop">
                       <div className="text-xs font-black text-emerald-200">
                         {wrongBattleSelected === currentWrongQ.correctIndex
-                          ? '✓ 啪！这道错题已被成功消灭，从错题本永久移除！+3 蜜罐币 +12 XP'
+                          ? wrongBattleFirstMastery
+                            ? '✓ 啪！这道错题已被成功消灭，从错题本永久移除！+3 蜜罐币 +12 XP'
+                            : '✓ 啪！这道错题已被成功消灭，从错题本永久移除！（本题首通奖励已领，本次巩固不重复发奖）'
                           : `× 还没彻底拿下，先保留在错题本里！正确答案：${OPTION_LETTERS[currentWrongQ.correctIndex]}`}
                       </div>
                       <p className="text-xs text-slate-200 leading-relaxed">

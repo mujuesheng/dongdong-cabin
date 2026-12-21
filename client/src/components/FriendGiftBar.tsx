@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FRIEND_BOND_CHANGED_EVENT,
   FRIEND_GIFTS,
@@ -391,7 +392,9 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       {/* 3 Compact Pixel-Icon Gift Buttons + Best Matching Cooked Dish Button (zero OS emojis) */}
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {FRIEND_GIFTS.map((gift) => {
-          const affordable = gift.cost === 0 || coins >= gift.cost;
+          const isFreeTea = gift.id === 'warm_tea';
+          const freeTeaExhausted = isFreeTea && info.freeTeaRemainingToday <= 0;
+          const affordable = !freeTeaExhausted && (gift.cost === 0 || coins >= gift.cost);
           const giftIcon: PixelUiIconName =
             gift.id === 'honey_cake'
               ? 'heart'
@@ -408,22 +411,35 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
             <button
               key={gift.id}
               type="button"
+              disabled={freeTeaExhausted}
               onClick={(e) => handleGift(e, gift.id)}
-              title={`${shortTitle}（+${gift.bondXp} 羁绊值）`}
+              title={
+                freeTeaExhausted
+                  ? `今日免费暖茶已达上限（${info.freeTeaDailyLimit}/${info.freeTeaDailyLimit}），明天再来或赠礼吧`
+                  : isFreeTea
+                    ? `${shortTitle}（+${gift.bondXp} 羁绊值 · 今日剩余 ${info.freeTeaRemainingToday}/${info.freeTeaDailyLimit}）`
+                    : `${shortTitle}（+${gift.bondXp} 羁绊值）`
+              }
               className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black transition active:translate-y-[1px] ${
-                affordable
-                  ? gift.id === 'honey_cake'
-                    ? 'border-[#b45309] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'
-                    : gift.id === 'ramen_bowl'
-                      ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12] hover:bg-[#fed7aa]'
-                      : 'border-[#593318] bg-[#fffbeb] text-[#593318] hover:bg-[#fef3c7]'
-                  : 'border-[#a8a29e] bg-[#f5f5f4] text-[#78716c] opacity-75 hover:opacity-90'
+                freeTeaExhausted
+                  ? 'cursor-not-allowed border-[#a8a29e] bg-[#f5f5f4] text-[#78716c] opacity-65'
+                  : affordable
+                    ? gift.id === 'honey_cake'
+                      ? 'border-[#b45309] bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'
+                      : gift.id === 'ramen_bowl'
+                        ? 'border-[#9a3412] bg-[#ffedd5] text-[#7c2d12] hover:bg-[#fed7aa]'
+                        : 'border-[#593318] bg-[#fffbeb] text-[#593318] hover:bg-[#fef3c7]'
+                    : 'border-[#a8a29e] bg-[#f5f5f4] text-[#78716c] opacity-75 hover:opacity-90'
               }`}
             >
               <PixelUiIcon name={giftIcon} size={11} />
               <span>{shortTitle}</span>
               {gift.cost === 0 ? (
-                <span className="opacity-80">(免费)</span>
+                <span className="tabular-nums opacity-80">
+                  {freeTeaExhausted
+                    ? '(今日已满)'
+                    : `(免费 ${info.freeTeaRemainingToday}/${info.freeTeaDailyLimit})`}
+                </span>
               ) : (
                 <span className="inline-flex items-center gap-0.5 opacity-90">
                   ({gift.cost}
@@ -458,13 +474,17 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
           </button>
         )}
       </div>
-      {info.isMax && info.friendId && (
-        <FriendBondMemoryModal
-          open={memoryOpen}
-          friendId={info.friendId}
-          onClose={() => setMemoryOpen(false)}
-        />
-      )}
+      {info.isMax &&
+        info.friendId &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <FriendBondMemoryModal
+            open={memoryOpen}
+            friendId={info.friendId}
+            onClose={() => setMemoryOpen(false)}
+          />,
+          document.body
+        )}
     </div>
   );
 };

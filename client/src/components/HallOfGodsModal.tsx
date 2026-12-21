@@ -394,7 +394,7 @@ export function HallOfGodsModal({
         ref={modalRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="px-modal my-auto flex max-h-[96dvh] w-full max-w-6xl flex-col outline-none"
+        className="px-modal my-auto flex max-h-[96%] w-full max-w-6xl flex-col outline-none"
       >
         {/* Strictly Single-Line Stone Header (zero <p> subtitle; auto-injected fullscreen btn sits before .px-close) */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4">

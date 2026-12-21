@@ -354,6 +354,18 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [firstClearBonus, setFirstClearBonus] = useState<boolean>(false);
 
   const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
+  const mutedRef = useRef<boolean>(muted);
+  mutedRef.current = muted;
+  const isAudioMuted = () => mutedRef.current || worldBgmEngine.getStatus().muted;
+  const handleToggleMute = useCallback(() => {
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    if (worldBgmEngine.getStatus().muted !== nextMuted) {
+      worldBgmEngine.setMuted(nextMuted);
+    }
+  }, []);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const [showHints, setShowHints] = useState<boolean>(false);
   const [showDeathGallery, setShowDeathGallery] = useState<boolean>(false);
   const [showActDrawer, setShowActDrawer] = useState<boolean>(false);
@@ -545,7 +557,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   useEffect(() => {
     const player = audioRef.current;
     if (!player) return;
-    player.setMuted(muted || worldBgmEngine.getStatus().muted);
+    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    player.setMuted(effectiveMuted);
+    if (!effectiveMuted) {
+      player.unlock();
+    }
   }, [muted]);
 
   useEffect(() => {
@@ -614,7 +630,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       const act = book.acts[clampedIdx];
       if (!act) return;
 
-      horrorAudio.playWoodDoorCreak();
+      if (!isAudioMuted()) horrorAudio.playWoodDoorCreak();
       pendingPostWalkRef.current = false;
       setActiveMinigame(null);
 
@@ -738,7 +754,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     }
 
     // Play material-accurate foley SFX
-    playBeatFoleySfx(currentBeat);
+    if (!isAudioMuted()) playBeatFoleySfx(currentBeat);
   }, [currentBeat, phase, currentAct]);
 
   // ---- Typewriter Effect ----
@@ -786,18 +802,20 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     }
 
     // Material-accurate foley SFX per book/stage mechanism
-    if (book.id === 'moshi') {
-      horrorAudio.playLeverPull();
-      horrorAudio.playHeavyStoneSlide(1.3);
-    } else if (book.id === 'zhenjiaqianjin') {
-      horrorAudio.playLeverPull();
-      horrorAudio.playLockUnlock();
-    } else if (currentAct.stage === 'bedroom_night') {
-      horrorAudio.playWoodDoorCreak();
-    } else if (currentAct.stage === 'exam_hall') {
-      horrorAudio.playPaperRustle();
-    } else {
-      horrorAudio.playMetalClank();
+    if (!isAudioMuted()) {
+      if (book.id === 'moshi') {
+        horrorAudio.playLeverPull();
+        horrorAudio.playHeavyStoneSlide(1.3);
+      } else if (book.id === 'zhenjiaqianjin') {
+        horrorAudio.playLeverPull();
+        horrorAudio.playLockUnlock();
+      } else if (currentAct.stage === 'bedroom_night') {
+        horrorAudio.playWoodDoorCreak();
+      } else if (currentAct.stage === 'exam_hall') {
+        horrorAudio.playPaperRustle();
+      } else {
+        horrorAudio.playMetalClank();
+      }
     }
 
     if (currentAct.walkObjective) {
@@ -822,8 +840,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const handleMinigameComplete = useCallback(
     (_gameId: MysteryMinigameId) => {
       setActiveMinigame(null);
-      horrorAudio.playLockUnlock();
-      horrorAudio.playHeavyStoneSlide(1.8);
+      if (!isAudioMuted()) {
+        horrorAudio.playLockUnlock();
+        horrorAudio.playHeavyStoneSlide(1.8);
+      }
 
       // Trigger cinematic close-up zoom, mechanical rumble shake & animated stage mechanism ONLY once (one-shot)!
       if (!liveRef.current.climaxMechanismOpen) {
@@ -886,7 +906,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       return;
     }
 
-    horrorAudio.playPaperRustle();
+    if (!isAudioMuted()) horrorAudio.playPaperRustle();
     if (beatIndex + 1 < activeBeats.length) {
       setTypedChars(0);
       setBeatIndex((i) => i + 1);
@@ -926,8 +946,10 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         if (firstClear && book.clearRewardCoins > 0) {
           addTownHoneyCoins(book.clearRewardCoins);
         }
-        horrorAudio.playLockUnlock();
-        soundEngine.playSecretUnlock();
+        if (!isAudioMuted()) {
+          horrorAudio.playLockUnlock();
+          soundEngine.playSecretUnlock();
+        }
         koiRef.current?.victoryShower(0.5, 0.55, 36);
         setPhase('ending');
       }
@@ -1056,13 +1078,15 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         };
 
         // 16+ Horror Jumpscare Stinger + Material-Accurate Foley + Close-Up Impact Shot!
-        horrorAudio.playJumpscareStinger();
-        if (gag === 'freeze') {
-          horrorAudio.playGlassChime();
-        } else if (gag === 'truck' || gag === 'security') {
-          horrorAudio.playMetalClank();
-        } else if (gag === 'zap') {
-          horrorAudio.playStaticBurst(0.35);
+        if (!isAudioMuted()) {
+          horrorAudio.playJumpscareStinger();
+          if (gag === 'freeze') {
+            horrorAudio.playGlassChime();
+          } else if (gag === 'truck' || gag === 'security') {
+            horrorAudio.playMetalClank();
+          } else if (gag === 'zap') {
+            horrorAudio.playStaticBurst(0.35);
+          }
         }
         triggerCinematicShot(liveRef.current.cinematicCam, {
           focusX: tx,
@@ -1126,7 +1150,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // ---- Instant Zero-Frustration Rewind to Current Act Choice ----
   const handleRewindChoice = useCallback(() => {
     if (!currentAct) return;
-    horrorAudio.playClockToll();
+    if (!isAudioMuted()) horrorAudio.playClockToll();
     liveRef.current.deathGag = null;
     liveRef.current.activeFx = 'none';
     cancelCinematicShot(liveRef.current.cinematicCam);
@@ -1204,7 +1228,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             Math.hypot(lx - objX, ly - objY) <= obj.radius
           : false;
 
-        if (clickedBeacon) {
+        if (clickedBeacon && !isAudioMuted()) {
           horrorAudio.playButtonPress();
         }
         liveRef.current.walkTarget = {
@@ -1219,6 +1243,21 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-4 / A / L / Fullscreen-first Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.defaultPrevented ||
@@ -1226,7 +1265,8 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         e.metaKey ||
         e.altKey ||
         e.isComposing ||
-        e.keyCode === 229
+        e.keyCode === 229 ||
+        hasExternalDialog()
       ) {
         return;
       }
@@ -1254,6 +1294,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         }
         if (showDeathGallery || showActDrawer || mobileMenuOpen) {
           e.preventDefault();
+          e.stopPropagation();
           soundEngine.playClick();
           setShowDeathGallery(false);
           setShowActDrawer(false);
@@ -1261,8 +1302,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           return;
         }
         e.preventDefault();
-        if (phase === 'death_gag' && deathCardReady) {
-          handleRewindChoice();
+        e.stopPropagation();
+        if (phase === 'death_gag') {
+          if (deathCardReady) {
+            handleRewindChoice();
+          } else {
+            setDeathCardReady(true);
+          }
         } else {
           soundEngine.playClick();
           onExit();
@@ -1780,9 +1826,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
-        onClick={() => {
-          soundEngine.playClick();
-          setShowDeathGallery(false);
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) {
+            e.stopPropagation();
+            soundEngine.playClick();
+            setShowDeathGallery(false);
+          }
         }}
       >
         <div
@@ -1790,7 +1839,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           aria-modal="true"
           aria-label={`《${book.title}》死亡图鉴`}
           onClick={(e) => e.stopPropagation()}
-          className="px-modal max-h-[96dvh] w-full max-w-2xl"
+          className="px-modal max-h-[96%] w-full max-w-2xl"
         >
           <div className="px-modal-head flex-nowrap gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -1874,9 +1923,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     return (
       <div
         className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-2 sm:p-3"
-        onClick={() => {
-          soundEngine.playClick();
-          setShowActDrawer(false);
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) {
+            e.stopPropagation();
+            soundEngine.playClick();
+            setShowActDrawer(false);
+          }
         }}
       >
         <div
@@ -1884,7 +1936,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           aria-modal="true"
           aria-label="选幕跳转 · 章节目录"
           onClick={(e) => e.stopPropagation()}
-          className="px-modal max-h-[96dvh] w-full max-w-xl"
+          className="px-modal max-h-[96%] w-full max-w-xl"
         >
           <div className="px-modal-head flex-nowrap gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -2021,6 +2073,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   if (phase === 'lobby') {
     return (
       <div
+        ref={rootRef}
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
       >
@@ -2045,7 +2098,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={handleToggleMute}
               className="px-btn px-btn-icon"
               title={muted ? '开启配乐' : '静音'}
               aria-label={muted ? '开启声音' : '静音'}
@@ -2074,7 +2127,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
         {/* Main Lobby Body (my-auto avoids top-clipping overflow on short landscape viewports!) */}
         <main className="safe-pb relative flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2.5 [@media(max-height:460px)]:p-2">
-          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96dvh] w-full max-w-4xl">
+          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96%] w-full max-w-4xl">
             <div className="overflow-y-auto p-4 sm:p-5 [@media(max-height:660px)]:p-3.5 [@media(max-height:460px)]:p-3">
               <div className="grid grid-cols-1 items-center gap-4 md:grid-cols-[200px_1fr] md:gap-6 [@media(max-height:460px)]:gap-3 [@media(max-height:460px)]:md:grid-cols-[156px_1fr]">
                 {/* Live Protagonist Pixel Furry Card */}
@@ -2205,6 +2258,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     const remainingDeaths = Math.max(0, allDeaths.length - discoveredDeathIds.length);
     return (
       <div
+        ref={rootRef}
         data-px-theme={pxTheme}
         className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0c0818] text-[var(--px-fg)] select-none"
       >
@@ -2227,7 +2281,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             )}
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={handleToggleMute}
               className="px-btn px-btn-icon"
               title={muted ? '开启配乐' : '静音'}
               aria-label={muted ? '开启声音' : '静音'}
@@ -2245,7 +2299,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         </header>
 
         <main className="safe-pb relative z-10 flex flex-1 min-h-0 flex-col overflow-y-auto p-3 sm:p-4 [@media(max-height:660px)]:p-2">
-          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96dvh] w-full max-w-2xl">
+          <div data-no-fullscreen="true" className="px-modal mx-auto my-auto max-h-[96%] w-full max-w-2xl">
             <div className="px-modal-head flex-nowrap justify-center gap-2 [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2 text-xs font-black">
                 <Award className="h-4 w-4 shrink-0 text-[var(--px-accent)]" />
@@ -2389,6 +2443,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme={pxTheme}
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0a0714] text-[var(--px-fg)] select-none"
     >
@@ -2412,7 +2467,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={() => {
-                horrorAudio.playLeverPull();
+                if (!isAudioMuted()) horrorAudio.playLeverPull();
                 setActiveMinigame(climaxSpec.gameId);
               }}
               className={`px-btn ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
@@ -2438,7 +2493,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              horrorAudio.playButtonPress();
+              if (!isAudioMuted()) horrorAudio.playButtonPress();
               setShowHints((v) => !v);
             }}
             data-active={showHints}
@@ -2452,7 +2507,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              horrorAudio.playButtonPress();
+              if (!isAudioMuted()) horrorAudio.playButtonPress();
               setShowDeathGallery(true);
             }}
             className="px-btn"
@@ -2473,7 +2528,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onClick={handleToggleMute}
             className="px-btn px-btn-icon"
             title={muted ? '开启音乐' : '静音'}
             aria-label={muted ? '开启声音' : '静音'}
@@ -2543,7 +2598,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl max-md:h-[min(100dvh,calc(100vw*9/16))] max-md:w-[min(100vw,calc(100dvh*16/9))] max-md:max-h-dvh max-md:border-0 [@media(max-height:540px)]:h-[min(100dvh,calc(100vw*9/16))] [@media(max-height:540px)]:w-[min(100vw,calc(100dvh*16/9))] [@media(max-height:540px)]:max-h-dvh [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-amber-400/55 bg-[#0e091b] shadow-2xl max-md:border-0 [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
             {/* Native 1280×720 2× Pixel Canvas */}
@@ -2893,7 +2948,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 role="dialog"
                 aria-modal="true"
                 aria-label={currentAct.choicePrompt}
-                className="px-modal max-h-[min(100%,96dvh)] w-full max-w-xl"
+                className="px-modal max-h-[96%] w-full max-w-xl"
               >
                 <div className="px-modal-head flex-nowrap gap-2 [@media(max-height:660px)]:!py-2">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -2911,7 +2966,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        horrorAudio.playLeverPull();
+                        if (!isAudioMuted()) horrorAudio.playLeverPull();
                         setActiveMinigame(climaxSpec.gameId);
                       }}
                       className={`px-btn shrink-0 ${climaxSolvedThisRun ? '' : 'px-btn-accent'}`}
@@ -3021,7 +3076,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label={activeDeath.title}
-              className="px-modal max-h-[min(100%,96dvh)] w-full max-w-md"
+              className="px-modal max-h-[96%] w-full max-w-md"
             >
               <div className="px-modal-head flex-nowrap gap-2 [@media(max-height:660px)]:!py-2">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -3088,7 +3143,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       {/* MOBILE / COMPACT FULLSCREEN FLOATING HUD + TOP-RIGHT ≡ 更多 MENU */}
       <div className="hidden max-md:block [@media(max-height:540px)]:block">
         {/* Top-Left Minimal Floating Pill: Compact Return + Current Act Badge */}
-        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100vw-92px)] items-center gap-1">
+        <div className="fixed top-1.5 left-1.5 z-30 flex max-w-[calc(100%-92px)] items-center gap-1">
           <button
             type="button"
             onClick={() => {
@@ -3126,9 +3181,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <>
             <div
               className="fixed inset-0 z-40 bg-[#06050c]/75"
-              onClick={() => setMobileMenuOpen(false)}
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) {
+                  setMobileMenuOpen(false);
+                }
+              }}
             />
-            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100dvh-48px)] w-[min(320px,calc(100vw-16px))] overflow-y-auto p-2.5 text-xs">
+            <div className="px-float-drawer fixed top-10 right-2 z-50 max-h-[calc(100%-48px)] w-[min(320px,calc(100%-16px))] overflow-y-auto p-2.5 text-xs">
               {/* Current Act Status & System Note / Walk Hint */}
               <div className="px-card mb-2 px-2.5 py-1.5 text-[11px] leading-snug">
                 <div className="mb-0.5 flex items-center justify-between gap-2">
@@ -3232,7 +3291,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        horrorAudio.playLeverPull();
+                        if (!isAudioMuted()) horrorAudio.playLeverPull();
                         setMobileMenuOpen(false);
                         setActiveMinigame(climaxSpec.gameId);
                       }}
@@ -3257,7 +3316,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      horrorAudio.playButtonPress();
+                      if (!isAudioMuted()) horrorAudio.playButtonPress();
                       setShowHints((v) => !v);
                     }}
                     data-active={showHints}
@@ -3301,7 +3360,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setMuted((m) => !m)}
+                    onClick={handleToggleMute}
                     className="px-btn col-span-2 !justify-start"
                   >
                     <PixelUiIcon name={muted ? 'mute' : 'music'} size={13} />
@@ -3315,7 +3374,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    horrorAudio.playButtonPress();
+                    if (!isAudioMuted()) horrorAudio.playButtonPress();
                     setMobileMenuOpen(false);
                     setShowDeathGallery(true);
                   }}

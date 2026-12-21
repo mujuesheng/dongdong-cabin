@@ -1090,6 +1090,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         const active = document.activeElement as HTMLElement | null;
@@ -1413,7 +1414,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇·治愈像素烹饪厨房' : '东东小镇·治愈像素烹饪厨房'}
@@ -1576,7 +1579,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         )}
 
         {/* Main 2-Column Kitchen Body (independent scroll on lg so 1280x610 has zero overflow; expands in fullscreen) */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto p-2.5 lg:grid-cols-12 lg:overflow-hidden sm:p-3 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto p-2 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden sm:p-2.5 [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
           {/* LEFT: 12-Recipe Illustrated Cookbook + Pinned Cooked Dish Pantry */}
           <div className="flex min-h-0 flex-col gap-2 lg:col-span-7 lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3">
             {/* Cookbook Filter Row */}
@@ -1674,7 +1677,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Scrollable Recipe Grid */}
-            <div className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2 [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="grid max-h-[230px] min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2 lg:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
               {filteredRecipes.length === 0 ? (
                 <div className="px-card col-span-full flex flex-col items-center justify-center gap-2 p-5 text-center">
                   <div className="text-xs font-black text-[#3b210e]">
@@ -1981,10 +1984,10 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
           </div>
 
           {/* RIGHT: 黄金火候烹饪灶台 (Interactive 60fps Timing-Bar Mini-Game) */}
-          <div className="flex min-h-0 flex-col gap-2 lg:col-span-5 lg:overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
+          <div className="flex min-h-0 flex-col gap-1.5 lg:col-span-5 lg:overflow-y-auto pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
             <div className="px-card flex shrink-0 flex-col overflow-hidden">
               {/* Hearth Title Strip */}
-              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-3 py-1.5 text-[#fff3d1]">
+              <div className="flex items-center justify-between border-b-2 border-[#2a170b] bg-[#6b3d1e] px-2.5 py-1 text-[#fff3d1] [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1.5 text-xs font-black">
                   <PixelUiIcon name="firework" size={14} />
                   <span>黄金火候烹饪灶台</span>
@@ -1999,8 +2002,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 </span>
               </div>
 
-              {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas */}
-              <div className="border-b-2 border-[#2a170b] bg-[#2c120a] p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+              {/* 60fps Pixel Brick-Hearth & Timing Bar Canvas (clean aspect ratio, zero black letterbox bars) */}
+              <div className="flex items-center justify-center border-b-2 border-[#2a170b] bg-[#3b1e10] p-1 [[data-px-fullscreen=true]_&]:p-2.5">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_W}
@@ -2015,7 +2018,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                       ? '点击灶台或按 Space / Enter 立刻起锅'
                       : undefined
                   }
-                  className={`px-fs-expand mx-auto block h-[170px] w-auto max-w-full border-2 border-[#b87c47] sm:h-[184px] [[data-px-fullscreen=true]_&]:h-[244px] ${
+                  className={`px-fs-expand mx-auto block w-full max-w-[232px] aspect-[360/244] border-2 border-[#b87c47] [[data-px-fullscreen=true]_&]:max-w-[360px] ${
                     phase === 'cooking' ? 'cursor-pointer' : ''
                   }`}
                   style={{ imageRendering: 'pixelated' }}
@@ -2023,8 +2026,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               </div>
 
               {/* Selected Dish Info & Interactive Controls */}
-              <div className="space-y-2 p-2.5 [[data-px-fullscreen=true]_&]:space-y-3 [[data-px-fullscreen=true]_&]:p-3.5">
-                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-2 shadow-[inset_0_0_0_2px_#e5c687]">
+              <div className="space-y-1.5 p-2 [[data-px-fullscreen=true]_&]:space-y-3 [[data-px-fullscreen=true]_&]:p-3.5">
+                <div className="border-2 border-[#2a170b] bg-[#fffdf7] p-1.5 shadow-[inset_0_0_0_2px_#e5c687] [[data-px-fullscreen=true]_&]:p-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fef3c7]">
@@ -2097,20 +2100,20 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     </div>
                   )}
 
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-[#5c361a] [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
+                  <p className="mt-1 line-clamp-1 text-[11px] leading-snug text-[#5c361a] [[data-px-fullscreen=true]_&]:line-clamp-none [[data-px-fullscreen=true]_&]:text-xs">
                     {selectedRecipe.desc}
                   </p>
                 </div>
 
                 {/* PHASE 1: IDLE -> Ignite Stove */}
                 {phase === 'idle' && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <button
                       type="button"
                       data-cook-start="true"
                       disabled={!canStartCook}
                       onClick={handleStartCook}
-                      className={`px-btn w-full !py-2 !text-sm ${
+                      className={`px-btn w-full !py-1.5 !text-sm [[data-px-fullscreen=true]_&]:!py-2 ${
                         canStartCook
                           ? 'px-btn-accent'
                           : '!cursor-not-allowed !opacity-55'
@@ -2296,8 +2299,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             </div>
 
             {/* Cozy Chef & Pet Progress Strip */}
-            <div className="grid shrink-0 grid-cols-2 gap-2 text-[11px]">
-              <div className="px-card px-2.5 py-1.5">
+            <div className="grid shrink-0 grid-cols-2 gap-1.5 text-[11px] [[data-px-fullscreen=true]_&]:gap-2">
+              <div className="px-card px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1 font-black text-[#3b210e]">
                   <PixelUiIcon name="crown" size={12} />
                   <span className="truncate">{chefTitle.title}</span>
@@ -2314,7 +2317,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     : `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}最高厨神`}
                 </div>
               </div>
-              <div className="px-card px-2.5 py-1.5">
+              <div className="px-card px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5">
                 <div className="flex items-center gap-1 font-black text-[#9d174d]">
                   <PixelUiIcon name="heart" size={12} />
                   <span className="truncate">萌宠 Lv.{petLevelInfo.level} · {petLevelInfo.title}</span>

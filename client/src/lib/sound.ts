@@ -3,7 +3,10 @@ import { pixelfxAudio, type PixelFxSfxId } from './pixelfxAudio';
 import { earshotAudio, type EarshotSfxId } from './earshotAudio';
 
 const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
+const LEGACY_BGM_STATE_EVENT = 'dongdong:legacy-bgm-state';
+const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
 const DEFAULT_SFX_VOLUME = 0.8;
+const DEFAULT_BGM_VOLUME = 0.72;
 
 function clampUnit(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -23,10 +26,56 @@ class PixelSoundEngine {
   private bgmStep = 0;
   private sfxVolume = DEFAULT_SFX_VOLUME;
   private sfxMuted = false;
+  private bgmVolume = DEFAULT_BGM_VOLUME;
+  private bgmMuted = false;
+  private bgmPrefsCleanup: (() => void) | null = null;
   public bgmPlaying = false;
 
   constructor() {
     this.loadAudioPrefs();
+    this.bindBgmPrefsSync();
+  }
+
+  private bindBgmPrefsSync(): void {
+    if (typeof window === 'undefined' || this.bgmPrefsCleanup) return;
+    const onWorldBgmPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<{ muted?: unknown; volume?: unknown }>).detail;
+      if (!detail || typeof detail !== 'object') return;
+      if (typeof detail.muted === 'boolean') {
+        this.bgmMuted = detail.muted;
+      }
+      if (typeof detail.volume === 'number' && Number.isFinite(detail.volume)) {
+        this.bgmVolume = clampUnit(detail.volume);
+      }
+      this.syncBgmBusGain(0.06);
+    };
+    window.addEventListener(WORLD_BGM_PREFS_EVENT, onWorldBgmPrefs);
+    this.bgmPrefsCleanup = () => {
+      window.removeEventListener(WORLD_BGM_PREFS_EVENT, onWorldBgmPrefs);
+    };
+  }
+
+  private dispatchLegacyBgmState(playing: boolean): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(
+        new CustomEvent<{ playing: boolean }>(LEGACY_BGM_STATE_EVENT, {
+          detail: { playing },
+        })
+      );
+    } catch {
+      // Ignore environments without CustomEvent/dispatchEvent
+    }
+  }
+
+  private isBgmAudible(): boolean {
+    return this.bgmPlaying && !this.bgmMuted && this.bgmVolume > 0.001;
+  }
+
+  private syncBgmBusGain(rampSec = 0.03): void {
+    if (!this.ctx || !this.bgmGain || this.ctx.state === 'closed') return;
+    const target = this.isBgmAudible() ? this.bgmVolume : 0.0001;
+    this.smoothGainTo(this.bgmGain.gain, target, rampSec);
   }
 
   private getSafeStorage(): Storage | null {
@@ -44,12 +93,23 @@ class PixelSoundEngine {
     try {
       const raw = storage.getItem(AUDIO_PREFS_KEY);
       if (!raw) return;
-      const parsed = JSON.parse(raw) as { sfxVolume?: unknown; sfxMuted?: unknown };
+      const parsed = JSON.parse(raw) as {
+        sfxVolume?: unknown;
+        sfxMuted?: unknown;
+        bgmVolume?: unknown;
+        bgmMuted?: unknown;
+      };
       if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
         this.sfxVolume = clampUnit(parsed.sfxVolume);
       }
       if (typeof parsed.sfxMuted === 'boolean') {
         this.sfxMuted = parsed.sfxMuted;
+      }
+      if (typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)) {
+        this.bgmVolume = clampUnit(parsed.bgmVolume);
+      }
+      if (typeof parsed.bgmMuted === 'boolean') {
+        this.bgmMuted = parsed.bgmMuted;
       }
     } catch {
       // Ignore restricted or malformed storage
@@ -247,8 +307,8 @@ class PixelSoundEngine {
         master.connect(ctx.destination);
 
         const bgmBus = ctx.createGain();
-        bgmBus.gain.setValueAtTime(this.bgmPlaying ? 1 : 0.0001, now);
-        bgmBus.connect(master);
+        bgmBus.gain.setValueAtTime(this.isBgmAudible() ? this.bgmVolume : 0.0001, now);
+        bgmBus.connect(ctx.destination);
 
         this.ctx = ctx;
         this.masterGain = master;
@@ -287,16 +347,26 @@ class PixelSoundEngine {
     delay = 0,
     targetBus?: AudioNode | null
   ) {
-    if (!this.isAudible()) return;
-    const effectiveVol = this.getEffectiveSfxVolume();
-    if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
+    const isBgmBus = targetBus != null && targetBus === this.bgmGain;
+    let effectiveVol = 1;
+    if (isBgmBus) {
+      if (!this.isBgmAudible()) return;
+      if (!Number.isFinite(volume) || volume <= 0.0002) return;
+    } else {
+      if (!this.isAudible()) return;
+      effectiveVol = this.getEffectiveSfxVolume();
+      if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
+    }
 
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
 
     try {
       const dest = targetBus ?? this.masterGain ?? ctx.destination;
-      const voiceVol = Math.max(0.0002, this.masterGain ? volume : volume * effectiveVol);
+      const voiceVol = Math.max(
+        0.0002,
+        isBgmBus ? volume : this.masterGain ? volume : volume * effectiveVol
+      );
       const safeFreq = Math.max(20, Math.min(20000, Number.isFinite(freq) ? freq : 440));
       const safeDur = Math.max(0.018, Number.isFinite(duration) ? duration : 0.08);
       const safeDelay = Number.isFinite(delay) ? Math.max(0, delay) : 0;
@@ -362,7 +432,7 @@ class PixelSoundEngine {
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
 
     try {
       const dest = this.masterGain ?? ctx.destination;
@@ -415,7 +485,7 @@ class PixelSoundEngine {
     const effectiveVol = this.getEffectiveSfxVolume();
     if (!Number.isFinite(volume) || volume * effectiveVol <= 0.0002) return;
     const ctx = this.ensureContext();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
 
     try {
       const buf = this.getNoiseBuffer(ctx);
@@ -995,11 +1065,10 @@ class PixelSoundEngine {
 
   public startBgm() {
     if (this.bgmPlaying) return;
-    const ctx = this.ensureContext();
+    this.ensureContext();
     this.bgmPlaying = true;
-    if (ctx && this.bgmGain) {
-      this.smoothGainTo(this.bgmGain.gain, 1.0, 0.03);
-    }
+    this.syncBgmBusGain(0.03);
+    this.dispatchLegacyBgmState(true);
     // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
     const melody = [
       523.25, 659.25, 783.99, 659.25,
@@ -1016,7 +1085,8 @@ class PixelSoundEngine {
 
     const tick = () => {
       if (!this.bgmPlaying) return;
-      if (this.ctx && this.ctx.state !== 'running') return;
+      if (!this.isBgmAudible()) return;
+      if (!this.ctx || this.ctx.state !== 'running') return;
       const idx = this.bgmStep % melody.length;
       this.playTone(melody[idx], 0.34, 'triangle', 0.042, 0, this.bgmGain);
       if (bass[idx]) {
@@ -1073,6 +1143,7 @@ class PixelSoundEngine {
   }
 
   public stopBgm() {
+    const wasPlaying = this.bgmPlaying;
     this.bgmPlaying = false;
     if (this.bgmTimer !== null && typeof window !== 'undefined') {
       window.clearInterval(this.bgmTimer);
@@ -1081,10 +1152,17 @@ class PixelSoundEngine {
     if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);
     }
+    if (wasPlaying) {
+      this.dispatchLegacyBgmState(false);
+    }
   }
 
   public dispose(): void {
     this.stopBgm();
+    if (this.bgmPrefsCleanup) {
+      this.bgmPrefsCleanup();
+      this.bgmPrefsCleanup = null;
+    }
     if (this.ctx && this.masterGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.masterGain.gain, 0.0001, 0.025);
     }

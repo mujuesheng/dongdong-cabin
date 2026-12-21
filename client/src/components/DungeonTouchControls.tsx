@@ -463,6 +463,7 @@ interface DraggableControlWrapperProps {
   id: AnyTouchControlId;
   meta: TouchControlMeta;
   slot: TouchControlSlot;
+  rootRef: React.RefObject<HTMLDivElement | null>;
   viewport: { w: number; h: number };
   viewportScale: number;
   safeArea: TouchSafeAreaInsets;
@@ -478,6 +479,7 @@ function DraggableControlWrapper({
   id,
   meta,
   slot,
+  rootRef,
   viewport,
   viewportScale,
   safeArea,
@@ -491,8 +493,8 @@ function DraggableControlWrapper({
   const [dragging, setDragging] = useState(false);
   const dragStateRef = useRef<{
     pointerId: number;
-    startClientX: number;
-    startClientY: number;
+    startLocalX: number;
+    startLocalY: number;
     startCx: number;
     startCy: number;
   } | null>(null);
@@ -535,6 +537,17 @@ function DraggableControlWrapper({
   const combinedScale = resolveAccessibleControlScale(meta, slot.scale, viewportScale);
   const clamped = resolveSlotCenterPx(slot, meta, viewport.w, viewport.h, safeArea);
 
+  const toContainerLocalPoint = (clientX: number, clientY: number) => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return {
+        x: ((clientX - rect.left) / rect.width) * viewport.w,
+        y: ((clientY - rect.top) / rect.height) * viewport.h,
+      };
+    }
+    return { x: clientX, y: clientY };
+  };
+
   const handleEditPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!editMode) return;
     e.preventDefault();
@@ -545,10 +558,11 @@ function DraggableControlWrapper({
     } catch {
       // Ignore synthetic capture failures
     }
+    const localStart = toContainerLocalPoint(e.clientX, e.clientY);
     dragStateRef.current = {
       pointerId: e.pointerId,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
+      startLocalX: localStart.x,
+      startLocalY: localStart.y,
       startCx: clamped.cx,
       startCy: clamped.cy,
     };
@@ -559,8 +573,9 @@ function DraggableControlWrapper({
     if (!editMode || !dragStateRef.current || dragStateRef.current.pointerId !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
-    const dx = e.clientX - dragStateRef.current.startClientX;
-    const dy = e.clientY - dragStateRef.current.startClientY;
+    const localNow = toContainerLocalPoint(e.clientX, e.clientY);
+    const dx = localNow.x - dragStateRef.current.startLocalX;
+    const dy = localNow.y - dragStateRef.current.startLocalY;
     const nextSlot = buildAnchoredSlotFromPx(
       dragStateRef.current.startCx + dx,
       dragStateRef.current.startCy + dy,
@@ -656,11 +671,25 @@ export function DungeonTouchControls({
 }: DungeonTouchControlsProps) {
   const [touchEnabled, setTouchEnabled] = useState<boolean>(() => resolveDefaultTouchEnabled(mode));
   const reducedMotion = usePrefersReducedMotion();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const stickBaseRef = useRef<HTMLDivElement | null>(null);
   const stickPointerIdRef = useRef<number | null>(null);
   const lastDirsRef = useRef<TouchDirectionState>(ZERO_DIRS);
   const onDirectionChangeRef = useRef(onDirectionChange);
   onDirectionChangeRef.current = onDirectionChange;
+
+  const isVisible = editMode || (typeof enabled === 'boolean' ? enabled : touchEnabled);
+
+  const measureContainerViewport = useCallback((): { w: number; h: number } => {
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0) {
+      return { w: Math.round(rect.width), h: Math.round(rect.height) };
+    }
+    if (typeof window !== 'undefined') {
+      return { w: window.innerWidth, h: window.innerHeight };
+    }
+    return { w: 1024, h: 640 };
+  }, []);
 
   const [viewport, setViewport] = useState<{ w: number; h: number }>(() =>
     typeof window !== 'undefined'
@@ -720,13 +749,15 @@ export function DungeonTouchControls({
   const [toolbarAtBottom, setToolbarAtBottom] = useState(false);
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
-  // Sync viewport size, CSS safe-area insets & recalculate default layout on resize / rotation
+  // Sync container viewport size (via ResizeObserver on rootRef), CSS safe-area insets & recalculate layout
   useEffect(() => {
     const syncViewportAndInsets = () => {
-      const nextVp = { w: window.innerWidth, h: window.innerHeight };
+      const nextVp = measureContainerViewport();
       const nextInsets = readCssSafeAreaInsets();
       safeAreaRef.current = nextInsets;
-      setViewport(nextVp);
+      setViewport((prev) =>
+        prev.w === nextVp.w && prev.h === nextVp.h ? prev : nextVp
+      );
       setSafeArea(nextInsets);
       const reloaded = loadLayoutForViewport(nextVp.w, nextVp.h, nextInsets);
       setSavedLayout(reloaded);
@@ -737,27 +768,32 @@ export function DungeonTouchControls({
     syncViewportAndInsets();
     window.addEventListener('resize', syncViewportAndInsets);
     window.addEventListener('orientationchange', syncViewportAndInsets);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && rootRef.current) {
+      ro = new ResizeObserver(() => {
+        syncViewportAndInsets();
+      });
+      ro.observe(rootRef.current);
+    }
     return () => {
+      ro?.disconnect();
       window.removeEventListener('resize', syncViewportAndInsets);
       window.removeEventListener('orientationchange', syncViewportAndInsets);
     };
-  }, [editMode, loadLayoutForViewport]);
+  }, [editMode, isVisible, loadLayoutForViewport, measureContainerViewport]);
 
   // Listen for external layout changes (e.g. saved in another component/tab)
   useEffect(() => {
     const sync = () => {
-      const fresh = loadLayoutForViewport(
-        window.innerWidth,
-        window.innerHeight,
-        safeAreaRef.current
-      );
+      const vp = measureContainerViewport();
+      const fresh = loadLayoutForViewport(vp.w, vp.h, safeAreaRef.current);
       setSavedLayout(fresh);
       if (!editMode) {
         setDraftLayout(fresh);
       }
     };
     return subscribeTouchLayoutChanges(sync);
-  }, [editMode, loadLayoutForViewport]);
+  }, [editMode, loadLayoutForViewport, measureContainerViewport]);
 
   // Refresh draft snapshot whenever entering editMode
   useEffect(() => {
@@ -765,7 +801,9 @@ export function DungeonTouchControls({
       const freshInsets = readCssSafeAreaInsets();
       safeAreaRef.current = freshInsets;
       setSafeArea(freshInsets);
-      const fresh = loadLayoutForViewport(window.innerWidth, window.innerHeight, freshInsets);
+      const vp = measureContainerViewport();
+      setViewport((prev) => (prev.w === vp.w && prev.h === vp.h ? prev : vp));
+      const fresh = loadLayoutForViewport(vp.w, vp.h, freshInsets);
       setSavedLayout(fresh);
       setDraftLayout({
         ...fresh,
@@ -778,21 +816,32 @@ export function DungeonTouchControls({
       setToolbarAtBottom(false);
       setEditorNotice(null);
     }
-  }, [editMode, loadLayoutForViewport, presetOverride]);
+  }, [editMode, loadLayoutForViewport, measureContainerViewport, presetOverride]);
 
-  // ESC cancels edit mode cleanly
+  const savedLayoutRef = useRef(savedLayout);
+  savedLayoutRef.current = savedLayout;
+
+  const handleCancelEdit = useCallback(() => {
+    soundEngine.playClick();
+    setDraftLayout(savedLayoutRef.current);
+    onCloseEdit?.(false);
+  }, [onCloseEdit]);
+
+  // ESC cancels edit mode cleanly (with IME guard, stopImmediatePropagation, and savedLayout restore)
   useEffect(() => {
     if (!editMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        onCloseEdit?.(false);
+        e.stopImmediatePropagation();
+        handleCancelEdit();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editMode, onCloseEdit]);
+  }, [editMode, handleCancelEdit]);
 
   const activeLayout = editMode ? draftLayout : savedLayout;
   const viewportScale = getViewportMetricScale(viewport.w, viewport.h);
@@ -867,8 +916,6 @@ export function DungeonTouchControls({
       }
     };
   }, [mode]);
-
-  const isVisible = editMode || (typeof enabled === 'boolean' ? enabled : touchEnabled);
 
   useEffect(() => {
     if (editMode || !isVisible) {
@@ -1125,7 +1172,6 @@ export function DungeonTouchControls({
 
   const handleResetAll = () => {
     soundEngine.playClick();
-    resetTouchLayoutStorage(mode);
     const defaults =
       mode === 'dorm'
         ? (createDormPresetLayout(
@@ -1142,14 +1188,23 @@ export function DungeonTouchControls({
             bottomOffsetPx,
             safeArea
           ) as TouchLayoutConfig<AnyTouchControlId>);
-    setDraftLayout(defaults);
-    setSavedLayout(defaults);
+    setDraftLayout({ ...defaults, customized: false });
     setActivePresetId('classic');
-    setEditorNotice('已恢复全部摇杆与按键为默认布局');
+    setEditorNotice('已重置预览为默认布局，点击「保存布局」生效');
   };
 
   const handleSaveLayout = () => {
     soundEngine.playClick();
+    if (!draftLayout.customized) {
+      resetTouchLayoutStorage(mode);
+      const resetCopy: TouchLayoutConfig<AnyTouchControlId> = {
+        ...draftLayout,
+        customized: false,
+      };
+      setSavedLayout(resetCopy);
+      onCloseEdit?.(true);
+      return;
+    }
     const toSave: TouchLayoutConfig<AnyTouchControlId> = {
       ...draftLayout,
       customized: true,
@@ -1161,12 +1216,6 @@ export function DungeonTouchControls({
     }
     setSavedLayout(toSave);
     onCloseEdit?.(true);
-  };
-
-  const handleCancelEdit = () => {
-    soundEngine.playClick();
-    setDraftLayout(savedLayout);
-    onCloseEdit?.(false);
   };
 
   const controlOrder: AnyTouchControlId[] = useMemo(
@@ -1211,6 +1260,7 @@ export function DungeonTouchControls({
 
   return (
     <div
+      ref={rootRef}
       data-touch-controls-root="true"
       data-touch-edit-mode={editMode ? 'true' : 'false'}
       style={{
@@ -1246,6 +1296,7 @@ export function DungeonTouchControls({
         id="joystick"
         meta={mode === 'dorm' ? DORM_CONTROL_META.joystick : DUNGEON_CONTROL_META.joystick}
         slot={joystickSlot}
+        rootRef={rootRef}
         viewport={viewport}
         viewportScale={viewportScale}
         safeArea={safeArea}
@@ -1298,6 +1349,7 @@ export function DungeonTouchControls({
             id="switchWeapon"
             meta={DUNGEON_CONTROL_META.switchWeapon}
             slot={activeLayout.items.switchWeapon ?? { x: 0.76, y: 0.6, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1333,6 +1385,7 @@ export function DungeonTouchControls({
             id="heal"
             meta={DUNGEON_CONTROL_META.heal}
             slot={activeLayout.items.heal ?? { x: 0.84, y: 0.6, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1367,6 +1420,7 @@ export function DungeonTouchControls({
             id="spell"
             meta={DUNGEON_CONTROL_META.spell}
             slot={activeLayout.items.spell ?? { x: 0.92, y: 0.6, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1401,6 +1455,7 @@ export function DungeonTouchControls({
             id="dash"
             meta={DUNGEON_CONTROL_META.dash}
             slot={activeLayout.items.dash ?? { x: 0.84, y: 0.72, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1433,6 +1488,7 @@ export function DungeonTouchControls({
             id="interact"
             meta={DUNGEON_CONTROL_META.interact}
             slot={activeLayout.items.interact ?? { x: 0.92, y: 0.7, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1465,6 +1521,7 @@ export function DungeonTouchControls({
             id="jump"
             meta={DUNGEON_CONTROL_META.jump}
             slot={activeLayout.items.jump ?? { x: 0.82, y: 0.87, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1497,6 +1554,7 @@ export function DungeonTouchControls({
             id="attack"
             meta={DUNGEON_CONTROL_META.attack}
             slot={activeLayout.items.attack ?? { x: 0.915, y: 0.86, scale: 1 }}
+            rootRef={rootRef}
             viewport={viewport}
             viewportScale={viewportScale}
             safeArea={safeArea}
@@ -1538,6 +1596,7 @@ export function DungeonTouchControls({
           id="dormActions"
           meta={DORM_CONTROL_META.dormActions}
           slot={dormActionsSlot}
+          rootRef={rootRef}
           viewport={viewport}
           viewportScale={viewportScale}
           safeArea={safeArea}
@@ -1570,10 +1629,10 @@ export function DungeonTouchControls({
           style={{
             top: toolbarAtBottom ? undefined : 'calc(8px + env(safe-area-inset-top, 0px))',
             bottom: toolbarAtBottom ? 'calc(8px + env(safe-area-inset-bottom, 0px))' : undefined,
-            width: 'min(600px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
-            maxHeight: 'calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
+            width: 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
+            maxHeight: 'calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           }}
-          className="stardew-wood pointer-events-auto fixed left-1/2 z-[96] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
+          className="stardew-wood pointer-events-auto absolute left-1/2 z-[96] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
         >
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1">

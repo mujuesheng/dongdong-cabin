@@ -1875,7 +1875,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   return (
     <div
       data-px-theme="zoo"
-      className="px-theme-zoo game-no-select relative h-[100dvh] w-full overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
+      className="px-theme-zoo game-no-select relative h-full w-full overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
     >
       {/* Full-Bleed Responsive 16:9 Stage (edge-to-edge on desktop/landscape, pannable on portrait) */}
       <div className="no-scrollbar touch-pan-x-smooth relative flex h-full w-full items-center overflow-x-auto overflow-y-hidden md:justify-center md:overflow-hidden [@media(orientation:landscape)]:justify-center [@media(orientation:landscape)]:overflow-hidden">

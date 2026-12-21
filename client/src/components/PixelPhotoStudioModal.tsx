@@ -1572,9 +1572,11 @@ export function PixelPhotoStudioModal({
   const seasonMeta = useMemo(() => getTownSeasonMeta(townSeason), [townSeason]);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const previewStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImageRef = useRef<HTMLImageElement | null>(null);
   const [imageVersion, setImageVersion] = useState(0);
+  const [previewBox, setPreviewBox] = useState<{ width: number; height: number } | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
@@ -1605,6 +1607,11 @@ export function PixelPhotoStudioModal({
     // Only the outfits visible in this studio can be invited into the shot.
     preloadNb3Sprites([resolvePlayerNb3SpriteId(character), ...PHOTO_COSTAR_OPTIONS.map((c) => c.townSpriteId)]);
 
+    // Trigger post-preload redraws so async sprite sheets paint promptly onto the preview canvas
+    const rafId = window.requestAnimationFrame(() => setImageVersion((v) => v + 1));
+    const t1 = window.setTimeout(() => setImageVersion((v) => v + 1), 220);
+    const t2 = window.setTimeout(() => setImageVersion((v) => v + 1), 650);
+
     if (snapshotDataUrl) {
       setActiveTab('studio');
       setShutterFlash(true);
@@ -1621,7 +1628,54 @@ export function PixelPhotoStudioModal({
     } else {
       setActiveTab('studio');
     }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [open, snapshotDataUrl, defaultCaption]);
+
+  // Measure preview stage cleanly with ResizeObserver (avoids container-query 0px collapse!)
+  useEffect(() => {
+    if (!open || activeTab !== 'studio') return;
+    const el = previewStageRef.current;
+    if (!el) return;
+    const aspect = CANVAS_W / CANVAS_H;
+
+    const updateSize = () => {
+      const sw = el.clientWidth;
+      const sh = el.clientHeight;
+      if (sw < 80 || sh < 80) return;
+      let w = sw;
+      let h = w / aspect;
+      if (h > sh) {
+        h = sh;
+        w = h * aspect;
+      }
+      const nextW = Math.max(120, Math.floor(w));
+      const nextH = Math.max(82, Math.floor(h));
+      setPreviewBox((prev) =>
+        prev && prev.width === nextW && prev.height === nextH
+          ? prev
+          : { width: nextW, height: nextH }
+      );
+    };
+
+    updateSize();
+    const rafId = window.requestAnimationFrame(updateSize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', updateSize);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [open, activeTab]);
 
   // Keep live season stamp synced if season changes elsewhere
   useEffect(() => {
@@ -1996,21 +2050,29 @@ export function PixelPhotoStudioModal({
           }
         >
           {activeTab === 'studio' ? (
-            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 items-start lg:h-full lg:min-h-0 lg:items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-[1.28fr_1fr] [[data-px-fullscreen=true]_&]:md:grid-cols-[1.52fr_1fr] gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 items-start lg:h-full lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
               {/* Left Column: Live 760x520 Crisp Pixel Polaroid Canvas Preview */}
               <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
                 <div className="relative flex flex-col p-2 bg-[#3b2110] border-2 border-[#2a170b] shadow-[inset_0_0_0_2px_#6b3d1e,3px_3px_0_0_rgba(10,6,4,0.45)] lg:flex-1 lg:min-h-0">
-                  {/* Crisp 760x520 Output Canvas (Bidirectional Aspect-Contain) */}
+                  {/* Crisp 760x520 Output Canvas (ResizeObserver Aspect-Contain, zero 0px collapse) */}
                   <div
-                    className="relative flex min-h-[210px] w-full flex-1 items-center justify-center lg:min-h-0"
-                    style={{ containerType: 'size' }}
+                    ref={previewStageRef}
+                    className="relative flex min-h-[220px] w-full flex-1 items-center justify-center overflow-hidden lg:min-h-0"
                   >
                     <div
-                      className="px-fs-expand relative max-w-[760px] overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
-                      style={{
-                        width: `min(100cqw, calc(100cqh * ${CANVAS_W} / ${CANVAS_H}))`,
-                        aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
-                      }}
+                      className="px-fs-expand relative overflow-hidden border-2 border-[#2a170b] bg-[#1c130d]"
+                      style={
+                        previewBox
+                          ? {
+                              width: `${previewBox.width}px`,
+                              height: `${previewBox.height}px`,
+                            }
+                          : {
+                              width: '100%',
+                              maxWidth: `${CANVAS_W}px`,
+                              aspectRatio: `${CANVAS_W} / ${CANVAS_H}`,
+                            }
+                      }
                     >
                       <canvas
                         ref={canvasRef}

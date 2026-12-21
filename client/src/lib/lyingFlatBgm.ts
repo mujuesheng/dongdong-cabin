@@ -706,9 +706,12 @@ class LyingFlatBgmEngine {
       try {
         const savedMute = window.localStorage.getItem(STORAGE_MUTE_KEY);
         if (savedMute === '1') this.muted = true;
-        const savedVol = Number(window.localStorage.getItem(STORAGE_VOL_KEY));
-        if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-          this.volume = savedVol;
+        const rawVol = window.localStorage.getItem(STORAGE_VOL_KEY);
+        if (rawVol !== null && rawVol.trim() !== '') {
+          const savedVol = Number(rawVol);
+          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+            this.volume = savedVol;
+          }
         }
       } catch {
         // Ignore restricted storage environments
@@ -780,7 +783,7 @@ class LyingFlatBgmEngine {
       this.bgmMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0.0001 : this.volume;
 
       this.sfxMasterGain = this.ctx.createGain();
-      this.sfxMasterGain.gain.value = this.muted ? 0.0001 : this.computeSfxGain();
+      this.sfxMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0 : this.computeSfxGain();
 
       // Warm Hall / Dormitory Echo Bus
       this.echoDelay = this.ctx.createDelay(1.0);
@@ -884,6 +887,7 @@ class LyingFlatBgmEngine {
   }
 
   private computeSfxGain(): number {
+    if (this.muted || this.volume <= 0.001) return 0;
     // Keep SFX crisp & well-balanced relative to BGM volume
     return Math.min(0.85, Math.max(0.24, this.volume * 1.18 + 0.12));
   }
@@ -2171,7 +2175,7 @@ class LyingFlatBgmEngine {
   // ==========================================================================
 
   private getSfxDest(): { ctx: AudioContext; dest: AudioNode; now: number } | null {
-    if (this.muted) return null;
+    if (this.muted || this.volume <= 0.001) return null;
     if (!this.ensureAudio() || !this.ctx || !this.sfxMasterGain) return null;
     if (this.ctx.state !== 'running') return null;
     return { ctx: this.ctx, dest: this.sfxMasterGain, now: this.ctx.currentTime };

@@ -20,6 +20,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { dungeonBgmEngine } from '../lib/dungeonBgm';
 import { lyingFlatBgm } from '../lib/lyingFlatBgm';
+import { setInstanceAmbientMuted } from '../lib/instanceAmbientAudio';
 import {
   getSteamBridgeStatus,
   isAppFullscreen,
@@ -137,6 +138,24 @@ export function GamePauseModal({
 
   // Guard against immediately closing on the exact frame Start opened the pause modal
   const openedAtRef = useRef<number>(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
+
+  const exitModalFullscreenIfNeeded = useCallback((): boolean => {
+    const modalEl = modalRef.current;
+    if (modalEl?.getAttribute('data-px-fullscreen') !== 'true') return false;
+    const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+    if (fsBtn) {
+      fsBtn.click();
+    } else {
+      modalEl.removeAttribute('data-px-fullscreen');
+      soundEngine.playClick();
+      window.requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+    return true;
+  }, []);
 
   const refreshSlots = useCallback(() => {
     ensureSlotsInitialized();
@@ -186,6 +205,26 @@ export function GamePauseModal({
     return subscribeGamepadConnection((info) => {
       setGamepadName(info.connected ? info.padName : null);
     });
+  }, [open]);
+
+  // Keep live BGM & SFX state in sync with external audio changes while open
+  useEffect(() => {
+    if (!open) return;
+    const unsubBgm = worldBgmEngine.subscribe((next) => {
+      setMuted(next.muted);
+      setBgmVolume(next.volume);
+    });
+    const onSfxChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      setSfxVolume(
+        typeof detail === 'number' ? detail : soundEngine.getEffectiveSfxVolume()
+      );
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    return () => {
+      unsubBgm();
+      window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
+    };
   }, [open]);
 
   const firstEmptySlotId = useMemo<SaveSlotId | null>(() => {
@@ -315,11 +354,19 @@ export function GamePauseModal({
         if (inInput && target) {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           target.blur();
+          return;
+        }
+        if (exitModalFullscreenIfNeeded()) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
           return;
         }
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         if (view !== 'main') {
           setConfirmDeleteSlot(null);
@@ -356,7 +403,7 @@ export function GamePauseModal({
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, view, focusedIdx, mainMenuItems, onResume]);
+  }, [open, view, focusedIdx, mainMenuItems, onResume, exitModalFullscreenIfNeeded]);
 
   // Gamepad navigation
   const gpRef = useRef({ view, focusedIdx, mainMenuItems, onResume });
@@ -380,6 +427,9 @@ export function GamePauseModal({
       }
 
       if (!withinOpenGuard && snap.justPressed.cancel) {
+        if (exitModalFullscreenIfNeeded()) {
+          return;
+        }
         soundEngine.playClick();
         if (st.view !== 'main') {
           setConfirmDeleteSlot(null);
@@ -412,7 +462,7 @@ export function GamePauseModal({
         st.mainMenuItems[st.focusedIdx]?.run();
       }
     });
-  }, [open]);
+  }, [open, exitModalFullscreenIfNeeded]);
 
   if (!open) return null;
 
@@ -425,6 +475,7 @@ export function GamePauseModal({
 
   const handleSwitchSlot = (slotId: SaveSlotId) => {
     soundEngine.playSecretUnlock();
+    setConfirmDeleteSlot(null);
     switchToSaveSlot(slotId);
     refreshSlots();
     onSaveSlotChanged();
@@ -433,6 +484,7 @@ export function GamePauseModal({
 
   const handleCreateSlot = (slotId: SaveSlotId) => {
     soundEngine.playSecretUnlock();
+    setConfirmDeleteSlot(null);
     const draft = newSlotNames[slotId]?.trim() || undefined;
     createNewSaveInSlot(slotId, draft);
     setNewSlotNames((prev) => ({ ...prev, [slotId]: '' }));
@@ -444,6 +496,7 @@ export function GamePauseModal({
   const handleDuplicateSlot = (fromSlot: SaveSlotId) => {
     if (!firstEmptySlotId) return;
     soundEngine.playClick();
+    setConfirmDeleteSlot(null);
     const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
     if (copied) {
       refreshSlots();
@@ -467,19 +520,30 @@ export function GamePauseModal({
     const nextMuted = worldBgmEngine.getStatus().muted;
     dungeonBgmEngine.setMuted(nextMuted);
     lyingFlatBgm.setMuted(nextMuted);
+    setInstanceAmbientMuted(nextMuted);
     setMuted(nextMuted);
   };
 
   const handleBgmVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
     worldBgmEngine.unlock();
-    worldBgmEngine.setVolume(nextVol);
-    dungeonBgmEngine.setVolume(nextVol);
-    lyingFlatBgm.setVolume(nextVol);
+    if (clamped <= 0.001) {
+      worldBgmEngine.setMuted(true);
+      dungeonBgmEngine.setMuted(true);
+      lyingFlatBgm.setMuted(true);
+      setInstanceAmbientMuted(true);
+      setMuted(true);
+      return;
+    }
+    worldBgmEngine.setVolume(clamped);
+    dungeonBgmEngine.setVolume(clamped);
+    lyingFlatBgm.setVolume(clamped);
     setBgmVolume(worldBgmEngine.getStatus().volume);
-    if (nextVol > 0 && muted) {
+    if (muted) {
       worldBgmEngine.setMuted(false);
       dungeonBgmEngine.setMuted(false);
       lyingFlatBgm.setMuted(false);
+      setInstanceAmbientMuted(false);
       setMuted(false);
     }
   };
@@ -556,20 +620,32 @@ export function GamePauseModal({
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-3 sm:p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onResume();
         }
       }}
     >
       <div
+        ref={modalRef}
         data-px-theme="cabin"
         data-testid="game-pause-modal"
         data-gamepad-owned="true"
         role="dialog"
         aria-modal="true"
         aria-label="游戏暂停菜单"
-        className="px-modal max-h-[92vh] w-full max-w-xl"
+        className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
       >
         {/* Slim Header Bar */}
         <div
@@ -619,7 +695,7 @@ export function GamePauseModal({
         </div>
 
         {/* Clean View Switcher Tabs */}
-        <div className="grid grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2">
+        <div className="grid shrink-0 grid-cols-4 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd1a1] px-3 py-2">
           {VIEW_TABS.map((tab) => {
             const active = view === tab.id;
             return (
@@ -645,7 +721,7 @@ export function GamePauseModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex flex-col gap-3 overflow-y-auto p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
           {toast && (
             <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
               <PixelUiIcon name="check" size={14} />
@@ -920,7 +996,7 @@ export function GamePauseModal({
                   type="range"
                   min={0}
                   max={100}
-                  value={Math.round(bgmVolume * 100)}
+                  value={muted ? 0 : Math.round(bgmVolume * 100)}
                   onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
                   aria-label="背景音乐音量"
                   className="mt-2 w-full accent-[#b47822]"

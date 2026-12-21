@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1152,11 +1153,12 @@ export function PixelMusicBoxModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalEl.removeAttribute('data-px-fullscreen');
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1165,6 +1167,7 @@ export function PixelMusicBoxModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         stopPlayback(true);
         onClose();
@@ -1309,7 +1312,11 @@ export function PixelMusicBoxModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="东东像素八音盒作曲工坊"
+      aria-label={
+        EDITION.isPureGame
+          ? '福瑞小镇像素八音盒作曲工坊'
+          : '东东像素八音盒作曲工坊'
+      }
     >
       <div
         ref={modalRef}
@@ -1543,6 +1550,7 @@ export function PixelMusicBoxModal({
 
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
+            onContextMenu={(e) => e.preventDefault()}
             className="flex min-h-[296px] flex-1 flex-col touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:p-3.5"
             style={{
               background:
@@ -1642,6 +1650,7 @@ export function PixelMusicBoxModal({
                                   key={col}
                                   type="button"
                                   onPointerDown={(e) => {
+                                    if (e.button !== 0) return;
                                     e.preventDefault();
                                     handleCellPointerDown(pitch.index, col);
                                   }}

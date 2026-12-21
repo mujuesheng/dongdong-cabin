@@ -87,6 +87,15 @@ export function KeybindSettingsModal({
     tone: NoticeTone;
   } | null>(null);
   const modalRef = useRef<HTMLDivElement>(null);
+  const backdropDownRef = useRef(false);
+  const clickSuppressCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      clickSuppressCleanupRef.current?.();
+      clickSuppressCleanupRef.current = null;
+    };
+  }, []);
 
   const playTactileClick = useCallback(() => {
     if (soundEngine.getEffectiveSfxVolume() > 0.001) {
@@ -103,11 +112,12 @@ export function KeybindSettingsModal({
   useEffect(() => {
     if (!listening) {
       const handleEscClose = (e: KeyboardEvent) => {
-        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
+          e.stopImmediatePropagation();
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           if (fsBtn) {
             fsBtn.click();
@@ -122,6 +132,7 @@ export function KeybindSettingsModal({
         }
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         playTactileClick();
         onClose();
       };
@@ -133,6 +144,34 @@ export function KeybindSettingsModal({
     const armTimer = window.setTimeout(() => {
       armed = true;
     }, 30);
+
+    const armClickSuppressor = () => {
+      clickSuppressCleanupRef.current?.();
+      let timerId: number | null = null;
+      const suppressClick = (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        if (timerId !== null) {
+          window.clearTimeout(timerId);
+          timerId = null;
+        }
+        clickSuppressCleanupRef.current = null;
+      };
+      window.addEventListener('click', suppressClick, { capture: true, once: true });
+      timerId = window.setTimeout(() => {
+        window.removeEventListener('click', suppressClick, true);
+        timerId = null;
+        clickSuppressCleanupRef.current = null;
+      }, 250);
+      clickSuppressCleanupRef.current = () => {
+        if (timerId !== null) {
+          window.clearTimeout(timerId);
+          timerId = null;
+        }
+        window.removeEventListener('click', suppressClick, true);
+      };
+    };
 
     const applyBind = (code: string) => {
       const { next, conflictLabel } = rebindAction(
@@ -162,6 +201,15 @@ export function KeybindSettingsModal({
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
+
+      if (e.isComposing || e.keyCode === 229) {
+        playTactileSwitch(false);
+        setNotice({
+          tone: 'warning',
+          text: '检测到输入法组合键，请切换为英文输入法后再按下按键',
+        });
+        return;
+      }
 
       if (e.key === 'Escape') {
         setListening(null);
@@ -195,6 +243,8 @@ export function KeybindSettingsModal({
       if (target?.closest('[data-cancel-keybind="true"]')) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
+        armClickSuppressor();
         setListening(null);
         playTactileSwitch(false);
         setNotice({ tone: 'info', text: '已取消本次按键绑定' });
@@ -206,8 +256,12 @@ export function KeybindSettingsModal({
       }
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       const code = normalizeMouseButton(e.button);
-      if (code) applyBind(code);
+      if (code) {
+        armClickSuppressor();
+        applyBind(code);
+      }
     };
 
     const onContextMenu = (e: MouseEvent) => {
@@ -264,8 +318,17 @@ export function KeybindSettingsModal({
       aria-labelledby="keybind-settings-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2.5 sm:p-3.5"
       onContextMenu={(e) => e.preventDefault()}
+      onMouseDown={(e) => {
+        backdropDownRef.current =
+          !listening &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
       onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
         if (
+          shouldClose &&
           !listening &&
           e.target === e.currentTarget &&
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
@@ -277,6 +340,7 @@ export function KeybindSettingsModal({
     >
       <div
         ref={modalRef}
+        data-keybind-capturing={listening ? 'true' : undefined}
         className="px-modal flex max-h-[min(92dvh,640px)] w-full max-w-4xl flex-col overflow-hidden"
       >
         {/* ==================== Slim Single-Line Arcane Header ==================== */}
