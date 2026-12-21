@@ -606,13 +606,13 @@ export const PET_SPECIES_OPTIONS: {
   defaultName: string;
 }[] = [
   { id: 'cat', label: '小橘猫', emoji: '', defaultFur: '#f97316', defaultAccent: '#fed7aa', defaultName: '小橘' },
-  { id: 'shiba', label: '小柴犬', emoji: '', defaultFur: '#d97706', defaultAccent: '#fef3c7', defaultName: '阿柴' },
-  { id: 'bunny', label: '垂耳兔', emoji: '', defaultFur: '#f8fafc', defaultAccent: '#fbcfe8', defaultName: '糯米' },
+  { id: 'shiba', label: '小柴犬', emoji: '', defaultFur: '#d97706', defaultAccent: '#fde68a', defaultName: '阿柴' },
+  { id: 'bunny', label: '垂耳兔', emoji: '', defaultFur: '#f8fafc', defaultAccent: '#fff7ed', defaultName: '糯米' },
   { id: 'fox', label: '迷你小赤狐', emoji: '', defaultFur: '#ea580c', defaultAccent: '#fff7ed', defaultName: '阿狐' },
-  { id: 'duck', label: '像素鸭', emoji: '', defaultFur: '#facc15', defaultAccent: '#f97316', defaultName: '嘎嘎' },
-  { id: 'dragon', label: '迷你小龙', emoji: '', defaultFur: '#10b981', defaultAccent: '#fde047', defaultName: '小绿龙' },
-  { id: 'panda', label: '滚滚小熊猫', emoji: '', defaultFur: '#f8fafc', defaultAccent: '#1e293b', defaultName: '滚滚' },
-  { id: 'penguin', label: '像素小企鹅', emoji: '', defaultFur: '#1e293b', defaultAccent: '#f8fafc', defaultName: '波波' },
+  { id: 'duck', label: '像素鸭', emoji: '', defaultFur: '#facc15', defaultAccent: '#fef08a', defaultName: '嘎嘎' },
+  { id: 'dragon', label: '迷你小龙', emoji: '', defaultFur: '#10b981', defaultAccent: '#fef08a', defaultName: '小绿龙' },
+  { id: 'panda', label: '滚滚小熊猫', emoji: '', defaultFur: '#1e293b', defaultAccent: '#f1f5f9', defaultName: '滚滚' },
+  { id: 'penguin', label: '像素小企鹅', emoji: '', defaultFur: '#1e293b', defaultAccent: '#f1f5f9', defaultName: '波波' },
 ];
 
 export const PET_OUTFIT_OPTIONS: { id: PetOutfit; label: string; emoji: string }[] = [

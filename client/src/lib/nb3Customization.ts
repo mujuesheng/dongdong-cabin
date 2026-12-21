@@ -1038,6 +1038,193 @@ export function needsPetCustomization(config: PetConfig): boolean {
   );
 }
 
+type PetPixelRole = 'fur' | 'accent' | 'keep';
+
+function isPetOuterOutline(
+  data: Uint8ClampedArray,
+  sheetW: number,
+  fx0: number,
+  x: number,
+  y: number,
+  cell: number,
+  r: number,
+  g: number,
+  b: number,
+  lum: number,
+  hDeg: number,
+  s: number
+): boolean {
+  if (lum < 36) return true;
+  const isTransparentAt = (nx: number, ny: number): boolean => {
+    if (nx < 0 || nx >= cell || ny < 0 || ny >= cell) return true;
+    return data[(ny * sheetW + fx0 + nx) * 4 + 3] < 128;
+  };
+  const adjTrans =
+    isTransparentAt(x - 1, y) ||
+    isTransparentAt(x + 1, y) ||
+    isTransparentAt(x, y - 1) ||
+    isTransparentAt(x, y + 1);
+  if (adjTrans && lum < 88) return true;
+  // Warm plum/maroon NB3 1px pixel outline
+  if (lum < 92 && s > 0.28 && (hDeg >= 275 || hDeg <= 8)) return true;
+  return false;
+}
+
+/**
+ * Per-species chromatic + anatomical spatial classifier for all 8 NB3 pet species.
+ * Strictly isolates `fur` (main coat) vs `accent` (belly/chest/cheeks/paws) vs `keep`
+ * (outlines, eyes, rosy cheeks, beaks/feet, and all 8 worn outfits).
+ */
+function classifyPetPixel(
+  species: PetSpecies,
+  outfit: PetConfig['outfit'],
+  x: number,
+  y: number,
+  lum: number,
+  hDeg: number,
+  s: number,
+  v: number,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  isOutline: boolean
+): PetPixelRole {
+  if (isOutline) return 'keep';
+
+  const bw = Math.max(1, x1 - x0);
+  const bh = Math.max(1, y1 - y0);
+  const nx = (x - x0) / bw; // 0 (back/left) .. 1 (front/right)
+  const ny = (y - y0) / bh; // 0 (top) .. 1 (bottom)
+
+  // Protect bright eye specular highlights in upper-front head zone
+  if (
+    ny >= 0.22 &&
+    ny <= 0.56 &&
+    nx >= 0.42 &&
+    nx <= 0.88 &&
+    s < 0.14 &&
+    v > 0.9 &&
+    species !== 'bunny' &&
+    species !== 'panda' &&
+    species !== 'penguin'
+  ) {
+    return 'keep';
+  }
+
+  // Protect worn outfit pixels (scarf, bowtie, crown, wizard hat, shades, backpack, tophat, wings)
+  if (outfit !== 'none') {
+    if (s > 0.52 && (hDeg >= 342 || hDeg <= 12) && v > 0.35) return 'keep';
+    if (species !== 'penguin' && s > 0.42 && hDeg >= 185 && hDeg <= 315) return 'keep';
+    if ((outfit === 'crown' || outfit === 'hat' || outfit === 'tophat') && ny < 0.24) return 'keep';
+    if (outfit === 'shades' && ny >= 0.24 && ny <= 0.48 && nx >= 0.44 && lum < 110) return 'keep';
+    if (
+      outfit === 'wings' &&
+      nx < 0.34 &&
+      ny >= 0.32 &&
+      ny <= 0.72 &&
+      (s < 0.22 || (hDeg >= 175 && hDeg <= 290))
+    ) {
+      return 'keep';
+    }
+  }
+
+  if (species === 'cat') {
+    if (hDeg >= 12 && hDeg <= 48) {
+      const isCream = (s < 0.36 && v > 0.78) || (s < 0.42 && v > 0.88 && ny >= 0.42);
+      if (isCream) return 'accent';
+      if (s >= 0.3 && lum >= 65) return 'fur';
+    } else if (s < 0.24 && lum > 155 && ny >= 0.4) {
+      return 'accent';
+    }
+    return 'keep';
+  }
+
+  if (species === 'shiba') {
+    if (hDeg >= 14 && hDeg <= 50) {
+      const isCream = (s < 0.38 && v > 0.76) || (s < 0.44 && v > 0.89 && ny >= 0.36);
+      if (isCream) return 'accent';
+      if (s >= 0.32 && lum >= 68) return 'fur';
+    } else if (s < 0.25 && lum > 150 && ny >= 0.35) {
+      return 'accent';
+    }
+    return 'keep';
+  }
+
+  if (species === 'fox') {
+    if (lum < 86 && ny >= 0.72) return 'keep'; // Protect dark espresso paws/socks
+    if (hDeg <= 46 || hDeg >= 352) {
+      const isCream = (s < 0.38 && v > 0.76) || (s < 0.44 && v > 0.88);
+      if (isCream) return 'accent';
+      if (s >= 0.38 && lum >= 65) return 'fur';
+    } else if (s < 0.26 && lum > 155) {
+      return 'accent';
+    }
+    return 'keep';
+  }
+
+  if (species === 'bunny') {
+    // Protect dark eye iris/sclera
+    if (ny >= 0.24 && ny <= 0.48 && nx >= 0.46 && nx <= 0.82 && lum < 118) return 'keep';
+    const isPink = (hDeg >= 312 || hDeg <= 16) && s >= 0.16 && s <= 0.58 && v > 0.68;
+    if (isPink) {
+      // Keep rosy cheek blush & nose cute pink; tint right inner-ear pink with accent; left ear warm shadow follows fur
+      if (ny >= 0.36 && ny <= 0.56 && nx >= 0.52 && nx <= 0.84) return 'keep';
+      if (nx >= 0.78 && ny >= 0.25 && ny <= 0.62) return 'accent';
+      return 'fur';
+    }
+    if (s < 0.24 && lum >= 130) {
+      // Anatomical chest/belly oval + lower paws + tail puff strictly isolated from fur
+      const dxB = (nx - 0.6) / 0.22;
+      const dyB = (ny - 0.73) / 0.2;
+      const inBelly = dxB * dxB + dyB * dyB <= 1;
+      const inPaws = ny >= 0.86 && nx >= 0.24 && nx <= 0.84;
+      const inTailPuff = nx <= 0.16 && ny >= 0.62;
+      return inBelly || inPaws || inTailPuff ? 'accent' : 'fur';
+    }
+    return 'keep';
+  }
+
+  if (species === 'duck') {
+    // Preserve natural vibrant orange beak & webbed feet
+    if (hDeg < 36 && s > 0.45) return 'keep';
+    if (hDeg >= 36 && hDeg <= 68 && s >= 0.26 && lum >= 95) {
+      const dxB = (nx - 0.6) / 0.24;
+      const dyB = (ny - 0.71) / 0.19;
+      return dxB * dxB + dyB * dyB <= 1 ? 'accent' : 'fur';
+    }
+    return 'keep';
+  }
+
+  if (species === 'dragon') {
+    if (hDeg >= 85 && hDeg <= 178 && s >= 0.18 && lum >= 58) return 'fur';
+    if (hDeg >= 22 && hDeg <= 74 && s >= 0.22 && lum >= 105 && ny >= 0.48) return 'accent';
+    if (s < 0.24 && lum >= 160 && ny >= 0.5) return 'accent';
+    return 'keep';
+  }
+
+  if (species === 'panda') {
+    // Dark ears, eye-patches, shoulders & limbs -> fur; white face, body & belly -> accent
+    if ((hDeg >= 315 || hDeg <= 15) && s >= 0.18 && v > 0.72) return 'keep'; // Rosy cheeks
+    if (s < 0.24 && lum >= 138) return 'accent';
+    if (s < 0.34 && lum >= 36 && lum <= 122) return 'fur';
+    return 'keep';
+  }
+
+  if (species === 'penguin') {
+    // Preserve natural orange beak & webbed feet
+    if ((hDeg <= 42 || hDeg >= 350) && s > 0.42 && v > 0.5) return 'keep';
+    if (hDeg >= 315 && hDeg <= 355 && s >= 0.18 && v > 0.72) return 'keep'; // Rosy cheeks
+    if (s < 0.2 && lum >= 145) return 'accent';
+    if ((hDeg >= 180 && hDeg <= 262 && s >= 0.14 && lum >= 38) || (s < 0.22 && lum >= 42 && lum < 140)) {
+      return 'fur';
+    }
+    return 'keep';
+  }
+
+  return 'keep';
+}
+
 export function getCustomizedNb3PetCanvas(
   baseImg: HTMLImageElement,
   config: PetConfig
@@ -1047,11 +1234,10 @@ export function getCustomizedNb3PetCanvas(
   }
   if (!needsPetCustomization(config)) return null;
 
-  const anchor = PET_NB3_ANCHORS[config.species];
   const meta = PET_SPECIES_OPTIONS.find((p) => p.id === config.species);
 
   const key = [
-    'pet_v2',
+    'pet_v3',
     config.species,
     config.outfit,
     config.furColor,
@@ -1065,7 +1251,7 @@ export function getCustomizedNb3PetCanvas(
 
   const w = baseImg.naturalWidth;
   const h = baseImg.naturalHeight;
-  const cell = 48;
+  const cell = h > 0 ? h : 48;
   const nFrames = Math.max(1, Math.floor(w / cell));
 
   const recolorCanvas = document.createElement('canvas');
@@ -1082,37 +1268,64 @@ export function getCustomizedNb3PetCanvas(
   if (furChanged || accentChanged) {
     const imgData = rctx.getImageData(0, 0, w, h);
     const data = imgData.data;
-    const [sfR, sfG, sfB] = hexToRgb(anchor.srcFurHex);
-    const [srcFurH, srcFurS] = rgbToHsv(sfR, sfG, sfB);
+    const srcCopy = new Uint8ClampedArray(data);
+    const furRefLum = config.species === 'panda' ? 72 : config.species === 'penguin' ? 96 : 156;
+    const accentRefLum =
+      config.species === 'duck' || config.species === 'dragon' ? 172 : 196;
 
     for (let f = 0; f < nFrames; f++) {
       const fx0 = f * cell;
+      let x0 = cell;
+      let x1 = -1;
+      let y0 = h;
+      let y1 = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < cell; x++) {
+          if (srcCopy[(y * w + fx0 + x) * 4 + 3] >= 128) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+        }
+      }
+      if (x1 < x0 || y1 < y0) continue;
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < cell; x++) {
           const idx = (y * w + (fx0 + x)) * 4;
-          if (data[idx + 3] < 128) continue;
-          const r = data[idx];
-          const g = data[idx + 1];
-          const b = data[idx + 2];
+          if (srcCopy[idx + 3] < 128) continue;
+          const r = srcCopy[idx];
+          const g = srcCopy[idx + 1];
+          const b = srcCopy[idx + 2];
           const lum = rgbLum(r, g, b);
-          if (lum < 50) continue;
-
           const [ph, ps, pv] = rgbToHsv(r, g, b);
-          if (y >= anchor.eyeY - 2 && y <= anchor.eyeY + 2 && ps < 0.12 && pv > 0.9) continue;
+          const hDeg = ph * 360;
+          const isOutline = isPetOuterOutline(srcCopy, w, fx0, x, y, cell, r, g, b, lum, hDeg, ps);
 
-          const isMainFur =
-            srcFurS < 0.18
-              ? ps < 0.22 && lum > 130
-              : hueDist(ph, srcFurH) < 0.15 && ps > 0.16;
+          const role = classifyPetPixel(
+            config.species,
+            config.outfit,
+            x,
+            y,
+            lum,
+            hDeg,
+            ps,
+            pv,
+            x0,
+            x1,
+            y0,
+            y1,
+            isOutline
+          );
 
-          if (furChanged && isMainFur) {
-            const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.furColor, 160);
+          if (role === 'fur' && furChanged) {
+            const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.furColor, furRefLum);
             data[idx] = nr;
             data[idx + 1] = ng;
             data[idx + 2] = nb;
-          } else if (accentChanged && !isMainFur && y >= anchor.eyeY + 2 && ps < 0.28) {
-            // Only tint soft belly/paw accents (NEVER overwrite vibrant red scarf, purple hat, or gold crown!)
-            const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.accentColor, 195);
+          } else if (role === 'accent' && accentChanged) {
+            const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.accentColor, accentRefLum);
             data[idx] = nr;
             data[idx + 1] = ng;
             data[idx + 2] = nb;

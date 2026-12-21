@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
-  ACCESSORY_OPTIONS,
   DEFAULT_CHARACTER_NAMES,
   HAIR_FUR_PALETTE,
   OUTFIT_OPTIONS,
@@ -14,7 +13,6 @@ import {
   isSpeciesNicknameLocked,
   resolveSpeciesNickname,
   updateSpeciesNickname,
-  type AccessoryType,
   type CharacterConfig,
   type CharacterSpecies,
   type OutfitStyle,
@@ -26,7 +24,6 @@ import { EDITION } from '../lib/editionConfig';
 import { drawWorldCharacter, drawWorldPet } from '../lib/pixelRenderer';
 import {
   SPECIES_NB3_ANCHORS,
-  preloadNb3AccessorySheets,
   resolvePlayerNb3SpriteId,
 } from '../lib/nb3Customization';
 import {
@@ -85,75 +82,8 @@ interface SavedWardrobeSlot {
   speciesLabel: string;
   displayName: string;
   outfitName: string;
-  accessoryLabel: string | null;
   config: CharacterConfig;
 }
-
-const ACCESSORY_LABEL_MAP: Readonly<Record<AccessoryType, string>> = Object.fromEntries(
-  ACCESSORY_OPTIONS.map((a) => [a.id, a.label])
-) as Record<AccessoryType, string>;
-
-const INSPIRATION_OUTFIT_THEMES: Readonly<
-  Record<
-    OutfitStyle,
-    {
-      vibeTag: string;
-      accessories: readonly AccessoryType[];
-      furTones: readonly string[];
-    }
-  >
-> = {
-  hoodie: {
-    vibeTag: '街头潮酷',
-    accessories: ['headphones', 'catphones', 'scarf', 'glasses', 'none'],
-    furTones: ['#ea580c', '#f59e0b', '#f8fafc', '#94a3b8', '#0ea5e9', '#ec4899'],
-  },
-  overalls: {
-    vibeTag: '田园工坊',
-    accessories: ['flower', 'glasses', 'scarf', 'bow', 'none'],
-    furTones: ['#b45309', '#ea580c', '#f59e0b', '#f8fafc', '#10b981'],
-  },
-  cloak: {
-    vibeTag: '星月魔导',
-    accessories: ['wizardHat', 'crown', 'wings', 'bow', 'none'],
-    furTones: ['#f8fafc', '#8b5cf6', '#94a3b8', '#1e293b', '#0ea5e9', '#be123c'],
-  },
-  plaid: {
-    vibeTag: '复古学院',
-    accessories: ['glasses', 'scarf', 'bow', 'headphones', 'none'],
-    furTones: ['#b45309', '#ea580c', '#3b2214', '#f8fafc', '#f59e0b'],
-  },
-  sweater: {
-    vibeTag: '暖冬针织',
-    accessories: ['scarf', 'glasses', 'bow', 'flower', 'none'],
-    furTones: ['#f8fafc', '#f59e0b', '#ec4899', '#94a3b8', '#b45309'],
-  },
-  cyber: {
-    vibeTag: '赛博流光',
-    accessories: ['goggles', 'catphones', 'headphones', 'wings', 'none'],
-    furTones: ['#0ea5e9', '#8b5cf6', '#94a3b8', '#f8fafc', '#1e293b', '#10b981'],
-  },
-  none: {
-    vibeTag: '温泉假日',
-    accessories: ['flower', 'bow', 'crown', 'none'],
-    furTones: ['#f59e0b', '#ea580c', '#f8fafc', '#ec4899', '#0ea5e9'],
-  },
-};
-
-const FUR_TO_SKIN_HARMONY: Readonly<Record<string, string>> = {
-  '#3b2214': '#fed7aa',
-  '#1e293b': '#f1f5f9',
-  '#b45309': '#fde68a',
-  '#ea580c': '#fff7ed',
-  '#f59e0b': '#fff7ed',
-  '#f8fafc': '#fbcfe8',
-  '#94a3b8': '#f1f5f9',
-  '#ec4899': '#fbcfe8',
-  '#8b5cf6': '#f1f5f9',
-  '#0ea5e9': '#f1f5f9',
-  '#10b981': '#fef08a',
-  '#be123c': '#fff7ed',
-};
 
 function isValidOutfitStyle(v: unknown): v is OutfitStyle {
   return typeof v === 'string' && BLIND_BOX_OUTFITS.includes(v as OutfitStyle);
@@ -191,10 +121,6 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
         typeof entry.outfitName === 'string' && entry.outfitName.trim()
           ? entry.outfitName
           : getSpeciesOutfitMeta(sp, outfitStyle).name;
-      const accessory =
-        typeof cfg.accessory === 'string' && cfg.accessory in ACCESSORY_LABEL_MAP
-          ? (cfg.accessory as AccessoryType)
-          : 'none';
       const normalizedConfig: CharacterConfig = {
         nickname:
           typeof cfg.nickname === 'string' && cfg.nickname.trim()
@@ -206,13 +132,13 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
             : undefined,
         mode: cfg.mode === 'imageSprite' ? 'imageSprite' : 'procedural',
         species: sp,
-        hairStyle: cfg.hairStyle ?? 'short',
-        hairColor: typeof cfg.hairColor === 'string' ? cfg.hairColor : native.nativeHair,
-        skinColor: typeof cfg.skinColor === 'string' ? cfg.skinColor : native.nativeSkin,
+        hairStyle: 'short',
+        hairColor: native.nativeHair,
+        skinColor: native.nativeSkin,
         outfitStyle,
-        outfitColor: typeof cfg.outfitColor === 'string' ? cfg.outfitColor : 'native',
-        pantsColor: typeof cfg.pantsColor === 'string' ? cfg.pantsColor : 'native',
-        accessory,
+        outfitColor: 'native',
+        pantsColor: 'native',
+        accessory: 'none',
         customSpriteDataUrl: cfg.customSpriteDataUrl ?? null,
       };
       const displayName =
@@ -226,7 +152,6 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
         speciesLabel,
         displayName,
         outfitName,
-        accessoryLabel: accessory !== 'none' ? ACCESSORY_LABEL_MAP[accessory] : null,
         config: normalizedConfig,
       };
     });
@@ -760,37 +685,21 @@ export function CharacterStudioModal({
       SPECIES_OPTIONS[0];
 
     const pickedOutfit = BLIND_BOX_OUTFITS[Math.floor(Math.random() * BLIND_BOX_OUTFITS.length)];
-    const theme = INSPIRATION_OUTFIT_THEMES[pickedOutfit];
     const native = SPECIES_NB3_ANCHORS[pickedSp.id];
     const meta = getSpeciesOutfitMeta(pickedSp.id, pickedOutfit);
 
-    // 45% canonical species fur + 55% theme-harmonized fur tone
-    const useNativeFur = Math.random() < 0.45;
-    const pickedFur = useNativeFur
-      ? native.nativeHair
-      : theme.furTones[Math.floor(Math.random() * theme.furTones.length)] ?? native.nativeHair;
-    const pickedSkin = useNativeFur
-      ? native.nativeSkin
-      : FUR_TO_SKIN_HARMONY[pickedFur] ?? native.nativeSkin;
-
-    const pickedAccessory =
-      theme.accessories[Math.floor(Math.random() * theme.accessories.length)] ?? 'none';
-
     soundEngine.playSecretUnlock();
     preloadPlayerOutfit(pickedSp.id, pickedOutfit);
-    if (pickedAccessory !== 'none') {
-      preloadNb3AccessorySheets();
-    }
 
     const switched = applySpeciesSwitch(character, pickedSp.id, {
       mode: 'procedural',
       hairStyle: 'short',
-      hairColor: pickedFur,
-      skinColor: pickedSkin,
+      hairColor: native.nativeHair,
+      skinColor: native.nativeSkin,
       outfitStyle: pickedOutfit,
       outfitColor: 'native',
       pantsColor: 'native',
-      accessory: pickedAccessory,
+      accessory: 'none',
     });
 
     const nextConfig: CharacterConfig = hasCustomPlayerName
@@ -807,9 +716,7 @@ export function CharacterStudioModal({
     onChangeCharacter(nextConfig);
     setLastLoadedSlot(null);
 
-    const accSuffix =
-      pickedAccessory !== 'none' ? ` · ${ACCESSORY_LABEL_MAP[pickedAccessory]}` : '';
-    const note = `${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}${accSuffix}`;
+    const note = `${pickedSp.label.replace('(福瑞)', '')} · ${meta.name}`;
     setLastInspirationNote(note);
     notify(`灵感造型已生成：「${note}」`, 'success');
   }, [character, notify, onChangeCharacter]);
@@ -818,22 +725,26 @@ export function CharacterStudioModal({
     (slotIdx: number) => {
       const spMeta =
         SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
+      const native = SPECIES_NB3_ANCHORS[character.species];
       const speciesLabel = spMeta.label.replace('(福瑞)', '');
       const displayName = isSpeciesNicknameLocked(character.species)
         ? resolveSpeciesNickname(character.species, character.speciesNicknames)
         : character.nickname.trim() || DEFAULT_CHARACTER_NAMES[character.species];
       const outfitName = getSpeciesOutfitMeta(character.species, character.outfitStyle).name;
-      const accessoryLabel =
-        character.accessory !== 'none' ? ACCESSORY_LABEL_MAP[character.accessory] : null;
 
       const snapshot: SavedWardrobeSlot = {
         savedAt: Date.now(),
         speciesLabel,
         displayName,
         outfitName,
-        accessoryLabel,
         config: {
           ...character,
+          hairStyle: 'short',
+          hairColor: native.nativeHair,
+          skinColor: native.nativeSkin,
+          outfitColor: 'native',
+          pantsColor: 'native',
+          accessory: 'none',
           speciesNicknames: character.speciesNicknames
             ? { ...character.speciesNicknames }
             : undefined,
@@ -858,10 +769,8 @@ export function CharacterStudioModal({
       const slot = wardrobeSlots[slotIdx];
       if (!slot) return;
       const cfg = slot.config;
+      const native = SPECIES_NB3_ANCHORS[cfg.species];
       preloadPlayerOutfit(cfg.species, cfg.outfitStyle);
-      if (cfg.accessory !== 'none') {
-        preloadNb3AccessorySheets();
-      }
       const mergedNicknames: Partial<Record<CharacterSpecies, string>> = {
         ...(character.speciesNicknames ?? {}),
         ...(cfg.speciesNicknames ?? {}),
@@ -875,6 +784,12 @@ export function CharacterStudioModal({
 
       onChangeCharacter({
         ...cfg,
+        hairStyle: 'short',
+        hairColor: native.nativeHair,
+        skinColor: native.nativeSkin,
+        outfitColor: 'native',
+        pantsColor: 'native',
+        accessory: 'none',
         nickname: resolvedNickname,
         speciesNicknames: mergedNicknames,
       });
@@ -901,22 +816,6 @@ export function CharacterStudioModal({
     },
     [notify, wardrobeSlots]
   );
-
-  const handleResetNativeStyle = useCallback(() => {
-    const native = SPECIES_NB3_ANCHORS[character.species];
-    soundEngine.playClick();
-    onChangeCharacter({
-      ...character,
-      mode: 'procedural',
-      hairColor: native.nativeHair,
-      skinColor: native.nativeSkin,
-      outfitColor: 'native',
-      pantsColor: 'native',
-      accessory: 'none',
-    });
-    setLastInspirationNote(null);
-    notify('已恢复当前角色原设毛色与无配饰状态', 'info');
-  }, [character, notify, onChangeCharacter]);
 
   const handleExportAvatarPng = useCallback(() => {
     const offscreen = document.createElement('canvas');
@@ -945,11 +844,10 @@ export function CharacterStudioModal({
 
   const activeSpeciesProfile = SPECIES_PROFILES[character.species] ?? SPECIES_PROFILES.fox;
   const activeSpeciesMeta = SPECIES_OPTIONS.find((s) => s.id === character.species) ?? SPECIES_OPTIONS[0];
-  const activeNativeAnchor = SPECIES_NB3_ANCHORS[character.species];
-  const hasCustomInspirationStyling =
-    character.accessory !== 'none' ||
-    character.hairColor.toLowerCase() !== activeNativeAnchor.nativeHair.toLowerCase() ||
-    character.skinColor.toLowerCase() !== activeNativeAnchor.nativeSkin.toLowerCase();
+  const activePetMeta = PET_SPECIES_OPTIONS.find((p) => p.id === pet.species) ?? PET_SPECIES_OPTIONS[0];
+  const hasCustomPetColors =
+    pet.furColor.toLowerCase() !== activePetMeta.defaultFur.toLowerCase() ||
+    pet.accentColor.toLowerCase() !== activePetMeta.defaultAccent.toLowerCase();
   const savedSlotCount = wardrobeSlots.filter(Boolean).length;
 
   return (
@@ -1039,12 +937,6 @@ export function CharacterStudioModal({
                       <span className="truncate">
                         {getSpeciesOutfitMeta(character.species, character.outfitStyle).name}
                       </span>
-                      {character.accessory !== 'none' && (
-                        <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)]/40 bg-[#fef3c7] px-1 py-0.25 text-[9px] font-black text-[#593318]">
-                          <PixelUiIcon name="wand" size={10} />
-                          <span>{ACCESSORY_LABEL_MAP[character.accessory]}</span>
-                        </span>
-                      )}
                     </div>
                   </div>
                     {isSpeciesNicknameLocked(character.species) ? (
@@ -1094,23 +986,12 @@ export function CharacterStudioModal({
                       <PixelUiIcon name="sparkle" size={14} />
                       <span>随机灵感造型</span>
                     </button>
-                    {(lastInspirationNote || hasCustomInspirationStyling) && (
+                    {lastInspirationNote && (
                       <div className="px-card flex items-center justify-between gap-1.5 px-2.5 py-1 text-[10px] font-bold text-[var(--px-muted)]">
                         <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                          <PixelUiIcon name="wand" size={11} />
-                          <span className="truncate">
-                            {lastInspirationNote ? `灵感：${lastInspirationNote}` : '已应用个性毛色/配饰'}
-                          </span>
+                          <PixelUiIcon name="sparkle" size={11} />
+                          <span className="truncate">灵感：{lastInspirationNote}</span>
                         </span>
-                        {hasCustomInspirationStyling && (
-                          <button
-                            type="button"
-                            onClick={handleResetNativeStyle}
-                            className="shrink-0 whitespace-nowrap border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-black text-[#593318] transition-colors hover:bg-[#fde08d]"
-                          >
-                            恢复原设
-                          </button>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1217,7 +1098,7 @@ export function CharacterStudioModal({
                   </div>
                 </div>
 
-                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + Manual Accessories/Colors + 7 Bespoke Outfits */}
+                {/* Right: 3 Persistent Wardrobe Slots + Species Selection + 7 Bespoke Outfits */}
                 <div className="min-w-0 space-y-1.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 [[data-px-fullscreen=true]_&]:space-y-3">
                   {/* 3 Persistent Saved Wardrobe Look Slots */}
                   <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3.5">
@@ -1252,11 +1133,6 @@ export function CharacterStudioModal({
                               </span>
                               {slot ? (
                                 <span className="inline-flex shrink-0 items-center gap-1">
-                                  <span
-                                    className="h-2.5 w-2.5 border border-[var(--px-ink)]/70"
-                                    style={{ backgroundColor: slot.config.hairColor }}
-                                    title="毛色"
-                                  />
                                   <span className="bg-[#fde08d] px-1 py-0.25 text-[9px] font-black text-[#451a03]">
                                     {slot.speciesLabel}
                                   </span>
@@ -1275,7 +1151,6 @@ export function CharacterStudioModal({
                                 </div>
                                 <div className="mt-0.5 truncate font-semibold text-[var(--px-muted)]">
                                   {slot.outfitName}
-                                  {slot.accessoryLabel ? ` · ${slot.accessoryLabel}` : ''}
                                 </div>
                               </div>
                             ) : (
@@ -1398,175 +1273,6 @@ export function CharacterStudioModal({
                           </button>
                         );
                       })}
-                    </div>
-                  </div>
-
-                  {/* Manual Accessories, Fur Color & Muzzle/Skin Color Customizers */}
-                  <div className="px-card p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                        <PixelUiIcon name="wand" size={14} />
-                        <span>配饰与毛色自定义</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-plate text-[10px]">
-                          {ACCESSORY_LABEL_MAP[character.accessory]}
-                        </span>
-                        {hasCustomInspirationStyling && (
-                          <button
-                            type="button"
-                            onClick={handleResetNativeStyle}
-                            className="border border-[var(--px-ink)]/60 bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-black text-[#593318] transition-colors hover:bg-[#fde08d]"
-                          >
-                            恢复原设
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Accessories Row */}
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {ACCESSORY_OPTIONS.map((acc) => {
-                        const active = character.accessory === acc.id;
-                        return (
-                          <button
-                            key={acc.id}
-                            type="button"
-                            data-active={active ? 'true' : undefined}
-                            onClick={() => {
-                              soundEngine.playClick();
-                              if (acc.id !== 'none') {
-                                preloadNb3AccessorySheets();
-                              }
-                              setLastInspirationNote(null);
-                              setLastLoadedSlot(null);
-                              onChangeCharacter({
-                                ...character,
-                                mode: 'procedural',
-                                accessory: acc.id,
-                              });
-                            }}
-                            className={`px-btn !min-h-[22px] !px-2 !py-0.5 !text-[10px] ${
-                              active ? 'px-btn-accent' : ''
-                            }`}
-                          >
-                            <span>{acc.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Fur Color & Skin/Muzzle Color Palettes */}
-                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 border-t border-[var(--px-card-border)] pt-1.5 sm:grid-cols-2">
-                      <div>
-                        <div className="flex items-center justify-between gap-1 text-[10px] font-black text-[var(--px-muted)]">
-                          <span className="inline-flex items-center gap-1">
-                            <PixelUiIcon name="decor" size={11} />
-                            <span>毛色</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setLastInspirationNote(null);
-                              setLastLoadedSlot(null);
-                              onChangeCharacter({
-                                ...character,
-                                mode: 'procedural',
-                                hairColor: activeNativeAnchor.nativeHair,
-                              });
-                            }}
-                            className="border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1 py-0.2 text-[9px] font-black text-[#593318] hover:bg-[#fde08d]"
-                          >
-                            原设毛色
-                          </button>
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {HAIR_FUR_PALETTE.map((c) => {
-                            const active =
-                              character.hairColor.toLowerCase() === c.toLowerCase();
-                            return (
-                              <button
-                                key={c}
-                                type="button"
-                                aria-label={`选择毛色 ${c}`}
-                                title={`毛色 ${c}`}
-                                onClick={() => {
-                                  soundEngine.playClick();
-                                  setLastInspirationNote(null);
-                                  setLastLoadedSlot(null);
-                                  onChangeCharacter({
-                                    ...character,
-                                    mode: 'procedural',
-                                    hairColor: c,
-                                  });
-                                }}
-                                style={{ backgroundColor: c }}
-                                className={`h-5 w-5 border-2 transition-transform ${
-                                  active
-                                    ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
-                                    : 'border-black/35 hover:scale-105'
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between gap-1 text-[10px] font-black text-[var(--px-muted)]">
-                          <span className="inline-flex items-center gap-1">
-                            <PixelUiIcon name="paw" size={11} />
-                            <span>吻部 / 皮肤色</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setLastInspirationNote(null);
-                              setLastLoadedSlot(null);
-                              onChangeCharacter({
-                                ...character,
-                                mode: 'procedural',
-                                skinColor: activeNativeAnchor.nativeSkin,
-                              });
-                            }}
-                            className="border border-[var(--px-ink)]/40 bg-[#fffaf0] px-1 py-0.2 text-[9px] font-black text-[#593318] hover:bg-[#fde08d]"
-                          >
-                            原设肤色
-                          </button>
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {SKIN_MUZZLE_PALETTE.map((c) => {
-                            const active =
-                              character.skinColor.toLowerCase() === c.toLowerCase();
-                            return (
-                              <button
-                                key={c}
-                                type="button"
-                                aria-label={`选择吻部/皮肤色 ${c}`}
-                                title={`吻部/皮肤色 ${c}`}
-                                onClick={() => {
-                                  soundEngine.playClick();
-                                  setLastInspirationNote(null);
-                                  setLastLoadedSlot(null);
-                                  onChangeCharacter({
-                                    ...character,
-                                    mode: 'procedural',
-                                    skinColor: c,
-                                  });
-                                }}
-                                style={{ backgroundColor: c }}
-                                className={`h-5 w-5 border-2 transition-transform ${
-                                  active
-                                    ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
-                                    : 'border-black/35 hover:scale-105'
-                                }`}
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
                     </div>
                   </div>
 
@@ -1731,9 +1437,27 @@ export function CharacterStudioModal({
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="px-card p-2 sm:p-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
-                      <PixelUiIcon name="decor" size={14} />
-                      <span>宠物毛色</span>
+                    <div className="flex items-center justify-between gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <PixelUiIcon name="decor" size={14} />
+                        <span>宠物毛色</span>
+                      </span>
+                      {hasCustomPetColors && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onChangePet({
+                              ...pet,
+                              furColor: activePetMeta.defaultFur,
+                              accentColor: activePetMeta.defaultAccent,
+                            });
+                          }}
+                          className="border border-[var(--px-ink)]/50 bg-[#fffaf0] px-1.5 py-0.5 text-[10px] font-black text-[#593318] transition-colors hover:bg-[#fde08d]"
+                        >
+                          恢复原色
+                        </button>
+                      )}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {HAIR_FUR_PALETTE.map((c) => (
@@ -1743,7 +1467,9 @@ export function CharacterStudioModal({
                           onClick={() => onChangePet({ ...pet, furColor: c })}
                           style={{ backgroundColor: c }}
                           className={`h-6 w-6 border-2 ${
-                            pet.furColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
+                            pet.furColor.toLowerCase() === c.toLowerCase()
+                              ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                              : 'border-black/30'
                           }`}
                         />
                       ))}
@@ -1763,7 +1489,9 @@ export function CharacterStudioModal({
                           onClick={() => onChangePet({ ...pet, accentColor: c })}
                           style={{ backgroundColor: c }}
                           className={`h-6 w-6 border-2 ${
-                            pet.accentColor === c ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400' : 'border-black/30'
+                            pet.accentColor.toLowerCase() === c.toLowerCase()
+                              ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                              : 'border-black/30'
                           }`}
                         />
                       ))}
