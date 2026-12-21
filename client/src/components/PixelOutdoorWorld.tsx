@@ -106,6 +106,7 @@ import {
 import {
   getActiveStoryGroundSpotForZone,
   getMainStoryFriendLine,
+  getWorldZoneLockInfo,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -1450,10 +1451,25 @@ export function PixelOutdoorWorld({
   const [entering, setEntering] = useState(false);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
   const [hovered, setHovered] = useState<string | null>(null);
+  const [nearbyId, setNearbyId] = useState<string | null>(null);
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
   const [dialogueTyping, setDialogueTyping] = useState(false);
+  const dialogueTypingRef = useRef(false);
+  dialogueTypingRef.current = dialogueTyping;
   const [dialogueReveal, setDialogueReveal] = useState(0);
   const [activeCameo, setActiveCameo] = useState<TriggerCameoResult | null>(null);
+  const [lockHintToast, setLockHintToast] = useState<string | null>(null);
+  const lockHintTimerRef = useRef<number | null>(null);
+  const showLockHintToast = (msg: string) => {
+    setLockHintToast(msg);
+    if (lockHintTimerRef.current !== null) {
+      window.clearTimeout(lockHintTimerRef.current);
+    }
+    lockHintTimerRef.current = window.setTimeout(() => {
+      setLockHintToast(null);
+      lockHintTimerRef.current = null;
+    }, 3600);
+  };
 
   const [farmState, setFarmState] = useState<FarmSaveState>(() => loadFarmSave());
   const crops = farmState.plots.map((p) => p.stage);
@@ -1530,6 +1546,10 @@ export function PixelOutdoorWorld({
       if (yardCharmTimerRef.current !== null) {
         window.clearTimeout(yardCharmTimerRef.current);
         yardCharmTimerRef.current = null;
+      }
+      if (lockHintTimerRef.current !== null) {
+        window.clearTimeout(lockHintTimerRef.current);
+        lockHintTimerRef.current = null;
       }
       pendingTimeoutsRef.current.forEach((id) => window.clearTimeout(id));
       pendingTimeoutsRef.current.clear();
@@ -1678,6 +1698,8 @@ export function PixelOutdoorWorld({
     bgmMuted: bgmStatus.muted,
     season,
     hasDialogue: Boolean(dialogue),
+    hasActiveCameo: Boolean(activeCameo),
+    hasAquarium: Boolean(onOpenAquarium),
     emotePickerOpen,
     mobileMenuOpen,
     stationBoardOpen,
@@ -1704,6 +1726,8 @@ export function PixelOutdoorWorld({
     bgmMuted: bgmStatus.muted,
     season,
     hasDialogue: Boolean(dialogue),
+    hasActiveCameo: Boolean(activeCameo),
+    hasAquarium: Boolean(onOpenAquarium),
     emotePickerOpen,
     mobileMenuOpen,
     stationBoardOpen,
@@ -1919,6 +1943,8 @@ export function PixelOutdoorWorld({
     setDialogue(null);
     setActiveCameo(null);
     setEmotePickerOpen(false);
+    setNearbyId(null);
+    setLockHintToast(null);
     if (zone !== 'station') {
       setTrainPhase('absent');
       setTrainProgress(null);
@@ -1951,32 +1977,138 @@ export function PixelOutdoorWorld({
     }
   }, [zone]);
 
+  // Clear held movement keys whenever any overlay/dialog opens so WASD never leaks in background
   useEffect(() => {
+    if (
+      dialogue ||
+      activeCameo ||
+      fishingModalOpen ||
+      gachaModalOpen ||
+      stationBoardOpen ||
+      k404LoungeOpen ||
+      mobileMenuOpen ||
+      emotePickerOpen
+    ) {
+      keysRef.current.clear();
+    }
+  }, [
+    dialogue,
+    activeCameo,
+    fishingModalOpen,
+    gachaModalOpen,
+    stationBoardOpen,
+    k404LoungeOpen,
+    mobileMenuOpen,
+    emotePickerOpen,
+  ]);
+
+  useEffect(() => {
+    const hasExternalDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        (el) => !el.hasAttribute('data-outdoor-inline-dialog')
+      );
+
+    const isOverlayBlocked = () => {
+      const s = stateRef.current;
+      if (
+        s.hasDialogue ||
+        s.hasActiveCameo ||
+        s.fishing ||
+        s.gachaSpinning ||
+        s.stationBoardOpen ||
+        s.k404LoungeOpen ||
+        s.mobileMenuOpen ||
+        s.emotePickerOpen
+      ) {
+        return true;
+      }
+      if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
+      if (Boolean(document.querySelector('[role="dialog"]'))) return true;
+      return false;
+    };
+
     const down = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const targetEl = e.target as HTMLElement | null;
+      const isTextInput = Boolean(
+        targetEl &&
+          (targetEl.tagName === 'INPUT' ||
+            targetEl.tagName === 'TEXTAREA' ||
+            targetEl.tagName === 'SELECT' ||
+            targetEl.isContentEditable)
+      );
+
       if (e.key === 'Escape') {
-        if (stateRef.current.emotePickerOpen) {
+        if (e.defaultPrevented) return;
+        const s = stateRef.current;
+        if (s.fishing || s.gachaSpinning || s.k404LoungeOpen || s.hasActiveCameo || hasExternalDialog()) {
+          return;
+        }
+        if (s.stationBoardOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setStationBoardOpen(false);
+          return;
+        }
+        if (s.mobileMenuOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
+          setMobileMenuOpen(false);
+          return;
+        }
+        if (s.emotePickerOpen) {
+          e.preventDefault();
+          soundEngine.playClick();
           setEmotePickerOpen(false);
           return;
         }
-        if (
-          stateRef.current.hasDialogue &&
-          !stateRef.current.fishing &&
-          !stateRef.current.gachaSpinning &&
-          !document.querySelector('[role="dialog"]')
-        ) {
+        if (s.hasDialogue) {
+          e.preventDefault();
+          soundEngine.playClick();
           setDialogue(null);
           return;
         }
+        if (activeActionRef.current) {
+          e.preventDefault();
+          soundEngine.playClick();
+          clearActiveActionRef.current(true);
+          return;
+        }
+        return;
       }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const targetEl = e.target as HTMLElement | null;
+
+      if (e.ctrlKey || e.metaKey || e.altKey || isTextInput) return;
+
+      // When inline dialogue is open, Space / Enter advances typewriter or dismisses dialogue first!
       if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
+        !e.repeat &&
+        (e.code === 'Space' || e.key === 'Enter') &&
+        stateRef.current.hasDialogue &&
+        !stateRef.current.fishing &&
+        !stateRef.current.gachaSpinning &&
+        !stateRef.current.stationBoardOpen &&
+        !stateRef.current.k404LoungeOpen &&
+        !stateRef.current.mobileMenuOpen &&
+        !stateRef.current.hasActiveCameo &&
+        !hasExternalDialog()
       ) {
+        const insideDialogueBtn =
+          targetEl instanceof HTMLButtonElement &&
+          Boolean(targetEl.closest('[data-outdoor-inline-dialog="dialogue"]'));
+        if (!insideDialogueBtn) {
+          e.preventDefault();
+          if (dialogueTypingRef.current) {
+            setDialogueReveal((n) => n + 1);
+          } else {
+            soundEngine.playClick();
+            setDialogue(null);
+          }
+          return;
+        }
+      }
+
+      if (isOverlayBlocked()) {
+        keysRef.current.clear();
         return;
       }
 
@@ -1995,14 +2127,13 @@ export function PixelOutdoorWorld({
         return;
       }
 
-      if (
-        !e.repeat &&
-        !stateRef.current.hasDialogue &&
-        !stateRef.current.fishing &&
-        !stateRef.current.gachaSpinning &&
-        !document.querySelector('[role="dialog"]')
-      ) {
-        if (k === 'e' || k === 'f' || e.code === 'Space') {
+      if (!e.repeat) {
+        if (
+          k === 'e' ||
+          k === 'f' ||
+          e.code === 'Space' ||
+          (k === 'enter' && targetEl?.tagName !== 'BUTTON')
+        ) {
           e.preventDefault();
           quickInteractRef.current();
           return;
@@ -2079,10 +2210,19 @@ export function PixelOutdoorWorld({
       }
 
       const s = stateRef.current;
-      const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
-        (el) => el.getAttribute('aria-label') !== '小镇菜单'
-      );
-      if (s.fishing || s.gachaSpinning || s.stationBoardOpen || s.k404LoungeOpen || hasOtherDialog) {
+      const hasOtherDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some((el) => {
+        const inlineKind = el.getAttribute('data-outdoor-inline-dialog');
+        return inlineKind !== 'mobile-menu' && inlineKind !== 'dialogue';
+      });
+      if (
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        s.hasActiveCameo ||
+        s.fishing ||
+        s.gachaSpinning ||
+        s.stationBoardOpen ||
+        s.k404LoungeOpen ||
+        hasOtherDialog
+      ) {
         clearGamepadDirs();
         return;
       }
@@ -2186,6 +2326,7 @@ export function PixelOutdoorWorld({
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
     let raf = 0;
+    let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
     const loop = (timeMs: number) => {
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
@@ -2196,6 +2337,20 @@ export function PixelOutdoorWorld({
       const pt = petRef.current;
       const activeCutscene = getActiveStoryCutscene();
       const colMap = getOutdoorZoneCollision(s.zone, s.builtProjects);
+      const overlayLocked =
+        s.hasDialogue ||
+        s.hasActiveCameo ||
+        s.fishing ||
+        s.gachaSpinning ||
+        s.stationBoardOpen ||
+        s.k404LoungeOpen ||
+        s.mobileMenuOpen ||
+        s.emotePickerOpen ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]'));
+      if (overlayLocked && keys.size > 0) {
+        keys.clear();
+      }
 
       if (activeCutscene.active) {
         // Cutscene Lock: freeze player movement, face the trigger spot, and stage beside NPC if far
@@ -2235,7 +2390,7 @@ export function PixelOutdoorWorld({
       const dtSec = dtMs / 1000;
       let dx = 0;
       let dy = 0;
-      if (!activeCutscene.active) {
+      if (!activeCutscene.active && !overlayLocked) {
         const sprintMult = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 1.45 : 1;
         const speed = 128 * sprintMult * dtSec;
         if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) dx -= speed;
@@ -2256,7 +2411,9 @@ export function PixelOutdoorWorld({
         secondaryActionHandlerRef.current = null;
       }
 
-      if (dx !== 0 || dy !== 0) {
+      if (overlayLocked || activeCutscene.active) {
+        av.moving = false;
+      } else if (dx !== 0 || dy !== 0) {
         if (pendingActionRef.current || activeActionRef.current) {
           clearActiveActionRef.current(true);
         }
@@ -2325,6 +2482,77 @@ export function PixelOutdoorWorld({
       }
 
       interactionVfxRef.current.update(dtMs / 1000, activeActionRef.current);
+
+      // Periodic proximity detection for subtle [E] tags on nearby outdoor doors & props
+      nearCheckAccum += dtSec;
+      if (nearCheckAccum >= 0.14) {
+        nearCheckAccum = 0;
+        let near: string | null = null;
+        let best = 64;
+        const consider = (id: string, x: number, y: number, maxR = 64) => {
+          const d = Math.hypot(av.x - x, av.y - y);
+          if (d <= maxR && d < best) {
+            best = d;
+            near = id;
+          }
+        };
+        if (s.zone === 'yard') {
+          consider('cabin', 320, 250);
+          consider('dailyQuests', 400, 268);
+          consider('sakuraTree', 506, 238);
+          consider('yardBench', 528, 272);
+          if (s.builtProjects.includes('golden_fountain')) consider('yardFountain', 140, 282);
+          if (s.builtProjects.includes('furry_golden_monument')) consider('yardMonument', 544, 282);
+          if (s.builtProjects.includes('starlight_garland')) {
+            consider('yardGarland', 198, 244, 56);
+            consider('yardGarland', 442, 244, 56);
+          }
+        } else if (s.zone === 'pond') {
+          consider('pondBench', 414, 265);
+          consider('pondFish', 472, 260);
+          consider('pondFish', 362, 260);
+          if (s.hasAquarium) consider('aquarium', 192, 288);
+        } else if (s.zone === 'farm') {
+          consider('barnDoor', 112, 254);
+          consider('windmillDoor', 510, 254);
+          consider('farmBench', 592, 262);
+          consider('farmChicken', 464, 272);
+          for (let idx = 0; idx < s.crops.length; idx++) {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            consider('farmStatus', 243 + col * 78, 222 + row * 30);
+          }
+        } else if (s.zone === 'station') {
+          consider('stationAgent', 236, 254);
+          consider('stationBench', 204, 256);
+          consider('stationSignboard', 279, 250);
+          consider('stationBell', 318, 256);
+          consider('vending', 417, 258);
+          if (s.trainDocked) consider('dockedTrain', 532, 254);
+        } else if (s.zone === 'hotspring') {
+          if (s.soaking || isInsideOnsenPool(av.x, av.y)) {
+            best = 0;
+            near = 'onsen';
+          } else {
+            consider('onsen', 220, 278);
+            consider('onsen', 332, 266);
+          }
+          consider('springBench', 444, 274);
+          consider('stargaze', 464, 238);
+          if (s.builtProjects.includes('sakura_gazebo')) {
+            consider('sakuraGazebo', HOTSPRING_GAZEBO_CX, 286, 72);
+          }
+        } else if (s.zone === 'market') {
+          consider('marketRamenDoor', 82, 248);
+          consider('marketKitchen', 146, 252);
+          consider('marketTavernDoor', 314, 246);
+          consider('marketMagicShopDoor', 500, 246);
+          consider('marketFountain', 378, 294);
+          consider('marketDance', 268, 304);
+          consider('marketZoo', 596, 280);
+        }
+        setNearbyId((prev) => (prev === near ? prev : near));
+      }
 
       // Edge-of-screen walking between adjacent outdoor zones
       const now = Date.now();
@@ -2834,9 +3062,9 @@ export function PixelOutdoorWorld({
     let bestDist = Infinity;
     for (const n of npcsRef.current) {
       const dx = Math.abs(loc.x - n.x);
-      const inBox = dx <= 20 && loc.y >= n.y - 50 && loc.y <= n.y + 6;
-      const dist = Math.hypot(loc.x - n.x, loc.y - (n.y - 20));
-      if ((inBox || dist < 24) && dist < bestDist) {
+      const inBox = dx <= 26 && loc.y >= n.y - 60 && loc.y <= n.y + 10;
+      const dist = Math.hypot(loc.x - n.x, loc.y - (n.y - 22));
+      if ((inBox || dist < 28) && dist < bestDist) {
         best = n;
         bestDist = dist;
       }
@@ -3958,7 +4186,24 @@ export function PixelOutdoorWorld({
     }
   };
 
-  // Stardew-style contextual E/F/Space quick interaction across all 6 outdoor zones
+  const handleEnterMarketZoo = () => {
+    const lockInfo = getWorldZoneLockInfo('zoo_plaza');
+    if (!lockInfo.unlocked) {
+      soundEngine.playClick();
+      showLockHintToast(`尚未解锁「404午夜动物园」：${lockInfo.lockReason}`);
+      setDialogue({
+        speaker: '404 午夜动物园 · 尚未解锁',
+        emoji: '◆',
+        text: `拱门上的星轨封印仍在闪烁……${lockInfo.lockReason}`,
+      });
+      return;
+    }
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('zoo_plaza');
+  };
+
+  // Stardew-style proximity-first E/F/Space/Enter interaction across all 6 outdoor zones
   quickInteractRef.current = () => {
     setEmotePickerOpen(false);
     if (!hintInteractedRef.current) {
@@ -3968,14 +4213,20 @@ export function PixelOutdoorWorld({
       }
     }
 
-    // Prioritize nearby wandering Town NPCs (within 58px) before falling back to cabin/zone default
     const av = avatarRef.current;
+
+    // Priority 1 (<=64px): Active golden [!] ground story spot or Lore Scroll pickup
+    if (tryInteractZoneStoryOrLore(zone, av.x, av.y, 2.0)) {
+      return;
+    }
+
+    // Priority 2 (<=64px): Nearby wandering/standing Town NPC
     let nearestNpc: TownNpcRuntime | null = null;
-    let nearestDist = 58;
+    let nearestNpcDist = 64;
     for (const npc of npcsRef.current) {
       const dist = Math.hypot(npc.x - av.x, npc.y - av.y);
-      if (dist <= nearestDist) {
-        nearestDist = dist;
+      if (dist <= nearestNpcDist) {
+        nearestNpcDist = dist;
         nearestNpc = npc;
       }
     }
@@ -3984,45 +4235,138 @@ export function PixelOutdoorWorld({
       return;
     }
 
-    // Prioritize nearby built Prosperity Landmarks (within 68px) before zone default
+    // Priority 3 (<=64px): Nearest doorway / docked train / outdoor prop (never blindly teleport or dispatch!)
+    let bestDist = 64;
+    let bestTrigger: (() => void) | null = null;
+    const consider = (x: number, y: number, trigger: () => void, maxR = 64) => {
+      const d = Math.hypot(av.x - x, av.y - y);
+      if (d <= maxR && d <= bestDist) {
+        bestDist = d;
+        bestTrigger = trigger;
+      }
+    };
+
     if (zone === 'yard') {
-      if (builtProjects.includes('golden_fountain') && Math.hypot(av.x - 122, av.y - 278) <= 68) {
-        handleInteractYardFountain();
-        return;
+      consider(320, 250, handleEnterCabin);
+      consider(400, 268, () => handleTapMailbox(false));
+      consider(506, 238, handleShakeYardTree);
+      consider(528, 272, handleSitYardBench);
+      if (builtProjects.includes('golden_fountain')) {
+        consider(140, 282, handleInteractYardFountain);
       }
-      if (builtProjects.includes('furry_golden_monument') && Math.hypot(av.x - 562, av.y - 278) <= 68) {
-        handleInteractYardMonument();
-        return;
+      if (builtProjects.includes('furry_golden_monument')) {
+        consider(544, 282, handleInteractYardMonument);
       }
-      if (
-        builtProjects.includes('starlight_garland') &&
-        (Math.hypot(av.x - 198, av.y - 240) <= 52 || Math.hypot(av.x - 442, av.y - 240) <= 52)
-      ) {
-        handleCycleGarlandMode();
-        return;
+      if (builtProjects.includes('starlight_garland')) {
+        consider(198, 244, handleCycleGarlandMode, 56);
+        consider(442, 244, handleCycleGarlandMode, 56);
       }
-      handleEnterCabin();
     } else if (zone === 'pond') {
-      handleCastFishing();
+      consider(414, 265, handleSitPondDock);
+      consider(472, 260, handleCastFishing);
+      consider(362, 260, handleCastFishing);
+      if (onOpenAquarium) {
+        consider(192, 288, () => {
+          soundEngine.playClick();
+          onOpenAquarium();
+        });
+      }
     } else if (zone === 'farm') {
-      const ripeIdx = crops.findIndex((stage) => stage === 2);
-      const targetIdx = ripeIdx !== -1 ? ripeIdx : crops.findIndex((stage) => stage < 2);
-      if (targetIdx !== -1) {
-        handleCropClick(targetIdx);
+      consider(112, 254, () =>
+        walkThenTrigger(
+          112,
+          254,
+          () => {
+            soundEngine.playDoorOpen();
+            onChangeZone('barn');
+          },
+          34
+        )
+      );
+      consider(510, 254, () =>
+        walkThenTrigger(
+          510,
+          254,
+          () => {
+            soundEngine.playDoorOpen();
+            onChangeZone('windmill');
+          },
+          34
+        )
+      );
+      consider(592, 262, handleSitFarmBench);
+      consider(464, 272, handlePetFarmChicken);
+      let nearPlotIdx = -1;
+      let nearPlotDist = 64;
+      let nearRipeIdx = -1;
+      let nearRipeDist = 64;
+      for (let idx = 0; idx < crops.length; idx++) {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const d = Math.hypot(av.x - (243 + col * 78), av.y - (222 + row * 30));
+        if (d <= 64) {
+          if (crops[idx] >= 2 && d < nearRipeDist) {
+            nearRipeDist = d;
+            nearRipeIdx = idx;
+          }
+          if (d < nearPlotDist) {
+            nearPlotDist = d;
+            nearPlotIdx = idx;
+          }
+        }
+      }
+      const chosenPlotIdx = nearRipeIdx !== -1 ? nearRipeIdx : nearPlotIdx;
+      const chosenPlotDist = nearRipeIdx !== -1 ? nearRipeDist : nearPlotDist;
+      if (chosenPlotIdx !== -1 && chosenPlotDist <= bestDist) {
+        bestDist = chosenPlotDist;
+        bestTrigger = () => handleCropClick(chosenPlotIdx);
       }
     } else if (zone === 'station') {
-      handleRingStationBell();
-    } else if (zone === 'hotspring') {
-      if (
-        builtProjects.includes('sakura_gazebo') &&
-        Math.hypot(av.x - HOTSPRING_GAZEBO_CX, av.y - HOTSPRING_GAZEBO_BASE_Y) <= 74
-      ) {
-        handleInteractSakuraGazebo();
-        return;
+      consider(236, 254, handleVisitStationAgent);
+      consider(204, 256, handleSitStationBench);
+      consider(279, 250, handleToggleStationSignboard);
+      consider(318, 256, handleRingStationBell);
+      consider(417, 258, handleUseVendingMachine);
+      if (trainPhase === 'docked') {
+        consider(532, 254, handleBoardDockedTrain);
       }
-      handleToggleSoak();
+    } else if (zone === 'hotspring') {
+      if (soaking || isInsideOnsenPool(av.x, av.y)) {
+        bestDist = 0;
+        bestTrigger = handleToggleSoak;
+      } else {
+        consider(220, 278, handleToggleSoak);
+        consider(332, 266, handleToggleSoak);
+      }
+      consider(444, 274, handleSitSpringBench);
+      consider(464, 238, handleStargaze);
+      if (builtProjects.includes('sakura_gazebo')) {
+        consider(HOTSPRING_GAZEBO_CX, 286, handleInteractSakuraGazebo, 72);
+      }
     } else if (zone === 'market') {
-      handleTossFountainCoin();
+      consider(82, 248, () => {
+        clearActiveAction(true);
+        soundEngine.playDoorOpen();
+        onChangeZone('ramen_interior');
+      });
+      consider(146, 252, handleSipMarketBoba);
+      consider(314, 246, () => {
+        clearActiveAction(true);
+        soundEngine.playDoorOpen();
+        onChangeZone('tavern_interior');
+      });
+      consider(500, 246, () => {
+        clearActiveAction(true);
+        soundEngine.playDoorOpen();
+        onChangeZone('magic_shop_interior');
+      });
+      consider(378, 294, handleTossFountainCoin);
+      consider(268, 304, handleMarketLanternDance);
+      consider(596, 280, handleEnterMarketZoo);
+    }
+
+    if (bestTrigger) {
+      (bestTrigger as () => void)();
     }
   };
 
@@ -4062,13 +4406,16 @@ export function PixelOutdoorWorld({
       return null;
     }
     const isHovered = hovered === opts.id;
-    if (!showAllTags && !isHovered) return null;
-    const cleanText = stripLeadingEmoji(opts.text)
+    const isNearby = nearbyId === opts.id;
+    if (!showAllTags && !isHovered && !isNearby) return null;
+    const rawClean = stripLeadingEmoji(opts.text)
       .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    const fs = isHovered ? 4.4 : 4.0;
-    const boxH = isHovered ? 9.2 : 8.4;
+    const cleanText = isNearby && !rawClean.startsWith('[E]') ? `[E] ${rawClean}` : rawClean;
+    const emphasized = isHovered || isNearby;
+    const fs = emphasized ? 4.4 : 4.0;
+    const boxH = emphasized ? 9.2 : 8.4;
     const boxW = measureCompactOutdoorTagWidth(cleanText, fs) + 5.5;
     const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
     const clampedY = Math.max(4, Math.min(344, opts.y));
@@ -4111,9 +4458,9 @@ export function PixelOutdoorWorld({
           height={boxH}
           rx="0"
           fill={fill}
-          fillOpacity={isHovered ? '0.99' : '0.95'}
+          fillOpacity={emphasized ? '0.99' : '0.95'}
           stroke={stroke}
-          strokeWidth={isHovered ? '1.15' : '0.9'}
+          strokeWidth={emphasized ? '1.15' : '0.9'}
           shapeRendering="crispEdges"
         />
         <rect
@@ -4239,7 +4586,7 @@ export function PixelOutdoorWorld({
           {/* YARD HITBOXES (1:1 synced with hiResOutdoorProps.ts 1280x720 ÷ 2) */}
           {zone === 'yard' && (
             <>
-              {/* Timber Cabin + Oak Front Door (drawn x=428..852, y=160..496 -> 214..426, 80..248) */}
+              {/* Timber Cabin + Oak Front Door (trimmed cleanly left of Mailbox so Mailbox always wins clicks!) */}
               <rect
                 x="214"
                 y="80"
@@ -4257,26 +4604,6 @@ export function PixelOutdoorWorld({
                 y: 66,
                 text:'推门进屋',
                 onClick: handleEnterCabin,
-              })}
-              {/* Curved-Hood Red Pixel Mailbox (drawn x=776..824, y=462..544 -> 388..412, 231..272) */}
-              <rect
-                x="386"
-                y="228"
-                width="28"
-                height="46"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('dailyQuests')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={() => handleTapMailbox(false)}
-              />
-              {renderOutdoorTag({
-                id: 'dailyQuests',
-                cx: 400,
-                y: 214,
-                text: onOpenDailyQuests ?'邮筒·悬赏':'门前邮筒',
-                stroke: '#7c2d12',
-                onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
               })}
               {/* Sculpted Sakura / Apple Tree (drawn cx=1088, groundY=464 -> cx=544, groundY=232) */}
               <rect
@@ -4409,6 +4736,29 @@ export function PixelOutdoorWorld({
                   })}
                 </>
               )}
+              {/* Curved-Hood Red Pixel Mailbox rendered LAST in yard SVG for strict click priority above Cabin! */}
+              <rect
+                x="382"
+                y="222"
+                width="36"
+                height="54"
+                fill="transparent"
+                className="cursor-pointer"
+                onMouseEnter={() => setHovered('dailyQuests')}
+                onMouseLeave={() => setHovered(null)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleTapMailbox(false);
+                }}
+              />
+              {renderOutdoorTag({
+                id: 'dailyQuests',
+                cx: 400,
+                y: 208,
+                text: onOpenDailyQuests ? '邮筒·悬赏' : '门前邮筒',
+                stroke: '#7c2d12',
+                onClick: () => handleTapMailbox(Boolean(onOpenDailyQuests)),
+              })}
             </>
           )}
 
@@ -4431,18 +4781,27 @@ export function PixelOutdoorWorld({
                   />
                 );
               })}
-              {renderOutdoorTag({
-                id: 'farmStatus',
-                cx: 322,
-                y: 184,
-                text: farmState.autoManaged
-                  ? `托管中·${getFarmGrowthSummary(farmState).shortLabel} +${farmState.autoEarnedCoins}币`
-                  : `${getFarmGrowthSummary(farmState).shortLabel}·点击浇水`,
-                fill: farmState.autoManaged ? '#dcfce7' : '#fef3c7',
-                stroke: farmState.autoManaged ? '#14532d' : '#78350f',
-                textColor: farmState.autoManaged ? '#14532d' : '#451a03',
-                pointer: false,
-              })}
+              {(() => {
+                const farmSummary = getFarmGrowthSummary(farmState);
+                return renderOutdoorTag({
+                  id: 'farmStatus',
+                  cx: 322,
+                  y: 184,
+                  text: farmState.autoManaged
+                    ? `托管中·${farmSummary.shortLabel.trim()} +${farmState.autoEarnedCoins}币`
+                    : farmSummary.readyCount > 0
+                      ? `${farmSummary.shortLabel.trim()}·点击收获`
+                      : `${farmSummary.shortLabel.trim()}·点击浇水`,
+                  fill: farmState.autoManaged
+                    ? '#dcfce7'
+                    : farmSummary.readyCount > 0
+                      ? '#fef08a'
+                      : '#fef3c7',
+                  stroke: farmState.autoManaged ? '#14532d' : '#78350f',
+                  textColor: farmState.autoManaged ? '#14532d' : '#451a03',
+                  pointer: false,
+                });
+              })()}
               {/* Red Barn Enterable Doorway (drawn x=44..178, y=148..246 -> door around cx=111, y=216) */}
               <rect
                 x="66"
@@ -4670,28 +5029,25 @@ export function PixelOutdoorWorld({
           {/* STATION HITBOXES */}
           {zone === 'station' && (
             <>
-              {/* Ticket Window & Koi-Density Owl Ticket Agent 阿彻 */}
+              {/* Koi-Density Station Platform Waiting Bench (drawn cx=226, groundY=242 — tag positioned cleanly below bench so Ticket Agent 阿彻 is never obscured!) */}
               <rect
-                x="204"
-                y="168"
+                x="198"
+                y="222"
                 width="56"
-                height="44"
+                height="26"
                 fill="transparent"
                 className="cursor-pointer"
-                onMouseEnter={() => setHovered('stationAgent')}
+                onMouseEnter={() => setHovered('stationBench')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleVisitStationAgent}
+                onClick={handleSitStationBench}
               />
               {renderOutdoorTag({
-                id: 'stationAgent',
-                cx: 232,
-                y: 162,
-                text: isRailwayUnlocked()
-                  ?'站长阿彻 · 专列售票'
-                  : skyMode === 'night'
-                    ?'诡异售票员 (K404)'
-                    :'售票员阿彻',
-                onClick: handleVisitStationAgent,
+                id: 'stationBench',
+                cx: 226,
+                y: 250,
+                text: '候车长椅',
+                pointer: false,
+                onClick: handleSitStationBench,
               })}
 
               {/* Station Signboard: Switch Train Skin (Normal <-> Ultra-Cool K404 Express) */}
@@ -4745,24 +5101,31 @@ export function PixelOutdoorWorld({
                 onClick: handleRingStationBell,
               })}
 
-              {/* Koi-Density Station Platform Waiting Bench (drawn cx=226, groundY=242 — clear above yellow tactile strip) */}
+              {/* Ticket Window & Koi-Density Owl Ticket Agent 阿彻 (strictly ABOVE station bench & zone hitboxes!) */}
               <rect
-                x="198"
-                y="220"
-                width="56"
-                height="28"
+                x="202"
+                y="164"
+                width="60"
+                height="54"
                 fill="transparent"
                 className="cursor-pointer"
-                onMouseEnter={() => setHovered('stationBench')}
+                onMouseEnter={() => setHovered('stationAgent')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleSitStationBench}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleVisitStationAgent();
+                }}
               />
               {renderOutdoorTag({
-                id: 'stationBench',
-                cx: 226,
-                y: 206,
-                text:'候车长椅',
-                onClick: handleSitStationBench,
+                id: 'stationAgent',
+                cx: 232,
+                y: 158,
+                text: isRailwayUnlocked()
+                  ? '站长阿彻 · 专列售票'
+                  : skyMode === 'night'
+                    ? '诡异售票员 (K404)'
+                    : '售票员阿彻',
+                onClick: handleVisitStationAgent,
               })}
 
               {/* Docked Train Click-to-Board Hitbox & Always-Visible Boarding Beacon! */}
@@ -4790,12 +5153,13 @@ export function PixelOutdoorWorld({
                     const cleared = isRailwayUnlocked();
                     const isEerie = !cleared && skyMode === 'night';
                     const isK404Exp = cleared && trainSkin === 'k404_express';
-                    const label = isEerie
+                    const baseLabel = isEerie
                       ? '点击登车 · 进入K404'
                       : isK404Exp
                         ? '点击登车 · K404专列'
                         : '点击登车 · 去海滨镇';
-                    const fs = hovered === 'dockedTrain' ? 5.6 : 5.2;
+                    const label = nearbyId === 'dockedTrain' ? `[E] ${baseLabel}` : baseLabel;
+                    const fs = hovered === 'dockedTrain' || nearbyId === 'dockedTrain' ? 5.6 : 5.2;
                     const boxH = 12.5;
                     const boxW = measureCompactOutdoorTagWidth(label, fs) + 6.5;
                     const cx = Math.min(632 - boxW / 2, 532);
@@ -5100,36 +5464,39 @@ export function PixelOutdoorWorld({
                 textColor: '#831843',
                 onClick: handleMarketLanternDance,
               })}
-              {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market */}
-              <rect
-                x="578"
-                y="222"
-                width="60"
-                height="86"
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered('marketZoo')}
-                onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('zoo_plaza');
-                }}
-              />
-              {renderOutdoorTag({
-                id: 'marketZoo',
-                cx: 604,
-                y: 208,
-                text: zooCleared ?'404星海动物园':'404午夜动物园',
-                fill: zooCleared ? '#fef3c7' : '#1e1b4b',
-                stroke: zooCleared ? '#d97706' : '#38bdf8',
-                textColor: zooCleared ? '#78350f' : '#e0f2fe',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('zoo_plaza');
-                },
-              })}
+              {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market (story-lock enforced!) */}
+              {(() => {
+                const zooLock = getWorldZoneLockInfo('zoo_plaza');
+                return (
+                  <>
+                    <rect
+                      x="578"
+                      y="222"
+                      width="60"
+                      height="86"
+                      fill="transparent"
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHovered('marketZoo')}
+                      onMouseLeave={() => setHovered(null)}
+                      onClick={handleEnterMarketZoo}
+                    />
+                    {renderOutdoorTag({
+                      id: 'marketZoo',
+                      cx: 604,
+                      y: 208,
+                      text: !zooLock.unlocked
+                        ? '404动物园 · 未解锁'
+                        : zooCleared
+                          ? '404星海动物园'
+                          : '404午夜动物园',
+                      fill: !zooLock.unlocked ? '#1e293b' : zooCleared ? '#fef3c7' : '#1e1b4b',
+                      stroke: !zooLock.unlocked ? '#94a3b8' : zooCleared ? '#d97706' : '#38bdf8',
+                      textColor: !zooLock.unlocked ? '#cbd5e1' : zooCleared ? '#78350f' : '#e0f2fe',
+                      onClick: handleEnterMarketZoo,
+                    })}
+                  </>
+                );
+              })()}
               {/* Enterable Ramen & Boba Shop Interior Doorway on left side of Night Market */}
               <rect
                 x="56"
@@ -5495,6 +5862,7 @@ export function PixelOutdoorWorld({
           role="dialog"
           aria-modal="true"
           aria-label="小镇菜单"
+          data-outdoor-inline-dialog="mobile-menu"
         >
           <div
             data-no-fullscreen="true"
@@ -6081,7 +6449,13 @@ export function PixelOutdoorWorld({
         <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 inline-flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
           <div className={soaking || fishingModalOpen ? 'relative hidden md:block' : 'relative'}>
             {emotePickerOpen && (
-              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-110px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="角色动作与表情"
+                data-outdoor-inline-dialog="emote-picker"
+                className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-110px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl"
+              >
                 {PLAYER_EMOTES.map((em) => (
                   <button
                     key={em.id}
@@ -6158,6 +6532,10 @@ export function PixelOutdoorWorld({
 
       {dialogue && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={stripLeadingEmoji(dialogue.speaker)}
+          data-outdoor-inline-dialog="dialogue"
           data-gamepad-scope="modal"
           onClick={() => {
             if (dialogueTyping) {
@@ -6308,6 +6686,10 @@ export function PixelOutdoorWorld({
             soundEngine.playClick();
             setFarmState(selectFarmSeed(cropId));
           }}
+          onFarmStateChange={(nextState) => {
+            setFarmState(nextState);
+            setHoneyCoins(getTownHoneyCoins());
+          }}
           onToggleAutoFarm={() => {
             const next = toggleAutoFarm();
             setFarmState(next);
@@ -6336,6 +6718,9 @@ export function PixelOutdoorWorld({
                   ? '洒水器已与「一键托管」联动生效，托管速度提升 1.5×，躺着赚蜜罐币更快啦！'
                   : '以后在农场里每 8 秒就会自动浇水催熟；搭配旁边的「一键托管」还能享 1.5× 极速全自动种收卖哦！',
               });
+            } else if (res.insufficientCoins) {
+              soundEngine.playClick();
+              showLockHintToast(`需要 ${res.cost} 蜜罐币购买自动山泉洒水器（当前 ${res.coinsLeft} 蜜罐币，安装后 1.5× 加速生长）`);
             }
           }}
         />
@@ -6364,8 +6749,31 @@ export function PixelOutdoorWorld({
         const cleared = isRailwayUnlocked();
         const activeSkin = getEquippedTrainSkin();
         const isNight = skyMode === 'night';
+        const lockSeaside = getWorldZoneLockInfo('seaside');
+        const lockAurora = getWorldZoneLockInfo('aurora');
+        const lockMaple = getWorldZoneLockInfo('maple_town');
+        const lockCoral = getWorldZoneLockInfo('coral_island');
+        const lockTrain = getWorldZoneLockInfo('train');
+        const handleSelectStationDest = (
+          destZone: WorldZone,
+          destLabel: string,
+          lockInfo: { unlocked: boolean; lockReason: string }
+        ) => {
+          if (!lockInfo.unlocked) {
+            soundEngine.playClick();
+            showLockHintToast(`尚未解锁「${destLabel}」：${lockInfo.lockReason}`);
+            return;
+          }
+          soundEngine.playDoorOpen();
+          setStationBoardOpen(false);
+          onChangeZone(destZone);
+        };
         return (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="森林车站铁路售票处"
+            data-outdoor-inline-dialog="station-board"
             data-px-theme="train"
             className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/75"
             onClick={() => setStationBoardOpen(false)}
@@ -6455,25 +6863,34 @@ export function PixelOutdoorWorld({
                   {/* 1. Seaside Town */}
                   <button
                     type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setStationBoardOpen(false);
-                      onChangeZone('seaside');
-                    }}
-                    className="flex items-start gap-2.5 border-2 border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-cyan-300 hover:brightness-110"
+                    onClick={() => handleSelectStationDest('seaside', '潮汐灯塔海滨镇', lockSeaside)}
+                    className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
+                      lockSeaside.unlocked
+                        ? 'border-cyan-400/80 bg-gradient-to-r from-cyan-950/90 via-sky-950/90 to-indigo-950/85 hover:border-cyan-300 hover:brightness-110'
+                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                    }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-cyan-400/40 bg-cyan-900/40">
-                      <PixelUiIcon name="summer" size={22} />
+                      <PixelUiIcon name={lockSeaside.unlocked ? 'summer' : 'lock'} size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-cyan-100">潮汐灯塔海滨镇</span>
-                        <span className="rounded bg-cyan-500/25 px-1 py-0.5 text-[9px] font-black text-cyan-200">
-                          海滨干线
-                        </span>
+                        {lockSeaside.unlocked ? (
+                          <span className="rounded bg-cyan-500/25 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                            海滨干线
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                            <PixelUiIcon name="lock" size={9} />
+                            <span>未解锁</span>
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
-                        金色沙滩赶海、栈桥海钓、海獭小馆与《雾海灯塔》副本。
+                        {lockSeaside.unlocked
+                          ? '金色沙滩赶海、栈桥海钓、海獭小馆与《雾海灯塔》副本。'
+                          : lockSeaside.lockReason}
                       </p>
                     </div>
                   </button>
@@ -6481,25 +6898,34 @@ export function PixelOutdoorWorld({
                   {/* 2. Aurora Pine Snow Town */}
                   <button
                     type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setStationBoardOpen(false);
-                      onChangeZone('aurora');
-                    }}
-                    className="flex items-start gap-2.5 border-2 border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 p-2.5 text-left transition hover:border-sky-300 hover:brightness-110"
+                    onClick={() => handleSelectStationDest('aurora', '极光雪松镇', lockAurora)}
+                    className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
+                      lockAurora.unlocked
+                        ? 'border-sky-400/80 bg-gradient-to-r from-slate-900/95 via-sky-950/90 to-indigo-950/85 hover:border-sky-300 hover:brightness-110'
+                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                    }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-sky-400/40 bg-sky-900/40">
-                      <PixelUiIcon name="winter" size={22} />
+                      <PixelUiIcon name={lockAurora.unlocked ? 'winter' : 'lock'} size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-sky-100">极光雪松镇</span>
-                        <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-black text-sky-200">
-                          北境雪线
-                        </span>
+                        {lockAurora.unlocked ? (
+                          <span className="rounded bg-sky-500/25 px-1 py-0.5 text-[9px] font-black text-sky-200">
+                            北境雪线
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                            <PixelUiIcon name="lock" size={9} />
+                            <span>未解锁</span>
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
-                        极光飘带、热可可木屋、冰湖滑冰与《暴风雪山庄》推理副本。
+                        {lockAurora.unlocked
+                          ? '极光飘带、热可可木屋、冰湖滑冰与《暴风雪山庄》推理副本。'
+                          : lockAurora.lockReason}
                       </p>
                     </div>
                   </button>
@@ -6507,25 +6933,34 @@ export function PixelOutdoorWorld({
                   {/* 3. Maple Autumn Town */}
                   <button
                     type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setStationBoardOpen(false);
-                      onChangeZone('maple_town');
-                    }}
-                    className="flex items-start gap-2.5 border-2 border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 p-2.5 text-left transition hover:border-orange-300 hover:brightness-110"
+                    onClick={() => handleSelectStationDest('maple_town', '赤枫古镇', lockMaple)}
+                    className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
+                      lockMaple.unlocked
+                        ? 'border-orange-400/80 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-rose-950/85 hover:border-orange-300 hover:brightness-110'
+                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                    }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-orange-400/40 bg-orange-900/40">
-                      <PixelUiIcon name="autumn" size={22} />
+                      <PixelUiIcon name={lockMaple.unlocked ? 'autumn' : 'lock'} size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-orange-100">赤枫古镇</span>
-                        <span className="rounded bg-orange-500/25 px-1 py-0.5 text-[9px] font-black text-orange-200">
-                          赤枫高原线
-                        </span>
+                        {lockMaple.unlocked ? (
+                          <span className="rounded bg-orange-500/25 px-1 py-0.5 text-[9px] font-black text-orange-200">
+                            赤枫高原线
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                            <PixelUiIcon name="lock" size={9} />
+                            <span>未解锁</span>
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
-                        丹枫锦鲤桥、天灯放飞、鲷鱼烧与《赤枫百鬼夜行》副本。
+                        {lockMaple.unlocked
+                          ? '丹枫锦鲤桥、天灯放飞、鲷鱼烧与《赤枫百鬼夜行》副本。'
+                          : lockMaple.lockReason}
                       </p>
                     </div>
                   </button>
@@ -6533,25 +6968,34 @@ export function PixelOutdoorWorld({
                   {/* 4. Coral Pearl Island */}
                   <button
                     type="button"
-                    onClick={() => {
-                      soundEngine.playDoorOpen();
-                      setStationBoardOpen(false);
-                      onChangeZone('coral_island');
-                    }}
-                    className="flex items-start gap-2.5 border-2 border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 p-2.5 text-left transition hover:border-teal-300 hover:brightness-110"
+                    onClick={() => handleSelectStationDest('coral_island', '珊瑚珍珠岛', lockCoral)}
+                    className={`flex items-start gap-2.5 border-2 p-2.5 text-left transition ${
+                      lockCoral.unlocked
+                        ? 'border-teal-400/80 bg-gradient-to-r from-teal-950/90 via-emerald-950/85 to-cyan-950/85 hover:border-teal-300 hover:brightness-110'
+                        : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                    }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-teal-400/40 bg-teal-900/40">
-                      <PixelUiIcon name="sun" size={22} />
+                      <PixelUiIcon name={lockCoral.unlocked ? 'sun' : 'lock'} size={22} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-xs font-black text-teal-100">珊瑚珍珠岛</span>
-                        <span className="rounded bg-teal-500/25 px-1 py-0.5 text-[9px] font-black text-teal-200">
-                          海铁联运线
-                        </span>
+                        {lockCoral.unlocked ? (
+                          <span className="rounded bg-teal-500/25 px-1 py-0.5 text-[9px] font-black text-teal-200">
+                            海铁联运线
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/25 px-1 py-0.5 text-[9px] font-black text-amber-200">
+                            <PixelUiIcon name="lock" size={9} />
+                            <span>未解锁</span>
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[10px] leading-snug text-slate-300">
-                        荧光蓝海环礁、彩羽椰汁吧、潜水拾珠与《星潮幽灵船》副本。
+                        {lockCoral.unlocked
+                          ? '荧光蓝海环礁、彩羽椰汁吧、潜水拾珠与《星潮幽灵船》副本。'
+                          : lockCoral.lockReason}
                       </p>
                     </div>
                   </button>
@@ -6590,12 +7034,14 @@ export function PixelOutdoorWorld({
                 {/* SIDE QUEST: K404 Rule-Horror Train */}
                 <button
                   type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    setStationBoardOpen(false);
-                    onChangeZone('train');
-                  }}
-                  className="flex w-full items-start gap-3 border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 p-3 text-left transition hover:border-rose-400 hover:brightness-110"
+                  onClick={() =>
+                    handleSelectStationDest('train', 'K404 午夜规则怪谈列车', lockTrain)
+                  }
+                  className={`flex w-full items-start gap-3 border-2 p-3 text-left transition ${
+                    lockTrain.unlocked
+                      ? 'border-rose-500/70 bg-gradient-to-r from-rose-950/85 via-slate-900/95 to-indigo-950/85 hover:border-rose-400 hover:brightness-110'
+                      : 'border-slate-600/80 bg-slate-900/90 opacity-75 hover:border-amber-400/60'
+                  }`}
                 >
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-rose-400/50 bg-rose-900/50">
                     <PixelUiIcon name="skull" size={22} />
@@ -6707,6 +7153,20 @@ export function PixelOutdoorWorld({
           setHoneyCoins(getTownHoneyCoins());
         }}
       />
+
+      {/* Non-blocking Main Story Lock / Hint Toast Banner (floats cleanly above Station Board & HUD) */}
+      {lockHintToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-[max(1.25rem,var(--safe-bottom))] left-1/2 z-[60] w-[min(calc(100vw-1.5rem-var(--safe-left)-var(--safe-right)),460px)] -translate-x-1/2"
+        >
+          <div className="px-hud-bar w-full justify-center gap-1.5 border-amber-400/90 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)] shadow-xl">
+            <PixelUiIcon name="lock" size={13} className="shrink-0" />
+            <span>{lockHintToast}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

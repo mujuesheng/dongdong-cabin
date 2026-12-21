@@ -272,7 +272,9 @@ export function GamePauseModal({
       },
     ];
 
-    if (EDITION.canQuitDesktopApp) {
+    const isElectronDesktop =
+      typeof window !== 'undefined' && Boolean(window.furryTownDesktop);
+    if (EDITION.canQuitDesktopApp && isElectronDesktop) {
       items.push({
         id: 'quit',
         icon: 'quit',
@@ -542,11 +544,22 @@ export function GamePauseModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Header Bar */}
-        <div className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5">
+        <div
+          className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 !text-[#fef3c7]"
+          style={{ color: '#fef3c7' }}
+        >
           <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="menu" size={18} />
-            <h2 className="truncate text-base font-black">游戏暂停</h2>
-            <span className="hidden text-xs font-bold text-[#f6e0b3]/85 sm:inline">
+            <h2
+              className="truncate text-base font-black !text-[#fef3c7]"
+              style={{ color: '#fef3c7' }}
+            >
+              游戏暂停
+            </h2>
+            <span
+              className="hidden text-xs font-bold !text-[#fef3c7] sm:inline"
+              style={{ color: '#fef3c7' }}
+            >
               {zoneLabel || '福瑞小镇'} · 存档 {activeSlotId}
             </span>
           </div>
@@ -554,7 +567,8 @@ export function GamePauseModal({
           <div className="flex items-center gap-1.5">
             {gamepadName && (
               <span
-                className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] sm:inline-flex"
+                className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] !text-[#fef3c7] sm:inline-flex"
+                style={{ color: '#fef3c7' }}
                 title={gamepadName}
               >
                 <PixelUiIcon name="gamepad" size={11} />
@@ -568,7 +582,8 @@ export function GamePauseModal({
                 soundEngine.playClick();
                 onResume();
               }}
-              className="px-close text-xs font-black"
+              className="px-close text-xs font-black !text-[#fef3c7]"
+              style={{ color: '#fef3c7' }}
             >
               ×
             </button>

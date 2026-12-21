@@ -1087,9 +1087,14 @@ export function PixelSeasideTown({
         } else if (k404LoungeOpenRef.current) {
           e.preventDefault();
           setK404LoungeOpen(false);
-        } else if (trainCutsceneRef.current === 'arrival') {
+        } else if (trainCutsceneRef.current) {
           e.preventDefault();
+          soundEngine.playClick();
+          const mode = trainCutsceneRef.current;
           setTrainCutscene(null);
+          if (mode === 'departure') {
+            onChangeZoneRef.current('station');
+          }
         } else if (activePanelRef.current) {
           e.preventDefault();
           soundEngine.playClick();
@@ -1111,7 +1116,17 @@ export function PixelSeasideTown({
       }
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (activePanelRef.current || cameoResultRef.current || k404LoungeOpenRef.current || trainCutsceneRef.current) return;
+      if (
+        activePanelRef.current ||
+        cameoResultRef.current ||
+        k404LoungeOpenRef.current ||
+        trainCutsceneRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        keysRef.current.clear();
+        return;
+      }
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -1123,6 +1138,10 @@ export function PixelSeasideTown({
         pendingCameoRef.current = null;
       } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        if (tryInteractZoneStoryOrLore('seaside', av.x, av.y, 2.0)) {
+          e.preventDefault();
+          return;
+        }
         let closestCameo: SeasideCameoSpot | null = null;
         let bestCameo = 66;
         for (const cm of SEASIDE_CAMEOS) {
@@ -1133,15 +1152,8 @@ export function PixelSeasideTown({
             closestCameo = cm;
           }
         }
-        if (k === ' ') {
-          if (closestCameo) {
-            e.preventDefault();
-            triggerSeasideCameoRef.current(closestCameo);
-          }
-          return;
-        }
         let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
-        let bestDoor = 28;
+        let bestDoor = 34;
         for (const door of SEASIDE_DIRECT_DOORS) {
           const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
           if (d < bestDoor) {
@@ -1362,7 +1374,7 @@ export function PixelSeasideTown({
         }
       );
 
-      // Periodic proximity check for tag highlight
+      // Periodic proximity check for tag highlight (including direct enterable doors!)
       nearCheckAccum += dt;
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
@@ -1373,6 +1385,13 @@ export function PixelSeasideTown({
           if (d < best) {
             best = d;
             near = sp.id;
+          }
+        }
+        for (const door of SEASIDE_DIRECT_DOORS) {
+          const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
+          if (d < 34 && d <= best) {
+            best = d;
+            near = door.id;
           }
         }
         setNearbyId((prev) => (prev === near ? prev : near));
@@ -2053,7 +2072,11 @@ export function PixelSeasideTown({
               <rect x="527" y="223" width="20" height="34" rx="3" fill="transparent">
                 <title>进入浪花海鲜小馆内（可按 E）</title>
               </rect>
-              {!playerAction && (showAllTags || hoveredId === 'door_cafe') && (
+              {!playerAction &&
+                (showAllTags ||
+                  hoveredId === 'door_cafe' ||
+                  nearbyId === 'door_cafe' ||
+                  nearbyId === 'cafe') && (
                 <>
                   <rect
                     x="511"
@@ -2063,8 +2086,8 @@ export function PixelSeasideTown({
                     rx="3"
                     fill="#451a03"
                     fillOpacity="0.92"
-                    stroke={hoveredId === 'door_cafe' ? '#fef08a' : '#f59e0b'}
-                    strokeWidth={hoveredId === 'door_cafe' ? '1.0' : '0.75'}
+                    stroke={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '#fef08a' : '#f59e0b'}
+                    strokeWidth={hoveredId === 'door_cafe' || nearbyId === 'door_cafe' ? '1.0' : '0.75'}
                   />
                   <text
                     x="537"
@@ -2075,7 +2098,7 @@ export function PixelSeasideTown({
                     fill="#fef3c7"
                     style={{ userSelect: 'none' }}
                   >
-                     进小馆内
+                    {nearbyId === 'door_cafe' ? '[E] 进小馆内' : '进小馆内'}
                   </text>
                 </>
               )}
@@ -2094,7 +2117,11 @@ export function PixelSeasideTown({
               <rect x="571" y="163" width="22" height="24" rx="3" fill="transparent">
                 <title>{lighthouseCleared ?'进入星光灯塔内（可按 E）':'进入雾海灯塔内（可按 E）'}</title>
               </rect>
-              {!playerAction && (showAllTags || hoveredId === 'door_lighthouse') && (
+              {!playerAction &&
+                (showAllTags ||
+                  hoveredId === 'door_lighthouse' ||
+                  nearbyId === 'door_lighthouse' ||
+                  nearbyId === 'lighthouse') && (
                 <>
                   <rect
                     x="553"
@@ -2105,13 +2132,13 @@ export function PixelSeasideTown({
                     fill={lighthouseCleared ? '#1e1b4b' : '#0b222a'}
                     fillOpacity="0.92"
                     stroke={
-                      hoveredId === 'door_lighthouse'
+                      hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse'
                         ? '#ffffff'
                         : lighthouseCleared
                           ? '#fde047'
                           : '#5eead4'
                     }
-                    strokeWidth={hoveredId === 'door_lighthouse' ? '1.0' : '0.75'}
+                    strokeWidth={hoveredId === 'door_lighthouse' || nearbyId === 'door_lighthouse' ? '1.0' : '0.75'}
                   />
                   <text
                     x="584"
@@ -2122,7 +2149,13 @@ export function PixelSeasideTown({
                     fill={lighthouseCleared ? '#fef08a' : '#ccfbf1'}
                     style={{ userSelect: 'none' }}
                   >
-                    {lighthouseCleared ?'进星光灯塔':'进雾海灯塔'}
+                    {nearbyId === 'door_lighthouse'
+                      ? lighthouseCleared
+                        ? '[E] 进星光灯塔'
+                        : '[E] 进雾海灯塔'
+                      : lighthouseCleared
+                        ? '进星光灯塔'
+                        : '进雾海灯塔'}
                   </text>
                 </>
               )}
@@ -2160,7 +2193,12 @@ export function PixelSeasideTown({
 
       {/* ========== SCENIC COASTAL EXPRESS TRAIN WINDOW CUTSCENE ========== */}
       {trainCutscene && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#120906]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="观海专列过场"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#120906]"
+        >
           <div className="relative aspect-video w-[min(100vw,calc(100dvh*16/9))] overflow-hidden">
             <canvas
               ref={trainCanvasRef}
@@ -2397,6 +2435,9 @@ export function PixelSeasideTown({
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="角色气泡表情"
           className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onClick={() => setEmoteBarOpen(false)}
         >
@@ -2439,6 +2480,9 @@ export function PixelSeasideTown({
       {/* ========== UNIFIED "更多" COLLAPSED DRAWER ========== */}
       {moreMenuOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="潮汐灯塔海滨镇快捷工具"
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMoreMenuOpen(false)}
         >
@@ -2668,6 +2712,9 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'beachcomb' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="潮汐赶海滩"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2832,6 +2879,9 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'fishing' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="深海灯塔栈桥海钓挑战"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -3093,6 +3143,9 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'lighthouse' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="灯塔顶层观景台"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -3224,6 +3277,9 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'cafe' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="浪花海鲜小馆"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -3343,6 +3399,9 @@ export function PixelSeasideTown({
          ======================================================================== */}
       {activePanel === 'station_confirm' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="东东观海车站专列时刻表"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >

@@ -1205,6 +1205,8 @@ export function FurryMonopolyModal({
   );
 
   // Finalize game, grant Honey Coins once, save best stats
+  const gameOverAtPerfMsRef = useRef<number>(0);
+
   const finishMatch = useCallback(
     (reasonText: string) => {
       const current = stateRef.current;
@@ -1238,6 +1240,8 @@ export function FurryMonopolyModal({
       } else {
         soundEngine.playDoorOpen();
       }
+
+      gameOverAtPerfMsRef.current = performance.now();
 
       commitState((prev) => ({
         ...prev,
@@ -2243,6 +2247,7 @@ export function FurryMonopolyModal({
       runIdRef.current += 1;
       clearAllTimers();
       rewardGrantedRef.current = false;
+      gameOverAtPerfMsRef.current = 0;
       setSelectedDifficulty(diffId);
       setInspectedTile(null);
       soundEngine.playDoorOpen();
@@ -2289,6 +2294,7 @@ export function FurryMonopolyModal({
     runIdRef.current += 1;
     clearAllTimers();
     rewardGrantedRef.current = false;
+    gameOverAtPerfMsRef.current = 0;
     setInspectedTile(null);
     soundEngine.playClick();
     const lobby = createLobbyState(character, selectedDifficulty);
@@ -2296,26 +2302,44 @@ export function FurryMonopolyModal({
     setGame(lobby);
   }, [character, clearAllTimers, selectedDifficulty]);
 
-  // Spacebar / Enter / F shortcuts for snappy human turns
+  // Spacebar / Enter / F shortcuts for snappy human turns, Lobby start & Game Over replay
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.key.toLowerCase() === 'f') {
+      if (e.code === 'KeyF' || e.key.toLowerCase() === 'f') {
         e.preventDefault();
-        toggleFastMode();
+        if (!e.repeat) {
+          toggleFastMode();
+        }
         return;
       }
       const cur = stateRef.current;
+      if (cur.phase === 'lobby' && (e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        if (!e.repeat) {
+          startNewGame(selectedDifficulty);
+        }
+        return;
+      }
+      if (cur.phase === 'gameover' && (e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        if (!e.repeat && performance.now() - gameOverAtPerfMsRef.current >= 650) {
+          startNewGame(cur.difficulty);
+        }
+        return;
+      }
       if (cur.phase === 'ready_roll' && cur.turnIndex === 0 && (e.code === 'Space' || e.key === 'Enter')) {
         e.preventDefault();
-        executeRoll(runIdRef.current);
+        if (!e.repeat) {
+          executeRoll(runIdRef.current);
+        }
       } else if (cur.phase === 'decision' && cur.pendingDecision) {
-        if (e.key === 'Enter' || e.key.toLowerCase() === 'b') {
+        if ((e.key === 'Enter' || e.key.toLowerCase() === 'b') && !e.repeat) {
           e.preventDefault();
           handleConfirmDecision();
-        } else if (e.key.toLowerCase() === 's') {
+        } else if (e.key.toLowerCase() === 's' && !e.repeat) {
           e.preventDefault();
           handleSkipDecision();
         }
@@ -2323,7 +2347,15 @@ export function FurryMonopolyModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, executeRoll, handleConfirmDecision, handleSkipDecision, toggleFastMode]);
+  }, [
+    open,
+    executeRoll,
+    handleConfirmDecision,
+    handleSkipDecision,
+    selectedDifficulty,
+    startNewGame,
+    toggleFastMode,
+  ]);
 
   const rankings = useMemo(
     () => getSortedRankings(game.players, game.properties),
@@ -2382,6 +2414,17 @@ export function FurryMonopolyModal({
         }
         .fmp-pawn-active {
           animation: fmpPawnHop 580ms ease-in-out infinite;
+        }
+        @media (max-height: 680px) {
+          .fmp-courtyard {
+            padding: 0.375rem !important;
+          }
+          .fmp-compact-badge {
+            display: none !important;
+          }
+          .fmp-diff-desc {
+            display: none !important;
+          }
         }
       `}</style>
 
@@ -2657,30 +2700,30 @@ export function FurryMonopolyModal({
               {/* Center 4x4 Courtyard */}
               <div
                 style={{ gridRow: '2 / 6', gridColumn: '2 / 6' }}
-                className="relative flex flex-col justify-between overflow-hidden border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#231936] via-[#1b162d] to-[#131d2f] p-2 sm:p-2.5"
+                className="fmp-courtyard relative flex flex-col justify-between overflow-y-auto border-2 border-[var(--px-frame-hi)] bg-gradient-to-br from-[#231936] via-[#1b162d] to-[#131d2f] p-1.5 sm:p-2"
               >
                 {/* Lobby Mode: Difficulty Selector Right Inside Courtyard */}
                 {game.phase === 'lobby' ? (
-                  <div className="flex flex-col justify-between h-full gap-1.5">
-                    <div className="text-center">
-                      <div className="px-badge inline-flex items-center gap-1 text-[10px]">
+                  <div className="flex min-h-full flex-col justify-between gap-1">
+                    <div className="shrink-0 text-center">
+                      <div className="fmp-compact-badge px-badge inline-flex items-center gap-1 text-[10px]">
                         <Sparkles className="w-3 h-3" /> {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}大富翁巡回赛
                       </div>
-                      <h3 className="mt-1 text-sm sm:text-base font-extrabold text-amber-100">
+                      <h3 className="mt-0.5 text-xs sm:text-sm font-extrabold leading-tight text-amber-100">
                         选择赛制 · 开启环游之旅
                       </h3>
-                      <p className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px] sm:text-[11px] text-slate-300">
+                      <p className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[10px] leading-tight text-slate-300">
                         <span>与</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
                           <StorySpeakerPortrait speakerId="adong" speakerName="赤狐阿东" size="xs" tone="amber" />
                           <span>赤狐阿东</span>
                         </span>
                         <span>&amp;</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-amber-200">
+                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-200">
                           <StorySpeakerPortrait speakerId="wangcai" speakerName="柯基教官" size="xs" tone="amber" />
                           <span>柯基教官</span>
                         </span>
-                        <span>同场竞逐，按总资产排名领蜜罐币！</span>
+                        <span>竞逐首富领蜜罐币！</span>
                       </p>
                     </div>
 
@@ -2695,24 +2738,24 @@ export function FurryMonopolyModal({
                               soundEngine.playClick();
                               setSelectedDifficulty(diff.id);
                             }}
-                            className={`flex items-center justify-between gap-2 border-2 px-2 py-1.5 text-left transition-all cursor-pointer ${
+                            className={`flex items-center justify-between gap-1.5 border-2 px-2 py-1 text-left transition-all cursor-pointer ${
                               active
                                 ? 'border-amber-300 bg-[#35220e] text-amber-50'
                                 : 'border-[var(--px-ink)] bg-[#19122e] text-slate-300 hover:border-amber-400/60'
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-amber-400/40 bg-[#120d22]">
                                 <PixelUiIcon
                                   name={diff.icon}
-                                  size={16}
+                                  size={14}
                                 />
                               </span>
                               <div className="min-w-0">
-                                <div className="text-xs font-extrabold truncate">
+                                <div className="text-[11px] sm:text-xs font-extrabold leading-tight truncate">
                                   {diff.label}
                                 </div>
-                                <div className="text-[10px] text-slate-300/85 truncate">
+                                <div className="fmp-diff-desc text-[10px] leading-tight text-slate-300/85 truncate">
                                   {diff.desc}
                                 </div>
                               </div>
@@ -2729,25 +2772,27 @@ export function FurryMonopolyModal({
                     <button
                       type="button"
                       onClick={() => startNewGame(selectedDifficulty)}
-                      className="w-full flex items-center justify-center gap-2 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-2 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
+                      className="w-full shrink-0 flex items-center justify-center gap-1.5 border-2 border-amber-200 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 py-1.5 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer shadow-[3px_3px_0_var(--px-ink)]"
                     >
                       <Dice5 className="w-4 h-4" />
-                      <span>立即出发 · 开始环游！</span>
+                      <span>立即出发 · 开始环游！(Space)</span>
                     </button>
                   </div>
                 ) : game.phase === 'gameover' ? (
                   /* Game Over Podium Inside Courtyard */
-                  <div className="flex flex-col justify-between h-full gap-1.5">
-                    <div className="text-center">
-                      <div className="inline-flex h-10 w-10 items-center justify-center border-2 border-amber-300 bg-[#362208]">
-                        <PixelUiIcon name={game.placement === 1 ? 'trophy' : 'star'} size={24} />
+                  <div className="flex min-h-full flex-col justify-between gap-1">
+                    <div className="shrink-0 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <div className="inline-flex h-7 w-7 shrink-0 items-center justify-center border-2 border-amber-300 bg-[#362208]">
+                          <PixelUiIcon name={game.placement === 1 ? 'trophy' : 'star'} size={18} />
+                        </div>
+                        <h3 className="text-xs sm:text-sm font-black leading-tight text-amber-100">
+                          {game.placement === 1
+                            ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
+                            : `环游商战结算 · 第 ${game.placement} 名`}
+                        </h3>
                       </div>
-                      <h3 className="mt-1 text-sm sm:text-base font-black text-amber-100">
-                        {game.placement === 1
-                          ? `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富诞生！`
-                          : `环游商战结算 · 第 ${game.placement} 名`}
-                      </h3>
-                      <div className="mt-1 inline-flex items-center gap-1.5 border-2 border-amber-300 bg-[#362208] px-3 py-0.5 text-xs font-extrabold text-amber-200">
+                      <div className="mt-1 inline-flex items-center gap-1 border-2 border-amber-300 bg-[#362208] px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
                         <PixelUiIcon name="honey" size={12} />
                         <span>结算奖励 +{game.rewardEarned} 蜜罐币</span>
                       </div>
@@ -2760,7 +2805,7 @@ export function FurryMonopolyModal({
                         return (
                           <div
                             key={p.id}
-                            className={`flex items-center justify-between gap-2 border-2 px-2 py-1 ${
+                            className={`flex items-center justify-between gap-1.5 border-2 px-2 py-0.5 ${
                               idx === 0
                                 ? 'border-amber-300 bg-[#33200a]'
                                 : 'border-[var(--px-ink)] bg-[#19122e]'
@@ -2768,19 +2813,19 @@ export function FurryMonopolyModal({
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
                               <span className="inline-flex items-center justify-center text-xs font-black w-5 shrink-0 text-amber-200">
-                                {idx === 0 ? <PixelUiIcon name="crown" size={14} /> : `#${idx + 1}`}
+                                {idx === 0 ? <PixelUiIcon name="crown" size={13} /> : `#${idx + 1}`}
                               </span>
                               <span
                                 style={{ backgroundColor: p.color }}
-                                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[10px] font-black text-[#0f172a]"
+                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full px-keep-circle border border-white text-[9px] font-black text-[#0f172a]"
                               >
                                 {p.shortTag}
                               </span>
                               <div className="min-w-0">
-                                <div className="text-xs font-extrabold text-amber-50 truncate">
+                                <div className="text-[11px] font-extrabold leading-tight text-amber-50 truncate">
                                   {p.name} {p.id === 'player' ? '(你)' : ''}
                                 </div>
-                                <div className="text-[10px] text-slate-300 truncate">
+                                <div className="text-[9px] leading-tight text-slate-300 truncate">
                                   {p.bankrupt
                                     ? '已破产退场'
                                     : `现金 ¥${p.cash} · 地产 ¥${propVal}`}
@@ -2788,7 +2833,7 @@ export function FurryMonopolyModal({
                               </div>
                             </div>
                             <div className="text-right shrink-0">
-                              <div className="text-xs font-black text-amber-200">
+                              <div className="text-[11px] font-black text-amber-200">
                                 总资产 ¥{netWorth}
                               </div>
                             </div>
@@ -2797,19 +2842,19 @@ export function FurryMonopolyModal({
                       })}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid shrink-0 grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => startNewGame(game.difficulty)}
-                        className="flex items-center justify-center gap-1.5 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs sm:text-sm font-black text-slate-950 hover:brightness-110 cursor-pointer"
+                        className="flex items-center justify-center gap-1 border-2 border-amber-200 bg-gradient-to-r from-amber-500 to-orange-500 py-1.5 text-xs font-black text-slate-950 hover:brightness-110 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
-                        <span>再来一局</span>
+                        <span>再来一局 (Space)</span>
                       </button>
                       <button
                         type="button"
                         onClick={returnToLobby}
-                        className="px-btn py-1.5 text-xs sm:text-sm"
+                        className="px-btn py-1.5 text-xs"
                       >
                         <span>切换赛制</span>
                       </button>

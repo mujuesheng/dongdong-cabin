@@ -158,7 +158,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
+  const [confirmSkipArmed, setConfirmSkipArmed] = useState(false);
   const lastCueKeyRef = useRef<string>('');
+  const finishedAtRef = useRef<number>(0);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -179,6 +181,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   useEffect(() => {
     if (!open) {
       setAutoPlay(false);
+      setConfirmSkipArmed(false);
       return;
     }
     const firstIdx = findNextEligibleBeatIndex(0);
@@ -194,13 +197,21 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setTitleEquipped(false);
     setBacklogOpen(false);
     setAutoPlay(false);
+    setConfirmSkipArmed(false);
     setAutoSpeed(loadVnAutoSpeed());
     setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
     completedRef.current = false;
+    finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
   }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
+
+  useEffect(() => {
+    if (!confirmSkipArmed) return;
+    const timer = window.setTimeout(() => setConfirmSkipArmed(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmSkipArmed]);
 
   useEffect(() => {
     if (!open) return;
@@ -449,6 +460,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       if (completedRef.current) return;
       completedRef.current = true;
       setAutoPlay(false);
+      setConfirmSkipArmed(false);
+      finishedAtRef.current = Date.now();
       const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
       if (node.id === 'q06_6') {
@@ -466,6 +479,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
+      setConfirmSkipArmed(false);
       if (choice.isContradictionStrike) {
         soundEngine.playStoryBeatCue('strike');
         setBeatPulse('strike');
@@ -515,6 +529,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleAdvance = useCallback(() => {
     if (finished || backlogOpen || puzzleOpen) return;
+    setConfirmSkipArmed(false);
     if (isLineTyping) {
       soundEngine.playClick();
       setRevealSignal((n) => n + 1);
@@ -703,6 +718,25 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       }
       if (
         !backlogOpen &&
+        finished &&
+        !puzzleOpen &&
+        !ev.repeat &&
+        (ev.key === ' ' || ev.key === 'Enter')
+      ) {
+        if (isInteractiveControlTarget(ev.target)) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (Date.now() - finishedAtRef.current < 400) {
+          return;
+        }
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+      if (
+        !backlogOpen &&
         !finished &&
         !puzzleOpen &&
         !ev.repeat &&
@@ -774,7 +808,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       )}
 
       {/* ========== SLIM FLOATING TOP STORY CONTROL RIBBON ========== */}
-      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-30 flex max-w-[96vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/92 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap">
+      <div className="pointer-events-auto fixed top-[54px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2">
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
           style={{ backgroundColor: regionArc.themeAccent }}
@@ -864,12 +898,28 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               soundEngine.playClick();
+              if (!wasNodeCompleted && !confirmSkipArmed) {
+                setConfirmSkipArmed(true);
+                return;
+              }
+              setConfirmSkipArmed(false);
               finalizeNode();
             }}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] hover:bg-[#462410]"
+            title={
+              wasNodeCompleted
+                ? '跳过本幕重温并结算'
+                : confirmSkipArmed
+                  ? '再次点击确认跳过未读对话、抉择与机关（3.5 秒后自动取消）'
+                  : '首次阅读防误触：需再点一次确认跳过'
+            }
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition ${
+              confirmSkipArmed
+                ? 'border-[#fde047] bg-[#991b1b] text-[#fef9c3] hover:bg-[#b91c1c]'
+                : 'border-[#c88e52] bg-[#2a170b] text-[#fde68a] hover:bg-[#462410]'
+            }`}
           >
-            <PixelUiIcon name="play" size={9} />
-            <span>跳过</span>
+            <PixelUiIcon name={confirmSkipArmed ? 'warning' : 'play'} size={9} />
+            <span>{confirmSkipArmed ? '再点确认跳过' : '跳过'}</span>
           </button>
         )}
         <button
@@ -889,7 +939,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
       {consequenceToast && !finished && !puzzleOpen && (
-        <div className="pointer-events-none fixed top-11 left-1/2 z-30 -translate-x-1/2 px-3">
+        <div className="pointer-events-none fixed top-[90px] left-1/2 z-30 -translate-x-1/2 px-3 [@media(max-height:500px)]:top-11">
           <div
             className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-[11px] font-black shadow-[3px_3px_0_rgba(8,5,3,0.78)] ${
               consequenceToast.tone === 'strike'
@@ -908,7 +958,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* Optional Dramatic Intertitle Banner (flashbacks / plot twists) */}
       {!finished && !puzzleOpen && chapterBanner && !consequenceToast && (
-        <div className="pointer-events-none fixed top-12 left-1/2 z-20 -translate-x-1/2 px-3">
+        <div className="pointer-events-none fixed top-[92px] left-1/2 z-20 -translate-x-1/2 px-3 [@media(max-height:500px)]:top-12">
           <div className="inline-flex items-center gap-2 border-y-2 border-[#facc15]/85 bg-[#120b06]/85 px-4 py-1 text-xs font-black tracking-widest text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <PixelUiIcon name="sparkle" size={11} />
             <span>{chapterBanner}</span>
@@ -921,7 +971,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {puzzleOpen && node.puzzle && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-12 pb-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"
         >
           <MainStoryPuzzleStage puzzle={node.puzzle} onSolved={handlePuzzleSolved} />
         </div>
@@ -931,11 +981,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {finished && completionResult && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-12 pb-3"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"
         >
           <div
             data-no-fullscreen="true"
-            className="max-h-[min(96dvh,calc(100dvh-64px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
+            className="max-h-[min(92dvh,calc(100dvh-104px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
             style={{
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
             }}
@@ -1087,6 +1137,9 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 <span>留在大世界探索</span>
               </button>
             </div>
+            <div className="mt-2 text-[10px] font-bold text-[#754a26]">
+              按 Space / Enter / Esc 收下奖励并返回大世界
+            </div>
           </div>
         </div>
       )}
@@ -1103,10 +1156,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: chapterBanner ? '16%' : '12%',
+                  top: chapterBanner ? '22%' : '16%',
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88vw)',
-                  maxHeight: 'calc(96dvh - 96px)',
+                  maxHeight: 'calc(96dvh - 132px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,

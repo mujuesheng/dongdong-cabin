@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -284,6 +284,7 @@ interface EngineState {
   isNewBestTime: boolean;
   nitroBurstTimer: number;
   finishCelebrationTimer: number;
+  endedAtPerfMs: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -819,6 +820,7 @@ function createInitialEngine(trackId: TrackId): EngineState {
     isNewBestTime: false,
     nitroBurstTimer: 0,
     finishCelebrationTimer: 0,
+    endedAtPerfMs: 0,
   };
 }
 
@@ -1674,6 +1676,7 @@ export function FurryPixelRacerModal({
 
   const [autoCruise, setAutoCruise] = useState(true);
   const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [showTouchPedals, setShowTouchPedals] = useState(false);
   const [walletCoins, setWalletCoins] = useState(() => getTownHoneyCoins());
   const [bestRecords, setBestRecords] = useState<RacerBestRecords>(() => loadRacerBest());
   const [hud, setHud] = useState<HudSnapshot>(() => ({
@@ -1842,8 +1845,10 @@ export function FurryPixelRacerModal({
     const eng = engineRef.current;
     const cfg = TRACK_CONFIGS[eng.trackId];
     eng.phase = 'finished';
+    eng.endedAtPerfMs = performance.now();
     eng.nitroActive = false;
     eng.finishCelebrationTimer = 3.0;
+    inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
 
     // Determine rank S / A / B / C
     let rank: RaceRank = 'C';
@@ -1976,17 +1981,24 @@ export function FurryPixelRacerModal({
         return;
       }
 
+      const finishGraceReady =
+        eng.phase !== 'finished' || performance.now() - eng.endedAtPerfMs >= 650;
+
       if ((e.code === 'KeyR' || e.key === 'r' || e.key === 'R') && !e.repeat) {
-        if (eng.phase === 'paused' || eng.phase === 'finished') {
+        if (eng.phase === 'paused' || (eng.phase === 'finished' && finishGraceReady)) {
           e.preventDefault();
           startRace();
+        } else if (eng.phase === 'finished') {
+          e.preventDefault();
         }
         return;
       }
 
       if ((e.key === 'Enter' || e.key === ' ') && (eng.phase === 'ready' || eng.phase === 'finished')) {
         e.preventDefault();
-        startRace();
+        if (!e.repeat && finishGraceReady) {
+          startRace();
+        }
         return;
       }
 
@@ -2913,13 +2925,19 @@ export function FurryPixelRacerModal({
         </div>
 
         {/* Main Content Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:items-stretch md:overflow-hidden">
           {/* Left Canvas Stage + Compact On-Screen Controls */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
-            <div className="px-arcade-stage min-h-[200px] w-full md:min-h-0">
+          <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col items-stretch justify-center gap-1.5">
+            <div
+              className="relative flex min-h-[240px] w-full flex-1 items-center justify-center overflow-hidden md:min-h-0"
+              style={{ containerType: 'size', flex: '1 1 0px' }}
+            >
               <div
-                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
-                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
+                className="relative aspect-[640/420] max-h-full max-w-full overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                style={{
+                  width: 'min(100cqw, calc(100cqh * 640 / 420))',
+                  height: 'min(100cqh, calc(100cqw * 420 / 640))',
+                }}
               >
                 <canvas
                   ref={canvasRef}
@@ -2931,9 +2949,10 @@ export function FurryPixelRacerModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full max-w-md flex-col items-center">
                   <PixelArcadeCartridgeIcon id="racer" size={32} className="mb-1" />
-                  <h3 className="mt-1 text-xl font-black text-cyan-200">
+                  <h3 className="mt-0.5 text-lg font-black text-cyan-200 sm:text-xl">
                     霓虹星穹像素赛车
                   </h3>
                   <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-200">
@@ -2946,7 +2965,7 @@ export function FurryPixelRacerModal({
                     使用 <strong className="text-sky-300">A/D 或 ←/→</strong> 过弯漂移，
                     <strong className="text-orange-300">Space / Shift</strong> 启动氮气冲刺！
                   </p>
-                  <div className="mt-3 grid max-w-md grid-cols-3 gap-2 text-[10px]">
+                  <div className="mt-2.5 grid w-full max-w-md grid-cols-3 gap-2 text-[10px]">
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-2 py-1.5">
                       <div className="flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="honey" size={12} />
@@ -2975,18 +2994,19 @@ export function FurryPixelRacerModal({
                   <button
                     type="button"
                     onClick={() => startRace()}
-                    className="px-btn px-btn-accent mt-4 px-6 py-2 text-sm"
+                    className="px-btn px-btn-accent mt-3 px-6 py-2 text-sm"
                   >
                     <Play className="h-4 w-4 fill-current" />
                     <span>引擎点火出发！（空格 / Enter）</span>
                   </button>
+                  </div>
                 </div>
               )}
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="px-card flex max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-4 shadow-[4px_4px_0_0_#070412]">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                  <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-4 shadow-[4px_4px_0_0_#070412]">
                     <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#331126] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
@@ -3023,7 +3043,8 @@ export function FurryPixelRacerModal({
 
               {/* Finished Checkered Celebration Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0b24]/94 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0b24]/94 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full max-w-md flex-col items-center">
                   <div className="mb-1.5 flex items-center justify-center gap-3">
                     <div
                       className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${finishRankStyle.badgeClass}`}
@@ -3070,7 +3091,7 @@ export function FurryPixelRacerModal({
                       <strong className="text-amber-300">{hud.coinsCollected}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2.5 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-4 py-1.5 text-xs text-amber-200">
+                  <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1.5 text-xs text-amber-200">
                     <PixelUiIcon name="honey" size={14} />
                     <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
                     <span className="ml-1 text-[11px] text-amber-300/90">
@@ -3079,14 +3100,14 @@ export function FurryPixelRacerModal({
                       {hud.coinsCollected > 0 ? ` · 拾取 +${hud.coinsCollected}` : ''})
                     </span>
                   </div>
-                  <div className="mt-3.5 flex gap-2.5">
+                  <div className="mt-3 flex gap-2.5">
                     <button
                       type="button"
                       onClick={() => startRace()}
                       className="px-btn px-btn-accent px-5 py-2 text-xs"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>再飙一局 [R]</span>
+                      <span>再飙一局 [Space / R]</span>
                     </button>
                     <button
                       type="button"
@@ -3096,17 +3117,33 @@ export function FurryPixelRacerModal({
                       <span>返回游艺厅</span>
                     </button>
                   </div>
+                  </div>
                 </div>
               )}
               </div>
             </div>
 
             {/* Compact On-Screen Touch/Click Controls + Callout Strip */}
-            <div className="flex w-full max-w-[640px] shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 [[data-px-fullscreen=true]_&]:max-w-none">
+            <div className="mx-auto flex w-full max-w-[640px] shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-2.5 py-1 [[data-px-fullscreen=true]_&]:max-w-none">
               <span className="min-w-0 flex-1 truncate text-xs font-bold text-cyan-200">
                 {hud.lastCallout}
               </span>
-              <div className="flex shrink-0 items-center gap-1.5 md:hidden">
+              <button
+                type="button"
+                onClick={() => setShowTouchPedals((prev) => !prev)}
+                aria-pressed={showTouchPedals}
+                className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+                title="显示或隐藏屏幕触控踏板"
+              >
+                {showTouchPedals ? '隐藏踏板' : '触控踏板'}
+              </button>
+              <div
+                className={
+                  showTouchPedals
+                    ? 'flex shrink-0 items-center gap-1.5'
+                    : 'hidden shrink-0 items-center gap-1.5 [@media(pointer:coarse)]:flex'
+                }
+              >
                 <button
                   type="button"
                   {...bindHoldInput('left')}

@@ -1451,6 +1451,7 @@ export function FurrySkyRunner3DModal({
       eventToast: null as string | null,
       eventToastTimer: 0,
       lastHudSync: 0,
+      endedAtPerfMs: 0,
     };
 
     const targetSky = new THREE.Color(ZONES[0].skyHex);
@@ -1663,6 +1664,7 @@ export function FurrySkyRunner3DModal({
 
     function triggerGameOver() {
       sim.phase = 'gameover';
+      sim.endedAtPerfMs = performance.now();
       sim.boostActive = false;
       sim.boostTimer = 0;
 
@@ -1726,6 +1728,7 @@ export function FurrySkyRunner3DModal({
       sim.zoneToastTimer = 2.0;
       sim.eventToast = null;
       sim.eventToastTimer = 0;
+      sim.endedAtPerfMs = 0;
 
       // Pre-populate first few inviting rows ahead on track
       for (let z = -34; z >= -114; z -= 20) {
@@ -1746,7 +1749,7 @@ export function FurrySkyRunner3DModal({
     }
 
     function handleJump() {
-      if (sim.phase === 'ready' || sim.phase === 'gameover') {
+      if (sim.phase === 'ready') {
         resetAndStartRun();
         return;
       }
@@ -1763,6 +1766,15 @@ export function FurrySkyRunner3DModal({
         playSfx(() => soundEngine.playDash());
         emitBurst(sim.playerX, sim.playerY + 0.3, 0.2, 18, 0.98, 0.85, 0.25);
         showEventToast('二段空翻！', 0.9);
+      }
+    }
+
+    function handleFastFall() {
+      if (sim.phase !== 'playing') return;
+      if (sim.playerY > 0.05) {
+        sim.vy = Math.min(sim.vy, -24);
+        sim.flipTimer = 0;
+        playSfx(() => soundEngine.playSlash());
       }
     }
 
@@ -1850,17 +1862,24 @@ export function FurrySkyRunner3DModal({
         return;
       }
 
+      const gameoverGraceReady =
+        sim.phase !== 'gameover' || performance.now() - sim.endedAtPerfMs >= 650;
+
       if ((e.code === 'KeyR' || e.key === 'r' || e.key === 'R') && !e.repeat) {
-        if (sim.phase === 'paused' || sim.phase === 'gameover') {
+        if (sim.phase === 'paused' || (sim.phase === 'gameover' && gameoverGraceReady)) {
           e.preventDefault();
           resetAndStartRun();
+        } else if (sim.phase === 'gameover') {
+          e.preventDefault();
         }
         return;
       }
 
       if (e.key === 'Enter' && (sim.phase === 'ready' || sim.phase === 'gameover')) {
         e.preventDefault();
-        resetAndStartRun();
+        if (!e.repeat && gameoverGraceReady) {
+          resetAndStartRun();
+        }
         return;
       }
 
@@ -1874,9 +1893,27 @@ export function FurrySkyRunner3DModal({
         if (!e.repeat) handleMoveLane(1);
         return;
       }
-      if (e.key === ' ' || e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
         e.preventDefault();
-        if (!e.repeat) handleJump();
+        if (!e.repeat) handleFastFall();
+        return;
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (sim.phase === 'gameover') {
+            if (gameoverGraceReady) resetAndStartRun();
+          } else {
+            handleJump();
+          }
+        }
+        return;
+      }
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!e.repeat && sim.phase === 'playing') {
+          handleJump();
+        }
         return;
       }
       if (e.key === 'Shift') {
@@ -2129,9 +2166,10 @@ export function FurrySkyRunner3DModal({
           sim.spawnCooldown = zone.spawnInterval * (0.9 + Math.random() * 0.22);
         }
 
-        // Update Obstacles & Check Collisions
+        // Update Obstacles & Check Swept-Z Collisions (prevents Zone 5 high-speed Z-tunneling!)
         for (let i = obstacles.length - 1; i >= 0; i--) {
           const ob = obstacles[i];
+          const prevZ = ob.z;
           ob.z += moveDist;
 
           if (ob.kind === 'plasmaGate') {
@@ -2139,7 +2177,7 @@ export function FurrySkyRunner3DModal({
           }
           ob.mesh.position.set(ob.x, 0, ob.z);
 
-          if (!ob.hit && Math.abs(ob.z) < 0.92) {
+          if (!ob.hit && prevZ <= 0.92 && ob.z >= -0.92) {
             const dxHit = Math.abs(sim.playerX - ob.x);
             let collided = false;
 
@@ -2200,9 +2238,10 @@ export function FurrySkyRunner3DModal({
           }
         }
 
-        // Update Collectibles & Pickup Detection
+        // Update Collectibles & Swept-Z Pickup Detection
         for (let i = collectibles.length - 1; i >= 0; i--) {
           const col = collectibles[i];
+          const prevZ = col.z;
           col.z += moveDist;
           col.y = col.baseY + Math.sin(sim.elapsed * 4.2 + col.bobPhase) * 0.22;
 
@@ -2221,8 +2260,7 @@ export function FurrySkyRunner3DModal({
           if (!col.collected) {
             const distX = Math.abs(sim.playerX - col.x);
             const distY = Math.abs(sim.playerY + 0.9 - col.y);
-            const distZ = Math.abs(col.z);
-            if (distX < 1.32 && distY < 1.45 && distZ < 1.4) {
+            if (distX < 1.32 && distY < 1.45 && prevZ <= 1.4 && col.z >= -1.4) {
               col.collected = true;
               scene.remove(col.mesh);
               collectibles.splice(i, 1);
@@ -2714,7 +2752,7 @@ export function FurrySkyRunner3DModal({
                       <b className="text-cyan-300">A/D 或 ←/→</b> 切换三轨
                     </span>
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
-                      <b className="text-amber-300">Space / W / ↑</b> 跳跃 & 二段空翻
+                      <b className="text-amber-300">Space / W / ↑</b> 跳 · <b className="text-sky-300">S / ↓</b> 速降
                     </span>
                     <span className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5">
                       <b className="text-pink-300">Shift</b> 满能涡轮 · <b className="text-emerald-300">P</b> 暂停
@@ -2858,7 +2896,7 @@ export function FurrySkyRunner3DModal({
                       className="px-btn px-btn-accent px-5 py-2 text-xs sm:text-sm"
                     >
                       <RotateCcw className="h-4 w-4" />
-                      再来一局 [R]
+                      再来一局 [Space / R]
                     </button>
                     <button
                       type="button"
@@ -2892,6 +2930,12 @@ export function FurrySkyRunner3DModal({
                 Space/W/↑
               </span>
               <span>二段跳</span>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                S/↓
+              </span>
+              <span>速降</span>
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-200">

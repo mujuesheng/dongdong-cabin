@@ -765,6 +765,7 @@ interface EngineState {
   banner: FloatingBanner | null;
   floaters: FloatingScore[];
   stars: BgStar[];
+  endedAtPerfMs: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -842,6 +843,7 @@ export function FurryTetrisModal({
       banner: null,
       floaters: [],
       stars: createBgStars(),
+      endedAtPerfMs: 0,
     };
   }, []);
 
@@ -1056,6 +1058,7 @@ export function FurryTetrisModal({
   const triggerGameOver = useCallback(
     (st: EngineState) => {
       st.phase = 'gameover';
+      st.endedAtPerfMs = performance.now();
       st.active = null;
       st.heldLeft = false;
       st.heldRight = false;
@@ -1711,10 +1714,15 @@ export function FurryTetrisModal({
         return;
       }
 
+      const gameoverGraceReady =
+        st.phase !== 'gameover' || performance.now() - st.endedAtPerfMs >= 650;
+
       if (e.code === 'KeyR' && !e.repeat) {
-        if (st.phase === 'paused' || st.phase === 'gameover') {
+        if (st.phase === 'paused' || (st.phase === 'gameover' && gameoverGraceReady)) {
           e.preventDefault();
           startGame();
+        } else if (st.phase === 'gameover') {
+          e.preventDefault();
         }
         return;
       }
@@ -1722,7 +1730,9 @@ export function FurryTetrisModal({
       if (st.phase === 'ready' || st.phase === 'gameover') {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
-          startGame();
+          if (!e.repeat && gameoverGraceReady) {
+            startGame();
+          }
         }
         return;
       }
@@ -2302,7 +2312,7 @@ export function FurryTetrisModal({
               type="button"
               onClick={() => startGame()}
               className="px-btn px-btn-icon shrink-0"
-              title="重新开始 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -2554,7 +2564,7 @@ export function FurryTetrisModal({
                     </div>
                     <h3 className="text-base font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[10px] text-slate-400">
                       得分 {hud.score.toLocaleString()} · {hud.lines} 行 · Lv.{hud.level}
@@ -2649,7 +2659,7 @@ export function FurryTetrisModal({
                     className="px-btn px-btn-accent mt-2.5 px-4 py-1.5 text-xs"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    再来一局 [R]
+                    再来一局 [Space / R]
                   </button>
                   </div>
                 </div>
@@ -2902,6 +2912,7 @@ export function FurryTetrisModal({
             <strong className="text-amber-300">Space</strong> 硬降 ·{' '}
             <strong className="text-emerald-300">C/Shift</strong> 暂存 ·{' '}
             <strong className="text-slate-200">P</strong> 暂停 ·{' '}
+            <strong className="text-slate-200">R</strong> 暂停/结算重开 ·{' '}
             <strong className="text-slate-200">Esc</strong> 关闭
           </span>
           <span className="inline-flex items-center gap-1 font-bold text-amber-300/90">

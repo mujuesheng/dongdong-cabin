@@ -107,14 +107,15 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   );
   const [, setSyncTick] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(() => readInitialCollapsed());
-  const [indoorExpanded, setIndoorExpanded] = useState<boolean>(false);
-  const effectiveCollapsed = compactIndoor ? !indoorExpanded : collapsed;
+  const autoCompactZone = compactIndoor || currentZone === 'farm';
+  const [zoneCompactExpanded, setZoneCompactExpanded] = useState<boolean>(false);
+  const effectiveCollapsed = autoCompactZone ? !zoneCompactExpanded : collapsed;
   const [titleScreenActive, setTitleScreenActive] = useState<boolean>(() =>
     detectTitleScreenOpen(),
   );
   const isSuppressed = suppressed || titleScreenActive;
   const [welcomeOpen, setWelcomeOpen] = useState<boolean>(
-    () => !isSuppressed && shouldShowNewPlayerWelcome(),
+    () => !isSuppressed && !hidden && shouldShowNewPlayerWelcome(),
   );
   const welcomeClaimedRef = useRef(false);
 
@@ -140,12 +141,12 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, []);
 
   useEffect(() => {
-    if (isSuppressed) {
+    if (isSuppressed || hidden) {
       setWelcomeOpen(false);
     } else if (!welcomeClaimedRef.current && shouldShowNewPlayerWelcome()) {
       setWelcomeOpen(true);
     }
-  }, [isSuppressed]);
+  }, [isSuppressed, hidden]);
 
   useEffect(() => {
     refreshState();
@@ -167,13 +168,13 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, [refreshState]);
 
   useEffect(() => {
-    setIndoorExpanded(false);
-  }, [compactIndoor, currentZone]);
+    setZoneCompactExpanded(false);
+  }, [autoCompactZone, currentZone]);
 
   const handleToggleCollapsed = () => {
     soundEngine.playClick();
-    if (compactIndoor) {
-      setIndoorExpanded((prev) => !prev);
+    if (autoCompactZone) {
+      setZoneCompactExpanded((prev) => !prev);
       return;
     }
     setCollapsed((prev) => {
@@ -208,7 +209,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, []);
 
   useEffect(() => {
-    if (isSuppressed || !welcomeOpen) return;
+    if (isSuppressed || hidden || !welcomeOpen) return;
     const onWelcomeKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.repeat) return;
       const target = e.target as HTMLElement | null;
@@ -232,7 +233,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     };
     window.addEventListener('keydown', onWelcomeKeyDown, true);
     return () => window.removeEventListener('keydown', onWelcomeKeyDown, true);
-  }, [isSuppressed, welcomeOpen, handleAcceptWelcomeGift, handleSkipWelcome]);
+  }, [isSuppressed, hidden, welcomeOpen, handleAcceptWelcomeGift, handleSkipWelcome]);
 
   const activeNode = getCurrentActiveStoryNode(storyState);
   const allDone = activeNode === null;
@@ -249,9 +250,14 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
     activeNode && !gateSatisfied && activeNode.gate.type !== 'none'
       ? activeNode.gate
       : null;
-  const targetNpcShort = activeNode
-    ? activeNode.targetNpcLabel.split('·')[0].trim()
-    : '';
+  const targetNpcParts = activeNode
+    ? activeNode.targetNpcLabel
+        .split('·')
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : [];
+  const targetZoneShort = targetNpcParts[0] ?? '';
+  const targetActorShort = targetNpcParts[1] ?? targetNpcParts[0] ?? '';
 
   const handleOpenPassportCard = useCallback(() => {
     const handler = onOpenPassport ?? onOpenGuide;
@@ -304,7 +310,9 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
             : `指引：${unmetGate ? unmetGate.actionLabel : `前往 ${activeNode.locationLabel} 寻找 ${activeNode.targetNpcLabel}`}`,
           compactIndoor
             ? '室内自动收起以避让门户热区 · 点击展开'
-            : '点击展开主线追踪卡片',
+            : currentZone === 'farm'
+              ? '农场自动收起以避让选种耕作栏 · 点击展开'
+              : '点击展开主线追踪卡片',
         ].join('\n')
       : '点击展开主线追踪';
 
@@ -335,7 +343,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
               aria-label={collapsedTooltip}
               title={collapsedTooltip}
               className={`px-hud-bar pointer-events-auto max-w-[calc(100vw-24px)] cursor-pointer !gap-1.5 !px-2 !py-1 font-black text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047] ${
-                compactIndoor ? 'text-[10.5px]' : 'text-[11px]'
+                autoCompactZone ? 'text-[10.5px]' : 'text-[11px]'
               } ${objectiveReadyHere ? '!border-[#b45309]' : ''}`}
             >
               {objectiveReadyHere && (
@@ -345,7 +353,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 />
               )}
               <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
-              <span className={`truncate ${compactIndoor ? 'max-w-[96px]' : 'max-w-[120px]'}`}>
+              <span className={`truncate ${autoCompactZone ? 'max-w-[96px]' : 'max-w-[120px]'}`}>
                 {allDone
                   ? '主线 · 全境归航'
                   : `主线 · ${regionArc?.regionName ?? '福瑞绒谷'}`}
@@ -362,7 +370,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   >
                     {regionCompletedInArc}/{regionTotalInArc}
                   </span>
-                  {!compactIndoor && (
+                  {!autoCompactZone && (
                     <span className="hidden shrink-0 font-mono text-[9px] leading-none font-bold text-[#6b3d1e]/85 tabular-nums sm:inline">
                       总 {completedCount}/{totalCount}
                     </span>
@@ -553,7 +561,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           />
                           <PixelUiIcon name="star" size={10} />
                           <span className="truncate">
-                            找金色 [!] · {targetNpcShort}
+                            找金色 [!] · {targetActorShort}
                           </span>
                         </div>
                       ) : (
@@ -575,7 +583,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                           <span className="truncate">
                             {unmetGate
                               ? unmetGate.actionLabel
-                              : `前往·${targetNpcShort}`}
+                              : `前往 · ${targetZoneShort}`}
                           </span>
                         </button>
                       )}
@@ -604,7 +612,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       )}
 
       {/* ========== 1-TIME SKIPPABLE NEW-PLAYER WELCOME CARD ========== */}
-      {!isSuppressed && welcomeOpen && (
+      {!isSuppressed && !hidden && welcomeOpen && (
         <div
           data-px-theme="cabin"
           className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center p-3"
@@ -689,7 +697,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   className="px-btn flex w-full justify-center !py-2 text-xs font-black"
                 >
                   <PixelUiIcon name="sparkle" size={13} />
-                  <span>收下启程礼 · 开启序章《篱笆外的 404 号车票》</span>
+                  <span>收下启程礼 · 开启序章《十月十五日的早饭》</span>
                 </button>
                 <div className="text-center text-[10px] font-bold text-[#754a26]">
                   Enter / Space 领取并启程 · Esc 跳过

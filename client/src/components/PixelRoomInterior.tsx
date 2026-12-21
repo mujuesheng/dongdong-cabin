@@ -1108,6 +1108,35 @@ export function PixelRoomInterior({
     setEmotePickerOpen(false);
   };
 
+  const openFireplaceDialogue = () => {
+    const isLit = stateRef.current.fireOn;
+    if (isLit) {
+      soundEngine.playHearthWarm();
+      const claimed = triggerDailyCabinWarmth('fireplace');
+      interactionVfxRef.current.spawnWarmEmbers(
+        388,
+        206,
+        claimed ? 12 : 8,
+        claimed ? `围炉暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币！` : undefined
+      );
+    } else {
+      soundEngine.playHeal();
+    }
+    setDialogue({
+      speaker: isLit ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
+      text: isLit
+        ? '噼啪噼啪～ 橙红炉火暖融融的！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
+        : '壁炉里还留着一缕余温与宁静，砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。随时可以点旺炉火取暖或做热乎乎的像素料理～',
+      actionLabel: onOpenKitchen ? '打开暖炉像素烹饪厨房 (12道料理)' : undefined,
+      onAction: onOpenKitchen
+        ? () => {
+            setDialogue(null);
+            onOpenKitchen();
+          }
+        : undefined,
+    });
+  };
+
   const triggerHotspot = (id: string, walkFirst = true) => {
     const meta = currentBoxes.find((h) => h.id === id);
     const isCustomPoseHotspot =
@@ -1287,32 +1316,7 @@ export function PixelRoomInterior({
       }
       case 'fireplace': {
         if (activeActionRef.current?.propId === 'fireplace') {
-          const isLit = stateRef.current.fireOn;
-          if (isLit) {
-            soundEngine.playHearthWarm();
-            const claimed = triggerDailyCabinWarmth('fireplace');
-            interactionVfxRef.current.spawnWarmEmbers(
-              388,
-              206,
-              claimed ? 12 : 8,
-              claimed ? `围炉暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币！` : undefined
-            );
-          } else {
-            soundEngine.playHeal();
-          }
-          setDialogue({
-            speaker: isLit ? '暖心砖石壁炉 · 噼啪燃起暖意' : '暖心砖石壁炉 · 炉火已熄',
-            text: isLit
-              ? '噼啪噼啪～ 橙红炉火暖融融的！砖缝里隐约刻着一行小字：「宝箱密码线索①：第一位数字是 3」。趁着炉火正旺，也可以直接开火做像素料理哦！'
-              : '壁炉里还留着一缕余温与宁静，随时可以点旺炉火取暖或做热乎乎的像素料理～',
-            actionLabel: onOpenKitchen ? '打开暖炉像素烹饪厨房 (12道料理)' : undefined,
-            onAction: onOpenKitchen
-              ? () => {
-                  setDialogue(null);
-                  onOpenKitchen();
-                }
-              : undefined,
-          });
+          openFireplaceDialogue();
           break;
         }
         walkAndPerform(376, 222, walkFirst, () => {
@@ -1484,7 +1488,7 @@ export function PixelRoomInterior({
               : '展柜顶座预留了 3 座剧情副本荣誉金座（通关学园 / 昭盛 / 雾岭老宅即可点亮）！';
           const rewardHint =
             ach.unclaimedReady > 0
-              ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 蜂蜜币）待领取！`
+              ? `当前还有 ${ach.unclaimedReady} 项成就赏金（共 +${ach.unclaimedCoins} 蜜罐币）待领取！`
               : '每一件传奇兵器、金杯与副本荣誉都在丝绒灯光下熠熠生辉～';
           setDialogue({
             speaker: `传奇兵器与奖杯红丝绒展柜 · 成就 ${ach.unlocked}/${ach.total}`,
@@ -1591,10 +1595,10 @@ export function PixelRoomInterior({
           });
           const feedbackText = clueRes.newlyFound
             ? teaBonus.granted
-              ? `发现星穹线索④！+${teaBonus.bonus} 蜂蜜币`
+              ? `发现星穹线索④！+${teaBonus.bonus} 蜜罐币`
               : '发现星穹线索④！已入藏宝图'
             : teaBonus.granted
-              ? `暖茶入喉 +${teaBonus.bonus} 蜂蜜币`
+              ? `暖茶入喉 +${teaBonus.bonus} 蜜罐币`
               : '星茶氤氲 · 悠然赏星～';
           interactionVfxRef.current.spawnHeartBurst(588, 232, 7, feedbackText);
         });
@@ -1687,39 +1691,105 @@ export function PixelRoomInterior({
     }
   };
 
-  // Keyboard movement + [E] interact + clean Escape dismissal
+  // Latest keyboard interaction handlers ref so window listeners register once without render churn
+  const keyHandlersRef = useRef({
+    observatoryOpen: false,
+    csDialogOpen: false,
+    ddDialogOpen: false,
+    mobileMenuOpen: false,
+    chestModalOpen: false,
+    journalOpen: false,
+    activeModal: null as ActiveRoomModal,
+    dialogue: null as DialogueBox | null,
+    emotePickerOpen: false,
+    resting: false,
+    nearbyId: null as string | null,
+    clearActiveAction: () => {},
+    triggerHotspot: (_id: string, _walkFirst?: boolean) => {},
+    triggerPlayerEmote: (_id: PlayerEmoteId) => {},
+  });
+  keyHandlersRef.current = {
+    observatoryOpen,
+    csDialogOpen,
+    ddDialogOpen,
+    mobileMenuOpen,
+    chestModalOpen,
+    journalOpen,
+    activeModal,
+    dialogue,
+    emotePickerOpen,
+    resting,
+    nearbyId,
+    clearActiveAction,
+    triggerHotspot,
+    triggerPlayerEmote,
+  };
+
+  // Keyboard movement + [E] interact + clean Escape dismissal (mounted once via ref-backed handlers)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const h = keyHandlersRef.current;
+
       if (e.key === 'Escape') {
-        if (observatoryOpen) {
+        if (h.observatoryOpen) {
+          e.preventDefault();
           setObservatoryOpen(false);
           return;
         }
-        if (chestModalOpen) {
+        if (h.csDialogOpen) {
+          e.preventDefault();
+          setCsDialogOpen(false);
+          return;
+        }
+        if (h.ddDialogOpen) {
+          e.preventDefault();
+          setDdDialogOpen(false);
+          return;
+        }
+        if (h.mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
+        if (h.chestModalOpen) {
+          e.preventDefault();
           setChestModalOpen(false);
           return;
         }
-        if (journalOpen) {
+        if (h.journalOpen) {
+          e.preventDefault();
           setJournalOpen(false);
           return;
         }
-        if (activeModal) {
+        if (h.activeModal) {
+          e.preventDefault();
           setActiveModal(null);
           return;
         }
-        if (dialogue) {
+        // Let any higher-level external modal (e.g. WorldMap, Pause, Kitchen) handle Escape itself
+        if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+          return;
+        }
+        if (h.dialogue) {
+          e.preventDefault();
           setDialogue(null);
           return;
         }
-        if (emotePickerOpen) {
+        if (h.emotePickerOpen) {
+          e.preventDefault();
           setEmotePickerOpen(false);
           return;
         }
-        if (resting) {
-          setResting(false);
-        }
-        if (activeActionRef.current) {
-          clearActiveAction();
+        if (h.resting || activeActionRef.current) {
+          e.preventDefault();
+          if (h.resting) {
+            setResting(false);
+          }
+          if (activeActionRef.current) {
+            h.clearActiveAction();
+          }
+          return;
         }
         return;
       }
@@ -1736,20 +1806,46 @@ export function PixelRoomInterior({
         return;
       }
 
-      if (activeModal || chestModalOpen || journalOpen || observatoryOpen) return;
+      if (
+        h.activeModal ||
+        h.chestModalOpen ||
+        h.journalOpen ||
+        h.observatoryOpen ||
+        h.csDialogOpen ||
+        h.ddDialogOpen ||
+        h.mobileMenuOpen ||
+        (typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]')))
+      ) {
+        return;
+      }
       const k = e.key.toLowerCase();
+      if (h.dialogue && (k === ' ' || k === 'enter' || k === 'e')) {
+        if (
+          (k === ' ' || k === 'enter') &&
+          targetEl &&
+          (targetEl.tagName === 'BUTTON' || Boolean(targetEl.closest('button')))
+        ) {
+          return;
+        }
+        e.preventDefault();
+        if (!e.repeat) {
+          soundEngine.playClick();
+          setDialogue(null);
+        }
+        return;
+      }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        if (resting) setResting(false);
-        clearActiveAction();
+        if (h.resting) setResting(false);
+        h.clearActiveAction();
         pathQueueRef.current = [];
         keysRef.current.add(k);
-      } else if ((k === 'e' || k === ' ' || k === 'enter') && nearbyId) {
+      } else if ((k === 'e' || k === ' ' || k === 'enter') && h.nearbyId) {
         e.preventDefault();
-        triggerHotspot(nearbyId, false);
-      } else if (!e.repeat && !dialogue) {
+        h.triggerHotspot(h.nearbyId, false);
+      } else if (!e.repeat && !h.dialogue) {
         const matchedEmote = PLAYER_EMOTES.find((em) => em.key === e.key);
         if (matchedEmote) {
-          triggerPlayerEmote(matchedEmote.id);
+          h.triggerPlayerEmote(matchedEmote.id);
         }
       }
     };
@@ -1768,7 +1864,7 @@ export function PixelRoomInterior({
       window.removeEventListener('blur', clearHeldKeys);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  });
+  }, []);
 
   // Latest indoor UI/interaction handlers for stable gamepad frame subscriber
   const gamepadHandlersRef = useRef({
@@ -2599,7 +2695,7 @@ export function PixelRoomInterior({
               ctx.fillStyle = bi % 2 === 0 ? '#fde047' : '#c084fc';
               ctx.fillRect(bx, by, 2, 2);
             }
-            // Floating crisp pixel "+8 蜂蜜币" bonus toast on daily star-tea break
+            // Floating crisp pixel "+8 蜜罐币" bonus toast on daily star-tea break
             const toastRem = teaBonusToastUntilRef.current - now;
             if (toastRem > 0) {
               const tProg = 1 - toastRem / 2400;
@@ -2613,7 +2709,7 @@ export function PixelRoomInterior({
               ctx.fillStyle = '#92400e';
               ctx.font = 'bold 9px monospace';
               ctx.textAlign = 'center';
-              ctx.fillText('+8 蜂蜜币', 542, ty);
+              ctx.fillText('+8 蜜罐币', 542, ty);
             }
             ctx.restore();
           }
@@ -3725,11 +3821,20 @@ export function PixelRoomInterior({
 
       {/* Compact Floating Physical-Action Status Pill (Persistent Poses) */}
       {activeAction && !activeAction.durationMs && !resting && !dialogue && (
-        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-2 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-[max(1rem,var(--safe-bottom))]">
+        <div className="stardew-wood fixed bottom-[max(3.5rem,calc(var(--safe-bottom)+3.25rem))] left-1/2 z-30 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border-2 border-[#8c5a2b] px-3 py-1.5 shadow-xl md:bottom-[max(1rem,var(--safe-bottom))] md:flex-nowrap md:gap-2">
           <PixelUiIcon name="sparkle" size={12} />
           <span className="truncate text-xs font-black text-[#3d2210]">
             {stripLeadingEmoji(activeAction.label)}
           </span>
+          {activeAction.propId === 'fireplace' && (
+            <button
+              type="button"
+              onClick={openFireplaceDialogue}
+              className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap"
+            >
+              {onOpenKitchen ? '查看砖缝线索 / 像素厨房' : '查看砖缝线索'}
+            </button>
+          )}
           {activeAction.secondaryLabel && (
             <button
               type="button"
@@ -3828,6 +3933,9 @@ export function PixelRoomInterior({
         <div
           className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
           onClick={() => setChestModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="角落里的神秘木箱"
         >
           <div
             className={`stardew-wood max-h-[92dvh] w-full max-w-sm overflow-y-auto p-5 sm:p-6 ${chestShake ? 'translate-x-1' : ''}`}
@@ -3838,7 +3946,12 @@ export function PixelRoomInterior({
                 {chestUnlocked ? <Sparkles className="h-5 w-5 text-amber-600" /> : <Lock className="h-5 w-5 text-amber-800" />}
                 <span>{chestUnlocked ? '神秘木箱已打开！' : '角落里的神秘木箱'}</span>
               </div>
-              <button type="button" onClick={() => setChestModalOpen(false)} className="rounded-lg p-1 hover:bg-amber-900/10">
+              <button
+                type="button"
+                onClick={() => setChestModalOpen(false)}
+                aria-label="关闭"
+                className="rounded-lg p-1 hover:bg-amber-900/10"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -3900,6 +4013,9 @@ export function PixelRoomInterior({
         <div
           className="safe-modal-pad fixed inset-0 z-40 flex items-center justify-center bg-[#06050c]/75"
           onClick={() => setJournalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="小屋探索图鉴"
         >
           <div className="stardew-wood max-h-[92dvh] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b-2 border-[#c89454] pb-3">
@@ -3907,7 +4023,12 @@ export function PixelRoomInterior({
                 <Trophy className="h-5 w-5 text-amber-700" />
                 <span className="tabular-nums">小屋探索图鉴 ({explored.length}/{EXPLORATION_GOALS.length})</span>
               </div>
-              <button type="button" onClick={() => setJournalOpen(false)} className="rounded-lg p-1 hover:bg-amber-900/10">
+              <button
+                type="button"
+                onClick={() => setJournalOpen(false)}
+                aria-label="关闭"
+                className="rounded-lg p-1 hover:bg-amber-900/10"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -4211,6 +4332,9 @@ export function PixelRoomInterior({
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
           onClick={() => setCsDialogOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={CUICUISHA_PROFILE.name}
         >
           <div
             className="w-full max-w-md border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
@@ -4319,6 +4443,9 @@ export function PixelRoomInterior({
         <div
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 sm:items-center"
           onClick={() => setDdDialogOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={DONGDONG_PROFILE.name}
         >
           <div
             className="w-full max-w-md border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"

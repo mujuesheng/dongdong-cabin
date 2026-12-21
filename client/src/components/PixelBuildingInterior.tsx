@@ -504,7 +504,7 @@ export function PixelBuildingInterior({
         setCoins(gift.coinsTotal);
         if (gift.granted) {
           soundEngine.playSecretUnlock();
-          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12, `蜂蜜币 +${gift.coinsEarned} 问候见面礼！`);
+          vfxRef.current.spawnSparkBurst(npc.x, npc.y - 26, '#fde047', 12, `蜜罐币 +${gift.coinsEarned} 问候见面礼！`);
         }
 
         const prevCursor = npcLineCursorRef.current[npc.id] ?? -1;
@@ -557,7 +557,7 @@ export function PixelBuildingInterior({
             propId: 'milkBucket',
           });
           const pill = res.granted
-            ? `鲜奶奶油打好啦！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            ? `鲜奶奶油打好啦！+${res.coinsEarned}蜜罐币 (${res.usedToday}/${res.dailyLimit})`
             : '香浓奶油打好啦！（今日奖励已领完）';
           vfxRef.current.spawnSparkBurst(548, 224, '#e0f2fe', 14, pill);
           if (res.granted) {
@@ -598,7 +598,7 @@ export function PixelBuildingInterior({
             propId: 'millstone',
           });
           const pill = res.granted
-            ? `磨出香喷喷金面粉！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            ? `磨出香喷喷金面粉！+${res.coinsEarned}蜜罐币 (${res.usedToday}/${res.dailyLimit})`
             : '石磨轰隆转动，麦香四溢！（今日奖励已领完）';
           vfxRef.current.spawnSparkBurst(228, 218, '#fde047', 16, pill);
           if (res.granted) {
@@ -750,7 +750,7 @@ export function PixelBuildingInterior({
             cupColor: '#fef3c7',
           });
           const pill = res.granted
-            ? `海盐焦糖拿铁真治愈！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            ? `海盐焦糖拿铁真治愈！+${res.coinsEarned}蜜罐币 (${res.usedToday}/${res.dailyLimit})`
             : '绵密奶泡配窗外海浪，太惬意啦～';
           vfxRef.current.spawnFeedbackPill(144, 218, pill, '#7dd3fc');
           if (res.granted) {
@@ -853,7 +853,7 @@ export function PixelBuildingInterior({
             propId: 'bunkerStove',
           });
           const pill = res.granted
-            ? `铜壶热汤暖进心坎！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            ? `铜壶热汤暖进心坎！+${res.coinsEarned}蜜罐币 (${res.usedToday}/${res.dailyLimit})`
             : '铸铁炉火噼啪作响，双手暖烘烘～';
           vfxRef.current.spawnSparkBurst(534, 224, '#fb923c', 14, pill);
           if (res.granted) {
@@ -909,7 +909,7 @@ export function PixelBuildingInterior({
             cupColor: '#fef3c7',
           });
           const pill = res.granted
-            ? `豚骨浓汤配溏心蛋太香啦！+${res.coinsEarned}蜂蜜币 (${res.usedToday}/${res.dailyLimit})`
+            ? `豚骨浓汤配溏心蛋太香啦！+${res.coinsEarned}蜜罐币 (${res.usedToday}/${res.dailyLimit})`
             : '热腾腾的豚骨拉面暖胃又治愈～';
           vfxRef.current.spawnFeedbackPill(152, 218, pill, '#fde68a');
           if (res.granted) {
@@ -1153,6 +1153,10 @@ export function PixelBuildingInterior({
           soundEngine.playClick();
           clearPlayerActionRef.current();
         } else {
+          const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+            (el) => !el.hasAttribute('data-interior-inline-dialog')
+          );
+          if (hasExternalDialog) return;
           e.preventDefault();
           soundEngine.playDoorOpen();
           onExitRef.current();
@@ -1161,7 +1165,14 @@ export function PixelBuildingInterior({
       }
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (modalOpenRef.current) return;
+      if (
+        modalOpenRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        keysRef.current.clear();
+        return;
+      }
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -1170,9 +1181,9 @@ export function PixelBuildingInterior({
         keysRef.current.add(k);
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
+      } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
-        const spots = BUILDING_INTERIOR_HOTSPOTS[buildingIdRef.current];
+        const spots = effectiveHotspotsRef.current;
         let closest: InteriorHotspotDef | null = null;
         let best = 74;
         for (const sp of spots) {
@@ -1901,6 +1912,10 @@ export function PixelBuildingInterior({
       {/* ========== QUICK EMOTE PICKER POPOVER ========== */}
       {emoteBarOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="角色气泡表情"
+          data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onClick={() => setEmoteBarOpen(false)}
         >
@@ -1943,6 +1958,10 @@ export function PixelBuildingInterior({
       {/* ========== EXCLUSIVE INTERIOR NPC DIALOGUE MODAL ========== */}
       {activeNpcDialog && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeNpcDialog.npc.name}
+          data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center"
           onClick={() => setActiveNpcDialog(null)}
         >
@@ -2101,6 +2120,10 @@ export function PixelBuildingInterior({
       {/* ========== WINDWHISPER TAVERN COMMISSION BOARD & LIVING WORLD TRACKER ========== */}
       {tavernBoardOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="风语酒馆委托悬赏板"
+          data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setTavernBoardOpen(false)}
         >
@@ -2274,6 +2297,10 @@ export function PixelBuildingInterior({
       {/* ========== LIGHTHOUSE NAUTICAL LOGBOOK MODAL ========== */}
       {logbookModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="雾海守夜人航海志"
+          data-interior-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setLogbookModalOpen(false)}
         >

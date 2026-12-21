@@ -497,6 +497,41 @@ const SEASIDE_LANDMARKS: SeasideLandmarkMeta[] = [
 ];
 
 /* ============================================================================
+ * CRISP 16-BIT PIXEL PADLOCK SVG EMBLEM (ZERO RAW OS EMOJIS)
+ * ========================================================================== */
+function SvgPixelLock({ x = 0, y = 0, scale = 1 }: { x?: number; y?: number; scale?: number }) {
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`} pointerEvents="none" aria-hidden="true">
+      {/* Shackle */}
+      <rect x={-3} y={-6} width={6} height={1.5} fill="#e2e8f0" />
+      <rect x={-3.5} y={-5} width={1.5} height={3.5} fill="#cbd5e1" />
+      <rect x={2} y={-5} width={1.5} height={3.5} fill="#cbd5e1" />
+      {/* Lock body */}
+      <rect x={-4.5} y={-2} width={9} height={7} fill="#0f172a" />
+      <rect x={-3.5} y={-1} width={7} height={5} fill="#f59e0b" />
+      <rect x={-3.5} y={-1} width={7} height={1.2} fill="#fef08a" />
+      {/* Keyhole */}
+      <rect x={-0.9} y={0.5} width={1.8} height={2.6} fill="#1e293b" />
+    </g>
+  );
+}
+
+const LOCKED_ZONE_DISPLAY_NAMES: Partial<Record<WorldZone, string>> = {
+  seaside: '潮汐灯塔海滨镇',
+  seaside_cafe: '潮汐灯塔海滨镇',
+  lighthouse_interior: '潮汐灯塔海滨镇',
+  lighthouse_mystery: '潮汐灯塔海滨镇',
+  coral_island: '珊瑚珍珠岛',
+  ghost_ship: '珊瑚珍珠岛',
+  maple_town: '赤枫古镇',
+  maple_parade: '赤枫古镇',
+  aurora: '极光雪松镇',
+  snowstorm_manor: '极光雪松镇',
+  zoo_plaza: '404 星海动物园',
+  midnight_zoo: '404 星海动物园',
+};
+
+/* ============================================================================
  * REUSABLE CARTOGRAPHER RIBBON PLAQUE (FOR COUNTRY / CITY / TOWN NODES)
  * ========================================================================== */
 function MapNodePlaque({
@@ -594,8 +629,15 @@ function MapNodePlaque({
       >
         {sub}
       </text>
+      {/* Crisp Locked Corner Pip when region is fog-locked */}
+      {!isOpen && (
+        <g transform={`translate(${width / 2 - 11}, ${-h / 2 - 1})`} pointerEvents="none">
+          <rect x={-10} y={-7.5} width={20} height={15} rx={0} fill="#1e293b" stroke="#cbd5e1" strokeWidth={1.1} />
+          <SvgPixelLock x={0} y={0.5} scale={0.9} />
+        </g>
+      )}
       {/* Subtle Outer-World Exploration Star Corner Pip */}
-      {exploreStatus && exploreStatus.complete && (
+      {isOpen && exploreStatus && exploreStatus.complete && (
         <g transform={`translate(${width / 2 - 17}, ${-h / 2 - 1})`} pointerEvents="none">
           <rect x={-16} y={-6.5} width={32} height={13} rx={0} fill="#f59e0b" stroke="#2b1507" strokeWidth={1.1} />
           <text
@@ -677,6 +719,10 @@ export function WorldMapModal({
   const [storyVersion, setStoryVersion] = useState(0);
   const [radarTick, setRadarTick] = useState(0);
   const [lockNotice, setLockNotice] = useState<string | null>(null);
+  const [focusedRegionCrumb, setFocusedRegionCrumb] = useState<{
+    label: string;
+    locked: boolean;
+  } | null>(null);
 
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
@@ -702,13 +748,16 @@ export function WorldMapModal({
       currentZone === 'seaside_cafe' ||
       currentZone === 'lighthouse_interior' ||
       currentZone === 'lighthouse_mystery';
+    const initialStory = loadMainStoryState();
+    const initialSeasideOpen = isStoryRegionUnlocked('seaside', initialStory);
     setMapLevel(isCountryLevelZone ? 'country' : isTownsLevelZone ? 'towns' : 'town_interior');
-    setSelectedTown(isSeasideZone ? 'seaside' : 'dongdong');
+    setSelectedTown(isSeasideZone && initialSeasideOpen ? 'seaside' : 'dongdong');
     setInspectedNode(null);
     setHoveredZone(null);
     setHoveredNodeId(null);
     setSeason(loadTownSeason());
     setLockNotice(null);
+    setFocusedRegionCrumb(null);
     setRadarTick((t) => t + 1);
     const sync = () => setSeason(loadTownSeason());
     const syncStory = () => setStoryVersion((v) => v + 1);
@@ -851,31 +900,56 @@ export function WorldMapModal({
     !playerInZoo &&
     !playerInCoral;
 
+  const buildLockedInspectedNode = (
+    id: string,
+    title: string,
+    zone: WorldZone
+  ): InspectedNode => {
+    const lockInfo = getWorldZoneLockInfo(zone, mainStoryState);
+    const activeQuest = getCurrentActiveStoryNode(mainStoryState);
+    const activeStatus = activeQuest ? getStoryNodeStatus(activeQuest.id, mainStoryState) : null;
+    const routedZone: WorldZone | null = activeQuest
+      ? activeStatus === 'active_gated' && activeQuest.gate.type !== 'none'
+        ? activeQuest.gate.targetZone
+        : activeQuest.targetZone
+      : null;
+    const routedUnlocked =
+      routedZone !== null && getWorldZoneLockInfo(routedZone, mainStoryState).unlocked;
+
+    return {
+      id,
+      emoji: '◆',
+      title: `${title} · 迷雾封锁`,
+      desc: lockInfo.lockReason || '推进前章主线即可解除该地区迷雾封锁。',
+      badgeText: '迷雾封锁 · 推进主线解锁',
+      badgeTone: 'locked',
+      actionLabel: routedUnlocked ? '前往当前主线' : undefined,
+      onAction:
+        routedUnlocked && routedZone
+          ? () => {
+              soundEngine.playDoorOpen();
+              onSelectZone(routedZone);
+              onClose();
+            }
+          : undefined,
+    };
+  };
+
   const handleGo = (zone: WorldZone) => {
     const lockInfo = getWorldZoneLockInfo(zone, mainStoryState);
     if (!lockInfo.unlocked) {
       soundEngine.playClick();
-      const activeQuest = getCurrentActiveStoryNode(mainStoryState);
-      setLockNotice(lockInfo.lockReason);
-      setInspectedNode({
-        id: zone,
-        emoji: '◆',
-        title: '迷雾封锁 · 尚未解锁该地区',
-        desc: lockInfo.lockReason,
-        badgeText: '推进前章主线解锁',
-        badgeTone: 'locked',
-        actionLabel: activeQuest ? '前往当前主线' : undefined,
-        onAction: activeQuest
-          ? () => {
-              soundEngine.playDoorOpen();
-              onSelectZone(activeQuest.targetZone);
-              onClose();
-            }
-          : undefined,
-      });
+      const zoneLabel =
+        LOCKED_ZONE_DISPLAY_NAMES[zone] ??
+        WORLD_ZONES.find((z) => z.id === zone)?.name ??
+        '未解锁地区';
+      setLockNotice(`${zoneLabel}尚未解锁 · ${lockInfo.lockReason}`);
+      setFocusedRegionCrumb({ label: zoneLabel, locked: true });
+      setInspectedNode(buildLockedInspectedNode(zone, zoneLabel, zone));
       return;
     }
     setLockNotice(null);
+    setFocusedRegionCrumb(null);
     soundEngine.playDoorOpen();
     onSelectZone(zone);
     onClose();
@@ -887,12 +961,32 @@ export function WorldMapModal({
   };
 
   const goLevel = (level: MapLevel, town?: TownId) => {
+    if (level === 'town_interior' && town === 'seaside' && !seasideRegionOpen) {
+      handleGo('seaside');
+      return;
+    }
     soundEngine.playClick();
-    if (town) setSelectedTown(town);
+    if (level === 'town_interior') {
+      const nextTown: TownId =
+        town === 'seaside' && seasideRegionOpen
+          ? 'seaside'
+          : town === 'dongdong'
+            ? 'dongdong'
+            : selectedTown === 'seaside' && !seasideRegionOpen
+              ? 'dongdong'
+              : selectedTown;
+      setSelectedTown(nextTown);
+    } else if (town) {
+      setSelectedTown(town === 'seaside' && !seasideRegionOpen ? 'dongdong' : town);
+    } else if (!playerInSeaside) {
+      setSelectedTown('dongdong');
+    }
     setMapLevel(level);
     setInspectedNode(null);
     setHoveredNodeId(null);
     setHoveredZone(null);
+    setLockNotice(null);
+    setFocusedRegionCrumb(null);
   };
 
   const handleGoUpLevel = () => {
@@ -915,6 +1009,9 @@ export function WorldMapModal({
           ? '返回上一级 · 国家全图'
           : '国家全图 · 最高级';
 
+  const effectiveInteriorTown: TownId =
+    selectedTown === 'seaside' && seasideRegionOpen ? 'seaside' : 'dongdong';
+
   const headerTitle =
     mapLevel === 'country'
       ? '绒星联邦 · 国家全图'
@@ -922,7 +1019,7 @@ export function WorldMapModal({
         ? '星绒海湾省 · 城市群图'
         : mapLevel === 'towns'
           ? '绒海市辖区 · 各个小镇'
-          : selectedTown === 'seaside'
+          : effectiveInteriorTown === 'seaside'
             ? '潮汐灯塔海滨镇 · 内部全图'
             : `${TOWN_DISPLAY_NAME} · 内部全图`;
 
@@ -931,14 +1028,33 @@ export function WorldMapModal({
   const zoneMeta =
     WORLD_ZONES.find((z) => z.id === activeInfoZone) ?? WORLD_ZONES[0];
 
+  const openProvinceNames = [
+    '星绒海湾省',
+    ...(coralRegionOpen ? ['珊瑚群岛省'] : []),
+    ...(mapleRegionOpen ? ['赤枫高原省'] : []),
+    ...(auroraRegionOpen ? ['极光雪峰省'] : []),
+  ];
+  const lockedProvinceNames = [
+    ...(!coralRegionOpen ? ['珊瑚群岛省'] : []),
+    ...(!mapleRegionOpen ? ['赤枫高原省'] : []),
+    ...(!auroraRegionOpen ? ['极光雪峰省'] : []),
+  ];
+  const openProvinceCount = openProvinceNames.length;
+
   const defaultLevelInfo: InspectedNode =
     mapLevel === 'country'
       ? {
           id: 'country_default',
           emoji: '◆',
-          title: '绒星联邦 · 四大地理省域已全部开放',
-          desc: '星绒海湾、极光雪峰、赤枫高原、珊瑚群岛四大省域现已全线贯通，点击任意省域即可直达体验。',
-          badgeText: '国家全图',
+          title:
+            openProvinceCount === 4
+              ? '绒星联邦 · 四大地理省域已全部开放'
+              : `绒星联邦 · 已开放 ${openProvinceCount}/4 地理省域`,
+          desc:
+            openProvinceCount === 4
+              ? '星绒海湾、极光雪峰、赤枫高原、珊瑚群岛四大省域现已全线贯通，点击任意省域即可直达体验。'
+              : `已开放：${openProvinceNames.join('、')}；迷雾封锁：${lockedProvinceNames.join('、')}（推进主线逐章解锁）。`,
+          badgeText: openProvinceCount === 4 ? '国家全图 · 全境贯通' : `国家全图 · ${openProvinceCount}/4 已开放`,
           badgeTone: 'open',
           actionLabel: '进入星绒海湾省',
           onAction: () => goLevel('city'),
@@ -958,18 +1074,22 @@ export function WorldMapModal({
           ? {
               id: 'towns_default',
               emoji: '◆',
-              title: '绒海市辖区 · 八大特色地标',
-              desc: `点击【${TOWN_DISPLAY_NAME}】或【潮汐灯塔海滨镇】查看内部全图；点击任意铁路地标直达漫游。`,
+              title: '绒海市辖区 · 特色镇区与铁道网',
+              desc: seasideRegionOpen
+                ? `点击【${TOWN_DISPLAY_NAME}】或【潮汐灯塔海滨镇】查看内部全图；其余外域随主线推进逐章解除迷雾封锁。`
+                : `点击【${TOWN_DISPLAY_NAME}】查看内部全图；【潮汐灯塔海滨镇】等外域将在推进主线后逐章解除迷雾封锁。`,
               badgeText: '市级小镇图',
               badgeTone: 'open',
-              actionLabel: playerInSeaside
-                ? '看海滨镇内部'
-                : EDITION.isPureGame
-                  ? '看福瑞小镇内部'
-                  : '看东东小镇内部',
-              onAction: () => goLevel('town_interior', playerInSeaside ? 'seaside' : 'dongdong'),
+              actionLabel:
+                playerInSeaside && seasideRegionOpen
+                  ? '看海滨镇内部'
+                  : EDITION.isPureGame
+                    ? '看福瑞小镇内部'
+                    : '看东东小镇内部',
+              onAction: () =>
+                goLevel('town_interior', playerInSeaside && seasideRegionOpen ? 'seaside' : 'dongdong'),
             }
-          : selectedTown === 'seaside'
+          : effectiveInteriorTown === 'seaside'
             ? {
                 id: 'seaside_default',
                 emoji: '◆',
@@ -1008,15 +1128,7 @@ export function WorldMapModal({
     }
     if (zoneId === 'aurora' || zoneId === 'snowstorm_manor') {
       if (!auroraRegionOpen) {
-        const lockInfo = getWorldZoneLockInfo('aurora', mainStoryState);
-        return {
-          id: 'aurora',
-          emoji: '◆',
-          title: '极光雪松镇 · 迷雾封锁',
-          desc: lockInfo.lockReason,
-          badgeText: '迷雾封锁 · 完成前章主线解锁',
-          badgeTone: 'locked',
-        };
+        return buildLockedInspectedNode('aurora', '极光雪松镇', 'aurora');
       }
       return {
         id: 'aurora',
@@ -1037,15 +1149,7 @@ export function WorldMapModal({
     }
     if (zoneId === 'zoo_plaza' || zoneId === 'midnight_zoo') {
       if (!zooRegionOpen) {
-        const lockInfo = getWorldZoneLockInfo('zoo_plaza', mainStoryState);
-        return {
-          id: 'zoo_plaza',
-          emoji: '◆',
-          title: '404 星海动物园 · 迷雾封锁',
-          desc: lockInfo.lockReason,
-          badgeText: '迷雾封锁 · 完成前章主线解锁',
-          badgeTone: 'locked',
-        };
+        return buildLockedInspectedNode('zoo_plaza', '404 星海动物园', 'zoo_plaza');
       }
       return {
         id: 'zoo_plaza',
@@ -1066,15 +1170,7 @@ export function WorldMapModal({
     }
     if (zoneId === 'seaside' || zoneId === 'lighthouse_mystery') {
       if (!seasideRegionOpen) {
-        const lockInfo = getWorldZoneLockInfo('seaside', mainStoryState);
-        return {
-          id: 'seaside',
-          emoji: '◆',
-          title: '潮汐灯塔海滨镇 · 迷雾封锁',
-          desc: lockInfo.lockReason,
-          badgeText: '迷雾封锁 · 完成序章主线解锁',
-          badgeTone: 'locked',
-        };
+        return buildLockedInspectedNode('seaside', '潮汐灯塔海滨镇', 'seaside');
       }
       return {
         id: 'seaside',
@@ -1097,15 +1193,7 @@ export function WorldMapModal({
     }
     if (zoneId === 'maple_town' || zoneId === 'maple_parade') {
       if (!mapleRegionOpen) {
-        const lockInfo = getWorldZoneLockInfo('maple_town', mainStoryState);
-        return {
-          id: 'maple_town',
-          emoji: '◆',
-          title: '赤枫古镇 · 迷雾封锁',
-          desc: lockInfo.lockReason,
-          badgeText: '迷雾封锁 · 完成前章主线解锁',
-          badgeTone: 'locked',
-        };
+        return buildLockedInspectedNode('maple_town', '赤枫古镇', 'maple_town');
       }
       return {
         id: 'maple_town',
@@ -1126,15 +1214,7 @@ export function WorldMapModal({
     }
     if (zoneId === 'coral_island' || zoneId === 'ghost_ship') {
       if (!coralRegionOpen) {
-        const lockInfo = getWorldZoneLockInfo('coral_island', mainStoryState);
-        return {
-          id: 'coral_island',
-          emoji: '◆',
-          title: '珊瑚珍珠岛 · 迷雾封锁',
-          desc: lockInfo.lockReason,
-          badgeText: '迷雾封锁 · 完成前章主线解锁',
-          badgeTone: 'locked',
-        };
+        return buildLockedInspectedNode('coral_island', '珊瑚珍珠岛', 'coral_island');
       }
       return {
         id: 'coral_island',
@@ -1574,38 +1654,44 @@ export function WorldMapModal({
           <path d="M 274 134 Q 442 94 588 124" stroke="#fef3c7" strokeWidth="1.6" strokeDasharray="5 6" opacity="0.78" />
         </g>
 
-        {/* Live Animated Miniature Trains gliding across the Federation Railway Lines! */}
+        {/* Live Animated Miniature Trains gliding across unlocked Federation Railway Lines! */}
         <g pointerEvents="none">
           {/* Train 1: Aurora Snow Express */}
-          <g>
-            <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1.1" />
-            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#bae6fd" />
-            <animateMotion dur="7.2s" repeatCount="indefinite" rotate="auto">
-              <mpath href="#cmRailAurora" />
-            </animateMotion>
-          </g>
+          {auroraRegionOpen && (
+            <g>
+              <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1.1" />
+              <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#bae6fd" />
+              <animateMotion dur="7.2s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#cmRailAurora" />
+              </animateMotion>
+            </g>
+          )}
           {/* Train 2: Maple Highland Express */}
-          <g>
-            <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#dc2626" stroke="#fef08a" strokeWidth="1.1" />
-            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#fed7aa" />
-            <animateMotion dur="8.0s" repeatCount="indefinite" rotate="auto">
-              <mpath href="#cmRailMaple" />
-            </animateMotion>
-          </g>
+          {mapleRegionOpen && (
+            <g>
+              <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill="#dc2626" stroke="#fef08a" strokeWidth="1.1" />
+              <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#fed7aa" />
+              <animateMotion dur="8.0s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#cmRailMaple" />
+              </animateMotion>
+            </g>
+          )}
           {/* Train 3: Coral Sea-Rail Express */}
-          <g>
-            <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill={railwayPurified ? '#6d28d9' : '#0d9488'} stroke="#fde047" strokeWidth="1.1" />
-            <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
-            <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#67e8f9" />
-            <animateMotion dur="7.6s" repeatCount="indefinite" rotate="auto">
-              <mpath href="#cmRailCoral" />
-            </animateMotion>
-          </g>
+          {coralRegionOpen && (
+            <g>
+              <rect x="-10" y="-3.5" width="20" height="7" rx="1" fill={railwayPurified ? '#6d28d9' : '#0d9488'} stroke="#fde047" strokeWidth="1.1" />
+              <rect x="-7" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="-1.5" y="-1.6" width="3.8" height="2.4" fill="#fef08a" />
+              <rect x="4" y="-1.6" width="3.8" height="2.4" fill="#67e8f9" />
+              <animateMotion dur="7.6s" repeatCount="indefinite" rotate="auto">
+                <mpath href="#cmRailCoral" />
+              </animateMotion>
+            </g>
+          )}
         </g>
 
         {/* Crisp Railway Line Route Badges */}
@@ -1662,14 +1748,18 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 2. 极光雪峰省 (OPEN — Aurora Pine Snow Town & Snowstorm Manor!) */}
+        {/* 2. 极光雪峰省 (Dynamically gated by auroraRegionOpen) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="极光雪峰省"
+          aria-label={auroraRegionOpen ? '极光雪峰省' : '极光雪峰省（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_aurora');
+            if (!auroraRegionOpen) {
+              setInspectedNode(buildLockedInspectedNode('prov_aurora', '极光雪峰省', 'aurora'));
+              return;
+            }
             setInspectedNode({
               id: 'prov_aurora',
               emoji: '◆',
@@ -1689,8 +1779,12 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInAurora && <CurrentLocationBeacon x={212} y={152} color="#38bdf8" ringRadius={36} />}
-          <CountryAuroraPeaksIcon x={212} y={152} scale={1.06} />
+          {playerInAurora && auroraRegionOpen && (
+            <CurrentLocationBeacon x={212} y={152} color="#38bdf8" ringRadius={36} />
+          )}
+          <g opacity={auroraRegionOpen ? 1 : 0.62}>
+            <CountryAuroraPeaksIcon x={212} y={152} scale={1.06} />
+          </g>
           <g transform="translate(212, 102)">
             <rect
               x="-52"
@@ -1698,12 +1792,24 @@ export function WorldMapModal({
               width="104"
               height="16"
               rx="0"
-              fill={snowstormCleared ? '#b45309' : '#312e81'}
-              stroke={snowstormCleared ? '#fef08a' : '#a5b4fc'}
+              fill={!auroraRegionOpen ? '#334155' : snowstormCleared ? '#b45309' : '#312e81'}
+              stroke={!auroraRegionOpen ? '#cbd5e1' : snowstormCleared ? '#fef08a' : '#a5b4fc'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {snowstormCleared ? '雪松暖庄已净化' : '山庄异象 · 待净化'}
+            {!auroraRegionOpen && <SvgPixelLock x={-41} y={-0.5} scale={0.82} />}
+            <text
+              x={!auroraRegionOpen ? 6 : 0}
+              y="2.5"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="900"
+              fill="#ffffff"
+            >
+              {!auroraRegionOpen
+                ? '迷雾封锁 · 主线解锁'
+                : snowstormCleared
+                  ? '雪松暖庄已净化'
+                  : '山庄异象 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
@@ -1711,30 +1817,36 @@ export function WorldMapModal({
             y={212}
             title="极光雪峰省"
             sub={
-              playerInAurora
-                ? '当前所在 · 点击返回'
-                : snowstormCleared
-                  ? '已净化 · 雪松暖庄'
-                  : '异象笼罩 · 暴风雪山庄'
+              !auroraRegionOpen
+                ? '迷雾封锁 · 推进主线解锁'
+                : playerInAurora
+                  ? '当前所在 · 点击返回'
+                  : snowstormCleared
+                    ? '已净化 · 雪松暖庄'
+                    : '异象笼罩 · 暴风雪山庄'
             }
-            isCurrent={playerInAurora}
+            isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'prov_aurora'}
-            isOpen
-            accentColor={snowstormCleared ? '#f59e0b' : '#0ea5e9'}
+            isOpen={auroraRegionOpen}
+            accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0ea5e9'}
             width={154}
-            friends={getFriendsForMapNode('prov_aurora', npcRadarByZone)}
-            exploreStatus={outerExploreTelemetry.aurora}
+            friends={auroraRegionOpen ? getFriendsForMapNode('prov_aurora', npcRadarByZone) : undefined}
+            exploreStatus={auroraRegionOpen ? outerExploreTelemetry.aurora : undefined}
           />
         </g>
 
-        {/* 3. 赤枫高原省 (OPEN — Maple Lantern Town & Lantern Parade!) */}
+        {/* 3. 赤枫高原省 (Dynamically gated by mapleRegionOpen) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="赤枫高原省"
+          aria-label={mapleRegionOpen ? '赤枫高原省' : '赤枫高原省（迷雾封锁）'}
           onClick={() => handleGo('maple_town')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_maple');
+            if (!mapleRegionOpen) {
+              setInspectedNode(buildLockedInspectedNode('prov_maple', '赤枫高原省', 'maple_town'));
+              return;
+            }
             setInspectedNode({
               id: 'prov_maple',
               emoji: '◆',
@@ -1754,8 +1866,12 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInMaple && <CurrentLocationBeacon x={648} y={140} color="#ef4444" ringRadius={36} />}
-          <CountryCrimsonHighlandIcon x={648} y={140} scale={1.06} />
+          {playerInMaple && mapleRegionOpen && (
+            <CurrentLocationBeacon x={648} y={140} color="#ef4444" ringRadius={36} />
+          )}
+          <g opacity={mapleRegionOpen ? 1 : 0.62}>
+            <CountryCrimsonHighlandIcon x={648} y={140} scale={1.06} />
+          </g>
           <g transform="translate(648, 90)">
             <rect
               x="-52"
@@ -1763,12 +1879,24 @@ export function WorldMapModal({
               width="104"
               height="16"
               rx="0"
-              fill={mapleParadeCleared ? '#b45309' : '#7f1d1d'}
-              stroke={mapleParadeCleared ? '#fef08a' : '#fca5a5'}
+              fill={!mapleRegionOpen ? '#334155' : mapleParadeCleared ? '#b45309' : '#7f1d1d'}
+              stroke={!mapleRegionOpen ? '#cbd5e1' : mapleParadeCleared ? '#fef08a' : '#fca5a5'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {mapleParadeCleared ? '赤枫鸟居已净化' : '百鬼异象 · 待净化'}
+            {!mapleRegionOpen && <SvgPixelLock x={-41} y={-0.5} scale={0.82} />}
+            <text
+              x={!mapleRegionOpen ? 6 : 0}
+              y="2.5"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="900"
+              fill="#ffffff"
+            >
+              {!mapleRegionOpen
+                ? '迷雾封锁 · 主线解锁'
+                : mapleParadeCleared
+                  ? '赤枫鸟居已净化'
+                  : '百鬼异象 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
@@ -1776,29 +1904,35 @@ export function WorldMapModal({
             y={200}
             title="赤枫高原省"
             sub={
-              playerInMaple
-                ? '当前所在 · 点击返回'
-                : mapleParadeCleared
-                  ? '已净化 · 赤枫鸟居'
-                  : '异象笼罩 · 赤枫古镇'
+              !mapleRegionOpen
+                ? '迷雾封锁 · 推进主线解锁'
+                : playerInMaple
+                  ? '当前所在 · 点击返回'
+                  : mapleParadeCleared
+                    ? '已净化 · 赤枫鸟居'
+                    : '异象笼罩 · 赤枫古镇'
             }
-            isCurrent={playerInMaple}
+            isCurrent={playerInMaple && mapleRegionOpen}
             isHovered={hoveredNodeId === 'prov_maple'}
-            isOpen
-            accentColor={mapleParadeCleared ? '#f59e0b' : '#ea580c'}
+            isOpen={mapleRegionOpen}
+            accentColor={!mapleRegionOpen ? '#64748b' : mapleParadeCleared ? '#f59e0b' : '#ea580c'}
             width={154}
-            exploreStatus={outerExploreTelemetry.maple}
+            exploreStatus={mapleRegionOpen ? outerExploreTelemetry.maple : undefined}
           />
         </g>
 
-        {/* 4. 珊瑚群岛省 (OPEN — Coral Pearl Island & Ghost Ship Mystery!) */}
+        {/* 4. 珊瑚群岛省 (Dynamically gated by coralRegionOpen) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="珊瑚群岛省"
+          aria-label={coralRegionOpen ? '珊瑚群岛省' : '珊瑚群岛省（迷雾封锁）'}
           onClick={() => handleGo('coral_island')}
           onMouseEnter={() => {
             setHoveredNodeId('prov_coral');
+            if (!coralRegionOpen) {
+              setInspectedNode(buildLockedInspectedNode('prov_coral', '珊瑚群岛省', 'coral_island'));
+              return;
+            }
             setInspectedNode({
               id: 'prov_coral',
               emoji: '◆',
@@ -1818,8 +1952,12 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInCoral && <CurrentLocationBeacon x={716} y={352} color="#06b6d4" ringRadius={36} />}
-          <CountryCoralIslesIcon x={716} y={352} scale={1.06} />
+          {playerInCoral && coralRegionOpen && (
+            <CurrentLocationBeacon x={716} y={352} color="#06b6d4" ringRadius={36} />
+          )}
+          <g opacity={coralRegionOpen ? 1 : 0.62}>
+            <CountryCoralIslesIcon x={716} y={352} scale={1.06} />
+          </g>
           <g transform="translate(716, 304)">
             <rect
               x="-54"
@@ -1827,12 +1965,24 @@ export function WorldMapModal({
               width="108"
               height="16"
               rx="0"
-              fill={ghostShipCleared ? '#b45309' : '#0f3d56'}
-              stroke={ghostShipCleared ? '#fef08a' : '#67e8f9'}
+              fill={!coralRegionOpen ? '#334155' : ghostShipCleared ? '#b45309' : '#0f3d56'}
+              stroke={!coralRegionOpen ? '#cbd5e1' : ghostShipCleared ? '#fef08a' : '#67e8f9'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {ghostShipCleared ? '黄金帆船已复航' : '幽灵船异象 · 待净化'}
+            {!coralRegionOpen && <SvgPixelLock x={-43} y={-0.5} scale={0.82} />}
+            <text
+              x={!coralRegionOpen ? 6 : 0}
+              y="2.5"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="900"
+              fill="#ffffff"
+            >
+              {!coralRegionOpen
+                ? '迷雾封锁 · 主线解锁'
+                : ghostShipCleared
+                  ? '黄金帆船已复航'
+                  : '幽灵船异象 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
@@ -1840,18 +1990,20 @@ export function WorldMapModal({
             y={412}
             title="珊瑚群岛省"
             sub={
-              playerInCoral
-                ? '当前所在 · 点击返回'
-                : ghostShipCleared
-                  ? '已净化 · 黄金帆船复航'
-                  : '异象笼罩 · 星潮幽灵船'
+              !coralRegionOpen
+                ? '迷雾封锁 · 推进主线解锁'
+                : playerInCoral
+                  ? '当前所在 · 点击返回'
+                  : ghostShipCleared
+                    ? '已净化 · 黄金帆船复航'
+                    : '异象笼罩 · 星潮幽灵船'
             }
-            isCurrent={playerInCoral}
+            isCurrent={playerInCoral && coralRegionOpen}
             isHovered={hoveredNodeId === 'prov_coral'}
-            isOpen
-            accentColor={ghostShipCleared ? '#f59e0b' : '#06b6d4'}
+            isOpen={coralRegionOpen}
+            accentColor={!coralRegionOpen ? '#64748b' : ghostShipCleared ? '#f59e0b' : '#06b6d4'}
             width={158}
-            exploreStatus={outerExploreTelemetry.coral}
+            exploreStatus={coralRegionOpen ? outerExploreTelemetry.coral : undefined}
           />
         </g>
 
@@ -1990,14 +2142,18 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 2. 霜冠雪原市 (OPEN — Direct to Aurora Pine Town!) */}
+        {/* 2. 霜冠雪原市 (Dynamically gated by auroraRegionOpen) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="霜冠雪原市"
+          aria-label={auroraRegionOpen ? '霜冠雪原市' : '霜冠雪原市（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
           onMouseEnter={() => {
             setHoveredNodeId('city_frostcrown');
+            if (!auroraRegionOpen) {
+              setInspectedNode(buildLockedInspectedNode('city_frostcrown', '霜冠雪原市 · 极光雪松镇', 'aurora'));
+              return;
+            }
             setInspectedNode({
               id: 'city_frostcrown',
               emoji: '◆',
@@ -2017,26 +2173,32 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInAurora && <CurrentLocationBeacon x={236} y={128} color="#38bdf8" ringRadius={34} />}
-          <CityFrostcrownIcon x={236} y={128} scale={1.06} />
+          {playerInAurora && auroraRegionOpen && (
+            <CurrentLocationBeacon x={236} y={128} color="#38bdf8" ringRadius={34} />
+          )}
+          <g opacity={auroraRegionOpen ? 1 : 0.62}>
+            <CityFrostcrownIcon x={236} y={128} scale={1.06} />
+          </g>
           <MapNodePlaque
             x={236}
             y={184}
             title="霜冠雪原市"
             sub={
-              playerInAurora
-                ? '当前所在 · 雪松镇'
-                : snowstormCleared
-                  ? '雪松暖庄已净化'
-                  : '暴风雪异象 · 待净化'
+              !auroraRegionOpen
+                ? '迷雾封锁 · 推进主线解锁'
+                : playerInAurora
+                  ? '当前所在 · 雪松镇'
+                  : snowstormCleared
+                    ? '雪松暖庄已净化'
+                    : '暴风雪异象 · 待净化'
             }
-            isCurrent={playerInAurora}
+            isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'city_frostcrown'}
-            isOpen
-            accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
+            isOpen={auroraRegionOpen}
+            accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={154}
-            friends={getFriendsForMapNode('city_frostcrown', npcRadarByZone)}
-            exploreStatus={outerExploreTelemetry.aurora}
+            friends={auroraRegionOpen ? getFriendsForMapNode('city_frostcrown', npcRadarByZone) : undefined}
+            exploreStatus={auroraRegionOpen ? outerExploreTelemetry.aurora : undefined}
           />
         </g>
 
@@ -2047,6 +2209,7 @@ export function WorldMapModal({
           aria-label="苍穹星港城"
           onClick={() => {
             soundEngine.playClick();
+            setFocusedRegionCrumb({ label: '苍穹星港城', locked: true });
             inspectCity(
               'city_skyport',
               '',
@@ -2086,6 +2249,7 @@ export function WorldMapModal({
           aria-label="琥珀砂海城"
           onClick={() => {
             soundEngine.playClick();
+            setFocusedRegionCrumb({ label: '琥珀砂海城', locked: true });
             inspectCity(
               'city_oasis',
               '',
@@ -2205,26 +2369,32 @@ export function WorldMapModal({
           <path d="M 728 214 Q 778 262 812 308" stroke="#67e8f9" strokeWidth="1.9" strokeDasharray="5 5" />
         </g>
 
-        {/* Live Animated Snow Express Train on the Dongdong <-> Aurora Snow Line! */}
-        <g pointerEvents="none">
-          <rect x="-9" y="-3.2" width="18" height="6.4" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1" />
-          <rect x="-6" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
-          <rect x="-0.5" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
-          <rect x="4.5" y="-1.4" width="3" height="2.2" fill="#bae6fd" />
-          <animateMotion dur="6.4s" repeatCount="indefinite" rotate="auto">
-            <mpath href="#townsAuroraRail" />
-          </animateMotion>
-        </g>
+        {/* Live Animated Snow Express Train on the Dongdong <-> Aurora Snow Line (when unlocked)! */}
+        {auroraRegionOpen && (
+          <g pointerEvents="none">
+            <rect x="-9" y="-3.2" width="18" height="6.4" rx="1" fill="#0284c7" stroke="#e0f2fe" strokeWidth="1" />
+            <rect x="-6" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
+            <rect x="-0.5" y="-1.4" width="3.5" height="2.2" fill="#fef08a" />
+            <rect x="4.5" y="-1.4" width="3" height="2.2" fill="#bae6fd" />
+            <animateMotion dur="6.4s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#townsAuroraRail" />
+            </animateMotion>
+          </g>
+        )}
 
         {/* Clickable Inter-Provincial Railway Signposts & 404 Zoo Landmark on Lv.1 Map */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="乘赤枫干线前往赤枫古镇"
+          aria-label={mapleRegionOpen ? '乘赤枫干线前往赤枫古镇' : '赤枫古镇（迷雾封锁）'}
           transform="translate(806, 44)"
           onClick={() => handleGo('maple_town')}
           onMouseEnter={() => {
             setHoveredNodeId('sign_maple');
+            if (!mapleRegionOpen) {
+              inspectTownNode(buildLockedInspectedNode('sign_maple', '赤枫古镇', 'maple_town'));
+              return;
+            }
             inspectTownNode({
               id: 'sign_maple',
               emoji: '◆',
@@ -2247,22 +2417,46 @@ export function WorldMapModal({
             width="152"
             height="26"
             rx="0"
-            fill={mapleParadeCleared ? '#92400e' : '#7c2d12'}
-            stroke={hoveredNodeId === 'sign_maple' ? '#fde047' : mapleParadeCleared ? '#fef08a' : '#fdba74'}
+            fill={!mapleRegionOpen ? '#334155' : mapleParadeCleared ? '#92400e' : '#7c2d12'}
+            stroke={
+              hoveredNodeId === 'sign_maple'
+                ? '#fde047'
+                : !mapleRegionOpen
+                  ? '#cbd5e1'
+                  : mapleParadeCleared
+                    ? '#fef08a'
+                    : '#fdba74'
+            }
             strokeWidth="1.7"
           />
-          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ffedd5">
-            {mapleParadeCleared ? '赤枫鸟居已净化 →' : '赤枫古镇 · 待净化 →'}
+          {!mapleRegionOpen && <SvgPixelLock x={-62} y={0} scale={0.95} />}
+          <text
+            x={!mapleRegionOpen ? 8 : 0}
+            y="3.5"
+            textAnchor="middle"
+            fontSize="9.6"
+            fontWeight="900"
+            fill={!mapleRegionOpen ? '#e2e8f0' : '#ffedd5'}
+          >
+            {!mapleRegionOpen
+              ? '赤枫古镇 · 迷雾封锁'
+              : mapleParadeCleared
+                ? '赤枫鸟居已净化 →'
+                : '赤枫古镇 · 待净化 →'}
           </text>
         </g>
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="乘珊瑚海铁联运前往珊瑚珍珠岛"
+          aria-label={coralRegionOpen ? '乘珊瑚海铁联运前往珊瑚珍珠岛' : '珊瑚珍珠岛（迷雾封锁）'}
           transform="translate(806, 312)"
           onClick={() => handleGo('coral_island')}
           onMouseEnter={() => {
             setHoveredNodeId('sign_coral');
+            if (!coralRegionOpen) {
+              inspectTownNode(buildLockedInspectedNode('sign_coral', '珊瑚珍珠岛', 'coral_island'));
+              return;
+            }
             inspectTownNode({
               id: 'sign_coral',
               emoji: '◆',
@@ -2285,22 +2479,46 @@ export function WorldMapModal({
             width="152"
             height="26"
             rx="0"
-            fill={ghostShipCleared ? '#0f766e' : '#0e7490'}
-            stroke={hoveredNodeId === 'sign_coral' ? '#fde047' : ghostShipCleared ? '#fef08a' : '#67e8f9'}
+            fill={!coralRegionOpen ? '#334155' : ghostShipCleared ? '#0f766e' : '#0e7490'}
+            stroke={
+              hoveredNodeId === 'sign_coral'
+                ? '#fde047'
+                : !coralRegionOpen
+                  ? '#cbd5e1'
+                  : ghostShipCleared
+                    ? '#fef08a'
+                    : '#67e8f9'
+            }
             strokeWidth="1.7"
           />
-          <text x="0" y="3.5" textAnchor="middle" fontSize="9.6" fontWeight="900" fill="#ecfeff">
-            {ghostShipCleared ? '黄金帆船复航 →' : '珊瑚幽灵船 · 待净化 →'}
+          {!coralRegionOpen && <SvgPixelLock x={-62} y={0} scale={0.95} />}
+          <text
+            x={!coralRegionOpen ? 8 : 0}
+            y="3.5"
+            textAnchor="middle"
+            fontSize="9.6"
+            fontWeight="900"
+            fill={!coralRegionOpen ? '#e2e8f0' : '#ecfeff'}
+          >
+            {!coralRegionOpen
+              ? '珊瑚珍珠岛 · 迷雾封锁'
+              : ghostShipCleared
+                ? '黄金帆船复航 →'
+                : '珊瑚幽灵船 · 待净化 →'}
           </text>
         </g>
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="404 动物园"
+          aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
           transform="translate(744, 392)"
           onClick={() => handleGo('zoo_plaza')}
           onMouseEnter={() => {
             setHoveredNodeId('sign_zoo');
+            if (!zooRegionOpen) {
+              inspectTownNode(buildLockedInspectedNode('sign_zoo', '404 星海动物园', 'zoo_plaza'));
+              return;
+            }
             inspectTownNode({
               id: 'sign_zoo',
               emoji: '◆',
@@ -2320,7 +2538,9 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInZoo && <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={32} />}
+          {playerInZoo && zooRegionOpen && (
+            <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={32} />
+          )}
           <rect x="-80" y="-12" width="164" height="28" rx="0" fill="#1c1108" opacity="0.52" />
           <rect
             x="-82"
@@ -2328,12 +2548,32 @@ export function WorldMapModal({
             width="164"
             height="28"
             rx="0"
-            fill={midnightZooCleared ? '#b45309' : '#1e1b4b'}
-            stroke={hoveredNodeId === 'sign_zoo' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
+            fill={!zooRegionOpen ? '#334155' : midnightZooCleared ? '#b45309' : '#1e1b4b'}
+            stroke={
+              hoveredNodeId === 'sign_zoo'
+                ? '#fde047'
+                : !zooRegionOpen
+                  ? '#cbd5e1'
+                  : midnightZooCleared
+                    ? '#fef08a'
+                    : '#38bdf8'
+            }
             strokeWidth="1.8"
           />
-          <text x="0" y="3.8" textAnchor="middle" fontSize="9.6" fontWeight="900" fill={midnightZooCleared ? '#fffbeb' : '#e0f2fe'}>
-            {midnightZooCleared ? '404星海动物园 · 已开放' : '404动物园 · 异象待净化'}
+          {!zooRegionOpen && <SvgPixelLock x={-67} y={0} scale={0.95} />}
+          <text
+            x={!zooRegionOpen ? 8 : 0}
+            y="3.8"
+            textAnchor="middle"
+            fontSize="9.6"
+            fontWeight="900"
+            fill={!zooRegionOpen ? '#e2e8f0' : midnightZooCleared ? '#fffbeb' : '#e0f2fe'}
+          >
+            {!zooRegionOpen
+              ? '404动物园 · 迷雾封锁'
+              : midnightZooCleared
+                ? '404星海动物园 · 已开放'
+                : '404动物园 · 异象待净化'}
           </text>
         </g>
 
@@ -2374,27 +2614,29 @@ export function WorldMapModal({
           strokeLinecap="round"
         />
 
-        {/* Live Animated Miniature Pixel Train gliding along the Coastal Main Line! */}
-        <g pointerEvents="none">
-          {railwayPurified && <ellipse cx="-12" cy="0" rx="10" ry="4" fill="#c084fc" opacity="0.5" />}
-          <rect
-            x="-13"
-            y="-4.5"
-            width="24"
-            height="9"
-            rx="1"
-            fill={railwayPurified ? '#4c1d95' : '#059669'}
-            stroke={railwayPurified ? '#fbbf24' : '#064e3b'}
-            strokeWidth="1.2"
-          />
-          <rect x="-10" y="-2.2" width="4.5" height="3.2" fill="#fde047" />
-          <rect x="-3.5" y="-2.2" width="4.5" height="3.2" fill="#fde047" />
-          <rect x="3" y="-2.2" width="4.5" height="3.2" fill={railwayPurified ? '#38bdf8' : '#e0f2fe'} />
-          <polygon points="11,-3 16,0 11,3" fill="#fde047" opacity="0.85" />
-          <animateMotion dur="7.8s" repeatCount="indefinite" rotate="auto">
-            <mpath href="#townsMainRail" />
-          </animateMotion>
-        </g>
+        {/* Live Animated Miniature Pixel Train gliding along the Coastal Main Line (when Seaside unlocked)! */}
+        {seasideRegionOpen && (
+          <g pointerEvents="none">
+            {railwayPurified && <ellipse cx="-12" cy="0" rx="10" ry="4" fill="#c084fc" opacity="0.5" />}
+            <rect
+              x="-13"
+              y="-4.5"
+              width="24"
+              height="9"
+              rx="1"
+              fill={railwayPurified ? '#4c1d95' : '#059669'}
+              stroke={railwayPurified ? '#fbbf24' : '#064e3b'}
+              strokeWidth="1.2"
+            />
+            <rect x="-10" y="-2.2" width="4.5" height="3.2" fill="#fde047" />
+            <rect x="-3.5" y="-2.2" width="4.5" height="3.2" fill="#fde047" />
+            <rect x="3" y="-2.2" width="4.5" height="3.2" fill={railwayPurified ? '#38bdf8' : '#e0f2fe'} />
+            <polygon points="11,-3 16,0 11,3" fill="#fde047" opacity="0.85" />
+            <animateMotion dur="7.8s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#townsMainRail" />
+            </animateMotion>
+          </g>
+        )}
 
         {/* Compass Rose in Open Eastern Ocean */}
         <CompassRoseEmblem x={846} y={118} scale={0.92} />
@@ -2445,14 +2687,18 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 2. 潮汐灯塔海滨镇 */}
+        {/* 2. 潮汐灯塔海滨镇 (Blocked from drilling into interior when locked!) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="潮汐灯塔海滨镇"
-          onClick={() => goLevel('town_interior', 'seaside')}
+          aria-label={seasideRegionOpen ? '潮汐灯塔海滨镇' : '潮汐灯塔海滨镇（迷雾封锁）'}
+          onClick={() => (seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_seaside');
+            if (!seasideRegionOpen) {
+              inspectTownNode(buildLockedInspectedNode('town_seaside', '潮汐灯塔海滨镇', 'seaside'));
+              return;
+            }
             inspectTownNode({
               id: 'town_seaside',
               emoji: '◆',
@@ -2474,21 +2720,37 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInSeaside && <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} />}
-          <TownSeasideIcon x={712} y={194} scale={1.12} />
+          {playerInSeaside && seasideRegionOpen && (
+            <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} />
+          )}
+          <g opacity={seasideRegionOpen ? 1 : 0.62}>
+            <TownSeasideIcon x={712} y={194} scale={1.12} />
+          </g>
           <g transform="translate(712, 148)">
             <rect
-              x="-48"
+              x="-52"
               y="-9"
-              width="96"
+              width="104"
               height="16"
               rx="0"
-              fill={lighthouseCleared ? '#b45309' : '#1e3a5f'}
-              stroke={lighthouseCleared ? '#fef08a' : '#7dd3fc'}
+              fill={!seasideRegionOpen ? '#334155' : lighthouseCleared ? '#b45309' : '#1e3a5f'}
+              stroke={!seasideRegionOpen ? '#cbd5e1' : lighthouseCleared ? '#fef08a' : '#7dd3fc'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.5" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {lighthouseCleared ? '星光灯塔重燃' : '雾海灯塔 · 待净化'}
+            {!seasideRegionOpen && <SvgPixelLock x={-41} y={-0.5} scale={0.82} />}
+            <text
+              x={!seasideRegionOpen ? 6 : 0}
+              y="2.5"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="900"
+              fill="#ffffff"
+            >
+              {!seasideRegionOpen
+                ? '迷雾封锁 · 序章解锁'
+                : lighthouseCleared
+                  ? '星光灯塔重燃'
+                  : '雾海灯塔 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
@@ -2496,18 +2758,20 @@ export function WorldMapModal({
             y={254}
             title="潮汐灯塔海滨镇"
             sub={
-              playerInSeaside
-                ? '当前所在 · 点击看内部'
-                : lighthouseCleared
-                  ? '已净化 · 点击看海滨全图'
-                  : '雾海异象 · 点击看内部'
+              !seasideRegionOpen
+                ? '迷雾封锁 · 完成序章解锁'
+                : playerInSeaside
+                  ? '当前所在 · 点击看内部'
+                  : lighthouseCleared
+                    ? '已净化 · 点击看海滨全图'
+                    : '雾海异象 · 点击看内部'
             }
-            isCurrent={playerInSeaside}
+            isCurrent={playerInSeaside && seasideRegionOpen}
             isHovered={hoveredNodeId === 'town_seaside'}
-            isOpen
-            accentColor={lighthouseCleared ? '#f59e0b' : '#0284c7'}
+            isOpen={seasideRegionOpen}
+            accentColor={!seasideRegionOpen ? '#64748b' : lighthouseCleared ? '#f59e0b' : '#0284c7'}
             width={162}
-            exploreStatus={outerExploreTelemetry.seaside}
+            exploreStatus={seasideRegionOpen ? outerExploreTelemetry.seaside : undefined}
           />
         </g>
 
@@ -2726,14 +2990,18 @@ export function WorldMapModal({
           />
         </g>
 
-        {/* 7. 极光雪松镇 & 暴风雪山庄 */}
+        {/* 7. 极光雪松镇 & 暴风雪山庄 (Dynamically gated by auroraRegionOpen) */}
         <g
           className="cursor-pointer"
           role="button"
-          aria-label="极光雪松镇与暴风雪山庄"
+          aria-label={auroraRegionOpen ? '极光雪松镇与暴风雪山庄' : '极光雪松镇（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
           onMouseEnter={() => {
             setHoveredNodeId('town_aurora');
+            if (!auroraRegionOpen) {
+              inspectTownNode(buildLockedInspectedNode('town_aurora', '极光雪松镇', 'aurora'));
+              return;
+            }
             inspectTownNode({
               id: 'town_aurora',
               emoji: '◆',
@@ -2753,8 +3021,12 @@ export function WorldMapModal({
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
         >
-          {playerInAurora && <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} />}
-          <CountryAuroraPeaksIcon x={348} y={78} scale={0.74} />
+          {playerInAurora && auroraRegionOpen && (
+            <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} />
+          )}
+          <g opacity={auroraRegionOpen ? 1 : 0.62}>
+            <CountryAuroraPeaksIcon x={348} y={78} scale={0.74} />
+          </g>
           <g transform="translate(348, 38)">
             <rect
               x="-52"
@@ -2762,12 +3034,24 @@ export function WorldMapModal({
               width="104"
               height="15.5"
               rx="0"
-              fill={snowstormCleared ? '#b45309' : '#4338ca'}
-              stroke={snowstormCleared ? '#fef08a' : '#bae6fd'}
+              fill={!auroraRegionOpen ? '#334155' : snowstormCleared ? '#b45309' : '#4338ca'}
+              stroke={!auroraRegionOpen ? '#cbd5e1' : snowstormCleared ? '#fef08a' : '#bae6fd'}
               strokeWidth="1.2"
             />
-            <text x="0" y="2.4" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#ffffff">
-              {snowstormCleared ? '雪松暖庄已净化' : '暴风雪异象 · 待净化'}
+            {!auroraRegionOpen && <SvgPixelLock x={-41} y={-0.5} scale={0.82} />}
+            <text
+              x={!auroraRegionOpen ? 6 : 0}
+              y="2.4"
+              textAnchor="middle"
+              fontSize="8.2"
+              fontWeight="900"
+              fill="#ffffff"
+            >
+              {!auroraRegionOpen
+                ? '迷雾封锁 · 主线解锁'
+                : snowstormCleared
+                  ? '雪松暖庄已净化'
+                  : '暴风雪异象 · 待净化'}
             </text>
           </g>
           <MapNodePlaque
@@ -2775,19 +3059,21 @@ export function WorldMapModal({
             y={124}
             title="极光雪松镇"
             sub={
-              playerInAurora
-                ? '当前所在 · 点击返回'
-                : snowstormCleared
-                  ? '已净化 · 雪松暖庄'
-                  : '异象笼罩 · 暴风雪山庄'
+              !auroraRegionOpen
+                ? '迷雾封锁 · 推进主线解锁'
+                : playerInAurora
+                  ? '当前所在 · 点击返回'
+                  : snowstormCleared
+                    ? '已净化 · 雪松暖庄'
+                    : '异象笼罩 · 暴风雪山庄'
             }
-            isCurrent={playerInAurora}
+            isCurrent={playerInAurora && auroraRegionOpen}
             isHovered={hoveredNodeId === 'town_aurora'}
-            isOpen
-            accentColor={snowstormCleared ? '#f59e0b' : '#0284c7'}
+            isOpen={auroraRegionOpen}
+            accentColor={!auroraRegionOpen ? '#64748b' : snowstormCleared ? '#f59e0b' : '#0284c7'}
             width={144}
-            friends={getFriendsForMapNode('town_aurora', npcRadarByZone)}
-            exploreStatus={outerExploreTelemetry.aurora}
+            friends={auroraRegionOpen ? getFriendsForMapNode('town_aurora', npcRadarByZone) : undefined}
+            exploreStatus={auroraRegionOpen ? outerExploreTelemetry.aurora : undefined}
           />
         </g>
 
@@ -3246,7 +3532,7 @@ export function WorldMapModal({
         onMouseLeave={() => setHoveredZone(null)}
         className="cursor-pointer"
         role="button"
-        aria-label="404 动物园"
+        aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
       >
         <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#0f172a" opacity="0.48" />
         <rect
@@ -3255,12 +3541,32 @@ export function WorldMapModal({
           width="144"
           height="22"
           rx="0"
-          fill={midnightZooCleared ? '#b45309' : '#171333'}
-          stroke={hoveredZone === 'zoo_plaza' ? '#fde047' : midnightZooCleared ? '#fef08a' : '#38bdf8'}
+          fill={!zooRegionOpen ? '#334155' : midnightZooCleared ? '#b45309' : '#171333'}
+          stroke={
+            hoveredZone === 'zoo_plaza'
+              ? '#fde047'
+              : !zooRegionOpen
+                ? '#cbd5e1'
+                : midnightZooCleared
+                  ? '#fef08a'
+                  : '#38bdf8'
+          }
           strokeWidth="1.4"
         />
-        <text x="72" y="14.5" textAnchor="middle" fontSize="9" fontWeight="900" fill={midnightZooCleared ? '#fffbeb' : '#e0f2fe'}>
-          {midnightZooCleared ? '东门 · 404星海动物园 →' : '东门 · 404动物园 →'}
+        {!zooRegionOpen && <SvgPixelLock x={14} y={11} scale={0.85} />}
+        <text
+          x={!zooRegionOpen ? 80 : 72}
+          y="14.5"
+          textAnchor="middle"
+          fontSize="9"
+          fontWeight="900"
+          fill={!zooRegionOpen ? '#e2e8f0' : midnightZooCleared ? '#fffbeb' : '#e0f2fe'}
+        >
+          {!zooRegionOpen
+            ? '东门 · 404动物园 (封锁)'
+            : midnightZooCleared
+              ? '东门 · 404星海动物园 →'
+              : '东门 · 404动物园 →'}
         </text>
       </g>
 
@@ -3403,13 +3709,13 @@ export function WorldMapModal({
 
         {/* ================= INTERACTIVE BREADCRUMB & 4-TIER SCALE SWITCHER SUB-BAR ================= */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#8c5a2b]/70 bg-[#2d1c11] px-3 py-1.5 text-[11px] font-bold text-amber-100 sm:px-4 [@media(max-height:480px)]:py-1">
-          {/* Clickable Breadcrumb Trail (instant crisp pixel state, zero transition lag) */}
+          {/* Clickable Breadcrumb Trail (instant crisp pixel state, updates cleanly on locked-region focus) */}
           <nav className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap" aria-label="地图层级路径">
             <button
               type="button"
               onClick={() => goLevel('country')}
               className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
-                mapLevel === 'country'
+                mapLevel === 'country' && !focusedRegionCrumb
                   ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
                   : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
               }`}
@@ -3417,45 +3723,65 @@ export function WorldMapModal({
               <PixelUiIcon name="map" size={14} />
               <span>绒星联邦</span>
             </button>
-            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
-            <button
-              type="button"
-              onClick={() => goLevel('city')}
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
-                mapLevel === 'city'
-                  ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
-                  : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
-              }`}
-            >
-              <PixelUiIcon name="hall" size={14} />
-              <span>绒海市</span>
-            </button>
-            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
-            <button
-              type="button"
-              onClick={() => goLevel('towns')}
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
-                mapLevel === 'towns'
-                  ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
-                  : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
-              }`}
-            >
-              <PixelUiIcon name="compass" size={14} />
-              <span>滨海群镇</span>
-            </button>
-            <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
-            <button
-              type="button"
-              onClick={() => goLevel('town_interior', selectedTown)}
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
-                mapLevel === 'town_interior'
-                  ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
-                  : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
-              }`}
-            >
-              <PixelUiIcon name={selectedTown === 'seaside' ? 'rain' : 'door'} size={14} />
-              <span>{selectedTown === 'seaside' ? '潮汐灯塔海滨镇' : TOWN_DISPLAY_NAME}</span>
-            </button>
+            {(!focusedRegionCrumb || mapLevel !== 'country') && (
+              <>
+                <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+                <button
+                  type="button"
+                  onClick={() => goLevel('city')}
+                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                    mapLevel === 'city' && !focusedRegionCrumb
+                      ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
+                      : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+                  }`}
+                >
+                  <PixelUiIcon name="hall" size={14} />
+                  <span>绒海市</span>
+                </button>
+              </>
+            )}
+            {(!focusedRegionCrumb || mapLevel === 'towns' || mapLevel === 'town_interior') && (
+              <>
+                <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+                <button
+                  type="button"
+                  onClick={() => goLevel('towns')}
+                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                    mapLevel === 'towns' && !focusedRegionCrumb
+                      ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
+                      : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+                  }`}
+                >
+                  <PixelUiIcon name="compass" size={14} />
+                  <span>滨海群镇</span>
+                </button>
+              </>
+            )}
+            {focusedRegionCrumb ? (
+              <>
+                <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+                <span className="inline-flex shrink-0 items-center gap-1 border border-slate-300/80 bg-slate-700 px-1.5 py-0.5 font-black text-slate-100">
+                  <PixelUiIcon name={focusedRegionCrumb.locked ? 'lock' : 'compass'} size={13} />
+                  <span>{focusedRegionCrumb.label}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <ChevronRight className="h-3 w-3 shrink-0 text-amber-400/60" />
+                <button
+                  type="button"
+                  onClick={() => goLevel('town_interior', effectiveInteriorTown)}
+                  className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 ${
+                    mapLevel === 'town_interior'
+                      ? 'border border-[#fef08a] bg-[#f5c249] font-black text-[#2b1507]'
+                      : 'border border-transparent text-amber-200/85 hover:bg-amber-200/15 hover:text-amber-100'
+                  }`}
+                >
+                  <PixelUiIcon name={effectiveInteriorTown === 'seaside' ? 'rain' : 'door'} size={14} />
+                  <span>{effectiveInteriorTown === 'seaside' ? '潮汐灯塔海滨镇' : TOWN_DISPLAY_NAME}</span>
+                </button>
+              </>
+            )}
           </nav>
 
           {/* 4-Tier Scale Switcher Pills (instant crisp 16-bit highlight) */}
@@ -3499,7 +3825,7 @@ export function WorldMapModal({
           {mapLevel === 'city' && renderCityMap()}
           {mapLevel === 'towns' && renderTownsMap()}
           {mapLevel === 'town_interior' &&
-            (selectedTown === 'seaside'
+            (effectiveInteriorTown === 'seaside'
               ? renderSeasideInteriorMap()
               : renderDongdongInteriorMap())}
         </div>
@@ -3508,7 +3834,7 @@ export function WorldMapModal({
         <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
             <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
-              <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, selectedTown)} size={15} />
+              <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, effectiveInteriorTown)} size={15} />
             </span>
             <span className="shrink-0 text-xs font-black">{activeBottomInfo.title}</span>
             <span

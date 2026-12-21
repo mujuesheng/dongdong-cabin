@@ -825,7 +825,14 @@ export function CabinPage() {
       dailyNewsOpen ||
       showGameSettings ||
       keybindsOpen ||
-      photoModal.open;
+      photoModal.open ||
+      storyTheaterState !== null ||
+      sideQuestId !== null ||
+      lorePickup !== null;
+
+    const hasOpenDomDialog = () =>
+      typeof document !== 'undefined' &&
+      Boolean(document.querySelector('[role="dialog"], [data-gamepad-scope="modal"]'));
 
     const canOpenPauseMenu = () => {
       if (!EDITION.isPureGame || showTitleScreen || pauseOpen) return false;
@@ -833,13 +840,14 @@ export function CabinPage() {
       if (mapOpen || hasBlockingModalExcludingMap()) {
         return false;
       }
-      if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) {
+      if (hasOpenDomDialog()) {
         return false;
       }
       return true;
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
@@ -898,11 +906,11 @@ export function CabinPage() {
           dailyNewsOpen ||
           showGameSettings ||
           keybindsOpen ||
-          photoModal.open;
-        if (
-          !otherModalOpen &&
-          (typeof document === 'undefined' || !document.querySelector('[role="dialog"]'))
-        ) {
+          photoModal.open ||
+          storyTheaterState !== null ||
+          sideQuestId !== null ||
+          lorePickup !== null;
+        if (!otherModalOpen && !hasOpenDomDialog()) {
           e.preventDefault();
           soundEngine.playClick();
           setPassportOpen(true);
@@ -924,7 +932,7 @@ export function CabinPage() {
           setMapOpen(false);
           return;
         }
-        if (typeof document === 'undefined' || !document.querySelector('[role="dialog"]')) {
+        if (!hasOpenDomDialog()) {
           e.preventDefault();
           soundEngine.playClick();
           setMapOpen(true);
@@ -992,6 +1000,9 @@ export function CabinPage() {
     showGameSettings,
     keybindsOpen,
     photoModal.open,
+    storyTheaterState,
+    sideQuestId,
+    lorePickup,
   ]);
 
   const handleExecuteCommand = (actionId: CommandActionId) => {

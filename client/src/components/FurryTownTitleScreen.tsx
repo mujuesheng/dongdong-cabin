@@ -118,6 +118,38 @@ function formatSlotTimestamp(ts: number): string {
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function readSlotStoryCompleted(
+  slotId: SaveSlotId,
+  isActive: boolean,
+  activeCompleted: number
+): number {
+  if (isActive) return activeCompleted;
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  const keys = [
+    `furry_town_slot_data_${slotId}_v1`,
+    `furry_town_slot_backup_${slotId}_v1`,
+  ];
+  for (const key of keys) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as { data?: Record<string, string> } | null;
+      const storyRaw = parsed?.data?.['furry_town_main_story_v1'];
+      if (!storyRaw) return 0;
+      const storyParsed = JSON.parse(storyRaw) as { completedNodeIds?: unknown } | null;
+      if (Array.isArray(storyParsed?.completedNodeIds)) {
+        return new Set(
+          storyParsed.completedNodeIds.filter((id): id is string => typeof id === 'string')
+        ).size;
+      }
+      return 0;
+    } catch {
+      // Fall back to backup key
+    }
+  }
+  return 0;
+}
+
 function PixelSelectionCaret({ active }: { active: boolean }) {
   return (
     <svg
@@ -621,7 +653,7 @@ export function FurryTownTitleScreen({
         id: 'continue',
         icon: 'play',
         label: hasActiveSave ? `继续冒险 · 存档 ${activeSlotId}` : `开始新冒险 · 存档 ${activeSlotId}`,
-        sub: hasActiveSave ? `${displayCharName} · ${displayHoneyCoins}` : '踏入福瑞小镇',
+        sub: hasActiveSave ? `${displayCharName} · ${displayHoneyCoins} 蜜罐币` : '踏入福瑞小镇',
         run: () => handleBegin(false),
       },
       {
@@ -659,7 +691,9 @@ export function FurryTownTitleScreen({
         },
       },
     ];
-    if (EDITION.canQuitDesktopApp) {
+    const isElectronDesktop =
+      typeof window !== 'undefined' && Boolean(window.furryTownDesktop);
+    if (EDITION.canQuitDesktopApp && isElectronDesktop) {
       items.push({
         id: 'quit',
         icon: 'quit',
@@ -1037,11 +1071,11 @@ export function FurryTownTitleScreen({
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                 <span
                   data-testid="save-plaque-coins"
-                  title="蜂蜜币余额"
+                  title="蜜罐币余额"
                   className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fef3c7] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#5c2c0e] shadow-[1px_1px_0_0_#2a170b]"
                 >
                   <PixelUiIcon name="honey" size={11} />
-                  <span>{liveSaveStats.honeyCoins}</span>
+                  <span>{liveSaveStats.honeyCoins} 蜜罐币</span>
                 </span>
                 <span
                   data-testid="save-plaque-story"
@@ -1121,7 +1155,7 @@ export function FurryTownTitleScreen({
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.sub && (
-                    <span className="ml-2 inline-flex max-w-[114px] shrink-0 items-center gap-1 truncate text-[10px] font-bold opacity-85">
+                    <span className="ml-2 inline-flex max-w-[136px] shrink-0 items-center gap-1 truncate text-[10px] font-bold opacity-85">
                       {isPrimary && hasActiveSave && <PixelUiIcon name="honey" size={11} />}
                       <span className="truncate">{item.sub}</span>
                     </span>
@@ -1164,7 +1198,7 @@ export function FurryTownTitleScreen({
       {/* 3-Slot Independent Save Picker Pixel Modal */}
       {saveSlotsOpen && (
         <div
-          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-3 sm:p-5"
+          className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-2.5 sm:p-4"
           onClick={() => {
             setConfirmDeleteSlot(null);
             setSaveSlotsOpen(false);
@@ -1176,10 +1210,10 @@ export function FurryTownTitleScreen({
             role="dialog"
             aria-modal="true"
             aria-label="选择存档槽位"
-            className="px-modal max-h-[92vh] w-full max-w-3xl"
+            className="px-modal flex max-h-[min(92dvh,560px)] w-full max-w-3xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head">
+            <div className="px-modal-head shrink-0">
               <div className="flex items-center gap-2">
                 <PixelUiIcon name="save" size={18} />
                 <h2 className="text-sm font-black sm:text-base">
@@ -1200,24 +1234,35 @@ export function FurryTownTitleScreen({
               </button>
             </div>
 
-            <div className="overflow-y-auto p-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-3.5">
               {statusToast && (
-                <div className="mb-3 flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+                <div className="mb-2.5 flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
                   <PixelUiIcon name="check" size={14} />
                   <span>{statusToast}</span>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
                 {slots.map((slot) => {
                   const isActive = slot.slotId === activeSlotId;
                   const isConfirmingDelete = confirmDeleteSlot === slot.slotId;
+                  const slotStoryCompleted = slot.empty
+                    ? 0
+                    : readSlotStoryCompleted(
+                        slot.slotId,
+                        isActive,
+                        liveSaveStats.storyCompleted
+                      );
+                  const slotHoneyCoins = isActive ? liveSaveStats.honeyCoins : slot.honeyCoins;
+                  const slotDungeonClears = isActive
+                    ? liveSaveStats.dungeonClears
+                    : slot.dungeonClears;
 
                   return (
                     <div
                       key={slot.slotId}
                       data-testid={`save-slot-card-${slot.slotId}`}
-                      className="px-card flex flex-col justify-between p-3"
+                      className="px-card flex flex-col justify-between p-2.5"
                       style={
                         isActive
                           ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }
@@ -1226,7 +1271,7 @@ export function FurryTownTitleScreen({
                     >
                       <div>
                         {/* Card Top Badge Row */}
-                        <div className="flex items-center justify-between border-b-2 border-[#c79557] pb-2">
+                        <div className="flex items-center justify-between border-b-2 border-[#c79557] pb-1.5">
                           <div className="flex items-center gap-1.5">
                             <span className="px-plate !py-0.5 text-[11px]">
                               存档 {slot.slotId}
@@ -1247,7 +1292,7 @@ export function FurryTownTitleScreen({
 
                         {/* Populated Slot Content */}
                         {!slot.empty ? (
-                          <div className="mt-2.5 flex flex-col gap-2">
+                          <div className="mt-2 flex flex-col gap-2">
                             <div className="flex items-center gap-2.5">
                               <SlotPortraitCanvas character={slot.character} pet={slot.pet} />
                               <div className="min-w-0 flex-1">
@@ -1261,27 +1306,40 @@ export function FurryTownTitleScreen({
                             </div>
 
                             <div className="grid grid-cols-3 gap-1 border-2 border-[#c79557] bg-[#f7e7c5] p-1.5 text-[10px] font-black text-[#3b210e]">
-                              <div className="flex flex-col items-center gap-0.5">
+                              <div
+                                className="flex flex-col items-center gap-0.5"
+                                title="蜜罐币余额"
+                              >
                                 <PixelUiIcon name="honey" size={13} />
-                                <span>{slot.honeyCoins}</span>
-                              </div>
-                              <div className="flex flex-col items-center gap-0.5">
-                                <PixelUiIcon name="trophy" size={13} />
-                                <span>
-                                  {slot.achievementsUnlocked}/{slot.achievementsTotal}
+                                <span className="whitespace-nowrap tabular-nums">
+                                  {slotHoneyCoins} 蜜罐币
                                 </span>
                               </div>
-                              <div className="flex flex-col items-center gap-0.5">
+                              <div
+                                className="flex flex-col items-center gap-0.5"
+                                title="主线剧情进度"
+                              >
+                                <PixelUiIcon name="book" size={13} />
+                                <span className="whitespace-nowrap tabular-nums">
+                                  {slotStoryCompleted}/{liveSaveStats.storyTotal}
+                                </span>
+                              </div>
+                              <div
+                                className="flex flex-col items-center gap-0.5"
+                                title="深渊地牢通关次数"
+                              >
                                 <PixelUiIcon name="sword" size={13} />
-                                <span>{slot.dungeonClears} 次</span>
+                                <span className="whitespace-nowrap tabular-nums">
+                                  地牢 {slotDungeonClears}通
+                                </span>
                               </div>
                             </div>
                           </div>
                         ) : (
                           /* Empty Slot Content */
-                          <div className="mt-3 flex flex-col items-center gap-2 py-2 text-center">
-                            <div className="flex h-12 w-12 items-center justify-center border-2 border-dashed border-[#b88246] bg-[#f6e6c4]">
-                              <PixelUiIcon name="sparkle" size={20} />
+                          <div className="mt-2 flex flex-col items-center gap-1.5 py-1.5 text-center">
+                            <div className="flex h-10 w-10 items-center justify-center border-2 border-dashed border-[#b88246] bg-[#f6e6c4]">
+                              <PixelUiIcon name="sparkle" size={18} />
                             </div>
                             <div className="text-xs font-black text-[#5c3618]">空存档槽位</div>
                             <input
@@ -1303,7 +1361,7 @@ export function FurryTownTitleScreen({
                       </div>
 
                       {/* Slot Action Buttons */}
-                      <div className="mt-3 flex flex-col gap-1.5 border-t-2 border-[#d4a96f] pt-2.5">
+                      <div className="mt-2.5 flex flex-col gap-1.5 border-t-2 border-[#d4a96f] pt-2">
                         {!slot.empty ? (
                           <>
                             <button
@@ -1342,7 +1400,7 @@ export function FurryTownTitleScreen({
                                   <button
                                     type="button"
                                     onClick={() => handleDuplicateSlot(slot.slotId)}
-                                    className="px-btn flex-1 justify-center !min-h-[28px] !px-2 text-[11px]"
+                                    className="px-btn flex-1 justify-center !min-h-[26px] !px-2 text-[11px]"
                                     title={`复制到 存档 ${firstEmptySlotId}`}
                                   >
                                     <PixelUiIcon name="copy" size={12} />
@@ -1355,7 +1413,7 @@ export function FurryTownTitleScreen({
                                     soundEngine.playClick();
                                     setConfirmDeleteSlot(slot.slotId);
                                   }}
-                                  className="px-btn justify-center !min-h-[28px] !px-2 text-[11px]"
+                                  className="px-btn justify-center !min-h-[26px] !px-2 text-[11px]"
                                   aria-label={`删除存档 ${slot.slotId}`}
                                 >
                                   <PixelUiIcon name="trash" size={12} />
@@ -1371,7 +1429,7 @@ export function FurryTownTitleScreen({
                             className="px-touch-pill px-touch-herb flex w-full items-center justify-center gap-1.5 !py-1.5 text-xs font-black"
                           >
                             <PixelUiIcon name="play" size={14} />
-                            <span>新建冒险存档</span>
+                            <span>在此槽新建存档</span>
                           </button>
                         )}
                       </div>
@@ -1379,9 +1437,22 @@ export function FurryTownTitleScreen({
                   );
                 })}
               </div>
+            </div>
 
-              {/* Footer: Cross-device Sync + Steam Cloud Status */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-3">
+            {/* Pinned Bottom Bar: New Adventure Slot CTA + Cross-device Sync + Steam Cloud Status */}
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] bg-[#f4e2bc] px-3 py-2 sm:px-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {firstEmptySlotId !== null && (
+                  <button
+                    type="button"
+                    onClick={() => handleCreateSlot(firstEmptySlotId)}
+                    className="px-touch-pill px-touch-herb inline-flex items-center justify-center gap-1.5 !px-3 !py-1.5 text-xs font-black"
+                    title={`在 存档 ${firstEmptySlotId} 新建冒险存档`}
+                  >
+                    <PixelUiIcon name="play" size={13} />
+                    <span>新建冒险存档</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1389,19 +1460,19 @@ export function FurryTownTitleScreen({
                     setSaveSlotsOpen(false);
                     onOpenBackup();
                   }}
-                  className="px-btn !min-h-[30px] !px-3 text-xs"
+                  className="px-btn !min-h-[30px] !px-2.5 text-xs"
                 >
                   <PixelUiIcon name="backup" size={14} />
                   <span>跨设备同步码 / 备份</span>
                 </button>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-plate inline-flex items-center gap-1.5 text-[11px]">
-                    <PixelUiIcon name={steamStatus.steamConnected ? 'check' : 'save'} size={12} />
-                    <span>{steamStatus.modeLabel}</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-[#754a26]">Esc / B 返回</span>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-plate inline-flex items-center gap-1.5 text-[11px]">
+                  <PixelUiIcon name={steamStatus.steamConnected ? 'check' : 'save'} size={12} />
+                  <span>{steamStatus.modeLabel}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#754a26]">Esc / B 返回</span>
               </div>
             </div>
           </div>

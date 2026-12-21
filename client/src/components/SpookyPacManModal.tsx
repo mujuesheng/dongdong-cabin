@@ -229,6 +229,63 @@ const OPPOSITE_DIR: Record<Dir, Dir> = {
 
 const ALL_DIRS: readonly Dir[] = ['up', 'left', 'down', 'right'];
 
+const GHOST_HOUSE_COL = 10;
+const GHOST_HOUSE_ROW = 7;
+
+// Precompute exact 21x15 BFS shortest-path distance grids to ghost house (10, 7) via gate (10, 6)
+// for each maze layout (A/B) and warp state so eaten ghost eyes NEVER loop on MAZE_LAYOUT_B!
+function buildBfsDistGridForLayout(layout: readonly string[], warpOpen: boolean): Int16Array {
+  const dist = new Int16Array(COLS * ROWS);
+  dist.fill(-1);
+
+  const isPassable = (c: number, r: number): boolean => {
+    const ch = layout[r]?.[c];
+    if (!ch || ch === '#') return false;
+    if (ch === 'T') return warpOpen;
+    return true;
+  };
+
+  const houseIdx = GHOST_HOUSE_ROW * COLS + GHOST_HOUSE_COL;
+  dist[houseIdx] = 0;
+
+  const queue: number[] = [houseIdx];
+  let head = 0;
+  while (head < queue.length) {
+    const idx = queue[head++];
+    const r = Math.floor(idx / COLS);
+    const c = idx % COLS;
+    const nextDist = dist[idx] + 1;
+
+    for (const d of ALL_DIRS) {
+      const dv = DIR_VEC[d];
+      let nc = c + dv.dx;
+      const nr = r + dv.dy;
+      if (nr < 0 || nr >= ROWS) continue;
+      if (nc < 0 || nc >= COLS) {
+        if (warpOpen && nr === 7) {
+          nc = nc < 0 ? COLS - 1 : 0;
+        } else {
+          continue;
+        }
+      }
+      const nIdx = nr * COLS + nc;
+      if (dist[nIdx] !== -1) continue;
+      if (isPassable(nc, nr)) {
+        dist[nIdx] = nextDist;
+        queue.push(nIdx);
+      }
+    }
+  }
+  return dist;
+}
+
+const PRECOMPUTED_EATEN_BFS: Readonly<Record<string, Int16Array>> = {
+  A_0: buildBfsDistGridForLayout(MAZE_LAYOUT_A, false),
+  A_1: buildBfsDistGridForLayout(MAZE_LAYOUT_A, true),
+  B_0: buildBfsDistGridForLayout(MAZE_LAYOUT_B, false),
+  B_1: buildBfsDistGridForLayout(MAZE_LAYOUT_B, true),
+};
+
 // ---------------------------------------------------------------------------
 // Procedural Spooky-Arcade Web Audio Synth
 // ---------------------------------------------------------------------------
@@ -417,8 +474,11 @@ interface GameWorld {
   lastStageReward: number;
   // Grid buffers (0=walkable, 1=wall, 2=gate, 3=ghostHouse)
   wallGrid: Uint8Array;
+  // Precomputed 21x15 BFS distance grid to ghost house gate (10, 6) -> (10, 7)
+  eatenBfsDist: Int16Array;
   // Items (0=none, 1=pellet, 2=powerOrb)
   itemGrid: Uint8Array;
+  endedAtPerfMs: number;
   player: PlayerEntity;
   ghosts: GhostEntity[];
   powerTimer: number;
@@ -719,7 +779,9 @@ function buildStageWorld(
   }
 ): GameWorld {
   const config = getStageConfig(stage);
-  const layout = stage % 2 === 1 ? MAZE_LAYOUT_A : MAZE_LAYOUT_B;
+  const layoutKey = stage % 2 === 1 ? 'A' : 'B';
+  const layout = layoutKey === 'A' ? MAZE_LAYOUT_A : MAZE_LAYOUT_B;
+  const eatenBfsDist = PRECOMPUTED_EATEN_BFS[`${layoutKey}_${config.warpOpen ? 1 : 0}`];
   const wallGrid = new Uint8Array(COLS * ROWS);
   const itemGrid = new Uint8Array(COLS * ROWS);
 
@@ -787,7 +849,9 @@ function buildStageWorld(
     coinsEarnedRun: carry.coinsEarnedRun,
     lastStageReward: carry.lastStageReward,
     wallGrid,
+    eatenBfsDist,
     itemGrid,
+    endedAtPerfMs: 0,
     player: {
       x: playerStartCol * TILE + TILE / 2,
       y: playerStartRow * TILE + TILE / 2,
@@ -1201,6 +1265,7 @@ export function SpookyPacManModal({
   const worldRef = useRef<GameWorld | null>(null);
 
   const [muted, setMuted] = useState(false);
+  const [showTouchPad, setShowTouchPad] = useState(false);
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [hud, setHud] = useState<HudSnapshot>(() => {
     const cfg = getStageConfig(1);
@@ -1395,12 +1460,17 @@ export function SpookyPacManModal({
         toggleMute();
         return;
       }
+      const gameoverGraceReady = (w: GameWorld | null) =>
+        !w || w.phase !== 'gameover' || performance.now() - w.endedAtPerfMs >= 650;
+
       if (key === 'r' && !e.repeat) {
         const w = worldRef.current;
-        if (w?.phase === 'paused' || w?.phase === 'gameover') {
+        if (w?.phase === 'paused' || (w?.phase === 'gameover' && gameoverGraceReady(w))) {
           e.preventDefault();
           soundEngine.playClick();
           initFreshGame(true);
+        } else if (w?.phase === 'gameover') {
+          e.preventDefault();
         }
         return;
       }
@@ -1420,7 +1490,7 @@ export function SpookyPacManModal({
         } else if (w?.phase === 'stageClear') {
           advanceToNextStage();
         } else if (w?.phase === 'gameover') {
-          initFreshGame(true);
+          if (gameoverGraceReady(w)) initFreshGame(true);
         } else if (w?.phase === 'playing' || w?.phase === 'paused') {
           togglePause();
         }
@@ -1434,7 +1504,7 @@ export function SpookyPacManModal({
         } else if (w?.phase === 'stageClear') {
           advanceToNextStage();
         } else if (w?.phase === 'gameover') {
-          initFreshGame(true);
+          if (gameoverGraceReady(w)) initFreshGame(true);
         }
         return;
       }
@@ -1893,7 +1963,27 @@ export function SpookyPacManModal({
           }
 
           let chosen: Dir = g.dir;
-          if (validDirs.length === 0) {
+          if (g.state === 'eaten') {
+            // Exact BFS shortest-path descent toward ghost house gate (10, 6) -> (10, 7):
+            // strictly decreases distance on every tile, eliminating loops on MAZE_LAYOUT_B!
+            let bestBfs = Number.POSITIVE_INFINITY;
+            let bestIsReverse = true;
+            for (const d of ALL_DIRS) {
+              const dv = DIR_VEC[d];
+              const tc = curCol + dv.dx;
+              const tr = curRow + dv.dy;
+              if (!isTileWalkableForGhost(w, tc, tr, true)) continue;
+              const lookupCol = tc < 0 ? COLS - 1 : tc >= COLS ? 0 : tc;
+              const bfsDist = w.eatenBfsDist[tr * COLS + lookupCol];
+              if (bfsDist < 0) continue;
+              const isRev = d === reverse;
+              if (bfsDist < bestBfs || (bfsDist === bestBfs && bestIsReverse && !isRev)) {
+                bestBfs = bfsDist;
+                bestIsReverse = isRev;
+                chosen = d;
+              }
+            }
+          } else if (validDirs.length === 0) {
             if (isTileWalkableForGhost(w, curCol + DIR_VEC[reverse].dx, curRow + DIR_VEC[reverse].dy, allowGate)) {
               chosen = reverse;
             }
@@ -1990,6 +2080,7 @@ export function SpookyPacManModal({
 
             if (w.lives <= 0) {
               w.phase = 'gameover';
+              w.endedAtPerfMs = performance.now();
               syncHudFromWorld(w);
               return;
             } else {
@@ -2682,8 +2773,8 @@ export function SpookyPacManModal({
 
             {/* Ready / Start Overlay */}
             {hud.phase === 'ready' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4 text-center">
-                <div className="px-card max-w-lg bg-[#0e0c1d]/95 p-5">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 text-center">
+                <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/95 p-4">
                   <div className="mb-2 flex justify-center">
                     <PixelArcadeCartridgeIcon id="pacman" size={32} />
                   </div>
@@ -2742,14 +2833,14 @@ export function SpookyPacManModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
-                <div className="px-card max-w-md bg-[#0e0c1d]/96 px-6 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
+                <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/96 px-6 py-4 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-6 w-6 text-amber-200" />
                   </div>
-                  <div className="text-lg font-black tracking-wide text-amber-200">游戏已暂停</div>
+                  <h3 className="text-lg font-black tracking-wide text-amber-200">游戏已暂停</h3>
                   <p className="mt-1 font-mono text-[11px] font-bold text-slate-300">
-                    游戏已暂停 · [P / Space] 继续 · [R] 重开
+                    [P / Space] 继续 · [R] 重开
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
                     Stage {hud.stage} · {hud.stageName} · 得分 {hud.score.toLocaleString()}
@@ -2781,8 +2872,8 @@ export function SpookyPacManModal({
 
             {/* Stage Clear Overlay */}
             {hud.phase === 'stageClear' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/88 p-4">
-                <div className="px-card max-w-md bg-[#0e0c1d]/95 px-6 py-5 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3">
+                <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-6 py-4 text-center">
                   <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#1b1130] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="sparkle" size={28} />
                   </div>
@@ -2817,8 +2908,8 @@ export function SpookyPacManModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090814]/90 p-3">
-                <div className="px-card w-full max-w-md bg-[#120b1d]/96 px-5 py-4 text-center">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-3">
+                <div className="px-card my-auto w-full max-w-md bg-[#120b1d]/96 px-5 py-4 text-center">
                   <div className="flex items-center justify-center gap-2.5">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <PixelUiIcon name="skull" size={24} />
@@ -2923,15 +3014,31 @@ export function SpookyPacManModal({
             <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-slate-200">
               R
             </span>
-            <span>重开</span>
+            <span>暂停/结算重开</span>
             <span className="hidden text-amber-300/90 sm:inline">· 吃星光球 7 秒内反杀影鬼</span>
             {hud.warpOpen && (
               <span className="font-bold text-violet-300">· 左右隧道已通</span>
             )}
           </div>
 
-          {/* Clickable / Touch On-Screen D-Pad (Mobile / Tablet Only) */}
-          <div className="flex items-center gap-1 select-none md:hidden">
+          <button
+            type="button"
+            onClick={() => setShowTouchPad((prev) => !prev)}
+            aria-pressed={showTouchPad}
+            className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
+            title="显示或隐藏屏幕方向键"
+          >
+            {showTouchPad ? '隐藏方向键' : '触控方向键'}
+          </button>
+
+          {/* Clickable / Touch On-Screen D-Pad (Hidden by default on desktop pointer:fine; auto on touch) */}
+          <div
+            className={
+              showTouchPad
+                ? 'flex items-center gap-1 select-none'
+                : 'hidden items-center gap-1 select-none [@media(pointer:coarse)]:flex'
+            }
+          >
             <div className="grid grid-cols-3 gap-1">
               <div />
               <button

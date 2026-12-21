@@ -333,7 +333,7 @@ export function PixelCoralIsland({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [ghostShipCleared, setGhostShipCleared] = useState<boolean>(() => isGhostShipCleared());
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
-  const [showAllTags, setShowAllTags] = useState(true);
+  const [showAllTags, setShowAllTags] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [nearbyId, setNearbyId] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<ActiveCoralPanel>(null);
@@ -862,7 +862,15 @@ export function PixelCoralIsland({
       }
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (activePanelRef.current || cameoResultRef.current) return;
+      if (
+        activePanelRef.current ||
+        cameoResultRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]'))
+      ) {
+        keysRef.current.clear();
+        return;
+      }
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -875,6 +883,10 @@ export function PixelCoralIsland({
         pendingCameoRef.current = null;
       } else if (k === 'e' || k === 'enter' || k === ' ') {
         const av = avatarRef.current;
+        if (tryInteractZoneStoryOrLore('coral_island', av.x, av.y, 2.0)) {
+          e.preventDefault();
+          return;
+        }
         let closestCameo: CoralCameoSpot | null = null;
         let bestCameo = 66;
         for (const cm of CORAL_CAMEOS) {
@@ -884,13 +896,6 @@ export function PixelCoralIsland({
             bestCameo = d;
             closestCameo = cm;
           }
-        }
-        if (k === ' ') {
-          if (closestCameo) {
-            e.preventDefault();
-            triggerCoralCameoRef.current(closestCameo);
-          }
-          return;
         }
         let closest: CoralHotspotDef | null = null;
         let closestNpc: 'turtle' | 'dolphin' | null = null;
@@ -1131,7 +1136,7 @@ export function PixelCoralIsland({
         bp.vy += (bp.isSparkle ? 2.0 : 4.2) * dt;
       }
 
-      // Periodic proximity check for tag highlight
+      // Periodic proximity check for tag highlight (including coral NPCs)
       nearCheckAccum += dt;
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
@@ -1143,6 +1148,16 @@ export function PixelCoralIsland({
             best = d;
             near = sp.id;
           }
+        }
+        const dTurtle = Math.hypot(av.x - 472, av.y - 282);
+        if (dTurtle < best) {
+          best = dTurtle;
+          near = 'npc_turtle';
+        }
+        const dDolphin = Math.hypot(av.x - 318, av.y - 280);
+        if (dDolphin < best) {
+          best = dDolphin;
+          near = 'npc_dolphin';
         }
         setNearbyId((prev) => (prev === near ? prev : near));
       }
@@ -1477,7 +1492,7 @@ export function PixelCoralIsland({
               <title>海龟老船匠 · 青壳</title>
             </rect>
 
-            {hoveredId === 'npc_turtle' && !playerAction && (
+            {(hoveredId === 'npc_turtle' || nearbyId === 'npc_turtle') && !playerAction && (
               <g className="pointer-events-none">
                 <rect x="445.9" y="207.1" width="54" height="14.5" rx="3" fill="#041826" opacity="0.62" />
                 <rect
@@ -1527,7 +1542,7 @@ export function PixelCoralIsland({
               <title>珊瑚小海豚 · 泡泡</title>
             </rect>
 
-            {hoveredId === 'npc_dolphin' && !playerAction && (
+            {(hoveredId === 'npc_dolphin' || nearbyId === 'npc_dolphin') && !playerAction && (
               <g className="pointer-events-none">
                 <rect x="291.9" y="171.1" width="54" height="14.5" rx="3" fill="#041826" opacity="0.62" />
                 <rect
@@ -1858,6 +1873,9 @@ export function PixelCoralIsland({
       {/* ========== MODAL 1: 彩羽椰汁吧 · 热带鹦鹉调饮师「彩羽」 ========== */}
       {activePanel === 'coconut_bar_menu' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="彩羽椰汁吧"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -1942,6 +1960,9 @@ export function PixelCoralIsland({
       {/* ========== MODAL 2: 星潮幽灵帆船栈桥 (NON-SPOILER ENTRANCE CARD) ========== */}
       {activePanel === 'ghost_ship_entrance' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="星潮幽灵帆船栈桥"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -2042,6 +2063,9 @@ export function PixelCoralIsland({
       {/* ========== MODAL 3: 珊瑚帆船码头 RETURN CONFIRMATION ========== */}
       {activePanel === 'dock_confirm' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="珊瑚帆船码头"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2097,6 +2121,9 @@ export function PixelCoralIsland({
       {/* ========== MODAL 4: EXCLUSIVE CORAL ISLAND NPC CHAT (海龟老船匠「青壳」 / 珊瑚海豚向导「泡泡」) ========== */}
       {activeNpcProfile && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >
