@@ -468,6 +468,7 @@ export function MapleNightParadeGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1571,8 +1572,23 @@ export function MapleNightParadeGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1582,7 +1598,7 @@ export function MapleNightParadeGame({
             target.isContentEditable)
       );
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+        if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -1595,7 +1611,7 @@ export function MapleNightParadeGame({
           });
           return;
         }
-        if (activeDeathId !== null) {
+        if (activeDeathId !== null || liveRef.current.paradeAnimating) {
           return;
         }
         if (showBacklog) {
@@ -1603,11 +1619,7 @@ export function MapleNightParadeGame({
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) {
-          e.preventDefault();
-          handleMinigameClose();
-          return;
-        }
+        if (activeMinigame !== null) return;
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -1630,10 +1642,6 @@ export function MapleNightParadeGame({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (stageModeRef.current === 'cutscene') {
-            e.preventDefault();
-            return;
-          }
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;
@@ -1678,6 +1686,7 @@ export function MapleNightParadeGame({
       }
 
       if (
+        !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -1778,7 +1787,6 @@ export function MapleNightParadeGame({
     exitConfirmOpen,
     handleConfirmReturnToLobby,
     handleExitParade,
-    handleMinigameClose,
     handleProgressiveHint,
     mobileMenuOpen,
     muted,
@@ -2427,7 +2435,12 @@ export function MapleNightParadeGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowNotebook(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="赤枫五幕剧情卷宗"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowNotebook(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -2746,6 +2759,7 @@ export function MapleNightParadeGame({
     const hasMidRun = !save.cleared && (savedClueCount > 0 || savedNoteCount > 0);
     return (
       <div
+        ref={rootRef}
         data-px-theme="parade"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#130815] via-[#210d1b] to-[#0f0711] p-2 text-[var(--px-fg)]"
       >
@@ -2888,6 +2902,7 @@ export function MapleNightParadeGame({
   if (phase === 'ending') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="parade"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#1e0b1a] via-[#2c121e] to-[#110814] p-2 text-[var(--px-fg)]"
       >
@@ -3009,6 +3024,7 @@ export function MapleNightParadeGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="parade"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#0e0712] text-[var(--px-fg)]"
     >
@@ -4055,7 +4071,9 @@ export function MapleNightParadeGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

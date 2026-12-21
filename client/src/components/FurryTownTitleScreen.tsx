@@ -1199,9 +1199,11 @@ export function FurryTownTitleScreen({
       {saveSlotsOpen && (
         <div
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-2.5 sm:p-4"
-          onClick={() => {
-            setConfirmDeleteSlot(null);
-            setSaveSlotsOpen(false);
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setConfirmDeleteSlot(null);
+              setSaveSlotsOpen(false);
+            }
           }}
         >
           <div
@@ -1211,7 +1213,6 @@ export function FurryTownTitleScreen({
             aria-modal="true"
             aria-label="选择存档槽位"
             className="px-modal flex max-h-[min(92dvh,560px)] w-full max-w-3xl flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head shrink-0">
               <div className="flex items-center gap-2">
@@ -1483,7 +1484,9 @@ export function FurryTownTitleScreen({
       {settingsOpen && (
         <div
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
-          onClick={() => setSettingsOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setSettingsOpen(false);
+          }}
         >
           <div
             data-px-theme="cabin"
@@ -1492,7 +1495,6 @@ export function FurryTownTitleScreen({
             aria-modal="true"
             aria-label="画面与音频设置"
             className="px-modal max-h-[92vh] w-full max-w-md"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="px-modal-head">
               <div className="flex items-center gap-2">

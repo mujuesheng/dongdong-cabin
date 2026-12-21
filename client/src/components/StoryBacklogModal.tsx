@@ -647,10 +647,12 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     <div
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
       className="pointer-events-auto fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-2 sm:p-4"
-      onClick={(e) => {
-        e.stopPropagation();
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          e.stopPropagation();
+          soundEngine.playClick();
+          onClose();
+        }
       }}
     >
       <div

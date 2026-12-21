@@ -1511,6 +1511,10 @@ export function AquariumModal({
 
       if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
 
+      if (Boolean(target?.closest?.('button, a, [role="button"], [role="tab"]'))) {
+        return;
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
         if (!e.repeat) {
@@ -2549,7 +2553,7 @@ export function AquariumModal({
           </div>
 
           {/* (2) Right Sidebar: Feeding Action Bar + Selected Fish Inspection Card */}
-          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 flex flex-col gap-2">
+          <div className="w-full lg:w-[292px] xl:w-[312px] [[data-px-fullscreen=true]_&]:lg:w-[336px] shrink-0 min-h-0 lg:min-h-0 lg:overflow-y-auto flex flex-col gap-2">
             {/* Feeding & Tank Controls Panel */}
             <div className="px-card p-2 flex flex-col justify-between gap-1.5 shrink-0">
               <div className="flex items-center gap-1.5">

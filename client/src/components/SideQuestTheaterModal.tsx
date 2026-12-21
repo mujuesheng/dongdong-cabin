@@ -36,6 +36,15 @@ export interface SideQuestTheaterModalProps {
   onCompleted?: () => void;
 }
 
+function isTopmostDialog(rootEl: HTMLElement | null): boolean {
+  if (!rootEl) return true;
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
+  );
+  const ownIdx = dialogs.indexOf(rootEl);
+  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+}
+
 /**
  * Live Overworld Guardian-Tales Floating Speech Bubble Player for all 12 Side Quests.
  * Keeps the animated town 100% live underneath with anchored speech bubbles & embedded puzzles.
@@ -66,6 +75,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const lastCueKeyRef = useRef<string>('');
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backlog = useStoryBacklog(160);
   const completedRef = useRef(false);
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
@@ -257,6 +267,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const finalizeQuest = useCallback(() => {
     if (completedRef.current) return;
     completedRef.current = true;
+    setPuzzleOpen(false);
     const res = completeSideQuest(quest.id);
     setResult(res);
     soundEngine.playSecretUnlock();
@@ -355,40 +366,56 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
+        return;
+      }
+      if (!isTopmostDialog(dialogRootRef.current)) {
+        return;
+      }
       const target = ev.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
         return;
       }
-      if (backlogOpen) {
-        // StoryBacklogModal owns Escape & L while open (prevents double-toggle race!)
+      if (backlogOpen || puzzleOpen) {
+        // StoryBacklogModal & MainStoryPuzzleStage own keyboard events while open
         return;
       }
       if (ev.key === 'Escape') {
         ev.preventDefault();
+        ev.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
       }
-      if (ev.key === 'l' || ev.key === 'L') {
+      const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
+      if (!hasModifier && (ev.key === 'l' || ev.key === 'L')) {
         ev.preventDefault();
+        ev.stopPropagation();
         soundEngine.playClick();
         setBacklogOpen(true);
         return;
       }
-      if (waitingForChoice && currentBeat?.choices && ['1', '2', '3', '4'].includes(ev.key)) {
+      if (
+        !hasModifier &&
+        waitingForChoice &&
+        currentBeat?.choices &&
+        ['1', '2', '3', '4'].includes(ev.key)
+      ) {
         const picked = currentBeat.choices[Number(ev.key) - 1];
         if (picked) {
           ev.preventDefault();
+          ev.stopPropagation();
           handleSelectChoice(picked);
           return;
         }
       }
-      if (!backlogOpen && !finished && !puzzleOpen && (ev.key === ' ' || ev.key === 'Enter')) {
+      if (!hasModifier && !finished && (ev.key === ' ' || ev.key === 'Enter')) {
         ev.preventDefault();
         handleAdvance();
       }
@@ -408,6 +435,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       data-no-scrim="true"
       className="pointer-events-none fixed inset-0 z-[59] select-none"
@@ -469,7 +497,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           onClick={() => setBacklogOpen(true)}
           variant="compact"
         />
-        {!finished && (
+        {!finished && !puzzleOpen && (
           <button
             type="button"
             onClick={(e) => {
@@ -498,7 +526,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       </div>
 
       {/* Puzzle Overlay */}
-      {puzzleOpen && quest.puzzle && (
+      {!finished && puzzleOpen && quest.puzzle && (
         <div
           data-no-scrim="true"
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 p-3"

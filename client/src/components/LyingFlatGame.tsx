@@ -281,6 +281,49 @@ function isEmptyTileModalOpen(sim: SimState): boolean {
   );
 }
 
+function findRoomContainingTile(
+  rooms: DormRoomState[],
+  tx: number,
+  ty: number
+): DormRoomState | undefined {
+  return rooms.find(
+    (r) =>
+      (r.doorTx === tx && r.doorTy === ty) ||
+      (r.bedTx === tx && r.bedTy === ty) ||
+      r.tiles.some((rt) => rt.tx === tx && rt.ty === ty)
+  );
+}
+
+function canHunterStepAt(sim: SimState, wx: number, wy: number): boolean {
+  const offsets = [
+    [-9, -9],
+    [9, -9],
+    [-9, 9],
+    [9, 9],
+  ];
+  for (const [ox, oy] of offsets) {
+    const pxPos = wx + ox;
+    const pyPos = wy + oy;
+    if (
+      pxPos < TILE_SIZE ||
+      pxPos >= WORLD_WIDTH - TILE_SIZE ||
+      pyPos < TILE_SIZE ||
+      pyPos >= WORLD_HEIGHT - TILE_SIZE
+    ) {
+      return false;
+    }
+    const t = worldToTile(pxPos, pyPos);
+    const tile = sim.grid[t.ty]?.[t.tx];
+    if (tile === 'hallway' || tile === 'fountain') continue;
+    if (tile === 'door' || tile === 'floor' || tile === 'bed') {
+      const rm = findRoomContainingTile(sim.rooms, t.tx, t.ty);
+      if (rm && (!rm.doorClosed || rm.isBreached)) continue;
+    }
+    return false;
+  }
+  return true;
+}
+
 const BUILDING_CODEX_TIPS: Readonly<Record<BuildingKind, string>> = {
   turret: '福瑞主力炮台：从绒爪松果炮一路进化至九尾星穹炮！Lv.5 狐火射线塔起需消耗闪电电力。',
   console: '电力生命线：Lv.1 可爱仓鼠跑轮起步，中后期建议铺 2~3 台保证大门与高阶炮台不断电。',
@@ -491,6 +534,7 @@ function createFreshSimulation(
     shockCdMs: isHunterMode ? 0 : 14000,
     shockAnimMs: 0,
     slowMs: 0,
+    slowPct: 0,
     hurtFlashMs: 0,
     swipeAnimMs: 0,
     facing: 1,
@@ -1543,6 +1587,25 @@ export function LyingFlatGame({
       );
     } else {
       room.gold += 16;
+      const player = sim.occupants.find((o) => o.isPlayer);
+      if (player && player.alive && !player.inBed) {
+        const pt = worldToTile(player.x, player.y);
+        const insideClaimed =
+          (pt.tx === room.bedTx && pt.ty === room.bedTy) ||
+          (pt.tx === room.doorTx && pt.ty === room.doorTy) ||
+          room.tiles.some((rt) => rt.tx === pt.tx && rt.ty === pt.ty);
+        if (insideClaimed) {
+          const outT = getDoorOutsideTile(room);
+          const outPos = tileToWorldCenter(outT.tx, outT.ty);
+          player.x = outPos.x;
+          player.y = outPos.y;
+          sim.playerPath = [];
+          if (sim.playerTargetRoomId === room.id) {
+            sim.playerTargetRoomId = null;
+          }
+          showHotkeyToast(`【${room.name}】已被舍友抢先锁门，快换一间！`, 'warn', 2100);
+        }
+      }
     }
     return true;
   };
@@ -1994,12 +2057,17 @@ export function LyingFlatGame({
         : b.kind === 'console'
           ? getConsoleSpec(b.level).name
           : SPECIAL_BUILDINGS[b.kind].name;
-    const refund =
-      b.kind === 'turret'
-        ? Math.round(getTurretSpec(b.level).costGold * 0.5)
-        : b.kind === 'console'
-        ? Math.round(getConsoleSpec(b.level).costGold * 0.5)
-        : Math.round(SPECIAL_BUILDINGS[b.kind].costGold * 0.5 * b.level);
+    let totalGold = 0;
+    for (let lv = 1; lv <= b.level; lv++) {
+      if (b.kind === 'turret') {
+        totalGold += TURRET_LEVELS[Math.min(TURRET_LEVELS.length - 1, lv - 1)].costGold;
+      } else if (b.kind === 'console') {
+        totalGold += CONSOLE_LEVELS[Math.min(CONSOLE_LEVELS.length - 1, lv - 1)].costGold;
+      } else {
+        totalGold += getSpecialUpgradeCost(b.kind, lv)?.gold ?? 0;
+      }
+    }
+    const refund = Math.round(totalGold * 0.5);
     room.buildings.splice(idx, 1);
     room.gold += refund;
     const pos = tileToWorldCenter(b.tx, b.ty);
@@ -2230,6 +2298,7 @@ export function LyingFlatGame({
   const grantHunterXp = (amount: number) => {
     const sim = simRef.current;
     const h = sim.hunter;
+    if (sim.phase !== 'playing' || h.hp <= 0) return;
     h.xp += amount;
     while (h.xp >= h.xpToNext) {
       h.xp -= h.xpToNext;
@@ -2325,8 +2394,10 @@ export function LyingFlatGame({
           '#e879f9',
           4200
         );
-        sim.hunter.state = 'patrol';
-        sim.hunter.targetRoomId = null;
+        if (sim.hunter.targetRoomId === targetRoom.id) {
+          sim.hunter.state = 'patrol';
+          sim.hunter.targetRoomId = null;
+        }
       }
     }
   };
@@ -2338,7 +2409,8 @@ export function LyingFlatGame({
     hitY: number,
     color: string,
     slowMs = 0,
-    knockbackPx = 0
+    knockbackPx = 0,
+    slowPct = 0
   ) => {
     const sim = simRef.current;
     const h = sim.hunter;
@@ -2349,7 +2421,11 @@ export function LyingFlatGame({
       sim.totalPlayerDamage += dmg;
     }
     h.hurtFlashMs = 110;
-    if (slowMs > 0) h.slowMs = Math.max(h.slowMs, slowMs);
+    if (slowMs > 0) {
+      const nextSlowPct = slowPct > 0 ? slowPct : 0.35;
+      h.slowPct = h.slowMs > 0 ? Math.max(h.slowPct ?? 0, nextSlowPct) : nextSlowPct;
+      h.slowMs = Math.max(h.slowMs, slowMs);
+    }
     if (knockbackPx > 0) {
       const dx = h.x - hitX;
       const dy = h.y - hitY;
@@ -2428,6 +2504,15 @@ export function LyingFlatGame({
         h.state = 'patrol';
         h.targetRoomId = null;
         h.path = [];
+        h.enragedMs = 0;
+        h.slowMs = 0;
+        h.slowPct = 0;
+        h.atkCdMs = 0;
+        h.shockCdMs = 14000;
+        h.shockAnimMs = 0;
+        h.swipeAnimMs = 0;
+        h.hurtFlashMs = 0;
+        sim.projectiles = [];
         lyingFlatBgm.playGhostRoar();
         triggerHunterMilestoneBanner(nextLv);
         setBanner(`第 ${sim.wave} 波无尽狂潮！Lv.${nextLv} 暗影猎梦者降临血泉！`, '#fb7185', 4200);
@@ -2449,8 +2534,12 @@ export function LyingFlatGame({
     const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
     h.facing = dPos.x >= h.x ? 1 : -1;
 
-    const fridgeCount = targetRoom.buildings.filter((b) => b.kind === 'fridge').length;
-    const slowFactor = Math.pow(0.82, fridgeCount) * (h.slowMs > 0 ? 0.72 : 1);
+    const fridgeLvSum = targetRoom.buildings
+      .filter((b) => b.kind === 'fridge')
+      .reduce((sum, b) => sum + b.level, 0);
+    const slowFactor =
+      Math.pow(1 - (SPECIAL_BUILDINGS.fridge.atkSlowPct ?? 0.2), fridgeLvSum) *
+      (h.slowMs > 0 ? 0.72 : 1);
     const rageFactor = h.enragedMs > 0 ? (sim.mode === 'hunter' ? 1.65 : 1.45) : 1;
 
     h.atkCdMs = h.atkIntervalMs / (slowFactor * rageFactor);
@@ -2505,9 +2594,19 @@ export function LyingFlatGame({
       if (thorns.length > 0) {
         let refl = 0;
         for (const th of thorns) {
-          refl += Math.round(h.atkDamage * (SPECIAL_BUILDINGS.thorns.reflectPct ?? 0.25) * th.level);
+          refl += Math.round(
+            (h.atkDamage * (SPECIAL_BUILDINGS.thorns.reflectPct ?? 0.35) +
+              (SPECIAL_BUILDINGS.thorns.reflectFlatDamage ?? 18)) *
+              th.level
+          );
         }
-        if (refl > 0) damageHunter(refl, targetRoom, dPos.x, dPos.y, '#f59e0b');
+        if (refl > 0) {
+          const prevWave = sim.wave;
+          damageHunter(refl, targetRoom, dPos.x, dPos.y, '#f59e0b');
+          if (sim.phase !== 'playing' || h.hp <= 0 || sim.wave !== prevWave) {
+            return true;
+          }
+        }
       }
     }
 
@@ -2547,11 +2646,18 @@ export function LyingFlatGame({
     }
     if (!target) return false;
 
-    // Tiny snappy lunge nudge toward the door's outside tile
+    // Tiny snappy lunge nudge toward the door's outside tile (collision-gated)
     const outT = getDoorOutsideTile(target);
     const outPos = tileToWorldCenter(outT.tx, outT.ty);
-    h.x += (outPos.x - h.x) * 0.22;
-    h.y += (outPos.y - h.y) * 0.22;
+    const nx = h.x + (outPos.x - h.x) * 0.22;
+    const ny = h.y + (outPos.y - h.y) * 0.22;
+    if (canHunterStepAt(sim, nx, ny)) {
+      h.x = nx;
+      h.y = ny;
+    } else {
+      if (canHunterStepAt(sim, nx, h.y)) h.x = nx;
+      if (canHunterStepAt(sim, h.x, ny)) h.y = ny;
+    }
     return scratchRoomDoor(target, true);
   };
 
@@ -2650,7 +2756,9 @@ export function LyingFlatGame({
       if (room && room.ownerId && !room.isBreached) {
         const curT = worldToTile(sim.hunter.x, sim.hunter.y);
         const outT = getDoorOutsideTile(room);
-        sim.hunter.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+        const insideRm = findRoomContainingTile(sim.rooms, curT.tx, curT.ty);
+        const allowDoor = insideRm ? { tx: insideRm.doorTx, ty: insideRm.doorTy } : undefined;
+        sim.hunter.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty, allowDoor);
         sim.hunter.targetRoomId = room.id;
         setBanner(`锁定目标【${room.name}】！正在冲往房门...`, '#fb7185', 2200);
       }
@@ -3194,42 +3302,9 @@ export function LyingFlatGame({
 
             const baseHunterSpeed = Math.max(134, h.speed + 36);
             const effMoveSpeed =
-              baseHunterSpeed * (h.enragedMs > 0 ? 1.3 : 1) * (h.slowMs > 0 ? 0.65 : 1);
-
-            const canHunterStepAt = (wx: number, wy: number) => {
-              const offsets = [
-                [-9, -9],
-                [9, -9],
-                [-9, 9],
-                [9, 9],
-              ];
-              for (const [ox, oy] of offsets) {
-                const pxPos = wx + ox;
-                const pyPos = wy + oy;
-                if (
-                  pxPos < TILE_SIZE ||
-                  pxPos >= WORLD_WIDTH - TILE_SIZE ||
-                  pyPos < TILE_SIZE ||
-                  pyPos >= WORLD_HEIGHT - TILE_SIZE
-                ) {
-                  return false;
-                }
-                const t = worldToTile(pxPos, pyPos);
-                const tile = sim.grid[t.ty]?.[t.tx];
-                if (tile === 'hallway' || tile === 'fountain') continue;
-                if (tile === 'door' || tile === 'floor' || tile === 'bed') {
-                  const rm = sim.rooms.find(
-                    (r) =>
-                      (r.doorTx === t.tx && r.doorTy === t.ty) ||
-                      (r.bedTx === t.tx && r.bedTy === t.ty) ||
-                      r.tiles.some((rt) => rt.tx === t.tx && rt.ty === t.ty)
-                  );
-                  if (rm && (!rm.doorClosed || rm.isBreached)) continue;
-                }
-                return false;
-              }
-              return true;
-            };
+              baseHunterSpeed *
+              (h.enragedMs > 0 ? 1.3 : 1) *
+              (h.slowMs > 0 ? 1 - (h.slowPct ?? 0.35) : 1);
 
             if (mx !== 0 || my !== 0) {
               h.path = [];
@@ -3238,8 +3313,8 @@ export function LyingFlatGame({
               const nx = h.x + (mx / len) * effMoveSpeed * dtSec;
               const ny = h.y + (my / len) * effMoveSpeed * dtSec;
               h.facing = mx < 0 ? -1 : mx > 0 ? 1 : h.facing;
-              if (canHunterStepAt(nx, h.y)) h.x = nx;
-              if (canHunterStepAt(h.x, ny)) h.y = ny;
+              if (canHunterStepAt(sim, nx, h.y)) h.x = nx;
+              if (canHunterStepAt(sim, h.x, ny)) h.y = ny;
             } else if (h.path.length > 0) {
               const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
               const dx = nxt.x - h.x;
@@ -3251,12 +3326,12 @@ export function LyingFlatGame({
                 const nx = h.x + (dx / d) * effMoveSpeed * dtSec;
                 const ny = h.y + (dy / d) * effMoveSpeed * dtSec;
                 h.facing = dx < 0 ? -1 : 1;
-                if (canHunterStepAt(nx, ny)) {
+                if (canHunterStepAt(sim, nx, ny)) {
                   h.x = nx;
                   h.y = ny;
                 } else {
-                  if (canHunterStepAt(nx, h.y)) h.x = nx;
-                  if (canHunterStepAt(h.x, ny)) h.y = ny;
+                  if (canHunterStepAt(sim, nx, h.y)) h.x = nx;
+                  if (canHunterStepAt(sim, h.x, ny)) h.y = ny;
                 }
               }
             }
@@ -3721,15 +3796,15 @@ export function LyingFlatGame({
           // Permanent Shop Perk: First-time emergency shield when player's door drops below 40% HP
           tryTriggerFirstShield(room);
 
-          // Energy Shield Auto-Trigger when door HP < 32%!
+          // Energy Shield Auto-Trigger when door HP drops below configured threshold!
           if (
             hasShieldUnit &&
             room.shieldCdMs <= 0 &&
             room.shieldActiveMs <= 0 &&
             room.doorHp > 0 &&
-            room.doorHp / room.doorMaxHp < 0.32
+            room.doorHp / room.doorMaxHp < (SPECIAL_BUILDINGS.shield.shieldTriggerHpRatio ?? 0.3)
           ) {
-            room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3200;
+            room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3000;
             room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
             const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
             pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
@@ -3821,6 +3896,7 @@ export function LyingFlatGame({
                     roomId: room.id,
                     sourceKind: 'iceTower',
                     slowMs: sp.slowDurationMs ?? 2400,
+                    slowPct: sp.moveSlowPct ?? 0.35,
                     lifeMs: 1200,
                     maxLifeMs: 1200,
                   });
@@ -3907,6 +3983,7 @@ export function LyingFlatGame({
                     roomId: room.id,
                     sourceKind: 'honeyMortar',
                     slowMs: sp.slowDurationMs ?? 3200,
+                    slowPct: sp.moveSlowPct ?? 0.45,
                     lifeMs: 1300,
                     maxLifeMs: 1300,
                   });
@@ -4010,7 +4087,20 @@ export function LyingFlatGame({
             pr.lifeMs = 0;
             const srcRoom = sim.rooms.find((r) => r.id === pr.roomId);
             spawnTurretImpactFx(pr, sim.hunter.x, sim.hunter.y);
-            damageHunter(pr.damage, srcRoom, pr.x, pr.y, pr.color, pr.slowMs ?? 0, pr.knockbackPx ?? 0);
+            const prevWave = sim.wave;
+            damageHunter(
+              pr.damage,
+              srcRoom,
+              pr.x,
+              pr.y,
+              pr.color,
+              pr.slowMs ?? 0,
+              pr.knockbackPx ?? 0,
+              pr.slowPct ?? 0
+            );
+            if (sim.phase !== 'playing' || sim.wave !== prevWave) {
+              break;
+            }
             // Bespoke per-projectile Furry impact bursts!
             if (pr.style === 'honey') {
               if (sim.honeyPuddles.length < 16) {
@@ -4052,13 +4142,17 @@ export function LyingFlatGame({
         if (h.hurtFlashMs > 0) h.hurtFlashMs = Math.max(0, h.hurtFlashMs - dtMs);
         if (h.swipeAnimMs > 0) h.swipeAnimMs = Math.max(0, h.swipeAnimMs - dtMs);
         if (h.enragedMs > 0) h.enragedMs = Math.max(0, h.enragedMs - dtMs);
-        if (h.slowMs > 0) h.slowMs = Math.max(0, h.slowMs - dtMs);
+        if (h.slowMs > 0) {
+          h.slowMs = Math.max(0, h.slowMs - dtMs);
+          if (h.slowMs <= 0) h.slowPct = 0;
+        }
         if (h.shockAnimMs > 0) h.shockAnimMs = Math.max(0, h.shockAnimMs - dtMs);
         if (h.atkCdMs > 0) h.atkCdMs = Math.max(0, h.atkCdMs - dtMs);
         if (h.shockCdMs > 0) h.shockCdMs = Math.max(0, h.shockCdMs - dtMs);
 
         if (h.state !== 'waiting' && sim.mode !== 'hunter') {
-          const effSpeed = h.speed * (h.enragedMs > 0 ? 1.28 : 1) * (h.slowMs > 0 ? 0.65 : 1);
+          const effSpeed =
+            h.speed * (h.enragedMs > 0 ? 1.28 : 1) * (h.slowMs > 0 ? 1 - (h.slowPct ?? 0.35) : 1);
 
           if (h.state === 'retreatHeal') {
             const fc = tileToWorldCenter(sim.fountainCenter.tx, sim.fountainCenter.ty);
@@ -4148,7 +4242,9 @@ export function LyingFlatGame({
               } else {
                 const outT = getDoorOutsideTile(targetRoom);
                 const outPos = tileToWorldCenter(outT.tx, outT.ty);
-                const d = Math.hypot(outPos.x - h.x, outPos.y - h.y);
+                const dx = outPos.x - h.x;
+                const dy = outPos.y - h.y;
+                const d = Math.hypot(dx, dy);
                 if (d <= 20) {
                   h.state = 'attackDoor';
                   if (targetRoom.id === sim.playerRoomId) {
@@ -4156,7 +4252,14 @@ export function LyingFlatGame({
                   }
                 } else {
                   const curT = worldToTile(h.x, h.y);
-                  h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+                  if ((curT.tx === outT.tx && curT.ty === outT.ty) || d <= TILE_SIZE * 1.5) {
+                    const step = Math.min(d, effSpeed * dtSec);
+                    h.x += (dx / d) * step;
+                    h.y += (dy / d) * step;
+                    if (Math.abs(dx) > 0.5) h.facing = dx < 0 ? -1 : 1;
+                  } else {
+                    h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+                  }
                 }
               }
             }
@@ -4165,28 +4268,36 @@ export function LyingFlatGame({
             if (!targetRoom) {
               h.state = 'patrol';
             } else {
-              const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
-              h.facing = dPos.x >= h.x ? 1 : -1;
+              const outT = getDoorOutsideTile(targetRoom);
+              const outPos = tileToWorldCenter(outT.tx, outT.ty);
+              if (Math.hypot(outPos.x - h.x, outPos.y - h.y) > 26) {
+                const curT = worldToTile(h.x, h.y);
+                h.state = 'chaseRoom';
+                h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+              } else {
+                const dPos = tileToWorldCenter(targetRoom.doorTx, targetRoom.doorTy);
+                h.facing = dPos.x >= h.x ? 1 : -1;
 
-              // Trigger Shockwave Stun skill at Lv.5+!
-              if (h.level >= 5 && h.shockCdMs <= 0) {
-                h.shockCdMs = 19000;
-                h.shockAnimMs = 680;
-                sim.turretStunMs = 2000;
-                pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
-                  scale: 0.62,
-                  palette: 'arcane',
-                  speed: 1.35,
-                });
-                spawnParticles(h.x, h.y, '#c084fc', 18, 105, 'ring');
-                lyingFlatBgm.playGhostRoar();
-                if (targetRoom.id === sim.playerRoomId) {
-                  setBanner('猎梦者释放【震慑咆哮】！炮台短暂停火 2 秒！', '#e879f9', 2600);
+                // Trigger Shockwave Stun skill at Lv.5+!
+                if (h.level >= 5 && h.shockCdMs <= 0) {
+                  h.shockCdMs = 19000;
+                  h.shockAnimMs = 680;
+                  sim.turretStunMs = 2000;
+                  pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
+                    scale: 0.62,
+                    palette: 'arcane',
+                    speed: 1.35,
+                  });
+                  spawnParticles(h.x, h.y, '#c084fc', 18, 105, 'ring');
+                  lyingFlatBgm.playGhostRoar();
+                  if (targetRoom.id === sim.playerRoomId) {
+                    setBanner('猎梦者释放【震慑咆哮】！炮台短暂停火 2 秒！', '#e879f9', 2600);
+                  }
                 }
-              }
 
-              if (h.atkCdMs <= 0) {
-                scratchRoomDoor(targetRoom, false);
+                if (h.atkCdMs <= 0) {
+                  scratchRoomDoor(targetRoom, false);
+                }
               }
             }
           }
@@ -4617,6 +4728,11 @@ export function LyingFlatGame({
             if (doorCriticalUnderAttack || sim.hunterBanner) {
               ctx.save();
               ctx.imageSmoothingEnabled = false;
+              const { visW: rawVisW, visH: rawVisH } = getVisibleCanvasSize();
+              const visW = Math.round(rawVisW);
+              const visH = Math.round(rawVisH);
+              const visLeft = Math.round((VIEW_W - visW) * 0.5);
+              const visTop = Math.round((VIEW_H - visH) * 0.5);
 
               if (doorCriticalUnderAttack) {
                 const pulse = reducedFlash ? 0.45 : 0.5 + 0.5 * Math.sin(now * 0.013);
@@ -4624,23 +4740,23 @@ export function LyingFlatGame({
                 const borderT = 4;
                 ctx.globalAlpha = edgeA;
                 ctx.fillStyle = '#e11d48';
-                ctx.fillRect(0, 0, VIEW_W, borderT);
-                ctx.fillRect(0, VIEW_H - borderT, VIEW_W, borderT);
-                ctx.fillRect(0, borderT, borderT, VIEW_H - borderT * 2);
-                ctx.fillRect(VIEW_W - borderT, borderT, borderT, VIEW_H - borderT * 2);
+                ctx.fillRect(visLeft, visTop, visW, borderT);
+                ctx.fillRect(visLeft, visTop + visH - borderT, visW, borderT);
+                ctx.fillRect(visLeft, visTop + borderT, borderT, visH - borderT * 2);
+                ctx.fillRect(visLeft + visW - borderT, visTop + borderT, borderT, visH - borderT * 2);
 
                 // Crisp pixel corner danger brackets
                 const bLen = 22;
                 ctx.globalAlpha = Math.min(0.85, edgeA + 0.28);
                 ctx.fillStyle = '#fda4af';
-                ctx.fillRect(6, 6, bLen, 2);
-                ctx.fillRect(6, 6, 2, bLen);
-                ctx.fillRect(VIEW_W - 6 - bLen, 6, bLen, 2);
-                ctx.fillRect(VIEW_W - 8, 6, 2, bLen);
-                ctx.fillRect(6, VIEW_H - 8, bLen, 2);
-                ctx.fillRect(6, VIEW_H - 6 - bLen, 2, bLen);
-                ctx.fillRect(VIEW_W - 6 - bLen, VIEW_H - 8, bLen, 2);
-                ctx.fillRect(VIEW_W - 8, VIEW_H - 6 - bLen, 2, bLen);
+                ctx.fillRect(visLeft + 6, visTop + 6, bLen, 2);
+                ctx.fillRect(visLeft + 6, visTop + 6, 2, bLen);
+                ctx.fillRect(visLeft + visW - 6 - bLen, visTop + 6, bLen, 2);
+                ctx.fillRect(visLeft + visW - 8, visTop + 6, 2, bLen);
+                ctx.fillRect(visLeft + 6, visTop + visH - 8, bLen, 2);
+                ctx.fillRect(visLeft + 6, visTop + visH - 6 - bLen, 2, bLen);
+                ctx.fillRect(visLeft + visW - 6 - bLen, visTop + visH - 8, bLen, 2);
+                ctx.fillRect(visLeft + visW - 8, visTop + visH - 6 - bLen, 2, bLen);
               }
 
               if (sim.hunterBanner) {
@@ -4652,8 +4768,8 @@ export function LyingFlatGame({
                 const bw = 356;
                 const bh = 44;
                 const slideOffset = reducedFlash ? 0 : Math.round((1 - inP) * 18);
-                const bx = Math.round((VIEW_W - bw) / 2);
-                const by = 64 - slideOffset;
+                const bx = Math.round(visLeft + (visW - bw) / 2);
+                const by = visTop + 54 - slideOffset;
 
                 ctx.globalAlpha = alpha;
                 // Stepped integer-pixel slash backing (zero anti-aliased slopes, zero shadowBlur)
@@ -5154,7 +5270,9 @@ export function LyingFlatGame({
         }
         const curT = worldToTile(h.x, h.y);
         const outT = getDoorOutsideTile(clickedRoom);
-        h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty);
+        const insideRm = findRoomContainingTile(sim.rooms, curT.tx, curT.ty);
+        const allowDoor = insideRm ? { tx: insideRm.doorTx, ty: insideRm.doorTy } : undefined;
+        h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty, allowDoor);
         h.targetRoomId = clickedRoom.id;
         return;
       }
@@ -5163,7 +5281,9 @@ export function LyingFlatGame({
       const tileType = sim.grid[tile.ty]?.[tile.tx];
       if (tileType === 'hallway' || tileType === 'fountain') {
         const curT = worldToTile(h.x, h.y);
-        h.path = findTilePath(sim.grid, curT.tx, curT.ty, tile.tx, tile.ty);
+        const insideRm = findRoomContainingTile(sim.rooms, curT.tx, curT.ty);
+        const allowDoor = insideRm ? { tx: insideRm.doorTx, ty: insideRm.doorTy } : undefined;
+        h.path = findTilePath(sim.grid, curT.tx, curT.ty, tile.tx, tile.ty, allowDoor);
         h.targetRoomId = null;
       } else {
         triggerHunterLungeScratch();
@@ -7479,6 +7599,7 @@ export function LyingFlatGame({
                   <button
                     type="button"
                     onClick={() => {
+                      lyingFlatBgm.stop(0.3);
                       resetPixelFx();
                       simRef.current = createFreshSimulation(
                         character,

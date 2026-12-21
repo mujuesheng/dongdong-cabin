@@ -285,12 +285,14 @@ export function getBuildingUpgradePreview(
         sp.rangeTiles !== undefined ? ` · ${formatCompactNum(sp.rangeTiles)}格` : '';
 
       let utilityTag = '';
-      if (normalized === 'spellAltar' && sp.pctMaxHpDamage) {
-        utilityTag = ` / ${(sp.pctMaxHpDamage * 100).toFixed(1)}%真伤`;
-      } else if (normalized === 'koiBell') {
-        utilityTag = ' / +16%光环';
-      } else if (sp.moveSlowPct) {
-        utilityTag = ` / ${Math.round(sp.moveSlowPct * 100)}%减速`;
+      if (curLv === 0) {
+        if (normalized === 'spellAltar' && sp.pctMaxHpDamage) {
+          utilityTag = ` / ${(sp.pctMaxHpDamage * 100).toFixed(1)}%真伤`;
+        } else if (normalized === 'koiBell') {
+          utilityTag = ' / +16%光环';
+        } else if (sp.moveSlowPct) {
+          utilityTag = ` / ${Math.round(sp.moveSlowPct * 100)}%减速`;
+        }
       }
 
       return {
@@ -341,15 +343,18 @@ export function getBuildingUpgradePreview(
 
     if (normalized === 'thorns') {
       const stepPct = Math.round((sp.reflectPct ?? 0.35) * 100);
+      const stepFlat = sp.reflectFlatDamage ?? 18;
       const curPct = stepPct * curLv;
       const nextPct = stepPct * nextLv;
+      const curFlat = stepFlat * curLv;
+      const nextFlat = stepFlat * nextLv;
       return {
         nextLevel: nextLv,
         goldCost: cost.gold,
         energyCost: cost.power,
-        currentStatLabel: curLv === 0 ? '未建造' : `反伤 ${curPct}%`,
-        nextStatLabel: `反伤 ${nextPct}%`,
-        deltaLabel: `+${nextPct - curPct}% 反伤`,
+        currentStatLabel: curLv === 0 ? '未建造' : `反伤 ${curPct}%+${curFlat}`,
+        nextStatLabel: `反伤 ${nextPct}%+${nextFlat}`,
+        deltaLabel: `+${nextPct - curPct}% / +${nextFlat - curFlat}固伤`,
         dpsPer100Gold: null,
         efficiencyBadge: classifyEconomyOrDefenseBadge(cost.power, nextLv, sp.maxLevel),
       };

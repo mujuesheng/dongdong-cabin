@@ -34,6 +34,15 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function isTopmostDialog(rootEl: HTMLElement | null): boolean {
+  if (!rootEl) return true;
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
+  );
+  const ownIdx = dialogs.indexOf(rootEl);
+  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+}
+
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
   if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
     modalEl.removeAttribute('data-px-fullscreen');
@@ -816,19 +825,17 @@ const LanternMatrixPuzzle: React.FC<{
     setLastFlipped(affected);
     if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
     flipTimerRef.current = window.setTimeout(() => setLastFlipped([]), 240);
-    setGrid((prev) => {
-      const next = [...prev];
-      for (const ni of affected) {
-        next[ni] = !next[ni];
-      }
-      if (next.every(Boolean)) {
-        setSolved(true);
-        onSolvedStateChange(true);
-        soundEngine.playSecretUnlock();
-      }
-      return next;
-    });
+    const next = [...grid];
+    for (const ni of affected) {
+      next[ni] = !next[ni];
+    }
+    setGrid(next);
     setMoves((m) => m + 1);
+    if (next.every(Boolean)) {
+      setSolved(true);
+      onSolvedStateChange(true);
+      soundEngine.playSecretUnlock();
+    }
   };
 
   return (
@@ -1154,10 +1161,13 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     setResetNonce((n) => n + 1);
   }, [isSolved]);
 
-  // Fullscreen-first Escape + H shortcut for hint toggle (guarded against editable inputs & IME)
+  // Fullscreen-first Escape + H shortcut for hint toggle (guarded against editable inputs, IME & external dialogs)
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) {
+        return;
+      }
+      if (!isTopmostDialog(stageRef.current)) {
         return;
       }
       if (ev.key === 'Escape') {

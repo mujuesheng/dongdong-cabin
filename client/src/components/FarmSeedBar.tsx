@@ -241,6 +241,11 @@ export function FarmSeedBar({
   const previewGrowMinutes = previewMetrics
     ? getDisplayGrowMinutes(previewMetrics.cropId, previewMetrics.growMinutes)
     : selectedGrowMinutes;
+  const previewProfitPerHour = previewMetrics
+    ? localFarmState.hasSprinkler
+      ? (previewMetrics.netProfit * 60) / previewGrowMinutes
+      : previewMetrics.profitPerHour
+    : 0;
 
   const canAffordSprinkler = honeyCoins >= SPRINKLER_COST;
   const autoOn = Boolean(localFarmState.autoManaged);
@@ -266,7 +271,9 @@ export function FarmSeedBar({
     } else {
       if (plot.stage === 0 && cid !== selectedId) {
         const prevCrop = FARM_CROPS.find((c) => c.id === cid);
-        const prevRefund = prevCrop ? Math.max(0, prevCrop.seedCost) : 0;
+        const prevRefund = prevCrop
+          ? Math.max(0, Math.min(prevCrop.seedCost, plot.paidSeedCost ?? 0))
+          : 0;
         plantableCount += 1;
         plantableNetCost += activeCrop.seedCost - prevRefund;
       }
@@ -647,7 +654,7 @@ export function FarmSeedBar({
                 </span>
               )}
               <span className="ml-auto font-mono text-[9.5px] font-bold text-[#78350f] tabular-nums">
-                +{previewMetrics.profitPerHour.toFixed(1)}币/时
+                +{previewProfitPerHour.toFixed(1)}币/时
               </span>
             </div>
           )}

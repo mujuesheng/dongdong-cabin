@@ -516,7 +516,10 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   const discoveredStars = Array.isArray(townMeta.discoveredStars)
     ? townMeta.discoveredStars.length
     : 0;
-  const equippedMealSnapshot = loopState.equippedMealBuffId ? 1 : 0;
+  const equippedMealSnapshot = toSafeNonNegInt(
+    loopState.mealsEquippedCount ?? (loopState.equippedMealBuffId ? 1 : 0),
+    0
+  );
   const dailyActivityCount = readDailyActivityCount(todayKey);
   const arcadeRecordSignature = readArcadeRecordSignature();
 

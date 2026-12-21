@@ -620,7 +620,10 @@ export function CharacterStudioModal({
       (!isNb3SpriteReady(activePlayerSpriteId) ||
         (includePetInAvatar && !isNb3SpriteReady(activePetSpriteId)))
     ) {
+      let pollAttempts = 0;
+      const MAX_POLL_ATTEMPTS = 50;
       pollTimer = window.setInterval(() => {
+        pollAttempts += 1;
         if (
           avatarThumbRef.current &&
           isNb3SpriteReady(activePlayerSpriteId) &&
@@ -637,6 +640,9 @@ export function CharacterStudioModal({
             window.clearInterval(pollTimer);
             pollTimer = null;
           }
+        } else if (pollAttempts >= MAX_POLL_ATTEMPTS && pollTimer !== null) {
+          window.clearInterval(pollTimer);
+          pollTimer = null;
         }
       }, 120);
     }
@@ -854,7 +860,9 @@ export function CharacterStudioModal({
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="魔法穿衣镜"
@@ -862,7 +870,6 @@ export function CharacterStudioModal({
       <div
         ref={modalRef}
         className="px-modal h-[min(94dvh,720px)] max-h-[96dvh] w-full max-w-5xl"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Warm Oak Cabin Header (Strictly Single-Line flex-nowrap) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5 sm:px-4">

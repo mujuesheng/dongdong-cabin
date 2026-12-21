@@ -456,6 +456,7 @@ export function LighthouseMysteryGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
@@ -1652,8 +1653,23 @@ export function LighthouseMysteryGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       if (e.key === 'Escape') {
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
@@ -1680,11 +1696,7 @@ export function LighthouseMysteryGame({
           setShowBacklog(false);
           return;
         }
-        if (activeMinigameRef.current) {
-          e.preventDefault();
-          handleMinigameClose();
-          return;
-        }
+        if (activeMinigameRef.current) return;
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -1877,7 +1889,6 @@ export function LighthouseMysteryGame({
     handleClimbStairs,
     handleConfirmReturnToLobby,
     handleExitLighthouse,
-    handleMinigameClose,
     handleRequestPuzzleHint,
     mobileMenuOpen,
     showBacklog,
@@ -2645,15 +2656,16 @@ export function LighthouseMysteryGame({
   // ---- 1998 Case Dossier / Notebook Modal ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const displayClues = phase === 'lobby' ? save.discoveredClues : foundClues;
     const totalClues = LIGHTHOUSE_CLUES.length;
-    const verifiedCount = LIGHTHOUSE_CLUES.filter((c) => foundClues.includes(c.id)).length;
+    const verifiedCount = LIGHTHOUSE_CLUES.filter((c) => displayClues.includes(c.id)).length;
     const pendingCount = Math.max(0, totalClues - verifiedCount);
     const cluePct = totalClues > 0 ? Math.round((verifiedCount / totalClues) * 100) : 0;
     const allComplete = totalClues > 0 && verifiedCount >= totalClues;
     const filteredClues = LIGHTHOUSE_CLUES.map((clue, idx) => ({
       clue,
       idx,
-      found: foundClues.includes(clue.id),
+      found: displayClues.includes(clue.id),
     })).filter((item) => {
       if (clueFilter === 'verified') return item.found;
       if (clueFilter === 'pending') return !item.found;
@@ -2675,7 +2687,12 @@ export function LighthouseMysteryGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowNotebook(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="1998 星光灯塔海难案卷"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowNotebook(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -2952,6 +2969,7 @@ export function LighthouseMysteryGame({
   if (phase === 'lobby') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="lighthouse"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#06101f] via-[#0b1f36] to-[#06101d] p-2 text-[var(--px-fg)]"
       >
@@ -3033,7 +3051,7 @@ export function LighthouseMysteryGame({
                 className="px-btn !min-h-[40px] !py-2 !text-xs"
               >
                 <BookOpen className="h-4 w-4" />
-                <span>海难案卷 ({foundClues.length}/{LIGHTHOUSE_CLUES.length})</span>
+                <span>海难案卷 ({save.discoveredClues.length}/{LIGHTHOUSE_CLUES.length})</span>
               </button>
             </div>
 
@@ -3100,6 +3118,7 @@ export function LighthouseMysteryGame({
   if (phase === 'ending') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="lighthouse"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#061224] via-[#0e2642] to-[#06101e] p-2 text-[var(--px-fg)]"
       >
@@ -3216,6 +3235,7 @@ export function LighthouseMysteryGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="lighthouse"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050c18] text-[var(--px-fg)]"
     >
@@ -4290,7 +4310,9 @@ export function LighthouseMysteryGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

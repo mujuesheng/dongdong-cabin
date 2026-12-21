@@ -7,6 +7,7 @@ import { PASSPORT_TITLES } from '../lib/townPassport';
 import { EDITION } from '../lib/editionConfig';
 import { PET_SPECIES_OPTIONS, SPECIES_OPTIONS } from '../lib/character';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
+import { getWorldZoneLockInfo, MAIN_STORY_CHANGED_EVENT } from '../lib/mainStoryScript';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getActiveDailyFortuneBlessing,
@@ -581,7 +582,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'pet',
     title: `${SPECIES_OPTIONS.length} 种福瑞物种 & ${PET_SPECIES_OPTIONS.length} 种萌宠工坊`,
     category: '形象与萌宠',
-    desc: `支持 ${SPECIES_OPTIONS.length} 种福瑞物种自由捏脸换装，内置角色工坊 256×256 像素头像导出 + 盲盒造型，搭配 ${PET_SPECIES_OPTIONS.length} 种像素萌宠（${PET_SPECIES_OPTIONS.map((p) => p.label).join('/')}），喂食梳毛陪玩升至 Lv.10！`,
+    desc: `支持 ${SPECIES_OPTIONS.length} 种福瑞物种与 7 套专属时装自由切换，内置角色工坊 256×256 像素头像导出 + 盲盒造型，搭配 ${PET_SPECIES_OPTIONS.length} 种像素萌宠（${PET_SPECIES_OPTIONS.map((p) => p.label).join('/')}），喂食梳毛陪玩升至 Lv.10！`,
     badgeText: '头像导出 · 盲盒',
     modal: 'pet',
   },
@@ -739,9 +740,11 @@ export function TownGuideModal({
     const bumpLive = () => setLiveRev((v) => v + 1);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     return () => {
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     };
   }, [open]);
 
@@ -805,6 +808,11 @@ export function TownGuideModal({
   };
 
   const handleJump = (zone: WorldZone) => {
+    const lockInfo = getWorldZoneLockInfo(zone);
+    if (!lockInfo.unlocked) {
+      soundEngine.playClick();
+      return;
+    }
     soundEngine.playDoorOpen();
     onJumpZone?.(zone);
     onClose();
@@ -845,21 +853,37 @@ export function TownGuideModal({
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 2xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
         {zones.map((zone) => {
           const meta = ZONE_HIGHLIGHTS[zone.id];
+          const lockInfo = getWorldZoneLockInfo(zone.id);
+          const isLocked = !lockInfo.unlocked;
           return (
             <div
               key={zone.id}
-              title={getGuideZoneDesc(zone)}
-              className="px-card group relative flex flex-col justify-between p-2.5"
+              title={isLocked ? `${lockInfo.lockReason} · ${getGuideZoneDesc(zone)}` : getGuideZoneDesc(zone)}
+              className={`px-card group relative flex flex-col justify-between p-2.5 ${
+                isLocked ? 'opacity-85' : ''
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                    <PixelUiIcon name={ZONE_PIXEL_ICON[zone.id]} size={16} />
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
+                      isLocked ? 'bg-[#e5d5b5]' : 'bg-[#fef3c7]'
+                    }`}
+                  >
+                    <PixelUiIcon name={isLocked ? 'lock' : ZONE_PIXEL_ICON[zone.id]} size={16} />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="truncate text-sm font-black text-[#3b210e]">{zone.name}</h4>
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="truncate text-sm font-black text-[#3b210e]">{zone.name}</h4>
+                      {isLocked && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#7c2d12] bg-[#fee2e2] px-1 py-0 text-[10px] font-black text-[#991b1b]">
+                          <PixelUiIcon name="lock" size={9} />
+                          <span>未解锁</span>
+                        </span>
+                      )}
+                    </div>
                     <p className="truncate text-xs font-medium text-[#754a26]">
-                      {meta.tagline}
+                      {isLocked ? lockInfo.lockReason : meta.tagline}
                     </p>
                   </div>
                 </div>
@@ -867,10 +891,14 @@ export function TownGuideModal({
                 <button
                   type="button"
                   onClick={() => handleJump(zone.id)}
-                  disabled={!onJumpZone}
-                  className="px-btn px-btn-accent shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={!onJumpZone || isLocked}
+                  title={isLocked ? lockInfo.lockReason : `前往 ${zone.name}`}
+                  className={`px-btn shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-55 ${
+                    isLocked ? '' : 'px-btn-accent'
+                  }`}
                 >
-                  <span>前往</span>
+                  {isLocked && <PixelUiIcon name="lock" size={11} />}
+                  <span>{isLocked ? '未解锁' : '前往'}</span>
                 </button>
               </div>
 
@@ -895,7 +923,9 @@ export function TownGuideModal({
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇·漫游百科指南与全站快捷导航' : '东东小镇·漫游百科指南与全站快捷导航'}
@@ -903,7 +933,6 @@ export function TownGuideModal({
       <div
         ref={modalRef}
         className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-4xl"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Slim Warm Oak Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-4">
@@ -1159,7 +1188,9 @@ export function TownGuideModal({
           {activeTab === 'features' && (
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
               {FEATURE_CARDS.map((card) => {
-                const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone);
+                const zoneLock = !card.modal && card.zone ? getWorldZoneLockInfo(card.zone) : null;
+                const isZoneLocked = Boolean(zoneLock && !zoneLock.unlocked);
+                const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone) && !isZoneLocked;
                 return (
                   <div
                     key={card.id}
@@ -1169,7 +1200,7 @@ export function TownGuideModal({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                            <PixelUiIcon name={card.icon} size={15} />
+                            <PixelUiIcon name={isZoneLocked ? 'lock' : card.icon} size={15} />
                           </span>
                           <h3 className="truncate text-sm font-black text-[#3b210e]">
                             {card.title}
@@ -1179,9 +1210,13 @@ export function TownGuideModal({
                           type="button"
                           onClick={() => handleOpenFeature(card)}
                           disabled={!canAction}
-                          className="px-btn px-btn-accent shrink-0 !min-h-[25px] !px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50"
+                          title={isZoneLocked ? zoneLock?.lockReason : undefined}
+                          className={`px-btn shrink-0 !min-h-[25px] !px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50 ${
+                            isZoneLocked ? '' : 'px-btn-accent'
+                          }`}
                         >
-                          <span>打开</span>
+                          {isZoneLocked && <PixelUiIcon name="lock" size={11} />}
+                          <span>{isZoneLocked ? '未解锁' : '打开'}</span>
                         </button>
                       </div>
 

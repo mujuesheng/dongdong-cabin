@@ -15,6 +15,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { recordDailyLoopPillar } from '../lib/townGameplayLoop';
 import {
   emitKoiBurst,
   emitKoiSplash,
@@ -621,6 +622,13 @@ export function FishingMiniGameModal({
 
       if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
       if (tab !== 'play') return;
+
+      const onInteractiveControl =
+        Boolean(target?.closest?.('button, a, [role="button"], [role="tab"]')) &&
+        !Boolean(target?.closest?.('[data-fishing-action="true"]'));
+      if (onInteractiveControl && (e.code === 'Space' || e.code === 'Enter')) {
+        return;
+      }
 
       const isReelKey =
         e.code === 'Space' ||
@@ -1253,6 +1261,7 @@ export function FishingMiniGameModal({
           sizeCm: sizeRoll.sizeCm,
           isCrownGiant: sizeRoll.isCrownGiant,
         });
+        recordDailyLoopPillar('fishing');
         setMeta(res.meta);
         setCoins(res.coinsTotal);
         setSessionCatches((n) => n + 1);
@@ -1423,7 +1432,9 @@ export function FishingMiniGameModal({
     <div
       data-px-theme="seaside"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="绒溪鱼塘 · 像素垂钓挑战"
@@ -1431,7 +1442,6 @@ export function FishingMiniGameModal({
       <div
         ref={modalRef}
         className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-[820px] sm:max-h-[94dvh]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header (strict single-line, zero subtitle) */}
         <div className="px-modal-head flex-nowrap px-3.5 py-1.5 sm:px-4">
@@ -1643,6 +1653,7 @@ export function FishingMiniGameModal({
                   {phase === 'reeling' || phase === 'bite' ? (
                     <button
                       type="button"
+                      data-fishing-action="true"
                       onPointerDown={(e) => {
                         e.preventDefault();
                         if (phase === 'bite') {
@@ -1669,6 +1680,7 @@ export function FishingMiniGameModal({
                   ) : (
                     <button
                       type="button"
+                      data-fishing-action="true"
                       disabled={phase === 'waiting'}
                       onClick={castLine}
                       className={`px-btn px-btn-accent w-full py-2 text-sm ${
@@ -1860,6 +1872,7 @@ export function FishingMiniGameModal({
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
+                        data-fishing-action="true"
                         onClick={castLine}
                         className="px-btn px-btn-accent flex-1 py-2 text-sm"
                       >
@@ -1892,6 +1905,7 @@ export function FishingMiniGameModal({
                     </p>
                     <button
                       type="button"
+                      data-fishing-action="true"
                       onClick={castLine}
                       className="px-btn px-btn-accent mt-3 px-5 py-2 text-sm"
                     >

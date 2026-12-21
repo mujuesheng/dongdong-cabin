@@ -965,6 +965,7 @@ export interface DreamHunterState {
   shockCdMs: number;
   shockAnimMs: number;
   slowMs: number;
+  slowPct?: number;
   hurtFlashMs: number;
   swipeAnimMs: number;
   facing: -1 | 1;
@@ -987,6 +988,7 @@ export interface LyingFlatProjectile {
   roomId: string;
   sourceKind: BuildingKind;
   slowMs?: number;
+  slowPct?: number;
   knockbackPx?: number;
   isChain?: boolean;
   lifeMs: number;

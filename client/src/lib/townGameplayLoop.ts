@@ -677,6 +677,8 @@ export interface GameplayLoopState {
   equippedMealBuffId: DungeonMealBuffId | null;
   equippedMealRecipeId?: string | null;
   equippedMealRecipeName: string | null;
+  /** Monotonic count of how many times a dungeon bento meal has been equipped from pantry. */
+  mealsEquippedCount?: number;
   /** Built Town Prosperity Coin-Sink projects. */
   builtProjects: ProsperityProjectId[];
   /** Claimed Main Story Chapter IDs (1..5). */
@@ -704,6 +706,7 @@ const DEFAULT_LOOP_STATE: GameplayLoopState = {
   equippedMealBuffId: null,
   equippedMealRecipeId: null,
   equippedMealRecipeName: null,
+  mealsEquippedCount: 0,
   builtProjects: [],
   claimedChapters: [],
   migratedLegacyPantry: false,
@@ -878,6 +881,12 @@ export function loadGameplayLoopState(): GameplayLoopState {
           ? parsed.equippedMealRecipeId
           : null,
       equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
+      mealsEquippedCount:
+        typeof parsed?.mealsEquippedCount === 'number' && Number.isFinite(parsed.mealsEquippedCount)
+          ? Math.max(0, Math.floor(parsed.mealsEquippedCount))
+          : parsed?.equippedMealBuffId
+            ? 1
+            : 0,
       builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
       claimedChapters: Array.isArray(parsed?.claimedChapters) ? [...parsed.claimedChapters] : [],
       migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
@@ -1163,6 +1172,7 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   st.equippedMealBuffId = buff.id;
   st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
+  st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
   saveGameplayLoopState(st);
 
   if (prevRecipeId !== recipe.id) {

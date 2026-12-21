@@ -576,6 +576,15 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function isTopmostDialog(rootEl: HTMLElement | null): boolean {
+  if (!rootEl) return true;
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
+  );
+  const ownIdx = dialogs.indexOf(rootEl);
+  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+}
+
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
   if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
     modalEl.removeAttribute('data-px-fullscreen');
@@ -976,6 +985,9 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           onPointerLeave={() => {
             holdDirRef.current = 0;
           }}
+          onPointerCancel={() => {
+            holdDirRef.current = 0;
+          }}
           className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -994,6 +1006,9 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
             holdDirRef.current = 0;
           }}
           onPointerLeave={() => {
+            holdDirRef.current = 0;
+          }}
+          onPointerCancel={() => {
             holdDirRef.current = 0;
           }}
           className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
@@ -1318,7 +1333,8 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     }
   }, [onSuccess, scheduleTimeout, stage]);
 
-  // Keyboard Space support in Stage 2 (guarded against editable inputs, modifiers & IME)
+  // Keyboard Space support in Stage 2 (guarded against editable inputs, modifiers, IME & external dialogs)
+  const clockworkContainerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (stage !== 2) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1334,6 +1350,9 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
       ) {
         return;
       }
+      if (!isTopmostDialog(clockworkContainerRef.current?.closest<HTMLElement>('[role="dialog"]') ?? null)) {
+        return;
+      }
       if (e.code === 'Space') {
         e.preventDefault();
         handleEngageRatchet();
@@ -1346,7 +1365,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
   const inPendulumZone = Math.abs(pendulumDeg) <= 24;
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div ref={clockworkContainerRef} className="flex flex-col items-center gap-3">
       {/* Stage Indicator */}
       <div className="flex items-center gap-2 text-xs">
         <span
@@ -1395,6 +1414,12 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
               }
               setDraggingWeight(false);
               tryLockWeight(weightPct);
+            }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingWeight(false);
             }}
           >
             {/* Brass Rail Housing */}
@@ -1960,6 +1985,12 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           }
           setDraggingScope(false);
         }}
+        onPointerCancel={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+          setDraggingScope(false);
+        }}
       >
         {/* Grid lines */}
         {[40, 85, 130].map((y) => (
@@ -2202,6 +2233,11 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
             }}
+            onPointerCancel={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+            }}
           >
             <defs>
               <radialGradient id="uvBeam" cx="50%" cy="50%" r="50%">
@@ -2296,6 +2332,12 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
                       }
                     }}
                     onPointerUp={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                      delete swipeStartYRef.current[idx];
+                    }}
+                    onPointerCancel={(e) => {
                       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                         e.currentTarget.releasePointerCapture(e.pointerId);
                       }
@@ -2899,6 +2941,12 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
             }}
             onPointerMove={handleWireMove}
             onPointerUp={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              setDraggingWire(false);
+            }}
+            onPointerCancel={(e) => {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
@@ -5481,6 +5529,11 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                         e.currentTarget.releasePointerCapture(e.pointerId);
                       }
                     }}
+                    onPointerCancel={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    }}
                   >
                     {/* Safe Emerald Zone Band (65%..85% from bottom) */}
                     <div
@@ -5573,7 +5626,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
   const { scheduleTimeout } = useSafeTimeouts();
 
   const handlePick = (plaque: (typeof RHYME_PLAQUES)[number]) => {
-    if (doneRef.current || selected.includes(plaque.id)) return;
+    if (doneRef.current || wrongFlash !== null || selected.includes(plaque.id)) return;
     const expectedOrder = selected.length + 1;
     if (plaque.order === expectedOrder) {
       minigameAudio.playNote(440 + expectedOrder * 75, 0.18, 'triangle');
@@ -6010,6 +6063,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const [showAssist, setShowAssist] = useState(false);
   const [showTip, setShowTip] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const firedRef = useRef(false);
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
@@ -6027,15 +6081,22 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     return () => window.clearTimeout(t);
   }, [gameId, clearAllTimeouts]);
 
-  // Fullscreen-first Escape & H hint toggle (guarded against editable inputs, modifiers & IME)
+  // Fullscreen-first Escape & H hint toggle (guarded against editable inputs, modifiers, IME & external dialogs)
   useEffect(() => {
     if (!gameId) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) {
         return;
       }
+      if (!isTopmostDialog(dialogRootRef.current)) {
+        return;
+      }
       if (e.key === 'Escape') {
-        if (e.repeat) return;
+        if (e.repeat) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (exitActiveModalFullscreen(modalRef.current)) {
           e.preventDefault();
           e.stopPropagation();
@@ -6044,9 +6105,9 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         if (document.fullscreenElement) {
           return;
         }
+        e.preventDefault();
+        e.stopPropagation();
         if (!completedBanner) {
-          e.preventDefault();
-          e.stopPropagation();
           soundEngine.playClick();
           onClose();
         }
@@ -6137,6 +6198,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="mystery"
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 [@media(min-height:680px)]:p-4"
       style={
@@ -6180,12 +6242,14 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
           </div>
           <button
             type="button"
+            disabled={completedBanner}
             onClick={() => {
+              if (completedBanner) return;
               soundEngine.playClick();
               onClose();
             }}
             aria-label="关闭机关"
-            className="px-close shrink-0"
+            className="px-close shrink-0 disabled:opacity-45"
           >
             <X className="w-4 h-4" />
           </button>
@@ -6256,11 +6320,13 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             )}
             <button
               type="button"
+              disabled={completedBanner}
               onClick={() => {
+                if (completedBanner) return;
                 soundEngine.playClick();
                 onClose();
               }}
-              className="px-btn min-h-0 px-2.5 py-1 text-[11px]"
+              className="px-btn min-h-0 px-2.5 py-1 text-[11px] disabled:opacity-45"
             >
               暂离
             </button>

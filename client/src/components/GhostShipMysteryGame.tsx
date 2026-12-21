@@ -646,6 +646,7 @@ export function GhostShipMysteryGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas & animation refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -2001,8 +2002,23 @@ export function GhostShipMysteryGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       if (e.key === 'Escape') {
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
@@ -2032,11 +2048,7 @@ export function GhostShipMysteryGame({
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) {
-          e.preventDefault();
-          handleMinigameClose();
-          return;
-        }
+        if (activeMinigame !== null) return;
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -2053,10 +2065,6 @@ export function GhostShipMysteryGame({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (stageModeRef.current === 'cutscene') {
-            e.preventDefault();
-            return;
-          }
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;
@@ -2209,7 +2217,6 @@ export function GhostShipMysteryGame({
     exitConfirmOpen,
     handleConfirmReturnToLobby,
     handleExitShip,
-    handleMinigameClose,
     mobileMenuOpen,
     showBacklog,
     showNotebook,
@@ -2785,7 +2792,12 @@ export function GhostShipMysteryGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowNotebook(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="珍珠航海手账与案情卷宗"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowNotebook(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -3060,6 +3072,7 @@ export function GhostShipMysteryGame({
 
     return (
       <div
+        ref={rootRef}
         data-px-theme="ghostship"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#040a18] via-[#0a1d3a] to-[#040c1a] p-2 text-[var(--px-fg)]"
       >
@@ -3201,6 +3214,7 @@ export function GhostShipMysteryGame({
     const minigamesDoneCount = (helmCalibrated ? 1 : 0) + (astrolabeAligned ? 1 : 0);
     return (
       <div
+        ref={rootRef}
         data-px-theme="ghostship"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#0d1d3a] via-[#262542] to-[#0a1222] p-2 text-[var(--px-fg)]"
       >
@@ -3332,6 +3346,7 @@ export function GhostShipMysteryGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="ghostship"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#040914] text-[var(--px-fg)]"
     >
@@ -4442,7 +4457,9 @@ export function GhostShipMysteryGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

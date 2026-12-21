@@ -2728,7 +2728,7 @@ export function GachaViewer3DModal({
           '--px-badge-fg': '#fde68a',
         } as React.CSSProperties
       }
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -2779,7 +2779,7 @@ export function GachaViewer3DModal({
         </div>
 
         {/* Main Content Area: Left 3D Turntable + Right Compact Shelf */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:overflow-hidden bg-[#15121d] md:grid-cols-[minmax(0,1fr)_316px] [[data-px-fullscreen=true]_&]:md:grid-cols-[minmax(0,1fr)_360px]">
           {/* Left Column: 3D Stage & Active Figurine Details */}
           <div className="flex min-h-0 flex-col border-b-2 border-[var(--px-ink)] md:border-r-2 md:border-b-0">
             {/* WebGL Viewport */}
@@ -2803,68 +2803,70 @@ export function GachaViewer3DModal({
                 </div>
               )}
 
-              {/* Top-left: 3 Showroom Lighting Atmosphere Presets */}
-              <div
-                className="pointer-events-auto absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label="展柜灯光氛围切换"
-              >
-                {STUDIO_ORDER.map((pid) => {
-                  const p = STUDIO_PRESETS[pid];
-                  const active = studioId === pid;
-                  return (
-                    <button
-                      key={pid}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setStudioId(pid);
-                      }}
-                      aria-pressed={active}
-                      data-active={active ? 'true' : undefined}
-                      className={`px-btn px-2 py-1 text-[11px] ${active ? 'px-btn-accent' : ''}`}
-                    >
-                      <PixelUiIcon name={p.icon} size={13} />
-                      <span>{p.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Top Stage Overlay Bar: Showroom Lighting Presets + Turntable Controls */}
+              <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-center justify-between gap-1.5">
+                <div
+                  className="pointer-events-auto flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="展柜灯光氛围切换"
+                >
+                  {STUDIO_ORDER.map((pid) => {
+                    const p = STUDIO_PRESETS[pid];
+                    const active = studioId === pid;
+                    return (
+                      <button
+                        key={pid}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setStudioId(pid);
+                        }}
+                        aria-pressed={active}
+                        data-active={active ? 'true' : undefined}
+                        className={`px-btn px-2 py-1 text-[11px] ${active ? 'px-btn-accent' : ''}`}
+                      >
+                        <PixelUiIcon name={p.icon} size={13} />
+                        <span>{p.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
-              {/* Top-right: Turntable Controls (Auto-Spin & Reset Hero View) */}
-              <div className="pointer-events-auto absolute top-2.5 right-2.5 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setAutoSpin((prev) => !prev);
-                  }}
-                  aria-pressed={autoSpin}
-                  data-active={autoSpin ? 'true' : undefined}
-                  title={autoSpin ? '点击暂停展台自动旋转' : '点击开启展台自动旋转'}
-                  className={`px-btn px-2 py-1 text-[11px] ${
-                    autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
-                  }`}
-                >
-                  {autoSpin ? (
-                    <Pause className="h-3 w-3 shrink-0" />
-                  ) : (
-                    <Play className="h-3 w-3 shrink-0" />
-                  )}
-                  <span>自动旋转</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetView}
-                  title="重置视角至正面展示角 (快捷键 R)"
-                  className="px-btn px-2 py-1 text-[11px]"
-                >
-                  <RotateCcw className="h-3 w-3 shrink-0" />
-                  <span className="hidden sm:inline">重置视角</span>
-                  <kbd className="border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold">
-                    R
-                  </kbd>
-                </button>
+                {/* Turntable Controls (Auto-Spin & Reset Hero View) */}
+                <div className="pointer-events-auto flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setAutoSpin((prev) => !prev);
+                    }}
+                    aria-pressed={autoSpin}
+                    data-active={autoSpin ? 'true' : undefined}
+                    title={autoSpin ? '点击暂停展台自动旋转' : '点击开启展台自动旋转'}
+                    className={`px-btn px-2 py-1 text-[11px] ${
+                      autoSpin ? '!border-emerald-300 !text-emerald-200' : ''
+                    }`}
+                  >
+                    {autoSpin ? (
+                      <Pause className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <Play className="h-3 w-3 shrink-0" />
+                    )}
+                    <span>自动旋转</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetView}
+                    title="重置视角至正面展示角 (快捷键 R)"
+                    className="px-btn px-2 py-1 text-[11px]"
+                  >
+                    <RotateCcw className="h-3 w-3 shrink-0" />
+                    <span className="hidden sm:inline">重置视角</span>
+                    <kbd className="border border-current/35 bg-black/35 px-1 text-[10px] leading-tight font-bold">
+                      R
+                    </kbd>
+                  </button>
+                </div>
               </div>
 
               {/* Unowned Lock Hint Banner */}
@@ -3106,7 +3108,7 @@ export function GachaViewer3DModal({
           </div>
 
           {/* Right Column: Compact Figurine Shelf */}
-          <div className="flex min-h-0 flex-col overflow-hidden bg-[#161320]">
+          <div className="flex min-h-[240px] flex-col bg-[#161320] md:min-h-0 md:overflow-hidden">
             {/* Top Controls: Pinned Avatar + Pity Gauge + Rarity Filter Pills */}
             <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:p-3">
               <button
@@ -3163,7 +3165,7 @@ export function GachaViewer3DModal({
                       <span className="font-bold text-purple-200">
                         {pityStats.allEpicPlusOwned
                           ? '史诗+全齐'
-                          : pityStats.epicRemaining === 0
+                          : pityStats.epicRemaining <= 1
                             ? '下抽必出'
                             : `还差 ${pityStats.epicRemaining} 抽`}
                       </span>
@@ -3187,7 +3189,7 @@ export function GachaViewer3DModal({
                       <span className="font-bold text-amber-200">
                         {pityStats.allLegendaryOwned
                           ? '传说全齐'
-                          : pityStats.legendaryRemaining === 0
+                          : pityStats.legendaryRemaining <= 1
                             ? '下抽必出'
                             : `还差 ${pityStats.legendaryRemaining} 抽`}
                       </span>

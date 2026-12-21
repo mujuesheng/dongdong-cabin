@@ -432,7 +432,8 @@ export function RoomDecoratorModal({
       className={`fixed inset-0 z-50 flex items-center justify-center p-1 transition-colors duration-200 sm:p-1.5 ${
         isPeekPreview ? 'bg-black/10' : 'bg-black/60'
       }`}
-      onClick={() => {
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (isPeekPreview) {
           soundEngine.playClick();
           setIsPeekPreview(false);
@@ -447,7 +448,6 @@ export function RoomDecoratorModal({
       {isPeekPreview && (
         <div
           className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
-          onClick={(e) => e.stopPropagation()}
         >
           <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">透视预览中 · 实时欣赏小屋</span>
@@ -470,7 +470,6 @@ export function RoomDecoratorModal({
         className={`px-modal max-h-[97dvh] w-full max-w-6xl transition-opacity duration-200 ${
           isPeekPreview ? 'pointer-events-none opacity-15' : 'opacity-100'
         }`}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Strictly Single-Line Header (zero <p> subtitle) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5">
@@ -624,7 +623,7 @@ export function RoomDecoratorModal({
                   />
                   <span>
                     {unlockedStyleCount === THEME_SETS.length
-                      ? '全系列 8/8 免费已解锁'
+                      ? `全系列 ${THEME_SETS.length}/${THEME_SETS.length} 免费已解锁`
                       : `已解锁 ${unlockedStyleCount}/${THEME_SETS.length} 系列`}
                   </span>
                 </span>

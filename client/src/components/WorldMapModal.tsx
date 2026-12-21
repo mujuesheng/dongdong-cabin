@@ -3641,7 +3641,9 @@ export function WorldMapModal({
     <div
       data-px-theme="atlas"
       className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3 [@media(max-height:500px)]:p-1"
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇探险图集' : '东东的小世界探险图集'}
@@ -3652,7 +3654,6 @@ export function WorldMapModal({
         style={{
           width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* ================= TOP GILDED WALNUT ATLAS HEADER (STRICTLY SINGLE-LINE FLEX-NOWRAP) ================= */}
         <div className="px-modal-head flex-nowrap items-center justify-between gap-2">

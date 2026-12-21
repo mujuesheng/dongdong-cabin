@@ -391,6 +391,7 @@ export function SnowstormManorGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas, header & animation refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1576,8 +1577,23 @@ export function SnowstormManorGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1588,7 +1604,7 @@ export function SnowstormManorGame({
       );
 
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+        if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -1601,7 +1617,7 @@ export function SnowstormManorGame({
           });
           return;
         }
-        if (activeDeathId !== null) return;
+        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
@@ -1635,10 +1651,6 @@ export function SnowstormManorGame({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (stageModeRef.current === 'cutscene' || liveRef.current.dawnAnimating) {
-            e.preventDefault();
-            return;
-          }
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;
@@ -1697,6 +1709,7 @@ export function SnowstormManorGame({
       }
 
       if (
+        !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -2541,13 +2554,15 @@ export function SnowstormManorGame({
   // ---- Shared 雪松古堡案卷与供词弹窗 ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const displayClues = phase === 'lobby' ? save.discoveredClues : sessionClues;
+    const displayTestimonies = phase === 'lobby' ? save.collectedTestimonies : sessionTestimonies;
     const totalClues = MANOR_CLUES.length;
-    const verifiedClueCount = MANOR_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const verifiedClueCount = MANOR_CLUES.filter((c) => displayClues.includes(c.id)).length;
     const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
     const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
     const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
     const filteredClues = MANOR_CLUES.filter((clue) => {
-      const found = sessionClues.includes(clue.id);
+      const found = displayClues.includes(clue.id);
       if (clueFilter === 'verified') return found;
       if (clueFilter === 'pending') return !found;
       return true;
@@ -2556,7 +2571,12 @@ export function SnowstormManorGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowNotebook(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="雪松古堡密室卷宗"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowNotebook(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -2641,7 +2661,7 @@ export function SnowstormManorGame({
               className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'testimonies' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
-              <span>嫌疑人供词（{sessionTestimonies.length}/{MANOR_TESTIMONIES.length}）</span>
+              <span>嫌疑人供词（{displayTestimonies.length}/{MANOR_TESTIMONIES.length}）</span>
             </button>
           </div>
 
@@ -2703,7 +2723,7 @@ export function SnowstormManorGame({
                   </div>
                 ) : (
                   filteredClues.map((clue) => {
-                    const found = sessionClues.includes(clue.id);
+                    const found = displayClues.includes(clue.id);
                     return (
                       <div
                         key={clue.id}
@@ -2768,7 +2788,7 @@ export function SnowstormManorGame({
               </>
             ) : (
               MANOR_TESTIMONIES.map((t) => {
-                const heard = sessionTestimonies.includes(t.id);
+                const heard = displayTestimonies.includes(t.id);
                 return (
                   <div
                     key={t.id}
@@ -2828,12 +2848,11 @@ export function SnowstormManorGame({
     const savedClueCount = save.discoveredClues.length;
     const savedAct = computeCurrentAct(save.discoveredClues, save.completedMinigames);
     const hasInProgressRun =
-      (savedClueCount > 0 || save.completedMinigames.length > 0) &&
-      !save.cleared &&
-      savedClueCount < MANOR_CLUES.length;
+      (savedClueCount > 0 || save.completedMinigames.length > 0) && !save.cleared;
 
     return (
       <div
+        ref={rootRef}
         data-px-theme="manor"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#070b18] via-[#10182d] to-[#080d19] p-2 text-[var(--px-fg)]"
       >
@@ -2974,6 +2993,7 @@ export function SnowstormManorGame({
   if (phase === 'ending') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="manor"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#171226] via-[#261c2c] to-[#0d101c] p-2 text-[var(--px-fg)]"
       >
@@ -3099,6 +3119,7 @@ export function SnowstormManorGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="manor"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#060913] text-[var(--px-fg)]"
     >
@@ -4116,7 +4137,9 @@ export function SnowstormManorGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -4168,7 +4191,12 @@ export function SnowstormManorGame({
       {showWineTrapPrompt && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
-          onClick={() => setShowWineTrapPrompt(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="禁忌试探：未验毒的黑莓酒杯"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowWineTrapPrompt(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

@@ -480,6 +480,7 @@ export function MidnightZooGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Canvas, header & animation refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -1639,8 +1640,23 @@ export function MidnightZooGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -1693,10 +1709,6 @@ export function MidnightZooGame({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (stageModeRef.current === 'cutscene') {
-            e.preventDefault();
-            return;
-          }
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;
@@ -1742,6 +1754,7 @@ export function MidnightZooGame({
       }
 
       if (
+        !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -2425,7 +2438,12 @@ export function MidnightZooGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowNotebook(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="00:04 迷案调查档案袋"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowNotebook(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -2737,6 +2755,7 @@ export function MidnightZooGame({
     const hasMidRun = !save.cleared && (savedClueCount > 0 || completedMinigames.length > 0);
     return (
       <div
+        ref={rootRef}
         data-px-theme="zoo"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#060a18] via-[#0d1934] to-[#060c1a] p-2 text-[var(--px-fg)]"
       >
@@ -2877,6 +2896,7 @@ export function MidnightZooGame({
   if (phase === 'ending') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="zoo"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#161530] via-[#2b2038] to-[#0d1222] p-2 text-[var(--px-fg)]"
       >
@@ -2996,6 +3016,7 @@ export function MidnightZooGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="zoo"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#050915] text-[var(--px-fg)]"
     >
@@ -4050,7 +4071,9 @@ export function MidnightZooGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

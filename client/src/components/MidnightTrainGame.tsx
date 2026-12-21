@@ -402,6 +402,7 @@ export function MidnightTrainGame({
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
   // Live animation & DOM refs
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
@@ -848,6 +849,8 @@ export function MidnightTrainGame({
           .map((c) => c.id);
       }
       inspectedByCarriageRef.current = preInspected;
+      inspectedCluesRef.current = [];
+      setInspectedClues([]);
       hintPulseUntilRef.current = 0;
       hintClickRef.current = { key: '', tier: 0 };
 
@@ -1536,8 +1539,23 @@ export function MidnightTrainGame({
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
+    const hasExternalDialog = () => {
+      const root = rootRef.current;
+      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+      for (let i = 0; i < dialogs.length; i += 1) {
+        const dialog = dialogs[i];
+        if (root && root.contains(dialog)) continue;
+        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+        const style = window.getComputedStyle(dialog);
+        if (style.display !== 'none' && style.visibility !== 'hidden') {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
       if (e.key === 'Escape') {
         if (e.repeat || e.defaultPrevented) return;
         const fullscreenModal = document.querySelector<HTMLElement>(
@@ -1564,11 +1582,7 @@ export function MidnightTrainGame({
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) {
-          e.preventDefault();
-          handleMinigameClose();
-          return;
-        }
+        if (activeMinigame !== null) return;
         if (loungeOpen) {
           e.preventDefault();
           setLoungeOpen(false);
@@ -1665,7 +1679,19 @@ export function MidnightTrainGame({
       }
 
       if (e.key === 'Tab') {
-        if (activeMinigame !== null || activeDeathId !== null || showBacklog) return;
+        if (
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey ||
+          activeMinigame !== null ||
+          activeDeathId !== null ||
+          showBacklog ||
+          loungeOpen ||
+          showArchive ||
+          mobileMenuOpen
+        ) {
+          return;
+        }
         e.preventDefault();
         toolsMenuRef.current?.removeAttribute('open');
         setShowManual((v) => {
@@ -1758,7 +1784,6 @@ export function MidnightTrainGame({
     handleConfirmReturnToLobby,
     handleExitTrain,
     handleGoNextCarriage,
-    handleMinigameClose,
     handleTriggerHint,
     loungeOpen,
     mobileMenuOpen,
@@ -2267,7 +2292,12 @@ export function MidnightTrainGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowManual(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="K404 列车守则与线索手账"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowManual(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-2xl"
@@ -2530,7 +2560,12 @@ export function MidnightTrainGame({
     return (
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2"
-        onClick={() => setShowArchive(false)}
+        role="dialog"
+        aria-modal="true"
+        aria-label="K404 怪谈异常档案"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) setShowArchive(false);
+        }}
       >
         <div
           className="px-modal max-h-[96dvh] w-full max-w-3xl"
@@ -2663,6 +2698,7 @@ export function MidnightTrainGame({
   if (phase === 'lobby') {
     return (
       <div
+        ref={rootRef}
         data-px-theme="train"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#0d1924] to-slate-950 p-2 text-[var(--px-fg)]"
       >
@@ -2855,6 +2891,7 @@ export function MidnightTrainGame({
     const ending = TRAIN_ENDINGS.dawn;
     return (
       <div
+        ref={rootRef}
         data-px-theme="train"
         className="game-no-select relative flex h-dvh w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-[#1a1a32] to-slate-950 p-2 text-[var(--px-fg)]"
       >
@@ -3010,6 +3047,7 @@ export function MidnightTrainGame({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="train"
       className="game-no-select relative flex h-dvh w-screen flex-col overflow-hidden bg-[#070a14] text-[var(--px-fg)]"
     >
@@ -4027,7 +4065,9 @@ export function MidnightTrainGame({
           role="dialog"
           aria-modal="true"
           aria-label="确认返回大厅"
-          onClick={() => setExitConfirmOpen(false)}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setExitConfirmOpen(false);
+          }}
         >
           <div
             data-no-fullscreen="true"

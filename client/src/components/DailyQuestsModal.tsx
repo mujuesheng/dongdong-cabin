@@ -378,6 +378,9 @@ export function DailyQuestsModal({
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
+          modalEl
+            .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+            ?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
@@ -508,6 +511,27 @@ export function DailyQuestsModal({
   );
 
   const bonusPct = Math.max(0, Math.round((bonusBreakdown.totalMult - 1) * 100));
+  const comboBonusPct = Math.max(
+    0,
+    Math.round((loopSummary.effectiveDailyMult - 1) * 100)
+  );
+
+  const comboBonusTooltip = useMemo(() => {
+    const parts: string[] = [];
+    if (loopSummary.prosperityDailyMult > 1) {
+      parts.push(
+        `庭院喷泉 +${Math.round((loopSummary.prosperityDailyMult - 1) * 100)}%`
+      );
+    }
+    if (loopSummary.streakBonusMult > 1) {
+      parts.push(
+        `连环 ${loopSummary.streakDays} 天 +${Math.round((loopSummary.streakBonusMult - 1) * 100)}%`
+      );
+    }
+    return parts.length > 0
+      ? `日常连携赏金实时加成：${parts.join(' · ')}`
+      : '连续每日活跃或建造庭院喷泉可叠加连携赏金加成';
+  }, [loopSummary]);
 
   const bonusBreakdownTooltip = useMemo(() => {
     const parts: string[] = [];
@@ -669,11 +693,11 @@ export function DailyQuestsModal({
                   <span>今日 {loopSummary.comboCount} / {DAILY_LOOP_PILLARS.length} 环</span>
                 </span>
                 <span
-                  title={bonusBreakdownTooltip}
+                  title={comboBonusTooltip}
                   className="hidden text-[11px] font-semibold text-[#fde59c]/90 lg:inline"
                 >
-                  {bonusPct > 0
-                    ? `连击/羁绊加成 +${bonusPct}% · 串联不同日常领叠加赏金`
+                  {comboBonusPct > 0
+                    ? `连击/繁荣加成 +${comboBonusPct}% · 串联不同日常领叠加赏金`
                     : '完成 2 / 3 / 5 项不同日常可领额外蜜罐币'}
                 </span>
               </div>
