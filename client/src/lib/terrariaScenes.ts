@@ -524,6 +524,36 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       });
       // L2: Pixel-exact extracted wooden fishing pier + glowing lantern + tackle box + rod
       drawModularSpriteBottom(ctx, 'buildings', 'ext_pond_pier', 428.2, 271.5, 163.5, 103);
+      // L2b: Subtle integer-pixel submerged piling shadows & animated waterline foam/ripples (y=269..274, zero shadowBlur)
+      ctx.save();
+      const pierPilingXs = [355, 386, 415, 444, 464] as const;
+      const pierRippleStep = Math.floor(s.timeMs / 280);
+      // Soft dark-teal water contact shadow band beneath the pier overhang
+      ctx.fillStyle = 'rgba(12, 42, 64, 0.34)';
+      ctx.fillRect(348, 269, 118, 2);
+      ctx.fillStyle = 'rgba(12, 42, 64, 0.20)';
+      ctx.fillRect(350, 271, 114, 2);
+      for (let pIdx = 0; pIdx < pierPilingXs.length; pIdx++) {
+        const px0 = pierPilingXs[pIdx]!;
+        const rippleShift = ((pierRippleStep + pIdx) % 3) - 1;
+        // Submerged wooden piling shadow & reflection stub (y=269..274)
+        ctx.fillStyle = 'rgba(15, 35, 56, 0.42)';
+        ctx.fillRect(px0 - 3, 269, 6, 3);
+        ctx.fillStyle = 'rgba(15, 35, 56, 0.24)';
+        ctx.fillRect(px0 - 2 + rippleShift, 272, 5, 2);
+        // Gentle animated pale-aqua waterline foam collar kissing each piling
+        ctx.fillStyle = 'rgba(224, 247, 255, 0.62)';
+        ctx.fillRect(px0 - 5 + rippleShift, 270, 10, 1);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.38)';
+        ctx.fillRect(px0 - 7 - rippleShift, 272, 14, 1);
+      }
+      // Subtle animated lapping waterline glints under the pier span (y=273..274)
+      const glintShift = (pierRippleStep % 4) - 1;
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.32)';
+      ctx.fillRect(364 + glintShift, 273, 18, 1);
+      ctx.fillRect(400 - glintShift, 274, 16, 1);
+      ctx.fillRect(434 + glintShift, 273, 14, 1);
+      ctx.restore();
     } else if (s.zone === 'farm') {
       // L1: Independent 100% complete unclipped seasonal swaying trees (layered naturally with zero cropped edges!)
       drawSwayingIndependentTree(ctx, 'props', deciduousTree, 18, 236, 62, 60, s.timeMs, {

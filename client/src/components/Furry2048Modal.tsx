@@ -648,6 +648,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
   const allocTileId = useCallback(() => {
@@ -1048,11 +1049,23 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     [allocTileId, pushToast, scheduleTimer]
   );
 
-  // Keyboard controls: WASD + Arrow keys + ESC
+  // Keyboard controls: Fullscreen-first ESC + WASD + Arrow keys
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1153,6 +1166,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       `}</style>
 
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label="福瑞萌宠 2048 进化合成"
@@ -1187,20 +1201,20 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head flex-wrap px-3.5 sm:px-4 py-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-8 !w-8" />
-            <div className="min-w-0 flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <PixelArcadeCartridgeIcon id="furry2048" size={24} className="!h-7 !w-7 shrink-0" />
+            <div className="min-w-0 flex items-center gap-2 flex-nowrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate whitespace-nowrap">
                 福瑞萌宠 2048 进化合成
               </h2>
-              <span className="px-plate hidden sm:inline-flex text-[11px] text-amber-200">
+              <span className="px-plate hidden sm:inline-flex shrink-0 whitespace-nowrap text-[11px] text-amber-200">
                 <Sparkles className="w-3 h-3" /> 11 阶萌宠进化
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <div
               className="px-plate py-1 text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"

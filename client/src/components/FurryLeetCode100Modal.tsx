@@ -398,6 +398,7 @@ export function FurryLeetCode100Modal({
   const copyResetTimerRef = useRef<number | null>(null);
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
+  const activeSubmissionSeqRef = useRef(0);
 
   const solvedSet = useMemo(() => new Set(save.solvedIds), [save.solvedIds]);
   const starredSet = useMemo(() => new Set(save.starredIds), [save.starredIds]);
@@ -473,12 +474,16 @@ export function FurryLeetCode100Modal({
     return map;
   }, [solvedSet]);
 
-  // Sync coins & reset session stats when opened
+  // Sync coins & reset session stats when opened; invalidate in-flight async submissions on close
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setSessionAttempts(0);
       setSessionAcCount(0);
+    } else {
+      activeSubmissionSeqRef.current += 1;
+      setRunning(false);
+      setReviewing(false);
     }
   }, [open]);
 
@@ -505,6 +510,9 @@ export function FurryLeetCode100Modal({
 
   const selectProblem = useCallback((id: number) => {
     soundEngine.playClick();
+    activeSubmissionSeqRef.current += 1;
+    setRunning(false);
+    setReviewing(false);
     setSelectedId(id);
     setShowHint(false);
     setShowSolution(false);
@@ -569,139 +577,153 @@ export function FurryLeetCode100Modal({
       setNonJsNotice(true);
       return;
     }
+    const seq = ++activeSubmissionSeqRef.current;
+    setReviewing(false);
     setNonJsNotice(false);
     setRunning(true);
     setAcCoinReward(null);
     soundEngine.playClick();
 
-    const result = await runLeetCodeJS(currentProblem, currentCode);
-    if (!mountedRef.current) return;
-    setRunning(false);
-    setJudgeResult(result);
-    setLastCoachEvent('judge');
-    setSessionAttempts((n) => n + 1);
-    if (result.status === 'AC') {
-      setSessionAcCount((n) => n + 1);
-    }
-    const firstFail = result.cases.findIndex((c) => !c.passed);
-    setSelectedCaseIdx(firstFail >= 0 ? firstFail : 0);
-
-    const prev = saveRef.current;
-    const todayKey = getLocalDateKey();
-    const prevRepeatCount = prev.repeatAcDate === todayKey ? (prev.repeatAcCount ?? 0) : 0;
-
-    if (result.status === 'AC') {
-      soundEngine.playSecretUnlock();
-      koiRef.current?.victoryShower(0.5, 0.25, 44, true);
-
-      const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
-      const isDistinctFromPrevAc = prev.lastAcProblemId !== currentProblem.id;
-      let nextStreak = prev.acStreak ?? 0;
-      let nextBestStreak = prev.bestAcStreak ?? 0;
-      if (isFirstAc || isDistinctFromPrevAc) {
-        nextStreak = nextStreak + 1;
-        nextBestStreak = Math.max(nextBestStreak, nextStreak);
+    try {
+      const result = await runLeetCodeJS(currentProblem, currentCode);
+      if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
+      setJudgeResult(result);
+      setLastCoachEvent('judge');
+      setSessionAttempts((n) => n + 1);
+      if (result.status === 'AC') {
+        setSessionAcCount((n) => n + 1);
       }
+      const firstFail = result.cases.findIndex((c) => !c.passed);
+      setSelectedCaseIdx(firstFail >= 0 ? firstFail : 0);
 
-      const rewardItems: CoinRewardItem[] = [];
-      let nextRepeatDate = prev.repeatAcDate === todayKey ? todayKey : prev.repeatAcDate;
-      let nextRepeatCount = prevRepeatCount;
-      let nextDailyDate = prev.lastDailyAcDate;
+      const prev = saveRef.current;
+      const todayKey = getLocalDateKey();
+      const prevRepeatCount = prev.repeatAcDate === todayKey ? (prev.repeatAcCount ?? 0) : 0;
 
-      if (isFirstAc) {
-        rewardItems.push({
-          label: `首次 AC (${DIFF_META[currentProblem.difficulty].label})`,
-          amount: DIFF_REWARD[currentProblem.difficulty],
-        });
-      } else if (prevRepeatCount < REPEAT_AC_DAILY_LIMIT) {
-        nextRepeatDate = todayKey;
-        nextRepeatCount = prevRepeatCount + 1;
-        rewardItems.push({
-          label: `复刷巩固 (${nextRepeatCount}/${REPEAT_AC_DAILY_LIMIT})`,
-          amount: REPEAT_AC_COIN,
-        });
-      }
+      if (result.status === 'AC') {
+        soundEngine.playSecretUnlock();
+        koiRef.current?.victoryShower(0.5, 0.25, 44, true);
 
-      if (
-        nextStreak >= 2 &&
-        (isFirstAc || (isDistinctFromPrevAc && prevRepeatCount < REPEAT_AC_DAILY_LIMIT))
-      ) {
-        const streakCoin = 4 * Math.min(nextStreak, 6);
-        rewardItems.push({
-          label: `✦ ${nextStreak}连胜加成`,
-          amount: streakCoin,
-        });
-      }
+        const isFirstAc = !prev.solvedIds.includes(currentProblem.id);
+        const isDistinctFromPrevAc = prev.lastAcProblemId !== currentProblem.id;
+        let nextStreak = prev.acStreak ?? 0;
+        let nextBestStreak = prev.bestAcStreak ?? 0;
+        if (isFirstAc || isDistinctFromPrevAc) {
+          nextStreak = nextStreak + 1;
+          nextBestStreak = Math.max(nextBestStreak, nextStreak);
+        }
 
-      if (prev.lastDailyAcDate !== todayKey) {
-        nextDailyDate = todayKey;
-        rewardItems.push({
-          label: '每日首 AC 打卡',
-          amount: DAILY_AC_CHECKIN_COIN,
-        });
-      }
+        const rewardItems: CoinRewardItem[] = [];
+        let nextRepeatDate = prev.repeatAcDate === todayKey ? todayKey : prev.repeatAcDate;
+        let nextRepeatCount = prevRepeatCount;
+        let nextDailyDate = prev.lastDailyAcDate;
 
-      const nextSave: LC100SaveData = {
-        ...prev,
-        solvedIds: isFirstAc ? [...prev.solvedIds, currentProblem.id] : prev.solvedIds,
-        acStreak: nextStreak,
-        bestAcStreak: nextBestStreak,
-        lastAcProblemId: currentProblem.id,
-        lastDailyAcDate: nextDailyDate,
-        repeatAcDate: nextRepeatDate,
-        repeatAcCount: nextRepeatCount,
-      };
-      saveRef.current = nextSave;
-      setSave(nextSave);
+        if (isFirstAc) {
+          rewardItems.push({
+            label: `首次 AC (${DIFF_META[currentProblem.difficulty].label})`,
+            amount: DIFF_REWARD[currentProblem.difficulty],
+          });
+        } else if (prevRepeatCount < REPEAT_AC_DAILY_LIMIT) {
+          nextRepeatDate = todayKey;
+          nextRepeatCount = prevRepeatCount + 1;
+          rewardItems.push({
+            label: `复刷巩固 (${nextRepeatCount}/${REPEAT_AC_DAILY_LIMIT})`,
+            amount: REPEAT_AC_COIN,
+          });
+        }
 
-      const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
-      if (totalEarned > 0) {
-        const updatedCoins = addTownHoneyCoins(totalEarned);
-        setHoneyCoins(updatedCoins);
-        setAcCoinReward({ total: totalEarned, items: rewardItems });
-      }
-    } else {
-      soundEngine.playHurt();
-      if ((prev.acStreak ?? 0) !== 0) {
+        if (
+          nextStreak >= 2 &&
+          (isFirstAc || (isDistinctFromPrevAc && prevRepeatCount < REPEAT_AC_DAILY_LIMIT))
+        ) {
+          const streakCoin = 4 * Math.min(nextStreak, 6);
+          rewardItems.push({
+            label: `✦ ${nextStreak}连胜加成`,
+            amount: streakCoin,
+          });
+        }
+
+        if (prev.lastDailyAcDate !== todayKey) {
+          nextDailyDate = todayKey;
+          rewardItems.push({
+            label: '每日首 AC 打卡',
+            amount: DAILY_AC_CHECKIN_COIN,
+          });
+        }
+
         const nextSave: LC100SaveData = {
           ...prev,
-          acStreak: 0,
+          solvedIds: isFirstAc ? [...prev.solvedIds, currentProblem.id] : prev.solvedIds,
+          acStreak: nextStreak,
+          bestAcStreak: nextBestStreak,
+          lastAcProblemId: currentProblem.id,
+          lastDailyAcDate: nextDailyDate,
+          repeatAcDate: nextRepeatDate,
+          repeatAcCount: nextRepeatCount,
         };
         saveRef.current = nextSave;
         setSave(nextSave);
+
+        const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
+        if (totalEarned > 0) {
+          const updatedCoins = addTownHoneyCoins(totalEarned);
+          setHoneyCoins(updatedCoins);
+          setAcCoinReward({ total: totalEarned, items: rewardItems });
+        }
+      } else {
+        soundEngine.playHurt();
+        if ((prev.acStreak ?? 0) !== 0) {
+          const nextSave: LC100SaveData = {
+            ...prev,
+            acStreak: 0,
+          };
+          saveRef.current = nextSave;
+          setSave(nextSave);
+        }
+      }
+    } finally {
+      if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
+        setRunning(false);
       }
     }
   }, [running, language, currentProblem, currentCode]);
 
   const handleAiReview = useCallback(async () => {
     if (reviewing) return;
+    const seq = ++activeSubmissionSeqRef.current;
+    setRunning(false);
     soundEngine.playClick();
     setReviewing(true);
     setReviewCoinReward(null);
-    const review = await reviewLeetCodeSolution(
-      currentProblem,
-      language,
-      currentCode,
-      language === 'js' ? judgeResult : null,
-    );
-    if (!mountedRef.current) return;
-    setReviewing(false);
-    setAiReview(review);
-    setLastCoachEvent('review');
+    try {
+      const review = await reviewLeetCodeSolution(
+        currentProblem,
+        language,
+        currentCode,
+        language === 'js' ? judgeResult : null,
+      );
+      if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
+      setAiReview(review);
+      setLastCoachEvent('review');
 
-    const prev = saveRef.current;
-    const prevReviewed = prev.reviewedIds ?? [];
-    if (!prevReviewed.includes(currentProblem.id)) {
-      const nextSave: LC100SaveData = {
-        ...prev,
-        reviewedIds: [...prevReviewed, currentProblem.id],
-      };
-      saveRef.current = nextSave;
-      setSave(nextSave);
-      const updatedCoins = addTownHoneyCoins(AI_REVIEW_BONUS_COIN);
-      setHoneyCoins(updatedCoins);
-      setReviewCoinReward(AI_REVIEW_BONUS_COIN);
-      soundEngine.playHeal();
+      const prev = saveRef.current;
+      const prevReviewed = prev.reviewedIds ?? [];
+      if (!prevReviewed.includes(currentProblem.id)) {
+        const nextSave: LC100SaveData = {
+          ...prev,
+          reviewedIds: [...prevReviewed, currentProblem.id],
+        };
+        saveRef.current = nextSave;
+        setSave(nextSave);
+        const updatedCoins = addTownHoneyCoins(AI_REVIEW_BONUS_COIN);
+        setHoneyCoins(updatedCoins);
+        setReviewCoinReward(AI_REVIEW_BONUS_COIN);
+        soundEngine.playHeal();
+      }
+    } finally {
+      if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
+        setReviewing(false);
+      }
     }
   }, [reviewing, currentProblem, language, currentCode, judgeResult]);
 
@@ -835,7 +857,7 @@ export function FurryLeetCode100Modal({
       };
     }
     if (lastCoachEvent === 'review' && aiReview) {
-      const bonusNote = reviewCoinReward ? `（AI 点评首领 +${reviewCoinReward} 蜂蜜币已入账！）` : '';
+      const bonusNote = reviewCoinReward ? `（AI 点评首领 +${reviewCoinReward} 蜜罐币已入账！）` : '';
       return aiReview.score >= 85
         ? {
             text: `代码漂亮得像教科书！AI 评分 ${aiReview.score} 分，大厂面试稳稳拿捏～✦${bonusNote}`,
@@ -873,7 +895,7 @@ export function FurryLeetCode100Modal({
     }
     if (nonJsNotice) {
       return {
-        text: 'C++/Python 练习也能点「AI 代码点评」领 +2 蜂蜜币奖励哦，或者切回 JS 秒跑沙箱！',
+        text: 'C++/Python 练习也能点「AI 代码点评」领 +2 蜜罐币奖励哦，或者切回 JS 秒跑沙箱！',
         cls: 'border-amber-400/45 bg-amber-500/12 text-amber-100',
       };
     }
@@ -1065,7 +1087,12 @@ export function FurryLeetCode100Modal({
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-[65] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
     >
       <div
         ref={modalRef}
@@ -1073,7 +1100,6 @@ export function FurryLeetCode100Modal({
         aria-modal="true"
         aria-label="力扣热题 100 · 在线刷题与自动判题工坊"
         className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1440px] bg-[#0b0f1e] text-slate-100"
-        onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
@@ -1155,7 +1181,7 @@ export function FurryLeetCode100Modal({
 
             <span
               className="px-plate inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-amber-200 whitespace-nowrap"
-              title="首次 AC：简单 +12 / 中等 +22 / 困难 +36 蜂蜜币 · 连胜 +4~24 · 每日首AC +15 · 复刷 +3 · AI点评 +2"
+              title="首次 AC：简单 +12 / 中等 +22 / 困难 +36 蜜罐币 · 连胜 +4~24 · 每日首AC +15 · 复刷 +3 · AI点评 +2"
             >
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>

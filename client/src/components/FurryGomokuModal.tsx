@@ -1817,6 +1817,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     <div
       data-px-theme="manor-purified"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞星辰五子棋"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1945,28 +1948,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 </span>
               </div>
 
-              {/* Crisp Segmented Difficulty Strip */}
-              <div className="grid grid-cols-3 gap-1 mb-1.5" role="group" aria-label="AI 难度选择">
-                {OPPONENTS.map((opp) => {
-                  const selected = opp.id === opponentId;
-                  return (
-                    <button
-                      key={`diff-${opp.id}`}
-                      type="button"
-                      onClick={() => startNewGame(opp.id, playerSide)}
-                      className={`border-2 py-1 text-[11px] font-extrabold transition-all cursor-pointer ${
-                        selected
-                          ? `bg-gradient-to-b ${opp.activeTabClass} shadow-[2px_2px_0_var(--px-ink)]`
-                          : 'border-[var(--px-ink)] bg-[#1c1109] text-amber-100/75 hover:border-amber-400/70 hover:bg-[#2b1a0e]'
-                      }`}
-                    >
-                      {opp.tierLabel} {opp.stars}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
+              {/* Single Unified 3-Column AI Difficulty & Opponent Selector */}
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="AI 难度与对手选择">
                 {OPPONENTS.map((opp) => {
                   const selected = opp.id === opponentId;
                   const wins = stats.winsByOpponent[opp.id] ?? 0;
@@ -1981,6 +1964,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                           : 'border-[var(--px-ink)] bg-[#22140c] text-amber-100/80 hover:border-amber-400/70 hover:bg-[#331e11]'
                       }`}
                     >
+                      <span className="mb-1 text-[10px] font-extrabold leading-none tracking-tight opacity-90">
+                        {opp.tierLabel} {opp.stars}
+                      </span>
                       <StorySpeakerPortrait
                         speakerId={
                           opp.id === 'puppy'

@@ -487,6 +487,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const [elapsedMs, setElapsedMs] = useState(0);
   const startTimeRef = useRef<number | null>(null);
+  const elapsedBeforePauseRef = useRef<number>(0);
   const revealBatchRef = useRef(0);
 
   const [isPressingCell, setIsPressingCell] = useState(false);
@@ -548,6 +549,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       setBoard(createEmptyBoard(target.rows, target.cols));
       setStatus('ready');
       setElapsedMs(0);
+      elapsedBeforePauseRef.current = 0;
       startTimeRef.current = null;
       revealBatchRef.current = 0;
       setFreeHintsLeft(target.freeHints);
@@ -641,19 +643,28 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, resetGame]);
 
-  // High-precision game timer while playing & modal is open
+  // High-precision game timer while playing & modal is open; pauses cleanly when closed mid-game
   useEffect(() => {
-    if (!open || status !== 'playing') return;
+    if (!open || status !== 'playing') {
+      if (startTimeRef.current !== null) {
+        const accumulated =
+          elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current);
+        elapsedBeforePauseRef.current = accumulated;
+        startTimeRef.current = null;
+        setElapsedMs(accumulated);
+      }
+      return;
+    }
     if (startTimeRef.current === null) {
-      startTimeRef.current = performance.now() - elapsedMs;
+      startTimeRef.current = performance.now();
     }
     const timer = window.setInterval(() => {
       if (startTimeRef.current !== null) {
-        setElapsedMs(performance.now() - startTimeRef.current);
+        setElapsedMs(elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current));
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [open, status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, status]);
 
   // Cleanup ephemeral timeouts on close and unmount
   useEffect(() => {
@@ -737,7 +748,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     (nextBoard: CellState[][]) => {
       finalizeWinBoard(nextBoard);
       const finalMs =
-        startTimeRef.current !== null ? performance.now() - startTimeRef.current : elapsedMs;
+        startTimeRef.current !== null
+          ? elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current)
+          : elapsedBeforePauseRef.current || elapsedMs;
+      elapsedBeforePauseRef.current = finalMs;
+      startTimeRef.current = null;
       const finalSec = Math.max(0.1, Math.round(finalMs / 100) / 10);
       setElapsedMs(finalMs);
       setStatus('won');
@@ -770,6 +785,13 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const triggerLoss = useCallback(
     (nextBoard: CellState[][], hitRow: number, hitCol: number) => {
       finalizeLossBoard(nextBoard);
+      if (startTimeRef.current !== null) {
+        const finalMs =
+          elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current);
+        elapsedBeforePauseRef.current = finalMs;
+        startTimeRef.current = null;
+        setElapsedMs(finalMs);
+      }
       setStatus('lost');
       setShockwaveKey(`${hitRow},${hitCol}`);
       setBoardShakeTick((t) => t + 1);
@@ -930,6 +952,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       // Guaranteed Safe First-Click Opening!
       if (status === 'ready') {
         populateMinesWithSafeOpening(nextBoard, config.mines, row, col);
+        elapsedBeforePauseRef.current = 0;
         startTimeRef.current = performance.now();
         setElapsedMs(0);
         setStatus('playing');
@@ -1124,6 +1147,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞像素扫雷"
       onClick={onClose}
     >
       {/* Scoped tactile keyframes for flood-fill ripples, shockwave, radar ping & confetti */}

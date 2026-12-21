@@ -100,6 +100,8 @@ export interface DiscoverTreasureClueResult {
 export interface AttemptTreasureUnlockResult {
   ok: boolean;
   alreadySolved?: boolean;
+  missingClues?: boolean;
+  message?: string;
   coinsEarned: number;
   coinsTotal: number;
   state: TreasureHuntState;
@@ -242,6 +244,17 @@ export function attemptTreasureUnlock(
     return {
       ok: true,
       alreadySolved: true,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      state,
+    };
+  }
+
+  if (state.foundClues.length < TREASURE_CLUES.length) {
+    return {
+      ok: false,
+      missingClues: true,
+      message: '请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘！',
       coinsEarned: 0,
       coinsTotal: getTownHoneyCoins(),
       state,

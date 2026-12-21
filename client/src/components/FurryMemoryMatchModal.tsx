@@ -830,11 +830,13 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const [feedback, setFeedback] = useState<ComboFeedback | null>(null);
 
   const mismatchTimerRef = useRef<number | null>(null);
+  const mismatchUidsRef = useRef<string[]>([]);
   const peekTimerRef = useRef<number | null>(null);
   const peekCountdownRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const matchPulseTimerRef = useRef<number | null>(null);
   const feedbackSeqRef = useRef(0);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const cardElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
 
@@ -912,6 +914,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       setCards(buildDeck(cfg));
       setStatus('ready');
       setSelectedUids([]);
+      mismatchUidsRef.current = [];
       setMismatchUids([]);
       setIsBusy(false);
       setMoves(0);
@@ -939,17 +942,17 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       setIsPeeking(false);
       setPeekMsLeft(0);
       setIsBusy(false);
-      setMismatchUids((prevMismatch) => {
-        if (prevMismatch.length > 0) {
-          setCards((prevCards) =>
-            prevCards.map((c) =>
-              prevMismatch.includes(c.uid) && !c.matched ? { ...c, flipped: false } : c
-            )
-          );
-          setSelectedUids([]);
-        }
-        return [];
-      });
+      const pendingMismatch = mismatchUidsRef.current;
+      if (pendingMismatch.length > 0) {
+        mismatchUidsRef.current = [];
+        setMismatchUids([]);
+        setCards((prevCards) =>
+          prevCards.map((c) =>
+            pendingMismatch.includes(c.uid) && !c.matched ? { ...c, flipped: false } : c
+          )
+        );
+        setSelectedUids([]);
+      }
     }
   }, [open, clearPendingTimers]);
 
@@ -1004,16 +1007,29 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     }, PEEK_DURATION_MS);
   }, [status, isBusy, isPeeking, peekCharges, showFeedback]);
 
-  // Keyboard shortcuts: ESC closes modal, P triggers Peek Vision, R restarts board
+  // Keyboard shortcuts: Fullscreen-first ESC, P/Space triggers Peek Vision, R restarts when not mid-run (Shift+R mid-run)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
         return;
       }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const key = e.key.toLowerCase();
@@ -1022,10 +1038,12 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           e.preventDefault();
           handleActivatePeek();
         }
-      } else if (key === 'r') {
-        e.preventDefault();
-        soundEngine.playClick();
-        startBoard(difficultyId);
+      } else if (e.code === 'KeyR' || key === 'r') {
+        if (status !== 'playing' || e.shiftKey) {
+          e.preventDefault();
+          soundEngine.playClick();
+          startBoard(difficultyId);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1202,6 +1220,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         // MISMATCH
         setStreak(0);
         setSelectedUids([firstUid, cardUid]);
+        mismatchUidsRef.current = [firstUid, cardUid];
         setMismatchUids([firstUid, cardUid]);
         setIsBusy(true);
         soundEngine.playHit();
@@ -1215,6 +1234,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             )
           );
           setSelectedUids([]);
+          mismatchUidsRef.current = [];
           setMismatchUids([]);
           setIsBusy(false);
           mismatchTimerRef.current = null;
@@ -1368,6 +1388,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       `}</style>
 
       <div
+        ref={modalRef}
         role="dialog"
         aria-modal="true"
         aria-label="福瑞像素记忆翻牌大挑战"
@@ -1399,20 +1420,20 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         )}
 
         {/* Top Header Bar */}
-        <div className="px-modal-head gap-2 px-3.5 sm:px-4 py-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-8 !w-8" />
-            <div className="min-w-0 flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <PixelArcadeCartridgeIcon id="memory" size={24} className="!h-7 !w-7 shrink-0" />
+            <div className="min-w-0 flex items-center gap-2 flex-nowrap">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)] truncate whitespace-nowrap">
                 福瑞像素记忆翻牌大挑战
               </h2>
-              <span className="px-badge hidden sm:inline-flex items-center gap-1 text-[11px]">
+              <span className="px-badge hidden sm:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px]">
                 <Sparkles className="w-3 h-3" /> 18 组福瑞与小镇图鉴
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
             <div
               className="px-plate text-xs sm:text-sm text-amber-200"
               title="小镇统一蜜罐币余额"
@@ -1947,7 +1968,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
                   startBoard(difficultyId);
                 }}
                 className="px-btn px-btn-accent flex-1 py-2 text-xs"
-                title="重新洗牌 (快捷键 R)"
+                title="重新洗牌 (进行中按 Shift+R，结算后按 R)"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 重新洗牌

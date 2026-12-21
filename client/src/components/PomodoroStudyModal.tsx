@@ -128,6 +128,7 @@ interface PomodoroStatsPersist {
   completedSessions: number;
   todayDate: string;
   todaySessions: number;
+  quickDemoRewardedDate: string;
 }
 
 interface PomodoroPersistState extends PomodoroStatsPersist {
@@ -219,7 +220,11 @@ function parseNonNegInt(value: unknown): number | null {
   return null;
 }
 
-function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroStatsPersist {
+function loadPomodoroStats(
+  fallbackMinutes = 0,
+  fallbackSessions = 0,
+  fallbackQuickDemoDate = ''
+): PomodoroStatsPersist {
   const todayKey = getTodayDateKey();
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
@@ -228,6 +233,7 @@ function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroS
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
+        quickDemoRewardedDate: fallbackQuickDemoDate,
       };
     }
     const raw = window.localStorage.getItem(STATS_STORAGE_KEY);
@@ -237,6 +243,7 @@ function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroS
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
+        quickDemoRewardedDate: fallbackQuickDemoDate,
       };
     }
     const parsed: unknown = JSON.parse(raw);
@@ -246,6 +253,7 @@ function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroS
         completedSessions: fallbackSessions,
         todayDate: todayKey,
         todaySessions: 0,
+        quickDemoRewardedDate: fallbackQuickDemoDate,
       };
     }
     const obj = parsed as Record<string, unknown>;
@@ -253,11 +261,16 @@ function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroS
     const parsedSessions = parseNonNegInt(obj.completedSessions);
     const sameDay = obj.todayDate === todayKey;
     const parsedTodaySessions = sameDay ? (parseNonNegInt(obj.todaySessions) ?? 0) : 0;
+    const parsedQuickDemoDate =
+      typeof obj.quickDemoRewardedDate === 'string'
+        ? obj.quickDemoRewardedDate
+        : fallbackQuickDemoDate;
     return {
       totalMinutes: parsedMinutes ?? fallbackMinutes,
       completedSessions: parsedSessions ?? fallbackSessions,
       todayDate: todayKey,
       todaySessions: parsedTodaySessions,
+      quickDemoRewardedDate: parsedQuickDemoDate,
     };
   } catch {
     return {
@@ -265,6 +278,7 @@ function loadPomodoroStats(fallbackMinutes = 0, fallbackSessions = 0): PomodoroS
       completedSessions: fallbackSessions,
       todayDate: todayKey,
       todaySessions: 0,
+      quickDemoRewardedDate: fallbackQuickDemoDate,
     };
   }
 }
@@ -276,6 +290,7 @@ function loadPomodoroState(): PomodoroPersistState {
     completedSessions: 0,
     todayDate: todayKey,
     todaySessions: 0,
+    quickDemoRewardedDate: '',
     todos: DEFAULT_TODOS,
     ambientVolume: 55,
   };
@@ -286,6 +301,7 @@ function loadPomodoroState(): PomodoroPersistState {
 
     let legacyMinutes = 0;
     let legacySessions = 0;
+    let legacyQuickDemoDate = '';
     let ambientVolume = 55;
     let todos: StudyTodoItem[] = DEFAULT_TODOS;
 
@@ -296,6 +312,8 @@ function loadPomodoroState(): PomodoroPersistState {
         const obj = parsed as Record<string, unknown>;
         legacyMinutes = parseNonNegInt(obj.totalMinutes) ?? 0;
         legacySessions = parseNonNegInt(obj.completedSessions) ?? 0;
+        legacyQuickDemoDate =
+          typeof obj.quickDemoRewardedDate === 'string' ? obj.quickDemoRewardedDate : '';
         ambientVolume =
           typeof obj.ambientVolume === 'number' && Number.isFinite(obj.ambientVolume)
             ? Math.max(0, Math.min(100, Math.round(obj.ambientVolume)))
@@ -318,24 +336,29 @@ function loadPomodoroState(): PomodoroPersistState {
       }
     }
 
-    const stats = loadPomodoroStats(legacyMinutes, legacySessions);
+    const stats = loadPomodoroStats(legacyMinutes, legacySessions, legacyQuickDemoDate);
 
     return {
       totalMinutes: stats.totalMinutes,
       completedSessions: stats.completedSessions,
       todayDate: stats.todayDate,
       todaySessions: stats.todaySessions,
+      quickDemoRewardedDate:
+        stats.quickDemoRewardedDate === todayKey || legacyQuickDemoDate === todayKey
+          ? todayKey
+          : stats.quickDemoRewardedDate || legacyQuickDemoDate,
       todos,
       ambientVolume,
     };
   } catch {
-    const stats = loadPomodoroStats(0, 0);
+    const stats = loadPomodoroStats(0, 0, '');
     return {
       ...defaultState,
       totalMinutes: stats.totalMinutes,
       completedSessions: stats.completedSessions,
       todayDate: stats.todayDate,
       todaySessions: stats.todaySessions,
+      quickDemoRewardedDate: stats.quickDemoRewardedDate,
     };
   }
 }
@@ -349,6 +372,7 @@ function savePomodoroState(state: PomodoroPersistState): void {
       completedSessions: state.completedSessions,
       todayDate: state.todayDate,
       todaySessions: state.todaySessions,
+      quickDemoRewardedDate: state.quickDemoRewardedDate,
     };
     window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsPayload));
   } catch {
@@ -836,11 +860,17 @@ export function PomodoroStudyModal({
   const [templateNotice, setTemplateNotice] = useState<string | null>(null);
   const [bgmStatus, setBgmStatus] = useState<WorldBgmStatus>(() => worldBgmEngine.getStatus());
 
+  const persistedRef = useRef<PomodoroPersistState>(persisted);
+  persistedRef.current = persisted;
+  const secondsLeftRef = useRef<number>(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
+  const endAtRef = useRef<number | null>(null);
+  const completedRef = useRef<boolean>(false);
+
   const modalRef = useRef<HTMLDivElement | null>(null);
   const synthRef = useRef<StudyAmbientSynth | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const todoInputRef = useRef<HTMLInputElement | null>(null);
-  const completeTimerRef = useRef<number | null>(null);
   const particlesRef = useRef<DeskParticle[]>([]);
   const celebrateUntilRef = useRef<number>(0);
 
@@ -894,13 +924,11 @@ export function PomodoroStudyModal({
       setCoins(getTownHoneyCoins());
       setPersisted(loadPomodoroState());
     } else {
+      endAtRef.current = null;
+      completedRef.current = false;
       setRunning(false);
       setAmbientMode('off');
       setTemplateNotice(null);
-      if (completeTimerRef.current !== null) {
-        window.clearTimeout(completeTimerRef.current);
-        completeTimerRef.current = null;
-      }
       synthRef.current?.dispose();
     }
   }, [open]);
@@ -908,10 +936,8 @@ export function PomodoroStudyModal({
   // Guarantee complete Web Audio & timer cleanup on unmount
   useEffect(() => {
     return () => {
-      if (completeTimerRef.current !== null) {
-        window.clearTimeout(completeTimerRef.current);
-        completeTimerRef.current = null;
-      }
+      endAtRef.current = null;
+      completedRef.current = false;
       synthRef.current?.dispose();
       synthRef.current = null;
     };
@@ -958,45 +984,69 @@ export function PomodoroStudyModal({
     }
   }, []);
 
-  // Session completion handler
+  // Session completion handler (quick10s demo grants coins & session credit once per calendar day)
   const handleSessionComplete = useCallback(
     (completedPreset: TimerPresetDef) => {
       soundEngine.playSecretUnlock();
       celebrateUntilRef.current = performance.now() + 7000;
       spawnCelebrationBurst(28);
 
+      const todayKey = getTodayDateKey();
+      const isQuickDemo = completedPreset.id === 'quick10s';
+      const quickDemoAlreadyRewarded =
+        isQuickDemo && persistedRef.current.quickDemoRewardedDate === todayKey;
+
       let updatedCoins = getTownHoneyCoins();
-      if (completedPreset.rewardCoins > 0) {
-        updatedCoins = addTownHoneyCoins(completedPreset.rewardCoins);
+      const coinsAwarded =
+        !completedPreset.isBreak && !quickDemoAlreadyRewarded ? completedPreset.rewardCoins : 0;
+
+      if (coinsAwarded > 0) {
+        updatedCoins = addTownHoneyCoins(coinsAwarded);
         setCoins(updatedCoins);
       }
 
-      if (!completedPreset.isBreak) {
-        const todayKey = getTodayDateKey();
-        setPersisted((prev) => ({
-          ...prev,
-          totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
-          completedSessions: prev.completedSessions + 1,
-          todayDate: todayKey,
-          todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
-        }));
+      if (!completedPreset.isBreak && !quickDemoAlreadyRewarded) {
+        setPersisted((prev) => {
+          const next: PomodoroPersistState = {
+            ...prev,
+            totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
+            completedSessions: prev.completedSessions + 1,
+            todayDate: todayKey,
+            todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
+            quickDemoRewardedDate: isQuickDemo ? todayKey : prev.quickDemoRewardedDate,
+          };
+          persistedRef.current = next;
+          return next;
+        });
       }
 
-      setCelebration({
-        presetId: completedPreset.id,
-        title: completedPreset.isBreak
-          ? '✦ 课间小憩结束！元气满满继续出发'
-          : `★ 专注通关！+${completedPreset.rewardCoins} 蜜罐币奖学金已入账`,
-        detail: completedPreset.isBreak
-          ? '眼睛和肩颈都放松好了，随时开启下一轮专注番茄钟吧！'
-          : `完成「${completedPreset.shortLabel}」，钱包余额更新为 ${updatedCoins} 蜜罐币，${pet.name}正在为你欢呼！`,
-        coinsAwarded: completedPreset.rewardCoins,
-      });
+      if (completedPreset.isBreak) {
+        setCelebration({
+          presetId: completedPreset.id,
+          title: '✦ 课间小憩结束！元气满满继续出发',
+          detail: '眼睛和肩颈都放松好了，随时开启下一轮专注番茄钟吧！',
+          coinsAwarded: 0,
+        });
+      } else if (quickDemoAlreadyRewarded) {
+        setCelebration({
+          presetId: completedPreset.id,
+          title: '✦ 10 秒快速体验完成！',
+          detail: '今日体验奖励已领 · 欢迎开启 25 分钟正式专注',
+          coinsAwarded: 0,
+        });
+      } else {
+        setCelebration({
+          presetId: completedPreset.id,
+          title: `★ 专注通关！+${coinsAwarded} 蜜罐币奖学金已入账`,
+          detail: `完成「${completedPreset.shortLabel}」，钱包余额更新为 ${updatedCoins} 蜜罐币，${pet.name}正在为你欢呼！`,
+          coinsAwarded,
+        });
+      }
     },
     [pet.name, spawnCelebrationBurst]
   );
 
-  // Countdown tick timer (accurate wall-clock delta so background tabs don't drift)
+  // Countdown tick timer (pure wall-clock endAtRef + completedRef; triggers completion outside state updaters)
   const completedPresetRef = useRef(activePreset);
   useEffect(() => {
     completedPresetRef.current = activePreset;
@@ -1008,45 +1058,46 @@ export function PomodoroStudyModal({
   }, [handleSessionComplete]);
 
   useEffect(() => {
-    if (!open || !running) return;
-    let lastTick = Date.now();
-    const intervalId = window.setInterval(() => {
-      const now = Date.now();
-      const elapsedSec = Math.max(1, Math.floor((now - lastTick) / 1000));
-      lastTick = now;
+    if (!open || !running) {
+      endAtRef.current = null;
+      return;
+    }
+    const startSec = Math.max(0, secondsLeftRef.current);
+    endAtRef.current = Date.now() + startSec * 1000;
+    completedRef.current = false;
 
-      setSecondsLeft((prev) => {
-        const next = prev - elapsedSec;
-        if (next <= 0) {
-          window.clearInterval(intervalId);
-          setRunning(false);
-          if (completeTimerRef.current !== null) {
-            window.clearTimeout(completeTimerRef.current);
-          }
-          completeTimerRef.current = window.setTimeout(() => {
-            completeTimerRef.current = null;
-            onCompleteRef.current(completedPresetRef.current);
-          }, 0);
-          return 0;
-        }
-        return next;
-      });
-    }, 1000);
+    const tick = () => {
+      const endAt = endAtRef.current;
+      if (endAt === null || completedRef.current) return;
+      const remainingMs = endAt - Date.now();
+      if (remainingMs <= 0) {
+        completedRef.current = true;
+        endAtRef.current = null;
+        window.clearInterval(intervalId);
+        setSecondsLeft(0);
+        setRunning(false);
+        onCompleteRef.current(completedPresetRef.current);
+        return;
+      }
+      const nextSec = Math.ceil(remainingMs / 1000);
+      setSecondsLeft((prev) => (prev === nextSec ? prev : nextSec));
+    };
+
+    const intervalId = window.setInterval(tick, 250);
 
     return () => {
       window.clearInterval(intervalId);
+      endAtRef.current = null;
     };
   }, [open, running]);
 
   // Clean close handler
   const handleClose = useCallback(() => {
     soundEngine.playClick();
+    endAtRef.current = null;
+    completedRef.current = false;
     setRunning(false);
     setAmbientMode('off');
-    if (completeTimerRef.current !== null) {
-      window.clearTimeout(completeTimerRef.current);
-      completeTimerRef.current = null;
-    }
     synthRef.current?.dispose();
     onClose();
   }, [onClose]);
@@ -1516,11 +1567,10 @@ export function PomodoroStudyModal({
   // Preset Selection
   const handleSelectPreset = (id: TimerPresetId) => {
     soundEngine.playClick();
-    if (completeTimerRef.current !== null) {
-      window.clearTimeout(completeTimerRef.current);
-      completeTimerRef.current = null;
-    }
+    endAtRef.current = null;
+    completedRef.current = false;
     const next = getPresetById(id);
+    secondsLeftRef.current = next.durationSec;
     setPresetId(id);
     setRunning(false);
     setSecondsLeft(next.durationSec);
@@ -1530,18 +1580,19 @@ export function PomodoroStudyModal({
   const handleToggleRun = () => {
     soundEngine.playClick();
     if (!running && secondsLeft <= 0) {
+      secondsLeftRef.current = activePreset.durationSec;
       setSecondsLeft(activePreset.durationSec);
     }
+    completedRef.current = false;
     setCelebration(null);
     setRunning((prev) => !prev);
   };
 
   const handleReset = () => {
     soundEngine.playClick();
-    if (completeTimerRef.current !== null) {
-      window.clearTimeout(completeTimerRef.current);
-      completeTimerRef.current = null;
-    }
+    endAtRef.current = null;
+    completedRef.current = false;
+    secondsLeftRef.current = activePreset.durationSec;
     setRunning(false);
     setSecondsLeft(activePreset.durationSec);
     setCelebration(null);
@@ -1659,11 +1710,17 @@ export function PomodoroStudyModal({
   const activeAmbient =
     AMBIENT_OPTIONS.find((o) => o.id === ambientMode) ?? AMBIENT_OPTIONS[0];
 
+  const quickDemoClaimedToday = persisted.quickDemoRewardedDate === getTodayDateKey();
+
   return (
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-1.5 sm:p-2"
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          handleClose();
+        }
+      }}
       role="dialog"
       aria-modal="true"
       aria-label="东东计科·像素自习室与专注番茄钟"
@@ -1671,7 +1728,6 @@ export function PomodoroStudyModal({
       <div
         ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-[940px]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Single-line Cozy Oak Library Header */}
         <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
@@ -1815,7 +1871,9 @@ export function PomodoroStudyModal({
                             : 'bg-[#fff6e0] text-[#5c3317]'
                         }`}
                       >
-                        {preset.rewardCoins > 0 ? (
+                        {preset.id === 'quick10s' && quickDemoClaimedToday ? (
+                          <span>今日已领</span>
+                        ) : preset.rewardCoins > 0 ? (
                           <>
                             <span>+{preset.rewardCoins}</span>
                             <PixelUiIcon name="honey" size={10} />

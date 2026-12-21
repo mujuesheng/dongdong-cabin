@@ -1312,6 +1312,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   } | null>(null);
   const [wheelNotice, setWheelNotice] = useState<string | null>(null);
 
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
@@ -1505,12 +1506,23 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     };
   }, [open, clearAllTimers]);
 
-  // ESC key dismissal
+  // Fullscreen-first ESC key dismissal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1838,7 +1850,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       `}</style>
 
       {/* Handcrafted 16-Bit Warm-Oak Shrine & Carnival Window (Fullscreenable .px-modal) */}
-      <div className="px-modal max-h-[97dvh] w-full max-w-4xl">
+      <div ref={modalRef} className="px-modal max-h-[97dvh] w-full max-w-4xl">
         {/* ==================== Single-Line Header ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">

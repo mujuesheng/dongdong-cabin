@@ -229,6 +229,7 @@ interface HudSnapshot {
 
 interface EngineState {
   phase: GamePhase;
+  phaseEnteredAt: number;
   mode: WhackModeId;
   elapsed: number;
   timeLeft: number;
@@ -542,6 +543,7 @@ function createInitialEngine(mode: WhackModeId): EngineState {
   const cfg = MODE_CONFIGS[mode];
   return {
     phase: 'ready',
+    phaseEnteredAt: 0,
     mode,
     elapsed: 0,
     timeLeft: cfg.duration,
@@ -1455,6 +1457,7 @@ export function FurryWhackMoleModal({
     const eng = engineRef.current;
     if (eng.phase === 'finished') return;
     eng.phase = 'finished';
+    eng.phaseEnteredAt = performance.now();
     eng.timeLeft = 0;
 
     // Retract any remaining critters cleanly
@@ -1918,7 +1921,10 @@ export function FurryWhackMoleModal({
       }
 
       if (e.code === 'KeyR' && !e.repeat) {
-        if (eng.phase === 'paused' || eng.phase === 'finished') {
+        if (
+          eng.phase === 'paused' ||
+          (eng.phase === 'finished' && performance.now() - eng.phaseEnteredAt >= 550)
+        ) {
           e.preventDefault();
           startRound();
         }
@@ -1928,7 +1934,11 @@ export function FurryWhackMoleModal({
       if (eng.phase === 'paused') return;
 
       if (eng.phase !== 'playing') {
-        if (e.key === ' ' || e.key === 'Enter') {
+        if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+          if (eng.phase === 'finished' && performance.now() - eng.phaseEnteredAt < 550) {
+            e.preventDefault();
+            return;
+          }
           e.preventDefault();
           startRound();
         }
@@ -2307,6 +2317,9 @@ export function FurryWhackMoleModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞像素疾风打地鼠"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -2364,7 +2377,7 @@ export function FurryWhackMoleModal({
               type="button"
               onClick={() => startRound()}
               className="px-btn px-btn-icon shrink-0"
-              title="重新开始本局 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -2494,7 +2507,7 @@ export function FurryWhackMoleModal({
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       {currentModeCfg.name} · 得分 {hud.score.toLocaleString()} · 剩余 {hud.timeLeft.toFixed(1)}s

@@ -612,6 +612,7 @@ export function FurryNeonSnakeModal({
 
   const stateRef = useRef({
     phase: 'ready' as GamePhase,
+    phaseEnteredAt: 0,
     arenaId: 'meadow' as ArenaId,
     snake: createInitialSnake(),
     prevSnake: createInitialSnake(),
@@ -1071,7 +1072,10 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'KeyR' && !e.repeat) {
-        if (s.phase === 'paused' || s.phase === 'gameover') {
+        if (
+          s.phase === 'paused' ||
+          (s.phase === 'gameover' && performance.now() - s.phaseEnteredAt >= 550)
+        ) {
           e.preventDefault();
           prepareArena(s.arenaId, true);
         }
@@ -1104,11 +1108,13 @@ export function FurryNeonSnakeModal({
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
         e.preventDefault();
         if (s.phase === 'ready' && code === 'Space') {
-          prepareArena(s.arenaId, true);
+          if (!e.repeat) prepareArena(s.arenaId, true);
           return;
         }
         if (s.phase === 'gameover' && code === 'Space') {
-          prepareArena(s.arenaId, true);
+          if (!e.repeat && performance.now() - s.phaseEnteredAt >= 550) {
+            prepareArena(s.arenaId, true);
+          }
           return;
         }
         if (s.phase === 'playing') {
@@ -1134,9 +1140,15 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'Enter') {
-        if (s.phase === 'ready' || s.phase === 'gameover') {
+        if (e.repeat) return;
+        if (s.phase === 'ready') {
           e.preventDefault();
           prepareArena(s.arenaId, true);
+        } else if (s.phase === 'gameover') {
+          e.preventDefault();
+          if (performance.now() - s.phaseEnteredAt >= 550) {
+            prepareArena(s.arenaId, true);
+          }
         }
       }
     };
@@ -1177,6 +1189,7 @@ export function FurryNeonSnakeModal({
       if (s.phase === 'gameover') return;
       const arena = getArenaMeta(s.arenaId);
       s.phase = 'gameover';
+      s.phaseEnteredAt = performance.now();
       s.deathReason = reason;
       s.boosting = false;
       s.boostInputKey = false;
@@ -2545,6 +2558,9 @@ export function FurryNeonSnakeModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="霓虹星穹福瑞贪吃蛇"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
@@ -2587,7 +2603,7 @@ export function FurryNeonSnakeModal({
               type="button"
               onClick={() => prepareArena(hud.arenaId, true)}
               className="px-btn px-btn-icon shrink-0"
-              title="重新开始 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -2704,7 +2720,7 @@ export function FurryNeonSnakeModal({
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 inline-flex items-center justify-center gap-1 text-[11px] text-slate-400">
                       <PixelUiIcon name={currentArena.icon} size={12} />

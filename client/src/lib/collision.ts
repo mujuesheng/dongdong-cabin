@@ -521,6 +521,19 @@ export const INDOOR_COLLISIONS: Record<'living' | 'loft' | 'sunroom', ZoneCollis
 };
 
 /**
+ * Pet-specific Hot Spring collision map: omits the pool `walkableOverrides` and
+ * blocks the thermal pool basin so companion pets remain dry on the hinoki deck
+ * or surrounding stone paths instead of walking/sitting on the water.
+ */
+export const HOTSPRING_PET_COLLISION: ZoneCollisionMap = {
+  bounds: { ...OUTDOOR_COLLISIONS.hotspring.bounds },
+  blocked: [
+    ...OUTDOOR_COLLISIONS.hotspring.blocked,
+    { x: 100, y: 204, w: 242, h: 84 },
+  ],
+};
+
+/**
  * Returns true when a character's foot position `(x, y)` in 640×360 logical world space
  * is inside the steaming Sakura Onsen thermal pool water interior (auto-undress / wading zone).
  */

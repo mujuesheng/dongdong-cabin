@@ -104,6 +104,8 @@ interface CSQuizBestSave {
   bestScore: number;
   bestStreak: number;
   matchesPlayed: number;
+  rewardedDate: string;
+  rewardedRunsToday: number;
   subjectMastery: Record<CoreSubjectId, SubjectMasterySave>;
 }
 
@@ -119,6 +121,7 @@ interface GradeInfo {
 }
 
 const STORAGE_KEY = 'dongdong_csquiz_best_v1';
+const DAILY_REWARDED_RUN_CAP = 6;
 const QUESTIONS_PER_MATCH = 10;
 const QUESTION_TIME_LIMIT_SEC = 20;
 const INITIAL_FIFTY_FIFTY_CHARGES = 2;
@@ -1750,6 +1753,14 @@ function createEmptyMastery(): Record<CoreSubjectId, SubjectMasterySave> {
   };
 }
 
+function getLocalDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function createDefaultSave(): CSQuizBestSave {
   return {
     totalAnswered: 0,
@@ -1757,6 +1768,8 @@ function createDefaultSave(): CSQuizBestSave {
     bestScore: 0,
     bestStreak: 0,
     matchesPlayed: 0,
+    rewardedDate: getLocalDateKey(),
+    rewardedRunsToday: 0,
     subjectMastery: createEmptyMastery(),
   };
 }
@@ -1790,12 +1803,17 @@ function loadQuizSave(): CSQuizBestSave {
       }
     }
 
+    const todayKey = getLocalDateKey();
+    const sameDay = parsed.rewardedDate === todayKey;
+
     return {
       totalAnswered: toSafeInt(parsed.totalAnswered, 0),
       totalCorrect: toSafeInt(parsed.totalCorrect, 0),
       bestScore: toSafeInt(parsed.bestScore, 0),
       bestStreak: toSafeInt(parsed.bestStreak, 0),
       matchesPlayed: toSafeInt(parsed.matchesPlayed, 0),
+      rewardedDate: todayKey,
+      rewardedRunsToday: sameDay ? toSafeInt(parsed.rewardedRunsToday, 0) : 0,
       subjectMastery: baseMastery,
     };
   } catch {
@@ -2011,6 +2029,7 @@ const CS_SUBJECT_BOSSES: Record<QuizSubjectId, CSBossMeta> = {
 };
 
 function computeScholarshipCoins(correctCount: number, maxStreak: number, accuracyPct: number): number {
+  if (correctCount <= 0) return 0;
   const grade = getGradeInfo(accuracyPct);
   const raw = 15 + correctCount * 5 + Math.min(12, maxStreak * 2) + grade.gradeBonus;
   return Math.max(15, Math.min(85, raw));
@@ -2070,10 +2089,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [liveCoinsEarned, setLiveCoinsEarned] = useState<number>(0);
   const [bossBonusCoins, setBossBonusCoins] = useState<number>(0);
   const [earnedCoins, setEarnedCoins] = useState<number>(0);
+  const [matchRewardCapped, setMatchRewardCapped] = useState<boolean>(false);
   const [isNewBestScore, setIsNewBestScore] = useState<boolean>(false);
   const [sessionAnswered, setSessionAnswered] = useState<number>(0);
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
   const matchRewardGrantedRef = useRef<boolean>(false);
+  const matchRewardEligibleRef = useRef<boolean>(true);
   const liveCoinsEarnedRef = useRef<number>(0);
   const bossHpRef = useRef<number>(100);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -2095,9 +2116,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const startMatch = useCallback((subject: QuizSubjectId) => {
     soundEngine.playDoorOpen();
     const deck = buildMatchQuestions(subject);
+    const curSave = loadQuizSave();
+    const todayKey = getLocalDateKey();
+    const runsToday = curSave.rewardedDate === todayKey ? curSave.rewardedRunsToday : 0;
+    const eligibleForReward = runsToday < DAILY_REWARDED_RUN_CAP;
     matchRewardGrantedRef.current = false;
+    matchRewardEligibleRef.current = eligibleForReward;
     liveCoinsEarnedRef.current = 0;
     bossHpRef.current = 100;
+    setSaveData(curSave);
     setSelectedSubject(subject);
     setQuestions(deck);
     setCurrentIndex(0);
@@ -2114,6 +2141,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setLiveCoinsEarned(0);
     setBossBonusCoins(0);
     setEarnedCoins(0);
+    setMatchRewardCapped(!eligibleForReward);
     setIsNewBestScore(false);
     setPhase('playing');
   }, []);
@@ -2127,18 +2155,32 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const correctCount = finalRecords.filter((r) => r.isCorrect).length;
       const accuracyPct = Math.round((correctCount / total) * 100);
       const bossSlain = bossHpRef.current <= 0;
-      const baseScholarship = computeScholarshipCoins(correctCount, finalMaxStreak, accuracyPct);
-      const instantAlreadyPaid = liveCoinsEarnedRef.current;
-      // Grant end-of-match chest bonus: remaining scholarship + Boss Defeat bonus (+20 if slain)
-      const chestBonus = Math.max(10, baseScholarship - instantAlreadyPaid) + (bossSlain ? 20 : 0);
-      const totalCoinsEarned = instantAlreadyPaid + chestBonus;
-
-      const updatedWallet = addTownHoneyCoins(chestBonus);
-      setHoneyCoins(updatedWallet);
-      setBossBonusCoins(chestBonus);
-      setEarnedCoins(totalCoinsEarned);
 
       const prev = loadQuizSave();
+      const todayKey = getLocalDateKey();
+      const runsToday = prev.rewardedDate === todayKey ? prev.rewardedRunsToday : 0;
+      const underCap = matchRewardEligibleRef.current && runsToday < DAILY_REWARDED_RUN_CAP;
+      const canGrantReward = underCap && correctCount > 0;
+
+      const instantAlreadyPaid = liveCoinsEarnedRef.current;
+      let chestBonus = 0;
+      if (canGrantReward) {
+        const baseScholarship = computeScholarshipCoins(correctCount, finalMaxStreak, accuracyPct);
+        // Grant end-of-match chest bonus: remaining scholarship + Boss Defeat bonus (+20 if slain)
+        chestBonus = Math.max(0, baseScholarship - instantAlreadyPaid) + (bossSlain ? 20 : 0);
+      }
+      const totalCoinsEarned = canGrantReward ? instantAlreadyPaid + chestBonus : 0;
+
+      if (chestBonus > 0) {
+        const updatedWallet = addTownHoneyCoins(chestBonus);
+        setHoneyCoins(updatedWallet);
+      } else {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+      setBossBonusCoins(chestBonus);
+      setEarnedCoins(totalCoinsEarned);
+      setMatchRewardCapped(!underCap);
+
       const beatBest = finalScore > prev.bestScore;
       setIsNewBestScore(beatBest);
 
@@ -2175,6 +2217,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         bestScore: Math.max(prev.bestScore, finalScore),
         bestStreak: Math.max(prev.bestStreak, finalMaxStreak),
         matchesPlayed: prev.matchesPlayed + 1,
+        rewardedDate: todayKey,
+        rewardedRunsToday: canGrantReward ? runsToday + 1 : runsToday,
         subjectMastery: nextMastery,
       };
       saveQuizSave(nextSave);
@@ -2213,12 +2257,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         bossHpRef.current = nextHp;
         setBossHp(nextHp);
 
-        // Instant per-question Honey Coin drop directly into town wallet!
-        const instantDrop = 4 + (isCrit ? 2 : 0);
-        liveCoinsEarnedRef.current += instantDrop;
-        setLiveCoinsEarned(liveCoinsEarnedRef.current);
-        const nextWallet = addTownHoneyCoins(instantDrop);
-        setHoneyCoins(nextWallet);
+        // Instant per-question Honey Coin drop directly into town wallet (when daily rewarded cap not reached)
+        const instantDrop = matchRewardEligibleRef.current ? 4 + (isCrit ? 2 : 0) : 0;
+        if (instantDrop > 0) {
+          liveCoinsEarnedRef.current += instantDrop;
+          setLiveCoinsEarned(liveCoinsEarnedRef.current);
+          const nextWallet = addTownHoneyCoins(instantDrop);
+          setHoneyCoins(nextWallet);
+        }
         setLastBossHit({ dmg, crit: isCrit, coins: instantDrop });
 
         if (isCrit) {
@@ -2421,11 +2467,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const sessionAccuracyPct =
     sessionAnswered > 0 ? Math.round((sessionCorrect / sessionAnswered) * 100) : 0;
 
+  const todayRewardedRuns =
+    saveData.rewardedDate === getLocalDateKey() ? saveData.rewardedRunsToday : 0;
+  const remainingRewardRuns = Math.max(0, DAILY_REWARDED_RUN_CAP - todayRewardedRuns);
+
   return (
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -2591,9 +2641,13 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         <span className="bg-[#362208] border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                           10科各抽 1 题 · 共 100 题库
                         </span>
-                        <span className="inline-flex items-center gap-1 bg-[#0d2b22] border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 bg-[#0d2b22] border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300 tabular-nums">
                           <PixelUiIcon name="honey" size={11} />
-                          <span>最高 +85 奖学金</span>
+                          <span>
+                            {remainingRewardRuns > 0
+                              ? `今日奖学金剩余 ${remainingRewardRuns}/${DAILY_REWARDED_RUN_CAP} 局`
+                              : '今日奖学金已领满 · 自由练习不限次'}
+                          </span>
                         </span>
                       </div>
                       <p className="text-xs text-slate-300 mt-0.5">
@@ -2895,10 +2949,14 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   {/* Live Earned Coins */}
                   <div
                     className="px-plate text-xs text-yellow-200 tabular-nums"
-                    title="每答对一题立刻入账全镇钱包，击败期末 Boss 还能再领额外宝箱！"
+                    title={
+                      matchRewardCapped
+                        ? `今日 ${DAILY_REWARDED_RUN_CAP} 局奖学金已领满，本局为自由练习模式（不限次刷题，计入熟练度与战绩）`
+                        : '每答对一题立刻入账全镇钱包，击败期末 Boss 还能再领额外宝箱！'
+                    }
                   >
                     <PixelUiIcon name="honey" size={13} />
-                    <span>+{liveCoinsEarned}</span>
+                    <span>{matchRewardCapped ? '自由练习' : `+${liveCoinsEarned}`}</span>
                   </div>
 
                   {/* Combo Multiplier */}
@@ -2979,7 +3037,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                         }`}
                       >
                         {lastBossHit.dmg > 0
-                          ? `${lastBossHit.crit ? '★ 暴击' : '◆ 命中'} -${lastBossHit.dmg} HP · +${lastBossHit.coins} 蜜罐币`
+                          ? `${lastBossHit.crit ? '★ 暴击' : '◆ 命中'} -${lastBossHit.dmg} HP${lastBossHit.coins > 0 ? ` · +${lastBossHit.coins} 蜜罐币` : ''}`
                           : '◆ Boss 闪避！看解析下题反杀'}
                       </span>
                     )}
@@ -3252,7 +3310,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       <PixelUiIcon name="honey" size={18} />
                     </div>
                     <div className="text-[10px] text-amber-200/80">
-                      答题掉落 +{liveCoinsEarned} · 结算{bossSlain ? '含斩杀宝箱' : '奖学金'} +{bossBonusCoins} 蜜罐币
+                      {matchRewardCapped
+                        ? `今日 ${DAILY_REWARDED_RUN_CAP} 局奖学金已领满 · 自由练习不限次`
+                        : resultStats.correct === 0
+                          ? '本轮 0 题答对不发放奖学金 · 复盘错题再战'
+                          : `答题掉落 +${liveCoinsEarned} · 结算${bossSlain ? '含斩杀宝箱' : '奖学金'} +${bossBonusCoins} 蜜罐币`}
                     </div>
                     <div className="text-[11px] text-slate-300">当前钱包余额：{honeyCoins} 蜜罐币</div>
                   </div>

@@ -1150,6 +1150,7 @@ export function FurrySpaceInvadersModal({
 
   const stateRef = useRef({
     phase: 'ready' as GamePhase,
+    phaseEnteredAt: 0,
     waveNumber: 1,
     score: 0,
     previousBest: best.bestScore,
@@ -1419,6 +1420,7 @@ export function FurrySpaceInvadersModal({
       s.laserTimer = 0;
       s.hasShield = false;
       s.wingmen = 0;
+      s.sessionCoins = 0;
       s.lastRewardCoins = 0;
       s.playerX = PLAYER_START_X;
       s.playerY = PLAYER_START_Y;
@@ -1633,7 +1635,12 @@ export function FurrySpaceInvadersModal({
         return;
       }
       if (e.code === 'KeyR') {
-        if (!e.repeat && (s.phase === 'paused' || s.phase === 'gameover')) {
+        if (
+          !e.repeat &&
+          (s.phase === 'paused' ||
+            ((s.phase === 'gameover' || s.phase === 'victory') &&
+              performance.now() - s.phaseEnteredAt >= 550))
+        ) {
           e.preventDefault();
           startFreshRun(1);
         }
@@ -1644,10 +1651,16 @@ export function FurrySpaceInvadersModal({
         if (e.repeat) return;
         if (s.phase === 'paused') {
           togglePause();
-        } else if (s.phase === 'ready' || s.phase === 'gameover') {
+        } else if (s.phase === 'ready') {
           startFreshRun(1);
+        } else if (s.phase === 'gameover') {
+          if (performance.now() - s.phaseEnteredAt >= 550) {
+            startFreshRun(1);
+          }
         } else if (s.phase === 'victory') {
-          continueEndless();
+          if (performance.now() - s.phaseEnteredAt >= 550) {
+            continueEndless();
+          }
         } else if (s.phase === 'playing') {
           triggerSmartBomb();
         }
@@ -1852,6 +1865,7 @@ export function FurrySpaceInvadersModal({
 
       if (s.lives <= 0) {
         s.phase = 'gameover';
+        s.phaseEnteredAt = performance.now();
         // Consolation honey coins if player scored well on Wave 1 before clearing
         if (s.sessionCoins === 0 && s.score >= 400) {
           const bonus = Math.min(15, Math.max(5, Math.floor(s.score / 250)));
@@ -2599,6 +2613,7 @@ export function FurrySpaceInvadersModal({
           // Full 5-Wave Victory celebration!
           s.victoryClearedWave = 5;
           s.phase = 'victory';
+          s.phaseEnteredAt = performance.now();
           s.waveClearPending = false;
           emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.28, CANVAS_H * 0.44, 24);
           emitKoiVictoryShower(s.koiParticles, CANVAS_W * 0.72, CANVAS_H * 0.44, 24);
@@ -2899,6 +2914,9 @@ export function FurrySpaceInvadersModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="星穹像素弹幕防御战"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
@@ -2961,7 +2979,7 @@ export function FurrySpaceInvadersModal({
               type="button"
               onClick={() => startFreshRun(1)}
               className="px-btn px-btn-icon shrink-0"
-              title="重新开始 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -3013,12 +3031,17 @@ export function FurrySpaceInvadersModal({
                     e.preventDefault();
                     triggerSmartBomb();
                   }}
+                  onTouchStart={(e) => {
+                    if (e.touches[0]) {
+                      handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                  }}
                   onTouchMove={(e) => {
                     if (e.touches[0]) {
                       handleCanvasPointerMove(e.touches[0].clientX, e.touches[0].clientY);
                     }
                   }}
-                  className="block h-full w-full cursor-crosshair select-none"
+                  className="block h-full w-full cursor-crosshair select-none touch-none"
                 />
 
               {/* Ready / Title Overlay */}
@@ -3093,7 +3116,7 @@ export function FurrySpaceInvadersModal({
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P / Space] 继续 · [R] 重开
+                      [P / Space] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 inline-flex flex-wrap items-center justify-center gap-1 text-[11px] text-slate-400">
                       <span>Wave {hud.waveNumber} (</span>

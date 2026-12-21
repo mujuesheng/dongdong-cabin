@@ -1145,6 +1145,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
@@ -2069,8 +2071,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
         {/* Body Content */}
         <div
-          className={`relative z-10 flex-1 min-h-0 ${
-            phase === 'lobby' ? 'overflow-y-auto' : 'overflow-y-auto lg:overflow-hidden'
+          className={`relative z-10 flex-1 min-h-0 overflow-y-auto ${
+            phase === 'lobby' || showRules || rouletteState
+              ? ''
+              : '[@media(min-height:740px)]:overflow-hidden'
           }`}
         >
           {phase === 'lobby' ? (
@@ -2095,7 +2099,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       <p className="text-xs sm:text-sm text-amber-200/80 mt-1">
                         与 <span className="text-orange-300 font-bold">白狐·玲珑</span>、
                         <span className="text-yellow-300 font-bold">柯基·阿黄</span>、
-                        <span className="text-sky-300 font-bold">灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜂蜜币！
+                        <span className="text-sky-300 font-bold">灰狼·凛风</span> 同桌斗智斗勇，看穿虚实，赢走满罐蜜罐币！
                       </p>
                     </div>
                   </div>

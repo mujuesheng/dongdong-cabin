@@ -439,16 +439,25 @@ export function TownJukeboxModal({
     worldBgmEngine.setPlaybackMode(mode);
   }, []);
 
-  // Keyboard shortcuts: Fullscreen-first Escape, Space play/pause, ArrowLeft/ArrowRight prev/next
+  // Keyboard shortcuts: IME-safe, input-blur-first & Fullscreen-first Escape, Space play/pause, ArrowLeft/ArrowRight prev/next
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
 
       if (e.key === 'Escape') {
+        if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl && modalEl.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           if (fsBtn) {
             fsBtn.click();
@@ -458,6 +467,7 @@ export function TownJukeboxModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         handleClose();
         return;
       }
@@ -1001,7 +1011,7 @@ export function TownJukeboxModal({
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
         }

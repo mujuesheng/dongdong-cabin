@@ -1414,9 +1414,17 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [activeChamber, setActiveChamber] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
 
-  // Per-attempt banner & hint tracking
+  // Per-attempt banner & per-chamber hint tracking (cannot reset by tab-switching!)
   const [hintText, setHintText] = useState<string | null>(null);
-  const [hintsUsed, setHintsUsed] = useState<number>(0);
+  const [hintsUsedByChamber, setHintsUsedByChamber] = useState<Record<1 | 2 | 3 | 4 | 5 | 6, number>>({
+    1: 0,
+    2: 0,
+    3: 0,
+    4: 0,
+    5: 0,
+    6: 0,
+  });
+  const activeHintsUsed = hintsUsedByChamber[activeChamber];
   const [clearBanner, setClearBanner] = useState<{
     chamberId: number;
     stars: number;
@@ -1470,6 +1478,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   const [c6Solved, setC6Solved] = useState<boolean>(false);
 
   const unlockSoundTimerRef = useRef<number | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   // Sync wallet & save when opened; clear pending chime timer on close/unmount
@@ -1491,11 +1500,23 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     };
   }, [open]);
 
-  // Escape key cleanly closes modal
+  // Fullscreen-first Escape key cleanly exits fullscreen before closing modal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         soundEngine.playClick();
         onClose();
@@ -1571,12 +1592,11 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     []
   );
 
-  // Switch chamber helper
+  // Switch chamber helper (preserves per-chamber hint counts to prevent 3-star exploit)
   const selectChamber = useCallback((id: 1 | 2 | 3 | 4 | 5 | 6) => {
     soundEngine.playClick();
     setActiveChamber(id);
     setHintText(null);
-    setHintsUsed(0);
     setClearBanner(null);
     setC1HintIdx(null);
     setC3HintMirror(null);
@@ -1589,7 +1609,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   const resetCurrentChamber = useCallback(() => {
     soundEngine.playClick();
     setHintText(null);
-    setHintsUsed(0);
+    setHintsUsedByChamber((prev) => ({ ...prev, [activeChamber]: 0 }));
     setClearBanner(null);
 
     if (activeChamber === 1) {
@@ -1629,7 +1649,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
   // Trigger genuinely helpful, accurate per-chamber hint
   const triggerHint = useCallback(() => {
     soundEngine.playHeal();
-    setHintsUsed((h) => h + 1);
+    setHintsUsedByChamber((prev) => ({ ...prev, [activeChamber]: prev[activeChamber] + 1 }));
 
     if (activeChamber === 1) {
       if (c1Solved) {
@@ -1763,7 +1783,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (next.every(Boolean)) {
       setC1Solved(true);
-      recordChamberClear(1, nextMoves, 4, hintsUsed);
+      recordChamberClear(1, nextMoves, 4, hintsUsedByChamber[1]);
     }
   };
 
@@ -1799,7 +1819,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (exact === 4) {
       setC2Status('won');
-      recordChamberClear(2, nextAttempts.length, 5, hintsUsed);
+      recordChamberClear(2, nextAttempts.length, 5, hintsUsedByChamber[2]);
     } else if (nextAttempts.length >= MASTERMIND_MAX_ATTEMPTS) {
       setC2Status('lost');
       soundEngine.playHurt();
@@ -1834,10 +1854,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       const trace = traceLaserBeam(CHAMBER3_LASER_LEVEL, nextMirrors);
       if (trace.litReceivers.size === CHAMBER3_LASER_LEVEL.receivers.length) {
         setC3Solved(true);
-        recordChamberClear(3, nextMoves, CHAMBER3_LASER_LEVEL.parMoves, hintsUsed);
+        recordChamberClear(3, nextMoves, CHAMBER3_LASER_LEVEL.parMoves, hintsUsedByChamber[3]);
       }
     },
-    [c3Mirrors, c3Moves, c3HintMirror, c3Solved, hintsUsed, recordChamberClear]
+    [c3Mirrors, c3Moves, c3HintMirror, c3Solved, hintsUsedByChamber, recordChamberClear]
   );
 
   // --- Chamber 4 Handler ---
@@ -1861,7 +1881,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     const wet = computeWetPipes(nextRots);
     if (wet.has(15)) {
       setC4Solved(true);
-      recordChamberClear(4, nextMoves, 20, hintsUsed);
+      recordChamberClear(4, nextMoves, 20, hintsUsedByChamber[4]);
     }
   };
 
@@ -1880,7 +1900,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
     if (nextGears.every((v) => v === 0)) {
       setC5Solved(true);
-      recordChamberClear(5, nextMoves, 6, hintsUsed);
+      recordChamberClear(5, nextMoves, 6, hintsUsedByChamber[5]);
     }
   };
 
@@ -1901,10 +1921,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       const trace = traceLaserBeam(CHAMBER6_LASER_LEVEL, nextMirrors);
       if (trace.litReceivers.size === CHAMBER6_LASER_LEVEL.receivers.length) {
         setC6Solved(true);
-        recordChamberClear(6, nextMoves, CHAMBER6_LASER_LEVEL.parMoves, hintsUsed);
+        recordChamberClear(6, nextMoves, CHAMBER6_LASER_LEVEL.parMoves, hintsUsedByChamber[6]);
       }
     },
-    [c6Mirrors, c6Moves, c6HintMirror, c6Solved, hintsUsed, recordChamberClear]
+    [c6Mirrors, c6Moves, c6HintMirror, c6Solved, hintsUsedByChamber, recordChamberClear]
   );
 
   if (!open) return null;
@@ -1929,6 +1949,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞星穹机关密室"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -1936,27 +1959,30 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
         }
       }}
     >
-      <div className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-amber-50">
+      <div
+        ref={modalRef}
+        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-amber-50"
+      >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
-        <div className="px-modal-head flex-wrap gap-2 px-4 py-2">
-          <div className="flex items-center gap-2.5">
-            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-8 !w-8" />
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <PixelArcadeCartridgeIcon id="cipher" size={24} className="!h-7 !w-7 shrink-0" />
+            <div className="flex min-w-0 items-center gap-2 flex-nowrap">
+              <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-extrabold tracking-wide text-[var(--px-head-fg)]">
                 福瑞星穹机关密室
               </h2>
-              <span className="px-badge text-[11px]">
+              <span className="px-badge shrink-0 whitespace-nowrap text-[11px]">
                 已破译 {vaultSave.clearedIds.length}/6
               </span>
-              <span className="px-plate hidden text-[11px] sm:inline-flex">
+              <span className="px-plate hidden shrink-0 whitespace-nowrap text-[11px] sm:inline-flex">
                 <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
                 {totalStarsEarned}/18
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             <div className="px-plate inline-flex items-center gap-1 text-xs text-amber-200">
               <PixelUiIcon name="honey" size={12} />
               <span>{coins}</span>
@@ -2564,7 +2590,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 className="px-btn px-btn-accent w-full py-2 text-xs"
               >
                 <Lightbulb className="h-4 w-4" />
-                <span>机关提示 {hintsUsed > 0 ? `(已用 ${hintsUsed})` : ''}</span>
+                <span>机关提示 {activeHintsUsed > 0 ? `(已用 ${activeHintsUsed})` : ''}</span>
               </button>
               <button
                 type="button"

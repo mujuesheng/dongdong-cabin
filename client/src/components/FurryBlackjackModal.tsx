@@ -515,6 +515,21 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const timersRef = useRef<number[]>([]);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lastDealTsRef = useRef<number>(0);
+  const settledAtRef = useRef<number>(0);
+  const actionLockedRef = useRef<boolean>(false);
+  const roundRef = useRef<{
+    phase: GamePhase;
+    activeBet: number;
+    playerHand: PlayingCard[];
+    dealerHand: PlayingCard[];
+    pendingResolution: boolean;
+  }>({
+    phase: 'betting',
+    activeBet: 0,
+    playerHand: [],
+    dealerHand: [],
+    pendingResolution: false,
+  });
 
   const [shoeRemaining, setShoeRemaining] = useState<number>(() => shoeRef.current.length);
   const [reshuffleFlash, setReshuffleFlash] = useState<boolean>(false);
@@ -558,10 +573,120 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     return id;
   }, []);
 
-  // Sync wallet balance when modal opens or town coins change elsewhere
+  // Sync wallet balance when modal opens or town coins change elsewhere;
+  // if closed mid-resolution (dealer_turn or pending Natural BJ / Double settle),
+  // deterministically settle silently and reset table to 'betting' so reopening never softlocks.
   useEffect(() => {
     if (!open) {
       clearScheduledTimers();
+      const pending = roundRef.current;
+      if (pending.phase === 'dealer_turn' || pending.pendingResolution) {
+        const betAmount = pending.activeBet;
+        const pHand = pending.playerHand;
+        const dHand = [...pending.dealerHand];
+        const pEval = evaluateHand(pHand);
+        let dEval = evaluateHand(dHand);
+
+        let kind: OutcomeKind;
+        if (pEval.isBust) {
+          kind = 'bust';
+        } else if (pHand.length === 2 && dHand.length === 2 && (pEval.isBlackjack || dEval.isBlackjack)) {
+          if (pEval.isBlackjack && dEval.isBlackjack) {
+            kind = 'push';
+          } else if (pEval.isBlackjack) {
+            kind = 'blackjack';
+          } else {
+            kind = 'dealer_blackjack';
+          }
+        } else {
+          while (dEval.total < 17) {
+            if (shoeRef.current.length === 0) {
+              shoeRef.current = createShuffledShoe();
+            }
+            dHand.push(shoeRef.current.pop()!);
+            dEval = evaluateHand(dHand);
+          }
+          setShoeRemaining(shoeRef.current.length);
+          if (dEval.isBust) {
+            kind = 'dealer_bust';
+          } else if (pEval.total > dEval.total) {
+            kind = 'win';
+          } else if (pEval.total < dEval.total) {
+            kind = 'lose';
+          } else {
+            kind = 'push';
+          }
+        }
+
+        const isPractice = betAmount === 0;
+        let payout = 0;
+        let netDelta = 0;
+        let isWin = false;
+        let isPush = false;
+        let isNaturalBJ = false;
+
+        if (kind === 'blackjack') {
+          isWin = true;
+          isNaturalBJ = true;
+          const profit = isPractice ? 0 : Math.ceil(betAmount * 1.5);
+          payout = isPractice ? 0 : betAmount + profit;
+          netDelta = profit;
+        } else if (kind === 'win' || kind === 'dealer_bust') {
+          isWin = true;
+          payout = isPractice ? 0 : betAmount * 2;
+          netDelta = isPractice ? 0 : betAmount;
+        } else if (kind === 'push') {
+          isPush = true;
+          payout = isPractice ? 0 : betAmount;
+          netDelta = 0;
+        } else {
+          payout = 0;
+          netDelta = isPractice ? 0 : -betAmount;
+        }
+
+        if (payout > 0) {
+          const updated = addTownHoneyCoins(payout);
+          setCoins(updated);
+        } else {
+          setCoins(getTownHoneyCoins());
+        }
+
+        if (netDelta !== 0) {
+          setSessionNetProfit((prev) => prev + netDelta);
+        }
+
+        setStats((prev) => {
+          const nextStreak = isWin ? prev.currentStreak + 1 : isPush ? prev.currentStreak : 0;
+          const next: BlackjackPersistentStats = {
+            currentStreak: nextStreak,
+            bestStreak: Math.max(prev.bestStreak, nextStreak),
+            handsWon: prev.handsWon + (isWin ? 1 : 0),
+            handsPlayed: prev.handsPlayed + 1,
+            blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
+            allTimeNetProfit: prev.allTimeNetProfit + netDelta,
+          };
+          saveStats(next);
+          return next;
+        });
+
+        actionLockedRef.current = false;
+        roundRef.current = {
+          phase: 'betting',
+          activeBet: 0,
+          playerHand: [],
+          dealerHand: [],
+          pendingResolution: false,
+        };
+        setActiveBet(0);
+        setIsDoubled(false);
+        setPhase('betting');
+        setDealerHand([]);
+        setPlayerHand([]);
+        setHoleRevealed(false);
+        setOutcome(null);
+        setDealerMood('welcome');
+        setDealerLine(pickLine(DEALER_LINES.welcome));
+      }
       return;
     }
     const freshCoins = getTownHoneyCoins();
@@ -601,6 +726,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       pEval: HandEval,
       dEval: HandEval
     ) => {
+      actionLockedRef.current = false;
+      settledAtRef.current = performance.now();
+      roundRef.current = {
+        phase: 'settled',
+        activeBet: 0,
+        playerHand: [],
+        dealerHand: [],
+        pendingResolution: false,
+      };
       setHoleRevealed(true);
       setPhase('settled');
 
@@ -748,6 +882,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
   const runDealerTurn = useCallback(
     (finalPlayerCards: PlayingCard[], currentDealerCards: PlayingCard[], betAmount: number) => {
       clearScheduledTimers();
+      actionLockedRef.current = true;
+      roundRef.current = {
+        phase: 'dealer_turn',
+        activeBet: betAmount,
+        playerHand: finalPlayerCards,
+        dealerHand: currentDealerCards,
+        pendingResolution: true,
+      };
       setPhase('dealer_turn');
       setHoleRevealed(true);
       soundEngine.playDash();
@@ -761,6 +903,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         if (dEval.total < 17) {
           const nextCard = drawCard();
           workingDealer = [...workingDealer, nextCard];
+          roundRef.current.dealerHand = workingDealer;
           setDealerHand(workingDealer);
           soundEngine.playClick();
           const updatedEval = evaluateHand(workingDealer);
@@ -791,7 +934,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
   // Deal a new hand
   const handleDeal = useCallback(() => {
-    if (phase !== 'betting' && phase !== 'settled') return;
+    if ((phase !== 'betting' && phase !== 'settled') || actionLockedRef.current) return;
     clearScheduledTimers();
 
     const currentBalance = getTownHoneyCoins();
@@ -844,6 +987,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
     // Immediate Natural 21 check (Player BJ / Dealer BJ / Both BJ)
     if (pEval.isBlackjack || dEval.isBlackjack) {
+      actionLockedRef.current = true;
+      roundRef.current = {
+        phase: 'dealer_turn',
+        activeBet: betToUse,
+        playerHand: nextPlayerHand,
+        dealerHand: nextDealerHand,
+        pendingResolution: true,
+      };
       setPhase('dealer_turn');
       setDealerMood('impressed');
       setDealerLine(
@@ -863,6 +1014,14 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       return;
     }
 
+    actionLockedRef.current = false;
+    roundRef.current = {
+      phase: 'player_turn',
+      activeBet: betToUse,
+      playerHand: nextPlayerHand,
+      dealerHand: nextDealerHand,
+      pendingResolution: false,
+    };
     setPhase('player_turn');
     setDealerMood('dealing');
     if (didReshuffle) {
@@ -876,7 +1035,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
   // Player Hit (H)
   const handleHit = useCallback(() => {
-    if (phase !== 'player_turn') return;
+    if (phase !== 'player_turn' || actionLockedRef.current) return;
     soundEngine.playClick();
     koiRef.current?.burst(0.5, 0.68, '#38bdf8', { count: 8, kind: 'starGlint' });
     const newCard = drawCard();
@@ -887,14 +1046,25 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const dEval = evaluateHand(dealerHand);
 
     if (pEval.isBust) {
+      actionLockedRef.current = true;
       settleRound('bust', activeBet, pEval, dEval);
     } else if (pEval.total === 21) {
+      actionLockedRef.current = true;
+      roundRef.current = {
+        phase: 'dealer_turn',
+        activeBet,
+        playerHand: nextHand,
+        dealerHand,
+        pendingResolution: true,
+      };
+      setPhase('dealer_turn');
       setDealerMood('sweating');
       setDealerLine(pickLine(DEALER_LINES.playerHit21));
       scheduleTimeout(() => {
         runDealerTurn(nextHand, dealerHand, activeBet);
       }, 360);
     } else {
+      roundRef.current.playerHand = nextHand;
       setDealerMood('thinking');
       setDealerLine(pickLine(DEALER_LINES.playerHitSafe));
     }
@@ -902,7 +1072,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
   // Player Stand (S)
   const handleStand = useCallback(() => {
-    if (phase !== 'player_turn') return;
+    if (phase !== 'player_turn' || actionLockedRef.current) return;
+    actionLockedRef.current = true;
     soundEngine.playLampSwitch(true);
     setDealerMood('thinking');
     setDealerLine(pickLine(DEALER_LINES.playerStand));
@@ -916,7 +1087,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     (activeBet === 0 || coins >= activeBet);
 
   const handleDoubleDown = useCallback(() => {
-    if (!canDoubleDown) return;
+    if (!canDoubleDown || actionLockedRef.current) return;
 
     let nextBet = activeBet;
     if (activeBet > 0) {
@@ -931,6 +1102,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       setActiveBet(nextBet);
     }
 
+    actionLockedRef.current = true;
+    setPhase('dealer_turn');
     setIsDoubled(true);
     soundEngine.playDash();
     koiRef.current?.burst(0.5, 0.68, '#facc15', { count: 12, kind: 'starGlint', withPaw: true });
@@ -940,6 +1113,13 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const extraCard = drawCard();
     const nextHand = [...playerHand, extraCard];
     setPlayerHand(nextHand);
+    roundRef.current = {
+      phase: 'dealer_turn',
+      activeBet: nextBet,
+      playerHand: nextHand,
+      dealerHand,
+      pendingResolution: true,
+    };
 
     const pEval = evaluateHand(nextHand);
     const dEval = evaluateHand(dealerHand);
@@ -1030,6 +1210,9 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       } else if (phase === 'betting' || phase === 'settled') {
         if (e.code === 'Space' || e.key === 'Enter') {
           e.preventDefault();
+          if (phase === 'settled' && performance.now() - settledAtRef.current < 600) {
+            return;
+          }
           handleDeal();
         } else if (e.code === 'KeyR' || lower === 'r') {
           e.preventDefault();

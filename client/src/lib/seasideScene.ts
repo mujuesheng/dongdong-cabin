@@ -4354,7 +4354,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
           state.timeMs
         );
         if (state.petBubbleText) {
-          drawPetSpeechBubble(ctx, state.petX, state.petY - 26, state.petBubbleText, state.timeMs);
+          drawPetSpeechBubble(ctx, state.petX, state.petY, state.petBubbleText, state.timeMs);
         }
       },
     },

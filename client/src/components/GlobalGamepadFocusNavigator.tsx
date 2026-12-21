@@ -8,9 +8,15 @@ import {
 import { soundEngine } from '../lib/sound';
 
 const FOCUSABLE_SELECTOR =
-  'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), .px-fullscreen-btn:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="button"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), a[href]:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])';
+  'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), .px-fullscreen-btn:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="button"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), a[href]:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), summary:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), select:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), input:not([type="hidden"]):not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])';
 
 const MODAL_SCOPE_SELECTOR = '.px-modal, [role="dialog"], [data-gamepad-scope="modal"]';
+
+function isEditableElement(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement)) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
 
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -407,6 +413,10 @@ export function GlobalGamepadFocusNavigator() {
       if (lastScopeRef.current !== scope) {
         lastScopeRef.current = scope;
         setHasModalScope(true);
+        if (isEditableElement(document.activeElement) && scope.contains(document.activeElement)) {
+          focusedRef.current = document.activeElement;
+          return;
+        }
         const focusables = getFocusableElements(scope);
         const preferred = pickPreferredInitialFocus(focusables);
         applyFocus(preferred, scope);
@@ -416,8 +426,20 @@ export function GlobalGamepadFocusNavigator() {
       const focusables = getFocusableElements(scope);
       if (focusables.length === 0) return;
 
+      const activeEditableInScope =
+        isEditableElement(document.activeElement) && scope.contains(document.activeElement)
+          ? document.activeElement
+          : null;
+
       let current = focusedRef.current;
-      if (!current || !scope.contains(current) || !focusables.includes(current)) {
+      if (activeEditableInScope) {
+        // Keep focus on active editable inputs/textareas/selects/contentEditable inside the modal
+        if (current && current !== activeEditableInScope) {
+          current.removeAttribute('data-gp-focus');
+        }
+        focusedRef.current = activeEditableInScope;
+        current = activeEditableInScope;
+      } else if (!current || !scope.contains(current) || !focusables.includes(current)) {
         current = pickPreferredInitialFocus(focusables);
         applyFocus(current, scope);
       } else if (
@@ -471,11 +493,19 @@ export function GlobalGamepadFocusNavigator() {
           }
         }
         soundEngine.playClick();
-        const closeBtn = scope.querySelector<HTMLElement>('.px-close, [aria-label*="关闭"]');
-        if (closeBtn && isElementVisible(closeBtn, scope)) {
-          closeBtn.click();
-        } else {
-          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        // Dispatch cancelable Escape FIRST so layered modals back out 1 layer cleanly instead of hard-closing
+        const ev = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          code: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        });
+        (document.activeElement || window).dispatchEvent(ev);
+        if (!ev.defaultPrevented) {
+          const closeBtn = scope.querySelector<HTMLElement>('.px-close, [aria-label*="关闭"]');
+          if (closeBtn && isElementVisible(closeBtn, scope)) {
+            closeBtn.click();
+          }
         }
       }
     };

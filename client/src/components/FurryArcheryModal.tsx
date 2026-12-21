@@ -254,6 +254,7 @@ interface HudSnapshot {
 
 interface EngineState {
   phase: GamePhase;
+  phaseEnteredAt: number;
   roundIndex: number;
   arrowsLeft: number;
   score: number;
@@ -346,7 +347,7 @@ const ROUNDS: readonly RoundConfig[] = [
     number: 4,
     icon: 'rain',
     name: '强风双轨靶场',
-    subtitle: '强风阵阵，近远双轨疾走标靶交错，远靶额外 +25% 得分！',
+    subtitle: '强风阵阵，近远双轨疾走标靶交错，远靶额外 +35% 得分！',
     skyTheme: 'dusk',
     windMin: 62,
     windMax: 98,
@@ -721,6 +722,7 @@ function spawnRoundEntities(state: EngineState, roundIndex: number): void {
 function createInitialEngine(): EngineState {
   const st: EngineState = {
     phase: 'ready',
+    phaseEnteredAt: 0,
     roundIndex: 0,
     arrowsLeft: ARROWS_PER_ROUND,
     score: 0,
@@ -1860,7 +1862,10 @@ export function FurryArcheryModal({
       }
 
       if (e.code === 'KeyR' && !e.repeat) {
-        if (st.phase === 'paused' || st.phase === 'finished') {
+        if (
+          st.phase === 'paused' ||
+          (st.phase === 'finished' && performance.now() - st.phaseEnteredAt >= 550)
+        ) {
           e.preventDefault();
           startFreshMatch();
         }
@@ -1878,11 +1883,13 @@ export function FurryArcheryModal({
       } else if (e.code === 'Space') {
         e.preventDefault();
         if (st.phase === 'ready') {
-          startFreshMatch();
+          if (!e.repeat) startFreshMatch();
           return;
         }
         if (st.phase === 'roundClear') {
-          advanceToNextRound();
+          if (!e.repeat && performance.now() - st.phaseEnteredAt >= 550) {
+            advanceToNextRound();
+          }
           return;
         }
         if (st.phase === 'playing' && !keysRef.current.space && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
@@ -1893,15 +1900,20 @@ export function FurryArcheryModal({
           playSfx(() => soundEngine.playClick());
         }
       } else if (e.key === 'Enter') {
+        if (e.repeat) return;
         if (st.phase === 'ready') {
           e.preventDefault();
           startFreshMatch();
         } else if (st.phase === 'roundClear') {
           e.preventDefault();
-          advanceToNextRound();
+          if (performance.now() - st.phaseEnteredAt >= 550) {
+            advanceToNextRound();
+          }
         } else if (st.phase === 'finished') {
           e.preventDefault();
-          startFreshMatch();
+          if (performance.now() - st.phaseEnteredAt >= 550) {
+            startFreshMatch();
+          }
         }
       }
     };
@@ -1970,6 +1982,7 @@ export function FurryArcheryModal({
       setBest(nextBest);
 
       st.phase = 'finished';
+      st.phaseEnteredAt = performance.now();
       st.lastCallout = `${medal.title} · 奖励 +${medal.coins} 蜜罐币`;
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
@@ -2454,6 +2467,7 @@ export function FurryArcheryModal({
               finishMatch(st);
             } else {
               st.phase = 'roundClear';
+              st.phaseEnteredAt = performance.now();
               st.lastCallout = `第 ${roundCfg.number} 轮完成！本轮得分 +${st.roundScore}`;
               emitKoiVictoryShower(st.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 18);
               playSfx(() => soundEngine.playHeal());
@@ -2680,6 +2694,9 @@ export function FurryArcheryModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞像素箭术标靶大赛"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
@@ -2740,7 +2757,7 @@ export function FurryArcheryModal({
               type="button"
               onClick={startFreshMatch}
               className="px-btn px-btn-icon shrink-0"
-              title="重新开赛 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -2874,7 +2891,7 @@ export function FurryArcheryModal({
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       第 {currentRound.number}/{TOTAL_ROUNDS} 轮 · 总分 {hud.score.toLocaleString()} · 剩余 {hud.arrowsLeft} 箭

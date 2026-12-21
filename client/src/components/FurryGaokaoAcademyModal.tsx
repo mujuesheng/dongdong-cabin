@@ -180,6 +180,7 @@ const SUBJECT_STYLE: Readonly<
 // ============================================================================
 
 const STORAGE_KEY = 'dongdong_gaokao_academy_v1';
+const DAILY_REWARDED_RUN_CAP = 5;
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
 
 type AcademyTab = 'study' | 'plan' | 'blitz' | 'wrong';
@@ -199,6 +200,7 @@ interface GaokaoAcademySave {
   dailyReadCount: number;
   dailyQuizCount: number;
   dailyReviewCount: number;
+  dailyRewardedRunCount: number;
   dailyRewardClaimedDate: string;
 }
 
@@ -208,6 +210,10 @@ function getTodayKey(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getTodayRewardedRuns(s: GaokaoAcademySave): number {
+  return s.dailyDate === getTodayKey() ? s.dailyRewardedRunCount : 0;
 }
 
 function createDefaultSave(): GaokaoAcademySave {
@@ -225,6 +231,7 @@ function createDefaultSave(): GaokaoAcademySave {
     dailyReadCount: 0,
     dailyQuizCount: 0,
     dailyReviewCount: 0,
+    dailyRewardedRunCount: 0,
     dailyRewardClaimedDate: '',
   };
 }
@@ -262,6 +269,10 @@ function loadSave(): GaokaoAcademySave {
       dailyQuizCount: sameDay && typeof parsed.dailyQuizCount === 'number' ? parsed.dailyQuizCount : 0,
       dailyReviewCount:
         sameDay && typeof parsed.dailyReviewCount === 'number' ? parsed.dailyReviewCount : 0,
+      dailyRewardedRunCount:
+        sameDay && typeof parsed.dailyRewardedRunCount === 'number' && Number.isFinite(parsed.dailyRewardedRunCount)
+          ? Math.max(0, Math.floor(parsed.dailyRewardedRunCount))
+          : 0,
       dailyRewardClaimedDate:
         typeof parsed.dailyRewardClaimedDate === 'string' ? parsed.dailyRewardClaimedDate : '',
     };
@@ -421,6 +432,9 @@ export function FurryGaokaoAcademyModal({
   const [battleShowHint, setBattleShowHint] = useState<boolean>(false);
   const [battleSelectedOpt, setBattleSelectedOpt] = useState<number | null>(null);
   const [battleVictoryCoins, setBattleVictoryCoins] = useState<number | null>(null);
+  const [battleVictoryXp, setBattleVictoryXp] = useState<number>(0);
+  const [battleBossDefeated, setBattleBossDefeated] = useState<boolean>(false);
+  const [battleRewardCapped, setBattleRewardCapped] = useState<boolean>(false);
   const [bossHitPulse, setBossHitPulse] = useState<boolean>(false);
   const [coachSpeech, setCoachSpeech] = useState<string>(() => cleanUiCopy(COACH_REACTIONS.idle[0]));
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -440,6 +454,8 @@ export function FurryGaokaoAcademyModal({
   const [blitzStartTs, setBlitzStartTs] = useState<number>(0);
   const [blitzElapsedSec, setBlitzElapsedSec] = useState<number>(0);
   const [blitzRewardCoins, setBlitzRewardCoins] = useState<number>(0);
+  const [blitzRewardXp, setBlitzRewardXp] = useState<number>(0);
+  const [blitzRewardCapped, setBlitzRewardCapped] = useState<boolean>(false);
 
   // Wrong-Answer Rescue Battle state
   const [wrongBattleActive, setWrongBattleActive] = useState<boolean>(false);
@@ -453,6 +469,8 @@ export function FurryGaokaoAcademyModal({
   const [sessionAnswered, setSessionAnswered] = useState<number>(0);
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
 
+  const saveRef = useRef<GaokaoAcademySave>(save);
+  saveRef.current = save;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const lessonScrollRef = useRef<HTMLDivElement | null>(null);
@@ -483,8 +501,10 @@ export function FurryGaokaoAcademyModal({
               dailyReadCount: 0,
               dailyQuizCount: 0,
               dailyReviewCount: 0,
+              dailyRewardedRunCount: 0,
             };
       const next = updater(base);
+      saveRef.current = next;
       persistSave(next);
       return next;
     });
@@ -506,6 +526,9 @@ export function FurryGaokaoAcademyModal({
       setBattleShowHint(false);
       setBattleSelectedOpt(null);
       setBattleVictoryCoins(null);
+      setBattleVictoryXp(0);
+      setBattleBossDefeated(false);
+      setBattleRewardCapped(false);
       setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.idle)));
     },
     [],
@@ -693,31 +716,48 @@ export function FurryGaokaoAcademyModal({
         }
 
         const xpGain = isCrit ? 15 : 10;
-        updateSave((prev) => ({
-          ...prev,
-          xp: prev.xp + xpGain,
-          streak: prev.streak + 1,
-          bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-          masteredQuestionIds: prev.masteredQuestionIds.includes(currentBattleQuestion.id)
-            ? prev.masteredQuestionIds
-            : [...prev.masteredQuestionIds, currentBattleQuestion.id],
-          wrongQuestionIds: prev.wrongQuestionIds.filter(
-            (id) => id !== currentBattleQuestion.id,
-          ),
-        }));
+        updateSave((prev) => {
+          const isNewMastery = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
+          const grantPerQXp = isNewMastery || prev.dailyRewardedRunCount < DAILY_REWARDED_RUN_CAP;
+          return {
+            ...prev,
+            xp: prev.xp + (grantPerQXp ? xpGain : 0),
+            streak: prev.streak + 1,
+            bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
+            masteredQuestionIds: isNewMastery
+              ? [...prev.masteredQuestionIds, currentBattleQuestion.id]
+              : prev.masteredQuestionIds,
+            wrongQuestionIds: prev.wrongQuestionIds.filter(
+              (id) => id !== currentBattleQuestion.id,
+            ),
+          };
+        });
 
         if (nextHp <= 0) {
           // Monster Defeated!
-          const reward = Math.min(30, 15 + nextCorrect * 2 + (isCrit ? 5 : 0));
-          const updated = addTownHoneyCoins(reward);
-          setCoins(updated);
+          const canEarnRunReward =
+            nextCorrect > 0 && getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
+          const reward = canEarnRunReward
+            ? Math.min(30, 15 + nextCorrect * 2 + (isCrit ? 5 : 0))
+            : 0;
+          const bonusXp = canEarnRunReward ? 25 : 0;
+          if (reward > 0) {
+            const updated = addTownHoneyCoins(reward);
+            setCoins(updated);
+          }
           setBattleVictoryCoins(reward);
+          setBattleVictoryXp(bonusXp);
+          setBattleBossDefeated(true);
+          setBattleRewardCapped(!canEarnRunReward);
           setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.victory)));
           updateSave((prev) => ({
             ...prev,
-            xp: prev.xp + 25,
+            xp: prev.xp + bonusXp,
             bossesDefeated: prev.bossesDefeated + 1,
             dailyQuizCount: prev.dailyQuizCount + 1,
+            dailyRewardedRunCount: canEarnRunReward
+              ? prev.dailyRewardedRunCount + 1
+              : prev.dailyRewardedRunCount,
           }));
           if (victoryTimerRef.current !== null) {
             window.clearTimeout(victoryTimerRef.current);
@@ -757,21 +797,52 @@ export function FurryGaokaoAcademyModal({
     soundEngine.playClick();
     const nextIdx = battleIdx + 1;
     if (nextIdx >= battleDeck.length) {
-      // Finished all questions in deck — if boss still alive, award partial completion coins & finish round
+      // Finished all questions in deck — require accuracy >= 50% for Boss victory, battleCorrect > 0 for any coins
       if (bossHp > 0) {
-        const reward = Math.max(15, 10 + battleCorrect * 3);
-        const updated = addTownHoneyCoins(reward);
-        setCoins(updated);
+        const total = Math.max(1, battleDeck.length);
+        const accuracy = battleCorrect / total;
+        const defeated = accuracy >= 0.5;
+        const underDailyCap = getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
+        const canEarnReward = battleCorrect > 0 && underDailyCap;
+        const reward = canEarnReward
+          ? defeated
+            ? Math.min(28, 10 + battleCorrect * 3)
+            : battleCorrect * 2
+          : 0;
+        const bonusXp = canEarnReward ? (defeated ? 20 : battleCorrect * 4) : 0;
+
+        if (reward > 0) {
+          const updated = addTownHoneyCoins(reward);
+          setCoins(updated);
+        }
         setBattleVictoryCoins(reward);
-        setBossHp(0);
-        updateSave((prev) => ({
-          ...prev,
-          xp: prev.xp + 20,
-          bossesDefeated: prev.bossesDefeated + 1,
-          dailyQuizCount: prev.dailyQuizCount + 1,
-        }));
-        koiRef.current?.victoryShower(0.65, 0.35, 48);
-        setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.victory)));
+        setBattleVictoryXp(bonusXp);
+        setBattleBossDefeated(defeated);
+        setBattleRewardCapped(battleCorrect > 0 && !underDailyCap);
+
+        if (defeated) {
+          setBossHp(0);
+          koiRef.current?.victoryShower(0.65, 0.35, 48);
+          setCoachSpeech(cleanUiCopy(pickRandom(COACH_REACTIONS.victory)));
+        } else {
+          setCoachSpeech(
+            battleCorrect === 0
+              ? '本轮 0 题答对，怪物毫发无损！先回左侧看一遍大白话讲义再来反杀吧！'
+              : '正确率未达 50%，怪物趁机溜走啦！复盘错题后再来一轮就能讨伐成功！',
+          );
+        }
+
+        if (defeated || canEarnReward) {
+          updateSave((prev) => ({
+            ...prev,
+            xp: prev.xp + bonusXp,
+            bossesDefeated: defeated ? prev.bossesDefeated + 1 : prev.bossesDefeated,
+            dailyQuizCount: defeated ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
+            dailyRewardedRunCount: canEarnReward
+              ? prev.dailyRewardedRunCount + 1
+              : prev.dailyRewardedRunCount,
+          }));
+        }
       }
       return;
     }
@@ -818,6 +889,8 @@ export function FurryGaokaoAcademyModal({
     setBlitzStartTs(Date.now());
     setBlitzElapsedSec(0);
     setBlitzRewardCoins(0);
+    setBlitzRewardXp(0);
+    setBlitzRewardCapped(false);
     setBlitzPhase('playing');
   }, [masteredSet]);
 
@@ -852,16 +925,20 @@ export function FurryGaokaoAcademyModal({
           });
         }
 
-        updateSave((prev) => ({
-          ...prev,
-          xp: prev.xp + 12,
-          streak: prev.streak + 1,
-          bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-          masteredQuestionIds: prev.masteredQuestionIds.includes(currentBlitzQ.id)
-            ? prev.masteredQuestionIds
-            : [...prev.masteredQuestionIds, currentBlitzQ.id],
-          wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
-        }));
+        updateSave((prev) => {
+          const isNewMastery = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
+          const grantPerQXp = isNewMastery || prev.dailyRewardedRunCount < DAILY_REWARDED_RUN_CAP;
+          return {
+            ...prev,
+            xp: prev.xp + (grantPerQXp ? 12 : 0),
+            streak: prev.streak + 1,
+            bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
+            masteredQuestionIds: isNewMastery
+              ? [...prev.masteredQuestionIds, currentBlitzQ.id]
+              : prev.masteredQuestionIds,
+            wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
+          };
+        });
       } else {
         soundEngine.playHurt();
         setBlitzCombo(0);
@@ -882,20 +959,37 @@ export function FurryGaokaoAcademyModal({
     if (blitzIdx + 1 >= blitzDeck.length) {
       const elapsed = Math.max(1, Math.floor((Date.now() - blitzStartTs) / 1000));
       setBlitzElapsedSec(elapsed);
-      const speedBonus = elapsed <= 90 ? 8 : elapsed <= 180 ? 4 : 0;
-      const reward = 10 + blitzCorrect * 3 + speedBonus;
-      const updated = addTownHoneyCoins(reward);
-      setCoins(updated);
+      const total = Math.max(1, blitzDeck.length);
+      const accuracy = blitzCorrect / total;
+      const underDailyCap = getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
+      const canEarnReward = blitzCorrect > 0 && underDailyCap;
+      const speedBonus = accuracy >= 0.6 ? (elapsed <= 90 ? 8 : elapsed <= 180 ? 4 : 0) : 0;
+      const baseClear = accuracy >= 0.5 ? 10 : 0;
+      const reward = canEarnReward ? baseClear + blitzCorrect * 3 + speedBonus : 0;
+      const bonusXp = canEarnReward ? (accuracy >= 0.5 ? 30 : blitzCorrect * 5) : 0;
+      if (reward > 0) {
+        const updated = addTownHoneyCoins(reward);
+        setCoins(updated);
+      }
       setBlitzRewardCoins(reward);
+      setBlitzRewardXp(bonusXp);
+      setBlitzRewardCapped(blitzCorrect > 0 && !underDailyCap);
       setBlitzPhase('done');
-      updateSave((prev) => ({
-        ...prev,
-        xp: prev.xp + 30,
-        blitzCompleted: prev.blitzCompleted + 1,
-        dailyQuizCount: prev.dailyQuizCount + 1,
-        dailyReviewCount: prev.dailyReviewCount + 1,
-      }));
-      koiRef.current?.victoryShower(0.5, 0.35, 64);
+      if (blitzCorrect > 0) {
+        updateSave((prev) => ({
+          ...prev,
+          xp: prev.xp + bonusXp,
+          blitzCompleted: accuracy >= 0.5 ? prev.blitzCompleted + 1 : prev.blitzCompleted,
+          dailyQuizCount: accuracy >= 0.5 ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
+          dailyReviewCount: accuracy >= 0.5 ? prev.dailyReviewCount + 1 : prev.dailyReviewCount,
+          dailyRewardedRunCount: canEarnReward
+            ? prev.dailyRewardedRunCount + 1
+            : prev.dailyRewardedRunCount,
+        }));
+      }
+      if (accuracy >= 0.5) {
+        koiRef.current?.victoryShower(0.5, 0.35, 64);
+      }
       return;
     }
     setBlitzIdx((i) => i + 1);
@@ -956,23 +1050,29 @@ export function FurryGaokaoAcademyModal({
       if (isCorrect) setSessionCorrect((n) => n + 1);
       if (isCorrect) {
         soundEngine.playSecretUnlock();
-        const updated = addTownHoneyCoins(3);
-        setCoins(updated);
+        const isFirstMastery = !saveRef.current.masteredQuestionIds.includes(currentWrongQ.id);
+        if (isFirstMastery) {
+          const updated = addTownHoneyCoins(3);
+          setCoins(updated);
+        }
         setWrongBattleCleared((c) => c + 1);
         koiRef.current?.burst(0.5, 0.45, '#34d399', {
           count: 26,
           kind: 'pawPrint',
           withPaw: true,
         });
-        updateSave((prev) => ({
-          ...prev,
-          xp: prev.xp + 12,
-          dailyReviewCount: prev.dailyReviewCount + 1,
-          wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
-          masteredQuestionIds: prev.masteredQuestionIds.includes(currentWrongQ.id)
-            ? prev.masteredQuestionIds
-            : [...prev.masteredQuestionIds, currentWrongQ.id],
-        }));
+        updateSave((prev) => {
+          const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
+          return {
+            ...prev,
+            xp: prev.xp + (fresh ? 12 : 0),
+            dailyReviewCount: prev.dailyReviewCount + 1,
+            wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
+            masteredQuestionIds: fresh
+              ? [...prev.masteredQuestionIds, currentWrongQ.id]
+              : prev.masteredQuestionIds,
+          };
+        });
       } else {
         soundEngine.playHurt();
       }
@@ -1037,7 +1137,15 @@ export function FurryGaokaoAcademyModal({
       if (e.key === 'Escape') {
         if (inInput) {
           e.preventDefault();
+          e.stopPropagation();
           active?.blur();
+          return;
+        }
+        if (chapterDrawerOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          setChapterDrawerOpen(false);
+          soundEngine.playClick();
           return;
         }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1101,6 +1209,7 @@ export function FurryGaokaoAcademyModal({
     blitzEliminated,
     blitzPhase,
     blitzSelectedOpt,
+    chapterDrawerOpen,
     currentBattleQuestion,
     currentBlitzQ,
     currentWrongQ,
@@ -1132,7 +1241,7 @@ export function FurryGaokaoAcademyModal({
     <div
       data-px-theme="school"
       className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -1244,7 +1353,11 @@ export function FurryGaokaoAcademyModal({
         </div>
 
         {/* 4 Main Mode Tabs Bar */}
-        <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[#131d33] px-3 py-1.5 sm:px-4">
+        <div
+          role="tablist"
+          aria-label="高考学院模式切换"
+          className="shrink-0 flex items-center gap-1.5 overflow-x-auto border-b-2 border-[var(--px-ink)] bg-[#131d33] px-3 py-1.5 sm:px-4"
+        >
           {(
             [
               { id: 'study', iconName: 'books' as PixelUiIconName, label: '边学边刷', badge: '主线' },
@@ -1268,6 +1381,8 @@ export function FurryGaokaoAcademyModal({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => {
                   soundEngine.playClick();
                   setActiveTab(tab.id);
@@ -1713,20 +1828,39 @@ export function FurryGaokaoAcademyModal({
                     <p className="leading-snug">{cleanUiCopy(coachSpeech)}</p>
                   </div>
 
-                  {/* VICTORY CARD */}
+                  {/* VICTORY / ROUND RESULT CARD */}
                   {isBattleFinished ? (
-                    <div className="border-2 border-emerald-400 bg-[#0d2622] p-4 text-center space-y-2.5 gk-pop">
+                    <div
+                      className={`border-2 p-4 text-center space-y-2.5 gk-pop ${
+                        battleBossDefeated
+                          ? 'border-emerald-400 bg-[#0d2622]'
+                          : 'border-amber-400 bg-[#24170a]'
+                      }`}
+                    >
                       <div className="flex items-center justify-center gap-2">
-                        <PixelUiIcon name="trophy" size={28} />
-                        <PixelUiIcon name="firework" size={24} />
+                        <PixelUiIcon name={battleBossDefeated ? 'trophy' : 'shield'} size={28} />
+                        <PixelUiIcon name={battleBossDefeated ? 'firework' : 'books'} size={24} />
                         <PixelUiIcon name={BOSS_ICON_MAP[selectedSubjectId]} size={28} />
                       </div>
-                      <h4 className="text-base sm:text-lg font-black text-emerald-200">
-                        讨伐成功！{currentBoss.name} 已被击退！
+                      <h4
+                        className={`text-base sm:text-lg font-black ${
+                          battleBossDefeated ? 'text-emerald-200' : 'text-amber-200'
+                        }`}
+                      >
+                        {battleBossDefeated
+                          ? `讨伐成功！${currentBoss.name} 已被击退！`
+                          : `本轮挑战结束！${currentBoss.name} 尚未击退`}
                       </h4>
                       <p className="text-xs text-slate-200 leading-relaxed tabular-nums">
-                        本轮答对 <strong className="text-emerald-300">{battleCorrect}</strong> 题，
-                        章节考点稳稳拿捏！战利品已存入你的钱包：
+                        本轮答对 <strong className="text-emerald-300">{battleCorrect}</strong> /{' '}
+                        {Math.max(1, battleDeck.length)} 题
+                        {battleCorrect === 0
+                          ? '（0% 正确率不发放奖励，先回看左侧讲义再来挑战吧！）'
+                          : !battleBossDefeated
+                            ? '（正确率达到 50% 即可击退怪物，继续加油！）'
+                            : battleRewardCapped
+                              ? `（今日 ${DAILY_REWARDED_RUN_CAP} 次悬赏已领满，可继续无限自由刷题！）`
+                              : '，章节考点稳稳拿捏！战利品已存入你的钱包：'}
                       </p>
                       <div className="inline-flex items-center gap-3 border-2 border-amber-400 bg-slate-950 px-4 py-1.5 text-sm font-black tabular-nums">
                         <span className="inline-flex items-center gap-1 text-amber-300">
@@ -1734,7 +1868,7 @@ export function FurryGaokaoAcademyModal({
                           <PixelUiIcon name="honey" size={14} />
                           <span>蜜罐币</span>
                         </span>
-                        <span className="text-cyan-300">+25 XP</span>
+                        <span className="text-cyan-300">+{battleVictoryXp} XP</span>
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                         <button
@@ -2272,10 +2406,14 @@ export function FurryGaokaoAcademyModal({
                       </div>
                     ))}
                   </div>
-                  <div className="inline-flex items-center justify-center gap-1 text-xs text-slate-400 tabular-nums">
+                  <div className="inline-flex items-center justify-center gap-1 text-xs text-slate-400 tabular-nums flex-wrap">
                     <span>
                       累计已完成闪电战：<strong className="text-amber-300">{save.blitzCompleted}</strong>{' '}
-                      轮 · 完赛奖励 <strong className="text-amber-300">+12 ~ +36</strong>
+                      轮 · 今日悬赏剩余{' '}
+                      <strong className="text-emerald-300">
+                        {Math.max(0, DAILY_REWARDED_RUN_CAP - getTodayRewardedRuns(save))}/{DAILY_REWARDED_RUN_CAP}
+                      </strong>{' '}
+                      轮 · 正确率≥60%可触发极速加成
                     </span>
                     <PixelUiIcon name="honey" size={13} />
                   </div>
@@ -2472,8 +2610,17 @@ export function FurryGaokaoAcademyModal({
                     <PixelUiIcon name="chest" size={28} />
                   </div>
                   <h3 className="text-xl font-black text-emerald-200">
-                    六科闪电战通关！宝箱已开启！
+                    {blitzCorrect / Math.max(1, blitzDeck.length) >= 0.5
+                      ? '六科闪电战通关！宝箱已开启！'
+                      : '六科闪电战结束！复盘后再冲一次！'}
                   </h3>
+                  {(blitzCorrect === 0 || blitzRewardCapped) && (
+                    <p className="text-xs font-bold text-amber-200">
+                      {blitzCorrect === 0
+                        ? '本轮 0 题答对不发放悬赏，先去「边学边刷」或「错题急救本」热身吧！'
+                        : `今日 ${DAILY_REWARDED_RUN_CAP} 次悬赏奖励已领满，可继续无限自由练习刷题！`}
+                    </p>
+                  )}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
                     <div className="border-2 border-slate-700 bg-slate-950 p-2.5">
                       <div className="text-[10px] text-slate-400">答对题数</div>
@@ -2501,7 +2648,7 @@ export function FurryGaokaoAcademyModal({
                       <PixelUiIcon name="honey" size={14} />
                       <span>蜜罐币</span>
                     </span>
-                    <span className="text-cyan-200">+30 XP</span>
+                    <span className="text-cyan-200">+{blitzRewardXp} XP</span>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                     <button

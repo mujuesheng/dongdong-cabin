@@ -1158,6 +1158,8 @@ export function PixelMusicBoxModal({
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
@@ -1167,6 +1169,7 @@ export function PixelMusicBoxModal({
         stopPlayback(true);
         onClose();
       } else if (e.code === 'Space' || e.key === ' ') {
+        if (e.repeat) return;
         const target = e.target as HTMLElement | null;
         const isTypingInput =
           target instanceof HTMLTextAreaElement ||
@@ -1185,6 +1188,24 @@ export function PixelMusicBoxModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, stopPlayback, togglePlayback]);
+
+  const handleCellKeyToggle = useCallback(
+    (row: number, col: number) => {
+      const nextVal = !gridRef.current[row][col];
+      setGrid((prev) => {
+        if (prev[row][col] === nextVal) return prev;
+        const copy = cloneGrid(prev);
+        copy[row][col] = nextVal;
+        return copy;
+      });
+      setActivePresetId(null);
+
+      if (nextVal) {
+        auditionPitch(row);
+      }
+    },
+    [auditionPitch]
+  );
 
   // Cell interaction handlers (click + drag-paint!)
   const handleCellPointerDown = useCallback(
@@ -1628,6 +1649,12 @@ export function PixelMusicBoxModal({
                                   onPointerEnter={() =>
                                     handleCellPointerEnter(pitch.index, col)
                                   }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.repeat) {
+                                      e.preventDefault();
+                                      handleCellKeyToggle(pitch.index, col);
+                                    }
+                                  }}
                                   aria-label={`${pitch.label} 第 ${col + 1} 步 ${
                                     active ? '已开启' : '未开启'
                                   }`}

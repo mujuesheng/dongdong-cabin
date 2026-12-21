@@ -899,8 +899,10 @@ interface EngineState {
   shakeMag: number;
   mascotCheer: number;
   endlessMilestoneCoinsGiven: number;
+  endlessCoinsEarned: number;
   sessionCoins: number;
   lastRewardCoins: number;
+  phaseEnteredAt: number;
   keys: { left: boolean; right: boolean };
   nextSeed: number;
 }
@@ -982,8 +984,10 @@ export function FurryBubbleShooterModal({
     shakeMag: 0,
     mascotCheer: 0,
     endlessMilestoneCoinsGiven: 0,
+    endlessCoinsEarned: 0,
     sessionCoins: 0,
     lastRewardCoins: 0,
+    phaseEnteredAt: 0,
     keys: { left: false, right: false },
     nextSeed: 1,
   });
@@ -1080,12 +1084,20 @@ export function FurryBubbleShooterModal({
   }, []);
 
   const grantCoins = useCallback((amount: number) => {
-    const safe = clamp(Math.round(amount), 0, 90);
+    const s = stateRef.current;
+    let safe = clamp(Math.round(amount), 0, 90);
+    if (s.mode === 'endless') {
+      const remainingCap = Math.max(0, 90 - s.endlessCoinsEarned);
+      safe = Math.min(safe, remainingCap);
+    }
     if (safe <= 0) return 0;
     const total = addTownHoneyCoins(safe);
     setWalletCoins(total);
-    stateRef.current.sessionCoins += safe;
-    stateRef.current.lastRewardCoins = safe;
+    if (s.mode === 'endless') {
+      s.endlessCoinsEarned += safe;
+    }
+    s.sessionCoins += safe;
+    s.lastRewardCoins = safe;
     return safe;
   }, []);
 
@@ -1192,8 +1204,12 @@ export function FurryBubbleShooterModal({
         s.droppedTotal = 0;
         s.endlessWave = 1;
         s.endlessMilestoneCoinsGiven = 0;
+        s.endlessCoinsEarned = 0;
         s.sessionCoins = 0;
         s.lastRewardCoins = 0;
+      } else if (mode === 'endless') {
+        s.endlessMilestoneCoinsGiven = Math.floor(s.score / 2500);
+        s.endlessCoinsEarned = 0;
       }
       s.keys = { left: false, right: false };
 
@@ -1238,6 +1254,8 @@ export function FurryBubbleShooterModal({
 
   const startStageRun = useCallback(
     (stageIndex: number) => {
+      const unlockedMaxStage = Math.min(STAGES.length, Math.max(1, loadBestRecord().maxStage));
+      if (stageIndex > unlockedMaxStage - 1) return;
       playSfx('click');
       loadStageBoard(stageIndex, 'stages', true);
     },
@@ -1373,8 +1391,11 @@ export function FurryBubbleShooterModal({
     s.maxCombo = 0;
     s.poppedTotal = 0;
     s.droppedTotal = 0;
+    s.endlessMilestoneCoinsGiven = 0;
+    s.endlessCoinsEarned = 0;
     s.sessionCoins = 0;
     s.lastRewardCoins = 0;
+    s.phaseEnteredAt = 0;
     s.keys = { left: false, right: false };
     syncHud();
   }, [open, syncHud]);
@@ -1415,7 +1436,11 @@ export function FurryBubbleShooterModal({
       }
 
       if (e.code === 'KeyR' && !e.repeat) {
-        if (s.phase === 'paused' || s.phase === 'gameover' || s.phase === 'victory') {
+        if (
+          s.phase === 'paused' ||
+          ((s.phase === 'gameover' || s.phase === 'victory') &&
+            performance.now() - s.phaseEnteredAt >= 550)
+        ) {
           e.preventDefault();
           if (s.mode === 'endless') startEndlessRun();
           else if (s.phase === 'victory') startStageRun(0);
@@ -1434,6 +1459,7 @@ export function FurryBubbleShooterModal({
         s.keys.right = true;
       } else if (e.key === ' ') {
         e.preventDefault();
+        if (e.repeat) return;
         if (s.phase === 'playing') {
           swapBubbles();
         } else if (s.phase === 'ready') {
@@ -1444,9 +1470,11 @@ export function FurryBubbleShooterModal({
         if (s.phase === 'playing') {
           fireBubble();
         } else if (s.phase === 'ready') {
-          startStageRun(0);
+          if (!e.repeat) startStageRun(0);
         } else if (s.phase === 'stageClear') {
-          advanceNextStage();
+          if (!e.repeat && performance.now() - s.phaseEnteredAt >= 550) {
+            advanceNextStage();
+          }
         }
       }
     };
@@ -1496,6 +1524,7 @@ export function FurryBubbleShooterModal({
 
     const triggerGameOver = (s: EngineState) => {
       s.phase = 'gameover';
+      s.phaseEnteredAt = performance.now();
       s.shot = null;
       s.shakeTime = 0.28;
       s.shakeMag = 6;
@@ -1505,7 +1534,10 @@ export function FurryBubbleShooterModal({
       let reward = 0;
       if (s.score >= 300) {
         reward = clamp(15 + Math.floor(s.score / 900) * 5, 15, 45);
-        grantCoins(reward);
+        const granted = grantCoins(reward);
+        if (granted <= 0) {
+          s.lastRewardCoins = 0;
+        }
       } else {
         s.lastRewardCoins = 0;
       }
@@ -1882,13 +1914,20 @@ export function FurryBubbleShooterModal({
           grantCoins(coinReward);
           persistProgress(s.score, Math.min(STAGES.length + 1, stage.number + 1));
           s.phase = s.stageIndex === STAGES.length - 1 ? 'victory' : 'stageClear';
+          s.phaseEnteredAt = performance.now();
           syncHud();
           return;
         } else {
           // Endless all-clear jackpot! Spawn fresh 4-row wave and keep going!
           s.score += 1500;
           const actual = grantCoins(25);
-          spawnLabel(CANNON_X, 200, `✦ 全清奖励 +1500 · +${actual} 蜜罐币`, '#fde047', 1.25);
+          spawnLabel(
+            CANNON_X,
+            200,
+            actual > 0 ? `✦ 全清奖励 +1500 · +${actual} 蜜罐币` : '✦ 全清奖励 +1500',
+            '#fde047',
+            1.25
+          );
           s.endlessWave += 1;
           for (let r = 0; r < 4; r++) {
             const cols = colsForRow(r, s.parityOffset);
@@ -2480,6 +2519,9 @@ export function FurryBubbleShooterModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞星光泡泡龙"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
@@ -2544,7 +2586,7 @@ export function FurryBubbleShooterModal({
                 hud.mode === 'endless' ? startEndlessRun() : startStageRun(hud.stageIndex)
               }
               className="px-btn px-btn-icon shrink-0"
-              title="重开本关 (R)"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -2593,6 +2635,11 @@ export function FurryBubbleShooterModal({
                     e.preventDefault();
                     swapBubbles();
                   }}
+                  onTouchStart={(e) => {
+                    if (e.touches[0]) {
+                      updateAimFromClientPoint(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                  }}
                   onTouchMove={(e) => {
                     if (e.touches[0]) {
                       updateAimFromClientPoint(e.touches[0].clientX, e.touches[0].clientY);
@@ -2603,7 +2650,7 @@ export function FurryBubbleShooterModal({
                       fireBubble();
                     }
                   }}
-                  className="block h-full w-full cursor-crosshair select-none"
+                  className="block h-full w-full cursor-crosshair select-none touch-none"
                 />
 
               {/* Ready / Stage Select Overlay */}
@@ -2631,14 +2678,17 @@ export function FurryBubbleShooterModal({
                         <button
                           key={st.number}
                           type="button"
+                          disabled={!unlocked}
+                          title={unlocked ? st.subtitle : '通关前一关后解锁'}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (!unlocked) return;
                             startStageRun(st.index);
                           }}
                           className={`border-2 border-[var(--px-ink)] px-2.5 py-1.5 text-left transition ${
                             unlocked
                               ? 'bg-[#2a1444] text-pink-100 hover:brightness-115'
-                              : 'bg-[#151030] text-indigo-200 hover:brightness-115'
+                              : 'cursor-not-allowed bg-[#151030] text-slate-400 opacity-50'
                           }`}
                         >
                           <div className="flex items-center gap-1 text-[11px] font-black">
@@ -2693,7 +2743,7 @@ export function FurryBubbleShooterModal({
                     </div>
                     <h3 className="text-lg font-black tracking-wide text-white">游戏已暂停</h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P] 继续 · [R] 重开
+                      [P] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       得分 {hud.score.toLocaleString()} · 剩余泡泡 {hud.remainingBubbles}
@@ -3052,15 +3102,23 @@ export function FurryBubbleShooterModal({
               <div className="space-y-0.5">
                 {STAGES.map((st) => {
                   const isCurrent = hud.mode === 'stages' && hud.stageIndex === st.index;
+                  const unlocked = st.number <= unlockedMaxStage || st.number === 1;
                   return (
                     <button
                       key={st.number}
                       type="button"
-                      onClick={() => startStageRun(st.index)}
+                      disabled={!unlocked}
+                      title={unlocked ? st.subtitle : '通关前一关后解锁'}
+                      onClick={() => {
+                        if (!unlocked) return;
+                        startStageRun(st.index);
+                      }}
                       className={`flex w-full items-center justify-between border px-1.5 py-0.5 text-left text-[10px] font-bold transition ${
-                        isCurrent
-                          ? 'border-pink-400 bg-pink-500/25 text-white'
-                          : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:brightness-115'
+                        !unlocked
+                          ? 'cursor-not-allowed border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-500 opacity-50'
+                          : isCurrent
+                            ? 'border-pink-400 bg-pink-500/25 text-white'
+                            : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-slate-300 hover:brightness-115'
                       }`}
                     >
                       <span className="inline-flex items-center gap-1 truncate">

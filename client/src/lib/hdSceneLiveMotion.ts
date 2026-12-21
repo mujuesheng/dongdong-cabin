@@ -425,7 +425,10 @@ export function drawHdSceneLiveMotion(
 
   // --- TOWN POND (All 4 Seasons!) ---
   if (sceneId.startsWith('outdoor_pond')) {
-    drawWaterSparkles(ctx, { x: 44, y: 196, w: 430, h: 98 }, 22, timeMs, season === 'winter' ? '#f0f9ff' : '#e0f2fe', 11);
+    const pondSparkleColor = season === 'winter' ? '#f0f9ff' : '#e0f2fe';
+    // Split water sparkles cleanly around the dry wooden pier so glints NEVER blink on dry planks
+    drawWaterSparkles(ctx, { x: 44, y: 196, w: 296, h: 98 }, 17, timeMs, pondSparkleColor, 11);
+    drawWaterSparkles(ctx, { x: 340, y: 274, w: 134, h: 20 }, 5, timeMs, pondSparkleColor, 31);
     drawWarmNightGlowPoints(ctx, [[355, 196, 22]], skyMode, timeMs);
     drawFlickeringCandlePoints(ctx, [[355, 196]], timeMs, 10);
     if (season !== 'spring' || skyMode === 'night') {

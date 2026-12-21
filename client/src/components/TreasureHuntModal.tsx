@@ -158,6 +158,7 @@ export function TreasureHuntModal({
   );
   const foundCount = huntState.foundClues.length;
   const totalClues = TREASURE_CLUES.length;
+  const allCluesFound = foundCount >= totalClues;
 
   const currentSymbols: TreasureSymbol[] = useMemo(
     () => dialIndices.map((idx) => TREASURE_SYMBOLS[idx % TREASURE_SYMBOLS.length]),
@@ -165,7 +166,7 @@ export function TreasureHuntModal({
   );
 
   const handleCycleDial = (slotIndex: number, step = 1) => {
-    if (huntState.solved) return;
+    if (huntState.solved || !allCluesFound) return;
     soundEngine.playClick();
     setFeedback(null);
     setDialIndices((prev) => {
@@ -209,9 +210,10 @@ export function TreasureHuntModal({
     setFeedback({
       type: 'error',
       text:
-        foundCount < totalClues
-          ? `机关纹丝不动，星象序列还不正确…目前已找到 ${foundCount}/${totalClues} 条线索，去四个景点看看吧！`
-          : '机关发出低沉卡顿声，符文顺序似乎有误，请对照铭文 ①→②→③→④ 的顺序排列！',
+        result.message ??
+        (foundCount < totalClues
+          ? '请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘！'
+          : '机关发出低沉卡顿声，符文顺序似乎有误，请对照铭文 ①→②→③→④ 的顺序排列！'),
     });
   };
 
@@ -560,14 +562,16 @@ export function TreasureHuntModal({
                   <p className="text-[11px] text-[#fde59c]/85">
                     {huntState.solved
                       ? '四象星环已对齐，秘宝金箱永恒开启！'
-                      : '点击下方 4 个星盘转轮切换符文，按铭文 ①→②→③→④ 顺序对齐后转动机关'}
+                      : !allCluesFound
+                        ? `请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘（当前 ${foundCount}/${totalClues}）`
+                        : '点击下方 4 个星盘转轮切换符文，按铭文 ①→②→③→④ 顺序对齐后转动机关'}
                   </p>
                 </div>
               </div>
 
               {!huntState.solved && (
                 <span className="px-plate !text-[10px]">
-                  左键正向切换 · 右键反向
+                  {allCluesFound ? '左键正向切换 · 右键反向' : `线索未齐 · 已锁定 (${foundCount}/${totalClues})`}
                 </span>
               )}
             </div>
@@ -582,18 +586,25 @@ export function TreasureHuntModal({
                 <button
                   key={slotIdx}
                   type="button"
-                  disabled={huntState.solved}
+                  disabled={huntState.solved || !allCluesFound}
                   onClick={() => handleCycleDial(slotIdx, 1)}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     handleCycleDial(slotIdx, -1);
                   }}
+                  title={
+                    !huntState.solved && !allCluesFound
+                      ? '请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘！'
+                      : undefined
+                  }
                   className={`group relative flex min-w-0 flex-col items-center justify-center border-2 border-[#2a170b] px-2 py-2.5 transition-transform ${
                     huntState.solved
                       ? 'cursor-default bg-[#78451d] shadow-[inset_0_0_0_2px_#f6cf70,0_3px_0_0_#2a170b]'
-                      : 'cursor-pointer bg-[#5c3216] shadow-[inset_0_3px_0_#9a5b2c,inset_0_-4px_0_#361b09,0_3px_0_0_#2a170b] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5'
+                      : !allCluesFound
+                        ? 'cursor-not-allowed bg-[#3e2210] opacity-65 shadow-[inset_0_2px_0_rgba(0,0,0,0.4)]'
+                        : 'cursor-pointer bg-[#5c3216] shadow-[inset_0_3px_0_#9a5b2c,inset_0_-4px_0_#361b09,0_3px_0_0_#2a170b] hover:-translate-y-0.5 hover:brightness-110 active:translate-y-0.5'
                   }`}
-                  aria-label={`星盘第 ${slotIdx + 1} 位，当前符文 ${SYMBOL_LABELS[sym]}`}
+                  aria-label={`星盘第 ${slotIdx + 1} 位，当前符文 ${SYMBOL_LABELS[sym]}${!huntState.solved && !allCluesFound ? '（需找齐4条线索解锁）' : ''}`}
                 >
                   <span className="text-[10px] font-black tracking-wider text-[#fde59c]">
                     序列第 {slotIdx + 1} 位
@@ -602,7 +613,9 @@ export function TreasureHuntModal({
                     className={`mt-1 flex h-11 w-11 items-center justify-center border-2 border-[#2a170b] text-xl shadow-[inset_0_2px_0_rgba(0,0,0,0.45)] sm:h-12 sm:w-12 sm:text-2xl ${
                       huntState.solved
                         ? 'bg-[#e7a93b]/35'
-                        : 'bg-[#271206] group-hover:bg-[#381b0a]'
+                        : !allCluesFound
+                          ? 'bg-[#211006]'
+                          : 'bg-[#271206] group-hover:bg-[#381b0a]'
                     }`}
                   >
                     <span className="select-none">{sym}</span>
@@ -612,7 +625,7 @@ export function TreasureHuntModal({
                   </span>
                   {!huntState.solved && (
                     <span className="mt-0.5 text-[10px] font-bold text-[#fde59c]/70 group-hover:text-[#fef08a]">
-                      点击切换
+                      {allCluesFound ? '点击切换' : '需 4/4 线索'}
                     </span>
                   )}
                 </button>
@@ -624,12 +637,29 @@ export function TreasureHuntModal({
               <div className="mt-3 flex flex-col items-center gap-2">
                 <button
                   type="button"
+                  disabled={!allCluesFound}
                   onClick={handleAttemptUnlock}
-                  className="px-btn px-btn-accent w-full !py-2 !text-sm sm:w-auto sm:min-w-[240px]"
+                  title={
+                    !allCluesFound
+                      ? '请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘！'
+                      : '转动星穹机关破译秘宝'
+                  }
+                  className="px-btn px-btn-accent w-full !py-2 !text-sm disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto sm:min-w-[240px]"
                 >
-                  <PixelUiIcon name="sparkle" size={16} />
-                  <span>转动星穹机关</span>
+                  <PixelUiIcon name={allCluesFound ? 'sparkle' : 'lock'} size={16} />
+                  <span>
+                    {allCluesFound
+                      ? '转动星穹机关'
+                      : `线索未齐，转盘已锁定 (${foundCount}/${totalClues})`}
+                  </span>
                 </button>
+
+                {!allCluesFound && (
+                  <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#5c3216] px-3 py-1.5 text-center text-xs font-bold text-[#fde59c]">
+                    <PixelUiIcon name="lock" size={14} />
+                    <span>请先在小镇 4 处地点找齐全部藏宝线索后再来破译转盘！</span>
+                  </div>
+                )}
 
                 {feedback && feedback.type === 'error' && (
                   <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#7f1d1d] px-3 py-1.5 text-center text-xs font-bold text-[#fecdd3]">

@@ -922,6 +922,7 @@ export function FurryNeonBreakoutModal({
   // Mutable simulation state stored in ref for 60fps loop
   const stateRef = useRef({
     phase: 'ready' as GamePhase,
+    phaseEnteredAt: 0,
     stageIndex: 0,
     loop: 0,
     score: 0,
@@ -1157,6 +1158,7 @@ export function FurryNeonBreakoutModal({
       s.combo = 0;
       s.maxCombo = 0;
       s.bricksBrokenRun = 0;
+      s.totalSessionCoins = 0;
       s.lastRewardCoins = 0;
       s.runStartBestScore = bestRef.current.bestScore;
       s.isNewBest = false;
@@ -1419,7 +1421,11 @@ export function FurryNeonBreakoutModal({
         return;
       }
       if (e.code === 'KeyR' && !e.repeat) {
-        if (s.phase === 'paused' || s.phase === 'gameover' || s.phase === 'victory') {
+        if (
+          s.phase === 'paused' ||
+          ((s.phase === 'gameover' || s.phase === 'victory') &&
+            performance.now() - s.phaseEnteredAt >= 550)
+        ) {
           e.preventDefault();
           startFreshRun(0);
         }
@@ -1435,6 +1441,13 @@ export function FurryNeonBreakoutModal({
         s.mouseActive = false;
       } else if (e.code === 'Space') {
         e.preventDefault();
+        if (e.repeat) return;
+        if (
+          (s.phase === 'stageClear' || s.phase === 'gameover' || s.phase === 'victory') &&
+          performance.now() - s.phaseEnteredAt < 550
+        ) {
+          return;
+        }
         if (!s.keys.space) {
           handlePrimaryAction();
         }
@@ -1453,11 +1466,20 @@ export function FurryNeonBreakoutModal({
       }
     };
 
+    const onBlur = () => {
+      const s = stateRef.current;
+      s.keys.left = false;
+      s.keys.right = false;
+      s.keys.space = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       const s = stateRef.current;
       s.keys.left = false;
       s.keys.right = false;
@@ -1653,6 +1675,7 @@ export function FurryNeonBreakoutModal({
       } else {
         s.phase = 'stageClear';
       }
+      s.phaseEnteredAt = performance.now();
       syncHudNow();
     };
 
@@ -1965,13 +1988,10 @@ export function FurryNeonBreakoutModal({
 
       if (s.lives <= 0) {
         s.phase = 'gameover';
-        if (!s.gameOverRewardPaid && s.bricksBrokenRun > 0) {
+        s.phaseEnteredAt = performance.now();
+        if (!s.gameOverRewardPaid && (s.bricksBrokenRun >= 10 || s.score >= 600)) {
           s.gameOverRewardPaid = true;
-          const consolation = clamp(
-            Math.floor(s.score / 220) + (s.stageIndex + 1) * 4 + s.loop * 10,
-            15,
-            80
-          );
+          const consolation = clamp(Math.floor(s.score / 180), 3, 45);
           const nextCoins = addTownHoneyCoins(consolation);
           setWalletCoins(nextCoins);
           s.lastRewardCoins = consolation;
@@ -2977,6 +2997,9 @@ export function FurryNeonBreakoutModal({
   return (
     <div
       data-px-theme="arcade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="福瑞霓虹像素打砖块"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
       onClick={onClose}
     >
@@ -3019,7 +3042,7 @@ export function FurryNeonBreakoutModal({
               type="button"
               onClick={() => startFreshRun(0)}
               className="px-btn px-btn-icon"
-              title="重新开始"
+              title="重新开始（暂停/结算时按 R）"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -3056,11 +3079,14 @@ export function FurryNeonBreakoutModal({
                   width={CANVAS_W}
                   height={CANVAS_H}
                   onMouseMove={(e) => handleCanvasPointerMove(e.clientX)}
+                  onTouchStart={(e) => {
+                    if (e.touches[0]) handleCanvasPointerMove(e.touches[0].clientX);
+                  }}
                   onTouchMove={(e) => {
                     if (e.touches[0]) handleCanvasPointerMove(e.touches[0].clientX);
                   }}
                   onClick={handlePrimaryAction}
-                  className="block h-full w-full cursor-crosshair select-none"
+                  className="block h-full w-full cursor-crosshair select-none touch-none"
                 />
 
               {/* Ready / Title Overlay */}

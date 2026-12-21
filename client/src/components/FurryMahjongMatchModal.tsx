@@ -1326,6 +1326,15 @@ export function FurryMahjongMatchModal({
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const [boardSize, setBoardSize] = useState<{ w: number; h: number }>({ w: 880, h: 450 });
   const popTimerRef = useRef<number | null>(null);
+  const pendingMatchRef = useRef<{
+    readonly tileAId: string;
+    readonly tileBId: string;
+    readonly scoreDelta: number;
+    readonly remainingAfter: number;
+    readonly nextScore: number;
+    readonly nextMaxCombo: number;
+  } | null>(null);
+  const completeVictoryRef = useRef<(finalScore: number, finalMaxCombo: number) => void>(() => {});
   const shakeTimerRef = useRef<number | null>(null);
   const hintTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -1336,6 +1345,31 @@ export function FurryMahjongMatchModal({
     () => LAYOUTS.find((l) => l.id === layoutId) ?? LAYOUTS[0],
     [layoutId]
   );
+
+  const flushPendingMatch = useCallback(() => {
+    const pending = pendingMatchRef.current;
+    if (!pending) return;
+    pendingMatchRef.current = null;
+    if (popTimerRef.current !== null) {
+      window.clearTimeout(popTimerRef.current);
+      popTimerRef.current = null;
+    }
+    setTiles((prev) =>
+      prev.map((t) =>
+        t.tileId === pending.tileAId || t.tileId === pending.tileBId
+          ? { ...t, removed: true }
+          : t
+      )
+    );
+    setUndoStack((prev) => [
+      ...prev,
+      { tileAId: pending.tileAId, tileBId: pending.tileBId, scoreDelta: pending.scoreDelta },
+    ]);
+    setMatchingIds(null);
+    if (pending.remainingAfter <= 0) {
+      completeVictoryRef.current(pending.nextScore, pending.nextMaxCombo);
+    }
+  }, []);
 
   const clearPendingTimers = useCallback(() => {
     if (popTimerRef.current !== null) {
@@ -1371,6 +1405,7 @@ export function FurryMahjongMatchModal({
 
   const startNewGame = useCallback(
     (targetLayoutId: LayoutId, silent = false) => {
+      pendingMatchRef.current = null;
       clearPendingTimers();
       const layout = LAYOUTS.find((l) => l.id === targetLayoutId) ?? LAYOUTS[0];
       setLayoutId(layout.id);
@@ -1406,15 +1441,17 @@ export function FurryMahjongMatchModal({
     setBestSave(loadMahjongBestSave());
   }, [open]);
 
-  // Cleanup timers on unmount or close
+  // Flush any in-flight 230ms match removal & clean up timers on close so reopen never freezes
   useEffect(() => {
     if (!open) {
+      flushPendingMatch();
       clearPendingTimers();
+      setMatchingIds(null);
+      setShakingIds([]);
     }
-    return () => {
-      clearPendingTimers();
-    };
-  }, [open, clearPendingTimers]);
+  }, [open, flushPendingMatch, clearPendingTimers]);
+
+  useEffect(() => clearPendingTimers, [clearPendingTimers]);
 
   // Measure board felt container for crisp auto-scaling across viewports
   useEffect(() => {
@@ -1651,6 +1688,8 @@ export function FurryMahjongMatchModal({
     [currentLayout, elapsedSec, hintsUsed, shufflesUsed]
   );
 
+  completeVictoryRef.current = completeVictory;
+
   const triggerShake = useCallback((ids: string[]) => {
     setShakingIds(ids);
     if (shakeTimerRef.current !== null) {
@@ -1785,24 +1824,16 @@ export function FurryMahjongMatchModal({
         }
 
         const remainingAfter = remainingTilesCount - 2;
+        pendingMatchRef.current = {
+          tileAId: firstTile.tileId,
+          tileBId: tile.tileId,
+          scoreDelta,
+          remainingAfter,
+          nextScore,
+          nextMaxCombo,
+        };
         popTimerRef.current = window.setTimeout(() => {
-          setTiles((prev) =>
-            prev.map((t) =>
-              t.tileId === firstTile.tileId || t.tileId === tile.tileId
-                ? { ...t, removed: true }
-                : t
-            )
-          );
-          setUndoStack((prev) => [
-            ...prev,
-            { tileAId: firstTile.tileId, tileBId: tile.tileId, scoreDelta },
-          ]);
-          setMatchingIds(null);
-          popTimerRef.current = null;
-
-          if (remainingAfter <= 0) {
-            completeVictory(nextScore, nextMaxCombo);
-          }
+          flushPendingMatch();
         }, MATCH_POP_MS);
       } else {
         // Mismatch: gently shake both and switch selection to the newly clicked tile for smooth play
@@ -1824,7 +1855,7 @@ export function FurryMahjongMatchModal({
       remainingTilesCount,
       getTileClientCenter,
       spawnBurst,
-      completeVictory,
+      flushPendingMatch,
       triggerShake,
     ]
   );

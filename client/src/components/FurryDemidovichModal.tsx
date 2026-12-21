@@ -382,16 +382,21 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const rafRef = useRef<number | null>(null);
   const caretRafRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
+  const activeSubmissionSeqRef = useRef(0);
 
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setSessionGraded(0);
       setSessionPassed(0);
-    } else if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-      particlePoolRef.current = [];
+    } else {
+      activeSubmissionSeqRef.current += 1;
+      setGrading(false);
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        particlePoolRef.current = [];
+      }
     }
   }, [open]);
 
@@ -528,6 +533,8 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
   const selectProblem = useCallback((id: string) => {
     soundEngine.playClick();
+    activeSubmissionSeqRef.current += 1;
+    setGrading(false);
     setSelectedId(id);
     setShowHint(false);
     setShowSolution(false);
@@ -573,12 +580,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
   const handleGrade = useCallback(async () => {
     if (grading) return;
+    const seq = ++activeSubmissionSeqRef.current;
     soundEngine.playClick();
     setGrading(true);
     setCoinReward(null);
     try {
       const res = await gradeDemidovichSubmission(currentProblem, currentDraft, aiConfig);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || seq !== activeSubmissionSeqRef.current) return;
       setReport(res);
       setSessionGraded((n) => n + 1);
       if (res.passed) {
@@ -689,7 +697,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         soundEngine.playHit();
       }
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && seq === activeSubmissionSeqRef.current) {
         setGrading(false);
       }
     }
@@ -831,7 +839,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         };
       }
       return {
-        text: '稳稳过关啦！看看评分清单补全细节，下次直接冲 S 级满分领 +10 蜂蜜币奖励～',
+        text: '稳稳过关啦！看看评分清单补全细节，下次直接冲 S 级满分领 +10 蜜罐币奖励～',
         cls: 'border-sky-400/45 bg-sky-500/12 text-sky-100',
       };
     }
@@ -869,7 +877,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
     >
       <div
         ref={modalRef}
@@ -877,7 +890,6 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         aria-modal="true"
         aria-label="吉米多维奇数学分析 · LaTeX 答题与 AI 自动评阅"
         className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1360px] bg-[#0b1020] text-slate-100"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Koi-particle celebration overlay */}
         <canvas
@@ -960,7 +972,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             {/* Honey Coins Badge */}
             <div
               className="px-plate inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-amber-200 whitespace-nowrap"
-              title="首通 +15~35 蜂蜜币 · S级 +10 · 连胜 +5~30 · 每日首通 +15 · 复习 +4"
+              title="首通 +15~35 蜜罐币 · S级 +10 · 连胜 +5~30 · 每日首通 +15 · 复习 +4"
             >
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
@@ -982,6 +994,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {settingsOpen && (
                 <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="AI 引擎设置"
                   data-no-fullscreen="true"
                   className="px-modal absolute right-0 top-10 z-50 w-[330px] sm:w-[370px] bg-[#0f162b] p-4"
                 >
@@ -993,6 +1008,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(false)}
+                      aria-label="关闭 AI 引擎设置"
                       className="px-close h-6 w-6"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -1387,7 +1403,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   </span>
                   <span
                     className="inline-flex items-center gap-0.5 border border-amber-400/50 bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-amber-300"
-                    title={`难度 ${currentProblem.difficulty}/5 · 首通奖励 +${rewardCoinsForDifficulty(currentProblem.difficulty)} 蜂蜜币`}
+                    title={`难度 ${currentProblem.difficulty}/5 · 首通奖励 +${rewardCoinsForDifficulty(currentProblem.difficulty)} 蜜罐币`}
                   >
                     {Array.from({ length: currentProblem.difficulty }).map((_, i) => (
                       <Star key={i} className="h-3 w-3 fill-amber-300 text-amber-300" />
