@@ -166,6 +166,24 @@ interface ToastMessage {
   tone: 'info' | 'clue' | 'unlock';
 }
 
+const MIRROR_MAZE_STORAGE_KEY = 'dongdong_zoo_mirror_maze_v1';
+
+function loadMirrorMazeSolved(): boolean {
+  try {
+    return localStorage.getItem(MIRROR_MAZE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveMirrorMazeSolved(): void {
+  try {
+    localStorage.setItem(MIRROR_MAZE_STORAGE_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function buildActorsForZone(zone: ZooZoneDef): LiveZooActorState[] {
   return zone.cast.map((c) => ({
     id: c.id,
@@ -435,11 +453,12 @@ export function MidnightZooGame({
   const [otherworldActive, setOtherworldActive] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
-  const [mirrorMazeSolved, setMirrorMazeSolved] = useState(false);
+  const [mirrorMazeSolved, setMirrorMazeSolved] = useState<boolean>(() => loadMirrorMazeSolved());
 
   // Rule Notebook modal, Story Backlog, Mobile Fullscreen Menu, Interactive Minigame modal, Taboo Death Sequence & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -486,6 +505,7 @@ export function MidnightZooGame({
   modalOpenRef.current =
     showNotebook ||
     showBacklog ||
+    exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigameId !== null ||
     activeDeathId !== null;
@@ -774,10 +794,23 @@ export function MidnightZooGame({
     [applyBeatChoreography, muted, pushToast]
   );
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    setActiveMinigameId(null);
+    pendingMinigameHotspotRef.current = null;
+    setShowBacklog(false);
+    setShowNotebook(false);
+    setMobileMenuOpen(false);
+    setPhase('lobby');
+  }, [clearTimers]);
+
   // ---- Start Story Exploration Run ----
   const startExploration = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      setExitConfirmOpen(false);
       const loaded = loadMidnightZooSave();
       setSave(loaded);
 
@@ -803,14 +836,19 @@ export function MidnightZooGame({
       pendingMinigameHotspotRef.current = null;
       hintPulseUntilRef.current = 0;
       hintProgressRef.current = { key: '', tier: 0 };
-      if (resetSession) {
-        setMirrorMazeSolved(false);
-        mirrorMazeSolvedRef.current = false;
-      }
+      const persistedMirrorSolved = loadMirrorMazeSolved();
+      setMirrorMazeSolved(persistedMirrorSolved);
+      mirrorMazeSolvedRef.current = persistedMirrorSolved;
+
+      const isFreshRun = resetSession || initialClues.length === 0;
+      const spawnZoneId: ZooZoneId = isFreshRun
+        ? 'gate_plaza'
+        : (computeZooNextObjective(initialClues)?.zoneId ?? 'staff_archive');
+      const spawnZone = ZOO_ZONES[spawnZoneId];
 
       const nextLive = createZoneLiveState(
-        ZOO_ZONES.gate_plaza,
-        ZOO_ZONES.gate_plaza.defaultSpawnX,
+        spawnZone,
+        spawnZone.defaultSpawnX,
         'right',
         initialClues.includes('midnight_projector_reel'),
         {
@@ -825,7 +863,7 @@ export function MidnightZooGame({
         !resetSession && (initialSonarOpen || initialLionOpen || outerAlreadyDone);
       setOtherworldUnlocked(hadOtherworldTrigger);
       setOtherworldActive(false);
-      setZoneId('gate_plaza');
+      setZoneId(spawnZoneId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
@@ -837,7 +875,7 @@ export function MidnightZooGame({
       setMobileMenuOpen(false);
       setPhase('playing');
 
-      if (resetSession || initialClues.length === 0) {
+      if (isFreshRun) {
         setCutsceneOrigin('intro');
         setActiveBeats(ZOO_INTRO_BEATS);
         setBeatIndex(0);
@@ -914,6 +952,7 @@ export function MidnightZooGame({
 
   // ---- Launch Sunrise Opening Truth Finale (6/6 Clues Complete!) ----
   const startSunriseFinale = useCallback(() => {
+    setExitConfirmOpen(false);
     const s = liveRef.current;
     const preservedOtherworld = s.otherworld;
     cancelCinematicShot(s.cinematicCam);
@@ -1203,9 +1242,10 @@ export function MidnightZooGame({
 
       // Bonus Puzzle: Zone 1 检票镜廊 · 紫外光路折射 (zoo_mirror_maze)
       if (completedGameId === 'zoo_mirror_maze') {
-        const firstSolve = !mirrorMazeSolvedRef.current;
+        const firstSolve = !loadMirrorMazeSolved() && !mirrorMazeSolvedRef.current;
         setMirrorMazeSolved(true);
         mirrorMazeSolvedRef.current = true;
+        saveMirrorMazeSolved();
         if (firstSolve) {
           addTownHoneyCoins(30);
         }
@@ -1573,18 +1613,29 @@ export function MidnightZooGame({
     });
   }, []);
 
-  // Close any open header <details> dropdown whenever a modal/overlay opens
+  // Close any open header <details> dropdown & clear held walk keys whenever a modal/overlay opens
   useEffect(() => {
     if (
       showNotebook ||
       showBacklog ||
+      exitConfirmOpen ||
       mobileMenuOpen ||
       activeMinigameId !== null ||
       activeDeathId !== null
     ) {
       closeHeaderDetails();
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
     }
-  }, [closeHeaderDetails, showNotebook, showBacklog, mobileMenuOpen, activeMinigameId, activeDeathId]);
+  }, [
+    closeHeaderDetails,
+    showNotebook,
+    showBacklog,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigameId,
+    activeDeathId,
+  ]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / H / Tab / L / Esc) ----
   useEffect(() => {
@@ -1600,7 +1651,7 @@ export function MidnightZooGame({
       );
 
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+        if (e.repeat || e.defaultPrevented) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -1613,7 +1664,7 @@ export function MidnightZooGame({
           });
           return;
         }
-        if (activeDeathId !== null) return;
+        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
@@ -1636,6 +1687,22 @@ export function MidnightZooGame({
           openHeaderDetails.forEach((d) => d.removeAttribute('open'));
           return;
         }
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene') {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
+          return;
+        }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitZoo();
@@ -1644,9 +1711,19 @@ export function MidnightZooGame({
         return;
       }
 
-      if (activeMinigameId !== null || activeDeathId !== null) return;
+      if (activeMinigameId !== null || activeDeathId !== null || liveRef.current.dawnAnimating) {
+        return;
+      }
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -1751,6 +1828,8 @@ export function MidnightZooGame({
     activeMinigameId,
     advanceBeat,
     closeHeaderDetails,
+    exitConfirmOpen,
+    handleConfirmReturnToLobby,
     handleExitZoo,
     handleRequestHint,
     mobileMenuOpen,
@@ -2329,13 +2408,15 @@ export function MidnightZooGame({
   // ---- Shared 动物园守则手账 (Rule & Clue Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const displayClues = phase === 'lobby' ? save.discoveredClues : sessionClues;
+    const displayTestimonies = phase === 'lobby' ? save.collectedTestimonies : sessionTestimonies;
     const totalClues = ZOO_CLUES.length;
-    const verifiedClueCount = ZOO_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const verifiedClueCount = ZOO_CLUES.filter((c) => displayClues.includes(c.id)).length;
     const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
     const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
     const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
     const filteredClues = ZOO_CLUES.filter((clue) => {
-      const found = sessionClues.includes(clue.id);
+      const found = displayClues.includes(clue.id);
       if (clueFilter === 'verified') return found;
       if (clueFilter === 'pending') return !found;
       return true;
@@ -2429,7 +2510,7 @@ export function MidnightZooGame({
               className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'staff' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
-              <span>园区证人笔录（{sessionTestimonies.length}/{ZOO_STAFF_RECORDS.length}）</span>
+              <span>园区证人笔录（{displayTestimonies.length}/{ZOO_STAFF_RECORDS.length}）</span>
             </button>
           </div>
 
@@ -2491,7 +2572,7 @@ export function MidnightZooGame({
                   </div>
                 ) : (
                   filteredClues.map((clue) => {
-                    const found = sessionClues.includes(clue.id);
+                    const found = displayClues.includes(clue.id);
                     return (
                       <div
                         key={clue.id}
@@ -2510,15 +2591,11 @@ export function MidnightZooGame({
                                   : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
                               }`}
                             >
-                              规则 {String(clue.index).padStart(2, '0')}
+                              档案 #{String(clue.index).padStart(2, '0')}
                             </span>
                             <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
                               <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
-                              <span>
-                                {found
-                                  ? `守则线索 #${clue.index} · ${clue.title}`
-                                  : `守则线索 #${clue.index} · 待勘查`}
-                              </span>
+                              <span>{found ? clue.title : '待勘查物证'}</span>
                             </span>
                           </div>
                           <div className="flex shrink-0 flex-wrap items-center gap-1">
@@ -2594,7 +2671,7 @@ export function MidnightZooGame({
               </>
             ) : (
               ZOO_STAFF_RECORDS.map((t) => {
-                  const heard = sessionTestimonies.includes(t.id);
+                  const heard = displayTestimonies.includes(t.id);
                   return (
                     <div
                       key={t.id}
@@ -2652,6 +2729,12 @@ export function MidnightZooGame({
   // ============================================================================
   if (phase === 'lobby') {
     const savedClueCount = save.discoveredClues.length;
+    const completedMinigames: string[] = [
+      ...(save.discoveredClues.includes('aquarium_log') ? ['zoo_whale_sonar'] : []),
+      ...(save.discoveredClues.includes('lion_pedestal_note') ? ['zoo_uv_keypad'] : []),
+      ...(mirrorMazeSolved ? ['zoo_mirror_maze'] : []),
+    ];
+    const hasMidRun = !save.cleared && (savedClueCount > 0 || completedMinigames.length > 0);
     return (
       <div
         data-px-theme="zoo"
@@ -2714,12 +2797,12 @@ export function MidnightZooGame({
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => startExploration(savedClueCount >= ZOO_CLUES.length)}
+                onClick={() => startExploration(save.cleared || !hasMidRun)}
                 className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Moon className="h-4 w-4" />
                 <span>
-                  {savedClueCount > 0 && savedClueCount < ZOO_CLUES.length
+                  {hasMidRun
                     ? `继续调查 · ${getActiveZooChapter(save.discoveredClues).badge}`
                     : save.cleared
                       ? '重温午夜五幕'
@@ -3482,7 +3565,7 @@ export function MidnightZooGame({
                 </button>
               )}
 
-              {nearbyHotspot && (showHints || nearbyHotspot.kind === 'staff') && (
+              {nearbyHotspot && (
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
@@ -3916,7 +3999,7 @@ export function MidnightZooGame({
                 </button>
               )}
 
-              {nearbyHotspot && (showHints || nearbyHotspot.kind === 'staff') && (
+              {nearbyHotspot && (
                 <button
                   type="button"
                   onClick={() => startHotspotCutscene(nearbyHotspot)}
@@ -3959,6 +4042,61 @@ export function MidnightZooGame({
       </div>
 
       {renderNotebookModal()}
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={showBacklog}

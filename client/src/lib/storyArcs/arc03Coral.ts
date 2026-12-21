@@ -39,7 +39,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
       locationLabel: '珊瑚珍珠岛 · 翡翠浅滩栈桥',
       backdrop: 'outer_coral_cursed.webp',
       synopsis:
-        '乘南行渡船登上珊瑚珍珠岛，本该温暖喧闹的环礁却挂着港务封锁浮标。海豚向导泡泡拦住你们别踩进外礁冷流，而抢先一步抵岛调查暗流的溟溯，竟从七年前搁浅的补给船「星潮号」残件里捞出了一枚刻着 K404-10.14 的内陆铁道铅封。',
+        '乘南行渡船登上珊瑚珍珠岛，本该温暖喧闹的环礁却挂着港务封锁浮标。海豚向导泡泡拦住你们别踩进外礁冷流，而抢先一步抵岛调查暗流的溟溯，竟从三十年前搁浅在外礁、七年前又被秘密用作暗仓的旧船「星潮号」残件区捞出了一枚刻着 K404-10.14 的内陆铁道铅封。',
       objectiveLine: '在珊瑚珍珠岛浅滩栈桥与泡泡、溟溯会合，查验冲上环礁的 K404 铁道铅封',
       targetZone: 'coral_island',
       targetNpcIds: ['npc_dolphin', 'bar'],
@@ -75,7 +75,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '脆脆鲨',
           coStarExpression: 'surprised',
           mood: 'tension',
-          text: '两位外乡客人，别往北侧潮沟里踩。我是这片的环礁向导泡泡——今早外礁突然涌进来一股冷暗流，把七年前搁浅那条「星潮号」底下压着的烂铁片全冲到浅滩上了，割脚得很。',
+          text: '两位外乡客人，别往北侧潮沟里踩。我是这片的环礁向导泡泡——今早外礁突然涌进来一股冷暗流，把三十年前搁浅在魔鬼暗礁那条旧船「星潮号」底下压着的烂铁片，连同七年前不知谁沉在暗礁里的封箱残件，全冲到浅滩上了，割脚得很。',
         },
         {
           id: 'q03_1_b04',
@@ -145,7 +145,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '环礁向导',
           expression: 'serious',
           mood: 'mystery',
-          text: '七年前十月中旬的一个深夜，原本跑海岛补给线的「星潮号」突然在无登记的情况下靠了外礁背泊口，从内陆驳船上吊走一口死沉的封箱。结果起锚不到一小时就在浓雾里撞上魔鬼暗礁，彻底搁浅。',
+          text: '三十年前那场大海难把「星潮号」困死在魔鬼暗礁以后，整条残船就一直卡在外礁冷雾里。谁知七年前十月中旬的一个深夜，一艘无登记的内陆驳船突然熄灯摸进外礁背泊口，偷偷往那条搁浅三十年的旧船底舱吊进了一口死沉的封箱——结果返航不到一小时就撞见港监巡船，驳船匆忙逃进浓雾里擦礁倾覆。',
         },
         {
           id: 'q03_1_b09',
@@ -154,7 +154,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '环礁向导',
           expression: 'neutral',
           mood: 'sorrow',
-          text: '港务局后来定性是大副赤尾醉酒看错航标，吊销了他的海员证，把船封在暗礁外头。打那以后，外客嫌晦气不肯来，岛上谁也不愿再提那夜靠岸的破船。',
+          text: '港务局后来借题发挥，重提三十年前大副赤尾看错航标撞礁的旧罪名，又以「古沉船区藏匿违禁走私物」为由把整片外礁封锁至今。打那以后，外客嫌晦气不肯来，岛上谁也不愿再提那条老残船和七年前那夜的封箱。',
           choices: [
             {
               id: 'q03_1_c1_seal',
@@ -204,7 +204,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_coral_lead_seal',
                 title: 'K404-10.14 铁道重封铅封',
-                summary: '从珊瑚岛外礁星潮号残件区冲上浅滩的铁道铅封，证实七年前星潮号搁浅前曾秘密接收来自 K404 铁道线的密封货物。',
+                summary: '从珊瑚岛外礁星潮号残件区冲上浅滩的铁道铅封，证实七年前有人秘密将来自 K404 铁道线的密封货物藏进了搁浅三十年的星潮号残骸。',
               },
               stanceDelta: { shelter: 1 },
               trustDelta: { paopao: 2 },
@@ -259,7 +259,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
       locationLabel: '珊瑚珍珠岛 · 热带椰汁吧',
       backdrop: 'outer_coral_cursed.webp',
       synopsis:
-        '在环礁码头探听完岛民的零碎口风后，你们坐进鹦鹉彩羽的椰汁吧。彩羽松口承认七年前 K404 事故两日后确有一口内陆封箱在子夜被悄悄装上星潮号，却咬定没人见过付账的托运人——直到你一眼揪出她钱箱底下压着的实名汇票存根。',
+        '在环礁码头探听完岛民的零碎口风后，你们坐进鹦鹉彩羽的椰汁吧。彩羽松口承认七年前 K404 事故两日后确有一口内陆封箱在子夜被悄悄藏进搁浅三十年的星潮号残骸，却咬定没人见过付账的托运人——直到你一眼揪出她钱箱底下压着的实名汇票存根。',
       objectiveLine: '探索珊瑚珍珠岛并进入椰汁吧，当面拆穿彩羽对夜泊费付款人的隐瞒',
       targetZone: 'coral_island',
       targetNpcIds: ['bar', 'npc_dolphin'],
@@ -292,7 +292,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '脆脆鲨',
           coStarExpression: 'neutral',
           mood: 'warm',
-          text: '稀客呀！刚在栈桥听码头伙计说，你们在打听七年前搁浅那条破船？来，海盐青椰先润润嗓子——在我这儿，海上八卦一向按实话换实话，拿得出硬货我才肯开口。',
+          text: '稀客呀！刚在栈桥听码头伙计说，你们在打听搁浅三十年的星潮号和七年前那口黑封箱？来，海盐青椰先润润嗓子——在我这儿，海上八卦一向按实话换实话，拿得出硬货我才肯开口。',
         },
         {
           id: 'q03_2_b03',
@@ -320,7 +320,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '椰汁吧主理人',
           expression: 'serious',
           mood: 'tension',
-          text: '他们没走港务局报关口，直接让星潮号的大副赤尾带人，把一口打满铁道铅封的防水长箱吊进了底舱。动作快得吓人，连码头装卸工都没让靠近。',
+          text: '他们没走港务局报关口，直接摸上搁浅三十年的星潮号残骸，惊动了一直守在残船上的大副赤尾，把一口打满铁道铅封的防水长箱塞进了底舱暗库。动作快得吓人，连码头装卸工都没让靠近。',
         },
         {
           id: 'q03_2_b06',
@@ -412,7 +412,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_coral_freight_voucher',
                 title: '崔铭哲亲签的 10.16 夜航汇票',
-                summary: '彩羽私留七年的内陆银行汇兑副联，证实 K404 事故两日后由崔铭哲亲自支付夜泊与专运费用，将一口铁路封箱秘密送上星潮号。',
+                summary: '彩羽私留七年的内陆银行汇兑副联，证实 K404 事故两日后由崔铭哲亲自支付夜泊与专运费用，将一口铁路封箱秘密藏入搁浅三十年的星潮号残骸。',
               },
               stanceDelta: { truth: 1 },
               trustDelta: { caiyu: 1, mingsu: 1 },
@@ -442,7 +442,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '溟溯',
           coStarExpression: 'serious',
           mood: 'mystery',
-          text: '既然连汇票副联都叫你们揪出来了，我就再送一句。当晚接这单急活的只是大副赤尾，虎鲸船长墨潮压根不知道箱子里装的是什么内陆烫手货。',
+          text: '既然连汇票副联都叫你们揪出来了，我就再送一句。七年前那晚撞见内陆驳船偷藏封箱的是大副赤尾，守在舵楼三十年的虎鲸船长墨潮压根不知道底舱多了一口内陆烫手货。',
         },
         {
           id: 'q03_2_b11',
@@ -451,7 +451,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '小镇居民',
           expression: 'serious',
           mood: 'mystery',
-          text: '可如果只是接了单普通急货，星潮号怎么会在离港一小时内就撞上自家天天跑的暗礁？大副赤尾真会蠢到喝醉了开夜船吗？',
+          text: '可港务局为什么一口咬定星潮号当年是赤尾看错航标撞礁、七年前又拿走私黑箱的罪名把整条残船封死在外礁？那只红狐大副真会蠢到接二连三往自己身上揽罪吗？',
         },
         {
           id: 'q03_2_b12',
@@ -460,7 +460,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '椰汁吧主理人',
           expression: 'serious',
           mood: 'mystery',
-          text: '这就得去珊瑚船坞找老海龟青壳了。星潮号触礁后，是他冒着被港务局查抄的风险，把打断的包铜副舵和赤尾那本泡水的航行日志锁进了木工坊。',
+          text: '这就得去珊瑚船坞找老海龟青壳了。三十年前星潮号触礁后，是他把打断的包铜副舵收进了木工坊；七年前外礁戒严那晚，赤尾还托海潮漂回来一本泡水的补记航行日志，青壳一直锁在案台底下。',
         },
         {
           id: 'q03_2_b13',
@@ -486,7 +486,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
       locationLabel: '珊瑚珍珠岛 · 珊瑚船坞海图室',
       backdrop: 'inst_ship_chart_room.webp',
       synopsis:
-        '在珊瑚船坞的海图案台前，老船匠青壳摆出打捞回来的包铜断舵与大副赤尾的航行日志。经由三环航海刻度盘核验真实潮汐与铜栓受力角，赤尾当年故意伪造酒驾偏航日志、独自顶罪保住全船的真相水落石出；而在空心断舵铜栓深处，藏着一只刻有 K404 钢印的防水铜筒。',
+        '在珊瑚船坞的海图案台前，老船匠青壳摆出三十年前打捞回来的包铜断舵与大副赤尾的补记航行日志。经由三环航海刻度盘核验真实潮汐与铜栓受力角，赤尾当年遭陷害触礁、七年前又故意伪造顶罪记录护住残船与全船清白的真相水落石出；而在空心断舵铜栓深处，藏着一只刻有 K404 钢印的防水铜筒。',
       objectiveLine: '前往珊瑚船坞拜访老船匠青壳，校准航海刻度盘并核验赤尾的隐藏账页',
       targetZone: 'coral_island',
       targetNpcIds: ['npc_turtle'],
@@ -508,7 +508,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
         bearingBadge: '复核结果 · 航行志遭人为篡改',
         hintText: '将三道黄铜刻度环的校准游标全部旋至正上方基准三角，即可还原星潮号触礁前的真实舵向',
         solvedMessage:
-          '三环游标咔嗒咬合！落潮流速与铜栓剪切断口完全吻合——星潮号当晚并非醉酒偏航，而是为避让突然封道的港监巡船紧急满舵，事后大副赤尾故意改写了整页航行志！',
+          '三环游标咔嗒咬合！落潮流速与三十年前断舵铜栓的剪切断口完全吻合——星潮号当年根本不是赤尾醉酒偏航，而七年前十月十六日那页「认罪航志」，更是赤尾为引开港监突查、护住整艘残船才故意写下的！',
       },
       puzzleTriggerBeatIndex: 6,
       beats: [
@@ -539,7 +539,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '珊瑚船坞老船匠',
           expression: 'serious',
           mood: 'sorrow',
-          text: '这就是港务局拿去定罪的航行日志。上面清清楚楚写着大副赤尾当晚喝高了，看错外礁灯标，把船直接开上了暗礁。可我替墨潮修过二十年船，赤尾这辈子登舵台前从不碰半滴酒。',
+          text: '这就是港务局用来给赤尾定双重罪名的旧航志副本——前头咬死他三十年前醉酒把星潮号开上暗礁，后头又附了张七年前的认罪笺。可我替墨潮修过二十年船，赤尾这辈子登舵台前从不碰半滴酒。',
         },
         {
           id: 'q03_3_b04',
@@ -588,7 +588,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerId: null,
           speakerName: '旁白',
           mood: 'mystery',
-          text: '三环刻度严丝合缝。海图上画出的真实航迹比日志记录整整偏出四十五度——星潮号是为了躲开突然拦在航道口的港监巡船，才被迫急打左满舵卡进暗礁。青壳顺手掀开日志封底的帆布夹层，露出两页铅笔密字。',
+          text: '三环刻度严丝合缝。海图上画出的真实受力角比官方定罪记录整整偏出四十五度——三十年前断舵绝非醉酒失误，而七年前十月十六日盲湾潮向也对得上驳船避让港监巡船的轨迹。青壳顺手掀开日志封底的帆布夹层，露出两页铅笔密字。',
         },
         {
           id: 'q03_3_b09',
@@ -597,7 +597,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '听风旅人',
           expression: 'serious',
           mood: 'sorrow',
-          text: '这是赤尾偷偷藏在夹层里的真账。上面写着：「十月十六日二时，港监巡船突查无证内陆封箱。一旦查实走私禁运灾区物证，船长与全船海员皆须入狱。酒瓶我砸在舵台，航志我已重写，一人担责。」',
+          text: '这是赤尾偷偷藏在夹层里的真账。上面写着：「七年前十月十六日二时，内陆驳船偷藏无证封箱于星潮号残舱，适逢港监巡船突查。一旦借走私禁运之名强拆残船、毁尽旧证，墨潮与三十年沉冤将永无昭雪之日。我已重写顶罪笺引开巡船，箱中密档另封待查。」',
         },
         {
           id: 'q03_3_b10',
@@ -609,7 +609,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '青壳',
           coStarExpression: 'serious',
           mood: 'sorrow',
-          text: '所以赤尾砸碎酒瓶、亲手伪造了假航行日志，背了七年酒鬼罪人的骂名……只是为了不让墨潮船长和全船弟兄坐牢？',
+          text: '所以赤尾三十年前背了叛徒骂名，七年前又主动写下假顶罪笺扛走黑箱罪名……只是为了保住星潮号残船不被强拆，替墨潮船长和全船弟兄留住翻案的底账？',
         },
         {
           id: 'q03_3_b11',
@@ -618,7 +618,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '珊瑚船坞老船匠',
           expression: 'serious',
           mood: 'sorrow',
-          text: '傻狐狸以为瞒得过所有人，可墨潮心里跟明镜似的。老虎鲸为了护住赤尾没说出口的底账、不让港务局把破船拖去拆解销证，硬是在搁浅的星潮号上守了整整七年。',
+          text: '傻狐狸以为瞒得过所有人，可墨潮心里跟明镜似的。老虎鲸本就守着星潮号残骸熬了三十年，这七年更是死死锁住底舱不让港务局拖船拆解销证，硬是把两桩冤案一起扛到了今天。',
           choices: [
             {
               id: 'q03_3_c1_unfair',
@@ -641,7 +641,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_chiwei_forged_log',
                 title: '大副赤尾的夹层真账',
-                summary: '星潮号当年因躲避港监突查无证内陆封箱而紧急满舵触礁，大副赤尾故意伪造酒驾航行志独自顶罪，以保住船长墨潮与全船海员免遭起诉。',
+                summary: '三十年前星潮号沉船本系阴谋陷害，七年前十月十六日内陆驳船又将无证封箱偷藏进残舱；大副赤尾为防港监借机强拆残船销毁旧证，故意写下顶罪笺独自担责，并保住了船长墨潮与全船翻案的底账。',
               },
               stanceDelta: { truth: 1 },
               trustDelta: { qingke: 1, mingsu: 1 },
@@ -668,7 +668,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_chiwei_forged_log',
                 title: '大副赤尾的夹层真账',
-                summary: '星潮号当年因躲避港监突查无证内陆封箱而紧急满舵触礁，大副赤尾故意伪造酒驾航行志独自顶罪，以保住船长墨潮与全船海员免遭起诉。',
+                summary: '三十年前星潮号沉船本系阴谋陷害，七年前十月十六日内陆驳船又将无证封箱偷藏进残舱；大副赤尾为防港监借机强拆残船销毁旧证，故意写下顶罪笺独自担责，并保住了船长墨潮与全船翻案的底账。',
               },
               stanceDelta: { shelter: 1 },
               trustDelta: { qingke: 2 },
@@ -693,7 +693,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '脆脆鲨',
           coStarExpression: 'surprised',
           mood: 'tension',
-          text: '触礁前夜，赤尾拼着被港监登船的风险，从内陆封箱里抢出这根铜筒塞进了空心舵栓里。你瞧筒身上的钢印——「K404-10.14 · 档案贰」。进里间油灯底下拆吧，别在窗边看。',
+          text: '七年前外礁戒严那夜，赤尾拼着被港监登船的风险，从内陆封箱里抢出这根铜筒，托暗潮送回我船坞，让我封进这截三十年前的旧空心舵栓里。你瞧筒身上的钢印——「K404-10.14 · 档案贰」。进里间油灯底下拆吧，别在窗边看。',
         },
       ],
     },
@@ -1067,9 +1067,9 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           expression: 'serious',
           backdropOverride: 'mystery_ghostship.webp',
           mood: 'tension',
-          text: '醒了以后呢？你来替他们收拾烂摊子？崔铭哲当年花钱把这口箱子送上星潮号，本来就是为了连船带纸沉海销毁，从没打算让任何人再翻开它！你们拿着一张本该烂在海底的废纸回去，除了逼疯东东，救不了任何人！',
+          text: '醒了以后呢？你来替他们收拾烂摊子？崔铭哲七年前花钱把这口箱子藏进搁浅三十年的星潮号残骸里，本来就是为了借着这片禁航暗礁连船带纸一起烂死在海底，从没打算让任何人再翻开它！你们拿着一张本该烂在海底的废纸回去，除了逼疯东东，救不了任何人！',
           isCrossExam: true,
-          testimonyQuote: '崔铭哲当年花钱把这口箱子送上星潮号，本来就是为了连船带纸沉海销毁，从没打算让任何人再翻开它！',
+          testimonyQuote: '崔铭哲七年前花钱把这口箱子藏进搁浅三十年的星潮号残骸里，本来就是为了连船带纸烂死在海底，从没打算让任何人再翻开它！',
           choices: [
             {
               id: 'q03_5_ce_wrong_1',
@@ -1078,7 +1078,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               replySpeakerName: '凌巽',
               replySpeakerTitle: '巡境守卫',
               replyExpression: 'serious',
-              replyText: '触礁是躲港监巡船出的意外，那怎么能证明崔铭哲当初不是打算在深海抛箱？拿点真正站得住脚的反证出来。',
+              replyText: '搁浅在暗礁上迟早会被海浪拍碎沉底，那怎么能证明崔铭哲当初不是打算借沉船毁尸灭迹？拿点真正站得住脚的反证出来。',
               retryOnMiss: true,
               consequenceTag: '凌巽毫不动摇 · 想想崔铭哲是怎么封装和托运这份卷宗的',
             },
@@ -1257,7 +1257,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '墨潮',
           coStarExpression: 'serious',
           mood: 'mystery',
-          text: '老头子，别急着轰人。你瞧那位旅人怀里夹着青壳的日志本——咱们藏了七年的夹层真账，总算叫懂行的人翻出来了。',
+          text: '老头子，别急着轰人。你瞧那位旅人怀里夹着青壳的日志本——咱们搁浅三十年的旧账、连同七年前藏在夹层里的底细，总算叫懂行的人翻出来了。',
         },
         {
           id: 'q03_5_b14',
@@ -1267,7 +1267,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           expression: 'serious',
           backdropOverride: 'inst_ship_quarterdeck.webp',
           mood: 'action',
-          text: '那口内陆铁箱后半截转运回单，还有能洗清全船弟兄的航运原账，全都锁在底舱的罗盘保险库里。七年没开舱，里头雾重、暗锁卡死，连老船员留下的旧规矩都乱了套——想拿去下一站的凭据、替星潮号结清这笔旧账，就自己登船走到底舱来！',
+          text: '七年前偷藏进来的那口内陆铁箱后半截转运回单，还有能洗清咱们三十年沉冤的船底旧证，全都锁在底舱的罗盘保险库里。外头鬼雾锁了三十年、内里暗锁又被封了七年——想拿去下一站的凭据、替星潮号结清这笔旧账，就自己登船走到底舱来！',
         },
         {
           id: 'q03_5_b15',
@@ -1277,7 +1277,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           expression: 'serious',
           backdropOverride: 'inst_ship_quarterdeck.webp',
           mood: 'action',
-          text: '管不了刚才那场决裂有多难看了，{player}。底舱里压着 043 号铺位的下落，也压着墨潮船长和赤尾大副七年的清白——咱们登船！',
+          text: '管不了刚才那场决裂有多难看了，{player}。底舱里压着 043 号铺位的下落，也压着墨潮船长和赤尾大副三十年的清白——咱们登船！',
         },
       ],
     },
@@ -1292,11 +1292,11 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
       stageIndex: 6,
       code: 'CH.II · VI',
       title: '破晓航志与 043 号的去向',
-      subtitle: '七年沉冤落定、分裂后的余波，与指向赤枫古镇的未删节交接单',
+      subtitle: '三十年沉冤落定、分裂后的余波，与指向赤枫古镇的未删节交接单',
       locationLabel: '珊瑚珍珠岛 · 星潮号底舱 / 破晓环礁港',
       backdrop: 'inst_ship_compass_vault.webp',
       synopsis:
-        '通关星潮号底舱迷雾后，七年前的原始航运底账与内陆转运回单重见天日。破晓时分，墨潮与赤尾持续七年的沉默终于画上句号；而在分裂的同行者各自北上之际，脆脆鲨在晨光里立下了不再逃避的誓言——下一站，直指保存未删节乘客交接单的赤枫古镇。',
+        '通关星潮号底舱迷雾后，三十年前的沉船真相与七年前的内陆转运回单一同重见天日。破晓时分，墨潮与赤尾持续三十年的误解与七年的封锁终于画上句号；而在分裂的同行者各自北上之际，脆脆鲨在晨光里立下了不再逃避的誓言——下一站，直指保存未删节乘客交接单的赤枫古镇。',
       objectiveLine: '通关《星潮幽灵船 · 珍珠罗盘航海录》，核实底舱原账并启程前往赤枫古镇',
       targetZone: 'coral_island',
       targetNpcIds: ['ship', 'npc_turtle', 'npc_dolphin'],
@@ -1305,7 +1305,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
         type: 'instance_cleared',
         instanceId: 'ghost_ship',
         targetZone: 'ghost_ship',
-        hintText: '登船并通关《星潮幽灵船 · 珍珠罗盘航海录》，揭开底舱尘封七年的航运原账',
+        hintText: '登船并通关《星潮幽灵船 · 珍珠罗盘航海录》，揭开底舱尘封三十年的沉船真相与七年前的转运原账',
         actionLabel: '登临《星潮幽灵船》',
       },
       introducesCastIds: ['mochao', 'qingke', 'paopao', 'caiyu'],
@@ -1317,10 +1317,10 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           id: 'q03_6_b01',
           speakerId: null,
           speakerName: '旁白',
-          chapterBanner: '星潮号底舱 · 七年旧账落定',
+          chapterBanner: '星潮号底舱 · 三十年沉冤与七年旧账落定',
           backdropOverride: 'inst_ship_compass_vault.webp',
           mood: 'warm',
-          text: '最后一道卡死的黄铜底舱暗锁应声弹开，天光顺着通风栅格落进潮湿的罗盘保险库。困守船体七年的厚重海雾在破晓海风中寸寸散尽。',
+          text: '最后一道卡死的黄铜底舱暗锁应声弹开，天光顺着通风栅格落进潮湿的罗盘保险库。困守船体三十年的厚重海雾在破晓海风中寸寸散尽。',
         },
         {
           id: 'q03_6_b02',
@@ -1333,7 +1333,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '赤尾',
           coStarExpression: 'happy',
           mood: 'warm',
-          text: '原始货舱封单、全船海员名册、还有港监巡船当晚越界拦航的无线电记录全都在这儿了。赤尾，你替老子和大伙儿背了七年的黑锅，今早总算能干干净净摘下来了。',
+          text: '三十年前沉船的冤案卷宗、还有七年前那口内陆铁箱留下的货舱封单全都在这儿了。赤尾，你替老子和大伙儿背了三十年的黑锅，今早总算能干干净净摘下来了。',
         },
         {
           id: 'q03_6_b03',
@@ -1368,7 +1368,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '墨潮',
           coStarExpression: 'happy',
           mood: 'warm',
-          text: '七年了，星潮号终于不用再像条见不得光的贼船烂在暗礁外头，墨潮你这头倔鲸鱼也总算肯上岸晒晒太阳了。',
+          text: '三十年了，星潮号终于不用再像条见不得光的贼船烂在暗礁外头，这七年压在外礁的禁航锁链也撤干净了，墨潮你这头倔鲸鱼总算肯上岸晒晒太阳了。',
         },
         {
           id: 'q03_6_b06',
@@ -1510,7 +1510,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           chapterBanner: '第三章 · 赤枫古镇 · 红枫古道已启',
           backdropOverride: 'outer_maple_cursed.webp',
           mood: 'mystery',
-          text: '碧海朝霞在身后渐渐远去，搁浅七年的星潮号终于在阳光下卸下污名。北方群山深处，漫山红枫正沉在浓重的秋雾里——未删节的乘客交接单，以及提前北上、各怀心思的同行者，都在古镇石阶尽头等着你。',
+          text: '碧海朝霞在身后渐渐远去，搁浅三十年的星潮号终于在阳光下卸下沉冤与七年的封锁污名。北方群山深处，漫山红枫正沉在浓重的秋雾里——未删节的乘客交接单，以及提前北上、各怀心思的同行者，都在古镇石阶尽头等着你。',
         },
       ],
     },

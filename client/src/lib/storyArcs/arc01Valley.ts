@@ -54,7 +54,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         solvedMessage:
           '五枚旧铃与 K404 铜票产生了完全一致的金属基频——铃身内壁的防锈漆下，刻着与车票同一批号的出厂日期：10.14。',
       },
-      puzzleTriggerBeatIndex: 11,
+      puzzleTriggerBeatIndex: 10,
       introducesCastIds: ['dongdong', 'cuicuisha'],
       rewardCoins: 40,
       beats: [
@@ -543,7 +543,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         solvedMessage:
           '机车轴箱重油只存在于铁路检修渠！绒溪鱼塘底部根本不是死水，一条被刻意封堵的旧铁路排水涵洞，正从森林车站一路通向谷底！',
       },
-      puzzleTriggerBeatIndex: 7,
+      puzzleTriggerBeatIndex: 6,
       introducesCastIds: ['laomu', 'ramian', 'mingsu'],
       rewardCoins: 60,
       beats: [
@@ -942,8 +942,8 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         '停摆在 00:04 的森林车站里，崔铭哲温和而礼貌地协助你调试老式接收机。可当频段锁死 104.2MHz，七年前黑匣子底噪里传出的冰冷指令声，竟与眼前这位学者一模一样。',
       objectiveLine: '在森林车站调试 104.2MHz 示波器，揭开七年前静默协议的真正起草人',
       targetZone: 'station',
-      targetNpcIds: ['corgi_instructor', 'bunny_newsie', 'rf_cui'],
-      targetNpcLabel: '森林车站 · 崔铭哲 / 旺财',
+      targetNpcIds: ['corgi_instructor', 'bunny_newsie'],
+      targetNpcLabel: '森林车站 · 旺财',
       gate: { type: 'none' },
       puzzle: {
         kind: 'oscilloscope_tune',
@@ -957,7 +957,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
         solvedMessage:
           '尖锐的静电啸叫戛然而止——一盘标着「10.14 00:04:17 · 协议生效」的原始磁带音轨，清晰地响彻了整座空旷的站台。',
       },
-      puzzleTriggerBeatIndex: 7,
+      puzzleTriggerBeatIndex: 6,
       introducesCastIds: ['wangcai_guard', 'rf_cui'],
       rewardCoins: 75,
       beats: [

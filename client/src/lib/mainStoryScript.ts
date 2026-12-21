@@ -862,7 +862,7 @@ export const STORY_NODE_WORLD_SPOTS: Readonly<Record<StoryQuestNodeId, StoryWorl
   q01_2: { x: 224, y: 296, shortLabel: '像素农场 · 麦兜' },
   q01_3: { x: 438, y: 262, shortLabel: '绒溪鱼塘 · 老木' },
   q01_4: { x: 446, y: 312, shortLabel: '樱花温泉 · 凌巽' },
-  q01_5: { x: 316, y: 292, shortLabel: '森林车站 · 崔铭哲' },
+  q01_5: { x: 316, y: 292, shortLabel: '森林车站 · 旺财' },
   q01_6: { x: 344, y: 288, shortLabel: 'K404 启程站台' },
   // Region 2: 潮汐灯塔海滨镇 (strictly on dry wooden boardwalk or walkable pier)
   q02_1: { x: 464, y: 316, shortLabel: '浪花小馆 · 阿浪' },

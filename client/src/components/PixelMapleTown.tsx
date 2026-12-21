@@ -51,6 +51,7 @@ import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { getFriendBondInfo } from '../lib/friendBonding';
@@ -361,6 +362,8 @@ export function PixelMapleTown({
   const pendingNpcRef = useRef<'fox_miko' | null>(null);
   const pendingCameoRef = useRef<MapleCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
@@ -814,6 +817,82 @@ export function PixelMapleTown({
     soundEngine.playClick();
   };
 
+  const interactNearest = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const av = avatarRef.current;
+
+    if (tryInteractZoneStoryOrLore('maple_town', av.x, av.y, 2.0)) {
+      lastInteractAtRef.current = now;
+      return true;
+    }
+
+    let closestCameo: MapleCameoSpot | null = null;
+    let bestCameo = 66;
+    for (const cm of MAPLE_CAMEOS) {
+      if (!isMapleCameoVisible(cm, characterRef.current.species)) continue;
+      const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+      if (d < bestCameo) {
+        bestCameo = d;
+        closestCameo = cm;
+      }
+    }
+
+    let closest: MapleHotspotDef | null = null;
+    let closestNpc: 'fox_miko' | null = null;
+    let best = 66;
+    for (const sp of MAPLE_HOTSPOTS) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+        closestNpc = null;
+      }
+    }
+    const dFoxMiko = Math.hypot(av.x - 518, av.y - 282);
+    if (dFoxMiko < best) {
+      best = dFoxMiko;
+      closest = null;
+      closestNpc = 'fox_miko';
+    }
+
+    if (closestCameo && bestCameo <= best) {
+      lastInteractAtRef.current = now;
+      triggerMapleCameoRef.current(closestCameo);
+      return true;
+    }
+    if (closestNpc === 'fox_miko') {
+      lastInteractAtRef.current = now;
+      openFoxMikoDialogRef.current();
+      return true;
+    }
+    if (closest) {
+      lastInteractAtRef.current = now;
+      const aliasId =
+        closest.id === 'taiyakiStall'
+          ? 'taiyaki'
+          : closest.id === 'umbrellaStall'
+            ? 'npc_raccoon'
+            : closest.id.toLowerCase().includes('torii') ||
+                closest.id.toLowerCase().includes('parade')
+              ? 'torii'
+              : closest.id;
+      const storyHit = matchActiveMainStoryNpc('maple_town', aliasId);
+      if (storyHit && storyHit.gateSatisfied) {
+        recordMapleExploreSpot(closest.id);
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return true;
+      }
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, [recordMapleExploreSpot]);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
   // Clear held movement keys whenever an inline modal or cameo card opens
   useEffect(() => {
     if (activePanel || cameoResult) {
@@ -821,13 +900,40 @@ export function PixelMapleTown({
     }
   }, [activePanel, cameoResult]);
 
-  // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
+  // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        !activePanelRef.current &&
+        !cameoResultRef.current &&
+        (Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
+          document.documentElement.dataset.titleScreenOpen === 'true')
+      ) {
+        keysRef.current.clear();
+        return;
+      }
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
+        if (
+          !cameoResultRef.current &&
+          Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+            (el) => !el.closest('[data-maple-inline-dialog="true"]')
+          )
+        ) {
+          keysRef.current.clear();
+          return;
+        }
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -854,7 +960,20 @@ export function PixelMapleTown({
       }
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (activePanelRef.current || cameoResultRef.current) return;
+      if (
+        activePanelRef.current ||
+        cameoResultRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+      ) {
+        keysRef.current.clear();
+        return;
+      }
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
+        return;
+      }
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -865,56 +984,22 @@ export function PixelMapleTown({
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
         pendingCameoRef.current = null;
-      } else if (k === 'e' || k === 'enter' || k === ' ') {
-        const av = avatarRef.current;
-        let closestCameo: MapleCameoSpot | null = null;
-        let bestCameo = 66;
-        for (const cm of MAPLE_CAMEOS) {
-          if (!isMapleCameoVisible(cm, characterRef.current.species)) continue;
-          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
-          if (d < bestCameo) {
-            bestCameo = d;
-            closestCameo = cm;
-          }
-        }
-        if (k === ' ') {
-          if (closestCameo) {
-            e.preventDefault();
-            triggerMapleCameoRef.current(closestCameo);
-          }
-          return;
-        }
-        let closest: MapleHotspotDef | null = null;
-        let closestNpc: 'fox_miko' | null = null;
-        let best = 66;
-        for (const sp of MAPLE_HOTSPOTS) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-            closestNpc = null;
-          }
-        }
-        const dFoxMiko = Math.hypot(av.x - 518, av.y - 282);
-        if (dFoxMiko < best) {
-          best = dFoxMiko;
-          closest = null;
-          closestNpc = 'fox_miko';
-        }
-        if (closestCameo && bestCameo <= best) {
-          e.preventDefault();
-          triggerMapleCameoRef.current(closestCameo);
-        } else if (closestNpc === 'fox_miko') {
-          e.preventDefault();
-          openFoxMikoDialogRef.current();
-        } else if (closest) {
-          e.preventDefault();
-          activateHotspotRef.current(closest);
-        }
+      } else if (
+        !e.repeat &&
+        (k === 'e' ||
+          k === ' ' ||
+          e.code === 'Space' ||
+          (k === 'enter' && targetEl?.tagName !== 'BUTTON'))
+      ) {
+        e.preventDefault();
+        interactNearestRef.current();
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
       keysRef.current.delete(e.key.toLowerCase());
     };
     const onBlur = () => {
@@ -934,6 +1019,133 @@ export function PixelMapleTown({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    };
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (document.documentElement.dataset.titleScreenOpen === 'true') {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (cameoResultRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setCameoResult(null);
+        }
+        return;
+      }
+
+      const hasExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some((el) => !el.closest('[data-maple-inline-dialog="true"]'));
+      if (hasExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (activePanelRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setActivePanel(null);
+        }
+        return;
+      }
+
+      if (getActiveStoryCutscene().active) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel && playerActionRef.current) {
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          pendingNpcRef.current = null;
+          pendingCameoRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
     };
   }, []);
 
@@ -959,6 +1171,14 @@ export function PixelMapleTown({
       const activeAction = playerActionRef.current;
 
       const activeCutscene = getActiveStoryCutscene();
+      const overlayLocked =
+        Boolean(activePanelRef.current) ||
+        Boolean(cameoResultRef.current) ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && keysRef.current.size > 0) {
+        keysRef.current.clear();
+      }
       // Update player position
       if (activeAction) {
         av.x = activeAction.x;
@@ -973,18 +1193,20 @@ export function PixelMapleTown({
         if (activeCutscene.zone === 'maple_town' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
           av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
         }
-      } else if (!activePanelRef.current && !cameoResultRef.current) {
+      } else if (!overlayLocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 128 * dt;
+          const sprintMult =
+            keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
+          const speed = 128 * sprintMult * dt;
           const moved = moveWithCollision(
             av.x,
             av.y,
@@ -1231,7 +1453,7 @@ export function PixelMapleTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
                 }
               },
             },
@@ -1828,6 +2050,10 @@ export function PixelMapleTown({
       {/* ========== MODAL 1: 团子丸鲷鱼烧抹茶摊 · 柴犬师傅「团子丸」 ========== */}
       {activePanel === 'taiyaki_menu' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="团子丸鲷鱼烧抹茶摊"
+          data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -1912,6 +2138,10 @@ export function PixelMapleTown({
       {/* ========== MODAL 2: 赤枫百鬼夜行鸟居门 (NON-SPOILER ENTRANCE CARD) ========== */}
       {activePanel === 'parade_entrance' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={mapleParadeCleared ? '赤枫祈愿鸟居（已净化）' : '百鬼鸟居（异象封印）'}
+          data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -2012,6 +2242,10 @@ export function PixelMapleTown({
       {/* ========== MODAL 3: 赤枫古巷车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="赤枫古巷车站"
+          data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2067,6 +2301,10 @@ export function PixelMapleTown({
       {/* ========== MODAL 4: EXCLUSIVE AUTUMN NPC CHAT (赤狐巫女「绯樱」 / 浣熊纸伞匠「油纸君」) ========== */}
       {activeNpcProfile && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
+          data-maple-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >

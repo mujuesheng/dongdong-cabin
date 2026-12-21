@@ -113,6 +113,24 @@ const MAPLE_DEATH_IDS: readonly HorrorDeathId[] = [
   'maple_shadowless_cup',
 ];
 
+const MAPLE_TALISMAN_SEAL_STORAGE_KEY = 'dongdong_maple_talisman_seal_v1';
+
+function loadTalismanSealSolved(): boolean {
+  try {
+    return localStorage.getItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveTalismanSealSolved(): void {
+  try {
+    localStorage.setItem(MAPLE_TALISMAN_SEAL_STORAGE_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface MapleObjectiveMeta {
   id: string;
   sceneId: MapleSceneId;
@@ -405,10 +423,12 @@ export function MapleNightParadeGame({
   const hintPulseUntilRef = useRef(0);
   const hintTierMapRef = useRef<Record<string, number>>({});
   // Bonus folklore puzzle (`maple_talisman_seal` — 鸟居四象镇魂印)
-  const [talismanSealSolved, setTalismanSealSolved] = useState(false);
-  const talismanSealSolvedRef = useRef(false);
+  const [talismanSealSolved, setTalismanSealSolved] = useState<boolean>(() =>
+    loadTalismanSealSolved()
+  );
+  const talismanSealSolvedRef = useRef<boolean>(talismanSealSolved);
   talismanSealSolvedRef.current = talismanSealSolved;
-  const talismanRewardClaimedRef = useRef(false);
+  const talismanRewardClaimedRef = useRef<boolean>(loadTalismanSealSolved());
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
 
   // Interactive tactile mini-game modal state (`maple_bamboo_flute` & `maple_lantern_seal`)
@@ -427,9 +447,10 @@ export function MapleNightParadeGame({
   const scrollInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('lantern_count_rule'));
   const wagasaInspectedRef = useRef(loadMapleParadeSave().discoveredRules.includes('red_umbrella_rule'));
 
-  // Notebook modal, story backlog, mobile menu & toasts
+  // Notebook modal, story backlog, escape confirm modal, mobile menu & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -472,6 +493,7 @@ export function MapleNightParadeGame({
   modalOpenRef.current =
     showNotebook ||
     showBacklog ||
+    exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigame !== null ||
     activeDeathId !== null;
@@ -660,12 +682,25 @@ export function MapleNightParadeGame({
   }, [muted, phase]);
 
   const handleExitParade = useCallback(() => {
+    setExitConfirmOpen(false);
     clearTimers();
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!mutedRef.current) soundEngine.playDoorOpen();
     onExit();
   }, [clearTimers, onExit]);
+
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    setActiveMinigame(null);
+    setShowBacklog(false);
+    setShowNotebook(false);
+    setMobileMenuOpen(false);
+    setSave(loadMapleParadeSave());
+    setPhase('lobby');
+  }, [clearTimers]);
 
   // ---- Apply Beat Choreography & Compute Speech Bubble Anchor ----
   const applyBeatChoreography = useCallback(
@@ -804,6 +839,7 @@ export function MapleNightParadeGame({
       nextSceneId: MapleSceneId,
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
+      if (stageModeRef.current === 'cutscene') return;
       const target = MAPLE_SCENES[nextSceneId];
       if (target.lockedUntilLowerRules && !altarUnlockedRef.current) {
         pushToast(
@@ -881,11 +917,9 @@ export function MapleNightParadeGame({
   const startParadeJourney = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      setExitConfirmOpen(false);
       cancelCinematicShot(liveRef.current.cinematicCam);
       resetOtherworldState(liveRef.current.otherworld);
-      setOtherworldUnlocked(false);
-      otherworldUnlockedRef.current = false;
-      setInOtherworld(false);
 
       const loaded = loadMapleParadeSave();
       setSave(loaded);
@@ -898,8 +932,12 @@ export function MapleNightParadeGame({
       sessionNotesRef.current = initialNotes;
 
       const fluteAlreadyDone = initialRules.includes('flute_guide_rule');
+      const heartLanternDone = initialRules.includes('heart_lantern_rule');
       setAltarUnlockPlayed(fluteAlreadyDone);
       altarUnlockedRef.current = fluteAlreadyDone;
+      setOtherworldUnlocked(fluteAlreadyDone);
+      otherworldUnlockedRef.current = fluteAlreadyDone;
+      setInOtherworld(false);
       setFoxStatueActive(false);
       foxStatueActiveRef.current = false;
       scrollInspectedRef.current = initialRules.includes('lantern_count_rule');
@@ -910,23 +948,30 @@ export function MapleNightParadeGame({
       minigameIntroSeenRef.current.clear();
       hintPulseUntilRef.current = 0;
       hintTierMapRef.current = {};
-      if (resetSession) {
-        setTalismanSealSolved(false);
-        talismanSealSolvedRef.current = false;
-      }
+
+      // Never reset persisted talisman seal reward state on resetSession!
+      const sealPersisted = loadTalismanSealSolved();
+      setTalismanSealSolved(sealPersisted);
+      talismanSealSolvedRef.current = sealPersisted;
+      talismanRewardClaimedRef.current = sealPersisted;
+
+      const spawnSceneId: MapleSceneId = resetSession
+        ? 'torii_steps'
+        : (getNextMapleObjective(initialRules)?.sceneId ?? 'moonlit_altar');
+      const spawnScene = MAPLE_SCENES[spawnSceneId];
 
       liveRef.current = createSceneLiveState(
-        MAPLE_SCENES.torii_steps,
-        MAPLE_SCENES.torii_steps.defaultSpawnX,
+        spawnScene,
+        spawnScene.defaultSpawnX,
         'right',
-        initialRules.includes('heart_lantern_rule'),
+        heartLanternDone,
         fluteAlreadyDone,
         false,
         scrollInspectedRef.current,
         wagasaInspectedRef.current
       );
       resetOtherworldState(liveRef.current.otherworld);
-      setSceneId('torii_steps');
+      setSceneId(spawnSceneId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
@@ -937,7 +982,7 @@ export function MapleNightParadeGame({
       }
       setPhase('playing');
 
-      if (resetSession || initialRules.length === 0) {
+      if (resetSession || (initialRules.length === 0 && initialNotes.length === 0)) {
         setCutsceneOrigin('intro');
         setActiveBeats(MAPLE_INTRO_BEATS);
         setBeatIndex(0);
@@ -948,10 +993,17 @@ export function MapleNightParadeGame({
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
-        pushToast(`继续赤枫五幕奇案（已破获 ${initialRules.length}/6 条线索）`,'info', 3000);
+        if (spawnSceneId === 'moonlit_altar' && fluteAlreadyDone && !heartLanternDone) {
+          activateMapleOtherworld(320, 162);
+        }
+        pushToast(
+          `继续赤枫五幕奇案 · ${spawnScene.name}（已破获 ${initialRules.length}/6 条线索）`,
+          'info',
+          3200
+        );
       }
     },
-    [applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
+    [activateMapleOtherworld, applyBeatChoreography, clearBacklogEntries, clearTimers, pushToast]
   );
 
   // ---- Launch Act 5 Grand Moonlit Finale (13-Beat Climax & Shadow Reclaim!) ----
@@ -1109,11 +1161,12 @@ export function MapleNightParadeGame({
       setActiveMinigame(null);
 
       if (completedGameId === 'maple_talisman_seal') {
-        const firstSolve = !talismanSealSolvedRef.current;
+        const firstSolve = !loadTalismanSealSolved() && !talismanRewardClaimedRef.current;
         setTalismanSealSolved(true);
         talismanSealSolvedRef.current = true;
-        if (firstSolve && !talismanRewardClaimedRef.current) {
-          talismanRewardClaimedRef.current = true;
+        talismanRewardClaimedRef.current = true;
+        saveTalismanSealSolved();
+        if (firstSolve) {
           addTownHoneyCoins(30);
         }
         if (!muted) {
@@ -1499,12 +1552,12 @@ export function MapleNightParadeGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook or Story Backlog
+  // Pause held walk keys when opening Notebook, Story Backlog, or Escape Confirm modal
   useEffect(() => {
-    if (!showBacklog && !showNotebook) return;
+    if (!showBacklog && !showNotebook && !exitConfirmOpen) return;
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog, showNotebook]);
+  }, [exitConfirmOpen, showBacklog, showNotebook]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1571,6 +1624,22 @@ export function MapleNightParadeGame({
           openHeaderDetails.forEach((el) => el.removeAttribute('open'));
           return;
         }
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene') {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
+          return;
+        }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitParade();
@@ -1581,6 +1650,14 @@ export function MapleNightParadeGame({
 
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -1698,6 +1775,8 @@ export function MapleNightParadeGame({
     activeMinigame,
     advanceBeat,
     closeHeaderDetails,
+    exitConfirmOpen,
+    handleConfirmReturnToLobby,
     handleExitParade,
     handleMinigameClose,
     handleProgressiveHint,
@@ -2316,13 +2395,30 @@ export function MapleNightParadeGame({
   // ---- Shared 五幕剧情卷宗 & 民俗线索 (5-Act Case & Folklore Dossier Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const activeRules = phase === 'lobby' ? save.discoveredRules : sessionRules;
+    const activeNotes = phase === 'lobby' ? save.collectedNotes : sessionNotes;
+    const notebookFinaleUnlocked = activeRules.includes('heart_lantern_rule');
+    const notebookAltarUnlocked = activeRules.includes('flute_guide_rule');
+    const notebookChapterIndex =
+      phase === 'lobby'
+        ? notebookFinaleUnlocked
+          ? 4
+          : notebookAltarUnlocked
+            ? 3
+            : activeRules.includes('amber_tea_rule') || activeRules.includes('red_umbrella_rule')
+              ? 2
+              : activeRules.includes('wind_chime_rule')
+                ? 1
+                : 0
+        : currentChapterIndex;
+    const notebookChapter = MAPLE_CHAPTERS[notebookChapterIndex] ?? MAPLE_CHAPTERS[0];
     const totalClues = MAPLE_RULES.length;
-    const verifiedClueCount = MAPLE_RULES.filter((r) => sessionRules.includes(r.id)).length;
+    const verifiedClueCount = MAPLE_RULES.filter((r) => activeRules.includes(r.id)).length;
     const pendingClueCount = Math.max(0, totalClues - verifiedClueCount);
     const cluePct = totalClues > 0 ? Math.round((verifiedClueCount / totalClues) * 100) : 0;
     const allCluesCollected = totalClues > 0 && verifiedClueCount >= totalClues;
     const filteredRules = MAPLE_RULES.filter((rule) => {
-      const found = sessionRules.includes(rule.id);
+      const found = activeRules.includes(rule.id);
       if (clueFilter === 'verified') return found;
       if (clueFilter === 'pending') return !found;
       return true;
@@ -2407,7 +2503,7 @@ export function MapleNightParadeGame({
               className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'chapters' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="book" size={13} />
-              <span>五幕进度（第 {currentChapter.act}/5 幕）</span>
+              <span>五幕进度（第 {notebookChapter.act}/5 幕）</span>
             </button>
             <button
               type="button"
@@ -2425,16 +2521,17 @@ export function MapleNightParadeGame({
               className={`px-btn inline-flex items-center gap-1 tabular-nums ${notebookTab === 'folk' ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="paw" size={13} />
-              <span>引路人证言（{sessionNotes.length}/{MAPLE_FOLK_NOTES.length}）</span>
+              <span>引路人证言（{activeNotes.length}/{MAPLE_FOLK_NOTES.length}）</span>
             </button>
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto p-2.5 text-xs sm:p-3">
             {notebookTab === 'chapters'
               ? MAPLE_CHAPTERS.map((chap, idx) => {
-                  const unlocked = idx <= currentChapterIndex;
-                  const completed = idx < currentChapterIndex || (idx === 4 && finaleUnlocked);
-                  const active = idx === currentChapterIndex && !completed;
+                  const unlocked = idx <= notebookChapterIndex;
+                  const completed =
+                    idx < notebookChapterIndex || (idx === 4 && notebookFinaleUnlocked);
+                  const active = idx === notebookChapterIndex && !completed;
                   return (
                     <div
                       key={chap.act}
@@ -2522,7 +2619,7 @@ export function MapleNightParadeGame({
                       </div>
                     ) : (
                       filteredRules.map((rule) => {
-                        const found = sessionRules.includes(rule.id);
+                        const found = activeRules.includes(rule.id);
                         return (
                           <div
                             key={rule.id}
@@ -2541,12 +2638,12 @@ export function MapleNightParadeGame({
                                       : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
                                   }`}
                                 >
-                                  规则 {String(rule.index).padStart(2, '0')}
+                                  线索 {String(rule.index).padStart(2, '0')}
                                 </span>
                                 <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
                                   <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
                                   <span>
-                                    {found ? rule.title : `线索${rule.numeral} · 待查证`}
+                                    {found ? rule.title : `守则${rule.numeral} · 待查证`}
                                   </span>
                                 </span>
                               </div>
@@ -2585,7 +2682,7 @@ export function MapleNightParadeGame({
                   </>
                 )
                 : MAPLE_FOLK_NOTES.map((f) => {
-                    const met = sessionNotes.includes(f.id);
+                    const met = activeNotes.includes(f.id);
                     return (
                       <div
                         key={f.id}
@@ -2644,7 +2741,9 @@ export function MapleNightParadeGame({
   // RENDER: LOBBY PHASE (Spoiler-Free Maple Night Parade Briefing)
   // ============================================================================
   if (phase === 'lobby') {
-    const savedRuleCount = save.discoveredRules.length;
+    const savedClueCount = save.discoveredRules.length;
+    const savedNoteCount = save.collectedNotes.length;
+    const hasMidRun = !save.cleared && (savedClueCount > 0 || savedNoteCount > 0);
     return (
       <div
         data-px-theme="parade"
@@ -2707,13 +2806,13 @@ export function MapleNightParadeGame({
             <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => startParadeJourney(savedRuleCount >= MAPLE_RULES.length)}
+                onClick={() => startParadeJourney(save.cleared || !hasMidRun)}
                 className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Flame className="h-4 w-4" />
                 <span>
-                  {savedRuleCount > 0 && savedRuleCount < MAPLE_RULES.length
-                    ? `继续调查 (${savedRuleCount}/6)`
+                  {hasMidRun
+                    ? `继续调查 (${savedClueCount}/${MAPLE_RULES.length})`
                     : save.cleared
                       ? '重温赤枫五幕'
                       : '提灯入镇 · 开始调查'}
@@ -2969,7 +3068,7 @@ export function MapleNightParadeGame({
               <button
                 key={sid}
                 type="button"
-                disabled={locked}
+                disabled={locked || stageMode === 'cutscene'}
                 onClick={() => enterScene(sid)}
                 data-active={active}
                 className={`px-btn !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
@@ -2982,11 +3081,13 @@ export function MapleNightParadeGame({
                         : ''
                 } disabled:cursor-not-allowed disabled:opacity-55`}
                 title={
-                  locked
-                    ? '在竹林狐面祠吹奏狐镜青竹笛解锁山顶月见祭坛'
-                    : isNextObjective
-                      ? `下一步主线目标：前往 ${sc.fullTitle}`
-                      : `前往 ${sc.fullTitle}`
+                  stageMode === 'cutscene'
+                    ? '剧场演出中，请先看完当前剧情'
+                    : locked
+                      ? '在竹林狐面祠吹奏狐镜青竹笛解锁山顶月见祭坛'
+                      : isNextObjective
+                        ? `下一步主线目标：前往 ${sc.fullTitle}`
+                        : `前往 ${sc.fullTitle}`
                 }
               >
                 {locked ? (
@@ -3118,10 +3219,7 @@ export function MapleNightParadeGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-                  setShowBacklog(false);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3162,7 +3260,7 @@ export function MapleNightParadeGame({
             <button
               key={sid}
               type="button"
-              disabled={locked}
+              disabled={locked || stageMode === 'cutscene'}
               onClick={() => enterScene(sid)}
               data-active={active}
               className={`px-btn shrink-0 !min-h-[24px] !px-2 !py-0.5 !text-[10px] ${
@@ -3216,35 +3314,86 @@ export function MapleNightParadeGame({
             </div>
           )}
 
-          {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap, Never Clips!) */}
-          {stageMode === 'cutscene' && currentBeat && bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute z-20 cursor-pointer transition-all duration-150"
-              style={
-                isNarratorBeat || !bubbleAnchor
-                  ? {
-                      left: '50%',
-                      top: '6%',
-                      transform: 'translateX(-50%)',
-                      width: 'min(420px, 84cqw)',
-                    }
-                  : {
-                      left: `${bubbleLeftPct}%`,
-                      bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
-                      maxWidth: 'min(340px, 66cqw)',
-                      minWidth: 'min(164px, 38cqw)',
-                    }
-              }
-            >
+          {/* SPEECH BUBBLE & SUBTITLE OVERLAY (containerType: size enables exact cqw + cqh sizing!) */}
+          <div className="pointer-events-none absolute inset-0 z-20" style={{ containerType: 'size' }}>
+            {/* CRISP FLOATING SPEECH BUBBLE ABOVE ACTIVE SPEAKER (Zero Overlap, Never Clips!) */}
+            {stageMode === 'cutscene' && currentBeat && bubbleMode && (
               <div
-                className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
-                  isNarratorBeat
-                    ? 'border-red-400/75 bg-[#200d1c]/95 text-amber-100'
-                    : 'border-[#7c2d12] bg-[#fffbeb]/97 text-[#29170a]'
-                }`}
-                style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                onClick={advanceBeat}
+                className="pointer-events-auto absolute z-20 cursor-pointer transition-all duration-150"
+                style={
+                  isNarratorBeat || !bubbleAnchor
+                    ? {
+                        left: '50%',
+                        top: '6%',
+                        transform: 'translateX(-50%)',
+                        width: 'min(420px, 84cqw)',
+                      }
+                    : {
+                        left: `${bubbleLeftPct}%`,
+                        bottom: `${bubbleBottomPct}%`,
+                        transform: 'translateX(-50%)',
+                        maxWidth: 'min(340px, 66cqw)',
+                        minWidth: 'min(164px, 38cqw)',
+                      }
+                }
+              >
+                <div
+                  className={`no-scrollbar max-h-[64cqh] overflow-y-auto border-2 px-3 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.82)] ${
+                    isNarratorBeat
+                      ? 'border-red-400/75 bg-[#200d1c]/95 text-amber-100'
+                      : 'border-[#7c2d12] bg-[#fffbeb]/97 text-[#29170a]'
+                  }`}
+                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <StorySpeakerPortrait
+                      speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
+                      speakerName={resolvedSpeakerName}
+                      dialogueText={fullBeatText}
+                      typedLength={typedChars}
+                      isNarrator={isNarratorBeat}
+                      size="xs"
+                      tone={isNarratorBeat ? 'amber' : 'wood'}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-0.5 flex items-center justify-between gap-1.5">
+                        <span
+                          className={`truncate rounded px-1.5 py-0.5 text-[0.86em] font-black ${
+                            isNarratorBeat
+                              ? 'bg-red-500/25 text-amber-200'
+                              : 'bg-[#7f1d1d] text-[#fef08a]'
+                          }`}
+                        >
+                          {resolvedSpeakerName}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <StoryBacklogTriggerButton
+                            count={backlog.count}
+                            onClick={() => setShowBacklog(true)}
+                            variant="compact"
+                            className="!px-1.5 !py-0.5 !text-[10px]"
+                          />
+                          <span className="text-[0.8em] opacity-65">
+                            {isTypewriterDone ? '▼' : '…'}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
+                    </div>
+                  </div>
+                </div>
+                {!isNarratorBeat && bubbleAnchor && (
+                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]" />
+                )}
+              </div>
+            )}
+
+            {/* OPTIONAL CLASSIC SUBTITLE MODE */}
+            {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
+              <div
+                onClick={advanceBeat}
+                className="pointer-events-auto no-scrollbar absolute right-3 bottom-2.5 left-3 z-20 max-h-[54cqh] cursor-pointer overflow-y-auto border-2 border-red-400/80 bg-[#190a18]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
@@ -3253,80 +3402,32 @@ export function MapleNightParadeGame({
                     dialogueText={fullBeatText}
                     typedLength={typedChars}
                     isNarrator={isNarratorBeat}
-                    size="xs"
-                    tone={isNarratorBeat ? 'amber' : 'wood'}
+                    size="sm"
+                    tone="amber"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="mb-0.5 flex items-center justify-between gap-1.5">
-                      <span
-                        className={`truncate rounded px-1.5 py-0.5 text-[0.86em] font-black ${
-                          isNarratorBeat
-                            ? 'bg-red-500/25 text-amber-200'
-                            : 'bg-[#7f1d1d] text-[#fef08a]'
-                        }`}
-                      >
-                        {resolvedSpeakerName}
-                      </span>
-                      <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
+                      <span className="truncate">{resolvedSpeakerName}</span>
+                      <div className="flex shrink-0 items-center gap-2">
                         <StoryBacklogTriggerButton
                           count={backlog.count}
                           onClick={() => setShowBacklog(true)}
                           variant="compact"
                           className="!px-1.5 !py-0.5 !text-[10px]"
                         />
-                        <span className="text-[0.8em] opacity-65">
-                          {isTypewriterDone ? '▼' : '…'}
+                        <span className="text-[10px] text-rose-200/75">
+                          {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
                         </span>
                       </div>
                     </div>
-                    <p className="font-bold whitespace-pre-wrap break-words">{typedText}</p>
+                    <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
+                      {typedText}
+                    </p>
                   </div>
                 </div>
               </div>
-              {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]" />
-              )}
-            </div>
-          )}
-
-          {/* OPTIONAL CLASSIC SUBTITLE MODE */}
-          {stageMode === 'cutscene' && currentBeat && !bubbleMode && (
-            <div
-              onClick={advanceBeat}
-              className="absolute right-3 bottom-2.5 left-3 z-20 cursor-pointer border-2 border-red-400/80 bg-[#190a18]/96 px-3.5 py-2 shadow-[4px_4px_0_0_rgba(6,5,12,0.85)]"
-            >
-              <div className="flex items-start gap-2.5">
-                <StorySpeakerPortrait
-                  speakerId={currentBeat.speakerId === 'player' ? undefined : currentBeat.speakerId}
-                  speakerName={resolvedSpeakerName}
-                  dialogueText={fullBeatText}
-                  typedLength={typedChars}
-                  isNarrator={isNarratorBeat}
-                  size="sm"
-                  tone="amber"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2 text-xs font-black text-amber-300">
-                    <span className="truncate">{resolvedSpeakerName}</span>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <StoryBacklogTriggerButton
-                        count={backlog.count}
-                        onClick={() => setShowBacklog(true)}
-                        variant="compact"
-                        className="!px-1.5 !py-0.5 !text-[10px]"
-                      />
-                      <span className="text-[10px] text-rose-200/75">
-                        {beatIndex + 1}/{activeBeats.length} · 点击继续 ▼
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed font-bold text-amber-50 sm:text-sm">
-                    {typedText}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </main>
 
@@ -3633,7 +3734,7 @@ export function MapleNightParadeGame({
                       <button
                         key={sid}
                         type="button"
-                        disabled={locked}
+                        disabled={locked || stageMode === 'cutscene'}
                         onClick={() => {
                           setMobileMenuOpen(false);
                           enterScene(sid);
@@ -3641,7 +3742,7 @@ export function MapleNightParadeGame({
                         data-active={active}
                         className={`px-btn !justify-between ${
                           active ? 'px-btn-accent' : locked ? 'opacity-50' : ''
-                        } disabled:opacity-50`}
+                        } disabled:cursor-not-allowed disabled:opacity-50`}
                       >
                         <span className="inline-flex items-center gap-1 truncate">
                           {locked ? (
@@ -3747,13 +3848,7 @@ export function MapleNightParadeGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      setShowBacklog(false);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">
@@ -3781,7 +3876,7 @@ export function MapleNightParadeGame({
         )}
 
         {/* Bottom Floating Minimal Controls (Overlaying bottom edge without taking vertical space) */}
-        {!activeMinigame && !showNotebook && !showBacklog && !activeDeathId && (
+        {!activeMinigame && !showNotebook && !showBacklog && !exitConfirmOpen && !activeDeathId && (
           stageMode === 'cutscene' ? (
             <button
               type="button"
@@ -3952,6 +4047,61 @@ export function MapleNightParadeGame({
       </div>
 
       {renderNotebookModal()}
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={showBacklog}

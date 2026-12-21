@@ -42,7 +42,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
         '走出 K404 列车，潮汐海滨镇在浓雾里显得死气沉沉。浪花小馆主理人阿浪道出港湾的两次断脉：1998 年灯塔熄灯海难，以及七年前 10 月 14 日突然静默的内陆铁道调度线；而撞门进来的年轻邮差阿邮，在瞥见你桌上的 K404 铜票时瞬间失态。',
       objectiveLine: '前往潮汐海滨镇的浪花海鲜小馆，向海獭大厨阿浪打听灯塔熄灭与海滨站停运的隐情。',
       targetZone: 'seaside',
-      targetNpcIds: ['cafe', 'alang'],
+      targetNpcIds: ['cafe'],
       targetNpcLabel: '潮汐海滨镇 · 浪花小馆阿浪',
       gate: { type: 'none' },
       introducesCastIds: ['alang', 'ayou'],
@@ -259,7 +259,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
         '在退潮排水闸捞出蜡封锡筒后，气象调查官冰川当场指出 1998 结案报告的供油矛盾；更骇人的是筒内另一张七年前的 K404 急停电报——它并非无人接收，而是被人盖上「作废」沉入海湾。面对惊慌失措的阿邮，你必须当场击破他的托词。',
       objectiveLine: '在海滨镇收集海岸线索后返回浪花小馆，核验 1998 交付底单并就 10.14 急停电报质询阿邮。',
       targetZone: 'seaside',
-      targetNpcIds: ['cafe', 'alang'],
+      targetNpcIds: ['cafe'],
       targetNpcLabel: '潮汐海滨镇 · 潮汐滩与小馆调查',
       gate: {
         type: 'gameplay_milestone',
@@ -705,7 +705,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
         '在灯塔二楼日志室，你用 90% 满油表与青铜油阀的双向扳手刮痕推翻了港务局「贪睡缺油」的结案辞。可当白帆顺水推舟把罪名推给黑潮帮闯塔时，你一眼识破了铁门反锁与 23:57 精准重开油阀的致命矛盾——逼出老船长尘封二十八年的灰色抉择。',
       objectiveLine: '在悬崖灯塔核验 1998 年油阀与 404° 日志记录，当面对质老船长白帆。',
       targetZone: 'seaside',
-      targetNpcIds: ['lighthouse', 'baifan'],
+      targetNpcIds: ['lighthouse'],
       targetNpcLabel: '潮汐海滨镇 · 雾海灯塔守夜室',
       gate: { type: 'none' },
       puzzleTriggerBeatIndex: 5,
@@ -1072,7 +1072,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
           speakerTitle: '同行伙伴',
           expression: 'surprised',
           mood: 'tension',
-          text: '{player}你快看卷宗 1/5 夹着的货船调令！七年前十月十四日同夜，一艘名叫「星潮号」的补给船在东南方的「珊瑚珍珠岛」外礁失踪——它的货单编号，和 1998 年白帆船长截沉的那批违禁化学阻尼桶完全同源！',
+          text: '{player}你快看卷宗 1/5 夹着的货船调令！七年前十月十六日夜里，有人动用无证内陆驳船，把一批封箱秘密藏进了东南方「珊瑚珍珠岛」外礁搁浅三十年的旧船「星潮号」残骸里——它的货单编号，和 1998 年白帆船长截沉的那批违禁化学阻尼桶完全同源！',
         },
         {
           id: 'q02_5_b08',
@@ -1143,7 +1143,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
                 id: 'clue_seaside_telegraph_01',
                 title: '卷宗 1/5 · 10.14 急停电报与星潮号调令',
                 summary:
-                  '灯塔暗格取出的第一份外域原始卷宗，证实 K404 急停电报遭蓄意作废，且违禁化学货链指向沉没于珊瑚珍珠岛的补给船「星潮号」。你选择一并公开白帆 1998 年亲手关灯的日志与港务腐败。',
+                  '灯塔暗格取出的第一份外域原始卷宗，证实 K404 急停电报遭蓄意作废，且违禁化学货链指向搁浅于珊瑚珍珠岛外礁三十年的旧船「星潮号」暗仓。你选择一并公开白帆 1998 年亲手关灯的日志与港务腐败。',
               },
               stanceDelta: { truth: 2 },
               trustDelta: { lingxun: -1, baifan: 1 },
@@ -1178,7 +1178,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
                 id: 'clue_seaside_telegraph_01',
                 title: '卷宗 1/5 · 10.14 急停电报与星潮号调令',
                 summary:
-                  '灯塔暗格取出的第一份外域原始卷宗，证实 K404 急停电报遭蓄意作废，且违禁货链指向珊瑚珍珠岛附近的补给船「星潮号」。你选择替白帆封存 1998 年亲手关灯的秘密。',
+                  '灯塔暗格取出的第一份外域原始卷宗，证实 K404 急停电报遭蓄意作废，且违禁货链指向搁浅于珊瑚珍珠岛外礁三十年的旧船「星潮号」暗仓。你选择替白帆封存 1998 年亲手关灯的秘密。',
               },
               stanceDelta: { shelter: 2 },
               trustDelta: { lingxun: 1, baifan: 2 },
@@ -1220,7 +1220,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
       locationLabel: '潮汐灯塔海滨镇 · 悬崖灯室 → 晨光海滨栈道',
       backdrop: 'inst_lighthouse_lantern_deck.webp',
       synopsis:
-        '通关《雾海灯塔 · 守夜人回声》后，灯塔主光二十八年来头一次清澈地扫过海峡。阿邮主动交出 10.14 压报证词，卷宗 1/5 直指沉没在珊瑚珍珠岛外礁的补给船「星潮号」。临别前，凌巽带着克制而沉默的认可发出警告：溟溯已抢先包船驶向珊瑚岛。',
+        '通关《雾海灯塔 · 守夜人回声》后，灯塔主光二十八年来头一次清澈地扫过海峡。阿邮主动交出 10.14 压报证词，卷宗 1/5 直指搁浅在珊瑚珍珠岛外礁三十年的旧船「星潮号」残骸。临别前，凌巽带着克制而沉默的认可发出警告：溟溯已抢先包船驶向珊瑚岛。',
       objectiveLine: '在重燃的悬崖灯塔见证海湾复航，与凌巽道别并启程前往第二章【珊瑚珍珠岛】。',
       targetZone: 'seaside',
       targetNpcIds: ['lighthouse', 'lingxun', 'cafe'],
@@ -1304,7 +1304,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
           speakerTitle: '海事气象调查官',
           expression: 'serious',
           mood: 'mystery',
-          text: '我对照海事沉船档案复核完了你们拿到的卷宗 1/5。那艘运输违禁阻尼桶的补给船「星潮号」，七年前就在东南方的「珊瑚珍珠岛」暗礁带失事——时间正好比 K404 事故早了三天。',
+          text: '我对照海事沉船档案复核完了你们拿到的卷宗 1/5。那批与违禁阻尼桶同源的内陆秘运封箱，七年前十月十六日就藏进了东南方「珊瑚珍珠岛」外礁搁浅三十年的旧船「星潮号」残骸里——正好在 K404 事故发生两天后。',
         },
         {
           id: 'q02_6_b07',

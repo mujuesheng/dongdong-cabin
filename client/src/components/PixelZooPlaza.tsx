@@ -1642,6 +1642,12 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }
     // Left Stone Pillar Plaque / Park Notice (x=106..190, y=132..270)
     if (x >= 106 && x <= 190 && y >= 132 && y <= 270) {
+      const noticeQuest = matchActiveMainStoryNpc('zoo_plaza', 'notice');
+      if (noticeQuest && noticeQuest.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(noticeQuest.node.id, { xPct: 24, yPct: 68 });
+        return;
+      }
       soundEngine.playClick();
       showNotice(
         zooClearedRef.current

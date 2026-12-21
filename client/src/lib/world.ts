@@ -334,6 +334,7 @@ export const WORLD_ZONES: {
   { id: 'snowstorm_manor', name: '暴风雪山庄·雪松古堡密室录', emoji: '', group: 'underground', desc: '经典暴风雪山庄纯剧情推理副本：6 间风雪古堡自由搜证、5 位福瑞宾客演绎与黎明真相揭秘！' },
   { id: 'maple_town', name: '赤枫古镇', emoji: '', group: 'outdoor', desc: '东方秋日红枫古镇：锦鲤拱桥、升空天灯、鲷鱼烧抹茶摊、古社绘马架与百鬼夜行鸟居门！' },
   { id: 'maple_parade', name: '赤枫百鬼夜行·红灯笼守则录', emoji: '', group: 'underground', desc: '经典红灯笼规则怪谈纯剧情副本：5 处灯火古巷探索、6 条红灯笼守则与月见百灯大游行！' },
+  { id: 'zoo_plaza', name: '404 星海动物园广场', emoji: '', group: 'outdoor', desc: '404 星海动物园正门石狮广场、复古售票亭、园区告示牌与蓝鲸穹顶馆外景' },
   { id: 'midnight_zoo', name: '404 午夜动物园·守则怪谈漫游', emoji: '', group: 'underground', desc: '经典动物园规则怪谈纯剧情副本：5 大月光展区自由探索、辨析真假游客守则与鲸鱼水族馆真相！' },
   { id: 'coral_island', name: '珊瑚珍珠岛', emoji: '', group: 'outdoor', desc: '热带珊瑚群岛：荧光蓝海夜潮、摇曳椰林、彩羽椰汁吧、珍珠贝壳拱门与星潮幽灵帆船栈桥！' },
   { id: 'ghost_ship', name: '星潮幽灵船·珍珠罗盘航海录', emoji: '', group: 'underground', desc: '航海探秘纯剧情副本：漫步 5 层月夜古帆船舱室搜集线索，重聚珍珠星核扬帆起航！' },

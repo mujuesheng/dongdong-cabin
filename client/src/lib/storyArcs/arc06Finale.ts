@@ -43,7 +43,7 @@ export const ARC_06_FINALE: StoryRegionArcDef = {
         '六位核心伙伴紧急汇合在 404 星海动物园铁门外。拉面掏出压在空面碗底的绝笔信——东东已独自闯入深处的主发射台，打算强行切断 10.14 记忆回传回路，以彻底抹去自己存在为代价换取全镇自由。门内，老猫头鹰档案员夜鸮与树懒职员慢拍提灯迎出。',
       objectiveLine: '在 404 动物园正门与伙伴紧急汇合，拆阅东东留下的绝笔信并会见夜鸮与慢拍',
       targetZone: 'zoo_plaza',
-      targetNpcIds: ['gate', 'notice', 'ramian'],
+      targetNpcIds: ['gate', 'notice'],
       targetNpcLabel: '404 动物园正门 · 紧急汇合',
       gate: { type: 'none' },
       introducesCastIds: ['yexiao'],
@@ -1270,7 +1270,7 @@ export const ARC_06_FINALE: StoryRegionArcDef = {
       objectiveLine: '前往福瑞夜市的长木桌前，在六境见证人面前为第 404 号协议作出最终抉择',
       targetZone: 'market',
       targetNpcIds: ['raccoon_gacha', 'snowleopard_gamer', 'dongdong', 'cuicuisha'],
-      targetNpcLabel: '福瑞夜市 · 星穹归航大祭典',
+      targetNpcLabel: '福瑞夜市 · 终审长桌',
       gate: { type: 'none' },
       introducesCastIds: [
         'dongdong',

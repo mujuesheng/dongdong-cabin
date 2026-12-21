@@ -47,6 +47,7 @@ import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { isSnowstormManorCleared } from '../lib/snowstormManorScript';
@@ -362,6 +363,8 @@ export function PixelAuroraTown({
   const pendingHotspotRef = useRef<AuroraHotspotDef | null>(null);
   const pendingNpcRef = useRef<'ranger' | 'ramian' | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
@@ -902,6 +905,75 @@ export function PixelAuroraTown({
     soundEngine.playClick();
   };
 
+  const interactNearest = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const av = avatarRef.current;
+
+    if (tryInteractZoneStoryOrLore('aurora', av.x, av.y, 2.0)) {
+      lastInteractAtRef.current = now;
+      return true;
+    }
+
+    const ramianVisible = characterRef.current.species !== AURORA_RAMIAN_SPOT.species;
+    const ramianDist = ramianVisible
+      ? Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y)
+      : Infinity;
+    const xy = xiaoyuRef.current;
+    const xiaoyuDist = xy.active ? Math.hypot(av.x - xy.x, av.y - xy.y) : Infinity;
+
+    let closest: AuroraHotspotDef | null = null;
+    let best = 66;
+    for (const sp of AURORA_HOTSPOTS) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+      }
+    }
+    const rangerDist = Math.hypot(av.x - 482, av.y - 278);
+
+    if (ramianDist < best && ramianDist <= rangerDist && ramianDist <= xiaoyuDist) {
+      lastInteractAtRef.current = now;
+      triggerRamianCameoRef.current();
+      return true;
+    }
+    if (xiaoyuDist < best && xiaoyuDist <= rangerDist) {
+      lastInteractAtRef.current = now;
+      interactWithXiaoYuRef.current();
+      return true;
+    }
+    if (rangerDist < best) {
+      lastInteractAtRef.current = now;
+      openRangerDialogRef.current();
+      return true;
+    }
+    if (closest) {
+      lastInteractAtRef.current = now;
+      const aliasId =
+        closest.id === 'cocoaStall'
+          ? 'cocoa'
+          : closest.id === 'frozenLake'
+            ? 'npc_penguin'
+            : closest.id.toLowerCase().includes('manor')
+              ? 'manor'
+              : closest.id;
+      const storyHit = matchActiveMainStoryNpc('aurora', aliasId);
+      if (storyHit && storyHit.gateSatisfied) {
+        recordAuroraExploreSpot(closest.id);
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return true;
+      }
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, [recordAuroraExploreSpot]);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
   // Clear held movement keys whenever an inline modal or cameo card opens
   useEffect(() => {
     if (activePanel || cameoResult) {
@@ -909,13 +981,40 @@ export function PixelAuroraTown({
     }
   }, [activePanel, cameoResult]);
 
-  // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
+  // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        !activePanelRef.current &&
+        !cameoResultRef.current &&
+        (Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
+          document.documentElement.dataset.titleScreenOpen === 'true')
+      ) {
+        keysRef.current.clear();
+        return;
+      }
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
+        if (
+          !cameoResultRef.current &&
+          Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+            (el) => !el.closest('[data-aurora-inline-dialog="true"]')
+          )
+        ) {
+          keysRef.current.clear();
+          return;
+        }
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -942,7 +1041,20 @@ export function PixelAuroraTown({
       }
 
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (activePanelRef.current || cameoResultRef.current) return;
+      if (
+        activePanelRef.current ||
+        cameoResultRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+      ) {
+        keysRef.current.clear();
+        return;
+      }
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
+        return;
+      }
 
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
@@ -952,53 +1064,22 @@ export function PixelAuroraTown({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
-      } else if (k === 'e' || k === 'enter' || k === ' ') {
-        const av = avatarRef.current;
-        const ramianVisible = characterRef.current.species !== AURORA_RAMIAN_SPOT.species;
-        const ramianDist = ramianVisible
-          ? Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y)
-          : Infinity;
-        const xy = xiaoyuRef.current;
-        const xiaoyuDist = xy.active ? Math.hypot(av.x - xy.x, av.y - xy.y) : Infinity;
-
-        if (k === ' ') {
-          if (ramianDist < 66 && ramianDist <= xiaoyuDist) {
-            e.preventDefault();
-            triggerRamianCameoRef.current();
-          } else if (xiaoyuDist < 66) {
-            e.preventDefault();
-            interactWithXiaoYuRef.current();
-          }
-          return;
-        }
-
-        let closest: AuroraHotspotDef | null = null;
-        let best = 66;
-        for (const sp of AURORA_HOTSPOTS) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-          }
-        }
-        const rangerDist = Math.hypot(av.x - 482, av.y - 278);
-        if (ramianDist < best && ramianDist <= rangerDist && ramianDist <= xiaoyuDist) {
-          e.preventDefault();
-          triggerRamianCameoRef.current();
-        } else if (xiaoyuDist < best && xiaoyuDist <= rangerDist) {
-          e.preventDefault();
-          interactWithXiaoYuRef.current();
-        } else if (rangerDist < best) {
-          e.preventDefault();
-          openRangerDialogRef.current();
-        } else if (closest) {
-          e.preventDefault();
-          activateHotspotRef.current(closest);
-        }
+      } else if (
+        !e.repeat &&
+        (k === 'e' ||
+          k === ' ' ||
+          e.code === 'Space' ||
+          (k === 'enter' && targetEl?.tagName !== 'BUTTON'))
+      ) {
+        e.preventDefault();
+        interactNearestRef.current();
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
       keysRef.current.delete(e.key.toLowerCase());
     };
     const onBlur = () => {
@@ -1018,6 +1099,132 @@ export function PixelAuroraTown({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    };
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (document.documentElement.dataset.titleScreenOpen === 'true') {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (cameoResultRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setCameoResult(null);
+        }
+        return;
+      }
+
+      const hasExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some((el) => !el.closest('[data-aurora-inline-dialog="true"]'));
+      if (hasExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (activePanelRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setActivePanel(null);
+        }
+        return;
+      }
+
+      if (getActiveStoryCutscene().active) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel && playerActionRef.current) {
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          pendingNpcRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
     };
   }, []);
 
@@ -1043,6 +1250,14 @@ export function PixelAuroraTown({
       const activeAction = playerActionRef.current;
 
       const activeCutscene = getActiveStoryCutscene();
+      const overlayLocked =
+        Boolean(activePanelRef.current) ||
+        Boolean(cameoResultRef.current) ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && keysRef.current.size > 0) {
+        keysRef.current.clear();
+      }
       // Update player position
       if (activeAction) {
         av.x = activeAction.x;
@@ -1057,18 +1272,20 @@ export function PixelAuroraTown({
         if (activeCutscene.zone === 'aurora' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
           av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
         }
-      } else if (!activePanelRef.current && !cameoResultRef.current) {
+      } else if (!overlayLocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 128 * dt;
+          const sprintMult =
+            keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
+          const speed = 128 * sprintMult * dt;
           const moved = moveWithCollision(
             av.x,
             av.y,
@@ -1400,7 +1617,7 @@ export function PixelAuroraTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
                 }
               },
             },
@@ -2057,6 +2274,10 @@ export function PixelAuroraTown({
       {/* ========== MODAL 1: 霜糖热可可木屋 · 雪狐店主「霜糖」 ========== */}
       {activePanel === 'cocoa_menu' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="霜糖热可可木屋"
+          data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2141,6 +2362,10 @@ export function PixelAuroraTown({
       {/* ========== MODAL 2: 暴风雪山庄古堡大门 / 雪松暖庄（已净化） ========== */}
       {activePanel === 'manor_entrance' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={manorCleared ? '雪松暖庄（已净化）' : '暴风雪山庄 · 雪松古堡密室录'}
+          data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -2241,6 +2466,10 @@ export function PixelAuroraTown({
       {/* ========== MODAL 3: 极光雪岭车站 RETURN CONFIRMATION ========== */}
       {activePanel === 'station_confirm' && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="极光雪岭车站"
+          data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2296,6 +2525,10 @@ export function PixelAuroraTown({
       {/* ========== MODAL 4: EXCLUSIVE ALPINE NPC CHAT (圆滚滚 / 冰岩) ========== */}
       {activeNpcProfile && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
+          data-aurora-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >

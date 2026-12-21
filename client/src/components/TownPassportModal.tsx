@@ -2321,10 +2321,18 @@ export function TownPassportModal({
                       sq.regionId,
                       gameplaySnapshot.storyState
                     );
-                    const canPlay =
-                      regionUnlocked &&
-                      (!sq.requiresFinale ||
-                        gameplaySnapshot.storyState.finaleTitleUnlocked);
+                    const reqNodeMet =
+                      !sq.requiresNodeId ||
+                      gameplaySnapshot.storyState.completedNodeIds.includes(
+                        sq.requiresNodeId
+                      );
+                    const finaleMet =
+                      !sq.requiresFinale ||
+                      gameplaySnapshot.storyState.finaleTitleUnlocked;
+                    const canPlay = regionUnlocked && reqNodeMet && finaleMet;
+                    const reqNode = sq.requiresNodeId
+                      ? ALL_STORY_NODES.find((n) => n.id === sq.requiresNodeId)
+                      : null;
 
                     return (
                       <div
@@ -2366,9 +2374,15 @@ export function TownPassportModal({
                             <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
                               {canPlay
                                 ? sq.synopsis
-                                : sq.requiresFinale
-                                  ? '完成六大地区主线终章《星穹归航大祭典》后解锁后日谈。'
-                                  : `解锁【${sq.regionName}】地区后可开启此支线。`}
+                                : sq.requiresFinale && !finaleMet
+                                  ? sq.category === 'epilogue'
+                                    ? '完成六大地区主线终章《终章 · 第 404 号协议的终审》后解锁后日谈。'
+                                    : '完成六大地区主线终章《终章 · 第 404 号协议的终审》后解锁此支线。'
+                                  : !regionUnlocked
+                                    ? `解锁【${sq.regionName}】地区后可开启此支线。`
+                                    : !reqNodeMet && reqNode
+                                      ? `完成主线【${reqNode.code} · ${reqNode.title}】后解锁此支线。`
+                                      : `解锁【${sq.regionName}】地区后可开启此支线。`}
                             </p>
                             {completed && (
                               <div className="inline-flex items-center gap-1 text-[10px] font-black text-[#6b21a8]">

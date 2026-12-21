@@ -8,7 +8,7 @@
  */
 
 import { addTownHoneyCoins } from '../townEconomy';
-import type { StoryBeat, StoryPuzzleSpec, StoryRegionId } from './types';
+import type { StoryBeat, StoryPuzzleSpec, StoryQuestNodeId, StoryRegionId } from './types';
 
 export type SideQuestId =
   | 'sq_valley_laomu_hook'
@@ -37,7 +37,8 @@ export interface SideQuestDef {
   readonly synopsis: string;
   readonly keepsakeName: string;
   readonly rewardCoins: number;
-  /** Optional prerequisite region unlock or finale requirement */
+  /** Optional prerequisite main-story node or finale requirement to prevent spoilers */
+  readonly requiresNodeId?: StoryQuestNodeId;
   readonly requiresFinale?: boolean;
   readonly puzzle?: StoryPuzzleSpec;
   readonly puzzleTriggerBeatIndex?: number;
@@ -73,6 +74,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '水獭小画家团子在绒溪栈道边速写时，意外听见老河狸老木对着一枚褪色黄铜鱼钩长叹。原来那枚没有倒刺的鱼钩，承载着三十年前福瑞绒谷第一代木船下水时的旧约。',
     keepsakeName: '老木的初航黄铜鱼钩',
     rewardCoins: 60,
+    requiresNodeId: 'q01_6',
     beats: [
       {
         id: 'sq1_b01',
@@ -153,7 +155,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
         speakerTitle: '绒溪鱼塘老钓叟',
         expression: 'neutral',
         mood: 'warm',
-        text: '前些年白雾封谷，连漂流木都不肯往上游游了。今天太阳这么好，我把老伙计系上鱼线泡一泡水，倒真叫它把{player}这位能走遍六境的远客给钓到栈道上来了。',
+        text: '前些年白雾封谷，连漂流木都不肯往上游游了。今天太阳这么好，我把老伙计系上鱼线泡一泡水，倒真叫它把{player}这位能走出山谷、见识外头风浪的远客给钓到栈道上来了。',
         choices: [
           {
             id: 'laomu_sketch',
@@ -533,6 +535,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '海滨栈桥的黄昏退潮后，赤瞳守卫凌巽独自坐在孤灯下修补一柄早已开裂的旧木剑。那把剑既不锋利也不合手，剑格上却歪歪扭扭刻着一只赤狐小爪印——那是七年前静默夜前夕，东东留给他的最后一件礼物。',
     keepsakeName: '刻着赤狐爪印的旧木剑穗',
     rewardCoins: 90,
+    requiresNodeId: 'q05_6',
     beats: [
       {
         id: 'sq4_b01',
@@ -664,6 +667,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '海豚向导泡泡在翡翠环礁深处捞起一只防水铜筒，里面封存着七年前「星潮号」水手们未能寄出的家书。鹦鹉调饮师彩羽辨认出邮戳上的旧地址，众人陪虎鲸船长墨潮一同完成了迟到七年的寄信仪式。',
     keepsakeName: '星潮号火漆纪念信封',
     rewardCoins: 85,
+    requiresNodeId: 'q03_6',
     beats: [
       {
         id: 'sq5_b01',
@@ -817,6 +821,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '造船六十载的海龟老船匠青壳决定封锯归隐，临行前却始终卡在最后一只「三环贝母袖珍罗盘」的偏磁校准上。在旧海图室的油灯光里，他请{player}一同拨正外、中、内三环星轨刻度。',
     keepsakeName: '青壳亲制贝母袖珍罗盘',
     rewardCoins: 95,
+    requiresFinale: true,
     puzzleTriggerBeatIndex: 5,
     puzzle: {
       kind: 'compass_align',
@@ -953,6 +958,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '百年伞坊「赤枫堂」正要完成第二十四柄镇社油纸伞的最后一道桐油烘漆，却因九宫暖灯阵明暗失衡而迟迟无法显影。赤狐巫女绯樱与沉默的浣熊伞匠油纸君联手，揭开了伞骨里藏了百年的守望旧约。',
     keepsakeName: '绯枫竹骨迷你油纸伞',
     rewardCoins: 95,
+    requiresFinale: true,
     puzzleTriggerBeatIndex: 5,
     puzzle: {
       kind: 'lantern_lights_out',
@@ -1409,6 +1415,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '北极熊守望冰岩在清扫祈愿钟楼顶层时，无意间带{player}看见了铜钟梁柱上密密麻麻的划痕——那是七年来，霜翼龙狼萧羽每逢深夜独自往返极光雪镇与福瑞绒谷、寻找解锚之法时留下的航程记号。',
     keepsakeName: '霜翼极光纪念羽',
     rewardCoins: 100,
+    requiresNodeId: 'q05_6',
     beats: [
       {
         id: 'sq10_b01',
@@ -1559,6 +1566,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
       '清理 404 星海动物园的馆藏档案室时，猫头鹰馆长夜鸮与频谱学者崔铭哲在铁柜夹层里发现了一盘标号「000」的绝密磁带。原以为藏着惊天危机，调频解码后竟响起了令全场笑中带泪的建镇纪念日大合唱！',
     keepsakeName: '第零号建镇星轨磁带',
     rewardCoins: 110,
+    requiresNodeId: 'q06_3',
     puzzleTriggerBeatIndex: 5,
     puzzle: {
       kind: 'oscilloscope_tune',

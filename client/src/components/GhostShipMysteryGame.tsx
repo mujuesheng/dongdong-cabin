@@ -238,6 +238,39 @@ const GHOST_SHIP_VOYAGE_RULES: readonly {
   },
 ];
 
+/**
+ * Exact 1:1 logical 640×360 bounding boxes aligned to each prop's rendered pixels
+ * in `ghostShipRenderer.ts` (HiRes 1280×720 coordinates ÷ 2).
+ */
+const PROP_SPRITE_BOUNDS: Record<string, SpriteRect> = {
+  // quarterdeck: carved wooden helm wheel + oak binnacle pedestal (HiRes cx=468, y=316..596)
+  hs_wheel_notch_clue: { x: 200, y: 158, w: 70, h: 140 },
+  // captain_cabin: left half of central walnut captain's desk + sealed/open logbook
+  hs_torn_logbook_clue: { x: 244, y: 214, w: 84, h: 82 },
+  // captain_cabin: right half of central walnut captain's desk + glowing coral glass bottle
+  hs_coral_bottle_clue: { x: 332, y: 214, w: 66, h: 82 },
+  // chart_room: framed wall star chart + brass armillary astrolabe + drafting table
+  hs_star_chart_pin: { x: 216, y: 112, w: 180, h: 180 },
+  // cargo_hold: real HD suspended bronze ship's bell under deck timber beam
+  hs_pearl_ship_bell: { x: 336, y: 84, w: 56, h: 86 },
+  // compass_vault: ornate stone mosaic altar + luminous pearl compass core
+  hs_pearl_compass_core: { x: 250, y: 158, w: 140, h: 128 },
+};
+
+function makePropWayfinderTarget(
+  hotspotId: keyof typeof PROP_SPRITE_BOUNDS,
+  label: string,
+  accentHex: string
+): WayfinderPropTarget {
+  const r = PROP_SPRITE_BOUNDS[hotspotId];
+  return {
+    x: Math.round(r.x + r.w / 2),
+    y: r.y,
+    label,
+    accentHex,
+  };
+}
+
 interface GhostShipWayfinderInfo {
   objectiveKey: string;
   targetDeckId: GhostShipDeckId | null;
@@ -271,43 +304,43 @@ function resolveGhostShipWayfinder(params: {
   if (!hasLogbook) {
     objectiveKey = 'act2_logbook';
     targetDeckId = 'captain_cabin';
-    prop = { x: 207, y: 180, label: '火漆航海日志', accentHex: '#fbbf24' };
+    prop = makePropWayfinderTarget('hs_torn_logbook_clue', '火漆航海日志', '#fbbf24');
     hintTier1 ='暗线提示：船长油灯密室的书案上摊着一本火漆被撬改过的皮面航海日志。';
     hintTier2 ='精准位置：前往【甲板二 · 船长油灯密室】左侧书案，点击「撕裂的火漆航海日志」！';
   } else if (!hasBottle) {
     objectiveKey = 'act2_bottle';
     targetDeckId = 'captain_cabin';
-    prop = { x: 344, y: 190, label: '珊瑚瓶密约', accentHex: '#fbbf24' };
-    hintTier1 ='暗线提示：古董海箱暗格里藏着一只珊瑚软木塞玻璃瓶，里面卷着半张焦黑保单。';
-    hintTier2 ='精准位置：在【甲板二 · 船长油灯密室】中央古董海箱，点击「古董海箱珊瑚密封瓶」！';
+    prop = makePropWayfinderTarget('hs_coral_bottle_clue', '珊瑚瓶密约', '#fbbf24');
+    hintTier1 ='暗线提示：船长书桌右侧摆着一只发光的珊瑚软木塞玻璃瓶，里面卷着半张焦黑保单。';
+    hintTier2 ='精准位置：在【甲板二 · 船长油灯密室】船长书桌右侧，点击「珊瑚密封瓶密约」！';
   } else if (!helmCalibrated) {
     objectiveKey = 'act3_helm';
     targetDeckId = 'quarterdeck';
-    prop = { x: 286, y: 158, label: '星潮黄铜舵', accentHex: '#38bdf8' };
+    prop = makePropWayfinderTarget('hs_wheel_notch_clue', '星潮黄铜舵', '#38bdf8');
     hintTier1 ='暗线提示：血契阴谋已现！回到主甲板亲手转动卡死的黄铜方向舵，把航向扳回 S 24°。';
     hintTier2 ='精准位置：返回【甲板一 · 星潮主甲板】中央舵楼，点击「星潮黄铜方向舵」完成转舵机关！';
   } else if (!astrolabeAligned && (deckId !== 'cargo_hold' || hasBell)) {
     objectiveKey = 'act4_astrolabe';
     targetDeckId = 'chart_room';
-    prop = { x: 288, y: 88, label: '黄铜星盘三环', accentHex: '#fbbf24' };
+    prop = makePropWayfinderTarget('hs_star_chart_pin', '黄铜星盘三环', '#fbbf24');
     hintTier1 ='暗线提示：鬼雾散开后观测舱的巨型星盘卡榫已松动，对齐三道金环即可解码底舱封印。';
     hintTier2 ='精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「黄铜星盘三环机关」对齐天顶！';
   } else if (!hasBell) {
     objectiveKey = 'act4_bell';
     targetDeckId = 'cargo_hold';
-    prop = { x: 275, y: 137, label: '水密门与铜铃', accentHex: '#22d3ee' };
+    prop = makePropWayfinderTarget('hs_pearl_ship_bell', '水密门与铜铃', '#22d3ee');
     hintTier1 ='暗线提示：底层货舱的水密铁门内侧留有异常划痕，查验铁门与铜铃可听铁锚讲述最后三分钟。';
     hintTier2 ='精准位置：前往【甲板四 · 底层橡木货舱】中央，点击「水密铁门与珍珠铜铃」！';
   } else if (!astrolabeAligned) {
     objectiveKey = 'act4_astrolabe';
     targetDeckId = 'chart_room';
-    prop = { x: 288, y: 88, label: '黄铜星盘三环', accentHex: '#fbbf24' };
+    prop = makePropWayfinderTarget('hs_star_chart_pin', '黄铜星盘三环', '#fbbf24');
     hintTier1 ='暗线提示：底舱水密门的真相已浮出水面，还差对齐观测舱星盘三环来开启船底暗库。';
     hintTier2 ='精准位置：前往【甲板三 · 星图导航观测舱】中央，点击「黄铜星盘三环机关」！';
   } else if (vaultUnlocked && !hasCore) {
     objectiveKey = 'act5_core';
     targetDeckId = 'compass_vault';
-    prop = { x: 318, y: 153, label: '珍珠星核祭台', accentHex: '#fbbf24' };
+    prop = makePropWayfinderTarget('hs_pearl_compass_core', '珍珠星核祭台', '#fbbf24');
     hintTier1 ='暗线提示：水密铁舱门已滑开，前往最右侧透明船底祭台启封珍珠星核与血契原卷。';
     hintTier2 ='精准位置：步入【甲板五 · 船底珍珠罗盘祭台】中央，点击「珍珠星核与沉海铁证」！';
   }
@@ -335,25 +368,6 @@ function resolveGhostShipWayfinder(params: {
     hintTier2,
   };
 }
-
-/**
- * Exact 1:1 logical 640×360 bounding boxes aligned to each prop's rendered pixels
- * in `ghostShipRenderer.ts` (HiRes 1280×720 coordinates ÷ 2).
- */
-const PROP_SPRITE_BOUNDS: Record<string, SpriteRect> = {
-  // quarterdeck: carved wooden helm wheel + oak binnacle pedestal (HiRes cx=468, y=316..596)
-  hs_wheel_notch_clue: { x: 200, y: 158, w: 70, h: 140 },
-  // captain_cabin: left half of central walnut captain's desk + sealed/open logbook
-  hs_torn_logbook_clue: { x: 244, y: 214, w: 84, h: 82 },
-  // captain_cabin: right half of central walnut captain's desk + glowing coral glass bottle
-  hs_coral_bottle_clue: { x: 332, y: 214, w: 66, h: 82 },
-  // chart_room: framed wall star chart + brass armillary astrolabe + drafting table
-  hs_star_chart_pin: { x: 216, y: 112, w: 180, h: 180 },
-  // cargo_hold: real HD suspended bronze ship's bell under deck timber beam
-  hs_pearl_ship_bell: { x: 336, y: 84, w: 56, h: 86 },
-  // compass_vault: ornate stone mosaic altar + luminous pearl compass core
-  hs_pearl_compass_core: { x: 250, y: 158, w: 140, h: 128 },
-};
 
 /** Exact 1:1 logical 640×360 sprite boxes for interactive physical deck mechanisms (HD calibrated) */
 const DECK_MECHANISM_BOUNDS: Partial<
@@ -615,6 +629,7 @@ export function GhostShipMysteryGame({
   // Pearl Nautical Notebook modal, mobile menu & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const [notebookTab, setNotebookTab] = useState<'clues' | 'crew' | 'rules'>('clues');
   const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
@@ -689,6 +704,7 @@ export function GhostShipMysteryGame({
   modalOpenRef.current =
     showNotebook ||
     showBacklog ||
+    exitConfirmOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
     mobileMenuOpen;
@@ -1212,10 +1228,24 @@ export function GhostShipMysteryGame({
     [applyBeatChoreography, pushToast, triggerVaultHatchRevealShot]
   );
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    activeMinigameRef.current = null;
+    modalOpenRef.current = false;
+    setActiveMinigame(null);
+    setShowBacklog(false);
+    setShowNotebook(false);
+    setMobileMenuOpen(false);
+    setPhase('lobby');
+  }, [clearTimers]);
+
   // ---- Start Nautical Thriller Run ----
   const startExploration = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      setExitConfirmOpen(false);
       const loaded = loadGhostShipSave();
       setSave(loaded);
 
@@ -1243,10 +1273,6 @@ export function GhostShipMysteryGame({
       astrolabeAlignedRef.current = initialAstrolabe;
       activeMinigameRef.current = null;
       setActiveMinigame(null);
-      setVisitedCabin(
-        !resetSession &&
-          (initialClues.includes('torn_logbook_clue') || initialClues.includes('coral_bottle_clue'))
-      );
 
       const upperAlreadyDone =
         initialHelm &&
@@ -1256,6 +1282,26 @@ export function GhostShipMysteryGame({
       setVaultUnlockPlayed(upperAlreadyDone);
       vaultUnlockedRef.current = upperAlreadyDone;
       vaultHatchRevealPlayedRef.current = upperAlreadyDone;
+
+      const isFreshRun =
+        resetSession || (initialClues.length === 0 && !initialHelm && !initialAstrolabe);
+      const spawnDeckId: GhostShipDeckId = isFreshRun
+        ? 'quarterdeck'
+        : (resolveGhostShipWayfinder({
+            deckId: 'quarterdeck',
+            sessionClues: initialClues,
+            helmCalibrated: initialHelm,
+            astrolabeAligned: initialAstrolabe,
+            vaultUnlocked: upperAlreadyDone,
+          }).targetDeckId ?? 'compass_vault');
+      const spawnDeck = GHOST_SHIP_DECKS[spawnDeckId];
+
+      setVisitedCabin(
+        !resetSession &&
+          (spawnDeckId === 'captain_cabin' ||
+            initialClues.includes('torn_logbook_clue') ||
+            initialClues.includes('coral_bottle_clue'))
+      );
 
       cancelCinematicShot(liveRef.current.cinematicCam);
       const initialHorror = resolveShipHorrorTarget({
@@ -1267,8 +1313,8 @@ export function GhostShipMysteryGame({
       });
 
       liveRef.current = createDeckLiveState(
-        GHOST_SHIP_DECKS.quarterdeck,
-        GHOST_SHIP_DECKS.quarterdeck.defaultSpawnX,
+        spawnDeck,
+        spawnDeck.defaultSpawnX,
         'right',
         initialClues.includes('pearl_compass_core'),
         {
@@ -1283,7 +1329,7 @@ export function GhostShipMysteryGame({
       showBacklogRef.current = false;
       modalOpenRef.current = false;
       phaseRef.current = 'playing';
-      setDeckId('quarterdeck');
+      setDeckId(spawnDeckId);
       setNearbyHotspotId(null);
       setActiveHotspot(null);
       setShowNotebook(false);
@@ -1291,7 +1337,7 @@ export function GhostShipMysteryGame({
       backlog.clearEntries();
       setPhase('playing');
 
-      if (resetSession || (initialClues.length === 0 && !initialHelm && !initialAstrolabe)) {
+      if (isFreshRun) {
         launchCutscene('intro', GHOST_SHIP_INTRO_BEATS, null);
       } else {
         activeBeatsRef.current = [];
@@ -1304,12 +1350,14 @@ export function GhostShipMysteryGame({
         setStageMode('explore');
         applyBeatChoreography(null);
         const resumedChapter = resolveGhostShipChapter({
-          deckId: 'quarterdeck',
+          deckId: spawnDeckId,
           sessionClues: initialClues,
           helmCalibrated: initialHelm,
           astrolabeAligned: initialAstrolabe,
           visitedCabin:
-            initialClues.includes('torn_logbook_clue') || initialClues.includes('coral_bottle_clue'),
+            spawnDeckId === 'captain_cabin' ||
+            initialClues.includes('torn_logbook_clue') ||
+            initialClues.includes('coral_bottle_clue'),
           inIntro: false,
         });
         pushToast(`继续航程 · ${resumedChapter.pill}`,'info', 3000);
@@ -1320,6 +1368,7 @@ export function GhostShipMysteryGame({
 
   // ---- Launch Act 5 Sunrise Star-Tide Departure Finale ----
   const startDawnFinale = useCallback(() => {
+    setExitConfirmOpen(false);
     const s = liveRef.current;
     cancelCinematicShot(s.cinematicCam);
     const preservedHorror = s.horrorIntensity;
@@ -1943,12 +1992,12 @@ export function GhostShipMysteryGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook or Story Backlog
+  // Pause held walk keys when opening Notebook, Story Backlog, or Exit Confirm
   useEffect(() => {
-    if (!showBacklog && !showNotebook) return;
+    if (!showBacklog && !showNotebook && !exitConfirmOpen) return;
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog, showNotebook]);
+  }, [showBacklog, showNotebook, exitConfirmOpen]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -1998,6 +2047,22 @@ export function GhostShipMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene') {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
+          return;
+        }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitShip();
@@ -2014,6 +2079,14 @@ export function GhostShipMysteryGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -2133,6 +2206,8 @@ export function GhostShipMysteryGame({
     activeMinigame,
     advanceBeat,
     closeHeaderDetails,
+    exitConfirmOpen,
+    handleConfirmReturnToLobby,
     handleExitShip,
     handleMinigameClose,
     mobileMenuOpen,
@@ -2679,14 +2754,16 @@ export function GhostShipMysteryGame({
   // ---- Shared 珍珠航海手账 (Pearl Nautical Evidence & Crew Notebook Modal) ----
   const renderNotebookModal = () => {
     if (!showNotebook) return null;
+    const displayClues = phase === 'lobby' ? save.discoveredClues : sessionClues;
+    const displayTestimonies = phase === 'lobby' ? save.collectedTestimonies : sessionTestimonies;
     const totalClues = GHOST_SHIP_CLUES.length;
-    const verifiedCount = GHOST_SHIP_CLUES.filter((c) => sessionClues.includes(c.id)).length;
+    const verifiedCount = GHOST_SHIP_CLUES.filter((c) => displayClues.includes(c.id)).length;
     const pendingCount = Math.max(0, totalClues - verifiedCount);
     const cluePct = totalClues > 0 ? Math.round((verifiedCount / totalClues) * 100) : 0;
     const allComplete = totalClues > 0 && verifiedCount >= totalClues;
     const filteredClues = GHOST_SHIP_CLUES.map((clue) => ({
       clue,
-      found: sessionClues.includes(clue.id),
+      found: displayClues.includes(clue.id),
     })).filter((item) => {
       if (clueFilter === 'verified') return item.found;
       if (clueFilter === 'pending') return !item.found;
@@ -2785,7 +2862,7 @@ export function GhostShipMysteryGame({
                 }`}
               >
                 <PixelUiIcon name="compass" size={12} />
-                <span>船员证言（{sessionTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）</span>
+                <span>船员证言（{displayTestimonies.length}/{GHOST_SHIP_CREW_RECORDS.length}）</span>
               </button>
               <button
                 type="button"
@@ -2893,7 +2970,7 @@ export function GhostShipMysteryGame({
               )
             ) : notebookTab === 'crew' ? (
               GHOST_SHIP_CREW_RECORDS.map((m) => {
-                const heard = sessionTestimonies.includes(m.id);
+                const heard = displayTestimonies.includes(m.id);
                 return (
                   <div
                     key={m.id}
@@ -2977,10 +3054,9 @@ export function GhostShipMysteryGame({
   // ============================================================================
   if (phase === 'lobby') {
     const savedClueCount = save.discoveredClues.length;
+    const completedMinigames = save.completedMinigames ?? [];
     const hasMidRun =
-      !save.cleared &&
-      (savedClueCount > 0 || (save.completedMinigames?.length ?? 0) > 0) &&
-      savedClueCount < GHOST_SHIP_CLUES.length;
+      !save.cleared && (savedClueCount > 0 || completedMinigames.length > 0);
 
     return (
       <div
@@ -3044,7 +3120,7 @@ export function GhostShipMysteryGame({
             <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => startExploration(!hasMidRun)}
+                onClick={() => startExploration(save.cleared || !hasMidRun)}
                 className="px-btn px-btn-accent !min-h-[40px] !py-2 !text-sm"
               >
                 <Anchor className="h-4 w-4" />
@@ -3920,10 +3996,16 @@ export function GhostShipMysteryGame({
                       <PixelUiIcon name={morseLampSolved ? 'check' : 'wand'} size={13} />
                       <span>{morseLampSolved ? '冥海信号已应答' : '船首摩斯信号灯'}</span>
                     </span>
-                    <span className="inline-flex items-center gap-0.5 text-[10px]">
-                      <span>+30</span>
-                      <PixelUiIcon name="honey" size={11} />
-                    </span>
+                    {morseLampSolved ? (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] text-emerald-300">
+                        <span>已领取</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-0.5 text-[10px]">
+                        <span>+30</span>
+                        <PixelUiIcon name="honey" size={11} />
+                      </span>
+                    )}
                   </button>
                 )}
 
@@ -4352,6 +4434,61 @@ export function GhostShipMysteryGame({
       </footer>
 
       {renderNotebookModal()}
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={showBacklog}
