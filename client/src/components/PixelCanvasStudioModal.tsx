@@ -387,6 +387,8 @@ export function PixelCanvasStudioModal({
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
@@ -962,12 +964,17 @@ export function PixelCanvasStudioModal({
           ? '福瑞小屋·像素画板与客厅挂画工坊'
           : '东东小屋·像素画板与客厅挂画工坊'
       }
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
+      }}
     >
       <div
         ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
-        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Warm Artist-Easel Header (strictly single-line) */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">

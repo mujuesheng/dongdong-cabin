@@ -1167,7 +1167,7 @@ export function PetCareModal({
         </div>
 
         {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage (Zero Vertical Scroll at 1280x610) */}
-        <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-2 text-[#3b210e] md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
+        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-1.5 text-[#3b210e] md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
           {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
@@ -1203,17 +1203,17 @@ export function PetCareModal({
           )}
 
           {/* Compact Daily Mood & Town Friend Remark Strip + Tactile Session Care-Streak Counter */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 !bg-[#fff8e6] px-2.5 py-1.5">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-1.5 !bg-[#fff8e6] px-2 py-1">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <span className="hidden shrink-0 items-center gap-1 text-[10px] font-black text-[#754a26] lg:inline-flex">
-                <PixelUiIcon name="mail" size={12} />
-                <span>今日心情与亲友寄语</span>
+                <PixelUiIcon name="mail" size={11} />
+                <span>今日寄语</span>
               </span>
               <span
                 className={`inline-flex shrink-0 items-center gap-1 border-2 px-1.5 py-0.5 text-[10px] font-black leading-none ${dailyFeature.dailyMood.badgeClass}`}
                 title={`今日运势心情 (${dailyFeature.dateKey})`}
               >
-                <PixelUiIcon name={dailyFeature.dailyMood.icon} size={11} />
+                <PixelUiIcon name={dailyFeature.dailyMood.icon} size={10} />
                 <span>{dailyFeature.dailyMood.label}</span>
               </span>
               <span
@@ -1225,13 +1225,16 @@ export function PetCareModal({
                 />
                 <span>{dailyFeature.friendName}</span>
               </span>
-              <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-[#3b210e]">
+              <span
+                title={dailyFeature.remark}
+                className="min-w-0 flex-1 truncate text-[10.5px] font-bold text-[#3b210e]"
+              >
                 “{dailyFeature.remark}”
               </span>
             </div>
 
             <div
-              className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-2 py-0.5 text-[10px] font-black leading-none tabular-nums transition-transform duration-150 ${
+              className={`inline-flex shrink-0 items-center gap-1 border-2 border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums transition-transform duration-150 ${
                 streakBurstActive
                   ? '-translate-y-0.5 scale-105 bg-[#fae094] text-[#351b09] shadow-[2px_2px_0_0_rgba(42,23,11,0.65)]'
                   : sessionStreak > 0
@@ -1242,9 +1245,9 @@ export function PetCareModal({
             >
               <PixelUiIcon
                 name={sessionStreak >= 5 ? 'sparkle' : 'heart'}
-                size={11}
+                size={10}
               />
-              <span>本次照料互动 ×{sessionStreak}</span>
+              <span>互动 ×{sessionStreak}</span>
             </div>
           </div>
 
@@ -1420,44 +1423,33 @@ export function PetCareModal({
                         key={action.id}
                         type="button"
                         onClick={() => handleCareAction(action.id)}
-                        className={`px-card group flex cursor-pointer flex-col justify-between px-2 py-1.5 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:p-2 ${
+                        className={`px-card group flex cursor-pointer flex-col justify-between gap-1 px-2 py-1 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:p-2 ${
                           canAfford
                             ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
                             : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 [[data-px-fullscreen=true]_&]:h-8 [[data-px-fullscreen=true]_&]:w-8">
-                              <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={15} />
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 [[data-px-fullscreen=true]_&]:h-7 [[data-px-fullscreen=true]_&]:w-7">
+                              <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={13} />
                             </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1">
-                                <span className="truncate text-xs font-black text-[#2a170b]">
-                                  {action.name}
-                                </span>
-                                {isBrush && dailyBrushFree && (
-                                  <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[9px] font-black leading-none text-[#fff6f6]">
-                                    首梳
-                                  </span>
-                                )}
-                              </div>
-                              <div className="truncate text-[10px] font-bold text-[#754a26]">
-                                {isBrush
-                                  ? dailyBrushFree
-                                    ? '今日首次免费双倍'
-                                    : '随时可免费温柔梳毛'
-                                  : action.description}
-                              </div>
-                            </div>
+                            <span className="truncate text-xs font-black text-[#2a170b]">
+                              {action.name}
+                            </span>
+                            {isBrush && dailyBrushFree && (
+                              <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[9px] font-black leading-none text-[#fff6f6]">
+                                首梳
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#9f1239]">
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[9.5px] font-black leading-none tabular-nums text-[#9f1239]">
                               +{effectiveXp} XP
                             </span>
                             <span
-                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1.5 py-0.5 text-[10px] font-black leading-none tabular-nums ${
+                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1 py-0.5 text-[9.5px] font-black leading-none tabular-nums ${
                                 action.cost === 0
                                   ? 'bg-[#dcfce7] text-[#166534]'
                                   : canAfford
@@ -1475,6 +1467,14 @@ export function PetCareModal({
                               )}
                             </span>
                           </div>
+                        </div>
+
+                        <div className="text-[10px] leading-tight font-bold text-[#754a26]">
+                          {isBrush
+                            ? dailyBrushFree
+                              ? '今日首次免费双倍亲密度，温柔顺毛超治愈！'
+                              : '随时可免费温柔梳毛，增进每日陪伴默契～'
+                            : action.description}
                         </div>
                       </button>
                     );

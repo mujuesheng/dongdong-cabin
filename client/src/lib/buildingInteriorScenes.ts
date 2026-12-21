@@ -194,7 +194,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
       '米粒抱着的书堆得比耳朵还高呢',
       '课间去接杯温开水润润喉吧',
     ],
-    welcomeToast: '来到明亮的教学楼教室！可以在黑板画简笔画、坐课桌温习，或找柴犬学委「周明」与仓鼠「米粒」聊聊',
+    welcomeToast: '来到明亮的教学楼教室！可以在黑板画简笔画、坐课桌温习，或找猫头鹰学委「周明」与垂耳兔「米粒」聊聊',
   },
   zhaosheng_interior: {
     id: 'zhaosheng_interior',
@@ -295,7 +295,7 @@ export const BUILDING_INTERIOR_META: Readonly<Record<BuildingInteriorId, Buildin
   ramen_interior: {
     id: 'ramen_interior',
     name: '福瑞夜市 · 拉面蓝熊猫拉面馆',
-    shortName: '拉面拉面馆',
+    shortName: '拉面馆',
     returnZoneLabel: '返回福瑞夜市',
     emoji: '◆',
     bgHex: '#21100c',
@@ -465,7 +465,7 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       facing: 'left',
       accent: '#c084fc',
       dailyGiftCoins: 8,
-      greeting: '您好，欢迎莅临昭盛集团晶辉大堂请问需要为您预约来访登记，还是先来一杯手冲美式？',
+      greeting: '您好，欢迎莅临昭盛集团晶辉大堂，请问需要为您预约来访登记，还是先来一杯手冲美式？',
       lines: [
         '中央的全息集团徽章采用最新浮空光影投影，轻轻触碰底座就会绽放青金星芒哦',
         '左侧丝绒等候区视野极佳，落座稍歇片刻，也能由此直接步入昭盛专属故事章节',
@@ -990,7 +990,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
     {
       id: 'npc_zhouming',
       emoji: '◆',
-      label: '学委柴犬「周明」',
+      label: '学委猫头鹰「周明」',
       shortLabel: '周明',
       subLabel: '聊天 / 每日问候礼',
       x: 170,

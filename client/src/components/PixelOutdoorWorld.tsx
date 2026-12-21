@@ -95,7 +95,7 @@ import {
   triggerFriendCameo,
   type TriggerCameoResult,
 } from '../lib/friendCameoEvents';
-import { resolveFriendBondId } from '../lib/friendBonding';
+import { getFriendBondInfo, resolveFriendBondId } from '../lib/friendBonding';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -107,6 +107,7 @@ import {
 } from '../lib/townGameplayLoop';
 import {
   drawCanvasQuestBeacon,
+  drawCanvasStorySpot,
   getActiveStoryGroundSpotForZone,
   getMainStoryFriendLine,
   getWorldZoneLockInfo,
@@ -118,7 +119,6 @@ import {
   getUncollectedLorePickupsForZone,
 } from '../lib/storyArcs/worldLoreEggs';
 import {
-  drawZoneStoryAndLoreOverlays,
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
@@ -2898,6 +2898,23 @@ export function PixelOutdoorWorld({
           if (shot && ent.actor) ctx = shot.layer();
         }
         if (!shot) {
+          // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 叮当 in Night Market!)
+          const lorePickups = getUncollectedLorePickupsForZone(s.zone);
+          for (const item of lorePickups) {
+            let drawBaseY = item.spot.y;
+            for (const n of npcsRef.current) {
+              if (
+                Math.abs(n.x - item.spot.x) < 42 &&
+                n.y >= item.spot.y - 12 &&
+                n.y <= item.spot.y + 68
+              ) {
+                drawBaseY = Math.min(drawBaseY, Math.max(24, Math.round(n.y - 60)));
+              }
+            }
+            drawCanvasLorePickup(ctx, item.spot.x, drawBaseY, tSec, item.spot.shortLabel, false);
+          }
+
+          // 2. Draw active Main Story ground spot (lifting the [!] beacon cleanly above any nearby NPC's nametag)
           const activeSpot = getActiveStoryGroundSpotForZone(s.zone);
           const npcNearStorySpot = Boolean(
             activeSpot &&
@@ -2905,54 +2922,59 @@ export function PixelOutdoorWorld({
                 (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
               )
           );
-          if (activeSpot && npcNearStorySpot && !activeCutscene.active) {
-            // Draw lore scrolls normally, then lift the story [!] beacon cleanly above any nearby NPC's nametag!
-            const lorePickups = getUncollectedLorePickupsForZone(s.zone);
-            for (const item of lorePickups) {
-              drawCanvasLorePickup(ctx, item.spot.x, item.spot.y, tSec, item.spot.shortLabel, false);
+          if (activeSpot && !activeCutscene.active) {
+            if (npcNearStorySpot) {
+              const sx = Math.round(activeSpot.x);
+              const sy = Math.round(activeSpot.y);
+              const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
+              const gateReady = activeSpot.gateSatisfied;
+              ctx.save();
+              ctx.fillStyle = gateReady
+                ? `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`
+                : `rgba(56, 189, 248, ${(0.14 + pulse * 0.12).toFixed(2)})`;
+              ctx.beginPath();
+              ctx.ellipse(sx, sy, 18 + pulse * 2, 7 + pulse, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              for (let i = 0; i < 3; i++) {
+                const phase = (tSec * 0.8 + i * 0.33) % 1;
+                const mx = sx + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
+                const my = Math.round(sy - phase * 26);
+                ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
+                ctx.fillRect(mx, my, 2, 2);
+              }
+              // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
+              drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
+              ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+              const tagText = gateReady ? `主线 · ${activeSpot.shortLabel}` : `主线前置 · ${activeSpot.shortLabel}`;
+              const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
+              const bx = Math.round(sx - tw / 2);
+              const by = sy - 90;
+              ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
+              ctx.fillRect(bx, by, tw, 15);
+              ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
+              ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tagText, sx, by + 7.5);
+              ctx.restore();
+            } else {
+              drawCanvasStorySpot(
+                ctx,
+                activeSpot.x,
+                activeSpot.y,
+                tSec,
+                activeSpot.shortLabel,
+                activeSpot.gateSatisfied,
+                false
+              );
             }
-            const sx = Math.round(activeSpot.x);
-            const sy = Math.round(activeSpot.y);
-            const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
-            const gateReady = activeSpot.gateSatisfied;
-            ctx.save();
-            ctx.fillStyle = gateReady
-              ? `rgba(250, 204, 21, ${(0.16 + pulse * 0.14).toFixed(2)})`
-              : `rgba(56, 189, 248, ${(0.14 + pulse * 0.12).toFixed(2)})`;
-            ctx.beginPath();
-            ctx.ellipse(sx, sy, 18 + pulse * 2, 7 + pulse, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = gateReady ? '#fde047' : '#38bdf8';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.ellipse(sx, sy, 16, 6, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            for (let i = 0; i < 3; i++) {
-              const phase = (tSec * 0.8 + i * 0.33) % 1;
-              const mx = sx + Math.round(Math.sin(tSec * 2 + i * 2.1) * 10);
-              const my = Math.round(sy - phase * 26);
-              ctx.fillStyle = gateReady ? 'rgba(254, 240, 138, 0.85)' : 'rgba(186, 230, 253, 0.85)';
-              ctx.fillRect(mx, my, 2, 2);
-            }
-            // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
-            drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
-            ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
-            const tagText = gateReady ? `主线 · ${activeSpot.shortLabel}` : `主线前置 · ${activeSpot.shortLabel}`;
-            const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
-            const bx = Math.round(sx - tw / 2);
-            const by = sy - 90;
-            ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
-            ctx.fillRect(bx, by, tw, 15);
-            ctx.strokeStyle = gateReady ? '#facc15' : '#38bdf8';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 14);
-            ctx.fillStyle = gateReady ? '#fef08a' : '#bae6fd';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(tagText, sx, by + 7.5);
-            ctx.restore();
-          } else {
-            drawZoneStoryAndLoreOverlays(ctx, s.zone, tSec);
           }
         }
 
@@ -4137,9 +4159,9 @@ export function PixelOutdoorWorld({
         interactionVfxRef.current.spawnHeartBurst(135, 224, 6,'夜市黑糖波霸好香甜！');
         if (clueRes.newlyFound) {
           setDialogue({
-            speaker:'狐狸拉面铺 · 发现星穹线索③！',
+            speaker:'拉面馆 · 发现星穹线索③！',
             emoji:'◆',
-            text:`狐狸老板递给你一杯热腾腾的黑糖波霸奶茶，还在杯套上写着秘密：「${clueRes.clue?.clueText}」（已自动记入 藏宝图！）`,
+            text:`蓝熊猫店长「拉面」递给你一杯热腾腾的黑糖波霸奶茶，还在杯套上写着秘密：「${clueRes.clue?.clueText}」（已自动记入 藏宝图！）`,
           });
         }
       },
@@ -4311,7 +4333,8 @@ export function PixelOutdoorWorld({
       return;
     }
 
-    // Priority 2 (<=64px): Nearby wandering/standing Town NPC
+    // Priority 2 (<=64px): Nearby wandering/standing Town NPC —
+    // EXCEPT in Night Market when standing closer to a building doorway (e.g. 进拉面馆内) than to wandering 叮当!
     let nearestNpc: TownNpcRuntime | null = null;
     let nearestNpcDist = 64;
     for (const npc of npcsRef.current) {
@@ -4319,6 +4342,28 @@ export function PixelOutdoorWorld({
       if (dist <= nearestNpcDist) {
         nearestNpcDist = dist;
         nearestNpc = npc;
+      }
+    }
+    if (zone === 'market') {
+      const marketDoors: readonly { x: number; y: number; target: WorldZone }[] = [
+        { x: 82, y: 248, target: 'ramen_interior' },
+        { x: 314, y: 246, target: 'tavern_interior' },
+        { x: 500, y: 246, target: 'magic_shop_interior' },
+      ];
+      let nearestDoor: { x: number; y: number; target: WorldZone } | null = null;
+      let nearestDoorDist = 56;
+      for (const door of marketDoors) {
+        const d = Math.hypot(av.x - door.x, av.y - door.y);
+        if (d <= nearestDoorDist) {
+          nearestDoorDist = d;
+          nearestDoor = door;
+        }
+      }
+      if (nearestDoor && (!nearestNpc || nearestDoorDist <= nearestNpcDist)) {
+        clearActiveAction(true);
+        soundEngine.playDoorOpen();
+        onChangeZone(nearestDoor.target);
+        return;
       }
     }
     if (nearestNpc) {
@@ -6535,6 +6580,62 @@ export function PixelOutdoorWorld({
             <span className="truncate text-xs font-black text-[#451a03]">
               {stripLeadingEmoji(activeAction.label)}
             </span>
+            {zone === 'market' && activeAction.propId === 'marketStall' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  const ramianLv = getFriendBondInfo('ramian').level;
+                  const mingsuLv = getFriendBondInfo('mingsu').level;
+                  const res = triggerFriendCameo('market_ramen_stall_rivalry', {
+                    secretConditionMet: skyMode === 'night' || (ramianLv >= 3 && mingsuLv >= 3),
+                  });
+                  setActiveCameo(res);
+                  setHoneyCoins(getTownHoneyCoins());
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#b45309] bg-[#fde047] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#451a03] transition hover:brightness-105"
+              >
+                <PixelUiIcon name="firework" size={11} />
+                <span>汤头擂台彩蛋</span>
+              </button>
+            )}
+            {zone === 'hotspring' &&
+              (activeAction.propId === 'springBench' ||
+                activeAction.propId === 'sakuraGazebo' ||
+                activeAction.kind === 'soak_bath') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playSecretUnlock();
+                    const res = triggerFriendCameo('onsen_sakura_steam_banter', {
+                      secretConditionMet: skyMode === 'sunset' || skyMode === 'night',
+                    });
+                    setActiveCameo(res);
+                    setHoneyCoins(getTownHoneyCoins());
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#be185d] bg-[#fce7f3] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#831843] transition hover:brightness-105"
+                >
+                  <PixelUiIcon name="spring" size={11} />
+                  <span>雾气茶局彩蛋</span>
+                </button>
+              )}
+            {zone === 'station' && activeAction.propId === 'stationBench' && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playSecretUnlock();
+                  const res = triggerFriendCameo('station_midnight_clock_watch', {
+                    secretConditionMet: skyMode === 'night' || isRailwayUnlocked(),
+                  });
+                  setActiveCameo(res);
+                  setHoneyCoins(getTownHoneyCoins());
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#451a03] transition hover:bg-[#fde68a]"
+              >
+                <PixelUiIcon name="clock" size={11} />
+                <span>站台听钟彩蛋</span>
+              </button>
+            )}
             {activeAction.secondaryLabel && secondaryActionHandlerRef.current && (
               <button
                 type="button"
@@ -6559,6 +6660,41 @@ export function PixelOutdoorWorld({
             </button>
           </div>
         )}
+
+      {/* Hot Spring Free-Wading Action Pill (Onsen Sakura Steam Banter Cameo + Step Out) */}
+      {!dialogue && !activeAction && zone === 'hotspring' && soaking && (
+        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100vw-1rem-var(--safe-left)-var(--safe-right))] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]">
+          <PixelUiIcon name="spring" size={12} />
+          <span className="truncate text-xs font-black text-[#451a03]">
+            樱花露天泡汤中
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playSecretUnlock();
+              const res = triggerFriendCameo('onsen_sakura_steam_banter', {
+                secretConditionMet: skyMode === 'sunset' || skyMode === 'night',
+              });
+              setActiveCameo(res);
+              setHoneyCoins(getTownHoneyCoins());
+            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#be185d] bg-[#fce7f3] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#831843] transition hover:brightness-105"
+          >
+            <PixelUiIcon name="spring" size={11} />
+            <span>雾气茶局彩蛋</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              handleToggleSoak();
+            }}
+            className="shrink-0 rounded-full border border-[#8c4a18]/70 bg-[#fff7dc] px-2.5 py-0.5 text-[11px] font-black whitespace-nowrap text-[#7c2d12] transition hover:bg-[#fde68a]"
+          >
+            上岸
+          </button>
+        </div>
+      )}
 
       {/* Share the picker across keyboard and touch layouts. */}
       {!dialogue && (
@@ -6730,9 +6866,19 @@ export function PixelOutdoorWorld({
                   (dialogueFriendId === 'dongdong' || dialogueFriendId === 'cuicuisha');
                 const showOutdoorTeaCameo =
                   dialogueFriendId === 'mingsu' || dialogueFriendId === 'lingxun';
+                const showMarketRivalryCameo = zone === 'market';
+                const showOnsenBanterCameo = zone === 'hotspring';
+                const showStationClockCameo = zone === 'station';
                 const hasActionBtn = Boolean(dialogue.actionLabel && dialogue.onAction);
 
-                if (!hasActionBtn && !showYardDuoCameo && !showOutdoorTeaCameo) {
+                if (
+                  !hasActionBtn &&
+                  !showYardDuoCameo &&
+                  !showOutdoorTeaCameo &&
+                  !showMarketRivalryCameo &&
+                  !showOnsenBanterCameo &&
+                  !showStationClockCameo
+                ) {
                   return null;
                 }
 
@@ -6785,6 +6931,69 @@ export function PixelOutdoorWorld({
                       >
                         <PixelUiIcon name="sunset" size={12} />
                         <span>慢聊彩蛋</span>
+                      </button>
+                    )}
+
+                    {showMarketRivalryCameo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundEngine.playSecretUnlock();
+                          const ramianLv = getFriendBondInfo('ramian').level;
+                          const mingsuLv = getFriendBondInfo('mingsu').level;
+                          const res = triggerFriendCameo('market_ramen_stall_rivalry', {
+                            secretConditionMet:
+                              skyMode === 'night' || (ramianLv >= 3 && mingsuLv >= 3),
+                          });
+                          setDialogue(null);
+                          setActiveCameo(res);
+                          setHoneyCoins(getTownHoneyCoins());
+                        }}
+                        className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2.5 py-0.5 text-[11px] font-black text-[#451a03] shadow-[0_0_10px_rgba(250,204,21,0.5)] transition hover:brightness-105 active:translate-y-[1px]"
+                      >
+                        <PixelUiIcon name="firework" size={12} />
+                        <span>汤头擂台彩蛋</span>
+                      </button>
+                    )}
+
+                    {showOnsenBanterCameo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundEngine.playSecretUnlock();
+                          const res = triggerFriendCameo('onsen_sakura_steam_banter', {
+                            secretConditionMet: skyMode === 'sunset' || skyMode === 'night',
+                          });
+                          setDialogue(null);
+                          setActiveCameo(res);
+                          setHoneyCoins(getTownHoneyCoins());
+                        }}
+                        className="inline-flex items-center gap-1 border-2 border-[#be185d] bg-[#fce7f3] px-2.5 py-0.5 text-[11px] font-black text-[#831843] shadow-[0_0_10px_rgba(244,114,182,0.45)] transition hover:brightness-105 active:translate-y-[1px]"
+                      >
+                        <PixelUiIcon name="spring" size={12} />
+                        <span>雾气茶局彩蛋</span>
+                      </button>
+                    )}
+
+                    {showStationClockCameo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundEngine.playSecretUnlock();
+                          const res = triggerFriendCameo('station_midnight_clock_watch', {
+                            secretConditionMet: skyMode === 'night' || isRailwayUnlocked(),
+                          });
+                          setDialogue(null);
+                          setActiveCameo(res);
+                          setHoneyCoins(getTownHoneyCoins());
+                        }}
+                        className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-black text-[#451a03] shadow-[0_0_10px_rgba(245,158,11,0.45)] transition hover:bg-[#fde68a] active:translate-y-[1px]"
+                      >
+                        <PixelUiIcon name="clock" size={12} />
+                        <span>站台听钟彩蛋</span>
                       </button>
                     )}
                   </div>

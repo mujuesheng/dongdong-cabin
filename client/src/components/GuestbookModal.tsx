@@ -433,6 +433,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
@@ -577,9 +579,11 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={() => {
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       role="dialog"
       aria-modal="true"
@@ -589,7 +593,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       <div
         ref={modalRef}
         className="px-modal group/modal h-[min(95dvh,740px)] max-h-[96dvh] w-full max-w-5xl"
-        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Compact Single-Line Pixel Wooden Header */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 !py-1.5 px-3 sm:px-4">

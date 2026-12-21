@@ -101,7 +101,6 @@ export interface FriendBondProfile {
   readonly giftReplies: Readonly<Record<FriendGiftId, readonly string[]>>;
   readonly highAffinityGiftReplies: Readonly<Record<FriendGiftId, readonly string[]>>;
   readonly tierMilestones: Readonly<Record<FriendBondMilestoneLevel, string>>;
-  readonly favoriteFlowerReplies: readonly string[];
   readonly favoriteDishReplies: readonly string[];
 }
 
@@ -151,10 +150,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「有些藏了七年的心事，以前我只敢写进没署名的 B 面唱片里……但如果是你，我愿意慢慢放给你听。」',
       5: '「小屋的暖灯、黑胶的旋律，还有和脆脆鲨以及你在小镇并肩走过的每一天，都是我最珍藏的乐章。」',
     },
-    favoriteFlowerReplies: [
-      '是金灿灿的向阳花束！摆在小屋客厅窗台最显眼的位置，整个下午的阳光都会跟着打拍子呢！',
-      '这抹暖金色简直像把晴天揉进了花瓣里——我找个擦得锃亮的玻璃瓶插好，每天推门第一眼就能看见！',
-    ],
     favoriteDishReplies: [
       '这香气一闻就知道是你亲手在像素厨房掌勺的！热乎乎的甜香直往心里钻，今晚留声机为你单曲循环！',
       '太犯规了吧，居然端来我念叨好久的拿手料理！快拿副碗筷一起尝，一个人吃这么幸福太可惜啦！',
@@ -205,10 +200,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「耳边的小蓝铃铛一见到你就停不下来！说好啦，以后不管去哪座外域小镇，都不许丢下我一个人偷跑！」',
       5: '「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍东东的小屋和小镇！」',
     },
-    favoriteFlowerReplies: [
-      '哇！是清透得像星海浪花一样的蓝色花束！摆在游艺厅机台旁边，连我的手速都瞬间丝滑翻倍啦！',
-      '太好看了吧！！每一片花瓣都像刚从珊瑚浅滩捞上来的蓝水晶，我要把它插在窗台正中央每天炫耀！',
-    ],
     favoriteDishReplies: [
       '天呐居然是我最馋的那道亲手料理！！这香气简直直击灵魂，快把盘子端稳，我要开启狂炫模式啦！',
       '呜哇你也太会做饭了吧！！比夜市头牌还合我胃口，今天宣布你是本大侠认证的五星御用主厨！',
@@ -259,10 +250,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「外域的暗流我替你盯紧了。有你在身边兜底，哪怕再诡异的百鬼长街，走起来也跟散步一样踏实。」',
       5: '「红 M 帽檐下看过小镇无数晴雨，但最惬意的永远是和你一起逛完夜市、再去吧台并肩嗦一碗滚烫的豚骨面！」',
     },
-    favoriteFlowerReplies: [
-      '星夜般的清冷花香……很合我胃口。深夜整理外域见闻时摆在手边，思绪一下子就透亮了。',
-      '居然挑中了我最中意的夜色花束？可以啊，这波品味直接满分，我收下好好养着。',
-    ],
     favoriteDishReplies: [
       '好家伙，你这厨房手艺已经能去夜市开分店了吧！！刚好戳中我最馋的那一口，直接封神！',
       '闻着香味我就把帽檐扶正了——能吃到你亲手做的拿手菜，今天这趟巡街值回十倍票价！',
@@ -313,10 +300,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「星轨和极光里藏着太多沉重的回声，但只要你的节奏在我身旁响起，我就确信一定能找到不牺牲任何人的答案。」',
       5: '「飞越再多风雪与云海，只要想起东东小镇的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」',
     },
-    favoriteFlowerReplies: [
-      '好明亮动人的花色！像把雪后朝霞和琉璃极光一起采进了花束里，我一定会好好画进手账珍藏！',
-      '谢谢你为我挑了最爱的花束——它让旅人的行囊瞬间多了一整片盛开的春天。',
-    ],
     favoriteDishReplies: [
       '居然是你亲手烹制的我最爱的料理！这一口暖意直接驱散了所有风雪疲惫，真的好幸福……',
       '香气里满是用心的味道呢～能尝到你的拿手好菜，感觉下一段跨越云海的旅程也会一路顺风！',
@@ -367,10 +350,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「说句掏心窝的话——七年前那场静默夜之后，我已经很久没像现在这样，觉得这条夜市街真的热腾腾活过来了。」',
       5: '「耳机里的鼓点、滚沸十二小时的豚骨高汤，还有你这个最懂味道的头号铁哥们——拉面馆的灯永远为你留着！」',
     },
-    favoriteFlowerReplies: [
-      '清新又治愈的田园花香！插在拉面馆吧台角上，连熬了十二小时的浓汤锅气都多了一丝春风味道！',
-      '哈哈，这束花配我店里的暖黄灯笼绝配！来来来，下次进店免费加双倍溏心蛋！',
-    ],
     favoriteDishReplies: [
       '哇塞！！这火候、这香气，简直是专业级大厨水准！你居然还记得我最爱这口，让我直接跟着鼓点摇起来！',
       '太顶了太顶了！！吃下你亲手做的拿手好菜，我感觉自己研发新汤底的灵感像泉水一样往外冒！',
@@ -421,10 +400,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「示波器上记录了七年的杂音与偏移，如今终于迎来了最清澈的主旋律。无论星图指向何处，我都愿做你的同行学者。」',
       5: '「聚光灯会熄灭，魔药会用尽，唯独与知音共鸣过的那段星弦旋律，会在每晚的风里轻轻回响。」',
     },
-    favoriteFlowerReplies: [
-      '月光与星辉交织的绝妙花姿！用来点缀魔导书架，连古籍扉页上的星纹都仿佛跟着苏醒了！',
-      '你竟然寻到了最契合星弦魔力的花束……请容我郑重致谢，这份礼物值得记入珍藏手札！',
-    ],
     favoriteDishReplies: [
       '妙不可言！这香气层次分明宛如交响乐章，没想到你竟记住了我最偏爱的一道佳肴，今晚魔导铺加演一场专场演奏！',
       '太惊艳了！吃下你亲手烹制的挚爱料理，连魔力回路都充盈着暖金色的愉悦微光，多谢款待！',
@@ -475,10 +450,6 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       4: '「有些旧誓我守了七年，从没想过会有人把界外和绒谷重新连起来。谢了，能把后背托付给你的感觉不赖。」',
       5: '「清风无拘，代码随心；交完委托回酒馆时，知道吧台边有你这位聊得来、懂分寸的老友，便是最自在的好时光。」',
     },
-    favoriteFlowerReplies: [
-      '清朗得像海风拂过樱花渡口的气息……我会把它仔细夹进随身航海日志里珍藏。',
-      '难得有人送花正好送到我的心坎上。风铃旁边正缺一抹清爽的颜色，谢了。',
-    ],
     favoriteDishReplies: [
       '哟，亲手下厨做的正好是我探店清单上的心头好？这火候稳得没话说——我宣布你直接晋升风语酒馆荣誉客座主厨。',
       '香气一飘出来我就知道稳了。能吃到老友亲手做的拿手菜，比交完十份 S 级悬赏还痛快。',
@@ -761,6 +732,22 @@ export interface GiveFriendGiftResult {
   coinsLeft?: number;
 }
 
+function hasBuiltStarlightGarlandDirect(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { builtProjects?: unknown } | null;
+    return Boolean(
+      parsed &&
+        Array.isArray(parsed.builtProjects) &&
+        parsed.builtProjects.includes('starlight_garland')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function giveFriendGift(
   friendId: string,
   giftId: FriendGiftId
@@ -809,7 +796,9 @@ export function giveFriendGift(
   }
 
   const coinsLeft = gift.cost > 0 ? addTownHoneyCoins(-gift.cost) : currentCoins;
-  const nextXp = prev.xp + gift.bondXp;
+  const garlandMult = hasBuiltStarlightGarlandDirect() ? 1.2 : 1;
+  const xpGained = Math.round(gift.bondXp * garlandMult);
+  const nextXp = prev.xp + xpGained;
   const nextGiftsGiven = prev.giftsGiven + 1;
   const nextGiftCounts: Partial<Record<FriendGiftId, number>> = {
     ...(prev.giftCounts ?? {}),
@@ -859,7 +848,7 @@ export function giveFriendGift(
     newLevel: nextLevelInfo.level,
     ...(reachedMaxNow ? { rewardTitle: profile.maxBondTitle } : {}),
     ...(milestoneMessage ? { milestoneMessage } : {}),
-    xpGained: gift.bondXp,
+    xpGained,
     coinsLeft,
   };
 }
@@ -912,38 +901,6 @@ export function awardFriendBondXp(
     newLevel: nextLevelInfo.level,
     ...(milestoneMessage ? { milestoneMessage } : {}),
   };
-}
-
-/**
- * Build a warm, personality-tailored reaction line for gifted greenhouse flowers,
- * scaling tone smoothly for high-affinity (Lv.4+) bonds.
- */
-export function getFriendFlowerGiftReaction(
-  friendId: string,
-  flowerName: string,
-  options?: { isFavorite?: boolean; xpGained?: number }
-): string {
-  const canonical = resolveFriendBondId(friendId);
-  if (!canonical) {
-    return `谢谢你送来的「${flowerName}」花束！`;
-  }
-  const profile = FRIEND_BOND_PROFILES[canonical];
-  const info = getFriendBondInfo(canonical);
-  const xpSuffix =
-    typeof options?.xpGained === 'number' && options.xpGained > 0
-      ? `（羁绊 +${options.xpGained}）`
-      : '';
-
-  if (options?.isFavorite) {
-    const pool = profile.favoriteFlowerReplies;
-    const tailored = pool[info.giftsGiven % pool.length] ?? pool[0];
-    const affinityTag = info.level >= 4 ? `★「${info.title}」专属回礼心意 · ` : '';
-    return `${affinityTag}「${flowerName}」！${tailored}${xpSuffix}`;
-  }
-
-  return info.level >= 4
-    ? `是你亲手照料盛开的「${flowerName}」呢——摆在手边就像把小镇的晴天带在身边，谢谢你一直记挂我。${xpSuffix}`
-    : `谢谢你亲手采摘并扎制的「${flowerName}」花束，香气好治愈！${xpSuffix}`;
 }
 
 /**

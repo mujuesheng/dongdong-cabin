@@ -191,6 +191,20 @@ const AURORA_RAMIAN_SPOT = {
   facing: 'left' as const,
 };
 
+const AURORA_STARGAZE_TRIO_SPOT = {
+  id: 'aurora_snow_stargaze_trio' as const,
+  spriteId: 'town_lingxun',
+  altSpriteId: 'town_dongdong',
+  species: 'lingxun' as const,
+  name: '守星夜话',
+  accent: '#67e8f9',
+  x: 484,
+  y: 324,
+  walkX: 468,
+  walkY: 324,
+  facing: 'left' as const,
+};
+
 /** Crisp integer-pixel warm aurora snow-ramen steaming kettle stand beside Ramian (zero blur). */
 function drawAuroraSnowRamenStand(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
   const cx = Math.round(x);
@@ -361,7 +375,7 @@ export function PixelAuroraTown({
   });
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<AuroraHotspotDef | null>(null);
-  const pendingNpcRef = useRef<'ranger' | 'ramian' | null>(null);
+  const pendingNpcRef = useRef<'ranger' | 'ramian' | 'stargaze_trio' | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
   const lastInteractAtRef = useRef(0);
@@ -385,7 +399,7 @@ export function PixelAuroraTown({
   });
 
   useEffect(() => {
-    preloadNb3Sprites(['town_xiaoyu', 'town_ramian_bluepanda']);
+    preloadNb3Sprites(['town_xiaoyu', 'town_ramian_bluepanda', 'town_lingxun', 'town_dongdong']);
     const syncXiaoYu = () => {
       const xy = xiaoyuRef.current;
       if (character.species !== 'xiaoyu') {
@@ -409,6 +423,7 @@ export function PixelAuroraTown({
       cameoDiscoveredRef.current = {
         aurora_ramian_snowbowl: isFriendCameoDiscovered('aurora_ramian_snowbowl'),
         aurora_xiaoyu_starlight: isFriendCameoDiscovered('aurora_xiaoyu_starlight'),
+        aurora_snow_stargaze_trio: isFriendCameoDiscovered('aurora_snow_stargaze_trio'),
       };
     };
     syncXiaoYu();
@@ -426,6 +441,7 @@ export function PixelAuroraTown({
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
     aurora_ramian_snowbowl: isFriendCameoDiscovered('aurora_ramian_snowbowl'),
     aurora_xiaoyu_starlight: isFriendCameoDiscovered('aurora_xiaoyu_starlight'),
+    aurora_snow_stargaze_trio: isFriendCameoDiscovered('aurora_snow_stargaze_trio'),
   });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
@@ -782,6 +798,31 @@ export function PixelAuroraTown({
   const triggerRamianCameoRef = useRef(triggerRamianCameo);
   triggerRamianCameoRef.current = triggerRamianCameo;
 
+  const triggerStargazeTrioCameo = useCallback(() => {
+    const secretConditionMet = skyModeRef.current === 'night' || manorClearedRef.current;
+    const result = triggerFriendCameo('aurora_snow_stargaze_trio', { secretConditionMet });
+    cameoDiscoveredRef.current.aurora_snow_stargaze_trio = true;
+    setCoins(getTownHoneyCoins());
+    vfxRef.current.spawnSparkBurst(
+      AURORA_STARGAZE_TRIO_SPOT.x,
+      AURORA_STARGAZE_TRIO_SPOT.y - 24,
+      AURORA_STARGAZE_TRIO_SPOT.accent,
+      14
+    );
+    if (result.isFirstDiscovery) {
+      koiRef.current?.burst(
+        AURORA_STARGAZE_TRIO_SPOT.x / AURORA_W,
+        (AURORA_STARGAZE_TRIO_SPOT.y - 20) / AURORA_H,
+        '#fde047',
+        { count: 22, withPaw: true }
+      );
+    }
+    setCameoResult(result);
+  }, []);
+
+  const triggerStargazeTrioCameoRef = useRef(triggerStargazeTrioCameo);
+  triggerStargazeTrioCameoRef.current = triggerStargazeTrioCameo;
+
   const triggerXiaoYuStarlightCameo = useCallback(() => {
     const xy = xiaoyuRef.current;
     const result = triggerFriendCameo('aurora_xiaoyu_starlight');
@@ -905,6 +946,34 @@ export function PixelAuroraTown({
     soundEngine.playClick();
   };
 
+  const handleStargazeTrioClick = () => {
+    if (activePanel || cameoResult) return;
+    const av = avatarRef.current;
+    if (Math.hypot(av.x - AURORA_STARGAZE_TRIO_SPOT.x, av.y - AURORA_STARGAZE_TRIO_SPOT.y) < 62) {
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      triggerStargazeTrioCameo();
+      return;
+    }
+    clearPlayerAction();
+    const path = computeWalkPath(
+      av.x,
+      av.y,
+      AURORA_STARGAZE_TRIO_SPOT.walkX,
+      AURORA_STARGAZE_TRIO_SPOT.walkY,
+      AURORA_COLLISION,
+      8
+    );
+    pathQueueRef.current =
+      path.length > 0
+        ? path
+        : [{ x: AURORA_STARGAZE_TRIO_SPOT.walkX, y: AURORA_STARGAZE_TRIO_SPOT.walkY }];
+    pendingHotspotRef.current = null;
+    pendingNpcRef.current = 'stargaze_trio';
+    soundEngine.playClick();
+  };
+
   const interactNearest = useCallback((): boolean => {
     const now = performance.now();
     if (now - lastInteractAtRef.current < 120) return false;
@@ -919,6 +988,10 @@ export function PixelAuroraTown({
     const ramianDist = ramianVisible
       ? Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y)
       : Infinity;
+    const stargazeDist = Math.hypot(
+      av.x - AURORA_STARGAZE_TRIO_SPOT.x,
+      av.y - AURORA_STARGAZE_TRIO_SPOT.y
+    );
     const xy = xiaoyuRef.current;
     const xiaoyuDist = xy.active ? Math.hypot(av.x - xy.x, av.y - xy.y) : Infinity;
 
@@ -933,6 +1006,16 @@ export function PixelAuroraTown({
     }
     const rangerDist = Math.hypot(av.x - 482, av.y - 278);
 
+    if (
+      stargazeDist < best &&
+      stargazeDist <= ramianDist &&
+      stargazeDist <= rangerDist &&
+      stargazeDist <= xiaoyuDist
+    ) {
+      lastInteractAtRef.current = now;
+      triggerStargazeTrioCameoRef.current();
+      return true;
+    }
     if (ramianDist < best && ramianDist <= rangerDist && ramianDist <= xiaoyuDist) {
       lastInteractAtRef.current = now;
       triggerRamianCameoRef.current();
@@ -1066,13 +1149,13 @@ export function PixelAuroraTown({
         pendingNpcRef.current = null;
       } else if (
         !e.repeat &&
-        (k === 'e' ||
-          k === ' ' ||
-          e.code === 'Space' ||
-          (k === 'enter' && targetEl?.tagName !== 'BUTTON'))
+        (k === 'e' || k === ' ' || e.code === 'Space' || k === 'enter')
       ) {
-        e.preventDefault();
-        interactNearestRef.current();
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
+          e.preventDefault();
+        }
       }
     };
 
@@ -1127,6 +1210,13 @@ export function PixelAuroraTown({
         keysRef.current.delete('gp_sprint');
       }
     };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const unsubscribe = subscribeGamepadFrame((snap) => {
       if (!snap.connected) {
@@ -1225,6 +1315,8 @@ export function PixelAuroraTown({
     return () => {
       unsubscribe();
       clearGamepadDirs();
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1319,6 +1411,9 @@ export function PixelAuroraTown({
               } else if (pendingNpcRef.current === 'ramian') {
                 pendingNpcRef.current = null;
                 triggerRamianCameoRef.current();
+              } else if (pendingNpcRef.current === 'stargaze_trio') {
+                pendingNpcRef.current = null;
+                triggerStargazeTrioCameoRef.current();
               }
             }
           } else {
@@ -1358,6 +1453,16 @@ export function PixelAuroraTown({
                     pendingNpcRef.current = null;
                     if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 95) {
                       triggerRamianCameoRef.current();
+                    }
+                  } else if (pendingNpcRef.current === 'stargaze_trio') {
+                    pendingNpcRef.current = null;
+                    if (
+                      Math.hypot(
+                        av.x - AURORA_STARGAZE_TRIO_SPOT.x,
+                        av.y - AURORA_STARGAZE_TRIO_SPOT.y
+                      ) < 95
+                    ) {
+                      triggerStargazeTrioCameoRef.current();
                     }
                   }
                 }
@@ -1474,6 +1579,10 @@ export function PixelAuroraTown({
                   isPositionWalkable(rx, ry, AURORA_COLLISION) &&
                   Math.hypot(rx - 254, ry - 314) >= 42 &&
                   Math.hypot(rx - AURORA_RAMIAN_SPOT.x, ry - AURORA_RAMIAN_SPOT.y) >= 34 &&
+                  Math.hypot(
+                    rx - AURORA_STARGAZE_TRIO_SPOT.x,
+                    ry - AURORA_STARGAZE_TRIO_SPOT.y
+                  ) >= 34 &&
                   Math.hypot(rx - xy.x, ry - xy.y) >= 32
                 ) {
                   xy.targetX = rx;
@@ -1720,10 +1829,60 @@ export function PixelAuroraTown({
             });
           }
 
+          drawables.push({
+            y: AURORA_STARGAZE_TRIO_SPOT.y,
+            draw: () => {
+              const dist = Math.hypot(
+                av.x - AURORA_STARGAZE_TRIO_SPOT.x,
+                av.y - AURORA_STARGAZE_TRIO_SPOT.y
+              );
+              const facing: 'left' | 'right' =
+                dist < 72
+                  ? av.x < AURORA_STARGAZE_TRIO_SPOT.x
+                    ? 'left'
+                    : 'right'
+                  : AURORA_STARGAZE_TRIO_SPOT.facing;
+              const isHover = hoveredIdRef.current === 'cameo_aurora_snow_stargaze_trio';
+              const isNear = dist < 66;
+              const spriteId =
+                characterRef.current.species === AURORA_STARGAZE_TRIO_SPOT.species
+                  ? AURORA_STARGAZE_TRIO_SPOT.altSpriteId
+                  : AURORA_STARGAZE_TRIO_SPOT.spriteId;
+              drawNb3Sprite(
+                ctx,
+                spriteId,
+                AURORA_STARGAZE_TRIO_SPOT.x,
+                AURORA_STARGAZE_TRIO_SPOT.y,
+                {
+                  facing,
+                  moving: false,
+                  timeMs: now,
+                  scale: 1,
+                  entityKey: 'aurora_stargaze_trio_cameo',
+                  shadowHalfW: 11,
+                  isHovered: isHover,
+                }
+              );
+              if (!activeAction) {
+                drawAuroraCameoNamePill(
+                  ctx,
+                  AURORA_STARGAZE_TRIO_SPOT.x,
+                  AURORA_STARGAZE_TRIO_SPOT.y,
+                  AURORA_STARGAZE_TRIO_SPOT.name,
+                  AURORA_STARGAZE_TRIO_SPOT.accent,
+                  !cameoDiscoveredRef.current.aurora_snow_stargaze_trio,
+                  now,
+                  isHover || isNear
+                );
+              }
+            },
+          });
+
           const auroraExisting = [
             { id: 'npc_penguin', x: 356, y: 250 },
             { id: 'npc_ranger', x: 488, y: 264 },
             { id: 'cocoa_bar', x: 148, y: 272 },
+            { id: 'lingxun', x: AURORA_STARGAZE_TRIO_SPOT.x, y: AURORA_STARGAZE_TRIO_SPOT.y },
             ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
               ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
               : []),
@@ -2106,6 +2265,27 @@ export function PixelAuroraTown({
                 <title>拉面</title>
               </rect>
             )}
+
+            {/* Cross-Scene Friend Cameo Hitbox: 雪松钟楼守星夜话 Trio */}
+            <rect
+              x={AURORA_STARGAZE_TRIO_SPOT.x - 17}
+              y={AURORA_STARGAZE_TRIO_SPOT.y - 48}
+              width={34}
+              height={50}
+              rx="4"
+              fill="transparent"
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredId('cameo_aurora_snow_stargaze_trio')}
+              onMouseLeave={() =>
+                setHoveredId((prev) => (prev === 'cameo_aurora_snow_stargaze_trio' ? null : prev))
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                handleStargazeTrioClick();
+              }}
+            >
+              <title>雪松钟楼守星夜话</title>
+            </rect>
           </svg>
         </div>
       </div>

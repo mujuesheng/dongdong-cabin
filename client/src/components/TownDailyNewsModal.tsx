@@ -205,6 +205,7 @@ const WEEKDAY_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', 
 const DAILY_FORTUNE_STORAGE_KEY = 'dongdong_daily_fortune_v1';
 const DAILY_NPC_GIFT_STORAGE_KEY = 'dongdong_npc_gift_v1';
 const SUNROOM_TEA_STORAGE_KEY = 'dongdong_sunroom_tea_v1';
+const DAILY_ACTIVITY_REWARDS_STORAGE_KEY = 'dongdong_daily_activity_rewards_v1';
 
 function getLocalTodayKey(now: Date = new Date()): string {
   const y = now.getFullYear();
@@ -734,10 +735,33 @@ function readSunroomTeaClaimed(todayKey: string): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     const raw = window.localStorage.getItem(SUNROOM_TEA_STORAGE_KEY);
-    if (!raw) return false;
-    if (raw.trim() === todayKey) return true;
-    const parsed = JSON.parse(raw) as { date?: unknown } | null;
-    return Boolean(parsed && typeof parsed === 'object' && parsed.date === todayKey);
+    if (raw) {
+      if (raw.trim() === todayKey) return true;
+      try {
+        const parsed = JSON.parse(raw) as { date?: unknown } | null;
+        if (parsed && typeof parsed === 'object' && parsed.date === todayKey) {
+          return true;
+        }
+      } catch {
+        // ignore malformed legacy key and check daily activity rewards below
+      }
+    }
+    const actRaw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_STORAGE_KEY);
+    if (actRaw) {
+      const parsed = JSON.parse(actRaw) as {
+        date?: unknown;
+        counts?: Record<string, unknown>;
+      } | null;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        parsed.date === todayKey &&
+        Number(parsed.counts?.sunroom_tea) > 0
+      ) {
+        return true;
+      }
+    }
+    return false;
   } catch {
     return false;
   }

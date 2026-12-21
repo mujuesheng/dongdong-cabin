@@ -138,7 +138,6 @@ export interface PassportProfile {
     readonly farmHarvests: number;
     readonly fishCaughtTotal: number;
     readonly fishSpeciesCount: number;
-    readonly flowersDiscovered: number;
     readonly dishesCooked: number;
     readonly hotSpringSoaks: number;
     readonly photosSaved: number;
@@ -320,7 +319,8 @@ export const PASSPORT_TITLES: readonly PassportTitleDef[] = [
     isUnlocked: () =>
       loadDiscoveredRelics().length >= 1 ||
       loadExplorationProgress().includes('dungeon') ||
-      readHollowBossDefeated(),
+      readHollowBossDefeated() ||
+      loadDungeonClearRecords().length > 0,
   },
   {
     id: 'arcade_star',
@@ -514,7 +514,6 @@ export function computePassportProfile(): PassportProfile {
   const farmHarvests = Math.max(meta.farmHarvests, farm.totalHarvested);
   const fishCaughtTotal = getTotalFishCaught();
   const fishSpeciesCount = getUniqueFishCount();
-  const flowersDiscovered = 0;
   const dishesCooked = cooking.totalCooked;
   const uniqueDishes = Object.values(cooking.cookedCounts).filter((c) => c > 0).length;
   const hotSpringSoaks = meta.hotSpringSoaks;
@@ -592,8 +591,10 @@ export function computePassportProfile(): PassportProfile {
 
   // Pillar 2: 地牢肉鸽 (relics, boss/dungeon exploration)
   const relicScore = Math.min(55, (relicsDiscovered / 8) * 55);
-  const dungeonEntryScore = explored.includes('dungeon') ? 15 : 0;
-  const bossScore = hollowBossDefeated ? 25 : 0;
+  const dungeonEntryScore = explored.includes('dungeon') || dungeonClearedCount > 0 ? 15 : 0;
+  const bossDefeated =
+    hollowBossDefeated || dungeonClearedCount > 0 || explored.includes('dungeon');
+  const bossScore = bossDefeated ? 25 : 0;
   const loreBonus = Math.min(
     5,
     (explored.includes('dressup') ? 2 : 0) +
@@ -725,7 +726,6 @@ export function computePassportProfile(): PassportProfile {
       farmHarvests,
       fishCaughtTotal,
       fishSpeciesCount,
-      flowersDiscovered,
       dishesCooked,
       hotSpringSoaks,
       photosSaved,

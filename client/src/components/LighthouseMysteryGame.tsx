@@ -1701,10 +1701,6 @@ export function LighthouseMysteryGame({
           return;
         }
         if (phaseRef.current === 'playing') {
-          if (stageModeRef.current === 'cutscene') {
-            e.preventDefault();
-            return;
-          }
           e.preventDefault();
           liveRef.current.keyLeft = false;
           liveRef.current.keyRight = false;

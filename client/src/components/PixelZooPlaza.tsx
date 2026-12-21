@@ -23,6 +23,7 @@ import {
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
@@ -1342,6 +1343,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   const [zooCleared, setZooCleared] = useState<boolean>(() => isMidnightZooCleared());
   const zooClearedRef = useRef<boolean>(zooCleared);
   zooClearedRef.current = zooCleared;
+  const characterRef = useRef<CharacterConfig>(character);
+  characterRef.current = character;
+  const petRef = useRef<PetConfig>(pet);
+  petRef.current = pet;
+  const skyModeRef = useRef<SkyMode>(skyMode);
+  skyModeRef.current = skyMode;
+  const onChangeZoneRef = useRef(onChangeZone);
+  onChangeZoneRef.current = onChangeZone;
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
 
   useEffect(() => {
     const syncZooCleared = () => {
@@ -1396,34 +1407,199 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }, 3800);
   };
 
+  const interactNearestRef = useRef<() => boolean>(() => false);
+  interactNearestRef.current = () => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const s = liveRef.current;
+    if (tryInteractZoneStoryOrLore('zoo_plaza', s.playerX, s.playerY, 2.0)) {
+      lastInteractAtRef.current = now;
+      return true;
+    }
+    if (Math.hypot(s.playerX - 320, s.playerY - 266) < 105) {
+      lastInteractAtRef.current = now;
+      const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+      if (gateQuest && gateQuest.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
+        return true;
+      }
+      soundEngine.playDoorOpen();
+      onChangeZoneRef.current('midnight_zoo');
+      return true;
+    }
+    return false;
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.isComposing) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+      ) {
+        liveRef.current.keys.clear();
+        return;
+      }
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        liveRef.current.keys.add(e.code);
+        return;
+      }
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
         liveRef.current.keys.add(k);
         liveRef.current.pathQueue = [];
         liveRef.current.pendingEnterZoo = false;
-      } else if (k === 'e' || k === 'enter') {
-        const s = liveRef.current;
-        if (Math.hypot(s.playerX - 320, s.playerY - 266) < 105) {
+      } else if (!e.repeat && (k === 'e' || k === 'enter' || k === ' ' || e.code === 'Space')) {
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
           e.preventDefault();
-          soundEngine.playDoorOpen();
-          onChangeZone('midnight_zoo');
         }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        liveRef.current.keys.delete(e.code);
+      }
       liveRef.current.keys.delete(e.key.toLowerCase());
+    };
+    const onBlur = () => {
+      liveRef.current.keys.clear();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) liveRef.current.keys.clear();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      liveRef.current.keys.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [onChangeZone]);
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & cancel autopilot (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        liveRef.current.keys.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        liveRef.current.keys.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        liveRef.current.keys.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        liveRef.current.keys.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        liveRef.current.keys.delete('gp_sprint');
+      }
+    };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
+        getActiveStoryCutscene().active
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel && liveRef.current.pathQueue.length > 0) {
+        liveRef.current.pathQueue = [];
+        liveRef.current.pendingEnterZoo = false;
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          liveRef.current.pathQueue = [];
+          liveRef.current.pendingEnterZoo = false;
+          liveRef.current.keys.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          liveRef.current.keys.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        liveRef.current.keys.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        liveRef.current.keys.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -1442,6 +1618,12 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       // 1. 2D WASD / Arrow or A* Click-to-Walk player movement with collision sliding
       const activeCutscene = getActiveStoryCutscene();
+      const overlayLocked =
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && s.keys.size > 0) {
+        s.keys.clear();
+      }
       let vx = 0;
       let vy = 0;
       if (activeCutscene.active) {
@@ -1451,16 +1633,18 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         if (activeCutscene.zone === 'zoo_plaza' && Math.abs(activeCutscene.triggerX - s.playerX) > 3) {
           s.facing = activeCutscene.triggerX >= s.playerX ? 'right' : 'left';
         }
-      } else {
-        if (s.keys.has('a') || s.keys.has('arrowleft')) vx -= 1;
-        if (s.keys.has('d') || s.keys.has('arrowright')) vx += 1;
-        if (s.keys.has('w') || s.keys.has('arrowup')) vy -= 1;
-        if (s.keys.has('s') || s.keys.has('arrowdown')) vy += 1;
+      } else if (!overlayLocked) {
+        if (s.keys.has('a') || s.keys.has('arrowleft') || s.keys.has('gp_left')) vx -= 1;
+        if (s.keys.has('d') || s.keys.has('arrowright') || s.keys.has('gp_right')) vx += 1;
+        if (s.keys.has('w') || s.keys.has('arrowup') || s.keys.has('gp_up')) vy -= 1;
+        if (s.keys.has('s') || s.keys.has('arrowdown') || s.keys.has('gp_down')) vy += 1;
       }
 
-      if (vx !== 0 || vy !== 0) {
+      if (!activeCutscene.active && !overlayLocked && (vx !== 0 || vy !== 0)) {
         const len = Math.hypot(vx, vy) || 1;
-        const speed = 128 * dt;
+        const sprintMult =
+          s.keys.has('ShiftLeft') || s.keys.has('ShiftRight') || s.keys.has('gp_sprint') ? 1.45 : 1;
+        const speed = 128 * sprintMult * dt;
         const moved = moveWithCollision(
           s.playerX,
           s.playerY,
@@ -1473,7 +1657,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         s.walking = moved.moved;
         if (vx < 0) s.facing = 'left';
         if (vx > 0) s.facing = 'right';
-      } else if (s.pathQueue.length > 0) {
+      } else if (!activeCutscene.active && !overlayLocked && s.pathQueue.length > 0) {
         const wp = s.pathQueue[0]!;
         const dx = wp.x - s.playerX;
         const dy = wp.y - s.playerY;
@@ -1485,8 +1669,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           s.walking = s.pathQueue.length > 0;
           if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
             s.pendingEnterZoo = false;
-            soundEngine.playDoorOpen();
-            onChangeZone('midnight_zoo');
+            const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+            if (gateQuest && gateQuest.gateSatisfied) {
+              soundEngine.playPageTurn();
+              openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
+            } else {
+              soundEngine.playDoorOpen();
+              onChangeZoneRef.current('midnight_zoo');
+            }
           }
         } else {
           const speed = Math.min(dist, 134 * dt);
@@ -1514,8 +1704,14 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
               if (s.pathQueue.length === 0 && s.pendingEnterZoo) {
                 s.pendingEnterZoo = false;
                 if (Math.hypot(s.playerX - 320, s.playerY - 266) < 110) {
-                  soundEngine.playDoorOpen();
-                  onChangeZone('midnight_zoo');
+                  const gateQuest = matchActiveMainStoryNpc('zoo_plaza', 'gate');
+                  if (gateQuest && gateQuest.gateSatisfied) {
+                    soundEngine.playPageTurn();
+                    openMainStoryNode(gateQuest.node.id, { xPct: 50, yPct: 68 });
+                  } else {
+                    soundEngine.playDoorOpen();
+                    onChangeZoneRef.current('midnight_zoo');
+                  }
                 }
               }
             }
@@ -1561,7 +1757,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           drawMonumentalZooPlaza(
             ctx,
             now / 1000,
-            skyMode,
+            skyModeRef.current,
             s.playerX,
             s.playerY,
             s.facing,
@@ -1570,8 +1766,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             s.petY,
             s.petFacing,
             s.petState,
-            character,
-            pet,
+            characterRef.current,
+            petRef.current,
             hoveredRef.current,
             zooClearedRef.current
           );
@@ -1579,7 +1775,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
             colMap: ZOO_PLAZA_COLLISION,
             playerX: s.playerX,
             playerY: s.playerY,
-            playerSpecies: character.species,
+            playerSpecies: characterRef.current.species,
             existingActors: [],
             timeMs: now,
           })) {
@@ -1593,7 +1789,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [character, pet, skyMode, onChangeZone]);
+  }, []);
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

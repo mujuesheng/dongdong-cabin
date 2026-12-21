@@ -13,14 +13,21 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta, type RarityTier } from './townEconomy';
-import { COOKING_RECIPES, decrementCookedPantryCount, loadCookingState, type CookingRecipeDef } from './townCooking';
+import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import {
+  COOKING_RECIPES,
+  decrementCookedPantryCount,
+  loadCookingState,
+  saveCookingState,
+  type CookingRecipeDef,
+} from './townCooking';
 import {
   FRIEND_BOND_CHANGED_EVENT,
   FRIEND_BOND_PROFILES,
   FRIEND_BOND_STORAGE_KEY,
   FRIEND_KEEPSAKES,
   loadFriendBondState,
+  resolveFriendBondId,
   type FriendBondId,
 } from './friendBonding';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
@@ -41,6 +48,21 @@ function readMysteryClearedByKey(key: string): boolean {
     if (!raw) return false;
     const parsed = JSON.parse(raw) as { cleared?: unknown } | null;
     return Boolean(parsed && parsed.cleared === true);
+  } catch {
+    return false;
+  }
+}
+
+function readSeasideTownUnlocked(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (window.localStorage.getItem('dongdong_seaside_unlocked_v1') === 'true') {
+      return true;
+    }
+    const raw = window.localStorage.getItem('dongdong_anomaly_train_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { clearedTrueEnding?: unknown } | null;
+    return Boolean(parsed && typeof parsed === 'object' && parsed.clearedTrueEnding);
   } catch {
     return false;
   }
@@ -653,6 +675,7 @@ export interface GameplayLoopState {
   freshCropStock?: number;
   /** Currently equipped Pre-Run Dungeon Meal Buff (consumed when starting a dungeon run). */
   equippedMealBuffId: DungeonMealBuffId | null;
+  equippedMealRecipeId?: string | null;
   equippedMealRecipeName: string | null;
   /** Built Town Prosperity Coin-Sink projects. */
   builtProjects: ProsperityProjectId[];
@@ -679,6 +702,7 @@ const DEFAULT_LOOP_STATE: GameplayLoopState = {
   freshFishStock: 0,
   freshCropStock: 0,
   equippedMealBuffId: null,
+  equippedMealRecipeId: null,
   equippedMealRecipeName: null,
   builtProjects: [],
   claimedChapters: [],
@@ -848,6 +872,11 @@ export function loadGameplayLoopState(): GameplayLoopState {
           ? Math.max(0, Math.floor(parsed.freshCropStock))
           : 0,
       equippedMealBuffId: parsed?.equippedMealBuffId ?? null,
+      equippedMealRecipeId:
+        typeof parsed?.equippedMealRecipeId === 'string' &&
+        parsed.equippedMealRecipeId.trim().length > 0
+          ? parsed.equippedMealRecipeId
+          : null,
       equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
       builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
       claimedChapters: Array.isArray(parsed?.claimedChapters) ? [...parsed.claimedChapters] : [],
@@ -1057,109 +1086,6 @@ export function consumeFreshCropForCooking(): boolean {
   return true;
 }
 
-/** 7 Core Friends' favorite flower species & custom floral replies. */
-export const FRIEND_FAVORITE_FLOWERS: Readonly<
-  Record<FriendBondId, { speciesIds: readonly string[]; flowerLanguage: string }>
-> = {
-  dongdong: {
-    speciesIds: ['amber_sunflower', 'celestial_crown'],
-    flowerLanguage: '向阳而生的暖光，正好摆在小屋客厅窗台最显眼的位置！',
-  },
-  cuicuisha: {
-    speciesIds: ['bluebell', 'crystal_orchid'],
-    flowerLanguage: '清凉剔透的海洋蓝！摆在游艺机台旁打榜手感都变丝滑了！',
-  },
-  mingsu: {
-    speciesIds: ['star_lavender', 'night_rose'],
-    flowerLanguage: '沉静又神秘的星夜香气……很适合深夜推演卷宗时提神。',
-  },
-  xiaoyu: {
-    speciesIds: ['tulip_red', 'rainbow_glass'],
-    flowerLanguage: '炽烈又耀眼的色彩！拿去酿成花露，酒馆今晚头牌就是它！',
-  },
-  ramian: {
-    speciesIds: ['daisy_sun', 'mint_clover'],
-    flowerLanguage: '清新又治愈的田园花香，连熬汤的锅气都变得更温柔啦！',
-  },
-  rf_cui: {
-    speciesIds: ['lily_moon', 'night_rose'],
-    flowerLanguage: '月光与星辉交织的魔力波动……用来做魔法阵媒介再合适不过！',
-  },
-  lingxun: {
-    speciesIds: ['sakura_lotus', 'bluebell'],
-    flowerLanguage: '像极了海风吹过樱花渡口的气息，我会把它夹进航海日志里珍藏。',
-  },
-};
-
-export function isFriendFavoriteFlower(friendId: FriendBondId, speciesId: string): boolean {
-  return FRIEND_FAVORITE_FLOWERS[friendId]?.speciesIds.includes(speciesId) ?? false;
-}
-
-/** Gift a freshly harvested greenhouse flower bouquet directly to one of the 7 core friends. */
-export function giftFlowerBouquetToFriend(
-  friendId: FriendBondId,
-  speciesId: string,
-  speciesName: string,
-  rarity: RarityTier
-): {
-  ok: boolean;
-  isFavorite: boolean;
-  xpGained: number;
-  reply: string;
-  friendName: string;
-} {
-  const profile = FRIEND_BOND_PROFILES[friendId];
-  if (!profile) {
-    return { ok: false, isFavorite: false, xpGained: 0, reply: '未找到对应的亲友。', friendName: '' };
-  }
-  const baseXpByRarity: Record<RarityTier, number> = {
-    common: 60,
-    rare: 95,
-    epic: 135,
-    legendary: 185,
-  };
-  const isFavorite = isFriendFavoriteFlower(friendId, speciesId);
-  const st = loadGameplayLoopState();
-  const garlandMult = st.builtProjects.includes('starlight_garland') ? 1.2 : 1;
-  const xpGained = Math.round(
-    (baseXpByRarity[rarity] ?? 60) * (isFavorite ? 1.6 : 1) * garlandMult
-  );
-
-  const bondState = loadFriendBondState();
-  const prevRec = bondState[friendId] ?? { xp: 0, giftsGiven: 0 };
-  bondState[friendId] = {
-    ...prevRec,
-    xp: prevRec.xp + xpGained,
-    giftsGiven: prevRec.giftsGiven + 1,
-    lastGiftAt: Date.now(),
-  };
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(bondState));
-    } catch {
-      // ignore storage quota errors
-    }
-    window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
-  }
-
-  applyDailyLoopPillarOnState(st, 'flower');
-  applyDailyLoopPillarOnState(st, 'friend_gift');
-  saveGameplayLoopState(st);
-
-  const floralNote = FRIEND_FAVORITE_FLOWERS[friendId]?.flowerLanguage ?? '';
-  const reply = isFavorite
-    ? `哇，竟然是我最钟意的「${speciesName}」！${floralNote}（偏爱花束 · 羁绊 +${xpGained}）`
-    : `谢谢你亲手采摘并扎制的「${speciesName}」花束，香气清润又治愈！（羁绊 +${xpGained}）`;
-
-  return {
-    ok: true,
-    isFavorite,
-    xpGained,
-    reply,
-    friendName: profile.shortName,
-  };
-}
-
 /** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */
 export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
   const st = loadGameplayLoopState();
@@ -1221,12 +1147,37 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   if (!recipe) return { ok: false };
   const buffId = resolveRecipeMealBuffId(recipeId);
   const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === buffId) ?? DUNGEON_MEAL_BUFFS[0];
+
+  const prevRecipeId = st.equippedMealBuffId
+    ? st.equippedMealRecipeId ||
+      COOKING_RECIPES.find((r) => r.name === st.equippedMealRecipeName)?.id ||
+      null
+    : null;
+
   st.dishPantry[recipeId] = count - 1;
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
+  if (prevRecipeId) {
+    st.dishPantry[prevRecipeId] = (st.dishPantry[prevRecipeId] ?? 0) + 1;
+  }
+
   st.equippedMealBuffId = buff.id;
+  st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
   saveGameplayLoopState(st);
-  decrementCookedPantryCount(recipeId, 1);
+
+  if (prevRecipeId !== recipe.id) {
+    decrementCookedPantryCount(recipeId, 1);
+    if (prevRecipeId) {
+      const cookState = loadCookingState();
+      saveCookingState({
+        ...cookState,
+        cookedPantry: {
+          ...(cookState.cookedPantry ?? {}),
+          [prevRecipeId]: (cookState.cookedPantry?.[prevRecipeId] ?? 0) + 1,
+        },
+      });
+    }
+  }
   return { ok: true, buff, recipeName: recipe.name };
 }
 
@@ -1278,6 +1229,7 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
     }
     if (consumeMeal) {
       st.equippedMealBuffId = null;
+      st.equippedMealRecipeId = null;
       st.equippedMealRecipeName = null;
     }
   }
@@ -1301,7 +1253,7 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
 
 /** Gift a cooked dish from pantry to a core friend for huge Bond XP (+90 normal, +140 favorite!). */
 export function giftCookedDishToFriend(
-  friendId: FriendBondId,
+  friendId: FriendBondId | string,
   recipeId: string
 ): {
   ok: boolean;
@@ -1310,6 +1262,17 @@ export function giftCookedDishToFriend(
   reply: string;
   recipeName: string;
 } {
+  const canonicalId = resolveFriendBondId(friendId);
+  if (!canonicalId) {
+    return {
+      ok: false,
+      isFavorite: false,
+      xpGained: 0,
+      reply: '该居民暂不支持亲友羁绊送礼哦！',
+      recipeName: '',
+    };
+  }
+
   const st = loadGameplayLoopState();
   const count = st.dishPantry[recipeId] ?? 0;
   const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
@@ -1317,7 +1280,7 @@ export function giftCookedDishToFriend(
     return { ok: false, isFavorite: false, xpGained: 0, reply: '厨房便当盒里还没有这道料理哦！', recipeName: '' };
   }
 
-  const perk = FRIEND_PASSIVE_PERKS.find((p) => p.friendId === friendId);
+  const perk = FRIEND_PASSIVE_PERKS.find((p) => p.friendId === canonicalId);
   const combined = `${recipe.id} ${recipe.name}`.toLowerCase();
   const isFavorite = Boolean(
     perk?.favoriteRecipeKeywords.some((kw) => combined.includes(kw.toLowerCase()))
@@ -1332,8 +1295,8 @@ export function giftCookedDishToFriend(
   decrementCookedPantryCount(recipeId, 1);
 
   const bondState = loadFriendBondState();
-  const prevRec = bondState[friendId] ?? { xp: 0, giftsGiven: 0 };
-  bondState[friendId] = {
+  const prevRec = bondState[canonicalId] ?? { xp: 0, giftsGiven: 0 };
+  bondState[canonicalId] = {
     ...prevRec,
     xp: prevRec.xp + xpGained,
     giftsGiven: prevRec.giftsGiven + 1,
@@ -1348,7 +1311,7 @@ export function giftCookedDishToFriend(
     window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
   }
 
-  const profile = FRIEND_BOND_PROFILES[friendId];
+  const profile = FRIEND_BOND_PROFILES[canonicalId];
   const reply = isFavorite
     ? `天呐，你竟然亲手做了我最念叨的「${recipe.name}」！这火候与香气简直绝了，${profile.shortName}的专属被动特权都干劲十足！（羁绊 +${xpGained}）`
     : `哇，是你亲手在像素厨房烹制的「${recipe.name}」！还带着锅气与暖意，谢谢你的用心！（羁绊 +${xpGained}）`;
@@ -1406,16 +1369,12 @@ export function getMainStoryChapters(): readonly MainStoryChapter[] {
   const cookState = loadCookingState();
   const dungeonClears = loadDungeonClearRecords().length;
   const hallAttunedCount = readHallOfGodsAttunedCount();
-  const townMeta = loadTownMeta();
   const ach = getAllAchievementStatuses();
   const achUnlocked = ach.filter((a) => a.unlocked).length;
 
   const friendsLv2 = Object.values(bondState).filter((f) => f.xp >= 30).length;
   const friendsLv5 = Object.values(bondState).filter((f) => f.xp >= 260).length;
-  const k404Cleared = Boolean(
-    typeof window !== 'undefined' &&
-      window.localStorage?.getItem('dongdong_seaside_unlocked_v1') === 'true'
-  );
+  const k404Cleared = readSeasideTownUnlocked();
   const unlockedTowns = [
     k404Cleared,
     ...MYSTERY_SAVE_KEYS.map((k) => readMysteryClearedByKey(k)),
@@ -1429,7 +1388,7 @@ export function getMainStoryChapters(): readonly MainStoryChapter[] {
       title: `第一章 · 初识${townName}`,
       subtitle: '与亲友结缘 · 开启田园日常',
       objective: '与任意 2 位亲友羁绊达到 Lv.2，或亲手烹饪 1 道料理',
-      current: Math.min(2, friendsLv2 + (cookState.totalCooked > 0 ? 1 : 0)),
+      current: cookState.totalCooked > 0 ? 2 : Math.min(2, friendsLv2),
       target: 2,
       rewardCoins: 80,
     },
@@ -1456,10 +1415,7 @@ export function getMainStoryChapters(): readonly MainStoryChapter[] {
       title: '第四章 · 四域巡礼与羁绊满格',
       subtitle: '解锁全部外域 · 激活亲友终极特权',
       objective: '解锁 3 座外域小镇，或达成 2 位亲友满级羁绊 Lv.5',
-      current: Math.min(
-        3,
-        Math.max(unlockedTowns, friendsLv5 + (Object.keys(townMeta.caughtFish).length >= 5 ? 1 : 0))
-      ),
+      current: friendsLv5 >= 2 ? 3 : Math.min(3, Math.max(unlockedTowns, friendsLv5)),
       target: 3,
       rewardCoins: 380,
     },
@@ -1627,9 +1583,7 @@ export function getDynamicFriendCongratLine(
   if (st.builtProjects.length >= 1 && friendId === 'rf_cui') {
     return `小镇已落成 ${st.builtProjects.length} 座繁荣地标，星辉与人气都在汇聚——常来聊聊，商盟贵宾折扣随时为你留着。`;
   }
-  const seasideOpen =
-    typeof window !== 'undefined' &&
-    window.localStorage?.getItem('dongdong_seaside_unlocked_v1') === 'true';
+  const seasideOpen = readSeasideTownUnlocked();
   if (seasideOpen && friendId === 'dongdong') {
     return `K404 午夜列车的雾已经散了，潮汐灯塔海滨镇的班车随时可以出发——顺便也翻翻小镇护照里的五章主线进度吧。`;
   }

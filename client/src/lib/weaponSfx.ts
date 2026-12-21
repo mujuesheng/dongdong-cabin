@@ -1170,7 +1170,16 @@ class WeaponSfxEngine {
     const profile = resolveWeaponSfxProfile(weapon);
     const charge = Math.max(0, Math.min(1, options?.chargeRatio ?? 0));
     const step = ((comboStep % 3) + 3) % 3;
-    const meleeStyle = weapon.attackStyle === 'melee' ? resolveMeleeSlashStyle(weapon) : null;
+    const usesSignatureNonSlashSfx =
+      weapon.behavior === 'summonWhip' ||
+      weapon.weaponShape === 'whip' ||
+      weapon.weaponShape === 'yoyo' ||
+      weapon.weaponShape === 'pan' ||
+      weapon.weaponShape === 'guitar';
+    const meleeStyle =
+      weapon.attackStyle === 'melee' && !usesSignatureNonSlashSfx
+        ? resolveMeleeSlashStyle(weapon)
+        : null;
     const isHeavyWeapon =
       meleeStyle === 'hammer' ||
       meleeStyle === 'axe' ||
@@ -1303,6 +1312,18 @@ class WeaponSfxEngine {
       return;
     }
 
+    const playMeleeElementLayer = (tag: string, stepIdx: number) => {
+      if (!profile.layerClip) return;
+      this.playBufferClip(profile.layerClip, {
+        playbackRate: (profile.layerRate ?? 1) * (stepIdx === 1 ? 1.06 : stepIdx === 2 ? 0.9 : 1),
+        gain: (profile.layerGain ?? 0.22) * 0.65,
+        filterType: 'lowpass',
+        filterFreq: 1800,
+        throttleKey: `layer:${tag}:${stepIdx}`,
+        minIntervalMs: 28,
+      });
+    };
+
     // ---- 1. HAMMER / HEAVY SLAM 3-HIT CADENCE: 呼 (0) -> 呼 (1) -> 砰! (2) ----
     if (meleeStyle === 'hammer' || weapon.behavior === 'meleeSlam') {
       const isFinalSlam = step === 2 || Boolean(options?.isSlam);
@@ -1326,6 +1347,7 @@ class WeaponSfxEngine {
           throttleKey: `atk:hammer_body:s${step}`,
           minIntervalMs: 24,
         });
+        playMeleeElementLayer('hm', step);
         return;
       }
 
@@ -1348,6 +1370,7 @@ class WeaponSfxEngine {
         throttleKey: 'atk:hammer:slam_sub',
         minIntervalMs: 28,
       });
+      playMeleeElementLayer('hm', 2);
       return;
     }
 
@@ -1362,9 +1385,7 @@ class WeaponSfxEngine {
         this.playBufferClip('dagger_thrust', { playbackRate: 0.96, gain: 0.56, filterType: 'lowpass', filterFreq: 1950, throttleKey: 'atk:sw:2a', minIntervalMs: 24 });
         this.playBufferClip('sword_cut', { playbackRate: 0.82, gain: 0.4, filterType: 'lowpass', filterFreq: 1500, throttleKey: 'atk:sw:2b', minIntervalMs: 24 });
       }
-      if (profile.layerClip) {
-        this.playBufferClip(profile.layerClip, { playbackRate: (profile.layerRate ?? 1) * (step === 1 ? 1.06 : step === 2 ? 0.9 : 1), gain: (profile.layerGain ?? 0.22) * 0.65, filterType: 'lowpass', filterFreq: 1800, throttleKey: `layer:sw:${step}`, minIntervalMs: 28 });
-      }
+      playMeleeElementLayer('sw', step);
       return;
     }
 
@@ -1378,6 +1399,7 @@ class WeaponSfxEngine {
         this.playBufferClip('heavy_cleave', { playbackRate: 1.06, gain: 0.56, filterType: 'lowpass', filterFreq: 1850, throttleKey: 'atk:kt:2a', minIntervalMs: 24 });
         this.playBufferClip('sword_cut', { playbackRate: 0.9, gain: 0.42, filterType: 'lowpass', filterFreq: 1700, throttleKey: 'atk:kt:2b', minIntervalMs: 24 });
       }
+      playMeleeElementLayer('kt', step);
       return;
     }
 
@@ -1391,6 +1413,7 @@ class WeaponSfxEngine {
         this.playBufferClip('sword_cut', { playbackRate: 1.12, gain: 0.54, filterType: 'lowpass', filterFreq: 1950, throttleKey: 'atk:dg:2a', minIntervalMs: 24 });
         this.playBufferClip('dagger_thrust', { playbackRate: 0.92, gain: 0.42, filterType: 'lowpass', filterFreq: 1650, throttleKey: 'atk:dg:2b', minIntervalMs: 24 });
       }
+      playMeleeElementLayer('dg', step);
       return;
     }
 
@@ -1405,6 +1428,7 @@ class WeaponSfxEngine {
         this.playBufferClip('heavy_cleave', { playbackRate: 0.8, gain: 0.66, filterType: 'lowpass', filterFreq: 1500, throttleKey: 'atk:ax:2a', minIntervalMs: 26 });
         this.playBufferClip('hit_heavy', { playbackRate: 0.86, gain: 0.36, filterType: 'lowpass', filterFreq: 900, throttleKey: 'atk:ax:2b', minIntervalMs: 26 });
       }
+      playMeleeElementLayer('ax', step);
       return;
     }
 
@@ -1419,6 +1443,7 @@ class WeaponSfxEngine {
         this.playBufferClip('heavy_cleave', { playbackRate: 0.76, gain: 0.66, filterType: 'lowpass', filterFreq: 1450, throttleKey: 'atk:gs:2a', minIntervalMs: 26 });
         this.playBufferClip('hammer_smash', { playbackRate: 0.94, gain: 0.38, filterType: 'lowpass', filterFreq: 1150, throttleKey: 'atk:gs:2b', minIntervalMs: 26 });
       }
+      playMeleeElementLayer('gs', step);
       return;
     }
 
@@ -1433,6 +1458,7 @@ class WeaponSfxEngine {
         this.playBufferClip('heavy_cleave', { playbackRate: 0.84, gain: 0.62, filterType: 'lowpass', filterFreq: 1550, throttleKey: 'atk:sc:2a', minIntervalMs: 26 });
         this.playBufferClip('magic_arcane', { playbackRate: 0.72, gain: 0.36, filterType: 'lowpass', filterFreq: 1200, throttleKey: 'atk:sc:2b', minIntervalMs: 26 });
       }
+      playMeleeElementLayer('sc', step);
       return;
     }
 
@@ -1446,6 +1472,7 @@ class WeaponSfxEngine {
         this.playBufferClip('throw_whoosh', { playbackRate: 1.14, gain: 0.52, filterType: 'lowpass', filterFreq: 1750, throttleKey: 'atk:sp:2a', minIntervalMs: 24 });
         this.playBufferClip('sword_cut', { playbackRate: 0.94, gain: 0.5, filterType: 'lowpass', filterFreq: 1800, throttleKey: 'atk:sp:2b', minIntervalMs: 24 });
       }
+      playMeleeElementLayer('sp', step);
       return;
     }
 
@@ -1459,6 +1486,7 @@ class WeaponSfxEngine {
         this.playBufferClip('music_strum', { playbackRate: 1.14, gain: 0.46, filterType: 'lowpass', filterFreq: 2050, throttleKey: 'atk:fn:2a', minIntervalMs: 24 });
         this.playBufferClip('throw_whoosh', { playbackRate: 1.1, gain: 0.44, filterType: 'lowpass', filterFreq: 1750, throttleKey: 'atk:fn:2b', minIntervalMs: 24 });
       }
+      playMeleeElementLayer('fn', step);
       return;
     }
 

@@ -246,16 +246,16 @@ function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
 }
 
 const LIVING_BOXES: HotspotBox[] = [
-  { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 56, walkX: 56, walkY: 234 },
-  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 26, walkX: 116, walkY: 224 },
-  { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 20, walkX: 212, walkY: 226 },
+  { id: 'door', label: '走出小屋', x: 32, y: 76, w: 40, h: 136, tx: 52, ty: 68, walkX: 56, walkY: 234 },
+  { id: 'bookshelf', label: EDITION.hasStudyFeatures ? '书架·资料' : '书架·百科', x: 74, y: 42, w: 82, h: 154, tx: 115, ty: 74, walkX: 116, walkY: 224 },
+  { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 44, walkX: 212, walkY: 226 },
   { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
-  { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 26, walkX: 298, walkY: 220 },
-  { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 24, walkX: 384, walkY: 224 },
+  { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 44, walkX: 298, walkY: 220 },
+  { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
-  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 54, walkX: 508, walkY: 236 },
-  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 569, ty: 18, walkX: 512, walkY: 256 },
+  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 58, walkX: 508, walkY: 236 },
+  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 562, ty: 78, walkX: 512, walkY: 256 },
   { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
   { id: 'vinyl', label: '唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
@@ -273,12 +273,12 @@ const LOFT_BOXES: HotspotBox[] = [
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 60, walkX: 56, walkY: 236 },
-  { id: 'trophyCase', label: '传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 64, walkX: 134, walkY: 232 },
-  { id: 'specimenCase', label: '海洋贝壳与水族柜', x: 198, y: 88, w: 88, h: 114, tx: 242, ty: 70, walkX: 236, walkY: 234 },
-  { id: 'telescope', label: '穹顶望远镜与星象仪', x: 288, y: 128, w: 98, h: 132, tx: 337, ty: 110, walkX: 282, walkY: 236 },
-  { id: 'archiveWall', label: 'K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 58, walkX: 446, walkY: 234 },
-  { id: 'starTea', label: '星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 558, ty: 68, walkX: 564, walkY: 272 },
+  { id: 'toLiving', label: '回一楼客厅', x: 14, y: 80, w: 56, h: 128, tx: 42, ty: 72, walkX: 56, walkY: 236 },
+  { id: 'trophyCase', label: '传奇兵器与奖杯柜', x: 72, y: 82, w: 124, h: 120, tx: 134, ty: 72, walkX: 134, walkY: 232 },
+  { id: 'specimenCase', label: '海洋贝壳与水族柜', x: 196, y: 74, w: 94, h: 128, tx: 242, ty: 72, walkX: 236, walkY: 234 },
+  { id: 'telescope', label: '穹顶望远镜与星象仪', x: 294, y: 126, w: 94, h: 134, tx: 340, ty: 112, walkX: 306, walkY: 244 },
+  { id: 'archiveWall', label: 'K404档案与画廊墙', x: 394, y: 76, w: 104, h: 126, tx: 446, ty: 68, walkX: 446, walkY: 234 },
+  { id: 'starTea', label: '星夜观星茶座', x: 504, y: 86, w: 108, h: 174, tx: 538, ty: 76, walkX: 564, walkY: 272 },
 ];
 
 const indoorPixelcorePresetCache = new Map<string, PixelcoreLightingPreset>();
@@ -3906,12 +3906,12 @@ export function PixelRoomInterior({
         </div>
       )}
 
-      {/* Dialogue Box (Top-aligned & Compact so characters/furniture below stay unobstructed) */}
+      {/* Dialogue Box (Positioned cleanly below top HUD & top-left quest badge so characters/furniture below stay unobstructed) */}
       {dialogue && (
         <div
           data-gamepad-scope="modal"
           onClick={() => setDialogue(null)}
-          className="stardew-wood fixed top-[max(3.25rem,calc(var(--safe-top)+2.9rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-[max(3rem,calc(var(--safe-top)+2.65rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
+          className="stardew-wood fixed top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
         >
           <div className="flex items-start gap-2.5">
             <PixelPortrait

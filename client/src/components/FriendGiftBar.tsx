@@ -5,7 +5,6 @@ import {
   getFriendBondInfo,
   giveFriendGift,
   isBondableFriend,
-  type FriendBondId,
   type FriendBondInfo,
   type FriendGiftId,
   type FriendReactionAction,
@@ -15,6 +14,7 @@ import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getPantryDishList,
   giftCookedDishToFriend,
+  recordDailyLoopPillar,
 } from '../lib/townGameplayLoop';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -132,6 +132,8 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       return;
     }
 
+    recordDailyLoopPillar('friend_gift');
+
     if (res.leveledUp) {
       soundEngine.playLevelUp();
       flashNotice(
@@ -159,7 +161,9 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
     onGiftComplete?.(giftPayload);
   };
 
-  const friendPerk = FRIEND_PASSIVE_PERKS.find((p) => p.friendId === npcId) ?? null;
+  const friendPerk = info.friendId
+    ? FRIEND_PASSIVE_PERKS.find((p) => p.friendId === info.friendId) ?? null
+    : null;
 
   const bestCookedDish = (() => {
     if (pantryDishes.length === 0) return null;
@@ -179,10 +183,10 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
 
   const handleGiftCookedDish = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!bestCookedDish) return;
+    if (!bestCookedDish || !info.friendId) return;
     const prevLevel = info.level;
     const res = giftCookedDishToFriend(
-      npcId as FriendBondId,
+      info.friendId,
       bestCookedDish.entry.recipe.id
     );
     const nextInfo = getFriendBondInfo(npcId);

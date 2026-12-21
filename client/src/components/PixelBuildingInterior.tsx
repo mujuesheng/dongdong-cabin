@@ -74,6 +74,7 @@ import {
 } from './RfMagicShopModal';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 
 export interface PixelBuildingInteriorProps {
   buildingId: BuildingInteriorId;
@@ -101,6 +102,22 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+function getLocalDateKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const TAVERN_PLAYER_CLONE_PATRON_ID: Readonly<Partial<Record<CharacterConfig['species'], string>>> = {
+  dongdong: 'npc_dongdong',
+  cuicuisha: 'npc_cuicuisha',
+  lingxun: 'npc_lingxun',
+  xiaoyu: 'npc_xiaoyu',
+  ramian: 'patron_ramian',
+  rf_cui: 'patron_rf_cui',
+};
+
 export function PixelBuildingInterior({
   buildingId,
   character,
@@ -127,7 +144,7 @@ export function PixelBuildingInterior({
   const [tavernGachaOpen, setTavernGachaOpen] = useState(false);
   const [claimedCommissions, setClaimedCommissions] = useState<Record<string, boolean>>(() => {
     try {
-      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayKey = getLocalDateKey();
       const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
       return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
     } catch {
@@ -135,43 +152,52 @@ export function PixelBuildingInterior({
     }
   });
 
+  const playerClonePatronId = TAVERN_PLAYER_CLONE_PATRON_ID[character.species];
   const tavernPatrons: readonly TavernDynamicPatron[] =
     buildingId === 'tavern_interior'
-      ? livingSnapshot.tavernPatrons.filter(
-          (p) => !(character.species === 'dongdong' && p.id === 'npc_dongdong')
-        )
+      ? livingSnapshot.tavernPatrons.filter((p) => p.id !== playerClonePatronId)
       : buildingId === 'ramen_interior'
         ? livingSnapshot.ramenPatrons.filter(
             (p) => !(character.species === 'mingsu' && p.id === 'npc_mingsu')
           )
         : [];
 
+  const filteredBaseHotspots = baseHotspots.filter(
+    (sp) => sp.kind !== 'npc' || !sp.npcId || !livingSnapshot.absentInteriorNpcs.has(sp.npcId)
+  );
+
   const hotspots: readonly InteriorHotspotDef[] =
     buildingId === 'tavern_interior' || buildingId === 'ramen_interior'
       ? [
-          ...baseHotspots,
-          ...tavernPatrons.map((p): InteriorHotspotDef => ({
-            id: p.id,
-            emoji: '◆',
-            label: `${p.name}（${p.activityLabel}）`,
-            shortLabel: p.shortName,
-            subLabel: p.activityLabel,
-            x: Math.round(p.x - 18),
-            y: Math.round(p.y - 44),
-            w: 36,
-            h: 50,
-            tagX: p.x,
-            tagY: Math.round(p.y - 56),
-            walkX: Math.max(46, Math.min(594, p.x + (p.facing === 'right' ? 24 : -24))),
-            walkY: Math.max(248, Math.min(324, p.y + 16)),
-            accent: p.accent,
-            kind: 'npc',
-            npcId: p.id,
-          })),
+          ...filteredBaseHotspots,
+          ...tavernPatrons.map((p): InteriorHotspotDef => {
+            const rawWalkX = Math.max(46, Math.min(594, p.x + (p.facing === 'right' ? 24 : -24)));
+            const rawWalkY = Math.max(248, Math.min(324, p.y + 16));
+            const safeWalk = findNearestWalkable(rawWalkX, rawWalkY, collisionMap, 64) ?? {
+              x: rawWalkX,
+              y: rawWalkY,
+            };
+            return {
+              id: p.id,
+              emoji: '◆',
+              label: `${p.name}（${p.activityLabel}）`,
+              shortLabel: p.shortName,
+              subLabel: p.activityLabel,
+              x: Math.round(p.x - 18),
+              y: Math.round(p.y - 44),
+              w: 36,
+              h: 50,
+              tagX: p.x,
+              tagY: Math.round(p.y - 56),
+              walkX: safeWalk.x,
+              walkY: safeWalk.y,
+              accent: p.accent,
+              kind: 'npc',
+              npcId: p.id,
+            };
+          }),
         ]
-      : baseHotspots.filter(
-          (sp) => sp.kind !== 'npc' || !sp.npcId || !livingSnapshot.absentInteriorNpcs.has(sp.npcId)
-        );
+      : filteredBaseHotspots;
 
   const npcs = staticNpcs.filter((n) => !livingSnapshot.absentInteriorNpcs.has(n.id));
 
@@ -222,6 +248,7 @@ export function PixelBuildingInterior({
   const petRepathAtRef = useRef<number>(0);
   const pendingHotspotRef = useRef<InteriorHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false });
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -457,7 +484,11 @@ export function PixelBuildingInterior({
 
       // 2. Interior-Exclusive Furry NPC OR Living Windwhisper Tavern Patron -> Greet + Daily Gift + Dialog!
       if (spot.kind === 'npc' && spot.npcId) {
-        const staticNpc = BUILDING_INTERIOR_NPCS[curBuilding].find((n) => n.id === spot.npcId);
+        const rawStaticNpc = BUILDING_INTERIOR_NPCS[curBuilding].find((n) => n.id === spot.npcId);
+        const staticNpc =
+          rawStaticNpc && !absentInteriorNpcsRef.current.has(rawStaticNpc.id)
+            ? rawStaticNpc
+            : undefined;
         const dynamicPatron = !staticNpc
           ? tavernPatronsRef.current.find((p) => p.id === spot.npcId)
           : undefined;
@@ -964,6 +995,15 @@ export function PixelBuildingInterior({
             '球心浮现一朵翠绿幸运草：「今天适合逛夜市、泡温泉和交新朋友」',
           ];
           const msg = fortunes[Math.floor(now / 137) % fortunes.length]!;
+          startPlayerAction({
+            kind: 'telescope_peek',
+            x: 508,
+            y: 282,
+            facing: 'right',
+            startedAt: now,
+            label: '翻阅魔导书架与占卜水晶球',
+            propId: 'fortuneOrb',
+          });
           vfxRef.current.spawnSparkBurst(518, 182, '#c084fc', 18, msg);
           koiRef.current?.burst(518 / INTERIOR_W, 182 / INTERIOR_H, '#a78bfa', { count: 18 });
           return;
@@ -1064,7 +1104,17 @@ export function PixelBuildingInterior({
   }, [onTriggerSpecial]);
 
   const handleHotspotClick = (spot: InteriorHotspotDef, immediate = false) => {
-    if (activeNpcDialog || logbookModalOpen) return;
+    if (
+      activeNpcDialog ||
+      activeCameo ||
+      logbookModalOpen ||
+      tavernBoardOpen ||
+      tavernGachaOpen ||
+      magicShopModalTab ||
+      emoteBarOpen
+    ) {
+      return;
+    }
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1110,7 +1160,9 @@ export function PixelBuildingInterior({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+        if (e.defaultPrevented || document.documentElement.dataset.titleScreenOpen === 'true') {
+          return;
+        }
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -1148,18 +1200,20 @@ export function PixelBuildingInterior({
           e.preventDefault();
           soundEngine.playClick();
           setEmoteBarOpen(false);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
         } else {
           const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
             (el) => !el.hasAttribute('data-interior-inline-dialog')
           );
           if (hasExternalDialog) return;
-          e.preventDefault();
-          soundEngine.playDoorOpen();
-          onExitRef.current();
+          if (playerActionRef.current) {
+            e.preventDefault();
+            soundEngine.playClick();
+            clearPlayerActionRef.current();
+          } else {
+            e.preventDefault();
+            soundEngine.playDoorOpen();
+            onExitRef.current();
+          }
         }
         return;
       }
@@ -1167,6 +1221,7 @@ export function PixelBuildingInterior({
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
         modalOpenRef.current ||
+        emoteBarOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"]'))
       ) {
@@ -1182,6 +1237,14 @@ export function PixelBuildingInterior({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter' || k === ' ') {
+        const targetEl = e.target as HTMLElement | null;
+        if (
+          (k === 'enter' || k === ' ') &&
+          targetEl &&
+          Boolean(targetEl.closest('button, a, [role="button"]'))
+        ) {
+          return;
+        }
         const av = avatarRef.current;
         const spots = effectiveHotspotsRef.current;
         let closest: InteriorHotspotDef | null = null;
@@ -1223,6 +1286,141 @@ export function PixelBuildingInterior({
     };
   }, []);
 
+  // Native Gamepad movement & interaction inside building interiors
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+    };
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const hasExternalDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        (el) => !el.hasAttribute('data-interior-inline-dialog')
+      );
+      if (
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        activeCameoRef.current ||
+        tavernGachaOpenRef.current ||
+        magicShopModalTabRef.current ||
+        hasExternalDialog
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel) {
+        if (tavernBoardOpenRef.current) {
+          soundEngine.playClick();
+          setTavernBoardOpen(false);
+          return;
+        }
+        if (logbookModalOpenRef.current) {
+          soundEngine.playClick();
+          setLogbookModalOpen(false);
+          return;
+        }
+        if (activeNpcDialogRef.current) {
+          soundEngine.playClick();
+          setActiveNpcDialog(null);
+          return;
+        }
+        if (emoteBarOpenRef.current) {
+          soundEngine.playClick();
+          setEmoteBarOpen(false);
+          return;
+        }
+        if (playerActionRef.current) {
+          soundEngine.playClick();
+          clearPlayerActionRef.current();
+          return;
+        }
+      }
+
+      if (modalOpenRef.current || emoteBarOpenRef.current) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        const av = avatarRef.current;
+        const spots = effectiveHotspotsRef.current;
+        let closest: InteriorHotspotDef | null = null;
+        let best = 74;
+        for (const sp of spots) {
+          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+          if (d < best) {
+            best = d;
+            closest = sp;
+          }
+        }
+        if (closest) {
+          activateHotspotRef.current(closest);
+        }
+      }
+
+      if (snap.justPressed.spell) {
+        soundEngine.playClick();
+        setEmoteBarOpen((v) => !v);
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
+    };
+  }, []);
+
   // Main 60fps Koi-Density Native 1280×720 Render & Physics Loop
   useEffect(() => {
     let rafId = 0;
@@ -1248,20 +1446,26 @@ export function PixelBuildingInterior({
       }
       const activeAction = playerActionRef.current;
 
+      const inputBlocked =
+        modalOpenRef.current ||
+        emoteBarOpenRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"]'));
+
       // Movement & A* pathing
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (!modalOpenRef.current) {
+      } else if (!inputBlocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
@@ -1418,7 +1622,17 @@ export function PixelBuildingInterior({
 
   // Click-to-walk on room floor + pat companion pet
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activeNpcDialog || logbookModalOpen) return;
+    if (
+      activeNpcDialog ||
+      activeCameo ||
+      logbookModalOpen ||
+      tavernBoardOpen ||
+      tavernGachaOpen ||
+      magicShopModalTab ||
+      emoteBarOpen
+    ) {
+      return;
+    }
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const r = svg.getBoundingClientRect();
@@ -1463,19 +1677,29 @@ export function PixelBuildingInterior({
   };
 
   const handleTriggerInteriorCameo = useCallback(
-    (kind: 'ramen' | 'tavern') => {
+    (kind: 'ramen' | 'tavern' | 'magic_shop') => {
       if (kind === 'tavern') {
         soundEngine.playTavernClink();
+      } else if (kind === 'magic_shop') {
+        soundEngine.playMagicSparkle();
       }
-      const res = triggerFriendCameo(
-        kind === 'ramen' ? 'ramen_rfcui_ramian_duo' : 'tavern_mingsu_lingxun_toast'
-      );
+      const res =
+        kind === 'magic_shop'
+          ? triggerFriendCameo('rainy_magic_bookstore_eavesdrop', {
+              secretConditionMet:
+                skyModeRef.current === 'night' ||
+                livingSnapshot.dialogueContext?.weather === 'rain',
+            })
+          : triggerFriendCameo(
+              kind === 'ramen' ? 'ramen_rfcui_ramian_duo' : 'tavern_mingsu_lingxun_toast'
+            );
       setActiveNpcDialog(null);
       setTavernBoardOpen(false);
+      setMagicShopModalTab(null);
       setActiveCameo(res);
       setCoins(getTownHoneyCoins());
     },
-    []
+    [livingSnapshot.dialogueContext?.weather]
   );
 
   const cycleNpcLine = () => {
@@ -1737,6 +1961,17 @@ export function PixelBuildingInterior({
                   <span>午夜碰杯彩蛋</span>
                 </button>
               )}
+            {buildingId === 'magic_shop_interior' &&
+              (playerAction.propId === 'fortuneOrb' || playerAction.propId === 'bardStage') && (
+                <button
+                  type="button"
+                  onClick={() => handleTriggerInteriorCameo('magic_shop')}
+                  className="px-btn px-btn-accent inline-flex items-center gap-1"
+                >
+                  <PixelUiIcon name="rain" size={12} />
+                  <span>魔导书架彩蛋</span>
+                </button>
+              )}
             {playerAction.secondaryLabel && (
               <button
                 type="button"
@@ -1967,16 +2202,21 @@ export function PixelBuildingInterior({
         >
           <div
             data-no-fullscreen="true"
-            className="px-modal w-full max-w-md"
+            className="px-modal w-full max-w-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="paw" size={16} className="shrink-0" />
-                <span className="truncate text-sm font-black">
-                  {activeNpcDialog.npc.name}
+            <div className="px-modal-head flex-nowrap items-start gap-2 sm:items-center">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <PixelUiIcon name="paw" size={16} className="shrink-0" />
+                  <span className="truncate text-sm font-black">
+                    {activeNpcDialog.npc.name}
+                  </span>
                 </span>
-                <span className="px-plate max-w-[45%] shrink-0 truncate text-[10px]">
+                <span
+                  title={activeNpcDialog.npc.title}
+                  className="px-plate max-w-full min-w-0 truncate text-[10px] leading-tight"
+                >
                   {activeNpcDialog.npc.title}
                 </span>
               </div>
@@ -2032,68 +2272,83 @@ export function PixelBuildingInterior({
                 }}
               />
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {buildingId === 'ramen_interior' && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {buildingId === 'ramen_interior' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerInteriorCameo('ramen')}
+                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                    >
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>星辉控温彩蛋</span>
+                    </button>
+                  )}
+
+                  {buildingId === 'tavern_interior' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerInteriorCameo('tavern')}
+                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                    >
+                      <PixelUiIcon name="crown" size={12} />
+                      <span>午夜碰杯彩蛋</span>
+                    </button>
+                  )}
+
+                  {buildingId === 'magic_shop_interior' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTriggerInteriorCameo('magic_shop')}
+                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                    >
+                      <PixelUiIcon name="rain" size={12} />
+                      <span>魔导书架彩蛋</span>
+                    </button>
+                  )}
+
+                  {activeNpcDialog.npc.specialAction && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playSecretUnlock();
+                        const specialId = activeNpcDialog.npc.specialAction!.specialId;
+                        setActiveNpcDialog(null);
+                        if (specialId === 'rf_magic_shop') {
+                          setMagicShopModalTab('shop');
+                        } else if (onTriggerSpecial) {
+                          onTriggerSpecial(specialId);
+                        }
+                      }}
+                      className="px-btn px-btn-accent inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
+                    >
+                      <PixelUiIcon name="sparkle" size={12} />
+                      <span>{stripLeadingEmoji(activeNpcDialog.npc.specialAction.label)}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => handleTriggerInteriorCameo('ramen')}
-                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                    onClick={cycleNpcLine}
+                    className="px-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap px-2.5 py-1.5 text-xs"
                   >
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>星辉控温彩蛋</span>
+                    <PixelUiIcon name="emote" size={13} />
+                    <span>继续聊聊</span>
                   </button>
-                )}
 
-                {buildingId === 'tavern_interior' && (
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerInteriorCameo('tavern')}
-                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
-                  >
-                    <PixelUiIcon name="crown" size={12} />
-                    <span>午夜碰杯彩蛋</span>
-                  </button>
-                )}
-
-                {activeNpcDialog.npc.specialAction && (
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playSecretUnlock();
-                      const specialId = activeNpcDialog.npc.specialAction!.specialId;
+                      soundEngine.playClick();
                       setActiveNpcDialog(null);
-                      if (specialId === 'rf_magic_shop') {
-                        setMagicShopModalTab('shop');
-                      } else if (onTriggerSpecial) {
-                        onTriggerSpecial(specialId);
-                      }
                     }}
-                    className="px-btn px-btn-accent inline-flex items-center gap-1 px-3 py-1.5 text-xs"
+                    className="px-btn shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
                   >
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>{stripLeadingEmoji(activeNpcDialog.npc.specialAction.label)}</span>
+                    再见
                   </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={cycleNpcLine}
-                  className="px-btn inline-flex items-center gap-1 px-3 py-1.5 text-xs"
-                >
-                  <PixelUiIcon name="emote" size={13} />
-                  <span>继续聊聊</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setActiveNpcDialog(null);
-                  }}
-                  className="px-btn px-3 py-1.5 text-xs"
-                >
-                  再见
-                </button>
+                </div>
               </div>
             </div>
           </div>
@@ -2215,7 +2470,7 @@ export function PixelBuildingInterior({
                             const nextMap = { ...claimedCommissions, [c.id]: true };
                             setClaimedCommissions(nextMap);
                             try {
-                              const todayKey = new Date().toISOString().slice(0, 10);
+                              const todayKey = getLocalDateKey();
                               localStorage.setItem(`dongdong_tavern_comm_${todayKey}`, JSON.stringify(nextMap));
                             } catch {
                               // ignore storage quota

@@ -289,9 +289,10 @@ function readGomokuTotalWins(): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem(GOMOKU_STATS_STORAGE_KEY);
     if (!raw) return 0;
-    const parsed = JSON.parse(raw) as { wins?: unknown } | null;
-    if (parsed && typeof parsed.wins === 'number' && Number.isFinite(parsed.wins)) {
-      return Math.max(0, Math.floor(parsed.wins));
+    const parsed = JSON.parse(raw) as { totalWins?: unknown; wins?: unknown } | null;
+    const val = parsed?.totalWins ?? parsed?.wins;
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return Math.max(0, Math.floor(val));
     }
     return 0;
   } catch {
@@ -458,9 +459,16 @@ function readRacerFinishedTracks(): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem(RACER_BEST_STORAGE_KEY);
     if (!raw) return 0;
-    const parsed = JSON.parse(raw) as Record<string, { bestTime?: unknown }> | null;
+    const parsed = JSON.parse(raw) as Record<
+      string,
+      { bestTimeSec?: unknown; bestTime?: unknown }
+    > | null;
     if (!parsed || typeof parsed !== 'object') return 0;
-    return Object.values(parsed).filter((e) => e && typeof e.bestTime === 'number' && e.bestTime > 0).length;
+    return Object.values(parsed).filter((e) => {
+      if (!e || typeof e !== 'object') return false;
+      const t = e.bestTimeSec ?? e.bestTime;
+      return typeof t === 'number' && Number.isFinite(t) && t > 0;
+    }).length;
   } catch {
     return 0;
   }
@@ -822,7 +830,11 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     getProgress: () => {
       const hollow = readHollowSaveSnapshot();
       const explored = loadExplorationProgress();
-      return hollow.bossDefeated || explored.includes('dungeon') ? 1 : 0;
+      return hollow.bossDefeated ||
+        loadDungeonClearRecords().length > 0 ||
+        explored.includes('dungeon')
+        ? 1
+        : 0;
     },
   },
   {
@@ -1148,7 +1160,7 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
   },
   EDITION.isPureGame
     ? {
-        id: 'arcade_cipher_solver',
+        id: 'arcade_cipher_master',
         category: 'arcade',
         emoji: '◆',
         title: '星穹密室破译师',

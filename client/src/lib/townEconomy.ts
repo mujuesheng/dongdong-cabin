@@ -993,18 +993,50 @@ function hasBuiltProsperityProjectDirect(projectId: string): boolean {
   }
 }
 
+function getLocalDateKeyDirect(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readTodayDailyFortuneBlessingIdDirect(): string | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      dailyFortuneBlessing?: { date?: unknown; blessingId?: unknown } | null;
+    } | null;
+    const rec = parsed?.dailyFortuneBlessing;
+    if (
+      rec &&
+      typeof rec === 'object' &&
+      rec.date === getLocalDateKeyDirect() &&
+      typeof rec.blessingId === 'string'
+    ) {
+      return rec.blessingId;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function getArcadeCoinMultiplierDirect(): number {
   const xp = readFriendBondXpDirect('cuicuisha');
   const friendMult = xp >= 260 ? 1.2 : xp >= 80 ? 1.1 : 1;
   const archMult = hasBuiltProsperityProjectDirect('arcade_neon_arch') ? 1.15 : 1;
-  return friendMult * archMult;
+  const fortuneMult = readTodayDailyFortuneBlessingIdDirect() === 'arcade_luck' ? 1.15 : 1;
+  return friendMult * archMult * fortuneMult;
 }
 
 function getFishingRarityBoostDirect(): number {
   const xp = readFriendBondXpDirect('lingxun');
   const friendBoost = xp >= 260 ? 0.35 : xp >= 80 ? 0.15 : 0;
   const fountainBoost = hasBuiltProsperityProjectDirect('golden_fountain') ? 0.1 : 0;
-  return friendBoost + fountainBoost;
+  const fortuneBoost = readTodayDailyFortuneBlessingIdDirect() === 'fishing_tide' ? 0.15 : 0;
+  return friendBoost + fountainBoost + fortuneBoost;
 }
 
 /**

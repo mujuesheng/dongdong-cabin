@@ -6047,11 +6047,19 @@ export function LyingFlatGame({
           </div>
         )}
 
-        {/* Crisp Floating Hotkey Upgrade Feedback Toast ([1] / [2] / [3]) */}
+        {/* Crisp Floating Hotkey Upgrade Feedback Toast ([1] / [2] / [3]) — anchored top-center below event banner so it never overlaps the bottom Build Menu */}
         {hud.phase === 'playing' && hotkeyToast && (
           <div
             key={hotkeyToast.seq}
-            className={`px-hud-bar pointer-events-none absolute bottom-24 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 px-4 py-1.5 text-xs font-black tracking-wide transition-all duration-150 ${
+            className={`px-hud-bar pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[min(440px,calc(100%-24px))] -translate-x-1/2 items-center gap-1.5 px-4 py-1.5 text-xs font-black tracking-wide transition-all duration-150 lg:max-w-[min(440px,calc(100%-468px))] ${
+              hud.bannerText
+                ? cameraDockCollapsed
+                  ? 'top-[182px] lg:top-14'
+                  : 'top-[186px] lg:top-14'
+                : cameraDockCollapsed
+                  ? 'top-[142px] lg:top-3'
+                  : 'top-[146px] lg:top-3'
+            } ${
               hotkeyToast.tone === 'success'
                 ? '!text-emerald-200'
                 : hotkeyToast.tone === 'warn'

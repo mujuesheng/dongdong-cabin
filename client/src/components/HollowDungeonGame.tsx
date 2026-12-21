@@ -1839,6 +1839,7 @@ export function HollowDungeonGame({
     round?: number;
     totalRounds?: number;
     honeyEarned?: number;
+    queueRelicDraft?: boolean;
     talentChoices: TalentKey[];
     weaponChoices: FurryWeaponDef[];
     talentPicked: TalentKey | null;
@@ -2051,6 +2052,7 @@ export function HollowDungeonGame({
     isFresh: boolean;
   } | null>(null);
   const victoryCertTimerRef = useRef<number | null>(null);
+  const inFloorTransitionSwapRef = useRef(false);
   const [showInstructor, setShowInstructor] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
@@ -3532,9 +3534,11 @@ export function HollowDungeonGame({
 
     if (key === 'summonMastery') {
       const cls = classRef.current;
+      const prevLv = Math.min(SUMMON_SLOT_STEPS.length - 1, Math.max(0, next.summonMastery - 1));
       const lv = Math.min(SUMMON_SLOT_STEPS.length - 1, next.summonMastery);
       if (cls === 'summoner') {
-        sim.maxSummonSlots = SUMMON_SLOT_STEPS[lv];
+        const slotDelta = Math.max(0, SUMMON_SLOT_STEPS[lv] - SUMMON_SLOT_STEPS[prevLv]);
+        sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + slotDelta);
         sim.minionTrackRange = 210 + lv * 100;
         spawnText(
           sim.px,
@@ -3566,7 +3570,8 @@ export function HollowDungeonGame({
           true
         );
       } else if (cls === 'student') {
-        sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, 2 + lv * 2);
+        const slotDelta = lv > prevLv ? 2 : 0;
+        sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + slotDelta);
         sim.minionTrackRange = 210 + lv * 60;
         spawnText(
           sim.px,
@@ -3992,6 +3997,23 @@ export function HollowDungeonGame({
     };
   };
 
+  const resetTransientFloorAndRunState = (sim: typeof simRef.current) => {
+    if (victoryCertTimerRef.current !== null) {
+      window.clearTimeout(victoryCertTimerRef.current);
+      victoryCertTimerRef.current = null;
+    }
+    sim.secretWallsByRoom = {};
+    sim.secretWall = null;
+    sim.hitstopMs = 0;
+    sim.invulnMs = 0;
+    sim.dashInvulnMs = 0;
+    sim.deathSequence = null;
+    if (!inFloorTransitionSwapRef.current) {
+      sim.floorTransition = null;
+      setWebGL2ManualTransition(canvasRef.current, null);
+    }
+  };
+
   const loadFloor = (
     stage: DungeonStage,
     subFloor: DungeonSubFloor,
@@ -4038,6 +4060,7 @@ export function HollowDungeonGame({
     floorProgressRef.current = freshProg;
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.droppedWeaponsByRoom = {};
     sim.clearChestsByRoom = {};
     sim.pedestalOffersByRoom = {};
@@ -4046,8 +4069,11 @@ export function HollowDungeonGame({
     sim.enemyRemainingHp = {};
     sim.brokenDestructibleIds.clear();
     setRoomsWithUnopenedChest([]);
-    if (healBonus > 0 && !getBindingRules().noHeal) {
-      sim.hp = Math.min(sim.maxHp, sim.hp + healBonus);
+    const floorBind = getBindingRules();
+    if (healBonus > 0 && !floorBind.noHeal) {
+      const floorRb = computeRelicBonuses(floorBind.noRelics ? [] : ownedRelicsRef.current);
+      const totalFloorHeal = healBonus + (floorRb.hasHoneyBonus ? 1 : 0);
+      sim.hp = Math.min(sim.maxHp, sim.hp + totalFloorHeal);
     }
     sim.checkpointRoom = nextMap.startRoomId;
     sim.checkpointX = startX;
@@ -4292,6 +4318,7 @@ export function HollowDungeonGame({
         setFloorProgress(saved.floorProgress);
         floorProgressRef.current = saved.floorProgress;
 
+        resetTransientFloorAndRunState(sim);
         const bRules = getBindingRules();
         sim.maxHp = bRules.maxHpCap !== null ? Math.min(saved.maxHp, bRules.maxHpCap) : saved.maxHp;
         sim.hp =
@@ -4683,6 +4710,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     const restoredBonuses: ActiveRunBonuses = persisted.runBonuses
       ? {
           mealName: persisted.runBonuses.mealName ?? null,
@@ -4908,6 +4936,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -5087,6 +5116,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
     sim.maxHp = 8;
     sim.hp = 8;
@@ -5180,6 +5210,7 @@ export function HollowDungeonGame({
     round?: number;
     totalRounds?: number;
     honeyEarned?: number;
+    queueRelicDraft?: boolean;
   }) => {
     const clsId = classRef.current;
     const bRules = getBindingRules();
@@ -5245,6 +5276,7 @@ export function HollowDungeonGame({
       round: opts.round,
       totalRounds: opts.totalRounds,
       honeyEarned: opts.honeyEarned,
+      queueRelicDraft: opts.queueRelicDraft,
       talentChoices,
       weaponChoices,
       talentPicked: null,
@@ -5307,6 +5339,7 @@ export function HollowDungeonGame({
     floorProgressRef.current = freshProg;
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.droppedWeaponsByRoom = {};
     sim.clearChestsByRoom = {};
     sim.pedestalOffersByRoom = {};
@@ -5460,6 +5493,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -5662,6 +5696,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -5923,6 +5958,7 @@ export function HollowDungeonGame({
     floorProgressRef.current = freshProg;
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.droppedWeaponsByRoom = {};
     sim.clearChestsByRoom = {};
     sim.pedestalOffersByRoom = {};
@@ -6038,6 +6074,7 @@ export function HollowDungeonGame({
     setMapExpanded(false);
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -6332,6 +6369,7 @@ export function HollowDungeonGame({
     resetDpsStats();
 
     const sim = simRef.current;
+    resetTransientFloorAndRunState(sim);
     runBonusesRef.current = { ...DEFAULT_RUN_BONUSES };
     sim.maxHp = 10;
     sim.hp = 10;
@@ -7348,7 +7386,7 @@ export function HollowDungeonGame({
       const warriorBonus = classRef.current === 'warrior' ? tal.summonMastery * 0.12 : 0;
       const talentPowerMult = options?.skipWeaponTalent ? 1 : 1 + tal.weaponPower * 0.15 + warriorBonus;
       const lowHpMult = sim.hp <= Math.ceil(sim.maxHp * 0.5) ? 1 + rBonus.lowHpDmgBonus : 1;
-      const execMult = en.hp / Math.max(1, en.maxHp) <= 0.3 ? 1 + rBonus.executeBonus : 1;
+      const execMult = en.hp / Math.max(1, en.maxHp) <= 0.35 ? 1 + rBonus.executeBonus : 1;
       const pogoRelicMult = isDownPogo ? rBonus.pogoDmgMult : 1;
       const relicTotalMult = rBonus.dmgMult * lowHpMult * execMult * pogoRelicMult;
       const vulnMult = (en.vulnMs ?? 0) > 0 ? 1.3 : 1;
@@ -8013,24 +8051,49 @@ export function HollowDungeonGame({
             '丰厚蜜罐币与战利品奖励已就绪，挑选强化后迈向更高层！'
           );
         } else {
-          if (map.stage === 3 && map.subFloor === 5) {
+          const isFinalStageBoss = map.stage === 3 && map.subFloor === 5;
+          if (isFinalStageBoss) {
             onBossDefeated();
           }
           const bossName = en.biomeBoss?.name ?? en.displayName;
+          const bRules = getBindingRules();
+          const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+          const honeyReward = Math.round((42 + (rb.hasHoneyBonus ? 12 : 0)) * bRules.honeyMult);
+          addTownHoneyCoins(honeyReward);
+          spawnText(
+            sim.px,
+            sim.py - 56,
+            `+${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            '#fde047',
+            true
+          );
           triggerBossDefeatSpectacle(bossName, en.x, en.y);
-          if (!(map.stage === 3 && map.subFloor === 5)) {
+          if (!isFinalStageBoss) {
             sim.keys.clear();
             sim.justPressed.clear();
             openBossPostDraft({
               source: 'roguelike',
               bossName,
+              honeyEarned: honeyReward,
+              queueRelicDraft: true,
             });
+          } else if (bRules.noRelics) {
+            sim.gold += 30;
+            spawnText(sim.px, sim.py - 36, '无符之锁：遗物已封印 (+30G)', '#c084fc');
+          } else {
+            const choices = rollRelicChoices(ownedRelicsRef.current, 3);
+            if (choices.length > 0) {
+              sim.keys.clear();
+              sim.justPressed.clear();
+              setRelicDraftChoices(choices);
+              relicDraftRef.current = choices;
+            }
           }
           showLootBanner(
-            `击败 ${bossName}！首领战利品三选一 & 传送门已解锁`,
+            `击败 ${bossName}！获得 +${honeyReward} 全镇蜜罐币 · 战利品与传送门已解锁`,
             map.stage < 3
-              ? `挑选【专属天赋 + 必出金武】并开启传奇宝箱，随后进入传送门迈向第 ${map.stage + 1}-1 层！`
-              : '恭喜击溃最终 Boss！开启终极宝箱并踏入金色胜利传送门！'
+              ? `挑选【专属天赋 + 必出金武】与【3 选 1 圣物】并开启传奇宝箱，随后进入传送门迈向第 ${map.stage + 1}-1 层！`
+              : '恭喜击溃最终 Boss！挑选圣物、开启终极宝箱并踏入金色胜利传送门！'
           );
         }
       }
@@ -8500,9 +8563,14 @@ export function HollowDungeonGame({
 
         spawnGoldCoins(chest.x, chest.y - 14, goldAmount);
         let heartMsg = '';
-        if (!getBindingRules().noHeal && sim.hp < sim.maxHp && Math.random() < 0.3) {
-          sim.hp = Math.min(sim.maxHp, sim.hp + 1);
-          heartMsg = ' 并回复 +1 ！';
+        const chestBind = getBindingRules();
+        if (!chestBind.noHeal && sim.hp < sim.maxHp && Math.random() < 0.3) {
+          const chestRb = computeRelicBonuses(chestBind.noRelics ? [] : ownedRelicsRef.current);
+          const chestHeal = 1 + (chestRb.hasHoneyBonus ? 1 : 0);
+          sim.hp = Math.min(sim.maxHp, sim.hp + chestHeal);
+          heartMsg = chestRb.hasHoneyBonus
+            ? ` 并回复 +${chestHeal} 生命（蜂蜜香囊强化）！`
+            : ` 并回复 +${chestHeal} 生命！`;
         }
         spawnText(chest.x, chest.y - 36, `+${goldAmount} 金币!`, fx.color, true);
         showLootBanner(
@@ -8677,25 +8745,51 @@ export function HollowDungeonGame({
           speed: 1.1,
         });
         const bRules = getBindingRules();
+        const fountainRb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        let honeyShieldBonus = false;
         if (!bRules.noHeal) {
           sim.hp = sim.maxHp;
+          if (fountainRb.hasHoneyBonus && !bRules.isRadiant && sim.shieldCharges < 6) {
+            sim.shieldCharges = Math.min(6, sim.shieldCharges + 1);
+            honeyShieldBonus = true;
+          }
         }
         sim.soul = Math.min(bRules.maxSoulCap, 100);
-        if (Math.random() < 0.45 && bRules.maxHpCap === null) {
-          sim.maxHp = Math.min(10, sim.maxHp + 1);
+        if (Math.random() < (fountainRb.hasHoneyBonus ? 0.65 : 0.45) && bRules.maxHpCap === null) {
+          sim.maxHp = Math.min(12, sim.maxHp + 1);
           if (!bRules.noHeal) sim.hp = sim.maxHp;
-          spawnText(shrine.x, shrine.y - 46, '灵泉赐福：+1最大生命 & 状态全满!', '#38bdf8');
-          showLootBanner('许愿灵泉大吉！', '生命值与灵魂全满，并额外获得 +1 最大生命上限！');
+          spawnText(
+            shrine.x,
+            shrine.y - 46,
+            honeyShieldBonus
+              ? '灵泉赐福：+1最大生命 · 满血 · 香囊+1护盾!'
+              : '灵泉赐福：+1最大生命 & 状态全满!',
+            '#38bdf8'
+          );
+          showLootBanner(
+            '许愿灵泉大吉！',
+            honeyShieldBonus
+              ? '生命值与灵魂全满，获得 +1 最大生命上限，蜂蜜香囊额外转化为 +1 护盾！'
+              : '生命值与灵魂全满，并额外获得 +1 最大生命上限！'
+          );
         } else {
           spawnText(
             shrine.x,
             shrine.y - 46,
-            bRules.noHeal ? '断泉之锁：灵泉回血已封印（灵魂已充能）' : '灵泉赐福：生命与灵魂全满!',
+            bRules.noHeal
+              ? '断泉之锁：灵泉回血已封印（灵魂已充能）'
+              : honeyShieldBonus
+                ? '灵泉赐福：满血满魂 · 蜂蜜香囊+1护盾!'
+                : '灵泉赐福：生命与灵魂全满!',
             '#38bdf8'
           );
           showLootBanner(
             '饮下许愿灵泉',
-            bRules.noHeal ? '断泉之锁生效，仅恢复灵魂槽！' : '所有面具生命值与灵魂已完全恢复！'
+            bRules.noHeal
+              ? '断泉之锁生效，仅恢复灵魂槽！'
+              : honeyShieldBonus
+                ? '所有面具生命值与灵魂已完全恢复，蜂蜜香囊额外赐予 +1 护盾！'
+                : '所有面具生命值与灵魂已完全恢复！'
           );
         }
       } else if (shrine.kind === 'blacksmith') {
@@ -8904,7 +8998,12 @@ export function HollowDungeonGame({
         ft.elapsedMs += rawDt;
         if (!ft.swapped && ft.elapsedMs >= ft.closeMs) {
           ft.swapped = true;
-          ft.onSwap();
+          inFloorTransitionSwapRef.current = true;
+          try {
+            ft.onSwap();
+          } finally {
+            inFloorTransitionSwapRef.current = false;
+          }
         }
         const totalMs = ft.closeMs + ft.holdMs + ft.openMs;
         if (ft.elapsedMs >= totalMs) {
@@ -8953,8 +9052,11 @@ export function HollowDungeonGame({
       if (sim.pogoGraceMs > 0) sim.pogoGraceMs -= dt;
       if (sim.dropThroughMs > 0) sim.dropThroughMs -= dt;
       if (sim.exitLockMs > 0) sim.exitLockMs -= dt;
-      if (sim.dashMs > 0) sim.dashMs -= dt;
-      if (sim.dashCooldownMs > 0) sim.dashCooldownMs -= dt;
+      if (sim.dashMs > 0) {
+        sim.dashMs = Math.max(0, sim.dashMs - dt);
+      } else if (sim.dashCooldownMs > 0) {
+        sim.dashCooldownMs = Math.max(0, sim.dashCooldownMs - dt);
+      }
       if (sim.dashSlashWindowMs > 0) sim.dashSlashWindowMs -= dt;
       if (sim.parrySurgeMs > 0) sim.parrySurgeMs -= dt;
       if (sim.slashCooldownMs > 0) sim.slashCooldownMs -= dt;
@@ -9261,7 +9363,10 @@ export function HollowDungeonGame({
         if (isDashCancelingAttack) {
           sim.swingAnimMs = 0;
           sim.weaponRecoilMs = 0;
-          sim.slashCooldownMs = Math.min(sim.slashCooldownMs, 55);
+          sim.slashCooldownMs = Math.min(
+            sim.slashCooldownMs,
+            Math.max(55, Math.round(curWeapon.cooldown * 0.55))
+          );
           sim.chargeActive = false;
           sim.chargeMs = 0;
           sim.chargeMaxedNotified = false;
@@ -9273,11 +9378,7 @@ export function HollowDungeonGame({
           moveLeft && !moveRight ? -1 : moveRight && !moveLeft ? 1 : sim.facing;
         const dashOriginX = sim.px;
         const dashOriginY = sim.py - 16;
-        sim.dashMs = 175;
-        sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 285); // Full dash + graceful exit phase-out i-frames!
-        sim.dashSlashWindowMs = 390; // Press Attack during or right after dash for Dash-Slash!
-        sim.didDodgeThisDash = false;
-        sim.dashCooldownMs = Math.max(
+        const dashCd = Math.max(
           140,
           Math.round(
             420 *
@@ -9286,6 +9387,11 @@ export function HollowDungeonGame({
               runBonusesRef.current.bonusDashCdMult
           )
         );
+        sim.dashMs = 175;
+        sim.dashInvulnMs = Math.max(sim.dashInvulnMs, Math.min(220, Math.round(dashCd * 0.65)));
+        sim.dashSlashWindowMs = 390; // Press Attack during or right after dash for Dash-Slash!
+        sim.didDodgeThisDash = false;
+        sim.dashCooldownMs = dashCd;
         sim.vy = 0;
         sim.vx = dashDir * 9.4;
         // Emit 1st of 3 crisp fading pixel silhouette dash ghosts immediately at origin
@@ -9523,6 +9629,89 @@ export function HollowDungeonGame({
       let shouldFireAttack = false;
       let releaseChargeT = 0;
 
+      const executeDownPogoCheck = (
+        pogoDmg: number,
+        pogoColor: string,
+        pogoKnockDir: -1 | 1 = Math.cos(sim.aimAngle) >= 0 ? 1 : -1
+      ) => {
+        const px0 = sim.px - 28;
+        const py0 = sim.py - 8;
+        const pw0 = 56;
+        const ph0 = 48;
+
+        weaponSfx.playWeaponAttack(curWeapon, 0, { isPogo: true });
+        const pogoRarityMult =
+          curWeapon.classId === 'warrior' ? getWarriorRarityRangeMult(curWeapon.rarity) : 1;
+        sim.slashEffects.push({
+          x: sim.px,
+          y: sim.py + 8,
+          angle: Math.PI / 2,
+          colorCore: '#ffffff',
+          colorOuter: pogoColor,
+          rainbow: Boolean(curWeapon.rainbow),
+          radius: Math.max(42, Math.round(curWeapon.range * 0.65 * pogoRarityMult)),
+          life: 170,
+          maxLife: 170,
+          style: 'pogo',
+          flipDir: sim.swingDir,
+          weaponId: curWeapon.id,
+          weaponName: curWeapon.name,
+          slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
+        });
+
+        let bounced = false;
+        for (const sp of room.spikes) {
+          if (aabbOverlap(px0, py0, pw0, ph0, sp.x - 4, sp.y - 4, sp.w + 8, sp.h + 8)) {
+            triggerPogoBounce(sim.px, sp.y, '#e2e8f0', '✦ 弹刀!');
+            bounced = true;
+            break;
+          }
+        }
+        if (!bounced) {
+          for (const saw of room.sawblades) {
+            const spos = getSawbladePosition(saw, now);
+            if (Math.hypot(spos.x - sim.px, spos.y - (sim.py + 16)) <= saw.radius + 32) {
+              triggerPogoBounce(spos.x, spos.y - saw.radius * 0.6, '#38bdf8', '✦ 锯齿弹刀!');
+              bounced = true;
+              break;
+            }
+          }
+        }
+        if (!bounced && room.traps) {
+          for (const trap of room.traps) {
+            if (trap.kind !== 'pendulum') continue;
+            const bpos = getPendulumBallPos(trap, now);
+            if (Math.hypot(bpos.x - sim.px, bpos.y - (sim.py + 16)) <= trap.ballRadius + 32) {
+              triggerPogoBounce(bpos.x, bpos.y - trap.ballRadius * 0.6, '#facc15', '✦ 摆锤弹刀!');
+              bounced = true;
+              break;
+            }
+          }
+        }
+        if (!bounced && sim.bossHazards.length > 0) {
+          for (const hz of sim.bossHazards) {
+            if (hz.kind !== 'sweeper_wheel' || hz.ageMs < hz.telegraphMs) continue;
+            if (Math.hypot(hz.x - sim.px, hz.y - (sim.py + 16)) <= hz.radius + 34) {
+              triggerPogoBounce(hz.x, hz.y - hz.radius * 0.6, '#fde047', '✦ 巨轮弹刀!');
+              bounced = true;
+              break;
+            }
+          }
+        }
+        for (const en of sim.enemies) {
+          if (en.hp <= 0) continue;
+          if (aabbOverlap(px0, py0, pw0, ph0, en.x - en.w / 2, en.y - en.h, en.w, en.h)) {
+            damageEnemy(en, pogoDmg, pogoColor, pogoKnockDir, true);
+            bounced = true;
+          }
+        }
+        clearEnemyProjectiles(
+          (pr) => aabbOverlap(px0 - 6, py0 - 6, pw0 + 12, ph0 + 12, pr.x - 6, pr.y - 6, 12, 12),
+          pogoColor
+        );
+        return bounced;
+      };
+
       // CONTINUOUS AUTO-TRACKING CHAIN LIGHTNING (Hold Attack -> constant live arc, 0.2s damage tick!)
       if (isChainChannelWeapon && (attackHeld || attackJustPressed)) {
         if (sim.chargeActive) {
@@ -9534,6 +9723,11 @@ export function HollowDungeonGame({
         const aimCos = Math.cos(aimAng);
         const aimSin = Math.sin(aimAng);
         const knockDir: -1 | 1 = aimCos >= 0 ? 1 : -1;
+        const isDownPogo = !sim.grounded && (holdDown || (sim.mouseActive && aimSin > 0.48));
+        if (isDownPogo && sim.slashCooldownMs <= 0) {
+          executeDownPogoCheck(Math.max(0.8, effDmg * 0.75), curWeapon.colorOuter, knockDir);
+          sim.slashCooldownMs = Math.max(180, curWeapon.cooldown);
+        }
         const handOriginX = sim.px;
         const handOriginY = sim.py - 18;
         const safeMuzzle = getSafeMuzzle(handOriginX, handOriginY, aimCos, aimSin, 12, room);
@@ -9821,85 +10015,6 @@ export function HollowDungeonGame({
         const mageLifeMult = 1 + mageChargeT * 0.55;  // Up to 1.55x spell range!
         const mageExtraPierce = mageChargeT >= 0.75 ? 2 : mageChargeT >= 0.38 ? 1 : 0;
 
-        const executeDownPogoCheck = (pogoDmg: number, pogoColor: string) => {
-          const px0 = sim.px - 28;
-          const py0 = sim.py - 8;
-          const pw0 = 56;
-          const ph0 = 48;
-
-          weaponSfx.playWeaponAttack(curWeapon, 0, { isPogo: true });
-          const pogoRarityMult =
-            curWeapon.classId === 'warrior' ? getWarriorRarityRangeMult(curWeapon.rarity) : 1;
-          sim.slashEffects.push({
-            x: sim.px,
-            y: sim.py + 8,
-            angle: Math.PI / 2,
-            colorCore: '#ffffff',
-            colorOuter: pogoColor,
-            rainbow: Boolean(curWeapon.rainbow),
-            radius: Math.max(42, Math.round(curWeapon.range * 0.65 * pogoRarityMult)),
-            life: 170,
-            maxLife: 170,
-            style: 'pogo',
-            flipDir: sim.swingDir,
-            weaponId: curWeapon.id,
-            weaponName: curWeapon.name,
-            slashMotif: getWeaponVfxProfile(curWeapon.id).slashMotif,
-          });
-
-          let bounced = false;
-          for (const sp of room.spikes) {
-            if (aabbOverlap(px0, py0, pw0, ph0, sp.x - 4, sp.y - 4, sp.w + 8, sp.h + 8)) {
-              triggerPogoBounce(sim.px, sp.y, '#e2e8f0', '✦ 弹刀!');
-              bounced = true;
-              break;
-            }
-          }
-          if (!bounced) {
-            for (const saw of room.sawblades) {
-              const spos = getSawbladePosition(saw, now);
-              if (Math.hypot(spos.x - sim.px, spos.y - (sim.py + 16)) <= saw.radius + 32) {
-                triggerPogoBounce(spos.x, spos.y - saw.radius * 0.6, '#38bdf8', '✦ 锯齿弹刀!');
-                bounced = true;
-                break;
-              }
-            }
-          }
-          if (!bounced && room.traps) {
-            for (const trap of room.traps) {
-              if (trap.kind !== 'pendulum') continue;
-              const bpos = getPendulumBallPos(trap, now);
-              if (Math.hypot(bpos.x - sim.px, bpos.y - (sim.py + 16)) <= trap.ballRadius + 32) {
-                triggerPogoBounce(bpos.x, bpos.y - trap.ballRadius * 0.6, '#facc15', '✦ 摆锤弹刀!');
-                bounced = true;
-                break;
-              }
-            }
-          }
-          if (!bounced && sim.bossHazards.length > 0) {
-            for (const hz of sim.bossHazards) {
-              if (hz.kind !== 'sweeper_wheel' || hz.ageMs < hz.telegraphMs) continue;
-              if (Math.hypot(hz.x - sim.px, hz.y - (sim.py + 16)) <= hz.radius + 34) {
-                triggerPogoBounce(hz.x, hz.y - hz.radius * 0.6, '#fde047', '✦ 巨轮弹刀!');
-                bounced = true;
-                break;
-              }
-            }
-          }
-          for (const en of sim.enemies) {
-            if (en.hp <= 0) continue;
-            if (aabbOverlap(px0, py0, pw0, ph0, en.x - en.w / 2, en.y - en.h, en.w, en.h)) {
-              damageEnemy(en, pogoDmg, pogoColor, knockDir, true);
-              bounced = true;
-            }
-          }
-          clearEnemyProjectiles(
-            (pr) => aabbOverlap(px0 - 6, py0 - 6, pw0 + 12, ph0 + 12, pr.x - 6, pr.y - 6, 12, 12),
-            pogoColor
-          );
-          return bounced;
-        };
-
         const applySafeFinisherMicroLunge = (dir: -1 | 1, impulseVx = 4.6) => {
           if (sim.dashMs > 0) return;
           const probeX = sim.px + dir * 13;
@@ -9973,7 +10088,11 @@ export function HollowDungeonGame({
             sim.dashSlashWindowMs = 0;
             sim.swingAnimMs = 185;
             sim.meleeAnimKind = 'thrust';
-            sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 170);
+            const dashSlashInvulnCap = Math.min(
+              150,
+              Math.round(Math.max(0, sim.dashMs + sim.dashCooldownMs) * 0.55)
+            );
+            sim.dashInvulnMs = Math.max(sim.dashInvulnMs, dashSlashInvulnCap);
             const dashAng = Math.abs(Math.sin(aimAng)) < 0.4 ? (aimCos >= 0 ? 0 : Math.PI) : aimAng;
             const dCos = Math.cos(dashAng);
             const dSin = Math.sin(dashAng);
@@ -10054,7 +10173,8 @@ export function HollowDungeonGame({
 
           // ---- SPECIAL 2: AIR DIVE-SLAM (Hold Down + Attack mid-air with Axe/Hammer/Greatsword!) ----
           if (isDownPogo) {
-            const isHeavySlammer = style === 'axe' || style === 'greatsword';
+            const isHeavySlammer =
+              style === 'axe' || style === 'greatsword' || style === 'hammer' || isSlamBehavior;
             // If directly above spikes/sawblades, still do safe Pogo bounce; otherwise unleash meteoric Dive-Slam!
             const hazardBelow =
               room.spikes.some(
@@ -10536,7 +10656,8 @@ export function HollowDungeonGame({
           }
         };
 
-        if (isDownPogo && curWeapon.attackStyle !== 'melee') {
+        const beh = curWeapon.behavior;
+        if (isDownPogo && (curWeapon.attackStyle !== 'melee' || beh === 'summonWhip')) {
           executeDownPogoCheck(Math.max(0.8, effDmg * 0.75), curWeapon.colorOuter);
         }
 
@@ -10545,7 +10666,6 @@ export function HollowDungeonGame({
         const safeMuzzle = getSafeMuzzle(handOriginX, handOriginY, aimCos, aimSin, 12, room);
         const barrelX = safeMuzzle.x;
         const barrelY = safeMuzzle.y;
-        const beh = curWeapon.behavior;
         const projStartIdx = sim.projectiles.length;
         const slashStartIdx = sim.slashEffects.length;
         const wVfx = getWeaponVfxProfile(curWeapon.id);
@@ -12325,11 +12445,19 @@ export function HollowDungeonGame({
           }
         }
         if (!didInteract) {
+          const bossAliveInRoom =
+            room.kind === 'boss' && sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0);
           for (const chest of room.chests) {
             if (
               !prog.openedChests.includes(chest.id) &&
               Math.hypot(sim.px - chest.x, sim.py - chest.y) < 52
             ) {
+              if (bossAliveInRoom) {
+                soundEngine.playClick();
+                spawnText(chest.x, chest.y - 36, '需击败本层首领后开启!', '#f87171', true);
+                didInteract = true;
+                break;
+              }
               openChest(chest);
               didInteract = true;
               break;
@@ -12525,6 +12653,7 @@ export function HollowDungeonGame({
           if (sim.vy >= 0) {
             sim.py = plat.y;
             if (plat.bounce) {
+              sim.diveSlamActive = false;
               sim.vy = -10.2;
               sim.jumpCutEligible = false;
               sim.jumpsLeft = 1;
@@ -13906,6 +14035,28 @@ export function HollowDungeonGame({
           phoenixUsedRef.current = true;
           sim.hp = Math.min(sim.maxHp, 2);
           sim.invulnMs = 1800;
+          const phoenixRadius = 185;
+          clearEnemyProjectiles(
+            (pr) => Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) <= phoenixRadius,
+            '#f97316',
+            false
+          );
+          for (const en of sim.enemies) {
+            if (en.hp <= 0) continue;
+            const dx = en.x - sim.px;
+            const dy = (en.y - en.h * 0.5) - (sim.py - 18);
+            if (Math.hypot(dx, dy) <= phoenixRadius) {
+              const pushDir: -1 | 1 = dx >= 0 ? 1 : -1;
+              const pushMult = en.kind === 'boss' ? 0.45 : 1.0;
+              en.vx = pushDir * (7.2 * pushMult);
+              if (en.kind !== 'boss') {
+                en.vy = Math.min(en.vy, -4.2);
+              }
+              en.hurtFlash = Math.max(en.hurtFlash, 160);
+              spawnParticles(en.x, en.y - en.h * 0.5, '#fb923c', 6, 3.0, 0.03, 'spark', '#fef08a');
+            }
+          }
+          addShake(sim.cam, 7.5, 260);
           spawnPixelfx('weaponExplosion', sim.px, sim.py - 18, 0, '#f97316', '#fef08a', 1.5, 380);
           pixelFxRef.current.spawn('small_explosion', sim.px, sim.py - 18, {
             scale: 0.62,
@@ -13913,7 +14064,7 @@ export function HollowDungeonGame({
             speed: 1.85,
             maxDuration: 0.55,
           });
-          spawnRing(sim.px, sim.py - 18, 92, '#f97316', 320);
+          spawnRing(sim.px, sim.py - 18, phoenixRadius, '#f97316', 360);
           spawnText(sim.px, sim.py - 48, '炽羽灰烬 · 浴火重生!', '#fde047', true);
           return;
         }
@@ -14492,9 +14643,10 @@ export function HollowDungeonGame({
           endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: newBest };
           setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: newBest }));
 
-          // Heal +2 HP & refill soul (unless blocked by bindings)!
+          // Heal +2 HP (+1 extra with honey_pouch) & refill soul (unless blocked by bindings)!
+          const endlessHealAmt = 2 + (rb.hasHoneyBonus ? 1 : 0);
           if (!bRules.noHeal) {
-            sim.hp = Math.min(sim.maxHp, sim.hp + 2);
+            sim.hp = Math.min(sim.maxHp, sim.hp + endlessHealAmt);
           }
           sim.soul = Math.min(bRules.maxSoulCap, 100);
           soundEngine.playSecretUnlock();
@@ -14510,7 +14662,9 @@ export function HollowDungeonGame({
           spawnText(
             sim.px,
             sim.py - 36,
-            bRules.noHeal ? '断泉之锁：层间回血已封印!' : '+2生命 & 灵魂全满!',
+            bRules.noHeal
+              ? '断泉之锁：层间回血已封印!'
+              : `+${endlessHealAmt}生命${rb.hasHoneyBonus ? '(香囊+1)' : ''} & 灵魂全满!`,
             bRules.noHeal ? '#f87171' : '#4ade80',
             true
           );
@@ -15600,10 +15754,15 @@ export function HollowDungeonGame({
       }
 
       // Treasure Chests (Static + Dynamic Room-Clear Chest!)
+      const bossAliveForChest =
+        room.kind === 'boss' && sim.enemies.some((e) => e.kind === 'boss' && e.hp > 0);
       for (const chest of room.chests) {
         const opened = prog.openedChests.includes(chest.id);
         const near = Math.hypot(sim.px - chest.x, sim.py - chest.y) < 52;
-        drawTreasureChest(ctx, chest, opened, near, `[${interactKey}] ${chest.label}`, now);
+        const chestLabel = bossAliveForChest
+          ? '击败首领后解锁'
+          : `[${interactKey}] ${chest.label}`;
+        drawTreasureChest(ctx, chest, opened, near, chestLabel, now);
       }
       const rcEntry = sim.clearChestsByRoom[room.id];
       if (rcEntry) {
@@ -18343,11 +18502,11 @@ export function HollowDungeonGame({
             top: 'max(0.5rem, env(safe-area-inset-top))',
             right: 'max(0.5rem, env(safe-area-inset-right))',
           }}
-          className={`dungeon-tools pointer-events-none fixed flex flex-col items-end gap-2 ${
+          className={`dungeon-tools pointer-events-none fixed flex flex-col items-end gap-3 ${
             menuOpen ? 'z-[75]' : 'z-20'
           }`}
         >
-          <div className="pointer-events-auto flex items-start gap-1.5">
+          <div className="pointer-events-auto flex shrink-0 items-start gap-1.5">
             <DungeonMiniMap
               floorMap={floorMap}
               currentRoomId={roomId || floorMap.startRoomId}
@@ -18833,7 +18992,7 @@ export function HollowDungeonGame({
           {/* Dead Cells / DMC Floating Pixel Combo Style Rank Plaque (Combo >= 3) */}
           {activeStyleRank && (
             <div
-              className={`px-card pointer-events-none relative w-[216px] overflow-hidden border-2 px-2.5 py-2 transition-all duration-150 ${activeStyleRank.borderClass} ${activeStyleRank.bgClass}`}
+              className={`px-card pointer-events-none relative mt-3 mr-1 w-[208px] shrink-0 overflow-hidden border-2 px-2.5 py-2 transition-all duration-150 ${activeStyleRank.borderClass} ${activeStyleRank.bgClass}`}
             >
               {/* Left pixel accent stripe */}
               <div className={`absolute inset-y-0 left-0 w-1.5 ${activeStyleRank.stripeClass}`} />
@@ -19273,29 +19432,29 @@ export function HollowDungeonGame({
 
       {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
-        <div className="pointer-events-none fixed right-2 bottom-2 left-2.5 z-20 flex items-center justify-between gap-1.5">
+        <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-between gap-1.5">
           {!bottomBarCollapsed && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
-            <div className="px-plate pointer-events-auto text-[10px] font-semibold text-slate-300">
+            <div className="px-plate pointer-events-auto min-w-0 shrink truncate !px-2 !py-1 text-[10px] font-semibold text-slate-300">
               <b className="text-white">
                 {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
               </b>{' '}
-              移动 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b> 跳 ·{' '}
+              移 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b> 跳 ·{' '}
               <b className="text-emerald-300">
-                {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}下台
+                {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}
               </b>{' '}
-              · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b> 攻击 ·{' '}
+              下台 · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b> 攻 ·{' '}
               <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲刺 ·{' '}
-              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b> 魂波(25) ·{' '}
-              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b> 回血(33) ·{' '}
-              <b className="text-amber-200">1-4/滚轮</b> 切武 ·{' '}
+              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b> 魂波 ·{' '}
+              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b> 回血 ·{' '}
+              <b className="text-amber-200">1-4</b> 切武 ·{' '}
               <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b> 交互 ·{' '}
-              <b className="text-white">M</b> 地图
+              <b className="text-white">M</b> 图
             </div>
           ) : (
             <div />
           )}
 
-          <div className="px-hud-bar pointer-events-auto gap-1 !p-1">
+          <div className="px-hud-bar pointer-events-auto shrink-0 !gap-0.5 !p-1">
             {bottomBarCollapsed ? (
               <button
                 type="button"
@@ -19333,7 +19492,7 @@ export function HollowDungeonGame({
                 dungeonBgmEngine.setVolume(nextVol);
                 if (bgmStatus.muted) applyDungeonAudioMute(false, true);
               }}
-              className={`px-btn !min-h-[24px] !py-0.5 text-[10px] ${
+              className={`px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] ${
                 bgmStatus.muted
                   ? 'opacity-70'
                   : bgmStatus.mood === 'boss'
@@ -19348,13 +19507,13 @@ export function HollowDungeonGame({
               }`}
             >
               {bgmStatus.muted ? (
-                <VolumeX className="h-3 w-3 text-slate-400" />
+                <VolumeX className="h-3 w-3 shrink-0 text-slate-400" />
               ) : (
-                <Volume2 className="h-3 w-3" />
+                <Volume2 className="h-3 w-3 shrink-0" />
               )}
-              <span className="max-w-[115px] truncate">{bgmStatus.title}</span>
+              <span className="max-w-[76px] truncate">{bgmStatus.title}</span>
               {!bgmStatus.muted && (bgmStatus.usingCustomAudio || bgmStatus.instrumentLabel) && (
-                <span className="hidden max-w-[105px] truncate rounded-[2px] bg-black/30 px-1 text-[11px] text-sky-200 sm:inline-flex sm:items-center sm:gap-1">
+                <span className="hidden max-w-[92px] truncate rounded-[2px] bg-black/30 px-1 text-[10px] text-sky-200 2xl:inline-flex 2xl:items-center 2xl:gap-1">
                   {bgmStatus.usingCustomAudio ? (
                     <>
                       <PixelUiIcon name="music" size={11} />
@@ -19365,7 +19524,7 @@ export function HollowDungeonGame({
                   )}
                 </span>
               )}
-              <span className="rounded-[2px] bg-black/35 px-1 text-[11px] opacity-85">
+              <span className="rounded-[2px] bg-black/35 px-1 text-[10px] opacity-85">
                 {bgmStatus.muted ? '静音' : bgmStatus.moodLabel}
               </span>
             </button>
@@ -19376,9 +19535,10 @@ export function HollowDungeonGame({
                   soundEngine.playClick();
                   startNewRoguelikeRun(selectedClass);
                 }}
-                className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
+                title="返回标准肉鸽主线地牢"
+                className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px]"
               >
-                <Swords className="h-3 w-3" />
+                <Swords className="h-3 w-3 shrink-0" />
                 回主线
               </button>
             ) : (
@@ -19388,10 +19548,11 @@ export function HollowDungeonGame({
                   soundEngine.playClick();
                   startParkourChallenge(selectedClass);
                 }}
-                className="px-btn !min-h-[24px] !py-0.5 text-[10px] !text-rose-200"
+                title="进入绒锋试炼跑酷挑战"
+                className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-rose-200"
               >
-                <Compass className="h-3 w-3" />
-                绒锋跑酷
+                <Compass className="h-3 w-3 shrink-0" />
+                跑酷
               </button>
             )}
             <button
@@ -19404,10 +19565,10 @@ export function HollowDungeonGame({
                 setHallOfGodsOpen(true);
               }}
               title="打开众神殿堂：切换 24 生态 Boss 雕像单挑"
-              className="px-btn !min-h-[24px] !py-0.5 text-[10px] !text-yellow-200"
+              className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] !text-yellow-200"
             >
               <PixelUiIcon name="hall" size={12} />
-              <span>众神殿堂</span>
+              <span>殿堂</span>
             </button>
             <button
               type="button"
@@ -19418,7 +19579,7 @@ export function HollowDungeonGame({
                 setShowCodex(true);
               }}
               title="查看 504 武器 / 480 生态怪 / 18 遗物全图鉴"
-              className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
+              className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px]"
             >
               <PixelUiIcon name="book" size={12} />
               <span>图鉴</span>
@@ -19431,9 +19592,9 @@ export function HollowDungeonGame({
                 simRef.current.justPressed.clear();
                 setShowKeybinds(true);
               }}
-              className="px-btn !min-h-[24px] !py-0.5 text-[10px]"
+              className="px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px]"
             >
-              <Keyboard className="h-3 w-3" />
+              <Keyboard className="h-3 w-3 shrink-0" />
               改键
             </button>
             <button
@@ -19444,11 +19605,11 @@ export function HollowDungeonGame({
                 simRef.current.justPressed.clear();
                 setShowAdminModal(true);
               }}
-              className={`px-btn !min-h-[24px] !py-0.5 text-[10px] ${
+              className={`px-btn !min-h-[24px] !px-1.5 !py-0.5 text-[10px] ${
                 adminUnlocked ? '!text-emerald-200' : ''
               }`}
             >
-                  {adminUnlocked ? <ShieldCheck className="h-3 w-3 text-emerald-300" /> : <Lock className="h-3 w-3" />}
+                  {adminUnlocked ? <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-300" /> : <Lock className="h-3 w-3 shrink-0" />}
                   {adminUnlocked ? '调试台' : '管理员'}
                 </button>
               </>
@@ -20442,10 +20603,31 @@ export function HollowDungeonGame({
                       if (!bothReady) return;
                       soundEngine.playSecretUnlock();
                       const src = bossPostDraft.source;
+                      const shouldQueueRelic = Boolean(bossPostDraft.queueRelicDraft);
                       setBossPostDraft(null);
                       if (src === 'boss_rush') {
                         advanceBossRushNextRound();
                       } else {
+                        if (shouldQueueRelic) {
+                          const bRules = getBindingRules();
+                          if (bRules.noRelics) {
+                            simRef.current.gold += 30;
+                            spawnText(
+                              simRef.current.px,
+                              simRef.current.py - 36,
+                              '无符之锁：遗物已封印 (+30G)',
+                              '#c084fc'
+                            );
+                          } else {
+                            const choices = rollRelicChoices(ownedRelicsRef.current, 3);
+                            if (choices.length > 0) {
+                              simRef.current.keys.clear();
+                              simRef.current.justPressed.clear();
+                              setRelicDraftChoices(choices);
+                              relicDraftRef.current = choices;
+                            }
+                          }
+                        }
                         persistRunFnRef.current(false);
                       }
                     }}

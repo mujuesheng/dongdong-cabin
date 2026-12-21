@@ -2220,7 +2220,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         )}
                       </div>
                       <div className="mt-0.5 text-[10px] font-bold">
-                        「{selectedRecipe.name}」出锅！选择打包进便当盒、摆摊售卖或投喂萌宠
+                        「{selectedRecipe.name}」出锅！选择装盘入库、摆摊售卖或投喂萌宠
                       </div>
                     </div>
 
@@ -2229,15 +2229,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         type="button"
                         data-kitchen-control="true"
                         onClick={() => handleResolveDish('pantry')}
-                        className="px-btn flex-col !bg-[#6d48c7] !bg-none !px-1.5 !py-1.5 !text-white"
+                        className="px-btn flex-col !whitespace-normal !bg-[#6d48c7] !bg-none !px-1.5 !py-1.5 text-center !text-white"
                       >
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
                           <PixelUiIcon name="chest" size={12} />
                           <span>装盘入库</span>
                         </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-[#ede9fe]">
+                        <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ede9fe]">
                           {hasSakuraGazebo
-                            ? `入库 +${pantryPackQty} · 萌宠/便当(茶亭+1)`
+                            ? `入库 +${pantryPackQty} · 萌宠/便当(+1)`
                             : `入库 +${pantryPackQty} · 萌宠/地牢/赠友`}
                         </span>
                       </button>
@@ -2246,13 +2246,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         type="button"
                         data-kitchen-control="true"
                         onClick={() => handleResolveDish('sell')}
-                        className={`px-btn flex-col !bg-none !px-1.5 !py-1.5 !text-white ${
+                        className={`px-btn flex-col !whitespace-normal !bg-none !px-1.5 !py-1.5 text-center !text-white ${
                           sellStatus.remainingToday > 0
                             ? '!bg-[#3bb873]'
                             : '!bg-[#78716c]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
                           <PixelUiIcon name="coin" size={12} />
                           <span>
                             {sellStatus.remainingToday > 0
@@ -2262,7 +2262,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                                 : `已达上限 (0/${sellStatus.limit})`}
                           </span>
                         </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-[#dcfce7]">
+                        <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7]">
                           {sellStatus.remainingToday > 0
                             ? usedFreshFishActive
                               ? `+${activeRewards.sellCoins} 币 · 鲜鱼纯赚`
@@ -2271,7 +2271,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                                 : `+${activeRewards.sellCoins} 币 · 净 +${activeRewards.netProfit}`
                             : paidIngredientCostActive > 0
                               ? `返本 +${paidIngredientCostActive} 币`
-                              : '+0 蜜罐币（已达今日售卖上限）'}
+                              : '+0 蜜罐币（已达上限）'}
                         </span>
                       </button>
 
@@ -2279,13 +2279,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         type="button"
                         data-kitchen-control="true"
                         onClick={() => handleResolveDish('giftPet')}
-                        className="px-btn flex-col !bg-[#e8587a] !bg-none !px-1.5 !py-1.5 !text-white"
+                        className="px-btn flex-col !whitespace-normal !bg-[#e8587a] !bg-none !px-1.5 !py-1.5 text-center !text-white"
                       >
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
                           <PixelUiIcon name="paw" size={12} />
                           <span>投喂萌宠</span>
                         </span>
-                        <span className="mt-0.5 text-[10px] font-bold text-[#ffe4e6]">
+                        <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#ffe4e6]">
                           +{activeRewards.petXp} XP · +{activeRewards.tastingTipCoins} 币
                         </span>
                       </button>

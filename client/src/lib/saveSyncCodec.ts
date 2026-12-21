@@ -10,15 +10,15 @@
  * Strictly collects and restores only `dongdong_*` and `furry_town_*` localStorage keys.
  */
 
+import { isManagedSaveKey } from '../utils/saveIntegrity';
+import { saveActiveSlotSnapshot } from './saveSlotManager';
+
 const SYNC_APP_ID = 'dongdong-cabin';
 
-function isManagedSaveKey(key: string): boolean {
-  return (
-    key.startsWith('dongdong_') ||
-    key.startsWith('furry_town_') ||
-    key.startsWith('lying_flat_bgm_')
-  );
-}
+const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set([
+  'furry_town_settings_v1',
+  'dongdong_audio_prefs_v1',
+]);
 
 export type SyncCodeFormat = 'DDC1' | 'DDC0';
 
@@ -355,6 +355,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
     return 0;
   }
 
+  const incomingKeySet = new Set(entriesToWrite.map(([key]) => key));
   const previousSnapshot = new Map<string, string>();
   for (let i = 0; i < storage.length; i += 1) {
     const existingKey = storage.key(i);
@@ -368,19 +369,34 @@ export function applyCompactSyncData(data: Record<string, string>): number {
 
   const writtenKeys: string[] = [];
   try {
+    for (const existingKey of previousSnapshot.keys()) {
+      if (!incomingKeySet.has(existingKey) && !PRESERVED_IMPORT_PREF_KEYS.has(existingKey)) {
+        storage.removeItem(existingKey);
+      }
+    }
     for (const [key, value] of entriesToWrite) {
       storage.setItem(key, value);
       writtenKeys.push(key);
     }
+    try {
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+    } catch {
+      // Best-effort active slot sync after live restore
+    }
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {
-      try {
-        if (previousSnapshot.has(key)) {
-          storage.setItem(key, previousSnapshot.get(key)!);
-        } else {
+      if (!previousSnapshot.has(key)) {
+        try {
           storage.removeItem(key);
+        } catch {
+          // Best-effort rollback
         }
+      }
+    }
+    for (const [key, prevVal] of previousSnapshot.entries()) {
+      try {
+        storage.setItem(key, prevVal);
       } catch {
         // Best-effort rollback
       }

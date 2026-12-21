@@ -78,6 +78,7 @@ import {
 } from '../lib/anomalyTrainData';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import {
@@ -231,7 +232,9 @@ const SEASIDE_DIRECT_DOORS = [
 interface SeasideCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
+  readonly altSpriteId?: string;
   readonly species: CharacterConfig['species'];
+  readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
   readonly accent: string;
   readonly x: number;
@@ -266,7 +269,28 @@ const SEASIDE_CAMEOS: readonly SeasideCameoSpot[] = [
     walkY: 312,
     facing: 'left',
   },
+  {
+    id: 'seaside_pier_sunset_banter',
+    spriteId: 'town_cuicuisha',
+    altSpriteId: 'town_dongdong',
+    species: 'cuicuisha',
+    keepWhenSameSpecies: true,
+    name: '落日赌浪约',
+    accent: '#fb923c',
+    x: 354,
+    y: 240,
+    walkX: 368,
+    walkY: 244,
+    facing: 'right',
+  },
 ];
+
+function isSeasideCameoVisible(
+  cameo: SeasideCameoSpot,
+  playerSpecies: CharacterConfig['species']
+): boolean {
+  return Boolean(cameo.keepWhenSameSpecies) || playerSpecies !== cameo.species;
+}
 
 function drawCameoNamePill(
   ctx: CanvasRenderingContext2D,
@@ -583,6 +607,8 @@ export function PixelSeasideTown({
   const pendingHotspotRef = useRef<SeasideHotspotDef | null>(null);
   const pendingCameoRef = useRef<SeasideCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -598,6 +624,7 @@ export function PixelSeasideTown({
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
     seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
     seaside_xiaoyu_sketch: isFriendCameoDiscovered('seaside_xiaoyu_sketch'),
+    seaside_pier_sunset_banter: isFriendCameoDiscovered('seaside_pier_sunset_banter'),
   });
   const k404LoungeOpenRef = useRef<boolean>(false);
   const trainCutsceneRef = useRef<TrainCutsceneMode>(playArrivalCutscene ? 'arrival' : null);
@@ -724,11 +751,12 @@ export function PixelSeasideTown({
 
   // Preload NB3 cameo friend sprites & sync discovery markers
   useEffect(() => {
-    preloadNb3Sprites(['town_lingxun', 'town_xiaoyu']);
+    preloadNb3Sprites(['town_lingxun', 'town_xiaoyu', 'town_cuicuisha', 'town_dongdong']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         seaside_lingxun_windchime: isFriendCameoDiscovered('seaside_lingxun_windchime'),
         seaside_xiaoyu_sketch: isFriendCameoDiscovered('seaside_xiaoyu_sketch'),
+        seaside_pier_sunset_banter: isFriendCameoDiscovered('seaside_pier_sunset_banter'),
       };
     };
     syncCameos();
@@ -739,15 +767,20 @@ export function PixelSeasideTown({
   const triggerSeasideCameo = useCallback((cameo: SeasideCameoSpot) => {
     setMoreMenuOpen(false);
     setEmoteBarOpen(false);
-    const storyHit = matchActiveMainStoryNpc('seaside', cameo.species);
-    if (storyHit && storyHit.gateSatisfied) {
-      soundEngine.playPageTurn();
-      openMainStoryNode(storyHit.node.id);
-      return;
+    if (cameo.id !== 'seaside_pier_sunset_banter') {
+      const storyHit = matchActiveMainStoryNpc('seaside', cameo.species);
+      if (storyHit && storyHit.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return;
+      }
     }
     const secretConditionMet =
-      cameo.id === 'seaside_lingxun_windchime' &&
-      (skyModeRef.current === 'sunset' || skyModeRef.current === 'night');
+      cameo.id === 'seaside_lingxun_windchime'
+        ? skyModeRef.current === 'sunset' || skyModeRef.current === 'night'
+        : cameo.id === 'seaside_pier_sunset_banter'
+          ? skyModeRef.current === 'sunset' || lighthouseClearedRef.current
+          : false;
     const result = triggerFriendCameo(cameo.id, { secretConditionMet });
     cameoDiscoveredRef.current[cameo.id] = true;
     setCoins(getTownHoneyCoins());
@@ -838,13 +871,13 @@ export function PixelSeasideTown({
         } else {
           soundEngine.playDoorOpen();
           setTrainCutscene(null);
-          onChangeZone('station');
+          onChangeZoneRef.current('station');
         }
       }
     };
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [trainCutscene, onChangeZone, showToast]);
+  }, [trainCutscene, showToast]);
 
   // Dig a tide pool (usable both inside beachcomb modal and from scene)
   const triggerPoolDig = useCallback(
@@ -1053,6 +1086,67 @@ export function PixelSeasideTown({
     soundEngine.playClick();
   };
 
+  const interactNearest = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const av = avatarRef.current;
+    if (tryInteractZoneStoryOrLore('seaside', av.x, av.y, 2.0)) {
+      lastInteractAtRef.current = now;
+      return true;
+    }
+    let closestCameo: SeasideCameoSpot | null = null;
+    let bestCameo = 66;
+    for (const cm of SEASIDE_CAMEOS) {
+      if (!isSeasideCameoVisible(cm, characterRef.current.species)) continue;
+      const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+      if (d < bestCameo) {
+        bestCameo = d;
+        closestCameo = cm;
+      }
+    }
+    let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
+    let bestDoor = 34;
+    for (const door of SEASIDE_DIRECT_DOORS) {
+      const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
+      if (d < bestDoor) {
+        bestDoor = d;
+        closestDoor = door;
+      }
+    }
+    let closest: SeasideHotspotDef | null = null;
+    let best = 66;
+    for (const sp of SEASIDE_HOTSPOTS) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+      }
+    }
+    if (closestCameo && (!closestDoor || bestCameo <= bestDoor) && (!closest || bestCameo <= best)) {
+      lastInteractAtRef.current = now;
+      triggerSeasideCameoRef.current(closestCameo);
+      return true;
+    }
+    if (closestDoor && (!closest || bestDoor <= best)) {
+      lastInteractAtRef.current = now;
+      markSeasideSpotDiscoveredRef.current(
+        closestDoor.id === 'door_cafe' ? 'cafe' : 'lighthouse'
+      );
+      soundEngine.playDoorOpen();
+      onChangeZoneRef.current(closestDoor.zone);
+      return true;
+    }
+    if (closest) {
+      lastInteractAtRef.current = now;
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
   // Clear held movement keys whenever a modal/cutscene/drawer opens, and cancel pending fishing bite timer if leaving fishing panel
   useEffect(() => {
     if (activePanel || cameoResult || k404LoungeOpen || trainCutscene || moreMenuOpen || emoteBarOpen) {
@@ -1064,14 +1158,38 @@ export function PixelSeasideTown({
     }
   }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen]);
 
-  // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
+  // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
+    const hasExternalDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+        (el) => !el.closest('[data-seaside-inline-dialog="true"]')
+      );
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (document.documentElement.dataset.titleScreenOpen === 'true') {
+          keysRef.current.clear();
+          return;
+        }
+        if (!cameoResultRef.current && hasExternalDialog()) {
+          keysRef.current.clear();
+          return;
+        }
+        const fsModal = document.querySelector<HTMLElement>(
+          '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+        );
         if (fsModal) {
           e.preventDefault();
           fsModal.removeAttribute('data-px-fullscreen');
@@ -1084,9 +1202,6 @@ export function PixelSeasideTown({
         if (cameoResultRef.current) {
           e.preventDefault();
           setCameoResult(null);
-        } else if (k404LoungeOpenRef.current) {
-          e.preventDefault();
-          setK404LoungeOpen(false);
         } else if (trainCutsceneRef.current) {
           e.preventDefault();
           soundEngine.playClick();
@@ -1121,10 +1236,17 @@ export function PixelSeasideTown({
         cameoResultRef.current ||
         k404LoungeOpenRef.current ||
         trainCutsceneRef.current ||
+        emoteBarOpenRef.current ||
+        moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]'))
+        Boolean(document.querySelector('[role="dialog"], .px-modal'))
       ) {
         keysRef.current.clear();
+        return;
+      }
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
         return;
       }
 
@@ -1136,58 +1258,19 @@ export function PixelSeasideTown({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
         pendingCameoRef.current = null;
-      } else if (k === 'e' || k === 'enter' || k === ' ') {
-        const av = avatarRef.current;
-        if (tryInteractZoneStoryOrLore('seaside', av.x, av.y, 2.0)) {
+      } else if (!e.repeat && (k === 'e' || k === 'enter' || k === ' ' || e.code === 'Space')) {
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
           e.preventDefault();
-          return;
-        }
-        let closestCameo: SeasideCameoSpot | null = null;
-        let bestCameo = 66;
-        for (const cm of SEASIDE_CAMEOS) {
-          if (characterRef.current.species === cm.species) continue;
-          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
-          if (d < bestCameo) {
-            bestCameo = d;
-            closestCameo = cm;
-          }
-        }
-        let closestDoor: (typeof SEASIDE_DIRECT_DOORS)[number] | null = null;
-        let bestDoor = 34;
-        for (const door of SEASIDE_DIRECT_DOORS) {
-          const d = Math.hypot(av.x - door.walkX, av.y - door.walkY);
-          if (d < bestDoor) {
-            bestDoor = d;
-            closestDoor = door;
-          }
-        }
-        let closest: SeasideHotspotDef | null = null;
-        let best = 66;
-        for (const sp of SEASIDE_HOTSPOTS) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-          }
-        }
-        if (closestCameo && (!closestDoor || bestCameo <= bestDoor) && (!closest || bestCameo <= best)) {
-          e.preventDefault();
-          triggerSeasideCameoRef.current(closestCameo);
-        } else if (closestDoor && (!closest || bestDoor <= best)) {
-          e.preventDefault();
-          markSeasideSpotDiscoveredRef.current(
-            closestDoor.id === 'door_cafe' ? 'cafe' : 'lighthouse'
-          );
-          soundEngine.playDoorOpen();
-          onChangeZoneRef.current(closestDoor.zone);
-        } else if (closest) {
-          e.preventDefault();
-          activateHotspotRef.current(closest);
         }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
       keysRef.current.delete(e.key.toLowerCase());
     };
     const onBlur = () => {
@@ -1205,6 +1288,172 @@ export function PixelSeasideTown({
       keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (document.documentElement.dataset.titleScreenOpen === 'true') {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (cameoResultRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setCameoResult(null);
+        }
+        return;
+      }
+
+      const hasExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some((el) => !el.closest('[data-seaside-inline-dialog="true"]'));
+      if (hasExternalDialog || k404LoungeOpenRef.current) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (trainCutsceneRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          const mode = trainCutsceneRef.current;
+          setTrainCutscene(null);
+          if (mode === 'departure') {
+            onChangeZoneRef.current('station');
+          }
+        }
+        return;
+      }
+
+      if (activePanelRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setActivePanel(null);
+        }
+        return;
+      }
+
+      if (emoteBarOpenRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setEmoteBarOpen(false);
+        }
+        return;
+      }
+
+      if (moreMenuOpenRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setMoreMenuOpen(false);
+        }
+        return;
+      }
+
+      if (getActiveStoryCutscene().active) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel && playerActionRef.current) {
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          pendingCameoRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -1247,6 +1496,18 @@ export function PixelSeasideTown({
       const activeAction = playerActionRef.current;
 
       const activeCutscene = getActiveStoryCutscene();
+      const overlayLocked =
+        Boolean(activePanelRef.current) ||
+        Boolean(cameoResultRef.current) ||
+        k404LoungeOpenRef.current ||
+        Boolean(trainCutsceneRef.current) ||
+        emoteBarOpenRef.current ||
+        moreMenuOpenRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && keysRef.current.size > 0) {
+        keysRef.current.clear();
+      }
       // Update player movement when no modal/cutscene/action locks pose
       if (activeAction) {
         av.x = activeAction.x;
@@ -1261,18 +1522,20 @@ export function PixelSeasideTown({
         if (activeCutscene.zone === 'seaside' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
           av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
         }
-      } else if (!activePanelRef.current && !cameoResultRef.current && !k404LoungeOpenRef.current && !trainCutsceneRef.current) {
+      } else if (!overlayLocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 128 * dt;
+          const sprintMult =
+            keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
+          const speed = 128 * sprintMult * dt;
           const moved = moveWithCollision(av.x, av.y, (vx / len) * speed, (vy / len) * speed, SEASIDE_COLLISION);
           av.x = moved.x;
           av.y = moved.y;
@@ -1465,7 +1728,7 @@ export function PixelSeasideTown({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
                 }
               },
             },
@@ -1492,7 +1755,7 @@ export function PixelSeasideTown({
             },
           ];
           for (const cameo of SEASIDE_CAMEOS) {
-            if (characterRef.current.species === cameo.species) continue;
+            if (!isSeasideCameoVisible(cameo, characterRef.current.species)) continue;
             overlayDrawables.push({
               y: cameo.y,
               draw: () => {
@@ -1501,7 +1764,11 @@ export function PixelSeasideTown({
                   dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
                 const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
                 const isNear = dist < 66;
-                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                const resolvedSpriteId =
+                  cameo.altSpriteId && characterRef.current.species === cameo.species
+                    ? cameo.altSpriteId
+                    : cameo.spriteId;
+                drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
                   timeMs: now,
@@ -1528,7 +1795,7 @@ export function PixelSeasideTown({
 
           const seasideExisting = [
             { id: 'alang', x: 512, y: 266 },
-            ...SEASIDE_CAMEOS.filter((c) => characterRef.current.species !== c.species).map((c) => ({
+            ...SEASIDE_CAMEOS.filter((c) => isSeasideCameoVisible(c, characterRef.current.species)).map((c) => ({
               id: c.species,
               x: c.x,
               y: c.y,
@@ -1647,11 +1914,27 @@ export function PixelSeasideTown({
     }
   }, [fishPhase, hookedFish, sweetZone]);
 
-  // Allow Space/Enter to cast or reel inside fishing modal (ignoring Alt+Enter fullscreen hotkey)
+  // Allow Space/Enter to cast or reel inside fishing modal (ignoring Alt+Enter fullscreen hotkey & focused controls)
   useEffect(() => {
     if (activePanel !== 'fishing' || fishTab !== 'play') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (document.documentElement.dataset.titleScreenOpen === 'true') return;
+      const hasExternal = Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+        (el) => !el.closest('[data-seaside-inline-dialog="true"]')
+      );
+      if (hasExternal) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable ||
+          Boolean(targetEl.closest('button, a, [role="button"]')))
+      ) {
+        return;
+      }
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
         if (fishPhase === 'bite') {
@@ -2064,6 +2347,7 @@ export function PixelSeasideTown({
               onMouseLeave={() => setHoveredId((prev) => (prev === 'door_cafe' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
+                if (trainCutscene || activePanel || cameoResult || k404LoungeOpen) return;
                 markSeasideSpotDiscovered('cafe');
                 soundEngine.playDoorOpen();
                 onChangeZone('seaside_cafe');
@@ -2109,6 +2393,7 @@ export function PixelSeasideTown({
               onMouseLeave={() => setHoveredId((prev) => (prev === 'door_lighthouse' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
+                if (trainCutscene || activePanel || cameoResult || k404LoungeOpen) return;
                 markSeasideSpotDiscovered('lighthouse');
                 soundEngine.playDoorOpen();
                 onChangeZone('lighthouse_interior');
@@ -2162,7 +2447,7 @@ export function PixelSeasideTown({
             </g>
 
             {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
-            {SEASIDE_CAMEOS.filter((cm) => character.species !== cm.species).map((cm) => (
+            {SEASIDE_CAMEOS.filter((cm) => isSeasideCameoVisible(cm, character.species)).map((cm) => (
               <rect
                 key={cm.id}
                 x={cm.x - 17}
@@ -2197,6 +2482,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="观海专列过场"
+          data-seaside-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#120906]"
         >
           <div className="relative aspect-video w-[min(100vw,calc(100dvh*16/9))] overflow-hidden">
@@ -2438,6 +2724,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="角色气泡表情"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onClick={() => setEmoteBarOpen(false)}
         >
@@ -2483,6 +2770,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="潮汐灯塔海滨镇快捷工具"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onClick={() => setMoreMenuOpen(false)}
         >
@@ -2715,6 +3003,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="潮汐赶海滩"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2882,6 +3171,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="深海灯塔栈桥海钓挑战"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -3146,6 +3436,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="灯塔顶层观景台"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -3280,6 +3571,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="浪花海鲜小馆"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -3402,6 +3694,7 @@ export function PixelSeasideTown({
           role="dialog"
           aria-modal="true"
           aria-label="东东观海车站专列时刻表"
+          data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >

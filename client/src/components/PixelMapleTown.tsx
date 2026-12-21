@@ -185,6 +185,7 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 interface MapleCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
+  readonly altSpriteId?: string;
   readonly species: CharacterConfig['species'];
   readonly keepWhenSameSpecies: boolean;
   readonly name: string;
@@ -201,7 +202,7 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     id: 'maple_mingsu_cap',
     spriteId: 'town_mingsu',
     species: 'mingsu',
-    keepWhenSameSpecies: false,
+    keepWhenSameSpecies: true,
     name: '溟溯',
     accent: '#facc15',
     x: 182,
@@ -221,6 +222,20 @@ const MAPLE_CAMEOS: readonly MapleCameoSpot[] = [
     y: 314,
     walkX: 376,
     walkY: 314,
+    facing: 'left',
+  },
+  {
+    id: 'maple_shrine_lantern_tea',
+    spriteId: 'town_xiaoyu',
+    altSpriteId: 'town_rf_cuimingzhe',
+    species: 'xiaoyu',
+    keepWhenSameSpecies: true,
+    name: '灯下茗谈',
+    accent: '#fb923c',
+    x: 498,
+    y: 326,
+    walkX: 482,
+    walkY: 326,
     facing: 'left',
   },
 ];
@@ -379,6 +394,7 @@ export function PixelMapleTown({
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
     maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
     maple_rfcui_lantern: isFriendCameoDiscovered('maple_rfcui_lantern'),
+    maple_shrine_lantern_tea: isFriendCameoDiscovered('maple_shrine_lantern_tea'),
   });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
@@ -504,11 +520,12 @@ export function PixelMapleTown({
 
   // Preload NB3 cameo friend sprites & sync discovery markers
   useEffect(() => {
-    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe']);
+    preloadNb3Sprites(['town_mingsu', 'town_rf_cuimingzhe', 'town_xiaoyu']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         maple_mingsu_cap: isFriendCameoDiscovered('maple_mingsu_cap'),
         maple_rfcui_lantern: isFriendCameoDiscovered('maple_rfcui_lantern'),
+        maple_shrine_lantern_tea: isFriendCameoDiscovered('maple_shrine_lantern_tea'),
       };
     };
     syncCameos();
@@ -518,8 +535,11 @@ export function PixelMapleTown({
 
   const triggerMapleCameo = useCallback((cameo: MapleCameoSpot) => {
     const secretConditionMet =
-      cameo.id === 'maple_mingsu_cap' &&
-      (characterRef.current.species === 'mingsu' || getFriendBondInfo('mingsu').isMax);
+      cameo.id === 'maple_mingsu_cap'
+        ? characterRef.current.species === 'mingsu' || getFriendBondInfo('mingsu').isMax
+        : cameo.id === 'maple_shrine_lantern_tea'
+          ? skyModeRef.current === 'night' || mapleParadeClearedRef.current
+          : false;
     const result = triggerFriendCameo(cameo.id, { secretConditionMet });
     cameoDiscoveredRef.current[cameo.id] = true;
     setCoins(getTownHoneyCoins());
@@ -986,13 +1006,13 @@ export function PixelMapleTown({
         pendingCameoRef.current = null;
       } else if (
         !e.repeat &&
-        (k === 'e' ||
-          k === ' ' ||
-          e.code === 'Space' ||
-          (k === 'enter' && targetEl?.tagName !== 'BUTTON'))
+        (k === 'e' || k === ' ' || e.code === 'Space' || k === 'enter')
       ) {
-        e.preventDefault();
-        interactNearestRef.current();
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
+          e.preventDefault();
+        }
       }
     };
 
@@ -1047,6 +1067,13 @@ export function PixelMapleTown({
         keysRef.current.delete('gp_sprint');
       }
     };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const unsubscribe = subscribeGamepadFrame((snap) => {
       if (!snap.connected) {
@@ -1146,6 +1173,8 @@ export function PixelMapleTown({
     return () => {
       unsubscribe();
       clearGamepadDirs();
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1485,7 +1514,11 @@ export function PixelMapleTown({
                   dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
                 const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
                 const isNear = dist < 66;
-                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                const resolvedSpriteId =
+                  cameo.altSpriteId && characterRef.current.species === cameo.species
+                    ? cameo.altSpriteId
+                    : cameo.spriteId;
+                drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
                   timeMs: now,

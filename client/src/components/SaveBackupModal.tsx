@@ -15,6 +15,7 @@ import {
   type ExportSyncCodeResult,
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
+import { saveActiveSlotSnapshot } from '../lib/saveSlotManager';
 import {
   downloadHonorCardPng,
   renderHonorCardDataUrl,
@@ -623,7 +624,14 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         return;
       }
 
-      const safeEntries = Object.entries(validation.entries);
+      const safeEntries = Object.entries(validation.entries).filter(([key]) =>
+        isManagedSaveKey(key)
+      );
+      const incomingKeySet = new Set(safeEntries.map(([key]) => key));
+      const preservedPrefKeys = new Set([
+        'furry_town_settings_v1',
+        'dongdong_audio_prefs_v1',
+      ]);
       const storage = window.localStorage;
       const previousSnapshot = new Map<string, string>();
       for (let i = 0; i < storage.length; i += 1) {
@@ -639,8 +647,13 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       const writtenKeys: string[] = [];
       let restoredBytes = 0;
       try {
+        for (const existingKey of previousSnapshot.keys()) {
+          if (!incomingKeySet.has(existingKey) && !preservedPrefKeys.has(existingKey)) {
+            storage.removeItem(existingKey);
+          }
+        }
         for (const [key, value] of safeEntries) {
-          // Double guard: strictly only write dongdong_* / furry_town_* / lying_flat_bgm_* keys
+          // Double guard: strictly only write managed live save keys
           if (!isManagedSaveKey(key)) continue;
           storage.setItem(key, value);
           writtenKeys.push(key);
@@ -648,12 +661,17 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         }
       } catch {
         for (const key of writtenKeys) {
-          try {
-            if (previousSnapshot.has(key)) {
-              storage.setItem(key, previousSnapshot.get(key)!);
-            } else {
+          if (!previousSnapshot.has(key)) {
+            try {
               storage.removeItem(key);
+            } catch {
+              // Best-effort rollback
             }
+          }
+        }
+        for (const [key, prevVal] of previousSnapshot.entries()) {
+          try {
+            storage.setItem(key, prevVal);
           } catch {
             // Best-effort rollback
           }
@@ -663,6 +681,12 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
           '写入浏览器本地存储时发生异常（可能超出存储空间上限），已自动回滚至导入前状态，原存档完好无损。'
         );
         return;
+      }
+
+      try {
+        saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+      } catch {
+        // Best-effort active slot sync after live restore
       }
 
       refreshScan();

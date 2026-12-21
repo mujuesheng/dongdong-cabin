@@ -58,6 +58,7 @@ import {
   type WorldPlayerActionState,
 } from '../lib/worldInteractions';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus, type WorldBgmZone } from '../lib/worldBgm';
 
 const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
@@ -303,6 +304,8 @@ export function PixelStoryLandmarkHub({
   const pathQueueRef = useRef<WalkPoint[]>([]);
   const pendingHotspotRef = useRef<LandmarkHotspotDef | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
@@ -877,26 +880,91 @@ export function PixelStoryLandmarkHub({
     soundEngine.playClick();
   };
 
-  // Keyboard WASD/Arrows + E/Enter interact + M/T/Q quick navigation + fullscreen-first Escape
+  const interactNearest = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const av = avatarRef.current;
+    const curLandmark = landmarkRef.current;
+    const spots = STORY_LANDMARK_HOTSPOTS[curLandmark];
+    let closest: LandmarkHotspotDef | null = null;
+    let best = 70;
+    for (const sp of spots) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+      }
+    }
+    const doorwayTarget: { x: number; y: number; maxDist: number; zone: WorldZone } =
+      curLandmark === 'school'
+        ? { x: 320, y: 238, maxDist: 44, zone: 'school_interior' }
+        : curLandmark === 'zhaosheng'
+          ? { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' }
+          : { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
+    const doorDist = Math.hypot(av.x - doorwayTarget.x, av.y - doorwayTarget.y);
+    if (doorDist < doorwayTarget.maxDist && doorDist <= best) {
+      lastInteractAtRef.current = now;
+      soundEngine.playDoorOpen();
+      onChangeZoneRef.current(doorwayTarget.zone);
+      return true;
+    }
+    if (closest) {
+      lastInteractAtRef.current = now;
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
+  // Clear held movement keys whenever an inline modal, drawer, emote picker, or fullscreen theater opens
+  useEffect(() => {
+    if (activeModal || theaterOpen || moreMenuOpen || emoteBarOpen) {
+      keysRef.current.clear();
+    }
+  }, [activeModal, theaterOpen, moreMenuOpen, emoteBarOpen]);
+
+  // Keyboard WASD/Arrows + E/Enter/Space interact + M/T/Q quick navigation + external-modal-isolated Escape
   useEffect(() => {
     const clearHeldKeys = () => {
       keysRef.current.clear();
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) clearHeldKeys();
+    };
+    const hasExternalDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+        (el) => !el.closest('[data-landmark-inline-dialog="true"]')
+      );
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const targetEl = e.target as HTMLElement | null;
       if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement ||
-        (e.target instanceof HTMLElement && e.target.isContentEditable)
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
       ) {
         return;
       }
-      if (theaterOpenRef.current) return;
+      if (theaterOpenRef.current) {
+        keysRef.current.clear();
+        return;
+      }
 
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
+          keysRef.current.clear();
+          return;
+        }
+        const fsModal = document.querySelector<HTMLElement>(
+          '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+        );
         if (fsModal) {
           e.preventDefault();
           e.stopPropagation();
@@ -929,6 +997,11 @@ export function PixelStoryLandmarkHub({
       }
 
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
+        keysRef.current.clear();
+        return;
+      }
+
       const k = e.key.toLowerCase();
 
       if ((k === 'q' || e.code === 'KeyQ') && !e.repeat) {
@@ -948,7 +1021,15 @@ export function PixelStoryLandmarkHub({
         }
       }
 
-      if (activeModalRef.current || moreMenuOpenRef.current || emoteBarOpenRef.current) return;
+      if (activeModalRef.current || moreMenuOpenRef.current || emoteBarOpenRef.current) {
+        keysRef.current.clear();
+        return;
+      }
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
+        return;
+      }
 
       if (k === 'm') {
         e.preventDefault();
@@ -969,57 +1050,173 @@ export function PixelStoryLandmarkHub({
         keysRef.current.add(k);
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
-      } else if (k === 'e' || k === 'enter') {
-        const activeEl = document.activeElement;
-        const focusedInteractive =
-          activeEl instanceof HTMLButtonElement ||
-          activeEl instanceof HTMLAnchorElement ||
-          (activeEl instanceof HTMLElement && activeEl.getAttribute('role') === 'button');
-        if (k === 'enter' && focusedInteractive) return;
-
-        const av = avatarRef.current;
-        const curLandmark = landmarkRef.current;
-        const spots = STORY_LANDMARK_HOTSPOTS[curLandmark];
-        let closest: LandmarkHotspotDef | null = null;
-        let best = 70;
-        for (const sp of spots) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-          }
-        }
-        // Also support keyboard [E]/[Enter] entry into direct building doorways when standing at the threshold!
-        const doorwayTarget: { x: number; y: number; maxDist: number; zone: WorldZone } =
-          curLandmark === 'school'
-            ? { x: 320, y: 238, maxDist: 44, zone: 'school_interior' }
-            : curLandmark === 'zhaosheng'
-              ? { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' }
-              : { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
-        const doorDist = Math.hypot(av.x - doorwayTarget.x, av.y - doorwayTarget.y);
-        if (doorDist < doorwayTarget.maxDist && doorDist <= best) {
+      } else if (!e.repeat && (k === 'e' || k === 'enter' || k === ' ' || e.code === 'Space')) {
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
           e.preventDefault();
-          soundEngine.playDoorOpen();
-          onChangeZoneRef.current(doorwayTarget.zone);
-        } else if (closest) {
-          e.preventDefault();
-          activateHotspotRef.current(closest);
         }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
       keysRef.current.delete(e.key.toLowerCase());
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearHeldKeys);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearHeldKeys);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & stand-up / close inline modals (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (
+        theaterOpenRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true'
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const hasExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some((el) => !el.closest('[data-landmark-inline-dialog="true"]'));
+      if (hasExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (activeModalRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setActiveModal(null);
+        }
+        return;
+      }
+
+      if (emoteBarOpenRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setEmoteBarOpen(false);
+        }
+        return;
+      }
+
+      if (moreMenuOpenRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setMoreMenuOpen(false);
+        }
+        return;
+      }
+
+      if (snap.justPressed.cancel && playerActionRef.current) {
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
@@ -1076,29 +1273,36 @@ export function PixelStoryLandmarkHub({
       }
       const activeAction = playerActionRef.current;
 
+      const overlayLocked =
+        Boolean(activeModalRef.current) ||
+        moreMenuOpenRef.current ||
+        emoteBarOpenRef.current ||
+        theaterOpenRef.current ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && keysRef.current.size > 0) {
+        keysRef.current.clear();
+      }
       // Update player movement when no modal, theater overlay, or physical action locks pose
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
         av.facing = activeAction.facing;
         av.moving = false;
-      } else if (
-        !activeModalRef.current &&
-        !moreMenuOpenRef.current &&
-        !emoteBarOpenRef.current &&
-        !theaterOpenRef.current
-      ) {
+      } else if (!overlayLocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 128 * dt;
+          const sprintMult =
+            keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
+          const speed = 128 * sprintMult * dt;
           const moved = moveWithCollision(av.x, av.y, (vx / len) * speed, (vy / len) * speed, curCollision);
           av.x = moved.x;
           av.y = moved.y;
@@ -1877,6 +2081,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="角色气泡表情"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -1927,6 +2132,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label={`${meta.name} 快捷工具与地标传送`}
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
           onClick={(e) => {
             if (e.target === e.currentTarget) {
@@ -2119,6 +2325,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="苏晴 · 《重启高三》"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2241,6 +2448,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="绒谷第一学园 · 高考倒计时牌"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2319,6 +2527,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="学园光荣榜 · 荣誉展示柜"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2392,6 +2601,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="校门 404 路公交站牌"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2476,6 +2686,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="沈昭宁 · 《真假千金》"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2619,6 +2830,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="昭盛星光许愿喷泉"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2695,6 +2907,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="星穹紫金总裁专车 · Z-404"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2756,6 +2969,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="昭盛大厅 · 实时股权与商战线索"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2833,6 +3047,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="林越与爷爷 · 《末世重生》"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -2968,6 +3183,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="72小时物资囤积箱"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -3042,6 +3258,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="屋顶太阳能菜园监控终端"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >
@@ -3112,6 +3329,7 @@ export function PixelStoryLandmarkHub({
           role="dialog"
           aria-modal="true"
           aria-label="焊死钢铁大门 · 堡垒防御读数"
+          data-landmark-inline-dialog="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
           onClick={() => setActiveModal(null)}
         >

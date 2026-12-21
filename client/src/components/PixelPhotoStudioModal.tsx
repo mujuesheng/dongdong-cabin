@@ -1740,6 +1740,8 @@ export function PixelPhotoStudioModal({
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         modalEl.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
         window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
@@ -1811,6 +1813,7 @@ export function PixelPhotoStudioModal({
       soundEngine.playSecretUnlock();
       setAlbum(savedList);
       setIsSavedCurrent(true);
+      window.dispatchEvent(new Event('dongdong:photo-album-changed'));
       if (trimmedOld > 0) {
         showNotice(`已保存至相册！（存储空间紧凑，已自动清理 ${trimmedOld} 张最早照片）`);
       } else {
@@ -1861,13 +1864,18 @@ export function PixelPhotoStudioModal({
 
   const handleDownloadSavedPhoto = useCallback(
     async (item: SavedPhotoItem) => {
-      soundEngine.playHeal();
       const safeDate = (item.dateLabel || 'photo').replace(/[^0-9]/g, '');
-      await downloadDataUrlAsPng(
-        item.imageDataUrl,
-        `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${item.frame}-${safeDate || item.id.slice(-6)}.png`
-      );
-      showNotice('相册照片 PNG 已导出');
+      try {
+        await downloadDataUrlAsPng(
+          item.imageDataUrl,
+          `${EDITION.isPureGame ? 'furry-town' : 'dongdong-town'}-${item.frame}-${safeDate || item.id.slice(-6)}.png`
+        );
+        soundEngine.playHeal();
+        showNotice('相册照片 PNG 已导出');
+      } catch {
+        soundEngine.playHurt();
+        showNotice('相册照片 PNG 导出失败，请稍后重试');
+      }
     },
     [showNotice]
   );

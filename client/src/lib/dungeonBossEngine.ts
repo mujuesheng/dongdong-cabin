@@ -1,4 +1,5 @@
 import { earshotAudio } from './earshotAudio';
+import { playBossTelegraphWarnSfx } from './weaponSfx';
 import {
   resolveBossAIScript,
   type BiomeBossAIScript,
@@ -169,6 +170,7 @@ export interface BossRuntimeState {
   shieldHp: number;
   shieldMaxHp: number;
   shieldCores: number;
+  shieldMaxCores: number;
   shieldOrbitRad: number;
   staggerMs: number;
   shieldUsedInP2: boolean;
@@ -228,6 +230,9 @@ function triggerDangerGlint(
   rt.dangerGlintMaxMs = dur;
   rt.dangerAimX = aimX;
   rt.dangerAimY = aimY;
+  if (kind !== 'none') {
+    playBossTelegraphWarnSfx();
+  }
 }
 
 function clearDangerGlint(rt: BossRuntimeState): void {
@@ -292,6 +297,7 @@ export function ensureBossRuntime(en: ActiveEnemy): {
       shieldHp: 0,
       shieldMaxHp: 0,
       shieldCores: 0,
+      shieldMaxCores: 0,
       shieldOrbitRad: 0,
       staggerMs: 0,
       shieldUsedInP2: false,
@@ -348,7 +354,7 @@ export function resolveBossIncomingDamage(
   if (rt.shieldHp > 0) {
     rt.shieldHp = Math.max(0, rt.shieldHp - dmg);
     const ratio = rt.shieldMaxHp > 0 ? rt.shieldHp / rt.shieldMaxHp : 0;
-    const baseCores = Math.max(1, rt.shieldCores);
+    const baseCores = Math.max(1, rt.shieldMaxCores || rt.shieldCores);
     rt.shieldCores = rt.shieldHp <= 0 ? 0 : Math.max(1, Math.ceil(ratio * baseCores));
     if (rt.shieldHp <= 0) {
       rt.staggerMs = 1250;
@@ -584,6 +590,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
         if (script.shieldCoreCount > 0 && !rt.shieldUsedInP3 && rt.shieldHp <= 0) {
           rt.shieldUsedInP3 = true;
           rt.shieldCores = script.shieldCoreCount;
+          rt.shieldMaxCores = script.shieldCoreCount;
           rt.shieldMaxHp = Math.max(60, Math.round(en.maxHp * 0.13));
           rt.shieldHp = rt.shieldMaxHp;
           earshotAudio.play('boss_laser_charge', 0.95);
@@ -1022,6 +1029,7 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
     } else if (mv.kind === 'orbit_shield') {
       const cores = Math.max(3, mv.count ?? script.shieldCoreCount ?? 3);
       rt.shieldCores = cores;
+      rt.shieldMaxCores = cores;
       rt.shieldMaxHp = Math.max(65, Math.round(en.maxHp * 0.14));
       rt.shieldHp = rt.shieldMaxHp;
       rt.shieldUsedInP2 = true;

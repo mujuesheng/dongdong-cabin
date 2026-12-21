@@ -339,7 +339,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   school_interior: {
     badge: '可进建筑',
     tagline: '绒谷第一学园 · 阳光高三教室内部',
-    highlights: ['拜访学委柴犬「周明」与图书管理员仓鼠「米粒」', '落座阳光课桌、黑板画小狐狸简笔画、走廊喝温水', '教室内可直接重温《重启高三》剧情副本'],
+    highlights: ['拜访学委猫头鹰「周明」与图书管理员垂耳兔「米粒」', '落座阳光课桌、黑板画小狐狸简笔画、走廊喝温水', '教室内可直接重温《重启高三》剧情副本'],
     accentBorder: 'border-sky-700/50',
     accentBg: 'bg-sky-100/85',
     accentText: 'text-sky-950',

@@ -85,6 +85,7 @@ const ACHIEVEMENT_ICON_OVERRIDES: Readonly<Record<string, PixelUiIconName>> = {
   arcade_bubble_popper: 'sparkle',
   arcade_pinball_king: 'star',
   arcade_cipher_solver: 'unlock',
+  arcade_cipher_master: 'unlock',
 };
 
 function resolveAchievementIcon(def: TownAchievementDef): PixelUiIconName {

@@ -2035,7 +2035,10 @@ export function CabinPage() {
               zoneLabel={photoModal.zoneLabel}
               character={character}
               pet={pet}
-              onClose={() => setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' })}
+              onClose={() => {
+                setPhotoModal({ open: false, dataUrl: null, zoneLabel: '' });
+                refreshAchievements();
+              }}
             />
           </Suspense>
         </ErrorBoundary>

@@ -48,6 +48,7 @@ import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isGhostShipCleared } from '../lib/ghostShipScript';
 import { soundEngine } from '../lib/sound';
+import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
 import { getPantryDishList } from '../lib/townGameplayLoop';
@@ -190,7 +191,9 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
 interface CoralCameoSpot {
   readonly id: FriendCameoId;
   readonly spriteId: string;
+  readonly altSpriteId?: string;
   readonly species: CharacterConfig['species'];
+  readonly keepWhenSameSpecies?: boolean;
   readonly name: string;
   readonly accent: string;
   readonly x: number;
@@ -225,7 +228,28 @@ const CORAL_CAMEOS: readonly CoralCameoSpot[] = [
     walkY: 312,
     facing: 'left',
   },
+  {
+    id: 'coral_twilight_arcade_bet',
+    spriteId: 'town_rf_cuimingzhe',
+    altSpriteId: 'town_cuicuisha',
+    species: 'rf_cui',
+    keepWhenSameSpecies: true,
+    name: '漂流瓶谜约',
+    accent: '#a78bfa',
+    x: 166,
+    y: 314,
+    walkX: 184,
+    walkY: 314,
+    facing: 'right',
+  },
 ];
+
+function isCoralCameoVisible(
+  cameo: CoralCameoSpot,
+  playerSpecies: CharacterConfig['species']
+): boolean {
+  return Boolean(cameo.keepWhenSameSpecies) || playerSpecies !== cameo.species;
+}
 
 function drawCoralCameoNamePill(
   ctx: CanvasRenderingContext2D,
@@ -362,6 +386,8 @@ export function PixelCoralIsland({
   const pendingNpcRef = useRef<'turtle' | 'dolphin' | null>(null);
   const pendingCameoRef = useRef<CoralCameoSpot | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
+  const gamepadDirsRef = useRef({ left: false, right: false, up: false, down: false, sprint: false });
+  const lastInteractAtRef = useRef(0);
   const petBubbleRef = useRef<{ text: string; until: number } | null>(null);
   const playerActionRef = useRef<WorldPlayerActionState | null>(null);
   const preActionSafePosRef = useRef<{ x: number; y: number } | null>(null);
@@ -376,6 +402,7 @@ export function PixelCoralIsland({
   const cameoDiscoveredRef = useRef<Record<string, boolean>>({
     coral_cuicuisha_shells: isFriendCameoDiscovered('coral_cuicuisha_shells'),
     coral_dongdong_waves: isFriendCameoDiscovered('coral_dongdong_waves'),
+    coral_twilight_arcade_bet: isFriendCameoDiscovered('coral_twilight_arcade_bet'),
   });
   const skyModeRef = useRef<SkyMode>(skyMode);
   const characterRef = useRef<CharacterConfig>(character);
@@ -504,11 +531,12 @@ export function PixelCoralIsland({
 
   // Preload NB3 cameo friend sprites & sync discovery state
   useEffect(() => {
-    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong']);
+    preloadNb3Sprites(['town_cuicuisha', 'town_dongdong', 'town_rf_cuimingzhe']);
     const syncCameos = () => {
       cameoDiscoveredRef.current = {
         coral_cuicuisha_shells: isFriendCameoDiscovered('coral_cuicuisha_shells'),
         coral_dongdong_waves: isFriendCameoDiscovered('coral_dongdong_waves'),
+        coral_twilight_arcade_bet: isFriendCameoDiscovered('coral_twilight_arcade_bet'),
       };
     };
     syncCameos();
@@ -518,8 +546,11 @@ export function PixelCoralIsland({
 
   const triggerCoralCameo = useCallback((cameo: CoralCameoSpot) => {
     const secretConditionMet =
-      cameo.id === 'coral_cuicuisha_shells' &&
-      (characterRef.current.outfitStyle === 'none' || getPantryDishList().length > 0);
+      cameo.id === 'coral_cuicuisha_shells'
+        ? characterRef.current.outfitStyle === 'none' || getPantryDishList().length > 0
+        : cameo.id === 'coral_twilight_arcade_bet'
+          ? skyModeRef.current === 'night' || ghostShipClearedRef.current
+          : false;
     const result = triggerFriendCameo(cameo.id, { secretConditionMet });
     cameoDiscoveredRef.current[cameo.id] = true;
     setCoins(getTownHoneyCoins());
@@ -822,6 +853,73 @@ export function PixelCoralIsland({
     soundEngine.playClick();
   };
 
+  const interactNearest = useCallback((): boolean => {
+    const now = performance.now();
+    if (now - lastInteractAtRef.current < 120) return false;
+    const av = avatarRef.current;
+    if (tryInteractZoneStoryOrLore('coral_island', av.x, av.y, 2.0)) {
+      lastInteractAtRef.current = now;
+      return true;
+    }
+    let closestCameo: CoralCameoSpot | null = null;
+    let bestCameo = 66;
+    for (const cm of CORAL_CAMEOS) {
+      if (!isCoralCameoVisible(cm, characterRef.current.species)) continue;
+      const d = Math.hypot(av.x - cm.x, av.y - cm.y);
+      if (d < bestCameo) {
+        bestCameo = d;
+        closestCameo = cm;
+      }
+    }
+    let closest: CoralHotspotDef | null = null;
+    let closestNpc: 'turtle' | 'dolphin' | null = null;
+    let best = 66;
+    for (const sp of CORAL_HOTSPOTS) {
+      const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
+      if (d < best) {
+        best = d;
+        closest = sp;
+        closestNpc = null;
+      }
+    }
+    const dTurtle = Math.hypot(av.x - 472, av.y - 282);
+    if (dTurtle < best) {
+      best = dTurtle;
+      closest = null;
+      closestNpc = 'turtle';
+    }
+    const dDolphin = Math.hypot(av.x - 318, av.y - 280);
+    if (dDolphin < best) {
+      best = dDolphin;
+      closest = null;
+      closestNpc = 'dolphin';
+    }
+    if (closestCameo && bestCameo <= best) {
+      lastInteractAtRef.current = now;
+      triggerCoralCameoRef.current(closestCameo);
+      return true;
+    }
+    if (closestNpc === 'turtle') {
+      lastInteractAtRef.current = now;
+      openTurtleDialogRef.current();
+      return true;
+    }
+    if (closestNpc === 'dolphin') {
+      lastInteractAtRef.current = now;
+      openDolphinDialogRef.current();
+      return true;
+    }
+    if (closest) {
+      lastInteractAtRef.current = now;
+      activateHotspotRef.current(closest);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const interactNearestRef = useRef(interactNearest);
+  interactNearestRef.current = interactNearest;
+
   // Clear held movement keys whenever an inline modal or cameo card opens
   useEffect(() => {
     if (activePanel || cameoResult) {
@@ -829,14 +927,38 @@ export function PixelCoralIsland({
     }
   }, [activePanel, cameoResult]);
 
-  // Keyboard movement + E/Enter interact + Fullscreen-first Escape stand-up/close
+  // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
+    const hasExternalDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+        (el) => !el.closest('[data-coral-inline-dialog="true"]')
+      );
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (
+        targetEl &&
+        (targetEl.tagName === 'INPUT' ||
+          targetEl.tagName === 'TEXTAREA' ||
+          targetEl.tagName === 'SELECT' ||
+          targetEl.isContentEditable)
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        if (document.documentElement.dataset.titleScreenOpen === 'true') {
+          keysRef.current.clear();
+          return;
+        }
+        if (!cameoResultRef.current && hasExternalDialog()) {
+          keysRef.current.clear();
+          return;
+        }
+        const fsModal = document.querySelector<HTMLElement>(
+          '[data-coral-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+        );
         if (fsModal) {
           e.preventDefault();
           fsModal.removeAttribute('data-px-fullscreen');
@@ -866,9 +988,14 @@ export function PixelCoralIsland({
         activePanelRef.current ||
         cameoResultRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"]'))
+        Boolean(document.querySelector('[role="dialog"], .px-modal'))
       ) {
         keysRef.current.clear();
+        return;
+      }
+
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.add(e.code);
         return;
       }
 
@@ -881,62 +1008,19 @@ export function PixelCoralIsland({
         pendingHotspotRef.current = null;
         pendingNpcRef.current = null;
         pendingCameoRef.current = null;
-      } else if (k === 'e' || k === 'enter' || k === ' ') {
-        const av = avatarRef.current;
-        if (tryInteractZoneStoryOrLore('coral_island', av.x, av.y, 2.0)) {
+      } else if (!e.repeat && (k === 'e' || k === 'enter' || k === ' ' || e.code === 'Space')) {
+        const focusedInteractive = Boolean(targetEl?.closest('button, a, [role="button"]'));
+        if ((k === 'enter' || k === ' ' || e.code === 'Space') && focusedInteractive) return;
+        if (interactNearestRef.current()) {
           e.preventDefault();
-          return;
-        }
-        let closestCameo: CoralCameoSpot | null = null;
-        let bestCameo = 66;
-        for (const cm of CORAL_CAMEOS) {
-          if (characterRef.current.species === cm.species) continue;
-          const d = Math.hypot(av.x - cm.x, av.y - cm.y);
-          if (d < bestCameo) {
-            bestCameo = d;
-            closestCameo = cm;
-          }
-        }
-        let closest: CoralHotspotDef | null = null;
-        let closestNpc: 'turtle' | 'dolphin' | null = null;
-        let best = 66;
-        for (const sp of CORAL_HOTSPOTS) {
-          const d = Math.hypot(av.x - sp.walkX, av.y - sp.walkY);
-          if (d < best) {
-            best = d;
-            closest = sp;
-            closestNpc = null;
-          }
-        }
-        const dTurtle = Math.hypot(av.x - 472, av.y - 282);
-        if (dTurtle < best) {
-          best = dTurtle;
-          closest = null;
-          closestNpc = 'turtle';
-        }
-        const dDolphin = Math.hypot(av.x - 318, av.y - 280);
-        if (dDolphin < best) {
-          best = dDolphin;
-          closest = null;
-          closestNpc = 'dolphin';
-        }
-        if (closestCameo && bestCameo <= best) {
-          e.preventDefault();
-          triggerCoralCameoRef.current(closestCameo);
-        } else if (closestNpc === 'turtle') {
-          e.preventDefault();
-          openTurtleDialogRef.current();
-        } else if (closestNpc === 'dolphin') {
-          e.preventDefault();
-          openDolphinDialogRef.current();
-        } else if (closest) {
-          e.preventDefault();
-          activateHotspotRef.current(closest);
         }
       }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        keysRef.current.delete(e.code);
+      }
       keysRef.current.delete(e.key.toLowerCase());
     };
     const onBlur = () => {
@@ -954,6 +1038,142 @@ export function PixelCoralIsland({
       keysRef.current.clear();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
+  // Native Gamepad walk, sprint, interact (A) & stand-up / close inline panels (B)
+  useEffect(() => {
+    const clearGamepadDirs = () => {
+      const gp = gamepadDirsRef.current;
+      if (gp.left) {
+        gp.left = false;
+        keysRef.current.delete('gp_left');
+      }
+      if (gp.right) {
+        gp.right = false;
+        keysRef.current.delete('gp_right');
+      }
+      if (gp.up) {
+        gp.up = false;
+        keysRef.current.delete('gp_up');
+      }
+      if (gp.down) {
+        gp.down = false;
+        keysRef.current.delete('gp_down');
+      }
+      if (gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    };
+
+    const onBlur = () => clearGamepadDirs();
+    const onVisibilityChange = () => {
+      if (document.hidden) clearGamepadDirs();
+    };
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const unsubscribe = subscribeGamepadFrame((snap) => {
+      if (!snap.connected) {
+        clearGamepadDirs();
+        return;
+      }
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (document.documentElement.dataset.titleScreenOpen === 'true') {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (cameoResultRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setCameoResult(null);
+        }
+        return;
+      }
+
+      const hasExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some((el) => !el.closest('[data-coral-inline-dialog="true"]'));
+      if (hasExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (activePanelRef.current) {
+        clearGamepadDirs();
+        if (snap.justPressed.cancel) {
+          soundEngine.playClick();
+          setActivePanel(null);
+        }
+        return;
+      }
+
+      if (getActiveStoryCutscene().active) {
+        clearGamepadDirs();
+        return;
+      }
+
+      if (snap.justPressed.cancel && playerActionRef.current) {
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+        return;
+      }
+
+      if (snap.justPressed.confirm) {
+        interactNearestRef.current();
+      }
+
+      const gp = gamepadDirsRef.current;
+      const syncDir = (dir: 'left' | 'right' | 'up' | 'down', key: string, active: boolean) => {
+        if (active && !gp[dir]) {
+          gp[dir] = true;
+          clearPlayerActionRef.current();
+          pathQueueRef.current = [];
+          pendingHotspotRef.current = null;
+          pendingNpcRef.current = null;
+          pendingCameoRef.current = null;
+          keysRef.current.add(key);
+        } else if (!active && gp[dir]) {
+          gp[dir] = false;
+          keysRef.current.delete(key);
+        }
+      };
+
+      syncDir('left', 'gp_left', snap.moveX < -0.25);
+      syncDir('right', 'gp_right', snap.moveX > 0.25);
+      syncDir('up', 'gp_up', snap.moveY < -0.35);
+      syncDir('down', 'gp_down', snap.moveY > 0.35);
+
+      const sprintActive = Boolean(snap.held.rt || snap.held.rb || snap.held.lt);
+      if (sprintActive && !gp.sprint) {
+        gp.sprint = true;
+        keysRef.current.add('gp_sprint');
+      } else if (!sprintActive && gp.sprint) {
+        gp.sprint = false;
+        keysRef.current.delete('gp_sprint');
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      clearGamepadDirs();
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -981,6 +1201,14 @@ export function PixelCoralIsland({
       const activeAction = playerActionRef.current;
 
       const activeCutscene = getActiveStoryCutscene();
+      const overlayLocked =
+        Boolean(activePanelRef.current) ||
+        Boolean(cameoResultRef.current) ||
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+      if (overlayLocked && keysRef.current.size > 0) {
+        keysRef.current.clear();
+      }
       // Update player position
       if (activeAction) {
         av.x = activeAction.x;
@@ -995,18 +1223,20 @@ export function PixelCoralIsland({
         if (activeCutscene.zone === 'coral_island' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
           av.facing = activeCutscene.triggerX >= av.x ? 'right' : 'left';
         }
-      } else if (!activePanelRef.current && !cameoResultRef.current) {
+      } else if (!overlayLocked) {
         let vx = 0;
         let vy = 0;
         const keys = keysRef.current;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
+        if (keys.has('a') || keys.has('arrowleft') || keys.has('gp_left')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright') || keys.has('gp_right')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup') || keys.has('gp_up')) vy -= 1;
+        if (keys.has('s') || keys.has('arrowdown') || keys.has('gp_down')) vy += 1;
 
         if (vx !== 0 || vy !== 0) {
           const len = Math.hypot(vx, vy) || 1;
-          const speed = 128 * dt;
+          const sprintMult =
+            keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('gp_sprint') ? 1.45 : 1;
+          const speed = 128 * sprintMult * dt;
           const moved = moveWithCollision(
             av.x,
             av.y,
@@ -1222,7 +1452,7 @@ export function PixelCoralIsland({
               draw: () => {
                 drawWorldPet(ctx, pt.x, pt.y, petConfigRef.current, pt.facing, pt.state, now);
                 if (bubbleText) {
-                  drawPetSpeechBubble(ctx, pt.x, pt.y - 26, bubbleText, now);
+                  drawPetSpeechBubble(ctx, pt.x, pt.y, bubbleText, now);
                 }
               },
             },
@@ -1245,7 +1475,7 @@ export function PixelCoralIsland({
           ];
 
           for (const cameo of CORAL_CAMEOS) {
-            if (characterRef.current.species === cameo.species) continue;
+            if (!isCoralCameoVisible(cameo, characterRef.current.species)) continue;
             drawables.push({
               y: cameo.y,
               draw: () => {
@@ -1254,7 +1484,11 @@ export function PixelCoralIsland({
                   dist < 72 ? (av.x < cameo.x ? 'left' : 'right') : cameo.facing;
                 const isHover = hoveredIdRef.current === `cameo_${cameo.id}`;
                 const isNear = dist < 66;
-                drawNb3Sprite(ctx, cameo.spriteId, cameo.x, cameo.y, {
+                const resolvedSpriteId =
+                  cameo.altSpriteId && characterRef.current.species === cameo.species
+                    ? cameo.altSpriteId
+                    : cameo.spriteId;
+                drawNb3Sprite(ctx, resolvedSpriteId, cameo.x, cameo.y, {
                   facing,
                   moving: false,
                   timeMs: now,
@@ -1283,7 +1517,7 @@ export function PixelCoralIsland({
             { id: 'npc_turtle', x: 472, y: 272 },
             { id: 'npc_dolphin', x: 318, y: 272 },
             { id: 'coconut_bar', x: 174, y: 272 },
-            ...CORAL_CAMEOS.filter((c) => characterRef.current.species !== c.species).map((c) => ({
+            ...CORAL_CAMEOS.filter((c) => isCoralCameoVisible(c, characterRef.current.species)).map((c) => ({
               id: c.species,
               x: c.x,
               y: c.y,
@@ -1687,7 +1921,7 @@ export function PixelCoralIsland({
             })}
 
             {/* Cross-Scene Friend Cameo Hitboxes (1:1 aligned with canvas NB3 sprites) */}
-            {CORAL_CAMEOS.filter((cm) => character.species !== cm.species).map((cm) => (
+            {CORAL_CAMEOS.filter((cm) => isCoralCameoVisible(cm, character.species)).map((cm) => (
               <rect
                 key={cm.id}
                 x={cm.x - 17}
@@ -1876,6 +2110,7 @@ export function PixelCoralIsland({
           role="dialog"
           aria-modal="true"
           aria-label="彩羽椰汁吧"
+          data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -1963,6 +2198,7 @@ export function PixelCoralIsland({
           role="dialog"
           aria-modal="true"
           aria-label="星潮幽灵帆船栈桥"
+          data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onClick={() => setActivePanel(null)}
         >
@@ -2066,6 +2302,7 @@ export function PixelCoralIsland({
           role="dialog"
           aria-modal="true"
           aria-label="珊瑚帆船码头"
+          data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onClick={() => setActivePanel(null)}
         >
@@ -2124,6 +2361,7 @@ export function PixelCoralIsland({
           role="dialog"
           aria-modal="true"
           aria-label={`${activeNpcProfile.title}「${activeNpcProfile.name}」`}
+          data-coral-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
           onClick={() => setActivePanel(null)}
         >
