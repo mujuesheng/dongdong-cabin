@@ -1345,6 +1345,11 @@ export function FurryMahjongMatchModal({
     () => LAYOUTS.find((l) => l.id === layoutId) ?? LAYOUTS[0],
     [layoutId]
   );
+  const victoryMetaRef = useRef<{ layout: LayoutConfig; elapsedSec: number }>({
+    layout: currentLayout,
+    elapsedSec,
+  });
+  victoryMetaRef.current = { layout: currentLayout, elapsedSec };
 
   const flushPendingMatch = useCallback(() => {
     const pending = pendingMatchRef.current;
@@ -1451,7 +1456,37 @@ export function FurryMahjongMatchModal({
     }
   }, [open, flushPendingMatch, clearPendingTimers]);
 
-  useEffect(() => clearPendingTimers, [clearPendingTimers]);
+  useEffect(() => {
+    return () => {
+      const pending = pendingMatchRef.current;
+      if (pending && pending.remainingAfter <= 0) {
+        pendingMatchRef.current = null;
+        const { layout, elapsedSec: finalSec } = victoryMetaRef.current;
+        const speedBonus =
+          finalSec <= Math.round(layout.parSeconds * 0.65)
+            ? 20
+            : finalSec <= layout.parSeconds
+              ? 10
+              : 5;
+        const comboBonus = Math.min(20, Math.max(0, pending.nextMaxCombo - 1) * 3);
+        const totalCoins = layout.baseReward + speedBonus + comboBonus;
+        addTownHoneyCoins(totalCoins);
+
+        const prevSave = loadMahjongBestSave();
+        const prevRecord = prevSave[layout.id];
+        const isNewBestTime =
+          prevRecord.bestTime === null || finalSec < prevRecord.bestTime;
+        saveMahjongBestSave({
+          ...prevSave,
+          [layout.id]: {
+            bestTime: isNewBestTime ? finalSec : prevRecord.bestTime,
+            clears: prevRecord.clears + 1,
+          },
+        });
+      }
+      clearPendingTimers();
+    };
+  }, [clearPendingTimers]);
 
   // Measure board felt container for crisp auto-scaling across viewports
   useEffect(() => {
@@ -1996,9 +2031,11 @@ export function FurryMahjongMatchModal({
     <div
       data-px-theme="train"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2"
-      onClick={() => {
-        soundEngine.playClick();
-        onClose();
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       role="dialog"
       aria-modal="true"
@@ -2031,7 +2068,6 @@ export function FurryMahjongMatchModal({
       <div
         ref={modalCardRef}
         className="px-modal relative w-full max-w-5xl h-[min(95dvh,720px)] max-h-[96dvh] text-amber-50"
-        onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header Bar */}

@@ -2095,6 +2095,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
   const matchRewardGrantedRef = useRef<boolean>(false);
   const matchRewardEligibleRef = useRef<boolean>(true);
+  const runSlotConsumedRef = useRef<boolean>(false);
   const liveCoinsEarnedRef = useRef<number>(0);
   const bossHpRef = useRef<number>(100);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -2122,6 +2123,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const eligibleForReward = runsToday < DAILY_REWARDED_RUN_CAP;
     matchRewardGrantedRef.current = false;
     matchRewardEligibleRef.current = eligibleForReward;
+    runSlotConsumedRef.current = false;
     liveCoinsEarnedRef.current = 0;
     bossHpRef.current = 100;
     setSaveData(curSave);
@@ -2159,7 +2161,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       const prev = loadQuizSave();
       const todayKey = getLocalDateKey();
       const runsToday = prev.rewardedDate === todayKey ? prev.rewardedRunsToday : 0;
-      const underCap = matchRewardEligibleRef.current && runsToday < DAILY_REWARDED_RUN_CAP;
+      const underCap =
+        matchRewardEligibleRef.current &&
+        (runSlotConsumedRef.current || runsToday < DAILY_REWARDED_RUN_CAP);
       const canGrantReward = underCap && correctCount > 0;
 
       const instantAlreadyPaid = liveCoinsEarnedRef.current;
@@ -2218,7 +2222,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         bestStreak: Math.max(prev.bestStreak, finalMaxStreak),
         matchesPlayed: prev.matchesPlayed + 1,
         rewardedDate: todayKey,
-        rewardedRunsToday: canGrantReward ? runsToday + 1 : runsToday,
+        rewardedRunsToday:
+          canGrantReward && !runSlotConsumedRef.current ? runsToday + 1 : runsToday,
         subjectMastery: nextMastery,
       };
       saveQuizSave(nextSave);
@@ -2258,7 +2263,26 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         setBossHp(nextHp);
 
         // Instant per-question Honey Coin drop directly into town wallet (when daily rewarded cap not reached)
-        const instantDrop = matchRewardEligibleRef.current ? 4 + (isCrit ? 2 : 0) : 0;
+        let instantDrop = matchRewardEligibleRef.current ? 4 + (isCrit ? 2 : 0) : 0;
+        if (instantDrop > 0 && !runSlotConsumedRef.current) {
+          const curSave = loadQuizSave();
+          const todayKey = getLocalDateKey();
+          const runsToday = curSave.rewardedDate === todayKey ? curSave.rewardedRunsToday : 0;
+          if (runsToday >= DAILY_REWARDED_RUN_CAP) {
+            matchRewardEligibleRef.current = false;
+            setMatchRewardCapped(true);
+            instantDrop = 0;
+          } else {
+            runSlotConsumedRef.current = true;
+            const consumedSave: CSQuizBestSave = {
+              ...curSave,
+              rewardedDate: todayKey,
+              rewardedRunsToday: runsToday + 1,
+            };
+            saveQuizSave(consumedSave);
+            setSaveData(consumedSave);
+          }
+        }
         if (instantDrop > 0) {
           liveCoinsEarnedRef.current += instantDrop;
           setLiveCoinsEarned(liveCoinsEarnedRef.current);

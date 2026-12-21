@@ -3043,11 +3043,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       aria-label="霓虹弹珠台"
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
         <div

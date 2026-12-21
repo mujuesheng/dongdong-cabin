@@ -28,6 +28,7 @@ import {
   unlockInstanceAmbient,
 } from '../lib/instanceAmbientAudio';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
+import { worldBgmEngine } from '../lib/worldBgm';
 import { StorySpeakerPortrait } from './PixelPortrait';
 import {
   STUDIO_DUNGEON_FALLBACK_TRACKS,
@@ -640,8 +641,8 @@ export function GhostShipMysteryGame({
   const [earnedFirstClearCoins, setEarnedFirstClearCoins] = useState(0);
 
   // Audio state (100% local ./music/ tracks only!)
-  const [muted, setMuted] = useState(false);
-  const mutedRef = useRef(false);
+  const [muted, setMuted] = useState(() => worldBgmEngine.getStatus().muted);
+  const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const bgmPlayerRef = useRef<StudioAudioPlayer | null>(null);
 
@@ -872,8 +873,23 @@ export function GhostShipMysteryGame({
 
   // ---- Audio Player Lifecycle (100% Local ./music/ BGM Only!) ----
   useEffect(() => {
-    bgmPlayerRef.current = new StudioAudioPlayer({ volume: 0.25 });
+    const initialBgm = worldBgmEngine.getStatus();
+    const player = new StudioAudioPlayer({
+      volume: initialBgm.volume,
+      volumeCeiling: 0.25,
+      muted: initialBgm.muted,
+    });
+    bgmPlayerRef.current = player;
+    let lastGlobalMuted = initialBgm.muted;
+    const unsubBgm = worldBgmEngine.subscribe((status) => {
+      player.setVolume(status.volume, 0.08);
+      if (status.muted !== lastGlobalMuted) {
+        lastGlobalMuted = status.muted;
+        setMuted(status.muted);
+      }
+    });
     return () => {
+      unsubBgm();
       clearTimers();
       bgmPlayerRef.current?.stop(0.15);
       bgmPlayerRef.current = null;
@@ -884,10 +900,11 @@ export function GhostShipMysteryGame({
   useEffect(() => {
     const player = bgmPlayerRef.current;
     if (!player) return;
-    player.setMuted(muted, 0.15);
-    setInstanceAmbientMuted(muted);
+    const effectiveMuted = muted || worldBgmEngine.getStatus().muted;
+    player.setMuted(effectiveMuted, 0.15);
+    setInstanceAmbientMuted(effectiveMuted);
     if (phase === 'playing') {
-      if (!muted) {
+      if (!effectiveMuted) {
         player.unlock();
         unlockInstanceAmbient();
       }

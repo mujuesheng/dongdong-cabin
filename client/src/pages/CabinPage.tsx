@@ -36,6 +36,7 @@ import {
 import { loadKeybinds, saveKeybinds, type KeybindMap } from '../lib/keybinds';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
+  invalidateGameSettingsCache,
   loadGameSettings,
   type GameSettings,
 } from '../lib/gameSettings';
@@ -54,6 +55,7 @@ import { getEquippedTitle } from '../lib/townPassport';
 import { getAchievementSummary } from '../lib/townAchievements';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
 import {
+  MAIN_STORY_CHANGED_EVENT,
   MAIN_STORY_WAYFIND_EVENT,
   OPEN_MAIN_STORY_NODE_EVENT,
   getWorldZoneLockInfo,
@@ -1082,13 +1084,30 @@ export function CabinPage() {
   };
 
   const handleSaveSlotChanged = () => {
+    invalidateGameSettingsCache();
     setCharacter(loadOrCreateCharacter());
     setPet(loadOrCreatePet());
     setDecor(loadRoomDecor());
     setExplored(loadExplorationProgress());
     setDungeonKeybinds(loadKeybinds());
+    const nextSettings = loadGameSettings();
+    setAutoRealTimeSky(nextSettings.autoRealTimeSky);
+    if (nextSettings.autoRealTimeSky) {
+      setSkyMode(resolveRealTimeSkyMode());
+    }
+    if (!getWorldZoneLockInfo(zoneRef.current).unlocked) {
+      zoneRef.current = 'yard';
+      setZone('yard');
+    }
     setSaveSlotEpoch((n) => n + 1);
     refreshAchievements();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('furrytown:save-slot-changed'));
+      window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+      window.dispatchEvent(
+        new CustomEvent<GameSettings>(GAME_SETTINGS_CHANGED_EVENT, { detail: nextSettings }),
+      );
+    }
   };
 
   const [autoSaveFlash, setAutoSaveFlash] = useState(false);
@@ -1203,9 +1222,17 @@ export function CabinPage() {
       arcadeOpen
     ) {
       worldBgmEngine.stop(0.65);
+    } else if (zone === 'magic_shop_interior') {
+      worldBgmEngine.stop(0.4);
     } else if (zone === 'school' || zone === 'school_interior') {
       worldBgmEngine.playZone('yard', skyMode);
-    } else if (zone === 'zhaosheng' || zone === 'zhaosheng_interior' || zone === 'ramen_interior' || zone === 'zoo_plaza') {
+    } else if (
+      zone === 'zhaosheng' ||
+      zone === 'zhaosheng_interior' ||
+      zone === 'ramen_interior' ||
+      zone === 'tavern_interior' ||
+      zone === 'zoo_plaza'
+    ) {
       worldBgmEngine.playZone('market', skyMode);
     } else if (zone === 'fortress' || zone === 'fortress_interior') {
       worldBgmEngine.playZone('station', skyMode);
@@ -1329,6 +1356,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载剧情副本广场中..." />}>
             <PixelStoryLandmarkHub
+              key={`landmark-${zone}-${saveSlotEpoch}`}
               landmark={zone}
               skyMode={skyMode}
               character={character}
@@ -1369,6 +1397,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="远洋帆船正驶入珊瑚珍珠岛..." />}>
             <PixelCoralIsland
+              key={`coral-${saveSlotEpoch}`}
               character={character}
               pet={pet}
               skyMode={skyMode}
@@ -1389,6 +1418,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="步入 404 午夜动物园正门广场..." />}>
             <PixelZooPlaza
+              key={`zoo-plaza-${saveSlotEpoch}`}
               character={character}
               pet={pet}
               skyMode={skyMode}
@@ -1439,6 +1469,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="红叶专列正驶入赤枫古镇..." />}>
             <PixelMapleTown
+              key={`maple-${saveSlotEpoch}`}
               character={character}
               pet={pet}
               skyMode={skyMode}
@@ -1493,6 +1524,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="北方雪松列车正驶入极光雪松镇..." />}>
             <PixelAuroraTown
+              key={`aurora-${saveSlotEpoch}`}
               character={character}
               pet={pet}
               skyMode={skyMode}
@@ -1522,6 +1554,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="推门进入室内场景中..." />}>
             <PixelBuildingInterior
+              key={`building-${zone}-${saveSlotEpoch}`}
               buildingId={zone}
               character={character}
               pet={pet}
@@ -1552,6 +1585,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="观光专列正驶向潮汐灯塔海滨镇..." />}>
             <PixelSeasideTown
+              key={`seaside-${saveSlotEpoch}`}
               skyMode={skyMode}
               character={character}
               pet={pet}
@@ -1580,6 +1614,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载东东像素游艺厅中..." />}>
             <PixelArcadeHall
+              key={`arcade-${saveSlotEpoch}`}
               skyMode={skyMode}
               character={character}
               pet={pet}
@@ -2090,6 +2125,7 @@ export function CabinPage() {
 
       {/* Global Genshin-Style 6-Region Main Story Tracker HUD across all outdoor regions */}
       <MainStoryTrackerHud
+        key={`story-hud-${saveSlotEpoch}`}
         currentZone={zone}
         onOpenPassport={() => setPassportOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
@@ -2370,6 +2406,7 @@ export function CabinPage() {
             <SaveBackupModal
               open={backupOpen}
               onClose={() => setBackupOpen(false)}
+              onRestored={handleSaveSlotChanged}
             />
           </Suspense>
         </ErrorBoundary>

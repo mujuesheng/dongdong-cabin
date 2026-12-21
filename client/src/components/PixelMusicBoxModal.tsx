@@ -944,7 +944,7 @@ export function PixelMusicBoxModal({
     const status = worldBgmEngine.getStatus();
     if (!status.muted && !pausedWorldBgmRef.current) {
       pausedWorldBgmRef.current = true;
-      worldBgmEngine.setMuted(true);
+      worldBgmEngine.setExternalMute(true);
       setWorldBgmPausedByStudio(true);
     }
     if (soundEngine.bgmPlaying && !pausedLegacyBgmRef.current) {
@@ -956,7 +956,7 @@ export function PixelMusicBoxModal({
   const restoreWorldBgm = useCallback(() => {
     if (pausedWorldBgmRef.current) {
       pausedWorldBgmRef.current = false;
-      worldBgmEngine.setMuted(false);
+      worldBgmEngine.setExternalMute(false);
       setWorldBgmPausedByStudio(false);
     }
     if (pausedLegacyBgmRef.current) {
@@ -1125,7 +1125,7 @@ export function PixelMusicBoxModal({
       }
       if (pausedWorldBgmRef.current) {
         pausedWorldBgmRef.current = false;
-        worldBgmEngine.setMuted(false);
+        worldBgmEngine.setExternalMute(false);
       }
       if (pausedLegacyBgmRef.current) {
         pausedLegacyBgmRef.current = false;
@@ -1302,7 +1302,7 @@ export function PixelMusicBoxModal({
     <div
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           handleClose();
         }
@@ -1314,7 +1314,6 @@ export function PixelMusicBoxModal({
       <div
         ref={modalRef}
         className="px-modal h-[min(95dvh,740px)] max-h-[96dvh] w-full max-w-5xl select-none"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* ==================== Wooden Studio Header (strictly single-line) ==================== */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">

@@ -64,6 +64,7 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
+  MAIN_STORY_CHANGED_EVENT,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -131,6 +132,7 @@ function saveMapleExploreState(state: MapleExploreState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(MAPLE_EXPLORE_KEY, JSON.stringify(state));
+    window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
   } catch {
     // ignore storage quota / private mode
   }

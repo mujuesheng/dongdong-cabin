@@ -144,6 +144,12 @@ export function SteamAchievementToast() {
     scanAchievements();
 
     const handleTrigger = () => scanAchievements();
+    const handleSaveSlotChanged = () => {
+      seenRef.current = null;
+      setQueue([]);
+      setActive(null);
+      scanAchievements();
+    };
     const handlePreview = (ev: Event) => {
       const detail = (ev as CustomEvent<Partial<TownAchievementDef> | undefined>).detail;
       const previewDef: TownAchievementDef = {
@@ -164,6 +170,7 @@ export function SteamAchievementToast() {
     window.addEventListener('dongdong:equipped-title-changed', handleTrigger);
     window.addEventListener('dongdong:achievement-check', handleTrigger);
     window.addEventListener('storage', handleTrigger);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:achievement-toast-preview', handlePreview);
 
     const intervalId = window.setInterval(() => {
@@ -178,6 +185,7 @@ export function SteamAchievementToast() {
       window.removeEventListener('dongdong:equipped-title-changed', handleTrigger);
       window.removeEventListener('dongdong:achievement-check', handleTrigger);
       window.removeEventListener('storage', handleTrigger);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('dongdong:achievement-toast-preview', handlePreview);
       window.clearInterval(intervalId);
     };

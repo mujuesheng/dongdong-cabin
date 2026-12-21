@@ -16,6 +16,7 @@ import {
   type SyncCodePreviewResult,
 } from '../lib/saveSyncCodec';
 import { saveActiveSlotSnapshot } from '../lib/saveSlotManager';
+import { invalidateGameSettingsCache } from '../lib/gameSettings';
 import {
   downloadHonorCardPng,
   renderHonorCardDataUrl,
@@ -34,6 +35,7 @@ import {
 export interface SaveBackupModalProps {
   open: boolean;
   onClose: () => void;
+  onRestored?: () => void;
 }
 
 export interface DongdongSaveBackupPayload {
@@ -302,7 +304,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
+export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalProps) {
   const [activeTab, setActiveTab] = useState<VaultTabId>('json');
   const [entries, setEntries] = useState<ScannedSaveEntry[]>([]);
   const [showInventory, setShowInventory] = useState(false);
@@ -577,8 +579,10 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       for (const [k, v] of Object.entries(syncPreview.data)) {
         restoredBytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
       }
+      invalidateGameSettingsCache();
       refreshScan();
       refreshHonorCard();
+      onRestored?.();
       soundEngine.playSecretUnlock();
       setRestoreResult({
         restoredCount,
@@ -596,7 +600,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       soundEngine.playHurt();
       setImportError('写入浏览器本地存储失败（可能超出配额），已自动回滚至恢复前状态，原存档完好无损。');
     }
-  }, [syncPreview, refreshScan, refreshHonorCard]);
+  }, [syncPreview, refreshScan, refreshHonorCard, onRestored]);
 
   const handleDownloadHonorCard = useCallback(() => {
     try {
@@ -689,8 +693,10 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
         // Best-effort active slot sync after live restore
       }
 
+      invalidateGameSettingsCache();
       refreshScan();
       refreshHonorCard();
+      onRestored?.();
       soundEngine.playSecretUnlock();
       setRestoreResult({
         restoredCount: writtenKeys.length,
@@ -703,7 +709,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
       setPasteText('');
       setShowPasteArea(false);
     },
-    [refreshScan, refreshHonorCard]
+    [refreshScan, refreshHonorCard, onRestored]
   );
 
   const stageValidatedJsonImport = useCallback((rawText: string, sourceName: string) => {
@@ -1697,7 +1703,7 @@ export function SaveBackupModal({ open, onClose }: SaveBackupModalProps) {
             <span className="truncate">建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」即可载入全部进度</span>
           </span>
           <span className="px-badge hidden shrink-0 sm:inline-flex">
-            ESC 关闭
+            Esc 退出全屏 / 关闭
           </span>
         </div>
       </div>

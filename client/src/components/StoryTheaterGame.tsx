@@ -53,6 +53,7 @@ import {
 import { horrorAudio } from '../lib/horrorTheaterEngine';
 import { soundEngine } from '../lib/sound';
 import { StudioAudioPlayer, type StudioTrackSource } from '../lib/studioAudioPlayer';
+import { worldBgmEngine } from '../lib/worldBgm';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { StorySpeakerPortrait } from './PixelPortrait';
@@ -352,7 +353,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   const [deathCardReady, setDeathCardReady] = useState<boolean>(false);
   const [firstClearBonus, setFirstClearBonus] = useState<boolean>(false);
 
-  const [muted, setMuted] = useState<boolean>(false);
+  const [muted, setMuted] = useState<boolean>(() => worldBgmEngine.getStatus().muted);
   const [showHints, setShowHints] = useState<boolean>(false);
   const [showDeathGallery, setShowDeathGallery] = useState<boolean>(false);
   const [showActDrawer, setShowActDrawer] = useState<boolean>(false);
@@ -519,9 +520,23 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
 
   // ---- Studio BGM Engine ----
   useEffect(() => {
-    const player = new StudioAudioPlayer({ volume: 0.62, volumeCeiling: 0.82, muted: false });
+    const initialBgm = worldBgmEngine.getStatus();
+    const player = new StudioAudioPlayer({
+      volume: initialBgm.volume,
+      volumeCeiling: 0.68,
+      muted: initialBgm.muted,
+    });
     audioRef.current = player;
+    let lastGlobalMuted = initialBgm.muted;
+    const unsubBgm = worldBgmEngine.subscribe((status) => {
+      player.setVolume(status.volume, 0.08);
+      if (status.muted !== lastGlobalMuted) {
+        lastGlobalMuted = status.muted;
+        setMuted(status.muted);
+      }
+    });
     return () => {
+      unsubBgm();
       player.stop(0.35);
       audioRef.current = null;
     };
@@ -530,7 +545,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   useEffect(() => {
     const player = audioRef.current;
     if (!player) return;
-    player.setMuted(muted);
+    player.setMuted(muted || worldBgmEngine.getStatus().muted);
   }, [muted]);
 
   useEffect(() => {

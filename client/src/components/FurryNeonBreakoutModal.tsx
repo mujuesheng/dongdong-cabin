@@ -3001,12 +3001,13 @@ export function FurryNeonBreakoutModal({
       aria-modal="true"
       aria-label="福瑞霓虹像素打砖块"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-[960px] text-slate-100 h-[min(94dvh,720px)]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3 py-1.5">

@@ -240,9 +240,9 @@ function claimDailySunroomTeaBonus(): {
 function measureSvgLabelWidth(text: string, fontSize = 5.0): number {
   let units = 0;
   for (const ch of text) {
-    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.05;
+    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.66 : fontSize * 1.18;
   }
-  return Math.max(32, Math.ceil(units + 9));
+  return Math.max(34, Math.ceil(units + 11));
 }
 
 const LIVING_BOXES: HotspotBox[] = [
@@ -254,8 +254,8 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
-  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 58, walkX: 508, walkY: 236 },
-  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 562, ty: 78, walkX: 512, walkY: 256 },
+  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 88, walkX: 508, walkY: 236 },
+  { id: 'mural', label: '像素挂画 · 点击创作', x: 546, y: 36, w: 46, h: 46, tx: 562, ty: 48, walkX: 512, walkY: 256 },
   { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
   { id: 'vinyl', label: '唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
@@ -2941,8 +2941,8 @@ export function PixelRoomInterior({
               const fs = isFocused ? 4.4 : 4.0;
               const boxH = isFocused ? 9.2 : 8.4;
               const boxW = measureSvgLabelWidth(text, fs) + 5.5;
-              const clampedX = Math.max(boxW / 2 + 10, Math.min(630 - boxW / 2, tag.tx));
-              const pillY = Math.max(4, Math.min(344, tag.ty + 6));
+              const clampedX = Math.max(boxW / 2 + 24, Math.min(616 - boxW / 2, tag.tx));
+              const pillY = Math.max(46, Math.min(316, tag.ty + 6));
               const dotX = clampedX - boxW / 2 + 4.4;
               const dotY = pillY + boxH / 2;
               const isDorm = tag.id === 'toDorm';

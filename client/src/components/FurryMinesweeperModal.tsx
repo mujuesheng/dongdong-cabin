@@ -1150,7 +1150,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       role="dialog"
       aria-modal="true"
       aria-label="福瑞像素扫雷"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       {/* Scoped tactile keyframes for flood-fill ripples, shockwave, radar ping & confetti */}
       <style>{`
@@ -1240,7 +1242,6 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       <div
         ref={modalCardRef}
         className="px-modal relative h-[min(95dvh,720px)] max-h-[96dvh] w-full max-w-[960px]"
-        onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Confetti Particle Layer on Victory */}

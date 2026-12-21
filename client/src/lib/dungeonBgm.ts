@@ -96,7 +96,7 @@ class DungeonBgmEngine {
         const savedMute = window.localStorage.getItem('dongdong_dungeon_bgm_muted');
         if (savedMute === '1') this.muted = true;
         const savedVol = Number(window.localStorage.getItem('dongdong_dungeon_bgm_vol'));
-        if (Number.isFinite(savedVol) && savedVol >= 0.05 && savedVol <= 1) {
+        if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
           this.volume = savedVol;
         }
       } catch {
@@ -210,7 +210,7 @@ class DungeonBgmEngine {
       usingCustomAudio: true,
       muted: this.muted,
       volume: this.volume,
-      playing: this.isRunning && !this.muted,
+      playing: this.isRunning && !this.muted && this.volume > 0.001,
       sourceTitle: activeSourceTitle,
       attribution: STUDIO_MUSIC_ATTRIBUTION,
       usingOfflineFallback: this.usingOfflineFallback,
@@ -220,6 +220,7 @@ class DungeonBgmEngine {
   }
 
   private getAmbientScale(): number {
+    if (this.volume <= 0.001) return 0;
     return Math.min(1.2, Math.max(0.12, this.volume * 1.25));
   }
 
@@ -455,7 +456,7 @@ class DungeonBgmEngine {
 
   public setVolume(vol: number): void {
     if (!Number.isFinite(vol)) return;
-    this.volume = Math.max(0.05, Math.min(1, vol));
+    this.volume = Math.max(0, Math.min(1, vol));
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.setItem('dongdong_dungeon_bgm_vol', String(this.volume));

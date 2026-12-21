@@ -1952,7 +1952,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星穹机关密室"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();

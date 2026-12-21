@@ -29,16 +29,25 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   autoRealTimeSky: false,
 };
 
+let cachedSettingsRaw: string | null | undefined = undefined;
 let cachedSettings: GameSettings | null = null;
 
+export function invalidateGameSettingsCache(): void {
+  cachedSettingsRaw = undefined;
+  cachedSettings = null;
+}
+
 export function loadGameSettings(): GameSettings {
-  if (cachedSettings) return cachedSettings;
   if (typeof window === 'undefined' || !window.localStorage) {
     return { ...DEFAULT_GAME_SETTINGS };
   }
   try {
     const raw = window.localStorage.getItem(GAME_SETTINGS_STORAGE_KEY);
+    if (raw === cachedSettingsRaw && cachedSettings) {
+      return cachedSettings;
+    }
     if (!raw) {
+      cachedSettingsRaw = null;
       cachedSettings = { ...DEFAULT_GAME_SETTINGS };
       return cachedSettings;
     }
@@ -54,6 +63,7 @@ export function loadGameSettings(): GameSettings {
       parsed?.inputPromptMode === 'auto'
         ? parsed.inputPromptMode
         : 'auto';
+    cachedSettingsRaw = raw;
     cachedSettings = {
       weatherParticlesEnabled:
         typeof parsed?.weatherParticlesEnabled === 'boolean'
@@ -76,6 +86,7 @@ export function loadGameSettings(): GameSettings {
     };
     return cachedSettings;
   } catch {
+    cachedSettingsRaw = undefined;
     cachedSettings = { ...DEFAULT_GAME_SETTINGS };
     return cachedSettings;
   }
@@ -86,10 +97,12 @@ export function updateGameSettings(patch: Partial<GameSettings>): GameSettings {
     ...loadGameSettings(),
     ...patch,
   };
+  const serialized = JSON.stringify(next);
+  cachedSettingsRaw = serialized;
   cachedSettings = next;
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage?.setItem(GAME_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      window.localStorage?.setItem(GAME_SETTINGS_STORAGE_KEY, serialized);
     } catch {
       // ignore quota errors
     }

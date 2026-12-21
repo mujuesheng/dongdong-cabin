@@ -378,13 +378,29 @@ export class StudioAudioPlayer {
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
         .then(() => {
-          if (deck.trackId !== trackId) return;
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== deck ||
+            deck.trackId !== trackId
+          ) {
+            this.resetDeck(deck);
+            return;
+          }
           this.pendingUnlock = false;
           this.fadeDeck(deck, this.getTargetVolume(), fadeSec, false);
           this.notify();
         })
         .catch((err: unknown) => {
-          if (deck.trackId !== trackId) return;
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== deck ||
+            deck.trackId !== trackId
+          ) {
+            this.resetDeck(deck);
+            return;
+          }
           const name = (err as { name?: string } | null)?.name ?? '';
           if (name === 'NotAllowedError') {
             this.pendingUnlock = true;
@@ -406,13 +422,32 @@ export class StudioAudioPlayer {
 
     const active = decks[this.activeIdx];
     if (this.isPlaying && active.trackId && active.audio.paused) {
+      const activeTrackId = active.trackId;
       const p = active.audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== active ||
+            active.trackId !== activeTrackId
+          ) {
+            this.resetDeck(active);
+            return;
+          }
           this.pendingUnlock = false;
           this.fadeDeck(active, this.getTargetVolume(), 0.35, false);
           this.notify();
         }).catch(() => {
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== active ||
+            active.trackId !== activeTrackId
+          ) {
+            this.resetDeck(active);
+            return;
+          }
           this.pendingUnlock = true;
           this.hookFirstUserGesture();
         });

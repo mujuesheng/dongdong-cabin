@@ -159,8 +159,34 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const [confirmSkipArmed, setConfirmSkipArmed] = useState(false);
+  const confirmSkipArmedRef = useRef(false);
+  const confirmSkipTimerRef = useRef<number | null>(null);
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
+
+  const clearConfirmSkipTimer = useCallback(() => {
+    if (confirmSkipTimerRef.current !== null) {
+      window.clearTimeout(confirmSkipTimerRef.current);
+      confirmSkipTimerRef.current = null;
+    }
+  }, []);
+
+  const disarmConfirmSkip = useCallback(() => {
+    clearConfirmSkipTimer();
+    confirmSkipArmedRef.current = false;
+    setConfirmSkipArmed(false);
+  }, [clearConfirmSkipTimer]);
+
+  const armConfirmSkip = useCallback(() => {
+    clearConfirmSkipTimer();
+    confirmSkipArmedRef.current = true;
+    setConfirmSkipArmed(true);
+    confirmSkipTimerRef.current = window.setTimeout(() => {
+      confirmSkipTimerRef.current = null;
+      confirmSkipArmedRef.current = false;
+      setConfirmSkipArmed(false);
+    }, 8000);
+  }, [clearConfirmSkipTimer]);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -181,7 +207,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   useEffect(() => {
     if (!open) {
       setAutoPlay(false);
-      setConfirmSkipArmed(false);
+      disarmConfirmSkip();
       return;
     }
     const firstIdx = findNextEligibleBeatIndex(0);
@@ -197,7 +223,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setTitleEquipped(false);
     setBacklogOpen(false);
     setAutoPlay(false);
-    setConfirmSkipArmed(false);
+    disarmConfirmSkip();
     setAutoSpeed(loadVnAutoSpeed());
     setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
     completedRef.current = false;
@@ -205,13 +231,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
-  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
-
-  useEffect(() => {
-    if (!confirmSkipArmed) return;
-    const timer = window.setTimeout(() => setConfirmSkipArmed(false), 3500);
-    return () => window.clearTimeout(timer);
-  }, [confirmSkipArmed]);
+    return () => {
+      clearConfirmSkipTimer();
+    };
+  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex, disarmConfirmSkip, clearConfirmSkipTimer]);
 
   useEffect(() => {
     if (!open) return;
@@ -461,7 +484,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       completedRef.current = true;
       setPuzzleOpen(false);
       setAutoPlay(false);
-      setConfirmSkipArmed(false);
+      disarmConfirmSkip();
       finishedAtRef.current = Date.now();
       const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
@@ -475,12 +498,23 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       }
       onNodeCompleted?.(result);
     },
-    [node.id, chosenId, onNodeCompleted],
+    [node.id, chosenId, onNodeCompleted, disarmConfirmSkip],
   );
+
+  const handleSkipClick = useCallback(() => {
+    if (finished || completedRef.current) return;
+    soundEngine.playClick();
+    if (!wasNodeCompleted && !confirmSkipArmedRef.current) {
+      armConfirmSkip();
+      return;
+    }
+    disarmConfirmSkip();
+    finalizeNode();
+  }, [finished, wasNodeCompleted, armConfirmSkip, disarmConfirmSkip, finalizeNode]);
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
-      setConfirmSkipArmed(false);
+      disarmConfirmSkip();
       if (choice.isContradictionStrike) {
         soundEngine.playStoryBeatCue('strike');
         setBeatPulse('strike');
@@ -530,7 +564,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleAdvance = useCallback(() => {
     if (finished || backlogOpen || puzzleOpen) return;
-    setConfirmSkipArmed(false);
+    disarmConfirmSkip();
     if (isLineTyping) {
       soundEngine.playClick();
       setRevealSignal((n) => n + 1);
@@ -582,7 +616,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     advanceToNextBeatOrFinish,
   ]);
 
-  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, or typing
+  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, skip-confirm, or typing
   useEffect(() => {
     if (
       !open ||
@@ -592,6 +626,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       puzzleOpen ||
       waitingForChoice ||
       isLineTyping ||
+      confirmSkipArmed ||
       !currentBeat
     ) {
       return;
@@ -611,6 +646,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     puzzleOpen,
     waitingForChoice,
     isLineTyping,
+    confirmSkipArmed,
     currentBeat,
     beatIndex,
     activeReply,
@@ -809,7 +845,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       )}
 
       {/* ========== SLIM FLOATING TOP STORY CONTROL RIBBON ========== */}
-      <div className="pointer-events-auto fixed top-[54px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="pointer-events-auto fixed top-[54px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
+      >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
           style={{ backgroundColor: regionArc.themeAccent }}
@@ -896,24 +936,20 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         {!finished && (
           <button
             type="button"
+            data-skip-armed={confirmSkipArmed ? 'true' : 'false'}
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
-              soundEngine.playClick();
-              if (!wasNodeCompleted && !confirmSkipArmed) {
-                setConfirmSkipArmed(true);
-                return;
-              }
-              setConfirmSkipArmed(false);
-              finalizeNode();
+              handleSkipClick();
             }}
             title={
               wasNodeCompleted
                 ? '跳过本幕重温并结算'
                 : confirmSkipArmed
-                  ? '再次点击确认跳过未读对话、抉择与机关（3.5 秒后自动取消）'
+                  ? '再次点击确认跳过未读对话、抉择与机关（8 秒后自动取消）'
                   : '首次阅读防误触：需再点一次确认跳过'
             }
-            className={`inline-flex shrink-0 cursor-pointer items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition ${
               confirmSkipArmed
                 ? 'border-[#fde047] bg-[#991b1b] text-[#fef9c3] hover:bg-[#b91c1c]'
                 : 'border-[#c88e52] bg-[#2a170b] text-[#fde68a] hover:bg-[#462410]'

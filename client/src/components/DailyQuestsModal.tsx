@@ -930,7 +930,7 @@ export function DailyQuestsModal({
                         )}
                       </span>
                       <span
-                        className={`font-black tabular-nums ${
+                        className={`shrink-0 whitespace-nowrap font-black tabular-nums ${
                           quest.completed
                             ? 'text-[#15803d]'
                             : 'text-[#754a26]'
@@ -1054,7 +1054,7 @@ export function DailyQuestsModal({
                         }}
                       />
                     </div>
-                    <span className="shrink-0 text-[11px] font-black tabular-nums text-[#fff3c4]">
+                    <span className="shrink-0 whitespace-nowrap text-[11px] font-black tabular-nums text-[#fff3c4]">
                       {board.claimedCount} / {board.quests.length}
                     </span>
                   </div>
@@ -1079,7 +1079,7 @@ export function DailyQuestsModal({
                     <PixelUiIcon name="honey" size={12} />
                   </button>
                 ) : (
-                  <div className="px-plate flex w-full items-center justify-center gap-1.5 px-3 py-1.5 text-xs tabular-nums">
+                  <div className="px-plate flex w-full items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs tabular-nums">
                     <PixelUiIcon name="lock" size={12} />
                     <span>全勤进度 {board.claimedCount}/{board.quests.length}</span>
                   </div>

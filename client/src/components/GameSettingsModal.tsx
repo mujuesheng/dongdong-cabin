@@ -365,7 +365,7 @@ export function GameSettingsModal({
     worldBgmEngine.getVolume(),
   );
   const [sfxVolume, setSfxVolume] = useState<number>(() =>
-    soundEngine.getSfxVolume(),
+    soundEngine.getEffectiveSfxVolume(),
   );
   const [ambienceVolume, setAmbienceVolume] = useState<number>(() =>
     worldBgmEngine.getStatus().ambienceVolume,
@@ -385,13 +385,13 @@ export function GameSettingsModal({
   const lastSfxPreviewAtRef = useRef<number>(0);
 
   const playTactileClick = useCallback(() => {
-    if (soundEngine.getSfxVolume() > 0.001) {
+    if (soundEngine.getEffectiveSfxVolume() > 0.001) {
       soundEngine.playClick();
     }
   }, []);
 
   const playTactileSwitch = useCallback((enabled: boolean) => {
-    if (soundEngine.getSfxVolume() > 0.001) {
+    if (soundEngine.getEffectiveSfxVolume() > 0.001) {
       soundEngine.playLampSwitch(enabled);
     }
   }, []);
@@ -404,7 +404,7 @@ export function GameSettingsModal({
     setBgmStatus(latestBgm);
     setBgmVolume(worldBgmEngine.getVolume());
     setAmbienceVolume(latestBgm.ambienceVolume);
-    setSfxVolume(soundEngine.getSfxVolume());
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
     setGameSettings(loadGameSettings());
     setGamepadInfo(getConnectedGamepadInfo());
     setKeybinds(loadKeybinds());
@@ -427,7 +427,7 @@ export function GameSettingsModal({
     const onSfxChange = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       setSfxVolume(
-        typeof detail === 'number' ? detail : soundEngine.getSfxVolume(),
+        typeof detail === 'number' ? detail : soundEngine.getEffectiveSfxVolume(),
       );
     };
 
@@ -521,8 +521,9 @@ export function GameSettingsModal({
 
   const handleSfxVolumeChange = useCallback((nextVol: number) => {
     const clamped = Math.max(0, Math.min(1, nextVol));
+    soundEngine.setSfxMuted(clamped <= 0.001);
     soundEngine.setSfxVolume(clamped);
-    const updated = soundEngine.getSfxVolume();
+    const updated = soundEngine.getEffectiveSfxVolume();
     setSfxVolume(updated);
     if (updated > 0.01) {
       const now = performance.now();
@@ -534,10 +535,11 @@ export function GameSettingsModal({
   }, []);
 
   const handleTestSfx = useCallback(() => {
-    if (soundEngine.getSfxVolume() <= 0.001) {
+    soundEngine.setSfxMuted(false);
+    if (soundEngine.getEffectiveSfxVolume() <= 0.001) {
       soundEngine.setSfxVolume(0.5);
-      setSfxVolume(soundEngine.getSfxVolume());
     }
+    setSfxVolume(soundEngine.getEffectiveSfxVolume());
     soundEngine.playSecretUnlock();
     setSfxTestPulse(true);
     window.setTimeout(() => setSfxTestPulse(false), 360);
@@ -552,6 +554,8 @@ export function GameSettingsModal({
       setAmbienceVolume(clamped);
       if (clamped > 0 && bgmStatus.muted) {
         worldBgmEngine.setMuted(false);
+        dungeonBgmEngine.setMuted(false);
+        lyingFlatBgm.setMuted(false);
         setInstanceAmbientMuted(false);
       }
     },
@@ -564,6 +568,8 @@ export function GameSettingsModal({
       if (id !== 'off') {
         if (bgmStatus.muted) {
           worldBgmEngine.setMuted(false);
+          dungeonBgmEngine.setMuted(false);
+          lyingFlatBgm.setMuted(false);
           setInstanceAmbientMuted(false);
         }
         if (ambienceVolume <= 0.01) {

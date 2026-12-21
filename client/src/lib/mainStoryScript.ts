@@ -528,6 +528,21 @@ function hasLocalKeyData(key: string): boolean {
   }
 }
 
+function hasOuterExploreProgress(key: string): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { discoveredIds?: unknown; visited?: unknown } | null;
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (Array.isArray(parsed.discoveredIds) && parsed.discoveredIds.length > 0) return true;
+    if (Array.isArray(parsed.visited) && parsed.visited.length > 0) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export function isStoryNodeGateSatisfied(node: StoryQuestNode): boolean {
   if (node.gate.type === 'none') return true;
   if (node.gate.type === 'gameplay_milestone') {
@@ -547,24 +562,28 @@ export function isStoryNodeGateSatisfied(node: StoryQuestNode): boolean {
         return (
           isLighthouseMysteryCleared() ||
           loadExplorationProgress().includes('seaside') ||
+          hasOuterExploreProgress('dongdong_outer_explore_seaside_v1') ||
           hasLocalKeyData('dongdong_seaside_save_v1')
         );
       case 'coral_explore':
         return (
           isGhostShipCleared() ||
           loadExplorationProgress().includes('coral_island') ||
+          hasOuterExploreProgress('dongdong_outer_explore_coral_v1') ||
           hasLocalKeyData('dongdong_coral_island_v1')
         );
       case 'maple_explore':
         return (
           isMapleParadeCleared() ||
           loadExplorationProgress().includes('maple_town') ||
+          hasOuterExploreProgress('dongdong_outer_explore_maple_v1') ||
           hasLocalKeyData('dongdong_maple_town_v1')
         );
       case 'aurora_explore':
         return (
           isSnowstormManorCleared() ||
           loadExplorationProgress().includes('aurora') ||
+          hasOuterExploreProgress('dongdong_outer_explore_aurora_v1') ||
           hasLocalKeyData('dongdong_aurora_town_v1')
         );
       case 'finale_ready':

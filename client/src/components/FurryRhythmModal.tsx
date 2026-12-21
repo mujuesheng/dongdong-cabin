@@ -2616,6 +2616,7 @@ export function FurryRhythmModal({
 
   const startSong = useCallback(
     (songIdToPlay: SongId) => {
+      stopAudioEngine();
       const songDef = SONGS.find((s) => s.id === songIdToPlay) ?? SONGS[0];
       setSelectedSongId(songDef.id);
       setResults(null);
@@ -2637,7 +2638,7 @@ export function FurryRhythmModal({
 
       syncHudFromRuntime(freshRt);
     },
-    [syncHudFromRuntime]
+    [stopAudioEngine, syncHudFromRuntime]
   );
 
   const returnToSongSelect = useCallback(() => {

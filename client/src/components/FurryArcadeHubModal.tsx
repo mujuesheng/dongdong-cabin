@@ -516,6 +516,23 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
       }
       return 0;
     };
+    const maxNestedNum = (val: unknown, keys: string[]): number => {
+      if (!val || typeof val !== 'object' || Array.isArray(val)) return 0;
+      let best = 0;
+      for (const entry of Object.values(val as Record<string, unknown>)) {
+        const n = pickNum(entry, keys);
+        if (n > best) best = n;
+      }
+      return best;
+    };
+    const sumNestedNum = (val: unknown, keys: string[]): number => {
+      if (!val || typeof val !== 'object' || Array.isArray(val)) return 0;
+      let total = 0;
+      for (const entry of Object.values(val as Record<string, unknown>)) {
+        total += pickNum(entry, keys);
+      }
+      return total;
+    };
     switch (id) {
       case 'dungeon': {
         const rec = readJson('dongdong_dungeon_clears_v1');
@@ -535,12 +552,22 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         return n > 0 ? `最佳 ${Math.round(n)}` : null;
       }
       case 'rhythm': {
-        const n = pickNum(readJson('dongdong_rhythm_best_v1'), ['bestScore', 'score']);
+        const rec = readJson('dongdong_rhythm_best_v1');
+        const n = maxNestedNum(rec, ['score', 'bestScore']) || pickNum(rec, ['bestScore', 'score']);
         return n > 0 ? `最高 ${Math.round(n)}` : null;
       }
       case 'breakout': {
         const n = pickNum(readJson('dongdong_breakout_best_v1'), ['bestScore', 'score']);
         return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'pinball': {
+        const n = pickNum(readJson('dongdong_pinball_best'), ['bestScore', 'score']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'cipher': {
+        const rec = readJson('dongdong_cipher_vault_v1') as Record<string, unknown> | null;
+        const cleared = Array.isArray(rec?.clearedIds) ? rec.clearedIds.length : 0;
+        return cleared > 0 ? `密室 ${cleared}/6` : null;
       }
       case 'pacman': {
         const n = pickNum(readJson('dongdong_spooky_pacman_best_v1'), ['bestScore', 'score']);
@@ -551,8 +578,14 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         return n > 0 ? `最高 ${Math.round(n)}` : null;
       }
       case 'neonsnake': {
-        const n = pickNum(readJson('dongdong_neonsnake_best_v1'), ['bestScore', 'score']);
+        const rec = readJson('dongdong_neonsnake_best_v1');
+        const n = maxNestedNum(rec, ['bestScore', 'score']) || pickNum(rec, ['bestScore', 'score']);
         return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
+      case 'memory': {
+        const rec = readJson('dongdong_memory_best_v1') as Record<string, unknown> | null;
+        const total = pickNum(rec, ['totalClears']) || sumNestedNum(rec?.records, ['clears']);
+        return total > 0 ? `通关 ${Math.round(total)} 次` : null;
       }
       case 'galaga': {
         const n = pickNum(readJson('dongdong_galaga_best_v1'), ['bestScore', 'score']);
@@ -571,7 +604,8 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         return n > 0 ? `最高 ${Math.round(n)}` : null;
       }
       case 'racer': {
-        const n = pickNum(readJson('dongdong_racer_best_v1'), ['bestScore', 'score']);
+        const rec = readJson('dongdong_racer_best_v1');
+        const n = maxNestedNum(rec, ['bestScore', 'score']) || pickNum(rec, ['bestScore', 'score']);
         return n > 0 ? `最高 ${Math.round(n)}` : null;
       }
       case 'bubble': {
@@ -582,16 +616,45 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         const n = pickNum(readJson('dongdong_gomoku_stats_v1'), ['wins', 'totalWins']);
         return n > 0 ? `${n} 胜` : null;
       }
+      case 'landlord': {
+        const n = pickNum(readJson('dongdong_landlord_stats_v1'), ['wins']);
+        return n > 0 ? `${Math.round(n)} 胜` : null;
+      }
+      case 'blackjack': {
+        const n = pickNum(readJson('dongdong_blackjack_best_v1'), ['handsWon']);
+        return n > 0 ? `${Math.round(n)} 胜` : null;
+      }
+      case 'csquiz': {
+        const n = pickNum(readJson('dongdong_csquiz_best_v1'), ['bestScore']);
+        return n > 0 ? `最高 ${Math.round(n)}` : null;
+      }
       case 'monopoly': {
         const n = pickNum(readJson('dongdong_monopoly_best_v1'), ['wins', 'bestNetWorth']);
         return n > 0 ? `纪录 ${Math.round(n)}` : null;
       }
       case 'mahjong': {
-        const n = pickNum(readJson('dongdong_mahjong_best_v1'), ['clears', 'bestScore']);
-        return n > 0 ? `纪录 ${Math.round(n)}` : null;
+        const rec = readJson('dongdong_mahjong_best_v1');
+        const total = sumNestedNum(rec, ['clears']) || pickNum(rec, ['clears']);
+        return total > 0 ? `通关 ${Math.round(total)} 次` : null;
       }
       case 'minesweeper': {
-        const n = pickNum(readJson('dongdong_minesweeper_best_v1'), ['wins', 'clears']);
+        const rec = readJson('dongdong_minesweeper_best_v1') as Record<string, unknown> | null;
+        if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
+          const diffs = ['easy', 'medium', 'hard', 'nightmare'] as const;
+          let cleared = 0;
+          let bestSec = Infinity;
+          for (const d of diffs) {
+            const v = rec[d];
+            if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+              cleared += 1;
+              if (v < bestSec) bestSec = v;
+            }
+          }
+          if (cleared > 0) {
+            return `已通 ${cleared}/4 · ${Math.round(bestSec)}s`;
+          }
+        }
+        const n = pickNum(rec, ['wins', 'clears']);
         return n > 0 ? `通关 ${n} 次` : null;
       }
       default:

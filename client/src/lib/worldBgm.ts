@@ -23,6 +23,8 @@ import {
   setInstanceAmbientMuted,
   syncInstanceAmbientVolume,
 } from './instanceAmbientAudio';
+import { dungeonBgmEngine } from './dungeonBgm';
+import { lyingFlatBgm } from './lyingFlatBgm';
 
 export type WorldBgmZone =
   | 'yard'
@@ -1074,6 +1076,7 @@ class WorldBgmEngine {
     sky?: WorldBgmSky,
     cabinDecorTheme?: FurnitureStyleId | null
   ): void {
+    if (!isValidBgmZone(zone)) return;
     this.mapZone = zone;
 
     if (cabinDecorTheme !== undefined) {
@@ -1252,9 +1255,24 @@ class WorldBgmEngine {
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = Boolean(muted);
+    const next = Boolean(muted);
+    this.muted = next;
     this.savePersistence();
     this.applyEffectiveMuteState(0.14);
+    try {
+      if (dungeonBgmEngine.getStatus().muted !== next) {
+        dungeonBgmEngine.setMuted(next);
+      }
+    } catch {
+      // Guard dungeon BGM mute sync errors
+    }
+    try {
+      if (lyingFlatBgm.getStatus().muted !== next) {
+        lyingFlatBgm.setMuted(next);
+      }
+    } catch {
+      // Guard dorm BGM mute sync errors
+    }
   }
 
   /**
@@ -1276,6 +1294,20 @@ class WorldBgmEngine {
       this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
     } catch {
       // Guard HTML5 audio volume errors
+    }
+    try {
+      if (Math.abs(dungeonBgmEngine.getStatus().volume - this.volume) > 0.001) {
+        dungeonBgmEngine.setVolume(this.volume);
+      }
+    } catch {
+      // Guard dungeon BGM volume sync errors
+    }
+    try {
+      if (Math.abs(lyingFlatBgm.getStatus().volume - this.volume) > 0.001) {
+        lyingFlatBgm.setVolume(this.volume);
+      }
+    } catch {
+      // Guard dorm BGM volume sync errors
     }
     this.applyNightGain(0.08);
     this.syncNightAmbience(0.08);

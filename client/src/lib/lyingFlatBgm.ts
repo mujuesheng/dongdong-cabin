@@ -707,7 +707,7 @@ class LyingFlatBgmEngine {
         const savedMute = window.localStorage.getItem(STORAGE_MUTE_KEY);
         if (savedMute === '1') this.muted = true;
         const savedVol = Number(window.localStorage.getItem(STORAGE_VOL_KEY));
-        if (Number.isFinite(savedVol) && savedVol >= 0.05 && savedVol <= 1) {
+        if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
           this.volume = savedVol;
         }
       } catch {
@@ -730,7 +730,7 @@ class LyingFlatBgmEngine {
       moodLabel: meta.moodLabel,
       muted: this.muted,
       volume: this.volume,
-      playing: this.isRunning && !this.muted,
+      playing: this.isRunning && !this.muted && this.volume > 0.001,
     };
   }
 
@@ -777,7 +777,7 @@ class LyingFlatBgmEngine {
       masterWarmth.Q.value = 0.5;
 
       this.bgmMasterGain = this.ctx.createGain();
-      this.bgmMasterGain.gain.value = this.muted ? 0.0001 : this.volume;
+      this.bgmMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0.0001 : this.volume;
 
       this.sfxMasterGain = this.ctx.createGain();
       this.sfxMasterGain.gain.value = this.muted ? 0.0001 : this.computeSfxGain();
@@ -945,7 +945,7 @@ class LyingFlatBgmEngine {
 
   public setVolume(v: number): void {
     if (!Number.isFinite(v)) return;
-    this.volume = Math.max(0.05, Math.min(1, v));
+    this.volume = Math.max(0, Math.min(1, v));
     this.studioPlayer.setVolume(this.volume);
     try {
       window.localStorage.setItem(STORAGE_VOL_KEY, String(this.volume));

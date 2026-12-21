@@ -122,6 +122,7 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
+import { STORY_CUTSCENE_CHANGED_EVENT } from '../lib/storyArcs/cutsceneStaging';
 import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
 import {
   PixelPortrait,
@@ -1510,6 +1511,9 @@ export function PixelOutdoorWorld({
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
   const [showAllTags, setShowAllTags] = useState(false);
+  const [storyCutsceneActive, setStoryCutsceneActive] = useState<boolean>(
+    () => getActiveStoryCutscene().active
+  );
   const [controlHintDismissed, setControlHintDismissed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('dongdong_courtyard_hint_dismissed_v1') === '1';
@@ -1928,6 +1932,33 @@ export function PixelOutdoorWorld({
     return worldBgmEngine.subscribe((st) => setBgmStatus(st));
   }, []);
 
+  useEffect(() => {
+    const syncCutscene = () => {
+      setStoryCutsceneActive(getActiveStoryCutscene().active);
+    };
+    syncCutscene();
+    window.addEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncCutscene);
+    return () => window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncCutscene);
+  }, []);
+
+  const clampZoneNpcsInBounds = (npcs: TownNpcRuntime[], currentZone: OutdoorZone): TownNpcRuntime[] => {
+    if (currentZone === 'market') {
+      for (const npc of npcs) {
+        if (npc.id === 'raccoon_gacha') {
+          npc.minX = Math.max(npc.minX, 118);
+          if (npc.x < 118) {
+            npc.x = 118;
+            npc.facing = 'right';
+          }
+          if (npc.targetX < 126) {
+            npc.targetX = 148;
+          }
+        }
+      }
+    }
+    return npcs;
+  };
+
   // Living world organic NPC refresh: re-sync outdoor residents when sky phase or player species changes or every ~55s
   // so NPCs organically head to Windwhisper Tavern/Ramen Shop and NPC Dongdong/MingSu auto-hide when player plays as them!
   useEffect(() => {
@@ -1935,9 +1966,9 @@ export function PixelOutdoorWorld({
       hideDongdong: character.species === 'dongdong',
       hideMingsu: character.species === 'mingsu',
     };
-    npcsRef.current = createZoneNpcs(zone, skyMode, opts);
+    npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone);
     const id = window.setInterval(() => {
-      npcsRef.current = createZoneNpcs(zone, skyMode, opts);
+      npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone);
     }, 55000);
     return () => window.clearInterval(id);
   }, [zone, skyMode, character.species]);
@@ -1962,14 +1993,32 @@ export function PixelOutdoorWorld({
       setTrainPhase('absent');
       setTrainProgress(null);
     }
-    npcsRef.current = createZoneNpcs(zone, skyMode, {
-      hideDongdong: character.species === 'dongdong',
-      hideMingsu: character.species === 'mingsu',
-    });
+    npcsRef.current = clampZoneNpcsInBounds(
+      createZoneNpcs(zone, skyMode, {
+        hideDongdong: character.species === 'dongdong',
+        hideMingsu: character.species === 'mingsu',
+      }),
+      zone
+    );
     hoveredNpcIdRef.current = null;
     clearFireworks();
-    // Ensure character & pet always spawn on valid dry walkable land when entering a zone (e.g. pond!)
+    // Ensure character & pet always spawn on valid dry walkable land and clear of left-edge signpost/settings HUD!
     const colMap = getOutdoorZoneCollision(zone, stateRef.current.builtProjects);
+    const petColMap = zone === 'hotspring' ? HOTSPRING_PET_COLLISION : colMap;
+    if ((zone === 'market' || zone === 'hotspring') && avatarRef.current.x < 104) {
+      const targetAvX = zone === 'market' ? 116 : 112;
+      const targetAvY = 304;
+      const safeAv = findNearestWalkable(targetAvX, targetAvY, colMap, 80);
+      avatarRef.current.x = safeAv ? safeAv.x : targetAvX;
+      avatarRef.current.y = safeAv ? safeAv.y : targetAvY;
+    }
+    if ((zone === 'market' || zone === 'hotspring') && petRef.current.x < 80) {
+      const targetPetX = zone === 'market' ? 90 : 86;
+      const targetPetY = 308;
+      const safePet = findNearestWalkable(targetPetX, targetPetY, petColMap, 80);
+      petRef.current.x = safePet ? safePet.x : targetPetX;
+      petRef.current.y = safePet ? safePet.y : targetPetY;
+    }
     if (!isPositionWalkable(avatarRef.current.x, avatarRef.current.y, colMap)) {
       const fallbackX = zone === 'pond' ? 548 : 320;
       const fallbackY = 304;
@@ -1979,12 +2028,12 @@ export function PixelOutdoorWorld({
       avatarRef.current.x = safeAv ? safeAv.x : fallbackX;
       avatarRef.current.y = safeAv ? safeAv.y : fallbackY;
     }
-    if (!isPositionWalkable(petRef.current.x, petRef.current.y, colMap)) {
+    if (!isPositionWalkable(petRef.current.x, petRef.current.y, petColMap)) {
       const fallbackPetX = zone === 'pond' ? 580 : 284;
       const fallbackPetY = 308;
       const safePet =
-        findNearestWalkable(fallbackPetX, fallbackPetY, colMap, 120) ??
-        findNearestWalkable(petRef.current.x, petRef.current.y, colMap, 120);
+        findNearestWalkable(fallbackPetX, fallbackPetY, petColMap, 120) ??
+        findNearestWalkable(petRef.current.x, petRef.current.y, petColMap, 120);
       petRef.current.x = safePet ? safePet.x : fallbackPetX;
       petRef.current.y = safePet ? safePet.y : fallbackPetY;
     }
@@ -2404,6 +2453,18 @@ export function PixelOutdoorWorld({
         zone: s.zone,
         playerPos: { x: av.x, y: av.y },
       });
+      if (s.zone === 'market') {
+        for (const npc of npcsRef.current) {
+          if (npc.id === 'raccoon_gacha') {
+            npc.minX = Math.max(npc.minX, 118);
+            if (npc.x < 118) {
+              npc.x = 118;
+              npc.facing = 'right';
+              if (npc.targetX < 126) npc.targetX = 148;
+            }
+          }
+        }
+      }
 
       const dtSec = dtMs / 1000;
       let dx = 0;
@@ -2505,6 +2566,9 @@ export function PixelOutdoorWorld({
       nearCheckAccum += dtSec;
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
+        if (activeCutscene.active) {
+          setNearbyId((prev) => (prev === null ? prev : null));
+        } else {
         let near: string | null = null;
         let best = 64;
         const consider = (id: string, x: number, y: number, maxR = 64) => {
@@ -2570,6 +2634,7 @@ export function PixelOutdoorWorld({
           consider('marketZoo', 596, 280);
         }
         setNearbyId((prev) => (prev === near ? prev : near));
+        }
       }
 
       // Edge-of-screen walking between adjacent outdoor zones
@@ -2579,21 +2644,23 @@ export function PixelOutdoorWorld({
         if (av.x <= 18 && curIdx > 0) {
           zoneCooldownRef.current = now + 700;
           pathQueueRef.current = [];
-          av.x = 592;
+          av.x = 564;
           av.y = 304;
-          pt.x = 612;
+          pt.x = 590;
           pt.y = 308;
           soundEngine.playClick();
           onChangeZoneRef.current(OUTDOOR_ORDER[curIdx - 1]);
         } else if (av.x >= 622 && curIdx < OUTDOOR_ORDER.length - 1) {
+          const nextZone = OUTDOOR_ORDER[curIdx + 1];
+          const entryX = nextZone === 'market' ? 116 : nextZone === 'hotspring' ? 112 : 96;
           zoneCooldownRef.current = now + 700;
           pathQueueRef.current = [];
-          av.x = 44;
+          av.x = entryX;
           av.y = 304;
-          pt.x = 24;
+          pt.x = entryX - 26;
           pt.y = 308;
           soundEngine.playClick();
-          onChangeZoneRef.current(OUTDOOR_ORDER[curIdx + 1]);
+          onChangeZoneRef.current(nextZone);
         }
       }
 
@@ -3200,6 +3267,17 @@ export function PixelOutdoorWorld({
       meetX,
       meetY,
       () => {
+        // Intercept active Main Story quest NPC FIRST so story bubble opens cleanly without flashing an unrelated high-five toast (e.g. 阿东 vs 东东)!
+        const activeStoryMarker = matchActiveMainStoryNpc(zone, hitNpc.id);
+        if (activeStoryMarker && activeStoryMarker.gateSatisfied) {
+          soundEngine.playPageTurn();
+          openMainStoryNode(activeStoryMarker.node.id, {
+            xPct: (hitNpc.x / 640) * 100,
+            yPct: (hitNpc.y / 360) * 100,
+          });
+          return;
+        }
+
         const facingNpc: 'left' | 'right' = avatarRef.current.x <= hitNpc.x ? 'right' : 'left';
         const nowMs = performance.now();
         if (hitNpc.id === 'bear_scrub_master') {
@@ -3254,17 +3332,6 @@ export function PixelOutdoorWorld({
             7,
             `★ ${hitNpc.name}：击掌成功！元气满满～`
           );
-        }
-
-        // Intercept active Main Story quest NPC to launch Guardian-Tales floating speech bubble!
-        const activeStoryMarker = matchActiveMainStoryNpc(zone, hitNpc.id);
-        if (activeStoryMarker && activeStoryMarker.gateSatisfied) {
-          soundEngine.playPageTurn();
-          openMainStoryNode(activeStoryMarker.node.id, {
-            xPct: (hitNpc.x / 640) * 100,
-            yPct: (hitNpc.y / 360) * 100,
-          });
-          return;
         }
 
         const dlg = getNpcDialogue(hitNpc, skyMode);
@@ -4518,9 +4585,9 @@ export function PixelOutdoorWorld({
   const measureCompactOutdoorTagWidth = (text: string, fontSize = 5.0): number => {
     let units = 0;
     for (const ch of text) {
-      units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.58 : fontSize * 1.05;
+      units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.66 : fontSize * 1.18;
     }
-    return Math.max(34, Math.ceil(units + 9));
+    return Math.max(36, Math.ceil(units + 11));
   };
 
   const renderOutdoorTag = (opts: {
@@ -4534,6 +4601,10 @@ export function PixelOutdoorWorld({
     onClick?: () => void;
     pointer?: boolean;
   }) => {
+    // Hide all in-world [E] interaction prompts while Main Story / Side Quest bubbles or NPC dialogs are open!
+    if (storyCutsceneActive || dialogue) {
+      return null;
+    }
     // Hide the floating bench/chair label while the character is physically seated on that prop (never cover the character's face!)
     if (
       activeAction?.propId === opts.id &&
@@ -4553,7 +4624,9 @@ export function PixelOutdoorWorld({
     const fs = emphasized ? 4.4 : 4.0;
     const boxH = emphasized ? 9.2 : 8.4;
     const boxW = measureCompactOutdoorTagWidth(cleanText, fs) + 5.5;
-    const clampedX = Math.max(boxW / 2 + 8, Math.min(632 - boxW / 2, opts.cx));
+    const minCx = Math.max(80, boxW / 2 + 16);
+    const maxCx = 640 - Math.max(24, boxW / 2 + 16);
+    const clampedX = Math.max(minCx, Math.min(maxCx, opts.cx));
     const clampedY = Math.max(4, Math.min(344, opts.y));
     const fill = opts.fill ?? '#fef3c7';
     const stroke = opts.stroke ?? '#78350f';
@@ -5285,7 +5358,7 @@ export function PixelOutdoorWorld({
                       handleBoardDockedTrain();
                     }}
                   />
-                  {(() => {
+                  {!storyCutsceneActive && !dialogue && (() => {
                     const cleared = isRailwayUnlocked();
                     const isEerie = !cleared && skyMode === 'night';
                     const isK404Exp = cleared && trainSkin === 'k404_express';
@@ -5298,7 +5371,7 @@ export function PixelOutdoorWorld({
                     const fs = hovered === 'dockedTrain' || nearbyId === 'dockedTrain' ? 5.6 : 5.2;
                     const boxH = 12.5;
                     const boxW = measureCompactOutdoorTagWidth(label, fs) + 6.5;
-                    const cx = Math.min(632 - boxW / 2, 532);
+                    const cx = Math.max(Math.max(80, boxW / 2 + 16), Math.min(624 - boxW / 2, 532));
                     const ty = 152;
                     const fillCol = isEerie ? '#2e1065' : isK404Exp ? '#1e1b4b' : '#ecfdf5';
                     const strokeCol = isEerie ? '#f43f5e' : isK404Exp ? '#facc15' : '#059669';
@@ -5671,7 +5744,7 @@ export function PixelOutdoorWorld({
       </div>
 
       {/* ========== VIEWPORT-SAFE WOODEN ROAD SIGNPOSTS (Tablets, Landscape & Desktop: fixed cleanly above bottom-left 系统设置 & bottom-right 动作 bars!) ========== */}
-      {!dialogue && leftZone && (
+      {!dialogue && !storyCutsceneActive && leftZone && (
         <button
           type="button"
           onClick={() => {
@@ -5732,7 +5805,7 @@ export function PixelOutdoorWorld({
           </svg>
         </button>
       )}
-      {!dialogue && rightZone && (
+      {!dialogue && !storyCutsceneActive && rightZone && (
         <button
           type="button"
           onClick={() => {
@@ -5795,7 +5868,7 @@ export function PixelOutdoorWorld({
       )}
 
       {/* ========== PORTRAIT-PHONE-ONLY FIXED ROAD SIGNPOSTS (Full-height panoramic scroll on narrow phones, hidden on tablets/landscape/desktop) ========== */}
-      {!dialogue && leftZone && (
+      {!dialogue && !storyCutsceneActive && leftZone && (
         <button
           type="button"
           onClick={() => {
@@ -5858,7 +5931,7 @@ export function PixelOutdoorWorld({
           </svg>
         </button>
       )}
-      {!dialogue && rightZone && (
+      {!dialogue && !storyCutsceneActive && rightZone && (
         <button
           type="button"
           onClick={() => {

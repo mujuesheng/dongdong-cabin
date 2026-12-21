@@ -1116,7 +1116,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();

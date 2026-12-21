@@ -3909,16 +3909,21 @@ export function WorldMapModal({
             </span>
           </div>
 
-          {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
-            <button
-              type="button"
-              onClick={activeBottomInfo.onAction}
-              className="px-btn px-btn-accent shrink-0"
-            >
-              <PixelUiIcon name="compass" size={13} />
-              <span>{activeBottomInfo.actionLabel}</span>
-            </button>
-          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden shrink-0 whitespace-nowrap border border-[#b88246]/75 bg-[#f4e2bc] px-1.5 py-0.5 text-[10px] font-bold text-[#6b3d1e] lg:inline-flex">
+              Esc 退出全屏 / 关闭
+            </span>
+            {activeBottomInfo.actionLabel && activeBottomInfo.onAction && (
+              <button
+                type="button"
+                onClick={activeBottomInfo.onAction}
+                className="px-btn px-btn-accent shrink-0"
+              >
+                <PixelUiIcon name="compass" size={13} />
+                <span>{activeBottomInfo.actionLabel}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -59,6 +59,7 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
+  MAIN_STORY_CHANGED_EVENT,
   getActiveStoryGroundSpotForZone,
   matchActiveMainStoryNpc,
   openMainStoryNode,
@@ -135,6 +136,7 @@ function saveAuroraExploreState(state: AuroraExploreState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(AURORA_EXPLORE_KEY, JSON.stringify(state));
+    window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
   } catch {
     // ignore storage quota / private mode
   }

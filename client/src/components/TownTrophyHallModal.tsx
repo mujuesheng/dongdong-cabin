@@ -820,6 +820,13 @@ export function TownTrophyHallModal({
           </div>
           )}
         </div>
+
+        {/* ==================== Slim Esc Fullscreen Footer Hint ==================== */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-1 text-[10.5px] font-bold text-[#f6deb4]">
+          <span className="truncate">
+            成就与奖励实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏 / 关闭
+          </span>
+        </div>
       </div>
     </div>
   );

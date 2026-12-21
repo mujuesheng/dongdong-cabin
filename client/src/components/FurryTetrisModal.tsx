@@ -2272,12 +2272,13 @@ export function FurryTetrisModal({
       aria-label="霓虹像素俄罗斯方块"
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         ref={modalRef}
         className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
         <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">

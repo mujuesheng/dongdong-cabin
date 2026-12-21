@@ -1697,11 +1697,7 @@ export function FurrySpaceInvadersModal({
       else if (e.code === 'KeyZ' || e.code === 'KeyJ') s.keys.fire = false;
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+    const onBlur = () => {
       const s = stateRef.current;
       s.keys.up = false;
       s.keys.down = false;
@@ -1709,6 +1705,16 @@ export function FurrySpaceInvadersModal({
       s.keys.right = false;
       s.keys.fire = false;
       s.mouseDown = false;
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      onBlur();
     };
   }, [open, onClose, playSfx, togglePause, startFreshRun, continueEndless, triggerSmartBomb]);
 
@@ -2918,11 +2924,12 @@ export function FurrySpaceInvadersModal({
       aria-modal="true"
       aria-label="星穹像素弹幕防御战"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">

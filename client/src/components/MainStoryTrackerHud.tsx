@@ -333,7 +333,11 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       {!hidden && !isSuppressed && (
         <div
           data-px-theme="cabin"
-          className="pointer-events-none fixed top-[62px] left-3 z-20 select-none [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px] [@media(max-height:460px)]:left-2"
+          className={`pointer-events-none fixed left-3 z-20 select-none [@media(max-height:460px)]:left-2 ${
+            currentZone === 'farm'
+              ? 'top-[calc(max(0.45rem,env(safe-area-inset-top))+128px)] md:top-[96px] [@media(max-height:460px)]:top-[84px]'
+              : 'top-[62px] [@media(max-height:640px)]:top-[60px] [@media(max-height:460px)]:top-[46px]'
+          }`}
         >
           {effectiveCollapsed ? (
             <button

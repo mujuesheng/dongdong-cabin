@@ -487,7 +487,7 @@ export function TownPassportModal({
     };
   }, [open, refreshProfile]);
 
-  // ESC key dismissal (only close if no child/overlay dialog is stacked above)
+  // Fullscreen-first ESC key dismissal (only close if no child/overlay dialog is stacked above)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -498,6 +498,19 @@ export function TownPassportModal({
         dialogRef.current &&
         openDialogs[openDialogs.length - 1] !== dialogRef.current
       ) {
+        return;
+      }
+      const fsModal = dialogRef.current?.querySelector<HTMLElement>(
+        '.px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        e.preventDefault();
+        fsModal.removeAttribute('data-px-fullscreen');
+        fsModal
+          .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+          ?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       e.preventDefault();
@@ -3168,6 +3181,13 @@ export function TownPassportModal({
             </div>
           )}
           </div>
+        </div>
+
+        {/* ==================== Slim Esc Fullscreen Footer Hint ==================== */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-1 text-[10.5px] font-bold text-[#f6deb4]">
+          <span className="truncate">
+            冒险者手账实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏 / 关闭
+          </span>
         </div>
       </div>
 

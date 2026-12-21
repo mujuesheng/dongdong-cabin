@@ -1532,7 +1532,7 @@ export function FurryBubbleShooterModal({
 
       // Award consolation match Honey Coins (+15..+45) if player scored well and hasn't earned big clear coins yet
       let reward = 0;
-      if (s.score >= 300) {
+      if (s.sessionCoins === 0 && s.score >= 300) {
         reward = clamp(15 + Math.floor(s.score / 900) * 5, 15, 45);
         const granted = grantCoins(reward);
         if (granted <= 0) {
@@ -2523,12 +2523,13 @@ export function FurryBubbleShooterModal({
       aria-modal="true"
       aria-label="福瑞星光泡泡龙"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2 sm:p-3"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header Bar */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2">

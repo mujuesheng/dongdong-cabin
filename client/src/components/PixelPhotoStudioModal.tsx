@@ -1991,7 +1991,7 @@ export function PixelPhotoStudioModal({
         <div
           className={
             activeTab === 'studio'
-              ? 'flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4'
+              ? 'flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4'
               : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5'
           }
         >
@@ -2095,10 +2095,10 @@ export function PixelPhotoStudioModal({
               </div>
 
               {/* Right Column: Frame Selector, Caption Editor & Sticker Stamp Toggle */}
-              <div className="flex flex-col gap-2 [[data-px-fullscreen=true]_&]:gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+              <div className="flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
                 {/* 1. Frame Picker */}
-                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                  <div className="flex items-center justify-between mb-1.5">
+                <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                  <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="decor" size={14} />
                       <span>选择像素相框主题（4 款）</span>
@@ -2108,7 +2108,7 @@ export function PixelPhotoStudioModal({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1 [[data-px-fullscreen=true]_&]:gap-1.5">
                     {FRAME_OPTIONS.map((opt) => {
                       const selected = frame === opt.id;
                       return (
@@ -2120,13 +2120,13 @@ export function PixelPhotoStudioModal({
                             setFrame(opt.id);
                             setIsSavedCurrent(false);
                           }}
-                          className={`text-left px-2 py-1.5 border-2 transition-transform cursor-pointer ${
+                          className={`text-left px-2 py-1 [[data-px-fullscreen=true]_&]:py-1.5 border-2 transition-transform cursor-pointer ${
                             selected
                               ? 'bg-[#fae094] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b] -translate-y-0.5'
                               : 'bg-[#fdf5e6] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
+                          <div className="flex items-center justify-between gap-1">
                             <span className="inline-flex items-center gap-1 text-xs font-black text-[#3b210e] truncate">
                               <PixelUiIcon name={opt.icon} size={12} />
                               <span className="truncate">{opt.shortName}</span>
@@ -2141,7 +2141,7 @@ export function PixelPhotoStudioModal({
                               ))}
                             </span>
                           </div>
-                          <p className="text-[10px] leading-snug text-[#754a26] line-clamp-1">
+                          <p className="text-[10px] leading-tight text-[#754a26] line-clamp-1">
                             {opt.desc}
                           </p>
                         </button>
@@ -2151,8 +2151,8 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 2. Editable Short Caption Input */}
-                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                  <div className="flex items-center justify-between mb-1.5">
+                <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                  <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:mb-1.5">
                     <label
                       htmlFor="polaroid-caption-input"
                       className="text-xs font-black text-[#3b210e] flex items-center gap-1.5"
@@ -2180,11 +2180,11 @@ export function PixelPhotoStudioModal({
                       setIsSavedCurrent(false);
                     }}
                     placeholder={`在${cleanZoneName}和${petName}散步中`}
-                    className="w-full px-2.5 py-1.5 bg-[#fffdf7] border-2 border-[#2a170b] text-sm font-bold text-[#3b210e] placeholder:text-[#a87c4f] focus:outline-none"
+                    className="w-full px-2 py-1 [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1.5 bg-[#fffdf7] border-2 border-[#2a170b] text-xs [[data-px-fullscreen=true]_&]:text-sm font-bold text-[#3b210e] placeholder:text-[#a87c4f] focus:outline-none"
                   />
 
                   {/* Quick Caption Chips */}
-                  <div className="mt-1.5 flex flex-wrap gap-1">
+                  <div className="mt-1 [[data-px-fullscreen=true]_&]:mt-1.5 flex flex-wrap gap-1">
                     {quickCaptions.map((preset, idx) => (
                       <button
                         key={idx}
@@ -2194,7 +2194,7 @@ export function PixelPhotoStudioModal({
                           setCaption(preset.text);
                           setIsSavedCurrent(false);
                         }}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fae094] text-[#3b210e] border-2 border-[#ba8447] hover:border-[#2a170b] transition-colors cursor-pointer truncate max-w-full"
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#f5e3be] hover:bg-[#fae094] text-[#3b210e] border-2 border-[#ba8447] hover:border-[#2a170b] transition-colors cursor-pointer truncate max-w-full"
                       >
                         <PixelUiIcon name={preset.icon} size={11} />
                         <span className="truncate">{preset.text}</span>
@@ -2204,8 +2204,8 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 3. Cute Corner Pixel Sticker Stamp Toggle */}
-                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                  <div className="flex items-center justify-between mb-1.5">
+                <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                  <div className="flex items-center justify-between mb-1 [[data-px-fullscreen=true]_&]:mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="paw" size={14} />
                       <span>右下角像素贴纸印章</span>
@@ -2219,7 +2219,7 @@ export function PixelPhotoStudioModal({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1 [[data-px-fullscreen=true]_&]:gap-1.5">
                     {STAMP_OPTIONS.map((opt) => {
                       const active = stamp === opt.id;
                       return (
@@ -2231,7 +2231,7 @@ export function PixelPhotoStudioModal({
                             setStamp(opt.id);
                             setIsSavedCurrent(false);
                           }}
-                          className={`px-2 py-1.5 border-2 text-xs font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
+                          className={`px-1.5 py-1 [[data-px-fullscreen=true]_&]:px-2 [[data-px-fullscreen=true]_&]:py-1.5 border-2 text-[11px] [[data-px-fullscreen=true]_&]:text-xs font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
                             active
                               ? 'bg-[#fae094] text-[#3b210e] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
                               : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
@@ -2245,7 +2245,7 @@ export function PixelPhotoStudioModal({
                   </div>
 
                   {/* Crisp Toggleable Date & Location Postcard Postmark */}
-                  <div className="mt-1.5 pt-1.5 border-t-2 border-[#d6b37c]">
+                  <div className="mt-1 pt-1 [[data-px-fullscreen=true]_&]:mt-1.5 [[data-px-fullscreen=true]_&]:pt-1.5 border-t-2 border-[#d6b37c]">
                     <button
                       type="button"
                       aria-pressed={showPostmark}
@@ -2254,7 +2254,7 @@ export function PixelPhotoStudioModal({
                         setShowPostmark((prev) => !prev);
                         setIsSavedCurrent(false);
                       }}
-                      className={`w-full flex items-center justify-between gap-2 px-2 py-1 border-2 text-xs font-black transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-2 px-2 py-0.5 [[data-px-fullscreen=true]_&]:py-1 border-2 text-[11px] [[data-px-fullscreen=true]_&]:text-xs font-black transition-colors cursor-pointer ${
                         showPostmark
                           ? 'bg-[#dcfce7] text-[#14532d] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
                           : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b] hover:bg-[#fef9ec]'
@@ -2283,8 +2283,8 @@ export function PixelPhotoStudioModal({
                 </section>
 
                 {/* 4. True 8-Frame Pose Overlay & Friend Group Photo Picker */}
-                <section className="px-card p-2 [[data-px-fullscreen=true]_&]:p-3">
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                <section className="px-card p-1.5 [[data-px-fullscreen=true]_&]:p-3">
+                  <div className="flex items-center justify-between gap-2 mb-1 [[data-px-fullscreen=true]_&]:mb-1.5">
                     <h3 className="text-xs font-black text-[#3b210e] flex items-center gap-1.5">
                       <PixelUiIcon name="emote" size={14} />
                       <span>真8帧摆拍 &amp; 亲友合影</span>
@@ -2318,7 +2318,7 @@ export function PixelPhotoStudioModal({
                             setPoseFrozen(false);
                             setIsSavedCurrent(false);
                           }}
-                          className={`px-1.5 py-1 border-2 text-[11px] font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
+                          className={`px-1 py-0.5 [[data-px-fullscreen=true]_&]:px-1.5 [[data-px-fullscreen=true]_&]:py-1 border-2 text-[11px] font-black flex items-center justify-center gap-1 transition-transform cursor-pointer ${
                             active
                               ? 'bg-[#fae094] text-[#3b210e] border-[#2a170b] shadow-[2px_2px_0_0_#2a170b]'
                               : 'bg-[#fdf5e6] text-[#754a26] border-[#ba8447] hover:border-[#2a170b]'
@@ -2331,8 +2331,8 @@ export function PixelPhotoStudioModal({
                     })}
                   </div>
 
-                  <div className="mt-2 pt-2 border-t-2 border-[#d6b37c]">
-                    <div className="flex items-center justify-between mb-1">
+                  <div className="mt-1.5 pt-1.5 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:pt-2 border-t-2 border-[#d6b37c]">
+                    <div className="flex items-center justify-between mb-0.5 [[data-px-fullscreen=true]_&]:mb-1">
                       <span className="text-[10px] font-black text-[#754a26]">
                         拉亲友一起入镜（最多选 2 位）
                       </span>
@@ -2369,13 +2369,13 @@ export function PixelPhotoStudioModal({
                               if (studioPose === 'none') setStudioPose('cheer_joy');
                               setIsSavedCurrent(false);
                             }}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 border-2 text-[11px] font-black transition-colors cursor-pointer ${
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 [[data-px-fullscreen=true]_&]:px-2 border-2 text-[10.5px] [[data-px-fullscreen=true]_&]:text-[11px] font-black transition-colors cursor-pointer ${
                               picked
                                 ? 'bg-[#38bdf8] text-[#082f49] border-[#2a170b]'
                                 : 'bg-[#fffbeb] text-[#3b210e] border-[#ba8447] hover:bg-[#fae094] hover:border-[#2a170b]'
                             }`}
                           >
-                            <PixelUiIcon name={friend.icon} size={12} />
+                            <PixelUiIcon name={friend.icon} size={11} />
                             <span>{friend.name}</span>
                           </button>
                         );

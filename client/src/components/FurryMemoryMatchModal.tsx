@@ -1030,10 +1030,17 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const targetEl = e.target as HTMLElement | null;
+      const tag = targetEl?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const key = e.key.toLowerCase();
       if (key === 'p' || key === ' ') {
+        const focusedBtn = targetEl?.closest('button');
+        const isCardBtn = Boolean(focusedBtn?.classList.contains('fmm-card-scene'));
+        if (key === ' ' && !isCardBtn) {
+          e.preventDefault();
+          focusedBtn?.blur();
+        }
         if (peekCharges > 0 && !isPeeking && !isBusy && status !== 'won') {
           e.preventDefault();
           handleActivatePeek();
@@ -1315,7 +1322,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
     <div
       data-px-theme="arcade"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -1469,7 +1476,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               <button
                 key={diff.id}
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.blur();
                   soundEngine.playClick();
                   startBoard(diff.id);
                 }}
@@ -1891,7 +1899,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
               <button
                 type="button"
                 disabled={peekCharges <= 0 || isPeeking || isBusy || status === 'won'}
-                onClick={handleActivatePeek}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  handleActivatePeek();
+                }}
                 className={`w-full inline-flex items-center justify-center gap-1.5 border-2 px-3 py-1.5 text-xs font-extrabold transition cursor-pointer ${
                   isPeeking
                     ? 'border-cyan-300 bg-cyan-900 text-cyan-100'
@@ -1963,7 +1974,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             <div className="mt-auto flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.blur();
                   soundEngine.playClick();
                   startBoard(difficultyId);
                 }}

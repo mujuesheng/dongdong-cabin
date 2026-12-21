@@ -61,6 +61,7 @@ import {
 } from '../lib/friendCameoEvents';
 import { FriendCameoDialogCard } from './FriendCameoDialogCard';
 import {
+  MAIN_STORY_CHANGED_EVENT,
   matchActiveMainStoryNpc,
   openMainStoryNode,
 } from '../lib/mainStoryScript';
@@ -137,6 +138,7 @@ function saveCoralExploreState(state: CoralOuterExploreState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(CORAL_EXPLORE_STORAGE_KEY, JSON.stringify(state));
+    window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
   } catch {
     // Ignore storage errors gracefully
   }

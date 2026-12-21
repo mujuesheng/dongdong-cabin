@@ -107,9 +107,9 @@ const BACK_WALL_INDEX_MAP: ReadonlyMap<string, number> = (() => {
 function measureCompactTagWidth(text: string, fontSize: number): number {
   let units = 0;
   for (const ch of text) {
-    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.6 : fontSize * 1.06;
+    units += /[\u0020-\u007e]/.test(ch) ? fontSize * 0.66 : fontSize * 1.16;
   }
-  return Math.max(60, Math.ceil(units + 20));
+  return Math.max(64, Math.ceil(units + 24));
 }
 
 function getStationGlyph(st: ArcadeStationDef, isFeatured = false): string {
@@ -1058,7 +1058,7 @@ export function PixelArcadeHall({
               const hintFs = 9.8;
               const boxW = Math.round(
                 Math.min(
-                  useDetail ? 236 : 108,
+                  useDetail ? 244 : 120,
                   Math.max(
                     measureCompactTagWidth(titleText, titleFs),
                     useDetail ? measureCompactTagWidth(hintText, hintFs) : 0
@@ -1067,8 +1067,9 @@ export function PixelArcadeHall({
               );
               const boxH = useDetail ? 38 : 22;
               const rawCx = Math.round(st.x + st.w / 2);
+              const edgePad = 44;
               const cx = Math.round(
-                Math.max(boxW / 2 + 10, Math.min(ARCADE_W - boxW / 2 - 10, rawCx))
+                Math.max(boxW / 2 + edgePad, Math.min(ARCADE_W - boxW / 2 - edgePad, rawCx))
               );
 
               // Anchor tightly centered to each model; stagger alternating back-wall pills using canonical left-to-right order
@@ -1130,17 +1131,22 @@ export function PixelArcadeHall({
                     shapeRendering="crispEdges"
                   />
                   {/* Pointer chevron toward model */}
-                  {pointerBelow ? (
-                    <polygon
-                      points={`${cx - 5},${ty + boxH} ${cx + 5},${ty + boxH} ${cx},${ty + boxH + 5}`}
-                      fill={strokeCol}
-                    />
-                  ) : (
-                    <polygon
-                      points={`${cx - 5},${ty} ${cx + 5},${ty} ${cx},${ty - 5}`}
-                      fill={strokeCol}
-                    />
-                  )}
+                  {(() => {
+                    const ptrX = Math.round(
+                      Math.max(boxX + 10, Math.min(boxX + boxW - 10, rawCx))
+                    );
+                    return pointerBelow ? (
+                      <polygon
+                        points={`${ptrX - 5},${ty + boxH} ${ptrX + 5},${ty + boxH} ${ptrX},${ty + boxH + 5}`}
+                        fill={strokeCol}
+                      />
+                    ) : (
+                      <polygon
+                        points={`${ptrX - 5},${ty} ${ptrX + 5},${ty} ${ptrX},${ty - 5}`}
+                        fill={strokeCol}
+                      />
+                    );
+                  })()}
                   <text
                     x={cx}
                     y={ty + (useDetail ? 16 : 15)}

@@ -1820,7 +1820,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星辰五子棋"
-      onClick={(e) => {
+      onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
@@ -1874,34 +1874,12 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         </div>
 
         {/* Main Content Grid */}
-        <div className="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch justify-center gap-2.5 p-2 sm:p-2.5 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
-          {/* Left: Handcrafted 15x15 Wooden-Starlight Goban */}
-          <div className="px-arcade-stage min-h-[260px]">
-            <div
-              className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
-              style={{ ['--px-aspect' as string]: '1' }}
-            >
-              <canvas
-                ref={canvasRef}
-                className={`w-full h-full block select-none ${
-                  isPlayerTurn ? 'cursor-pointer' : 'cursor-default'
-                }`}
-                onMouseMove={(e) => {
-                  if (!isPlayerTurn) {
-                    setHoverCell(null);
-                    return;
-                  }
-                  setHoverCell(getCellFromPointer(e.clientX, e.clientY));
-                }}
-                onMouseLeave={() => setHoverCell(null)}
-                onClick={(e) => {
-                  const cell = getCellFromPointer(e.clientX, e.clientY);
-                  if (cell) handlePlayerMove(cell.row, cell.col);
-                }}
-              />
-
-              {/* Compact Top Status Pill Overlaid Cleanly */}
-              <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
+        <div className="flex-1 min-h-0 flex flex-col sm:flex-row items-stretch justify-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 overflow-y-auto sm:overflow-hidden [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:p-4">
+          {/* Left: Dedicated Status Bar + Handcrafted 15x15 Wooden-Starlight Goban */}
+          <div className="flex-1 min-w-0 min-h-[340px] sm:min-h-0 shrink-0 sm:shrink flex flex-col gap-1.5">
+            {/* Compact Status Bar Placed Strictly Outside Board Canvas (Never Occludes Rows 12-15) */}
+            <div className="shrink-0 flex items-center justify-center">
+              <div className="inline-flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#1a1009]/95 px-3 py-0.5 text-[11px] font-bold text-amber-100 whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.75)]">
                 {status === 'playing' ? (
                   aiThinking ? (
                     <>
@@ -1933,10 +1911,36 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 )}
               </div>
             </div>
+
+            <div className="px-arcade-stage min-h-[300px] sm:min-h-0">
+              <div
+                className="px-arcade-frame p-1.5 [[data-px-fullscreen=true]_&]:p-2 bg-[#3d2514] border-2 border-[var(--px-ink)] shadow-[4px_4px_0_rgba(0,0,0,0.65)]"
+                style={{ ['--px-aspect' as string]: '1' }}
+              >
+                <canvas
+                  ref={canvasRef}
+                  className={`w-full h-full block select-none ${
+                    isPlayerTurn ? 'cursor-pointer' : 'cursor-default'
+                  }`}
+                  onMouseMove={(e) => {
+                    if (!isPlayerTurn) {
+                      setHoverCell(null);
+                      return;
+                    }
+                    setHoverCell(getCellFromPointer(e.clientX, e.clientY));
+                  }}
+                  onMouseLeave={() => setHoverCell(null)}
+                  onClick={(e) => {
+                    const cell = getCellFromPointer(e.clientX, e.clientY);
+                    if (cell) handlePlayerMove(cell.row, cell.col);
+                  }}
+                />
+              </div>
+            </div>
           </div>
 
           {/* Right: AI Difficulty, Opponent Selection, Live Reaction, Match Controls & Stats */}
-          <div className="w-full lg:w-[368px] [[data-px-fullscreen=true]_&]:lg:w-[416px] shrink-0 flex flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0">
+          <div className="w-full sm:w-[244px] md:w-[300px] lg:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[416px] shrink-0 flex flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5 min-h-0 sm:overflow-y-auto">
             {/* 1. AI Difficulty Selector (休闲 / 进阶 / 棋圣) + 3 Progressive Opponents */}
             <div className="px-card p-2 [[data-px-fullscreen=true]_&]:p-2.5">
               <div className="flex items-center justify-between gap-1.5 mb-1.5">
