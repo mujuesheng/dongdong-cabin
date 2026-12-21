@@ -134,7 +134,9 @@ export interface DailyQuestBoardState {
   readonly date: string;
   readonly quests: DailyQuestStatus[];
   readonly claimedIds: string[];
+  readonly claimedAmounts?: Readonly<Record<string, number>>;
   readonly grandChestClaimed: boolean;
+  readonly grandChestClaimedAmount?: number;
   readonly readyToClaimCount: number;
   readonly claimedCount: number;
   readonly allQuestsClaimed: boolean;
@@ -164,7 +166,9 @@ interface StoredDailyQuestRecord {
   questIds: string[];
   baseline: DailyQuestBaseline;
   claimedIds: string[];
+  claimedAmounts?: Record<string, number>;
   grandChestClaimed: boolean;
+  grandChestClaimedAmount?: number;
 }
 
 export interface DailyQuestBonusBreakdown {
@@ -630,6 +634,7 @@ function createFreshDailyRecord(todayKey: string, now: Date = new Date()): Store
     questIds: pickDailyQuestIdsForDate(todayKey),
     baseline: adjustedBaseline,
     claimedIds: [],
+    claimedAmounts: {},
     grandChestClaimed: false,
   };
 }
@@ -754,16 +759,48 @@ function loadOrCreateTodayRecord(todayKey: string, now: Date = new Date()): Stor
         )
       : [];
 
+    const claimedAmounts: Record<string, number> = {};
+    if (
+      obj.claimedAmounts &&
+      typeof obj.claimedAmounts === 'object' &&
+      !Array.isArray(obj.claimedAmounts)
+    ) {
+      for (const [k, v] of Object.entries(
+        obj.claimedAmounts as Record<string, unknown>
+      )) {
+        if (
+          questIdSet.has(k) &&
+          typeof v === 'number' &&
+          Number.isFinite(v) &&
+          v > 0
+        ) {
+          claimedAmounts[k] = Math.floor(v);
+        }
+      }
+    }
+
     const grandChestClaimed =
       Boolean(obj.grandChestClaimed) &&
       claimedIds.length >= DAILY_QUEST_COUNT;
+
+    const grandChestClaimedAmount =
+      grandChestClaimed &&
+      typeof obj.grandChestClaimedAmount === 'number' &&
+      Number.isFinite(obj.grandChestClaimedAmount) &&
+      obj.grandChestClaimedAmount > 0
+        ? Math.floor(obj.grandChestClaimedAmount)
+        : undefined;
 
     return {
       date: todayKey,
       questIds,
       baseline,
       claimedIds,
+      claimedAmounts,
       grandChestClaimed,
+      ...(grandChestClaimedAmount !== undefined
+        ? { grandChestClaimedAmount }
+        : {}),
     };
   } catch {
     const fresh = createFreshDailyRecord(todayKey, now);
@@ -904,17 +941,25 @@ function buildBoardState(
   now: Date = new Date()
 ): DailyQuestBoardState {
   const claimedSet = new Set(record.claimedIds);
+  const claimedAmounts: Record<string, number> = { ...(record.claimedAmounts ?? {}) };
   const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
 
   const quests: DailyQuestStatus[] = record.questIds
     .map((id) => DAILY_QUEST_MAP[id])
     .filter((def): def is DailyQuestDef => Boolean(def))
     .map((baseDef) => {
+      const claimed = claimedSet.has(baseDef.id);
+      const lockedAmount = claimed ? claimedAmounts[baseDef.id] : undefined;
+      const effectiveRewardCoins =
+        typeof lockedAmount === 'number' && lockedAmount > 0
+          ? lockedAmount
+          : rewardMult > 1
+            ? Math.round(baseDef.rewardCoins * rewardMult)
+            : baseDef.rewardCoins;
       const def: DailyQuestDef =
-        rewardMult > 1
-          ? { ...baseDef, rewardCoins: Math.round(baseDef.rewardCoins * rewardMult) }
+        effectiveRewardCoins !== baseDef.rewardCoins
+          ? { ...baseDef, rewardCoins: effectiveRewardCoins }
           : baseDef;
-      const claimed = claimedSet.has(def.id);
       const rawDelta = computeQuestDelta(def, record.baseline, live, todayLoopPillars);
       const progress = claimed
         ? def.target
@@ -945,17 +990,27 @@ function buildBoardState(
   const claimableQuestsCount = quests.filter((q) => q.claimable).length;
   const readyToClaimCount =
     claimableQuestsCount + (grandChestClaimable ? 1 : 0);
+  const grandChestReward =
+    record.grandChestClaimed &&
+    typeof record.grandChestClaimedAmount === 'number' &&
+    record.grandChestClaimedAmount > 0
+      ? record.grandChestClaimedAmount
+      : Math.round(DAILY_GRAND_CHEST_REWARD * rewardMult);
 
   return {
     date: record.date,
     quests,
     claimedIds: [...record.claimedIds],
+    claimedAmounts,
     grandChestClaimed: record.grandChestClaimed,
+    ...(record.grandChestClaimedAmount !== undefined
+      ? { grandChestClaimedAmount: record.grandChestClaimedAmount }
+      : {}),
     readyToClaimCount,
     claimedCount,
     allQuestsClaimed,
     grandChestClaimable,
-    grandChestReward: Math.round(DAILY_GRAND_CHEST_REWARD * rewardMult),
+    grandChestReward,
   };
 }
 
@@ -1019,15 +1074,20 @@ export function claimDailyQuest(
     };
   }
 
-  const nextRecord: StoredDailyQuestRecord = {
-    ...record,
-    claimedIds: [...record.claimedIds, targetQuest.id],
-  };
-  saveDailyRecord(nextRecord);
-
   const rewardMult = getDailyQuestBonusBreakdown(now).totalMult;
   const baseReward = DAILY_QUEST_MAP[targetQuest.id]?.rewardCoins ?? targetQuest.def.rewardCoins;
   const coinsEarned = Math.round(baseReward * rewardMult);
+
+  const nextRecord: StoredDailyQuestRecord = {
+    ...record,
+    claimedIds: [...record.claimedIds, targetQuest.id],
+    claimedAmounts: {
+      ...(record.claimedAmounts ?? {}),
+      [targetQuest.id]: coinsEarned,
+    },
+  };
+  saveDailyRecord(nextRecord);
+
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);
   const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);
@@ -1073,15 +1133,16 @@ export function claimDailyGrandChest(
     };
   }
 
-  const nextRecord: StoredDailyQuestRecord = {
-    ...record,
-    grandChestClaimed: true,
-  };
-  saveDailyRecord(nextRecord);
-
   const coinsEarned = Math.round(
     DAILY_GRAND_CHEST_REWARD * getDailyQuestBonusBreakdown(now).totalMult
   );
+  const nextRecord: StoredDailyQuestRecord = {
+    ...record,
+    grandChestClaimed: true,
+    grandChestClaimedAmount: coinsEarned,
+  };
+  saveDailyRecord(nextRecord);
+
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);
   const nextBoard = buildBoardState(nextRecord, live, updatedSummary.todayPillars, now);

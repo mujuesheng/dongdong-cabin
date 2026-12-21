@@ -77,13 +77,59 @@ function getBarHeightForDifficulty(difficulty: 1 | 2 | 3 | 4 | 5): number {
   }
 }
 
-/** Crisp pixel-art fish SVG using species bodyColor & finColor */
+type FishArtFamily =
+  | 'jellyfish'
+  | 'puffer'
+  | 'angelfish'
+  | 'eel'
+  | 'arowana'
+  | 'kun'
+  | 'clownfish'
+  | 'koi'
+  | 'streamlined'
+  | 'carp';
+
+function getFishArtFamily(speciesId?: string): FishArtFamily {
+  switch (speciesId) {
+    case 'moonlight_jelly':
+      return 'jellyfish';
+    case 'blue_moon_puffer':
+      return 'puffer';
+    case 'rainbow_angelfish':
+      return 'angelfish';
+    case 'crimson_sakura_eel':
+    case 'abyssal_star_eel':
+    case 'moss_loach':
+      return 'eel';
+    case 'golden_arowana':
+      return 'arowana';
+    case 'starry_kun_hatchling':
+      return 'kun';
+    case 'coral_clownfish':
+      return 'clownfish';
+    case 'stardew_koi':
+    case 'honey_minnow':
+      return 'koi';
+    case 'sakura_tetra':
+    case 'silver_dace':
+    case 'amber_trout':
+      return 'streamlined';
+    case 'emerald_bass':
+    case 'brook_crucian':
+    default:
+      return 'carp';
+  }
+}
+
+/** Crisp pixel-art fish SVG with distinct silhouettes per species family */
 function PixelFishArt({
+  speciesId,
   bodyColor,
   finColor,
   silhouette = false,
   size = 56,
 }: {
+  speciesId?: string;
   bodyColor: string;
   finColor: string;
   silhouette?: boolean;
@@ -92,37 +138,289 @@ function PixelFishArt({
   const body = silhouette ? '#3b2d22' : bodyColor;
   const fin = silhouette ? '#2a1f17' : finColor;
   const highlight = silhouette ? '#4a382a' : 'rgba(255,255,255,0.45)';
+  const eyeBg = silhouette ? '#5c4736' : '#ffffff';
   const eye = silhouette ? '#5c4736' : '#18181b';
+  const family = getFishArtFamily(speciesId);
 
   return (
     <svg
       width={size}
       height={Math.round(size * 0.68)}
       viewBox="0 0 24 16"
+      shapeRendering="crispEdges"
       className="pixel-art shrink-0"
       aria-hidden="true"
     >
-      {/* Tail fin */}
-      <rect x="1" y="4" width="2" height="2" fill={fin} />
-      <rect x="2" y="6" width="3" height="4" fill={fin} />
-      <rect x="1" y="10" width="2" height="2" fill={fin} />
-      {/* Dorsal fin */}
-      <rect x="9" y="2" width="6" height="2" fill={fin} />
-      <rect x="11" y="1" width="3" height="1" fill={fin} />
-      {/* Ventral fin */}
-      <rect x="10" y="12" width="4" height="2" fill={fin} />
-      {/* Main fish body */}
-      <rect x="5" y="5" width="14" height="6" fill={body} />
-      <rect x="7" y="4" width="10" height="8" fill={body} />
-      <rect x="19" y="6" width="2" height="4" fill={body} />
-      <rect x="21" y="7" width="1" height="2" fill={body} />
-      {/* Subtle scale highlight */}
-      <rect x="8" y="5" width="7" height="2" fill={highlight} />
-      {/* Pectoral fin */}
-      <rect x="11" y="8" width="3" height="2" fill={fin} />
-      {/* Eye */}
-      <rect x="16" y="6" width="2" height="2" fill={silhouette ? eye : '#ffffff'} />
-      <rect x="17" y="6" width="1" height="2" fill={eye} />
+      {family === 'jellyfish' && (
+        <>
+          {/* Translucent glowing umbrella bell */}
+          <rect x="8" y="1" width="8" height="2" fill={body} />
+          <rect x="6" y="3" width="12" height="4" fill={body} />
+          <rect x="5" y="6" width="14" height="2" fill={body} />
+          {/* Rim scallops */}
+          <rect x="6" y="8" width="2" height="1" fill={fin} />
+          <rect x="10" y="8" width="4" height="1" fill={fin} />
+          <rect x="16" y="8" width="2" height="1" fill={fin} />
+          {/* Shimmer highlight on bell */}
+          <rect x="8" y="3" width="5" height="2" fill={highlight} />
+          {/* Cute glowing eyes */}
+          <rect x="9" y="5" width="1" height="1" fill={eye} />
+          <rect x="14" y="5" width="1" height="1" fill={eye} />
+          {/* Waving pixel tentacles */}
+          <rect x="7" y="9" width="1" height="4" fill={fin} />
+          <rect x="8" y="12" width="1" height="3" fill={fin} />
+          <rect x="11" y="9" width="1" height="5" fill={body} />
+          <rect x="10" y="13" width="1" height="2" fill={fin} />
+          <rect x="13" y="9" width="1" height="4" fill={fin} />
+          <rect x="14" y="12" width="1" height="3" fill={body} />
+          <rect x="16" y="9" width="1" height="3" fill={fin} />
+          <rect x="17" y="11" width="1" height="3" fill={fin} />
+        </>
+      )}
+
+      {family === 'puffer' && (
+        <>
+          {/* Perimeter spikes */}
+          <rect x="11" y="1" width="2" height="1" fill={fin} />
+          <rect x="7" y="2" width="1" height="1" fill={fin} />
+          <rect x="16" y="2" width="1" height="1" fill={fin} />
+          <rect x="5" y="7" width="1" height="2" fill={fin} />
+          <rect x="18" y="5" width="1" height="1" fill={fin} />
+          <rect x="11" y="14" width="2" height="1" fill={fin} />
+          <rect x="7" y="13" width="1" height="1" fill={fin} />
+          <rect x="16" y="13" width="1" height="1" fill={fin} />
+          {/* Tiny fluttering tail */}
+          <rect x="2" y="6" width="2" height="4" fill={fin} />
+          <rect x="4" y="7" width="2" height="2" fill={fin} />
+          {/* Plump round balloon body */}
+          <rect x="8" y="2" width="8" height="12" fill={body} />
+          <rect x="6" y="4" width="12" height="8" fill={body} />
+          <rect x="18" y="7" width="2" height="2" fill={fin} />
+          {/* Pale belly & upper highlight */}
+          <rect x="9" y="11" width="7" height="2" fill={highlight} />
+          <rect x="9" y="4" width="4" height="2" fill={highlight} />
+          {/* Side fin & big round eye */}
+          <rect x="10" y="8" width="2" height="2" fill={fin} />
+          <rect x="14" y="5" width="3" height="3" fill={eyeBg} />
+          <rect x="15" y="6" width="2" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'angelfish' && (
+        <>
+          {/* Dramatic tall trailing dorsal & anal veil fins */}
+          <rect x="8" y="0" width="2" height="2" fill={fin} />
+          <rect x="9" y="1" width="4" height="2" fill={fin} />
+          <rect x="10" y="3" width="5" height="2" fill={fin} />
+          <rect x="8" y="14" width="2" height="2" fill={fin} />
+          <rect x="9" y="13" width="4" height="2" fill={fin} />
+          <rect x="10" y="11" width="5" height="2" fill={fin} />
+          {/* Flowing ribbon tail */}
+          <rect x="1" y="4" width="3" height="2" fill={fin} />
+          <rect x="3" y="6" width="3" height="4" fill={fin} />
+          <rect x="1" y="10" width="3" height="2" fill={fin} />
+          {/* Tall diamond body */}
+          <rect x="6" y="5" width="12" height="6" fill={body} />
+          <rect x="9" y="4" width="8" height="8" fill={body} />
+          <rect x="18" y="6" width="2" height="4" fill={body} />
+          <rect x="20" y="7" width="1" height="2" fill={body} />
+          {/* Graceful iridescent vertical stripe & sheen */}
+          <rect x="11" y="4" width="2" height="8" fill={fin} />
+          <rect x="14" y="5" width="2" height="2" fill={highlight} />
+          {/* Eye */}
+          <rect x="16" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="17" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'eel' && (
+        <>
+          {/* Flowing dorsal ribbon crest */}
+          <rect x="3" y="5" width="5" height="2" fill={fin} />
+          <rect x="9" y="3" width="6" height="2" fill={fin} />
+          <rect x="15" y="4" width="4" height="2" fill={fin} />
+          {/* Sinuous S-curve elongated body */}
+          <rect x="1" y="8" width="4" height="3" fill={body} />
+          <rect x="4" y="7" width="5" height="4" fill={body} />
+          <rect x="8" y="5" width="6" height="4" fill={body} />
+          <rect x="13" y="6" width="5" height="4" fill={body} />
+          <rect x="17" y="7" width="4" height="3" fill={body} />
+          <rect x="21" y="8" width="2" height="2" fill={body} />
+          {/* Ribbon tail tip */}
+          <rect x="0" y="9" width="2" height="2" fill={fin} />
+          {/* Species accent: star spots (abyssal) or whiskers (loach) or sheen */}
+          {speciesId === 'abyssal_star_eel' ? (
+            <>
+              <rect x="6" y="8" width="1" height="1" fill={fin} />
+              <rect x="11" y="6" width="1" height="1" fill={fin} />
+              <rect x="15" y="7" width="1" height="1" fill={fin} />
+            </>
+          ) : speciesId === 'moss_loach' ? (
+            <>
+              <rect x="21" y="10" width="2" height="1" fill={fin} />
+              <rect x="22" y="7" width="1" height="1" fill={fin} />
+            </>
+          ) : (
+            <rect x="9" y="6" width="5" height="1" fill={highlight} />
+          )}
+          {/* Eye */}
+          <rect x="18" y="7" width="2" height="2" fill={eyeBg} />
+          <rect x="19" y="7" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'arowana' && (
+        <>
+          {/* Sweeping rear dorsal & anal fins */}
+          <rect x="5" y="3" width="6" height="2" fill={fin} />
+          <rect x="6" y="11" width="6" height="2" fill={fin} />
+          {/* Fan tail */}
+          <rect x="1" y="4" width="2" height="8" fill={fin} />
+          <rect x="3" y="5" width="2" height="6" fill={fin} />
+          {/* Sleek majestic elongated body */}
+          <rect x="5" y="5" width="16" height="6" fill={body} />
+          <rect x="19" y="4" width="3" height="5" fill={body} />
+          {/* Dragon barbels on upturned chin */}
+          <rect x="21" y="9" width="2" height="1" fill={fin} />
+          <rect x="22" y="10" width="1" height="2" fill={fin} />
+          {/* Metallic scale luster */}
+          <rect x="7" y="6" width="10" height="2" fill={highlight} />
+          <rect x="13" y="9" width="4" height="2" fill={fin} />
+          {/* Regal eye */}
+          <rect x="18" y="5" width="2" height="2" fill={eyeBg} />
+          <rect x="19" y="5" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'kun' && (
+        <>
+          {/* Grand mythical whale-kun fluke tail */}
+          <rect x="0" y="3" width="2" height="3" fill={fin} />
+          <rect x="1" y="5" width="3" height="6" fill={fin} />
+          <rect x="0" y="10" width="2" height="3" fill={fin} />
+          {/* Sweeping cosmic wing pectoral fins */}
+          <rect x="9" y="1" width="6" height="2" fill={fin} />
+          <rect x="11" y="0" width="3" height="1" fill={fin} />
+          <rect x="8" y="12" width="6" height="3" fill={fin} />
+          <rect x="10" y="15" width="3" height="1" fill={fin} />
+          {/* Broad noble whale-kun body */}
+          <rect x="4" y="5" width="16" height="7" fill={body} />
+          <rect x="7" y="3" width="12" height="10" fill={body} />
+          <rect x="19" y="5" width="3" height="6" fill={body} />
+          <rect x="22" y="6" width="1" height="4" fill={body} />
+          {/* Starry constellation spots & crown glint */}
+          <rect x="8" y="6" width="1" height="1" fill={fin} />
+          <rect x="11" y="5" width="2" height="1" fill={highlight} />
+          <rect x="13" y="8" width="1" height="1" fill={fin} />
+          <rect x="16" y="4" width="2" height="1" fill={fin} />
+          {/* Luminous eye */}
+          <rect x="18" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="19" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'clownfish' && (
+        <>
+          {/* Rounded fan tail & fins */}
+          <rect x="2" y="5" width="3" height="6" fill={body} />
+          <rect x="1" y="6" width="1" height="4" fill={fin} />
+          <rect x="9" y="2" width="6" height="2" fill={body} />
+          <rect x="10" y="12" width="5" height="2" fill={body} />
+          {/* Plump reef body */}
+          <rect x="5" y="4" width="14" height="8" fill={body} />
+          <rect x="19" y="5" width="2" height="6" fill={body} />
+          {/* Iconic vertical white clownfish bands */}
+          <rect x="7" y="4" width="2" height="8" fill={fin} />
+          <rect x="12" y="3" width="2" height="10" fill={fin} />
+          <rect x="16" y="4" width="1" height="8" fill={fin} />
+          {/* Eye */}
+          <rect x="18" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="19" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'koi' && (
+        <>
+          {/* Flowing koi tail */}
+          <rect x="1" y="3" width="2" height="3" fill={fin} />
+          <rect x="2" y="5" width="3" height="6" fill={fin} />
+          <rect x="1" y="10" width="2" height="3" fill={fin} />
+          {/* Dorsal & ventral fins */}
+          <rect x="9" y="2" width="6" height="2" fill={fin} />
+          <rect x="10" y="12" width="5" height="2" fill={fin} />
+          {/* Plump lucky koi body */}
+          <rect x="5" y="5" width="14" height="6" fill={body} />
+          <rect x="7" y="4" width="11" height="8" fill={body} />
+          <rect x="19" y="6" width="2" height="4" fill={body} />
+          {/* Koi calico patches & whisker */}
+          <rect x="8" y="4" width="4" height="3" fill={fin} />
+          <rect x="13" y="8" width="3" height="3" fill={fin} />
+          <rect x="9" y="5" width="6" height="1" fill={highlight} />
+          {speciesId === 'stardew_koi' && <rect x="21" y="9" width="2" height="1" fill={fin} />}
+          {/* Eye */}
+          <rect x="17" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="18" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'streamlined' && (
+        <>
+          {/* Deeply forked swift tail */}
+          <rect x="1" y="3" width="2" height="2" fill={fin} />
+          <rect x="2" y="5" width="2" height="6" fill={fin} />
+          <rect x="1" y="11" width="2" height="2" fill={fin} />
+          {/* Sleek dorsal & adipose fins */}
+          <rect x="10" y="3" width="4" height="2" fill={fin} />
+          <rect x="6" y="4" width="2" height="1" fill={fin} />
+          <rect x="10" y="11" width="4" height="2" fill={fin} />
+          {/* Slender hydrodynamic body */}
+          <rect x="4" y="6" width="16" height="4" fill={body} />
+          <rect x="7" y="5" width="11" height="6" fill={body} />
+          <rect x="20" y="7" width="2" height="2" fill={body} />
+          {/* Bright lateral shimmer stripe */}
+          <rect x="6" y="7" width="11" height="2" fill={highlight} />
+          <rect x="11" y="9" width="3" height="1" fill={fin} />
+          {/* Eye */}
+          <rect x="17" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="18" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
+
+      {family === 'carp' && (
+        <>
+          {/* Tail fin */}
+          <rect x="1" y="4" width="2" height="2" fill={fin} />
+          <rect x="2" y="6" width="3" height="4" fill={fin} />
+          <rect x="1" y="10" width="2" height="2" fill={fin} />
+          {/* Dorsal fin (spiky crest for bass, smooth arch for crucian) */}
+          {speciesId === 'emerald_bass' ? (
+            <>
+              <rect x="8" y="2" width="2" height="2" fill={fin} />
+              <rect x="11" y="1" width="2" height="3" fill={fin} />
+              <rect x="14" y="2" width="2" height="2" fill={fin} />
+            </>
+          ) : (
+            <>
+              <rect x="9" y="2" width="6" height="2" fill={fin} />
+              <rect x="11" y="1" width="3" height="1" fill={fin} />
+            </>
+          )}
+          {/* Ventral fin */}
+          <rect x="10" y="12" width="4" height="2" fill={fin} />
+          {/* Main sturdy body */}
+          <rect x="5" y="5" width="14" height="6" fill={body} />
+          <rect x="7" y="4" width="10" height="8" fill={body} />
+          <rect x="19" y="6" width="2" height="4" fill={body} />
+          <rect x="21" y="7" width="1" height="2" fill={body} />
+          {/* Subtle scale highlight */}
+          <rect x="8" y="5" width="7" height="2" fill={highlight} />
+          {/* Pectoral fin */}
+          <rect x="11" y="8" width="3" height="2" fill={fin} />
+          {/* Eye */}
+          <rect x="16" y="6" width="2" height="2" fill={eyeBg} />
+          <rect x="17" y="6" width="1" height="2" fill={eye} />
+        </>
+      )}
     </svg>
   );
 }
@@ -1083,7 +1381,7 @@ export function FishingMiniGameModal({
         (entry) => entry.milestone.id === tierId
       );
       const titleLabel = matched?.milestone.badgeTitle ?? '图鉴里程碑';
-      setMilestoneNotice(`已领取「${titleLabel}」奖励 +${res.reward} 蜂蜜币！`);
+      setMilestoneNotice(`已领取「${titleLabel}」奖励 +${res.reward} 蜜罐币！`);
       if (milestoneNoticeTimerRef.current !== null) {
         window.clearTimeout(milestoneNoticeTimerRef.current);
       }
@@ -1503,6 +1801,7 @@ export function FishingMiniGameModal({
                       >
                         <div className="anim-bob">
                           <PixelFishArt
+                            speciesId={outcome.species.id}
                             bodyColor={outcome.species.bodyColor}
                             finColor={outcome.species.finColor}
                             size={60}
@@ -1621,6 +1920,7 @@ export function FishingMiniGameModal({
                     <div className="mt-2.5 flex items-center gap-3 border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-2.5">
                       <div className="flex h-12 w-16 items-center justify-center border-2 border-[var(--px-ink)] bg-[#0c2d48]">
                         <PixelFishArt
+                          speciesId={activeFish.id}
                           bodyColor={activeFish.bodyColor}
                           finColor={activeFish.finColor}
                           silhouette
@@ -1716,7 +2016,7 @@ export function FishingMiniGameModal({
                         >
                           <PixelUiIcon name="honey" size={11} />
                           <span>
-                            领取 +{milestoneStatus.nextClaimable.milestone.rewardCoins} 蜂蜜币
+                            领取 +{milestoneStatus.nextClaimable.milestone.rewardCoins} 蜜罐币
                           </span>
                         </button>
                       ) : milestoneStatus.nextMilestone && !milestoneStatus.nextMilestone.claimed ? (
@@ -1749,7 +2049,7 @@ export function FishingMiniGameModal({
                           onClick={() => {
                             if (claimable) handleClaimMilestone(milestone.id);
                           }}
-                          title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜂蜜币）`}
+                          title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜜罐币）`}
                           className={`flex items-center justify-between gap-1 border px-1.5 py-0.5 text-[10px] font-black tabular-nums transition ${
                             claimable
                               ? 'cursor-pointer border-[#b45309] bg-[#fef08a] text-[#451a03] shadow-[inset_0_1px_0_#fffbeb] hover:brightness-105'
@@ -1904,6 +2204,7 @@ export function FishingMiniGameModal({
                         }}
                       >
                         <PixelFishArt
+                          speciesId={selectedCodexFish.id}
                           bodyColor={selectedCodexFish.bodyColor}
                           finColor={selectedCodexFish.finColor}
                           size={44}
@@ -2031,6 +2332,7 @@ export function FishingMiniGameModal({
                         }
                       >
                         <PixelFishArt
+                          speciesId={fish.id}
                           bodyColor={fish.bodyColor}
                           finColor={fish.finColor}
                           silhouette={!caught}

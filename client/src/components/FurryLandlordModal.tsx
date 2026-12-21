@@ -2142,10 +2142,17 @@ export function FurryLandlordModal({
     [playerHand, selectedIds]
   );
 
-  const selectedEval = useMemo(
-    () => resolveValidPlay(selectedCards, lastPlay),
-    [selectedCards, lastPlay]
+  const selectedHandEvals = useMemo(
+    () => classifyAllHands(selectedCards),
+    [selectedCards]
   );
+
+  const selectedEval = useMemo(() => {
+    for (const ev of selectedHandEvals) {
+      if (canEvalBeat(ev, lastPlay)) return ev;
+    }
+    return null;
+  }, [selectedHandEvals, lastPlay]);
 
   const playerHintOptions = useMemo<CandidatePlay[]>(() => {
     if (phase !== 'playing' || currentTurn !== 0) return [];
@@ -2218,15 +2225,17 @@ export function FurryLandlordModal({
     if (!selectedEval) {
       soundEngine.playLampSwitch(false);
       flashToast(
-        lastPlay
-          ? `所选牌型无法压过「${lastPlay.label}」，试试点「智能提示」！`
-          : '所选牌组合不符合斗地主牌型规则哦！',
+        selectedHandEvals.length === 0
+          ? '牌型不合法，请调整组合！'
+          : lastPlay
+            ? `点数不足以压过【${lastPlay.label}】，试试点「智能提示」！`
+            : '牌型不合法，请调整组合！',
         2000
       );
       return;
     }
     executePlay(0, selectedCards, selectedEval);
-  }, [phase, currentTurn, selectedCards, selectedEval, lastPlay, flashToast, executePlay]);
+  }, [phase, currentTurn, selectedCards, selectedEval, selectedHandEvals, lastPlay, flashToast, executePlay]);
 
   const currentMultiplier = Math.pow(2, bombCount);
   const canPass = phase === 'playing' && currentTurn === 0 && !turnTransitioning && lastPlay !== null;
@@ -2719,7 +2728,16 @@ export function FurryLandlordModal({
           /* ================================================================= */
           /* ACTIVE FELT CARD TABLE                                            */
           /* ================================================================= */
-          <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
+          <div
+            className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[radial-gradient(ellipse_at_center,#1b6149_0%,#114433_60%,#0a2c21_100%)] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4"
+            onContextMenu={(e) => {
+              e.preventDefault();
+              if (phase === 'playing' && selectedIds.size > 0) {
+                soundEngine.playClick();
+                setSelectedIds(new Set());
+              }
+            }}
+          >
             {/* Subtle decorative table felt border */}
             <div className="pointer-events-none absolute inset-2 border-2 border-amber-300/20" />
 
@@ -2990,7 +3008,10 @@ export function FurryLandlordModal({
                       onClick={() => handleBidAction(0, 0)}
                       className="px-btn px-4 py-1.5 text-sm"
                     >
-                      不叫
+                      <span>不叫</span>
+                      <kbd className="ml-0.5 border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                        0
+                      </kbd>
                     </button>
                     {[1, 2, 3].map((score) => {
                       const disabled = score <= highestBid;
@@ -3014,8 +3035,11 @@ export function FurryLandlordModal({
                               <span>叫 3 分</span>
                             </span>
                           ) : (
-                            `叫 ${score} 分`
+                            <span>叫 {score} 分</span>
                           )}
+                          <kbd className="ml-0.5 border border-black/30 bg-black/20 px-1 font-mono text-[10px]">
+                            {score}
+                          </kbd>
                         </button>
                       );
                     })}
@@ -3153,10 +3177,24 @@ export function FurryLandlordModal({
                   </div>
                 </div>
 
-                <div className="hidden text-[11px] text-emerald-200/75 sm:block">
+                <div
+                  className={`hidden text-[11px] sm:block ${
+                    selectedIds.size > 0 && !selectedEval
+                      ? selectedHandEvals.length === 0
+                        ? 'font-bold text-rose-300'
+                        : 'font-bold text-amber-300'
+                      : 'text-emerald-200/75'
+                  }`}
+                >
                   {selectedIds.size > 0
-                    ? `已选 ${selectedIds.size} 张${selectedEval ? ` · 识别为【${selectedEval.label}】` : ' · 暂未组成可出牌型'}`
-                    : '点击/拖动连选 · [Space]出牌 · [H]提示 · [P]不出'}
+                    ? selectedEval
+                      ? `已选 ${selectedIds.size} 张 · 识别为【${selectedEval.label}】`
+                      : selectedHandEvals.length === 0
+                        ? `已选 ${selectedIds.size} 张 · 牌型不合法，请调整组合`
+                        : lastPlay
+                          ? `已选 ${selectedIds.size} 张 (${selectedHandEvals[0].label}) · 点数不足以压过【${lastPlay.label}】`
+                          : `已选 ${selectedIds.size} 张 · 牌型不合法，请调整组合`
+                    : '点击/拖动连选 · 右键清选 · [Space]出牌 · [H]提示 · [P]不出'}
                 </div>
               </div>
 

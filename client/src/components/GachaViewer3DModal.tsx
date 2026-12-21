@@ -32,6 +32,7 @@ export interface GachaViewer3DModalProps {
   character: CharacterConfig;
   initialItemId?: string | 'avatar';
   onClose: () => void;
+  onOpenGachaMachine?: () => void;
 }
 
 type StudioPresetId = 'warmwood' | 'neon' | 'starlight';
@@ -567,16 +568,107 @@ function addRarityHalo(
 // Builder 0: 3D Voxel Furry Character Avatar
 // ---------------------------------------------------------------------------
 
+type AvatarEarArchetype =
+  | 'human_side'
+  | 'fox_tall'
+  | 'wolf_erect'
+  | 'dragon_wolf'
+  | 'cat_perky'
+  | 'corgi_big'
+  | 'shiba_tri'
+  | 'bunny_long'
+  | 'bear_round'
+  | 'panda_round'
+  | 'bigcat_round'
+  | 'raccoon_rim'
+  | 'otter_side'
+  | 'dragon_horns'
+  | 'frost_beast'
+  | 'deer_antlers'
+  | 'owl_tufts';
+
+const SPECIES_EAR_ARCHETYPE: Readonly<Record<CharacterSpecies, AvatarEarArchetype>> = {
+  human: 'human_side',
+  dongdong: 'fox_tall',
+  fox: 'fox_tall',
+  cuicuisha: 'fox_tall',
+  wolf: 'wolf_erect',
+  rf_cui: 'wolf_erect',
+  mingsu: 'wolf_erect',
+  dragonwolf: 'dragon_wolf',
+  cat: 'cat_perky',
+  corgi: 'corgi_big',
+  shiba: 'shiba_tri',
+  bunny: 'bunny_long',
+  bear: 'bear_round',
+  panda: 'panda_round',
+  ramian: 'panda_round',
+  tiger: 'bigcat_round',
+  snowleopard: 'bigcat_round',
+  panther: 'bigcat_round',
+  raccoon: 'raccoon_rim',
+  otter: 'otter_side',
+  dragon: 'dragon_horns',
+  lingxun: 'dragon_horns',
+  xiaoyu: 'frost_beast',
+  deer: 'deer_antlers',
+  owl: 'owl_tufts',
+};
+
+type AvatarTailArchetype =
+  | 'backpack'
+  | 'bushy'
+  | 'cat_long'
+  | 'shiba_curl'
+  | 'dragon_spade'
+  | 'puff'
+  | 'raccoon_ringed'
+  | 'otter_paddle'
+  | 'owl_feathers';
+
+const SPECIES_TAIL_ARCHETYPE: Readonly<Record<CharacterSpecies, AvatarTailArchetype>> = {
+  human: 'backpack',
+  dongdong: 'bushy',
+  fox: 'bushy',
+  cuicuisha: 'bushy',
+  wolf: 'bushy',
+  rf_cui: 'bushy',
+  mingsu: 'bushy',
+  dragonwolf: 'dragon_spade',
+  cat: 'cat_long',
+  tiger: 'cat_long',
+  snowleopard: 'cat_long',
+  panther: 'cat_long',
+  shiba: 'shiba_curl',
+  corgi: 'puff',
+  bunny: 'puff',
+  bear: 'puff',
+  panda: 'puff',
+  ramian: 'puff',
+  deer: 'puff',
+  dragon: 'dragon_spade',
+  lingxun: 'dragon_spade',
+  xiaoyu: 'dragon_spade',
+  raccoon: 'raccoon_ringed',
+  otter: 'otter_paddle',
+  owl: 'owl_feathers',
+};
+
+function resolveAvatarColor(raw: string | undefined, fallback: string): string {
+  if (!raw || raw === 'native') return fallback;
+  return raw;
+}
+
 function buildAvatarFigurine(character: CharacterConfig): FigurineBuildResult {
   const root = new THREE.Group();
   const bodyRoot = new THREE.Group();
   root.add(bodyRoot);
 
   const isFurry = character.species !== 'human';
-  const furMat = makeMat(character.hairColor || '#ea580c', { roughness: 0.62 });
-  const skinMat = makeMat(character.skinColor || '#fed7aa', { roughness: 0.6 });
-  const outfitMat = makeMat(character.outfitColor || '#f59e0b', { roughness: 0.55 });
-  const pantsMat = makeMat(character.pantsColor || '#1e3a8a', { roughness: 0.65 });
+  const furMat = makeMat(resolveAvatarColor(character.hairColor, '#ea580c'), { roughness: 0.62 });
+  const skinMat = makeMat(resolveAvatarColor(character.skinColor, '#fed7aa'), { roughness: 0.6 });
+  const outfitMat = makeMat(resolveAvatarColor(character.outfitColor, '#f59e0b'), { roughness: 0.55 });
+  const pantsMat = makeMat(resolveAvatarColor(character.pantsColor, '#1e3a8a'), { roughness: 0.65 });
   const darkMat = makeMat(0x27272a, { roughness: 0.45 });
   const whiteMat = makeMat(0xfffbeb, { roughness: 0.5 });
   const goldMat = makeMat(0xfbbf24, { roughness: 0.25, metalness: 0.72 });
@@ -666,66 +758,229 @@ function buildAvatarFigurine(character: CharacterConfig): FigurineBuildResult {
 
   addCuteEyes(headGroup, 0.03, 0.4, 0.21, true);
 
-  // Species Ears
+  // Species Ears (exhaustive across all 25 CharacterSpecies)
   const earGroup = new THREE.Group();
   headGroup.add(earGroup);
-  if (character.species === 'fox' || character.species === 'wolf') {
-    const earH = character.species === 'fox' ? 0.42 : 0.36;
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Group();
-      ear.position.set(side * 0.28, 0.38, 0.04);
-      ear.rotation.z = -side * 0.18;
-      addBox(ear, 0.24, earH * 0.55, 0.16, 0, earH * 0.25, 0, furMat);
-      addBox(ear, 0.15, earH * 0.45, 0.13, 0, earH * 0.65, 0, character.species === 'fox' ? darkMat : furMat);
-      addBox(ear, 0.12, earH * 0.42, 0.05, 0, earH * 0.26, 0.07, skinMat);
-      earGroup.add(ear);
+  const earArchetype = SPECIES_EAR_ARCHETYPE[character.species];
+
+  switch (earArchetype) {
+    case 'human_side': {
+      for (const side of [-1, 1]) {
+        addBox(earGroup, 0.1, 0.2, 0.12, side * 0.45, -0.02, -0.02, skinMat);
+      }
+      break;
     }
-  } else if (character.species === 'cat') {
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Group();
-      ear.position.set(side * 0.28, 0.38, 0.06);
-      ear.rotation.z = -side * 0.22;
-      addBox(ear, 0.24, 0.22, 0.14, 0, 0.1, 0, furMat);
-      addBox(ear, 0.14, 0.12, 0.12, 0, 0.24, 0, furMat);
-      addBox(ear, 0.12, 0.14, 0.04, 0, 0.1, 0.07, skinMat);
-      earGroup.add(ear);
+    case 'fox_tall': {
+      const tipMat = character.species === 'cuicuisha' ? makeMat(0x1e3a8a, { roughness: 0.5 }) : darkMat;
+      const earH = 0.42;
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.28, 0.38, 0.04);
+        ear.rotation.z = -side * 0.18;
+        addBox(ear, 0.24, earH * 0.55, 0.16, 0, earH * 0.25, 0, furMat);
+        addBox(ear, 0.15, earH * 0.45, 0.13, 0, earH * 0.65, 0, tipMat);
+        addBox(ear, 0.12, earH * 0.42, 0.05, 0, earH * 0.26, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
     }
-  } else if (character.species === 'bunny') {
-    for (const side of [-1, 1]) {
-      const ear = new THREE.Group();
-      ear.position.set(side * 0.22, 0.38, 0.02);
-      ear.rotation.z = side === 1 ? -0.22 : 0.08;
-      ear.rotation.x = side === 1 ? 0.16 : 0;
-      addBox(ear, 0.2, 0.62, 0.14, 0, 0.31, 0, furMat);
-      addBox(ear, 0.1, 0.46, 0.04, 0, 0.3, 0.07, skinMat);
-      earGroup.add(ear);
+    case 'wolf_erect': {
+      const earH = 0.38;
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.28, 0.38, 0.04);
+        ear.rotation.z = -side * 0.15;
+        addBox(ear, 0.24, earH * 0.56, 0.16, 0, earH * 0.26, 0, furMat);
+        addBox(ear, 0.14, earH * 0.44, 0.13, 0, earH * 0.66, 0, furMat);
+        addBox(ear, 0.12, earH * 0.42, 0.05, 0, earH * 0.26, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
     }
-  } else if (character.species === 'bear' || character.species === 'panda') {
-    const earMat = character.species === 'panda' ? makeMat(0x1e293b) : furMat;
-    const innerEarMat = character.species === 'panda' ? makeMat(0x334155) : skinMat;
-    for (const side of [-1, 1]) {
-      addBox(earGroup, 0.26, 0.24, 0.16, side * 0.36, 0.36, 0, earMat);
-      addBox(earGroup, 0.14, 0.14, 0.05, side * 0.36, 0.36, 0.08, innerEarMat);
+    case 'dragon_wolf': {
+      const hornMat = makeMat(0x38bdf8, { metalness: 0.45, roughness: 0.3 });
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.32, 0.36, 0.04);
+        ear.rotation.z = -side * 0.24;
+        addBox(ear, 0.22, 0.24, 0.14, 0, 0.12, 0, furMat);
+        addBox(ear, 0.13, 0.15, 0.11, 0, 0.28, 0, furMat);
+        addBox(ear, 0.11, 0.16, 0.04, 0, 0.12, 0.06, skinMat);
+        earGroup.add(ear);
+
+        const horn = new THREE.Group();
+        horn.position.set(side * 0.18, 0.4, -0.04);
+        horn.rotation.z = -side * 0.22;
+        horn.rotation.x = -0.22;
+        addBox(horn, 0.11, 0.24, 0.11, 0, 0.12, 0, hornMat);
+        addBox(horn, 0.08, 0.18, 0.08, side * 0.03, 0.3, -0.02, goldMat);
+        earGroup.add(horn);
+      }
+      break;
     }
-  } else if (character.species === 'dragon') {
-    const hornMat = makeMat(0xf59e0b, { metalness: 0.35, roughness: 0.35 });
-    for (const side of [-1, 1]) {
-      const horn = new THREE.Group();
-      horn.position.set(side * 0.26, 0.38, 0.04);
-      horn.rotation.z = -side * 0.32;
-      addBox(horn, 0.14, 0.26, 0.14, 0, 0.13, 0, hornMat);
-      addBox(horn, 0.1, 0.2, 0.1, side * 0.04, 0.32, -0.02, goldMat);
-      earGroup.add(horn);
+    case 'cat_perky': {
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.28, 0.38, 0.06);
+        ear.rotation.z = -side * 0.22;
+        addBox(ear, 0.24, 0.22, 0.14, 0, 0.1, 0, furMat);
+        addBox(ear, 0.14, 0.12, 0.12, 0, 0.24, 0, furMat);
+        addBox(ear, 0.12, 0.14, 0.04, 0, 0.1, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
     }
-  } else if (character.species === 'deer') {
-    const antlerMat = makeMat(0x92400e, { roughness: 0.7 });
-    for (const side of [-1, 1]) {
-      const antler = new THREE.Group();
-      antler.position.set(side * 0.24, 0.4, 0.02);
-      addBox(antler, 0.08, 0.48, 0.08, 0, 0.24, 0, antlerMat, [0, 0, -side * 0.16]);
-      addBox(antler, 0.07, 0.24, 0.07, side * 0.14, 0.32, 0, antlerMat, [0, 0, -side * 0.55]);
-      addBox(antler, 0.18, 0.12, 0.08, side * 0.22, -0.08, 0, furMat, [0, 0, -side * 0.2]);
-      earGroup.add(antler);
+    case 'corgi_big': {
+      const innerPink = makeMat(0xfda4af, { roughness: 0.55 });
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.32, 0.36, 0.02);
+        ear.rotation.z = -side * 0.28;
+        addBox(ear, 0.28, 0.32, 0.14, 0, 0.16, 0, furMat);
+        addBox(ear, 0.2, 0.16, 0.12, 0, 0.36, 0, furMat);
+        addBox(ear, 0.15, 0.24, 0.04, 0, 0.18, 0.07, innerPink);
+        earGroup.add(ear);
+      }
+      break;
+    }
+    case 'shiba_tri': {
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.29, 0.38, 0.06);
+        ear.rotation.z = -side * 0.2;
+        ear.rotation.x = 0.12;
+        addBox(ear, 0.24, 0.22, 0.14, 0, 0.11, 0, furMat);
+        addBox(ear, 0.15, 0.14, 0.12, 0, 0.26, 0, furMat);
+        addBox(ear, 0.12, 0.16, 0.04, 0, 0.12, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
+    }
+    case 'bunny_long': {
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.22, 0.38, 0.02);
+        ear.rotation.z = side === 1 ? -0.22 : 0.08;
+        ear.rotation.x = side === 1 ? 0.16 : 0;
+        addBox(ear, 0.2, 0.62, 0.14, 0, 0.31, 0, furMat);
+        addBox(ear, 0.1, 0.46, 0.04, 0, 0.3, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
+    }
+    case 'bear_round': {
+      for (const side of [-1, 1]) {
+        addBox(earGroup, 0.26, 0.24, 0.16, side * 0.36, 0.36, 0, furMat);
+        addBox(earGroup, 0.14, 0.14, 0.05, side * 0.36, 0.36, 0.08, skinMat);
+      }
+      break;
+    }
+    case 'panda_round': {
+      const isRamian = character.species === 'ramian';
+      const earMat = isRamian ? makeMat(0x1e3a8a, { roughness: 0.55 }) : makeMat(0x1e293b);
+      const innerEarMat = isRamian ? makeMat(0x60a5fa, { roughness: 0.55 }) : makeMat(0x334155);
+      for (const side of [-1, 1]) {
+        addBox(earGroup, 0.26, 0.24, 0.16, side * 0.36, 0.36, 0, earMat);
+        addBox(earGroup, 0.14, 0.14, 0.05, side * 0.36, 0.36, 0.08, innerEarMat);
+      }
+      break;
+    }
+    case 'bigcat_round': {
+      const rimMat = character.species === 'panther' ? makeMat(0x334155, { roughness: 0.48 }) : darkMat;
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.33, 0.36, 0.03);
+        ear.rotation.z = -side * 0.18;
+        addBox(ear, 0.25, 0.22, 0.15, 0, 0.08, 0, furMat);
+        addBox(ear, 0.22, 0.07, 0.16, 0, 0.19, -0.01, rimMat);
+        addBox(ear, 0.13, 0.13, 0.04, 0, 0.08, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
+    }
+    case 'raccoon_rim': {
+      for (const side of [-1, 1]) {
+        const ear = new THREE.Group();
+        ear.position.set(side * 0.31, 0.36, 0.04);
+        ear.rotation.z = -side * 0.2;
+        addBox(ear, 0.24, 0.24, 0.14, 0, 0.1, 0, darkMat);
+        addBox(ear, 0.26, 0.06, 0.15, 0, 0.22, 0, whiteMat);
+        addBox(ear, 0.12, 0.14, 0.04, 0, 0.1, 0.07, skinMat);
+        earGroup.add(ear);
+      }
+      break;
+    }
+    case 'otter_side': {
+      for (const side of [-1, 1]) {
+        addBox(earGroup, 0.18, 0.18, 0.14, side * 0.42, 0.22, 0, furMat);
+        addBox(earGroup, 0.1, 0.1, 0.05, side * 0.42, 0.22, 0.07, skinMat);
+      }
+      break;
+    }
+    case 'dragon_horns': {
+      const hornMat =
+        character.species === 'lingxun'
+          ? makeMat(0xfacc15, { metalness: 0.45, roughness: 0.28 })
+          : makeMat(0xf59e0b, { metalness: 0.35, roughness: 0.35 });
+      for (const side of [-1, 1]) {
+        const horn = new THREE.Group();
+        horn.position.set(side * 0.24, 0.38, 0.02);
+        horn.rotation.z = -side * 0.32;
+        addBox(horn, 0.14, 0.26, 0.14, 0, 0.13, 0, hornMat);
+        addBox(horn, 0.1, 0.2, 0.1, side * 0.04, 0.32, -0.02, goldMat);
+        earGroup.add(horn);
+        // Pointed side dragon fin-ears
+        addBox(earGroup, 0.24, 0.11, 0.1, side * 0.44, 0.14, -0.02, furMat, [0, 0, side * 0.28]);
+        addBox(earGroup, 0.16, 0.07, 0.06, side * 0.48, 0.14, 0.02, skinMat, [0, 0, side * 0.28]);
+      }
+      break;
+    }
+    case 'frost_beast': {
+      const crystalMat = makeMat(0x7dd3fc, {
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.45,
+        roughness: 0.2,
+        metalness: 0.3,
+      });
+      for (const side of [-1, 1]) {
+        const horn = new THREE.Group();
+        horn.position.set(side * 0.2, 0.4, 0.02);
+        horn.rotation.z = -side * 0.24;
+        horn.rotation.x = -0.18;
+        addBox(horn, 0.12, 0.26, 0.12, 0, 0.13, 0, crystalMat);
+        addBox(horn, 0.08, 0.2, 0.08, side * 0.03, 0.32, -0.02, whiteMat);
+        earGroup.add(horn);
+        // Swept frost-beast side ears
+        addBox(earGroup, 0.3, 0.14, 0.12, side * 0.44, 0.2, -0.02, furMat, [0, 0, side * 0.24]);
+        addBox(earGroup, 0.2, 0.08, 0.05, side * 0.46, 0.2, 0.04, crystalMat, [0, 0, side * 0.24]);
+      }
+      break;
+    }
+    case 'deer_antlers': {
+      const antlerMat = makeMat(0x92400e, { roughness: 0.7 });
+      for (const side of [-1, 1]) {
+        const antler = new THREE.Group();
+        antler.position.set(side * 0.24, 0.4, 0.02);
+        addBox(antler, 0.08, 0.48, 0.08, 0, 0.24, 0, antlerMat, [0, 0, -side * 0.16]);
+        addBox(antler, 0.07, 0.24, 0.07, side * 0.14, 0.32, 0, antlerMat, [0, 0, -side * 0.55]);
+        addBox(antler, 0.18, 0.12, 0.08, side * 0.22, -0.08, 0, furMat, [0, 0, -side * 0.2]);
+        earGroup.add(antler);
+      }
+      break;
+    }
+    case 'owl_tufts': {
+      const tuftAccent = makeMat(0xf59e0b, { roughness: 0.5 });
+      for (const side of [-1, 1]) {
+        const tuft = new THREE.Group();
+        tuft.position.set(side * 0.3, 0.37, 0.06);
+        tuft.rotation.z = -side * 0.42;
+        addBox(tuft, 0.22, 0.26, 0.14, 0, 0.12, 0, furMat);
+        addBox(tuft, 0.12, 0.18, 0.1, side * 0.04, 0.24, 0.02, skinMat);
+        earGroup.add(tuft);
+      }
+      // Subtle owl beak on front face
+      addBox(headGroup, 0.14, 0.12, 0.12, 0, -0.08, 0.48, tuftAccent);
+      break;
     }
   }
 
@@ -799,32 +1054,67 @@ function buildAvatarFigurine(character: CharacterConfig): FigurineBuildResult {
   tailPivot.position.set(0, 0.56, -0.22);
   bodyRoot.add(tailPivot);
 
-  if (character.species === 'fox' || character.species === 'wolf') {
-    addBox(tailPivot, 0.3, 0.3, 0.48, 0, 0.06, -0.24, furMat, [0.35, 0, 0]);
-    addBox(tailPivot, 0.34, 0.34, 0.34, 0, 0.24, -0.52, whiteMat, [0.55, 0, 0]);
-  } else if (character.species === 'cat') {
-    addBox(tailPivot, 0.14, 0.14, 0.42, 0, 0.06, -0.2, furMat, [0.35, 0, 0]);
-    addBox(tailPivot, 0.13, 0.34, 0.13, 0, 0.26, -0.4, furMat, [-0.2, 0, 0]);
-  } else if (character.species === 'dragon') {
-    addBox(tailPivot, 0.18, 0.18, 0.52, 0, 0.06, -0.26, furMat, [0.25, 0, 0]);
-    addBox(tailPivot, 0.22, 0.22, 0.22, 0, 0.18, -0.54, goldMat, [0.4, 0, 0]);
-  } else if (
-    character.species === 'bunny' ||
-    character.species === 'bear' ||
-    character.species === 'panda' ||
-    character.species === 'deer'
-  ) {
-    const puffMat =
-      character.species === 'bunny' || character.species === 'deer'
-        ? whiteMat
-        : character.species === 'panda'
-        ? makeMat(0x1e293b)
-        : furMat;
-    addSphere(tailPivot, 0.2, 0, 0.04, -0.14, puffMat);
-  } else {
-    // Cozy traveler mini backpack for human
-    addBox(tailPivot, 0.44, 0.44, 0.2, 0, 0.22, -0.06, makeMat(0x92400e));
-    addBox(tailPivot, 0.46, 0.1, 0.22, 0, 0.38, -0.06, goldMat);
+  const tailArchetype = SPECIES_TAIL_ARCHETYPE[character.species];
+
+  switch (tailArchetype) {
+    case 'bushy': {
+      addBox(tailPivot, 0.3, 0.3, 0.48, 0, 0.06, -0.24, furMat, [0.35, 0, 0]);
+      addBox(tailPivot, 0.34, 0.34, 0.34, 0, 0.24, -0.52, whiteMat, [0.55, 0, 0]);
+      break;
+    }
+    case 'cat_long': {
+      addBox(tailPivot, 0.14, 0.14, 0.42, 0, 0.06, -0.2, furMat, [0.35, 0, 0]);
+      addBox(tailPivot, 0.13, 0.34, 0.13, 0, 0.26, -0.4, furMat, [-0.2, 0, 0]);
+      break;
+    }
+    case 'shiba_curl': {
+      addTorus(tailPivot, 0.16, 0.08, 0, 0.16, -0.18, furMat, [0, Math.PI / 2, 0], Math.PI * 1.5);
+      break;
+    }
+    case 'dragon_spade': {
+      const tipMat =
+        character.species === 'xiaoyu'
+          ? makeMat(0x7dd3fc, { emissive: 0x0284c7, emissiveIntensity: 0.4 })
+          : goldMat;
+      addBox(tailPivot, 0.18, 0.18, 0.52, 0, 0.06, -0.26, furMat, [0.25, 0, 0]);
+      addBox(tailPivot, 0.22, 0.22, 0.22, 0, 0.18, -0.54, tipMat, [0.4, 0, 0]);
+      break;
+    }
+    case 'puff': {
+      const puffMat =
+        character.species === 'bunny' || character.species === 'deer' || character.species === 'corgi'
+          ? whiteMat
+          : character.species === 'panda'
+            ? makeMat(0x1e293b)
+            : character.species === 'ramian'
+              ? makeMat(0x1e3a8a)
+              : furMat;
+      addSphere(tailPivot, 0.2, 0, 0.04, -0.14, puffMat);
+      break;
+    }
+    case 'raccoon_ringed': {
+      addBox(tailPivot, 0.26, 0.26, 0.22, 0, 0.05, -0.14, furMat, [0.28, 0, 0]);
+      addBox(tailPivot, 0.27, 0.27, 0.14, 0, 0.12, -0.32, darkMat, [0.35, 0, 0]);
+      addBox(tailPivot, 0.26, 0.26, 0.14, 0, 0.18, -0.46, furMat, [0.42, 0, 0]);
+      addBox(tailPivot, 0.22, 0.22, 0.14, 0, 0.24, -0.58, darkMat, [0.45, 0, 0]);
+      break;
+    }
+    case 'otter_paddle': {
+      addBox(tailPivot, 0.22, 0.14, 0.54, 0, 0.02, -0.26, furMat, [0.18, 0, 0]);
+      addBox(tailPivot, 0.18, 0.1, 0.24, 0, 0.08, -0.56, skinMat, [0.22, 0, 0]);
+      break;
+    }
+    case 'owl_feathers': {
+      addBox(tailPivot, 0.34, 0.1, 0.26, 0, 0.04, -0.14, furMat, [-0.35, 0, 0]);
+      addBox(tailPivot, 0.24, 0.08, 0.2, 0, 0.02, -0.28, skinMat, [-0.42, 0, 0]);
+      break;
+    }
+    case 'backpack': {
+      // Cozy traveler mini backpack for human
+      addBox(tailPivot, 0.44, 0.44, 0.2, 0, 0.22, -0.06, makeMat(0x92400e));
+      addBox(tailPivot, 0.46, 0.1, 0.22, 0, 0.38, -0.06, goldMat);
+      break;
+    }
   }
 
   const animateHalo = addRarityHalo(root, 'avatar');
@@ -1724,6 +2014,7 @@ export function GachaViewer3DModal({
   character,
   initialItemId = 'avatar',
   onClose,
+  onOpenGachaMachine,
 }: GachaViewer3DModalProps) {
   const [selectedId, setSelectedId] = useState<string>(initialItemId || 'avatar');
   const [studioId, setStudioId] = useState<StudioPresetId>(() => loadSavedLightingPreset());
@@ -1939,7 +2230,7 @@ export function GachaViewer3DModal({
         soundEngine.playHeal();
         const matched = collectionSetStatus.sets.find((s) => s.set.id === setId);
         const title = matched?.set.title ?? '主题套装';
-        setSetBonusToast(`已领取「${title}」集齐奖励 +${res.reward} 蜂蜜币！`);
+        setSetBonusToast(`已领取「${title}」集齐奖励 +${res.reward} 蜜罐币！`);
         if (setBonusToastTimerRef.current !== null) {
           window.clearTimeout(setBonusToastTimerRef.current);
         }
@@ -2579,9 +2870,27 @@ export function GachaViewer3DModal({
               {/* Unowned Lock Hint Banner */}
               {isLocked && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-9 flex justify-center px-4">
-                  <div className="flex items-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
-                    <Lock className="h-3.5 w-3.5 text-amber-300" />
-                    <span>尚未拥有 · 前往风语酒馆幸运扭蛋机解锁</span>
+                  <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 border-2 border-amber-400/75 bg-[#120d21]/95 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[3px_3px_0_#090714]">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>
+                      {onOpenGachaMachine
+                        ? '尚未拥有 · 抽盲盒解锁此手办'
+                        : '尚未拥有 · 路线：福瑞夜市 → 风语酒馆 → 幸运扭蛋机'}
+                    </span>
+                    {onOpenGachaMachine && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onClose();
+                          onOpenGachaMachine();
+                        }}
+                        className="px-btn px-btn-accent !min-h-0 !px-2.5 !py-0.5 !text-[11px]"
+                      >
+                        <PixelUiIcon name="fortune" size={12} />
+                        <span>前往扭蛋机抽盲盒</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -2618,7 +2927,7 @@ export function GachaViewer3DModal({
                   </span>
                 ) : (
                   <span className="text-[10px] font-bold text-stone-400">
-                    集齐主题手办可领蜂蜜币赏金
+                    集齐主题手办可领蜜罐币赏金
                   </span>
                 )}
               </div>
@@ -2674,7 +2983,7 @@ export function GachaViewer3DModal({
                           className="px-btn px-btn-accent w-full justify-center !px-1 !py-0.5 !text-[10px] tabular-nums"
                         >
                           <PixelUiIcon name="honey" size={10} />
-                          <span>+{set.rewardCoins} 蜂蜜币</span>
+                          <span>+{set.rewardCoins} 蜜罐币</span>
                         </button>
                       ) : (
                         <div className="flex items-center justify-between text-[9px] font-bold leading-none tabular-nums">
@@ -2683,7 +2992,7 @@ export function GachaViewer3DModal({
                           </span>
                           <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
                             <PixelUiIcon name="honey" size={9} />
-                            <span>+{set.rewardCoins} 蜂蜜币</span>
+                            <span>+{set.rewardCoins} 蜜罐币</span>
                           </span>
                         </div>
                       )}
@@ -2770,9 +3079,27 @@ export function GachaViewer3DModal({
                       ? '封印在星霜水晶中的神秘手办——前往风语酒馆幸运扭蛋机解锁后即可点亮真身！'
                       : activeItem.desc}
                   </p>
-                  <p className="mt-0.5 truncate text-[11px] italic text-amber-200/85">
-                    {isLocked ? '提示：前往风语酒馆幸运扭蛋机解锁' : activeItem.flavor}
-                  </p>
+                  <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-[11px] italic text-amber-200/85">
+                      {isLocked
+                        ? '路线指引：福瑞夜市 → 风语酒馆 → 角落幸运扭蛋机'
+                        : activeItem.flavor}
+                    </p>
+                    {isLocked && onOpenGachaMachine && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          onClose();
+                          onOpenGachaMachine();
+                        }}
+                        className="px-btn px-btn-accent shrink-0 !min-h-0 !px-2.5 !py-0.5 !text-[11px]"
+                      >
+                        <PixelUiIcon name="fortune" size={11} />
+                        <span>前往扭蛋机抽盲盒</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

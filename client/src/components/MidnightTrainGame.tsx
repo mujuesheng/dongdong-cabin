@@ -171,6 +171,38 @@ const CARRIAGE_SHORT_NAMES = [
   '06车头',
 ] as const;
 
+const K404_COMPLETED_MINIGAMES_KEY = 'dongdong_k404_completed_minigames_v1';
+const VALID_K404_MINIGAMES: readonly MysteryMinigameId[] = [
+  'k404_pocketwatch_rewind',
+  'k404_locomotive_breaker',
+];
+
+function loadPersistedTrainMinigames(): MysteryMinigameId[] {
+  try {
+    const raw = window.localStorage.getItem(K404_COMPLETED_MINIGAMES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (id): id is MysteryMinigameId =>
+        typeof id === 'string' && (VALID_K404_MINIGAMES as readonly string[]).includes(id)
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistTrainMinigames(ids: readonly MysteryMinigameId[]): void {
+  try {
+    window.localStorage.setItem(
+      K404_COMPLETED_MINIGAMES_KEY,
+      JSON.stringify(Array.from(new Set(ids)))
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function stripTrainUiEmoji(text: string): string {
   return text
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
@@ -226,6 +258,19 @@ function getClueMinigameId(
     return 'k404_locomotive_breaker';
   }
   return null;
+}
+
+function getNextUndiscoveredClue(
+  chapter: K404CarriageChapter,
+  inspectedIds: readonly string[],
+  solvedGames: readonly MysteryMinigameId[]
+): K404CluePoint | null {
+  const uncollected = chapter.clues.filter(
+    (c) =>
+      !inspectedIds.includes(c.id) ||
+      getClueMinigameId(chapter.index, c.id, solvedGames) !== null
+  );
+  return uncollected.find((c) => c.required) ?? uncollected[0] ?? null;
 }
 
 function buildActorsForChapter(chapter: K404CarriageChapter): LiveActorState[] {
@@ -331,6 +376,7 @@ export function MidnightTrainGame({
   const [showArchive, setShowArchive] = useState(false);
   const [archiveFilter, setArchiveFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const [showHints, setShowHints] = useState(false);
   const [showWayfinder, setShowWayfinder] = useState(true);
@@ -361,6 +407,7 @@ export function MidnightTrainGame({
   const toolsMenuRef = useRef<HTMLDetailsElement | null>(null);
   const liveRef = useRef<LiveTrainState>(createCarriageLiveState(getK404Chapter(0)));
   const pendingMinigameClueRef = useRef<K404CluePoint | null>(null);
+  const seenMinigameIntroCluesRef = useRef<Set<string>>(new Set());
   const toastCounterRef = useRef(0);
   const toastTimerRef = useRef<number | null>(null);
   const dawnTimerRef = useRef<number | null>(null);
@@ -399,6 +446,7 @@ export function MidnightTrainGame({
     showManual ||
     showArchive ||
     showBacklog ||
+    exitConfirmOpen ||
     loungeOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
@@ -423,6 +471,11 @@ export function MidnightTrainGame({
   const nearbyClue = useMemo(
     () => (nearbyClueId ? (currentChapter.clues.find((c) => c.id === nearbyClueId) ?? null) : null),
     [currentChapter, nearbyClueId]
+  );
+
+  const nextTargetClue = useMemo(
+    () => getNextUndiscoveredClue(currentChapter, inspectedClues, solvedMinigames),
+    [currentChapter, inspectedClues, solvedMinigames]
   );
 
   const contradictedRuleMap = useMemo(() => {
@@ -691,6 +744,14 @@ export function MidnightTrainGame({
     }
   }, []);
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    setActiveMinigame(null);
+    setPhase('lobby');
+  }, [clearTimers]);
+
   // ---- Start a Carriage Chapter ----
   const enterCarriage = useCallback(
     (
@@ -739,7 +800,9 @@ export function MidnightTrainGame({
       visitedCarriagesRef.current.add(clamped);
 
       // Start opening story mini-performance for first visit; jump straight to explore on revisit
-      if (chapter.introBeats.length > 0 && !(opts?.skipIntroIfVisited && alreadyVisited)) {
+      const willPlayIntro =
+        chapter.introBeats.length > 0 && !(opts?.skipIntroIfVisited && alreadyVisited);
+      if (willPlayIntro) {
         setCutsceneOrigin('intro');
         setActiveBeats(chapter.introBeats);
         setBeatIndex(0);
@@ -750,9 +813,8 @@ export function MidnightTrainGame({
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
+        pushToast(`${chapter.code} · ${chapter.name} — ${chapter.subtitle}`, 'info', 3000);
       }
-
-      pushToast(`${chapter.code} · ${chapter.name} — ${chapter.subtitle}`,'info', 3000);
     },
     [applyBeatChoreography, clearTimers, pushToast]
   );
@@ -789,18 +851,31 @@ export function MidnightTrainGame({
       hintPulseUntilRef.current = 0;
       hintClickRef.current = { key: '', tier: 0 };
 
-      // Carry forward notes from earlier carriages when resuming from a checkpoint
+      // Carry forward notes & persisted minigames when resuming from a checkpoint
       const preNotes = fromCheckpoint
         ? TRUTH_NOTES.filter((n) => n.carriageIndex < startIdx).map((n) => n.id)
         : [];
       setCollectedNotes(preNotes);
-      setSolvedMinigames([]);
-      solvedMinigamesRef.current = [];
+      const restoredMinigames: MysteryMinigameId[] = fromCheckpoint
+        ? Array.from(
+            new Set<MysteryMinigameId>([
+              ...loadPersistedTrainMinigames(),
+              ...(startIdx >= 1 ? (['k404_pocketwatch_rewind'] as const) : []),
+            ])
+          )
+        : [];
+      if (!fromCheckpoint) {
+        persistTrainMinigames([]);
+      }
+      seenMinigameIntroCluesRef.current = new Set();
+      setSolvedMinigames(restoredMinigames);
+      solvedMinigamesRef.current = restoredMinigames;
       setActiveMinigame(null);
       setActiveDeathId(null);
       setShowManual(false);
       setShowArchive(false);
       setShowBacklog(false);
+      setExitConfirmOpen(false);
       backlog.clearEntries();
       setPhase('playing');
       enterCarriage(startIdx, false);
@@ -1069,6 +1144,22 @@ export function MidnightTrainGame({
         return;
       }
 
+      // Direct minigame re-entry if the player already watched this clue cutscene once and clicked "暂离"
+      const directMgId = !skipPreMinigame
+        ? getClueMinigameId(s.carriageIndex, clue.id, solvedMinigamesRef.current)
+        : null;
+      const seenKey = `${s.carriageIndex}:${clue.id}`;
+      if (
+        directMgId === 'k404_pocketwatch_rewind' &&
+        seenMinigameIntroCluesRef.current.has(seenKey)
+      ) {
+        cancelCinematicShot(s.cinematicCam);
+        if (!muted) horrorAudio.playClockToll();
+        pendingMinigameClueRef.current = clue;
+        setActiveMinigame(directMgId);
+        return;
+      }
+
       // Climax anomalies erupt into the Otherworld (deduplicated inside triggerOtherworldShift!)
       if (
         clue.id === 'seat44_note' ||
@@ -1157,6 +1248,9 @@ export function MidnightTrainGame({
         const nextSolved = [...solvedMinigamesRef.current, gameId];
         solvedMinigamesRef.current = nextSolved;
         setSolvedMinigames(nextSolved);
+        persistTrainMinigames(nextSolved);
+      } else {
+        persistTrainMinigames(solvedMinigamesRef.current);
       }
 
       const pendingClue = pendingMinigameClueRef.current;
@@ -1200,6 +1294,10 @@ export function MidnightTrainGame({
   );
 
   const handleMinigameClose = useCallback(() => {
+    const pendingClue = pendingMinigameClueRef.current;
+    if (pendingClue) {
+      seenMinigameIntroCluesRef.current.add(`${liveRef.current.carriageIndex}:${pendingClue.id}`);
+    }
     pendingMinigameClueRef.current = null;
     setActiveMinigame(null);
     setStageMode('explore');
@@ -1245,6 +1343,7 @@ export function MidnightTrainGame({
       );
       if (mgId === 'k404_pocketwatch_rewind' && clueObj) {
         cancelCinematicShot(liveRef.current.cinematicCam);
+        seenMinigameIntroCluesRef.current.add(`${chapter.index}:${clueObj.id}`);
         pendingMinigameClueRef.current = clueObj;
         setActiveClueId(null);
         setStageMode('explore');
@@ -1383,12 +1482,11 @@ export function MidnightTrainGame({
       return;
     }
 
-    const uncollected = chapter.clues.filter(
-      (c) =>
-        !inspectedCluesRef.current.includes(c.id) ||
-        getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null
+    const targetClue = getNextUndiscoveredClue(
+      chapter,
+      inspectedCluesRef.current,
+      solvedMinigamesRef.current
     );
-    const targetClue = uncollected.find((c) => c.required) ?? uncollected[0] ?? null;
     if (!targetClue) return;
 
     const hintKey = `${s.carriageIndex}:${targetClue.id}`;
@@ -1491,11 +1589,20 @@ export function MidnightTrainGame({
           setShowArchive(false);
           return;
         }
-        if (phaseRef.current === 'playing') {
+        if (exitConfirmOpen) {
           e.preventDefault();
-          clearTimers();
-          cancelCinematicShot(liveRef.current.cinematicCam);
-          setPhase('lobby');
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene') {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -1514,6 +1621,14 @@ export function MidnightTrainGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -1602,8 +1717,12 @@ export function MidnightTrainGame({
             return;
           }
         }
-        // Convenience: if player presses E while slightly further, auto-walk to nearest uninspected clue!
-        const uninspected = chapter.clues.filter((c) => !inspectedCluesRef.current.includes(c.id));
+        // Convenience: if player presses E while slightly further, auto-walk to nearest uncollected clue!
+        const uninspected = chapter.clues.filter(
+          (c) =>
+            !inspectedCluesRef.current.includes(c.id) ||
+            getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null
+        );
         if (uninspected.length > 0) {
           const nearest = uninspected.reduce((best, cur) => {
             const bestR = getClueHitRect(best);
@@ -1639,6 +1758,8 @@ export function MidnightTrainGame({
     activeMinigame,
     advanceBeat,
     clearTimers,
+    exitConfirmOpen,
+    handleConfirmReturnToLobby,
     handleExitTrain,
     handleGoNextCarriage,
     handleMinigameClose,
@@ -1885,13 +2006,11 @@ export function MidnightTrainGame({
                 };
               }
             } else {
-              const uncollected = chapter.clues.filter(
-                (c) =>
-                  !inspectedCluesRef.current.includes(c.id) ||
-                  getClueMinigameId(s.carriageIndex, c.id, solvedMinigamesRef.current) !== null
+              const targetClue = getNextUndiscoveredClue(
+                chapter,
+                inspectedCluesRef.current,
+                solvedMinigamesRef.current
               );
-              const targetClue =
-                uncollected.find((c) => c.required) ?? uncollected[0] ?? null;
               if (targetClue) {
                 const cr = getClueHitRect(targetClue);
                 const cleanLabel = getCleanClueTitle(targetClue);
@@ -3171,10 +3290,14 @@ export function MidnightTrainGame({
               className="pixel-art h-full w-full cursor-pointer"
             />
 
-            {/* Toast Pill (Top-Center inside Stage) */}
+            {/* Toast Pill (Shifts cleanly away from top-center narrator dialogue header when active) */}
             {toast && (
               <div
-                className={`pointer-events-none absolute top-2 left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] max-md:top-9 [@media(max-height:540px)]:top-9 ${
+                className={`pointer-events-none absolute left-1/2 z-30 inline-flex max-w-[90cqw] -translate-x-1/2 items-center justify-center gap-1.5 border-2 px-3 py-1 text-center text-[11px] font-black shadow-[3px_3px_0_0_rgba(6,5,12,0.8)] transition-all duration-150 ${
+                  stageMode === 'cutscene' && currentBeat && bubbleMode && (isNarratorBeat || !bubbleAnchor)
+                    ? 'bottom-3'
+                    : 'top-2 max-md:top-9 [@media(max-height:540px)]:top-9'
+                } ${
                   toast.tone === 'good'
                     ? 'border-emerald-400/70 bg-emerald-950/90 text-emerald-100'
                     : toast.tone === 'anomaly'
@@ -3327,18 +3450,20 @@ export function MidnightTrainGame({
           >
             <span>← 返回</span>
           </button>
-          <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
-            <span className="truncate">
-              {currentChapter.code} · {currentChapter.name}
+          {!(stageMode === 'cutscene' && currentBeat) && (
+            <span className="px-plate min-w-0 truncate !py-1 !text-[10px]">
+              <span className="truncate">
+                {currentChapter.code} · {currentChapter.name}
+              </span>
+              <span className="inline-flex shrink-0 items-center opacity-85">
+                {doorUnlocked ? (
+                  <PixelUiIcon name="check" size={11} />
+                ) : (
+                  `${inspectedRequiredCount}/${requiredClues.length}`
+                )}
+              </span>
             </span>
-            <span className="inline-flex shrink-0 items-center opacity-85">
-              {doorUnlocked ? (
-                <PixelUiIcon name="check" size={11} />
-              ) : (
-                `${inspectedRequiredCount}/${requiredClues.length}`
-              )}
-            </span>
-          </span>
+          )}
         </div>
 
         {/* Top-Right Single ≡ 更多 Menu Toggle */}
@@ -3703,22 +3828,21 @@ export function MidnightTrainGame({
                   </span>
                 </button>
               )}
-              {!nearbyClue && !doorUnlocked && (
+              {!nearbyClue && !doorUnlocked && nextTargetClue && (
                 <button
                   type="button"
                   onClick={() => {
-                    const nextClue = currentChapter.clues.find((c) => !inspectedClues.includes(c.id));
-                    if (nextClue) {
-                      const nr = getClueHitRect(nextClue);
-                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
-                      liveRef.current.pendingClueId = nextClue.id;
-                    }
+                    const nr = getClueHitRect(nextTargetClue);
+                    liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
+                    liveRef.current.pendingClueId = nextTargetClue.id;
                   }}
                   className="px-btn active:scale-95"
                 >
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="notes" size={13} />
-                    <span>下处线索</span>
+                    <span className="max-w-[132px] truncate">
+                      下处线索·{getCleanClueTitle(nextTargetClue)}
+                    </span>
                   </span>
                 </button>
               )}
@@ -3827,8 +3951,8 @@ export function MidnightTrainGame({
                   <span>← 上一节车厢</span>
                 </button>
               )}
-              <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline">
-                A/D 或点击车厢漫步 · 点击发光线索调查
+              <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] sm:inline">
+                A/D 漫步 · 点击发光线索
               </span>
             </div>
 
@@ -3849,22 +3973,28 @@ export function MidnightTrainGame({
                 </button>
               )}
 
-              {!nearbyClue && !doorUnlocked && (
+              {!nearbyClue && !doorUnlocked && nextTargetClue && (
                 <button
                   type="button"
                   onClick={() => {
-                    const nextClue = currentChapter.clues.find((c) => !inspectedClues.includes(c.id));
-                    if (nextClue) {
-                      const nr = getClueHitRect(nextClue);
-                      liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
-                      liveRef.current.pendingClueId = nextClue.id;
-                    }
+                    const nr = getClueHitRect(nextTargetClue);
+                    liveRef.current.walkTargetX = Math.max(58, Math.min(578, nr.x + nr.w / 2));
+                    liveRef.current.pendingClueId = nextTargetClue.id;
                   }}
                   className="px-btn"
                 >
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="notes" size={13} />
-                    <span>前往下一处线索</span>
+                    <span>
+                      下处线索：{getCleanClueTitle(nextTargetClue)}
+                      {getClueMinigameId(
+                        currentChapter.index,
+                        nextTargetClue.id,
+                        solvedMinigames
+                      ) !== null
+                        ? '·机关'
+                        : ''}
+                    </span>
                   </span>
                 </button>
               )}
@@ -3893,6 +4023,61 @@ export function MidnightTrainGame({
 
       {renderManualModal()}
       {renderArchiveModal()}
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={showBacklog}

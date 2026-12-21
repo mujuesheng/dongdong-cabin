@@ -124,7 +124,7 @@ export const FISH_SPECIES: readonly FishSpeciesDef[] = [
   {
     id: 'honey_minnow',
     name: '蜜糖小鲤',
-    emoji: '蜂蜜币',
+    emoji: '◆',
     rarity: 'common',
     difficulty: 2,
     coins: 9,

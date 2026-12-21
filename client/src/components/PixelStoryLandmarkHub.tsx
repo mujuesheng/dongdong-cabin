@@ -550,7 +550,7 @@ export function PixelStoryLandmarkHub({
       startedAt: now,
       durationMs: 1100,
       label: '向昭盛星晶喷泉抛许愿币！',
-      secondaryLabel: '每日打卡 +10蜂蜜币',
+      secondaryLabel: '每日打卡 +10蜜罐币',
       propId: 'plazaFountain',
     });
     vfxRef.current.spawnCoinToss(246, 294, 272, 266);
@@ -931,11 +931,21 @@ export function PixelStoryLandmarkHub({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
 
-      if (k === 'q' && !activeModalRef.current && !emoteBarOpenRef.current) {
-        e.preventDefault();
-        soundEngine.playClick();
-        setMoreMenuOpen((v) => !v);
-        return;
+      if ((k === 'q' || e.code === 'KeyQ') && !e.repeat) {
+        if (moreMenuOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setMoreMenuOpen(false);
+          return;
+        }
+        if (!activeModalRef.current && !emoteBarOpenRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setMoreMenuOpen(true);
+          return;
+        }
       }
 
       if (activeModalRef.current || moreMenuOpenRef.current || emoteBarOpenRef.current) return;
@@ -1868,7 +1878,12 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="角色气泡表情"
           className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
-          onClick={() => setEmoteBarOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              soundEngine.playClick();
+              setEmoteBarOpen(false);
+            }
+          }}
         >
           <div
             data-no-fullscreen="true"
@@ -1913,7 +1928,12 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label={`${meta.name} 快捷工具与地标传送`}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
-          onClick={() => setMoreMenuOpen(false)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              soundEngine.playClick();
+              setMoreMenuOpen(false);
+            }
+          }}
         >
           <div
             data-no-fullscreen="true"

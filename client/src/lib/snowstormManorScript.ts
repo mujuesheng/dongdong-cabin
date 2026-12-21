@@ -262,8 +262,12 @@ export function recordSnowstormManorClear(): {
     ...cur,
     cleared: true,
     rewardClaimed: true,
-    discoveredClues: MANOR_CLUES.map((c) => c.id),
-    completedMinigames: ['manor_radio_tuner', 'manor_clock_deduction'],
+    discoveredClues: Array.from(
+      new Set([...cur.discoveredClues, ...MANOR_CLUES.map((c) => c.id)])
+    ),
+    completedMinigames: Array.from(
+      new Set([...cur.completedMinigames, 'manor_radio_tuner', 'manor_clock_deduction'])
+    ),
     clearCount: cur.clearCount + 1,
   });
   return { save: next, isFirstClear };

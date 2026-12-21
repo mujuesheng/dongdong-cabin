@@ -1281,6 +1281,8 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     setWeightPct(pct);
     if (pct >= 75 && pct <= 95) {
       setFeedback('已抵达琥珀张力区间！松手即可卡紧销钉');
+    } else if (pct > 95) {
+      setFeedback('拉过头啦！请稍微向下松开配重至 75%–95% 黄金区间');
     } else {
       setFeedback('继续向上拉起青铜配重至 75%–95% 区间');
     }
@@ -6012,7 +6014,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const firedRef = useRef(false);
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
 
-  // Reset per game open & reveal subtle accessibility assist after 12s
+  // Reset per game open & reveal subtle accessibility assist after 35s
   useEffect(() => {
     clearAllTimeouts();
     firedRef.current = false;
@@ -6021,7 +6023,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     setShowTip(false);
     setResetNonce(0);
     if (!gameId) return;
-    const t = window.setTimeout(() => setShowAssist(true), 12000);
+    const t = window.setTimeout(() => setShowAssist(true), 35000);
     return () => window.clearTimeout(t);
   }, [gameId, clearAllTimeouts]);
 
@@ -6249,7 +6251,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
                 className="px-btn px-btn-accent min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px]"
               >
                 <PixelUiIcon name="sparkle" size={11} />
-                <span>自动辅助校准</span>
+                <span>跳过机关辅助</span>
               </button>
             )}
             <button

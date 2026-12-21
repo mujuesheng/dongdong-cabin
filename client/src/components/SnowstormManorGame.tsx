@@ -360,6 +360,7 @@ export function SnowstormManorGame({
   // Case File Notebook modal, Story Backlog, Mobile Fullscreen Menu, 16+ Taboo Death Traps & toasts
   const [showNotebook, setShowNotebook] = useState(false);
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const { pushEntry: pushBacklogEntry, clearEntries: clearBacklogEntries } = backlog;
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -432,6 +433,7 @@ export function SnowstormManorGame({
   modalOpenRef.current =
     showNotebook ||
     showBacklog ||
+    exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigame !== null ||
     activeDeathId !== null ||
@@ -941,6 +943,7 @@ export function SnowstormManorGame({
       setActiveHotspot(null);
       setShowNotebook(false);
       setShowBacklog(false);
+      setExitConfirmOpen(false);
       if (resetSession) {
         clearBacklogEntries();
         setClueFilter('all');
@@ -1026,6 +1029,9 @@ export function SnowstormManorGame({
     (gameId: MysteryMinigameId) => {
       setActiveMinigame(null);
 
+      const persistedBefore = loadSnowstormManorSave();
+      const wasAlreadyPersisted = persistedBefore.completedMinigames.includes(gameId);
+
       // Persist minigame completion
       const nextGames = completedMinigamesRef.current.includes(gameId)
         ? completedMinigamesRef.current
@@ -1057,7 +1063,7 @@ export function SnowstormManorGame({
       }
 
       if (gameId === 'manor_rhyme_cipher') {
-        const firstSolve = !rhymeCipherSolvedRef.current;
+        const firstSolve = !wasAlreadyPersisted && !rhymeCipherSolvedRef.current;
         rhymeCipherSolvedRef.current = true;
         setRhymeCipherSolved(true);
         if (firstSolve) {
@@ -1521,12 +1527,21 @@ export function SnowstormManorGame({
     stageMode,
   ]);
 
-  // Pause held walk keys when opening Story Backlog
+  // Pause held walk keys when opening Story Backlog or Exit Confirm
   useEffect(() => {
-    if (!showBacklog) return;
+    if (!showBacklog && !exitConfirmOpen) return;
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog]);
+  }, [showBacklog, exitConfirmOpen]);
+
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    resetHorrorChase(liveRef.current.chase, false);
+    setActiveMinigame(null);
+    setPhase('lobby');
+  }, [clearTimers]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1549,6 +1564,7 @@ export function SnowstormManorGame({
     if (
       showNotebook ||
       showBacklog ||
+      exitConfirmOpen ||
       mobileMenuOpen ||
       activeMinigame !== null ||
       activeDeathId !== null ||
@@ -1556,7 +1572,7 @@ export function SnowstormManorGame({
     ) {
       closeHeaderDetails();
     }
-  }, [closeHeaderDetails, showNotebook, showBacklog, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
+  }, [closeHeaderDetails, showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
@@ -1613,6 +1629,22 @@ export function SnowstormManorGame({
           openHeaderDetails.forEach((d) => d.removeAttribute('open'));
           return;
         }
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene' || liveRef.current.dawnAnimating) {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
+          return;
+        }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
           e.preventDefault();
           handleExitManor();
@@ -1624,6 +1656,14 @@ export function SnowstormManorGame({
       if (activeMinigame !== null || activeDeathId !== null) return;
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (showWineTrapPrompt && !showBacklog) {
         if (e.key === '1') {
@@ -1749,6 +1789,8 @@ export function SnowstormManorGame({
     activeMinigame,
     advanceBeat,
     closeHeaderDetails,
+    exitConfirmOpen,
+    handleConfirmReturnToLobby,
     handleDeclinePoisonWine,
     handleDrinkPoisonWine,
     handleExitManor,
@@ -2680,7 +2722,7 @@ export function SnowstormManorGame({
                                   : 'border-[var(--px-card-border)] bg-[var(--px-bg-2)] text-[var(--px-muted)]'
                               }`}
                             >
-                              规则 {String(clue.index).padStart(2, '0')}
+                              线索 {String(clue.index).padStart(2, '0')}
                             </span>
                             <span className="inline-flex items-center gap-1 font-black text-[var(--px-badge-fg)]">
                               <PixelUiIcon name={found ? 'notes' : 'lock'} size={12} />
@@ -4066,6 +4108,61 @@ export function SnowstormManorGame({
         entries={backlog.entries}
         theme="mystery"
       />
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1-Step High-Risk Taboo Prompt for Dining Hall Poisoned Blackberry Wine Chalice */}
       {showWineTrapPrompt && (

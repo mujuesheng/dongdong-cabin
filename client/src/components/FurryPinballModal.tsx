@@ -2156,12 +2156,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           collideBallWithFlipper(ball, LEFT_FLIPPER_PIVOT, s.leftFlipperAngle, leftOmega);
           collideBallWithFlipper(ball, RIGHT_FLIPPER_PIVOT, s.rightFlipperAngle, rightOmega);
 
-          // Ball-Save Shield (center drain protection for 8s after launch!)
+          // Ball-Save Shield (wide drain mouth protection for 8s after launch!)
           if (
             ball.inPlayfield &&
             s.ballSaveTimer > 0 &&
-            ball.x > 168 &&
-            ball.x < 256 &&
+            ball.x > 130 &&
+            ball.x < 294 &&
             ball.y + BALL_R >= 614 &&
             ball.vy > 0
           ) {
@@ -2245,6 +2245,21 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         }
 
         if (ball.y > CANVAS_H + 22) {
+          // Failsafe rescue whenever Ball-Save Shield is active so edge-grazing balls never drain!
+          if (s.ballSaveTimer > 0 && ball.inPlayfield) {
+            ball.x = PLAY_CENTER_X + (Math.random() - 0.5) * 36;
+            ball.y = 604;
+            ball.vy = -680;
+            ball.vx = (PLAY_CENTER_X - ball.x) * 2.2 + (Math.random() - 0.5) * 140;
+            ball.trail = [];
+            s.shieldFlash = 1.0;
+            synthRef.current?.playShieldSave();
+            spawnBurst(s, ball.x, 616, '#22d3ee', 16, 210, 0.6);
+            spawnRing(s, ball.x, 616, 8, 48, '#22d3ee');
+            emitKoiElectricHit(s.koiParticles, ball.x, 616, '#22d3ee', 10);
+            spawnPopup(s, ball.x, 594, '◆ BALL SAVED!', '#22d3ee', 1.15);
+            continue;
+          }
           s.balls.splice(i, 1);
           if (s.balls.length === 0) {
             // Last active ball drained
@@ -2753,8 +2768,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
           s.ballSaveTimer > 2.0 || Math.floor(s.time * 10) % 2 === 0;
         if (warningBlink) {
           const ratio = clamp(s.ballSaveTimer / BALL_SAVE_DURATION, 0, 1);
-          const shieldLeft = 178;
-          const shieldRight = 246;
+          const shieldLeft = 146;
+          const shieldRight = 278;
           const shieldY = 616;
 
           drawRadialHalo(
@@ -3099,7 +3114,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               type="button"
               onClick={restartGame}
               className="px-btn px-btn-icon shrink-0"
-              title="重开一局 (R)"
+              title="重开一局 (暂停/结算时 R 重开)"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -3123,7 +3138,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         </div>
 
         {/* Main Content: Side-by-Side Table Canvas + Compact Arcade Control Deck */}
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden p-2.5 sm:flex-row sm:items-stretch sm:p-3">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 overflow-hidden p-2 sm:flex-row sm:items-stretch">
           {/* Left: 460×660 Neon Pinball Canvas Cabinet (Zero-Scroll Fit in Windowed & Fullscreen!) */}
           <div className="px-arcade-stage">
             <div
@@ -3156,7 +3171,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                       游戏已暂停
                     </h3>
                     <p className="mt-1 font-mono text-[10px] font-bold text-slate-300">
-                      游戏已暂停 · [P / Space] 继续 · [R] 重开
+                      [P / Space] 继续 · [R] 重开
                     </p>
                     <p className="mt-1 text-[11px] text-slate-400">
                       得分 {hud.score.toLocaleString()} · 倍率 ×{hud.multiplier}
@@ -3282,10 +3297,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
             </div>
           </div>
 
-          {/* Right: Compact Telemetry HUD & Interactive Tactile Controls */}
+          {/* Right: Compact Telemetry HUD & Interactive Tactile Controls (Zero-Scroll at 1280×610) */}
           <div className="flex w-full shrink-0 flex-col justify-between gap-1.5 sm:w-[290px] min-h-0 overflow-y-auto">
             {/* Scoreboard Card */}
-            <div className="px-card p-2">
+            <div className="px-card p-1.5">
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="text-slate-400">实时得分</span>
                 <span className="inline-flex items-center gap-1 text-amber-300">
@@ -3294,7 +3309,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 </span>
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="font-mono text-xl font-black tracking-tight text-white">
+                <span className="font-mono text-lg font-black leading-tight tracking-tight text-white">
                   {hud.score.toLocaleString()}
                 </span>
                 <span className="px-badge font-mono text-xs text-cyan-200">
@@ -3302,10 +3317,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 </span>
               </div>
 
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 border-t border-slate-800 pt-1.5">
-                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-2 py-1">
-                  <div className="text-[10px] text-slate-400">剩余弹珠</div>
-                  <div className="mt-0.5 flex items-center gap-1.5">
+              <div className="mt-1 grid grid-cols-2 gap-1 border-t border-slate-800 pt-1">
+                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-1.5 py-0.5">
+                  <div className="text-[10px] leading-tight text-slate-400">剩余弹珠</div>
+                  <div className="mt-0.5 flex items-center gap-1">
                     {Array.from({ length: INITIAL_BALLS }).map((_, idx) => (
                       <span
                         key={idx}
@@ -3321,12 +3336,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     </span>
                   </div>
                 </div>
-                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-2 py-1">
-                  <div className="text-[10px] text-slate-400">球台状态</div>
-                  <div className="mt-0.5 truncate text-xs font-black text-amber-300">
+                <div className="border-2 border-[var(--px-ink)] bg-[#0f0b24] px-1.5 py-0.5">
+                  <div className="text-[10px] leading-tight text-slate-400">球台状态</div>
+                  <div className="mt-0.5 truncate text-[11px] font-black text-amber-300">
                     {hud.isMultiball ? (
                       <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="star" size={12} />
+                        <PixelUiIcon name="star" size={11} />
                         <span>{hud.activeBalls}球狂潮!</span>
                       </span>
                     ) : (
@@ -3337,23 +3352,23 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </div>
             </div>
 
-            {/* Missions Card: F·U·R Rollovers + 4 Star Targets + Shield */}
-            <div className="px-card p-2">
+            {/* Missions Card: F·U·R Rollovers + 4 Star Targets + Shield + Folded Bumper Legend */}
+            <div className="px-card p-1.5">
               {/* F·U·R Rollover Row */}
               <div className="flex items-center justify-between text-[11px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <PixelUiIcon name="sparkle" size={12} />
+                  <PixelUiIcon name="sparkle" size={11} />
                   <span>顶道 F·U·R 倍率</span>
                 </span>
                 <span className="text-[10px] text-cyan-300">全亮 +500 · 升倍率</span>
               </div>
-              <div className="mt-1 grid grid-cols-3 gap-1.5">
+              <div className="mt-1 grid grid-cols-3 gap-1">
                 {(['F', 'U', 'R'] as const).map((letter, idx) => {
                   const lit = hud.rolloversLit[idx];
                   return (
                     <div
                       key={letter}
-                      className={`border-2 py-0.5 text-center font-mono text-xs font-black transition ${
+                      className={`border-2 py-0.5 text-center font-mono text-xs font-black leading-none transition ${
                         lit
                           ? 'border-amber-300 bg-[#3a2609] text-amber-200'
                           : 'border-[var(--px-ink)] bg-[#0e0a20] text-slate-500'
@@ -3366,14 +3381,14 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </div>
 
               {/* 4 Neon Star Drop Targets */}
-              <div className="mt-1.5 flex items-center justify-between text-[11px] font-bold">
+              <div className="mt-1 flex items-center justify-between text-[11px] font-bold">
                 <span className="inline-flex items-center gap-1 text-slate-300">
-                  <PixelUiIcon name="star" size={12} />
+                  <PixelUiIcon name="star" size={11} />
                   <span>星光坠靶 ({targetsHitCount}/4)</span>
                 </span>
                 <span className="text-[10px] text-amber-300">全破开启3球多球!</span>
               </div>
-              <div className="mt-1 grid grid-cols-4 gap-1.5">
+              <div className="mt-1 grid grid-cols-4 gap-1">
                 {hud.dropTargetsDown.map((down, idx) => (
                   <div
                     key={idx}
@@ -3385,7 +3400,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   >
                     <PixelUiIcon
                       name="star"
-                      size={12}
+                      size={11}
                       className={down ? '' : 'opacity-25 grayscale'}
                     />
                   </div>
@@ -3393,9 +3408,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               </div>
 
               {/* Ball-Save Shield Status */}
-              <div className="mt-1.5 flex items-center justify-between border-2 border-[var(--px-ink)] bg-[#0e0a20] px-2 py-1 text-[11px]">
+              <div className="mt-1 flex items-center justify-between border-2 border-[var(--px-ink)] bg-[#0e0a20] px-2 py-0.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 font-bold text-cyan-200">
-                  <Shield className="h-3.5 w-3.5" />
+                  <Shield className="h-3 w-3" />
                   落洞保护盾
                 </span>
                 <span
@@ -3414,22 +3429,38 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     : '已关闭'}
                 </span>
               </div>
+
+              {/* Folded Bumper Legend Footer */}
+              <div className="mt-1 flex items-center justify-between border-t border-slate-800/90 pt-1 text-[10px] font-bold text-slate-300">
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 border border-[#1a0f08] bg-orange-400" />
+                  <span>狐狸 +100</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 border border-[#1a0f08] bg-pink-400" />
+                  <span>猫咪 +100</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block h-2 w-2 border border-[#1a0f08] bg-amber-300" />
+                  <span>柯基 +150</span>
+                </span>
+              </div>
             </div>
 
             {/* Interactive Controls Deck (Mouse / Touch + Live Keyboard Mirror) */}
-            <div className="px-card p-2">
+            <div className="px-card p-1.5">
               {/* Spring Plunger Launch Control + Tension Bar */}
-              <div className="mb-1.5">
-                <div className="mb-1 flex items-center justify-between text-[10px] font-bold">
+              <div className="mb-1">
+                <div className="mb-0.5 flex items-center justify-between text-[10px] font-bold">
                   <span className="inline-flex items-center gap-1 text-slate-300">
-                    <PixelUiIcon name="firework" size={12} />
+                    <PixelUiIcon name="firework" size={11} />
                     <span>弹簧蓄力发射器</span>
                   </span>
                   <span className="font-mono text-amber-300">
                     {Math.round(hud.plungerCharge * 100)}%
                   </span>
                 </div>
-                <div className="px-bar mb-1 h-2">
+                <div className="px-bar mb-1 h-1.5">
                   <div
                     className="px-bar-fill bg-gradient-to-r from-cyan-400 via-amber-400 to-rose-500 transition-[width] duration-75"
                     style={{ width: `${Math.round(hud.plungerCharge * 100)}%` }}
@@ -3444,7 +3475,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => releasePlunger()}
                   onPointerCancel={() => releasePlunger()}
-                  className={`w-full select-none border-2 px-3 py-1.5 text-xs font-black transition active:scale-[0.98] ${
+                  className={`w-full select-none border-2 px-2.5 py-1 text-xs font-black transition active:scale-[0.98] ${
                     hud.waitingLaunch && hud.phase === 'playing'
                       ? 'border-amber-300 bg-gradient-to-r from-amber-500 to-rose-500 text-white hover:brightness-110 cursor-pointer'
                       : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
@@ -3467,7 +3498,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => setLeftFlipper(false)}
                   onPointerCancel={() => setLeftFlipper(false)}
-                  className={`select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`select-none border-2 py-1 text-xs font-black transition cursor-pointer ${
                     hud.leftPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-cyan-400/75 bg-[#0e2a3a] text-cyan-100 hover:brightness-115'
@@ -3488,7 +3519,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }}
                   onPointerUp={() => setRightFlipper(false)}
                   onPointerCancel={() => setRightFlipper(false)}
-                  className={`select-none border-2 py-1.5 text-xs font-black transition cursor-pointer ${
+                  className={`select-none border-2 py-1 text-xs font-black transition cursor-pointer ${
                     hud.rightPressed
                       ? 'border-amber-300 bg-[#472d08] text-amber-100'
                       : 'border-fuchsia-400/75 bg-[#2d123d] text-fuchsia-100 hover:brightness-115'
@@ -3506,7 +3537,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 type="button"
                 disabled={hud.phase !== 'playing' || hud.nudgeCooldown > 0 || hud.waitingLaunch}
                 onClick={triggerNudge}
-                className={`mt-1.5 flex w-full items-center justify-center gap-1.5 border-2 px-3 py-1 text-[11px] font-bold transition ${
+                className={`mt-1 flex w-full items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
                   hud.nudgeCooldown <= 0 && !hud.waitingLaunch && hud.phase === 'playing'
                     ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 hover:brightness-115 cursor-pointer'
                     : 'cursor-not-allowed border-slate-700 bg-slate-900 text-slate-500'
@@ -3519,23 +3550,10 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     : '轻推台面救球 (W / ↑)'}
                 </span>
               </button>
-            </div>
 
-            {/* Compact Bumper Cast Strip */}
-            <div className="border-2 border-[var(--px-ink)] bg-[#0d0c20] px-2.5 py-1.5 text-[10px] text-slate-400">
-              <div className="flex items-center justify-between font-bold text-slate-300">
-                <span className="inline-flex items-center gap-1">
-                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-orange-400" />
-                  <span>狐狸 +100</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-pink-400" />
-                  <span>猫咪 +100</span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="inline-block h-2.5 w-2.5 border border-[#1a0f08] bg-amber-300" />
-                  <span>柯基 +150</span>
-                </span>
+              {/* Accurate Shortcut Footer Hint */}
+              <div className="mt-1 text-center font-mono text-[10px] text-slate-400">
+                P 暂停 · 暂停/结算时 R 重开
               </div>
             </div>
           </div>

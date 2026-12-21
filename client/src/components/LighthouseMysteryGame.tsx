@@ -116,6 +116,28 @@ const FLOOR_ORDER: readonly LighthouseFloorId[] = [
   'lantern_deck',
 ];
 
+const LIGHTHOUSE_LAST_FLOOR_KEY = 'dongdong_lighthouse_last_floor_v1';
+
+function loadSavedLighthouseLastFloor(): LighthouseFloorId | null {
+  try {
+    const raw = window.localStorage.getItem(LIGHTHOUSE_LAST_FLOOR_KEY);
+    if (raw && (FLOOR_ORDER as readonly string[]).includes(raw)) {
+      return raw as LighthouseFloorId;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}
+
+function saveLighthouseLastFloor(nextFloorId: LighthouseFloorId): void {
+  try {
+    window.localStorage.setItem(LIGHTHOUSE_LAST_FLOOR_KEY, nextFloorId);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 const FLOOR_WAYFINDER_NAMES: Readonly<Record<LighthouseFloorId, string>> = {
   watchroom: '一楼起居室',
   logroom: '二楼日志室',
@@ -411,6 +433,7 @@ export function LighthouseMysteryGame({
   const [notebookTab, setNotebookTab] = useState<'clues' | 'rules'>('clues');
   const [clueFilter, setClueFilter] = useState<'all' | 'verified' | 'pending'>('all');
   const [showBacklog, setShowBacklog] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const backlog = useStoryBacklog(240);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showHints, setShowHints] = useState(false);
@@ -469,6 +492,7 @@ export function LighthouseMysteryGame({
   modalOpenRef.current =
     showNotebook ||
     showBacklog ||
+    exitConfirmOpen ||
     mobileMenuOpen ||
     activeMinigame !== null ||
     activeDeathId !== null;
@@ -763,12 +787,21 @@ export function LighthouseMysteryGame({
     [playCueSfx]
   );
 
+  const handleConfirmReturnToLobby = useCallback(() => {
+    setExitConfirmOpen(false);
+    clearTimers();
+    cancelCinematicShot(liveRef.current.cinematicCam);
+    setActiveMinigame(null);
+    setPhase('lobby');
+  }, [clearTimers]);
+
   // ---- Navigate Freely Between the 4 Vertical Lighthouse Floors ----
   const enterFloor = useCallback(
     (
       nextFloorId: LighthouseFloorId,
       spawnSide: 'left' | 'right' | 'center' = 'left',
-      forceIntro = false
+      forceIntro = false,
+      skipIntro = false
     ) => {
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
@@ -778,6 +811,7 @@ export function LighthouseMysteryGame({
       fresh.horrorIntensity = prevHorrorIntensity;
 
       const shouldPlayIntro =
+        !skipIntro &&
         (forceIntro || !seenIntrosRef.current.includes(nextFloorId)) &&
         floor.introBeats.length > 0;
 
@@ -815,6 +849,7 @@ export function LighthouseMysteryGame({
       setFloorId(nextFloorId);
       setNearbyHotspotId(null);
       setActiveClueId(null);
+      saveLighthouseLastFloor(nextFloorId);
       setSave(recordLighthouseFloorVisited(nextFloorId));
 
       if (shouldPlayIntro) {
@@ -831,6 +866,11 @@ export function LighthouseMysteryGame({
         setStageMode('cutscene');
         applyBeatChoreography(floor.introBeats[0]);
       } else {
+        if (skipIntro && !seenIntrosRef.current.includes(nextFloorId)) {
+          const nextSeen = [...seenIntrosRef.current, nextFloorId];
+          seenIntrosRef.current = nextSeen;
+          setSeenFloorIntros(nextSeen);
+        }
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
@@ -869,6 +909,10 @@ export function LighthouseMysteryGame({
       setBeaconShutterOpen(false);
       beaconShutterOpenRef.current = false;
 
+      let targetFloor: LighthouseFloorId = 'watchroom';
+      let forceIntro = true;
+      let skipIntro = false;
+
       if (resetSessionProgress) {
         setFoundClues([]);
         foundCluesRef.current = [];
@@ -876,6 +920,7 @@ export function LighthouseMysteryGame({
         gearClutchEngagedRef.current = false;
         setSeenFloorIntros([]);
         seenIntrosRef.current = [];
+        saveLighthouseLastFloor('watchroom');
       } else {
         const currentSave = loadLighthouseMysterySave();
         setSave(currentSave);
@@ -884,12 +929,38 @@ export function LighthouseMysteryGame({
         const hasPin = currentSave.discoveredClues.includes('counterweight_pin');
         setGearClutchEngaged(hasPin);
         gearClutchEngagedRef.current = hasPin;
+
+        const hasProgress =
+          currentSave.discoveredClues.length > 0 || currentSave.visitedFloors.length > 0;
+        if (hasProgress) {
+          const highestVisited: LighthouseFloorId | null =
+            currentSave.visitedFloors.length > 0
+              ? currentSave.visitedFloors.reduce<LighthouseFloorId>(
+                  (best, cur) =>
+                    FLOOR_ORDER.indexOf(cur) > FLOOR_ORDER.indexOf(best) ? cur : best,
+                  currentSave.visitedFloors[0]
+                )
+              : null;
+          const savedLast = loadSavedLighthouseLastFloor();
+          const nextObjFloor =
+            resolveNextLighthouseObjective(currentSave.discoveredClues, false)?.floorId ?? null;
+          targetFloor = savedLast ?? highestVisited ?? nextObjFloor ?? 'watchroom';
+          forceIntro = false;
+          skipIntro = true;
+
+          const seededSeen = Array.from(
+            new Set<LighthouseFloorId>([...currentSave.visitedFloors, targetFloor])
+          );
+          seenIntrosRef.current = seededSeen;
+          setSeenFloorIntros(seededSeen);
+        }
       }
       setShowNotebook(false);
       setShowBacklog(false);
+      setExitConfirmOpen(false);
       backlog.clearEntries();
       setPhase('playing');
-      enterFloor('watchroom', 'left', true);
+      enterFloor(targetFloor, 'left', forceIntro, skipIntro);
     },
     [backlog.clearEntries, clearTimers, enterFloor]
   );
@@ -1188,9 +1259,20 @@ export function LighthouseMysteryGame({
     s.playerWalking = false;
     s.playerFacing = 374 >= s.playerX ? 'right' : 'left';
 
+    if (!fresnelCompletedRef.current) {
+      if (!muted) horrorAudio.playMetalClank();
+      pushToast(
+        foundCluesRef.current.length < LIGHTHOUSE_CLUES.length
+          ? '老船长白帆：「光闸锁销连着主棱镜——得先凑齐一至三楼全部案卷铁证，校准菲涅尔三棱镜后才能拉开！」'
+          : '老船长白帆：「别急着拉光闸！先点击中央的菲涅尔水晶主棱镜完成聚光校准，光闸自会应声而开！」',
+        'info',
+        3800
+      );
+      return;
+    }
+
     if (
       beaconShutterOpenRef.current ||
-      fresnelCompletedRef.current ||
       s.beaconIgniteProgress >= 0.92
     ) {
       if (!muted) horrorAudio.playGlassChime();
@@ -1613,12 +1695,20 @@ export function LighthouseMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
-        if (phaseRef.current === 'playing') {
+        if (exitConfirmOpen) {
           e.preventDefault();
-          clearTimers();
-          cancelCinematicShot(liveRef.current.cinematicCam);
-          setActiveMinigame(null);
-          setPhase('lobby');
+          setExitConfirmOpen(false);
+          return;
+        }
+        if (phaseRef.current === 'playing') {
+          if (stageModeRef.current === 'cutscene') {
+            e.preventDefault();
+            return;
+          }
+          e.preventDefault();
+          liveRef.current.keyLeft = false;
+          liveRef.current.keyRight = false;
+          setExitConfirmOpen(true);
           return;
         }
         if (phaseRef.current === 'lobby' || phaseRef.current === 'ending') {
@@ -1646,6 +1736,14 @@ export function LighthouseMysteryGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+
+      if (exitConfirmOpen) {
+        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+          e.preventDefault();
+          handleConfirmReturnToLobby();
+        }
+        return;
+      }
 
       if (
         !e.repeat &&
@@ -1779,7 +1877,9 @@ export function LighthouseMysteryGame({
   }, [
     advanceBeat,
     clearTimers,
+    exitConfirmOpen,
     handleClimbStairs,
+    handleConfirmReturnToLobby,
     handleExitLighthouse,
     handleMinigameClose,
     handleRequestPuzzleHint,
@@ -2340,7 +2440,7 @@ export function LighthouseMysteryGame({
           id: 'fresnel_shutter_lever',
           lever: 'fresnel_shutter',
           centerX: Math.round(box.x + box.w / 2),
-          priority: !isShutterOpen ? 5 : 1,
+          priority: !isShutterOpen && fresnelCompletedRef.current ? 5 : 1,
           distSq: distSqToBox(box),
         });
       }
@@ -3700,7 +3800,7 @@ export function LighthouseMysteryGame({
                 </button>
               )}
 
-              {showHints && floorId === 'lantern_deck' && !beaconShutterOpen && !fresnelCompleted && (
+              {showHints && floorId === 'lantern_deck' && !beaconShutterOpen && fresnelCompleted && (
                 <button
                   type="button"
                   onClick={handlePullFresnelShutterLever}
@@ -4148,7 +4248,7 @@ export function LighthouseMysteryGame({
                 ) : showHints &&
                   floorId === 'lantern_deck' &&
                   !beaconShutterOpen &&
-                  !fresnelCompleted ? (
+                  fresnelCompleted ? (
                   <button
                     type="button"
                     onClick={handlePullFresnelShutterLever}
@@ -4186,6 +4286,61 @@ export function LighthouseMysteryGame({
       </div>
 
       {renderNotebookModal()}
+
+      {/* Safe Escape Confirm Overlay (Return to Lobby) */}
+      {exitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050c]/80 p-3"
+          role="dialog"
+          aria-modal="true"
+          aria-label="确认返回大厅"
+          onClick={() => setExitConfirmOpen(false)}
+        >
+          <div
+            data-no-fullscreen="true"
+            className="px-modal w-full max-w-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-modal-head flex-nowrap">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <PixelUiIcon name="warning" size={15} className="shrink-0" />
+                <span className="truncate text-sm font-black tracking-wide">确认返回大厅</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExitConfirmOpen(false)}
+                aria-label="关闭"
+                className="px-close shrink-0"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-3.5 text-xs">
+              <p className="px-card p-3 leading-relaxed text-[var(--px-fg)]">
+                返回大厅？当前房间的未结算线索进度将暂存/重置
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExitConfirmOpen(false)}
+                  className="px-btn !min-h-[34px]"
+                >
+                  <span>继续探索</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Esc]</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmReturnToLobby}
+                  className="px-btn px-btn-accent !min-h-[34px]"
+                >
+                  <span>确认返回大厅</span>
+                  <span className="hidden font-mono text-[10px] opacity-75 sm:inline">[Enter]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <StoryBacklogModal
         open={showBacklog}

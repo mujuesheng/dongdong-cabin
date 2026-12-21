@@ -5,6 +5,7 @@ import { loadTreasureHuntState, TREASURE_CLUES, TREASURE_REWARD_COINS } from '..
 import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
 import { PASSPORT_TITLES } from '../lib/townPassport';
 import { EDITION } from '../lib/editionConfig';
+import { PET_SPECIES_OPTIONS, SPECIES_OPTIONS } from '../lib/character';
 import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -542,7 +543,7 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
     icon: 'honey',
     title: '12道像素料理厨房',
     category: '生活烹饪',
-    desc: '消耗农场作物与鱼塘鲜货下厨掌勺，解锁 12 道热气腾腾的绒谷风味像素料理！',
+    desc: '花费蜜罐币即可下厨；携农场鲜菜/鱼塘鲜货可免食材费并拓宽完美判定区',
     badgeText: '12 道食谱',
     zone: 'living',
     actionHint: '一楼客厅内开启',
@@ -578,9 +579,9 @@ const FEATURE_CARDS: readonly FeatureCardDef[] = [
   {
     id: 'pet',
     icon: 'pet',
-    title: '9 种福瑞物种 & 8 种萌宠工坊',
+    title: `${SPECIES_OPTIONS.length} 种福瑞物种 & ${PET_SPECIES_OPTIONS.length} 种萌宠工坊`,
     category: '形象与萌宠',
-    desc: '支持 9 种福瑞物种自由捏脸换装，内置角色工坊 256×256 像素头像导出 + 盲盒造型，搭配 8 种像素萌宠（小猫/柴犬/小兔/狐狸/小鸭/小龙/熊猫/企鹅），喂食梳毛陪玩升至 Lv.10！',
+    desc: `支持 ${SPECIES_OPTIONS.length} 种福瑞物种自由捏脸换装，内置角色工坊 256×256 像素头像导出 + 盲盒造型，搭配 ${PET_SPECIES_OPTIONS.length} 种像素萌宠（${PET_SPECIES_OPTIONS.map((p) => p.label).join('/')}），喂食梳毛陪玩升至 Lv.10！`,
     badgeText: '头像导出 · 盲盒',
     modal: 'pet',
   },

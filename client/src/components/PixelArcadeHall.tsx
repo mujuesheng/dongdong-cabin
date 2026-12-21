@@ -242,6 +242,7 @@ export function PixelArcadeHall({
   onTakePhoto,
   equippedTitleLabel,
 }: PixelArcadeHallProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -310,6 +311,22 @@ export function PixelArcadeHall({
     emotePickerOpen,
     hasTrophyKiosk,
   };
+
+  // Sync parent .pixel-ui-scope to the neon purple/cyan arcade theme so sibling HUD controls
+  // (such as the global bottom-left 系统设置 button) match the arcade HUD instead of warm oak!
+  useEffect(() => {
+    const scopeEl = rootRef.current?.closest('.pixel-ui-scope') as HTMLElement | null;
+    if (!scopeEl) return;
+    const prevTheme = scopeEl.getAttribute('data-px-theme');
+    scopeEl.setAttribute('data-px-theme', 'arcade');
+    return () => {
+      if (prevTheme === null) {
+        scopeEl.removeAttribute('data-px-theme');
+      } else {
+        scopeEl.setAttribute('data-px-theme', prevTheme);
+      }
+    };
+  }, []);
 
   // Keep BGM status, reduced-motion preference & honey coins synced
   useEffect(() => {
@@ -907,6 +924,7 @@ export function PixelArcadeHall({
 
   return (
     <div
+      ref={rootRef}
       data-px-theme="arcade"
       className="relative h-full w-full overflow-hidden bg-[#120c1a]"
     >
@@ -1277,13 +1295,13 @@ export function PixelArcadeHall({
 
           <span
             title={`当前位置 · 称号：${equippedTitleLabel || '绒谷初访者'}`}
-            className="px-plate min-w-0 inline-flex items-center gap-1"
+            className="px-plate min-w-0 inline-flex items-center gap-1 border-[#22d3ee]/65 bg-[#0f0721]/95 text-[#67e8f9]"
           >
             <PixelUiIcon name="arcade" size={12} />
-            <span className="truncate">游艺厅</span>
-            <span className="shrink-0 opacity-45">·</span>
+            <span className="truncate font-black text-[#f5ebff]">游艺厅</span>
+            <span className="shrink-0 text-[#a855f7]">·</span>
             <PixelUiIcon name="honey" size={12} />
-            <span className="shrink-0 tabular-nums">{coins}</span>
+            <span className="shrink-0 font-mono font-black text-[#fef08a] tabular-nums">{coins}</span>
           </span>
         </div>
 
@@ -1491,13 +1509,13 @@ export function PixelArcadeHall({
         </div>
       )}
 
-      {/* Desktop Bottom-Left Control Hint (compact so it never crowds 1280x610 desks or bottom-right switcher) */}
-      <div className="px-plate pointer-events-none fixed bottom-[max(0.625rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-20 hidden text-[10px] font-bold xl:inline-flex">
+      {/* Desktop Bottom-Left Control Hint (cleared past bottom-left 系统设置 button & styled in neon purple/cyan for 1280×610) */}
+      <div className="px-plate pointer-events-none fixed bottom-[max(0.75rem,var(--safe-bottom))] left-[max(8.25rem,calc(var(--safe-left)+7.75rem))] z-20 hidden items-center gap-1.5 border-[#22d3ee]/70 bg-[#140b29]/95 px-2.5 py-1.5 text-[10px] font-bold text-[#67e8f9] shadow-[0_3px_0_#0a0518] xl:inline-flex">
         WASD / 点击散步 · [E] 互动 · [1-5] 表情 · [Ctrl+K] 传送
       </div>
 
       {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
-      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.625rem,var(--safe-bottom))] z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
+      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden items-center gap-1.5 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
         <div className="relative">
           {emotePickerOpen && (
             <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">

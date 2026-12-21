@@ -817,16 +817,16 @@ export function TownPassportModal({
           </div>
         </div>
 
-        {/* ==================== Master-Detail Body: Left Sidebar + Right Single-Focus Pane ==================== */}
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          {/* Left Navigation Sidebar (replaces double-stacked horizontal tabs!) */}
+        {/* ==================== Master-Detail Body: Left Sidebar (>=1024px) + Wrapping Top Tab Bar (<1024px) ==================== */}
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          {/* Left Navigation Sidebar on wide screens; clean flex-wrap tab bar on 704px–960px (zero mid-char clipping!) */}
           <aside
             role="tablist"
             aria-label="手账目录"
-            className="flex shrink-0 flex-row gap-1 overflow-x-auto border-b-2 border-[#b88246] bg-[#ebd6ad] p-1.5 md:w-[180px] md:flex-col md:justify-between md:overflow-x-visible md:overflow-y-auto md:border-r-2 md:border-b-0 md:p-2.5 [[data-px-fullscreen=true]_&]:md:w-[210px] [[data-px-fullscreen=true]_&]:md:p-3"
+            className="flex shrink-0 flex-row flex-wrap gap-1 border-b-2 border-[#b88246] bg-[#ebd6ad] p-1.5 lg:w-[180px] lg:flex-col lg:flex-nowrap lg:justify-between lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-2.5 [[data-px-fullscreen=true]_&]:lg:w-[210px] [[data-px-fullscreen=true]_&]:lg:p-3"
           >
-            <div className="flex flex-row gap-1 md:flex-col md:gap-1">
-              <div className="hidden px-2 pt-0.5 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 md:block">
+            <div className="flex w-full flex-row flex-wrap gap-1 lg:flex-col lg:flex-nowrap lg:gap-1">
+              <div className="hidden px-2 pt-0.5 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 lg:block">
                 剧情手账
               </div>
               {(
@@ -897,18 +897,18 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-2 px-2 py-1.5 text-left text-xs font-black transition [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1 border-2 px-2 py-1 text-left text-[11px] font-black transition lg:w-full lg:gap-1.5 lg:px-2 lg:py-1.5 lg:text-xs [[data-px-fullscreen=true]_&]:lg:px-2.5 [[data-px-fullscreen=true]_&]:lg:py-2 ${
                       isSelected
                         ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
                         : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <PixelUiIcon name={item.icon} size={13} />
-                      <span className="truncate">{item.label}</span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap lg:min-w-0 lg:gap-1.5">
+                      <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
+                      <span className="whitespace-nowrap lg:truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[10.5px] font-black tabular-nums ${
+                      className={`shrink-0 font-mono text-[10px] font-black tabular-nums lg:text-[10.5px] ${
                         item.highlight
                           ? 'bg-[#dc2626] px-1.5 py-[1px] text-white'
                           : isSelected
@@ -922,8 +922,8 @@ export function TownPassportModal({
                 );
               })}
 
-              <div className="my-1 hidden border-t border-dashed border-[#b88246]/70 md:block" />
-              <div className="hidden px-2 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 md:block">
+              <div className="my-1 hidden border-t border-dashed border-[#b88246]/70 lg:block" />
+              <div className="hidden px-2 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 lg:block">
                 小镇档案
               </div>
 
@@ -956,18 +956,18 @@ export function TownPassportModal({
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-2 px-2 py-1.5 text-left text-xs font-black transition [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-2 ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1 border-2 px-2 py-1 text-left text-[11px] font-black transition lg:w-full lg:gap-1.5 lg:px-2 lg:py-1.5 lg:text-xs [[data-px-fullscreen=true]_&]:lg:px-2.5 [[data-px-fullscreen=true]_&]:lg:py-2 ${
                       isSelected
                         ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
                         : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <PixelUiIcon name={item.icon} size={13} />
-                      <span className="truncate">{item.label}</span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap lg:min-w-0 lg:gap-1.5">
+                      <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
+                      <span className="whitespace-nowrap lg:truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[10.5px] font-black tabular-nums ${
+                      className={`shrink-0 font-mono text-[10px] font-black tabular-nums lg:text-[10.5px] ${
                         isSelected ? 'text-[#92400e]' : 'text-[#8c5a2b]'
                       }`}
                     >
@@ -978,7 +978,7 @@ export function TownPassportModal({
               })}
             </div>
 
-            <div className="mt-2 hidden border-t border-dashed border-[#b88246]/60 pt-2 text-[11px] font-bold text-[#754a26] md:block">
+            <div className="mt-2 hidden border-t border-dashed border-[#b88246]/60 pt-2 text-[11px] font-bold text-[#754a26] lg:block">
               <div className="flex items-center gap-1.5">
                 <PixelUiIcon name="heart" size={12} />
                 <span className="truncate">萌宠 Lv.{profile.petLevel}</span>

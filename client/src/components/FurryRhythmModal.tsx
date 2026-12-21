@@ -39,6 +39,10 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 const CANVAS_W = 720;
 const CANVAS_H = 520;
 const BEST_SCORE_STORAGE_KEY = 'dongdong_rhythm_best_v1';
+const AUDIO_OFFSET_STORAGE_KEY = 'dongdong_rhythm_offset_ms_v1';
+const AUDIO_OFFSET_MIN_MS = -150;
+const AUDIO_OFFSET_MAX_MS = 150;
+const AUDIO_OFFSET_STEP_MS = 10;
 
 // Judgment windows (ms)
 const PERFECT_MS = 65;
@@ -295,6 +299,8 @@ interface StarburstParticle {
 interface FloatingCallout {
   text: string;
   subText: string;
+  timingText?: 'EARLY' | 'LATE';
+  timingColor?: string;
   color: string;
   x: number;
   y: number;
@@ -364,6 +370,7 @@ interface RuntimeEngineState {
   durationMs: number;
   beatMs: number;
   songTimeMs: number;
+  audioOffsetMs: number;
   score: number;
   combo: number;
   maxCombo: number;
@@ -433,6 +440,33 @@ function saveBestRecords(records: BestRecordsMap): void {
     window.localStorage.setItem(BEST_SCORE_STORAGE_KEY, JSON.stringify(records));
   } catch {
     // Ignore storage quota errors gracefully
+  }
+}
+
+function clampAudioOffsetMs(value: number): number {
+  const stepped = Math.round(value / AUDIO_OFFSET_STEP_MS) * AUDIO_OFFSET_STEP_MS;
+  return Math.max(AUDIO_OFFSET_MIN_MS, Math.min(AUDIO_OFFSET_MAX_MS, stepped));
+}
+
+function loadAudioOffsetMs(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(AUDIO_OFFSET_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return 0;
+    return clampAudioOffsetMs(parsed);
+  } catch {
+    return 0;
+  }
+}
+
+function saveAudioOffsetMs(offsetMs: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(AUDIO_OFFSET_STORAGE_KEY, String(clampAudioOffsetMs(offsetMs)));
+  } catch {
+    // Ignore storage quota / private mode errors
   }
 }
 
@@ -1288,7 +1322,11 @@ function createStagePetals(song: SongDefinition): StagePetal[] {
   return list;
 }
 
-function createInitialRuntime(song: SongDefinition, phase: GamePhase = 'select'): RuntimeEngineState {
+function createInitialRuntime(
+  song: SongDefinition,
+  phase: GamePhase = 'select',
+  audioOffsetMs = 0
+): RuntimeEngineState {
   const chart = buildSongChart(song.id);
   return {
     phase,
@@ -1299,6 +1337,7 @@ function createInitialRuntime(song: SongDefinition, phase: GamePhase = 'select')
     durationMs: chart.durationMs,
     beatMs: chart.beatMs,
     songTimeMs: -LEAD_IN_SEC * 1000,
+    audioOffsetMs: clampAudioOffsetMs(audioOffsetMs),
     score: 0,
     combo: 0,
     maxCombo: 0,
@@ -1433,12 +1472,21 @@ function renderRhythmCanvas(
     ctx.fillText(c.text, 2, 2);
     ctx.fillStyle = c.color;
     ctx.fillText(c.text, 0, 0);
+    let nextY = 13;
+    if (c.timingText) {
+      ctx.font = 'bold 10px monospace';
+      ctx.fillStyle = '#090b16';
+      ctx.fillText(c.timingText, 1, nextY + 1);
+      ctx.fillStyle = c.timingColor ?? '#7dd3fc';
+      ctx.fillText(c.timingText, 0, nextY);
+      nextY += 12;
+    }
     if (c.subText) {
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = '#090b16';
-      ctx.fillText(c.subText, 1, 15);
+      ctx.fillText(c.subText, 1, nextY + 1);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillText(c.subText, 0, 14);
+      ctx.fillText(c.subText, 0, nextY);
     }
     ctx.restore();
   }
@@ -1724,12 +1772,13 @@ function drawNeonHighway(
 
   // Scrolling horizontal BPM beat grid lines
   const approachMs = rt.song.approachMs;
-  const firstVisibleBeat = Math.floor((rt.songTimeMs - 200) / rt.beatMs);
-  const lastVisibleBeat = Math.ceil((rt.songTimeMs + approachMs + 200) / rt.beatMs);
+  const judgeTimeMs = rt.songTimeMs - rt.audioOffsetMs;
+  const firstVisibleBeat = Math.floor((judgeTimeMs - 200) / rt.beatMs);
+  const lastVisibleBeat = Math.ceil((judgeTimeMs + approachMs + 200) / rt.beatMs);
   for (let b = firstVisibleBeat; b <= lastVisibleBeat; b++) {
     if (b < 0) continue;
     const bTimeMs = b * rt.beatMs;
-    const ratio = 1 - (bTimeMs - rt.songTimeMs) / approachMs;
+    const ratio = 1 - (bTimeMs - judgeTimeMs) / approachMs;
     if (ratio < -0.05 || ratio > 1.12) continue;
     const y = HW_TOP_Y + ratio * (HW_JUDGE_Y - HW_TOP_Y);
     const hw = highwayBoundsAtY(y);
@@ -1799,7 +1848,7 @@ function drawNeonHighway(
   const visibleNotes: Array<{ note: BeatNote; y: number }> = [];
   for (const note of rt.notes) {
     if (note.judged) continue;
-    const timeUntil = note.timeMs - rt.songTimeMs;
+    const timeUntil = note.timeMs - judgeTimeMs;
     if (timeUntil > approachMs + 60 || timeUntil < -220) continue;
     const ratio = 1 - timeUntil / approachMs;
     const y = HW_TOP_Y + ratio * (HW_JUDGE_Y - HW_TOP_Y);
@@ -2066,7 +2115,7 @@ function drawRightTelemetryPanel(
   ctx.textAlign = 'center';
   ctx.font = '10px monospace';
   ctx.fillStyle = '#64748b';
-  ctx.fillText('按键 D F J K · Space暂停', cx, py + 448);
+  ctx.fillText('D F J K · [P] 暂停', cx, py + 448);
 }
 
 // ---------------------------------------------------------------------------
@@ -2084,6 +2133,8 @@ export function FurryRhythmModal({
 }) {
   const [selectedSongId, setSelectedSongId] = useState<SongId>('sakura_stroll');
   const [muted, setMuted] = useState(false);
+  const [audioOffsetMs, setAudioOffsetMs] = useState<number>(() => loadAudioOffsetMs());
+  const [showTouchPads, setShowTouchPads] = useState(false);
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [bestRecords, setBestRecords] = useState<BestRecordsMap>(() => loadBestRecords());
   const [results, setResults] = useState<RunResults | null>(null);
@@ -2111,7 +2162,7 @@ export function FurryRhythmModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<RhythmAudioController | null>(null);
-  const runtimeRef = useRef<RuntimeEngineState>(createInitialRuntime(SONGS[0], 'select'));
+  const runtimeRef = useRef<RuntimeEngineState>(createInitialRuntime(SONGS[0], 'select', loadAudioOffsetMs()));
   const wasTownBgmPlayingRef = useRef(false);
   const fallbackStartPerfRef = useRef(0);
   const pausedAtPerfRef = useRef(0);
@@ -2119,6 +2170,21 @@ export function FurryRhythmModal({
   const pointerReleaseTimersRef = useRef<Set<number>>(new Set());
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const audioOffsetMsRef = useRef(audioOffsetMs);
+  audioOffsetMsRef.current = audioOffsetMs;
+  const selectedSongIdRef = useRef(selectedSongId);
+  selectedSongIdRef.current = selectedSongId;
+
+  const adjustAudioOffset = useCallback((deltaMs: number) => {
+    setAudioOffsetMs((prev) => {
+      const next = clampAudioOffsetMs(prev + deltaMs);
+      saveAudioOffsetMs(next);
+      audioOffsetMsRef.current = next;
+      runtimeRef.current.audioOffsetMs = next;
+      if (!mutedRef.current) soundEngine.playClick();
+      return next;
+    });
+  }, []);
 
   const selectedSong = useMemo(
     () => SONGS.find((s) => s.id === selectedSongId) ?? SONGS[0],
@@ -2241,7 +2307,14 @@ export function FurryRhythmModal({
   );
 
   const spawnHitVfx = useCallback(
-    (rt: RuntimeEngineState, lane: LaneIndex, judgment: JudgmentType, ptsAwarded: number, isFever: boolean) => {
+    (
+      rt: RuntimeEngineState,
+      lane: LaneIndex,
+      judgment: JudgmentType,
+      ptsAwarded: number,
+      isFever: boolean,
+      signedDeltaMs = 0
+    ) => {
       const lb = laneBoundsAtY(lane, HW_JUDGE_Y);
       const style = LANES[lane];
       const cx = lb.cx;
@@ -2418,14 +2491,24 @@ export function FurryRhythmModal({
         });
       }
 
-      // Callout banner
+      // Callout banner (with EARLY/LATE micro-label on GREAT and GOOD)
       const calloutText =
         judgment === 'PERFECT' ? 'PERFECT!' : judgment === 'GREAT' ? 'GREAT' : 'GOOD';
       const calloutColor =
         judgment === 'PERFECT' ? '#fde047' : judgment === 'GREAT' ? '#34d399' : '#38bdf8';
+      const showTiming = judgment === 'GREAT' || judgment === 'GOOD';
+      const timingText: 'EARLY' | 'LATE' | undefined = showTiming
+        ? signedDeltaMs < 0
+          ? 'EARLY'
+          : 'LATE'
+        : undefined;
+      const timingColor =
+        timingText === 'EARLY' ? '#7dd3fc' : timingText === 'LATE' ? '#fb8a6b' : undefined;
       rt.callouts.push({
         text: calloutText,
         subText: `+${ptsAwarded}${isFever ? ' (×2)' : ''}`,
+        timingText,
+        timingColor,
         color: calloutColor,
         x: CANVAS_W / 2,
         y: 254,
@@ -2450,18 +2533,21 @@ export function FurryRhythmModal({
 
       if (rt.phase !== 'playing') return;
 
-      // Find earliest unjudged note in this lane within the hit window
+      // Find earliest unjudged note in this lane within the hit window (applying audio latency offset)
+      const judgeTimeMs = rt.songTimeMs - rt.audioOffsetMs;
       let candidate: BeatNote | null = null;
       let bestAbsDelta = Infinity;
+      let bestSignedDelta = 0;
       for (const note of rt.notes) {
         if (note.judged || note.lane !== lane) continue;
-        const delta = rt.songTimeMs - note.timeMs;
+        const delta = judgeTimeMs - note.timeMs;
         const absDelta = Math.abs(delta);
         if (absDelta <= EARLY_MISS_MAX_MS && absDelta < bestAbsDelta) {
           bestAbsDelta = absDelta;
+          bestSignedDelta = delta;
           candidate = note;
         }
-        if (note.timeMs - rt.songTimeMs > EARLY_MISS_MAX_MS) break;
+        if (note.timeMs - judgeTimeMs > EARLY_MISS_MAX_MS) break;
       }
 
       if (!candidate) {
@@ -2493,7 +2579,7 @@ export function FurryRhythmModal({
         rt.miss += 1;
         rt.combo = 0;
         audioRef.current?.playHitSfx('MISS', candidate.midi, false);
-        spawnHitVfx(rt, lane, 'MISS', 0, false);
+        spawnHitVfx(rt, lane, 'MISS', 0, false, bestSignedDelta);
       } else {
         if (judgment === 'PERFECT') rt.perfect += 1;
         else if (judgment === 'GREAT') rt.great += 1;
@@ -2512,7 +2598,7 @@ export function FurryRhythmModal({
         rt.eqBars[lane * 3 + 1] = 0.85;
 
         audioRef.current?.playHitSfx(judgment, candidate.midi, isFever);
-        spawnHitVfx(rt, lane, judgment, ptsAwarded, isFever);
+        spawnHitVfx(rt, lane, judgment, ptsAwarded, isFever, bestSignedDelta);
       }
     },
     [spawnHitVfx]
@@ -2540,7 +2626,7 @@ export function FurryRhythmModal({
         soundEngine.stopBgm();
       }
 
-      const freshRt = createInitialRuntime(songDef, 'playing');
+      const freshRt = createInitialRuntime(songDef, 'playing', audioOffsetMsRef.current);
       runtimeRef.current = freshRt;
 
       const controller = new RhythmAudioController();
@@ -2557,7 +2643,7 @@ export function FurryRhythmModal({
   const returnToSongSelect = useCallback(() => {
     stopAudioEngine();
     setResults(null);
-    const previewRt = createInitialRuntime(selectedSong, 'select');
+    const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
   }, [selectedSong, stopAudioEngine, syncHudFromRuntime]);
@@ -2648,7 +2734,7 @@ export function FurryRhythmModal({
     setHoneyCoins(getTownHoneyCoins());
     setBestRecords(loadBestRecords());
     setResults(null);
-    const previewRt = createInitialRuntime(selectedSong, 'select');
+    const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
     runtimeRef.current = previewRt;
     syncHudFromRuntime(previewRt);
 
@@ -2667,13 +2753,13 @@ export function FurryRhythmModal({
   useEffect(() => {
     if (!open) return;
     if (runtimeRef.current.phase === 'select') {
-      const previewRt = createInitialRuntime(selectedSong, 'select');
+      const previewRt = createInitialRuntime(selectedSong, 'select', audioOffsetMsRef.current);
       runtimeRef.current = previewRt;
       syncHudFromRuntime(previewRt);
     }
   }, [open, selectedSong, syncHudFromRuntime]);
 
-  // Keyboard listener (D / F / J / K + P/Space pause + R restart + M mute + Esc close)
+  // Keyboard listener (Select nav: ←/→ or A/D + Enter/Space | Playing: D/F/J/K + P/Esc pause + R restart + M mute)
   useEffect(() => {
     if (!open) return;
 
@@ -2711,6 +2797,10 @@ export function FurryRhythmModal({
           return;
         }
         e.preventDefault();
+        if (runtimeRef.current.phase === 'playing') {
+          togglePause();
+          return;
+        }
         stopAudioEngine();
         onClose();
         return;
@@ -2722,7 +2812,43 @@ export function FurryRhythmModal({
         return;
       }
 
-      if ((e.code === 'KeyP' || e.code === 'Space') && !e.repeat) {
+      // Song Select keyboard navigation: ArrowLeft/ArrowRight or A/D cycle songs, Enter/Space starts!
+      if (runtimeRef.current.phase === 'select') {
+        const lower = e.key.toLowerCase();
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA' || lower === 'a') {
+          e.preventDefault();
+          if (!e.repeat) {
+            setSelectedSongId((prev) => {
+              const idx = SONGS.findIndex((s) => s.id === prev);
+              const nextIdx = (idx - 1 + SONGS.length) % SONGS.length;
+              return SONGS[nextIdx].id;
+            });
+            if (!mutedRef.current) soundEngine.playClick();
+          }
+          return;
+        }
+        if (e.code === 'ArrowRight' || e.code === 'KeyD' || lower === 'd') {
+          e.preventDefault();
+          if (!e.repeat) {
+            setSelectedSongId((prev) => {
+              const idx = SONGS.findIndex((s) => s.id === prev);
+              const nextIdx = (idx + 1) % SONGS.length;
+              return SONGS[nextIdx].id;
+            });
+            if (!mutedRef.current) soundEngine.playClick();
+          }
+          return;
+        }
+        if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+          e.preventDefault();
+          startSong(selectedSongIdRef.current);
+          return;
+        }
+        return;
+      }
+
+      // Pause/Resume with P only (Space NEVER pauses mid-song so thumbs below D F J K stay safe!)
+      if (e.code === 'KeyP' && !e.repeat) {
         const ph = runtimeRef.current.phase;
         if (ph === 'playing' || ph === 'paused') {
           e.preventDefault();
@@ -2911,16 +3037,17 @@ export function FurryRhythmModal({
           rt.nextAudioIdx += 1;
         }
 
-        // Auto-miss any note that passed > 190ms past judgment bar
+        // Auto-miss any note that passed > 190ms past judgment bar (with audio offset applied)
+        const judgeTimeMs = rt.songTimeMs - rt.audioOffsetMs;
         for (const note of rt.notes) {
           if (note.judged) continue;
-          if (rt.songTimeMs - note.timeMs > MISS_WINDOW_MS) {
+          if (judgeTimeMs - note.timeMs > MISS_WINDOW_MS) {
             note.judged = true;
             note.result = 'MISS';
             rt.miss += 1;
             rt.combo = 0;
             spawnHitVfx(rt, note.lane, 'MISS', 0, false);
-          } else if (note.timeMs > rt.songTimeMs) {
+          } else if (note.timeMs > judgeTimeMs) {
             break;
           }
         }
@@ -3008,9 +3135,21 @@ export function FurryRhythmModal({
 
             <button
               type="button"
+              onClick={() => {
+                setShowTouchPads((v) => !v);
+                if (!mutedRef.current) soundEngine.playClick();
+              }}
+              title="显示 / 隐藏底部触控轨"
+              className={`px-btn shrink-0 px-2 py-1 text-[11px] ${showTouchPads ? 'px-btn-accent' : ''}`}
+            >
+              <span>触控轨</span>
+            </button>
+
+            <button
+              type="button"
               onClick={togglePause}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
-              title="暂停 / 继续 (P / Space)"
+              title="暂停 / 继续 (P)"
               className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
             >
               {hud.phase === 'paused' ? (
@@ -3086,7 +3225,7 @@ export function FurryRhythmModal({
                         <span className="font-mono font-bold text-amber-300">J</span>{' '}
                         <span className="font-mono font-bold text-rose-300">K</span>
                       </div>
-                      <div className="text-[10px] text-slate-400">支持键盘 D/F/J/K 或直接点击轨道</div>
+                      <div className="text-[10px] text-slate-400">←/→ 选曲 · Enter/Space 开演 · D/F/J/K 打击</div>
                     </div>
                   </div>
 
@@ -3148,11 +3287,55 @@ export function FurryRhythmModal({
                     })}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[11px] text-slate-400">
-                      判定：<span className="text-yellow-300 font-bold">PERFECT ±65ms</span> ·{' '}
-                      <span className="text-emerald-300 font-bold">GREAT ±125ms</span> ·{' '}
-                      <span className="text-sky-300 font-bold">GOOD ±180ms</span>
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="text-[11px] text-slate-400">
+                        判定：<span className="text-yellow-300 font-bold">PERFECT ±65ms</span> ·{' '}
+                        <span className="text-emerald-300 font-bold">GREAT ±125ms</span> ·{' '}
+                        <span className="text-sky-300 font-bold">GOOD ±180ms</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <span className="text-slate-400">音频偏移校准:</span>
+                        <button
+                          type="button"
+                          onClick={() => adjustAudioOffset(-AUDIO_OFFSET_STEP_MS)}
+                          disabled={audioOffsetMs <= AUDIO_OFFSET_MIN_MS}
+                          className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                          title="音频偏移 -10ms"
+                        >
+                          -10
+                        </button>
+                        <span
+                          className={`min-w-[54px] text-center font-mono text-[11px] font-black ${
+                            audioOffsetMs === 0
+                              ? 'text-slate-200'
+                              : audioOffsetMs > 0
+                              ? 'text-amber-300'
+                              : 'text-sky-300'
+                          }`}
+                        >
+                          {audioOffsetMs > 0 ? `+${audioOffsetMs}ms` : `${audioOffsetMs}ms`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => adjustAudioOffset(AUDIO_OFFSET_STEP_MS)}
+                          disabled={audioOffsetMs >= AUDIO_OFFSET_MAX_MS}
+                          className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                          title="音频偏移 +10ms"
+                        >
+                          +10
+                        </button>
+                        {audioOffsetMs !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => adjustAudioOffset(-audioOffsetMs)}
+                            className="px-btn px-1.5 py-0 text-[10px]"
+                            title="重置偏移为 0ms"
+                          >
+                            归零
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -3183,6 +3366,28 @@ export function FurryRhythmModal({
                       {selectedSong.title} · {selectedSong.bpm} BPM · 得分 {hud.score.toLocaleString()}
                     </span>
                   </p>
+                  <div className="mt-2.5 flex items-center justify-center gap-1.5 border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-[11px]">
+                    <span className="text-slate-400">音频偏移:</span>
+                    <button
+                      type="button"
+                      onClick={() => adjustAudioOffset(-AUDIO_OFFSET_STEP_MS)}
+                      disabled={audioOffsetMs <= AUDIO_OFFSET_MIN_MS}
+                      className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                    >
+                      -10
+                    </button>
+                    <span className="min-w-[50px] font-mono font-black text-sky-200">
+                      {audioOffsetMs > 0 ? `+${audioOffsetMs}ms` : `${audioOffsetMs}ms`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => adjustAudioOffset(AUDIO_OFFSET_STEP_MS)}
+                      disabled={audioOffsetMs >= AUDIO_OFFSET_MAX_MS}
+                      className="px-btn px-1.5 py-0 text-[10px] disabled:opacity-35"
+                    >
+                      +10
+                    </button>
+                  </div>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
@@ -3352,8 +3557,16 @@ export function FurryRhythmModal({
             </div>
           </div>
 
-          {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas (Mobile/Touch Only) */}
-          <div className="grid w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none md:hidden">
+          {/* Clickable / Touchable 4-Key Neon Arcade Pads below Canvas (Coarse-Pointer Touch / Manual Toggle Only) */}
+          <div
+            className={`${
+              showTouchPads
+                ? 'grid'
+                : hud.phase === 'playing'
+                ? 'hidden [@media(pointer:coarse)]:grid'
+                : 'hidden'
+            } w-full max-w-[720px] shrink-0 grid-cols-4 gap-2 select-none`}
+          >
             {LANES.map((lane) => {
               const isDown = activePadVisual[lane.lane];
               return (

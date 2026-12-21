@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Undo2, X } from 'lucide-react';
+import { Eye, Undo2, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   COZY_ROOM_PRESETS,
@@ -251,11 +251,13 @@ export function RoomDecoratorModal({
   const [lastRecipeIndex, setLastRecipeIndex] = useState<number | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<PresetUndoEntry[]>([]);
+  const [isPeekPreview, setIsPeekPreview] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setUndoStack([]);
       setStatusToast(null);
+      setIsPeekPreview(false);
     }
   }, [open]);
 
@@ -273,6 +275,12 @@ export function RoomDecoratorModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        if (isPeekPreview) {
+          e.preventDefault();
+          setIsPeekPreview(false);
+          soundEngine.playClick();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           modalRef.current.removeAttribute('data-px-fullscreen');
@@ -295,7 +303,7 @@ export function RoomDecoratorModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, undoStack.length, handleUndoPreset]);
+  }, [open, onClose, undoStack.length, handleUndoPreset, isPeekPreview]);
 
   const decorSummary = useMemo(() => {
     const counts = new Map<FurnitureStyleId, number>();
@@ -389,6 +397,13 @@ export function RoomDecoratorModal({
       setStatusToast('该家具系列暂未解锁');
       return;
     }
+    if (decor[key] === style) {
+      soundEngine.playClick();
+      return;
+    }
+    const itemMeta = SINGLE_ITEMS.find((it) => it.key === key);
+    const themeMeta = THEME_SETS.find((t) => t.id === style);
+    pushUndoSnapshot(`${itemMeta?.shortLabel ?? key}·${themeMeta?.shortName ?? style}`);
     soundEngine.playClick();
     setStatusToast(null);
     onChangeDecor({ ...decor, [key]: style });
@@ -414,15 +429,47 @@ export function RoomDecoratorModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1 sm:p-1.5"
-      onClick={onClose}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-1 transition-colors duration-200 sm:p-1.5 ${
+        isPeekPreview ? 'bg-black/10' : 'bg-black/60'
+      }`}
+      onClick={() => {
+        if (isPeekPreview) {
+          soundEngine.playClick();
+          setIsPeekPreview(false);
+          return;
+        }
+        onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="room-decorator-title"
     >
+      {isPeekPreview && (
+        <div
+          className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 border-2 border-[#2a170b] bg-[#fae094] px-3 py-1.5 text-xs font-black text-[#2a170b] shadow-[3px_3px_0_0_#2a170b]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="whitespace-nowrap">透视预览中 · 实时欣赏小屋</span>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playClick();
+              setIsPeekPreview(false);
+            }}
+            className="px-btn px-btn-accent !min-h-[24px] !px-2.5 !py-0.5 text-[11px]"
+          >
+            <PixelUiIcon name="decor" size={12} />
+            <span>返回装修</span>
+          </button>
+        </div>
+      )}
+
       <div
         ref={modalRef}
-        className="px-modal max-h-[97dvh] w-full max-w-6xl"
+        className={`px-modal max-h-[97dvh] w-full max-w-6xl transition-opacity duration-200 ${
+          isPeekPreview ? 'pointer-events-none opacity-15' : 'opacity-100'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Strictly Single-Line Header (zero <p> subtitle) */}
@@ -466,6 +513,22 @@ export function RoomDecoratorModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick();
+                setIsPeekPreview((prev) => !prev);
+              }}
+              aria-pressed={isPeekPreview}
+              data-active={isPeekPreview ? 'true' : undefined}
+              className={`px-btn !min-h-[26px] !px-2.5 !py-0.5 text-[11px] ${
+                isPeekPreview ? 'px-btn-accent' : ''
+              }`}
+              title="暂时淡化窗口，透视查看背后实时小屋装修效果"
+            >
+              <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>透视预览</span>
+            </button>
             <button
               type="button"
               onClick={applyRandomMix}
@@ -573,8 +636,8 @@ export function RoomDecoratorModal({
                 disabled={!latestUndoEntry}
                 title={
                   latestUndoEntry
-                    ? `恢复到应用「${latestUndoEntry.label}」前的布局（Ctrl+Z，共 ${undoStack.length} 步可撤销）`
-                    : '应用任意预设或主题后，可在此 1 键恢复原布局'
+                    ? `恢复到「${latestUndoEntry.label}」前的布局（Ctrl+Z，共 ${undoStack.length} 步可撤销）`
+                    : '应用预设、整套主题或单件修改后，可在此 1 键恢复原布局'
                 }
                 className={`px-btn !min-h-[23px] !px-2 !py-0.5 text-[10px] [[data-px-fullscreen=true]_&]:!min-h-[28px] [[data-px-fullscreen=true]_&]:!px-3 [[data-px-fullscreen=true]_&]:text-[11px] ${
                   latestUndoEntry
@@ -584,7 +647,7 @@ export function RoomDecoratorModal({
               >
                 <Undo2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>
-                  撤销上一步预设
+                  撤销上一步
                   {undoStack.length > 1 ? ` (${undoStack.length})` : ''}
                 </span>
               </button>
@@ -865,7 +928,7 @@ export function RoomDecoratorModal({
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#593318] sm:text-[11px]">
             <PixelUiIcon name="guide" size={12} />
             <span>
-              变动实时保存 · 预设支持一键撤销（
+              变动实时保存 · 单件与预设变动均支持撤销（
               <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[9px] font-black text-[#3b210e]">
                 Ctrl+Z
               </kbd>

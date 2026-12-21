@@ -48,6 +48,7 @@ interface BaseCommandEntry {
   subtitle: string;
   category: CommandCategory;
   keywords: string;
+  primaryAliases?: readonly string[];
   badge?: string;
 }
 
@@ -239,6 +240,11 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({
   category: '地区传送',
   badge: ZONE_EXTRA_KEYWORDS[z.id].badge,
   keywords: `${z.id} ${z.name} ${z.desc} ${z.group} ${ZONE_EXTRA_KEYWORDS[z.id].keywords}`,
+  ...(z.id === 'arcade'
+    ? {
+        primaryAliases: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
+      }
+    : {}),
 }));
 
 function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
@@ -328,6 +334,18 @@ const ACTION_ENTRIES: CommandEntry[] = [
       : '25 款内置街机：6 室机关密室解谜、物理弹珠台、泡泡龙、21点、像素赛车、大富翁、斗地主、3D跑酷等',
     category: '特色玩法',
     badge: EDITION.hasStudyFeatures ? '29 款' : '25 款',
+    primaryAliases: [
+      '街机',
+      '电玩',
+      '电玩厅',
+      '街机厅',
+      '游艺厅',
+      '小游戏',
+      'arcade',
+      'jieji',
+      'dianwan',
+      'dianwanting',
+    ],
     keywords: EDITION.hasStudyFeatures
       ? 'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner youyiting dianwan dianwanting jieji xiaoyouxi 电玩 电玩厅 游艺厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌'
       : 'arcade game hub cipher vault pinball bubble blackjack racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner youyiting dianwan dianwanting jieji xiaoyouxi 电玩 电玩厅 游艺厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
@@ -688,6 +706,7 @@ function scoreEntry(entry: CommandEntry, tokens: string[]): number {
   const subtitle = entry.subtitle.toLowerCase();
   const keywords = entry.keywords.toLowerCase();
   const category = entry.category.toLowerCase();
+  const aliases = entry.primaryAliases?.map((a) => a.toLowerCase()) ?? [];
 
   let total = 0;
 
@@ -696,15 +715,21 @@ function scoreEntry(entry: CommandEntry, tokens: string[]): number {
 
     if (title === token) {
       best = 140;
+    } else if (aliases.includes(token)) {
+      best = 130;
     } else if (title.startsWith(token)) {
       best = 115;
+    } else if (aliases.some((alias) => alias.startsWith(token))) {
+      best = 110;
     } else if (title.includes(token)) {
       best = 95;
     } else if (keywords.includes(token)) {
-      // Bonus when token matches a keyword prefix (start of string or after space)
+      // Bonus when token matches a standalone keyword or keyword prefix
       const kwIdx = keywords.indexOf(token);
       const isWordStart = kwIdx === 0 || keywords[kwIdx - 1] === ' ';
-      best = isWordStart ? 82 : 68;
+      const endIdx = kwIdx + token.length;
+      const isWordEnd = endIdx === keywords.length || keywords[endIdx] === ' ';
+      best = isWordStart && isWordEnd ? 88 : isWordStart ? 82 : 68;
     } else if (subtitle.includes(token)) {
       best = 58;
     } else if (category.includes(token)) {
@@ -1081,8 +1106,8 @@ export function CommandPaletteModal({
               }}
               placeholder={
                 EDITION.hasStudyFeatures
-                  ? '搜索中文或拼音… 如 diaoyu / chufang / dilao / qiantong / 刷题 / 3D'
-                  : '搜索中文或拼音… 如 diaoyu / chufang / dilao / qiantong / ditu / 3D'
+                  ? '搜索地点、小游戏、工坊或刷题（支持拼音）...'
+                  : '搜索地点、小游戏、工坊或功能（支持拼音）...'
               }
               autoComplete="off"
               spellCheck={false}

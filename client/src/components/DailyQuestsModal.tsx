@@ -802,6 +802,9 @@ export function DailyQuestsModal({
               const isFlashing = recentClaimId === quest.id;
               const isClaimable = quest.claimable;
               const isClaimed = quest.claimed;
+              const displayedReward = isClaimed
+                ? (board.claimedAmounts?.[quest.def.id] ?? quest.def.rewardCoins)
+                : quest.def.rewardCoins;
 
               return (
                 <article
@@ -873,7 +876,7 @@ export function DailyQuestsModal({
                             : 'bg-[#fae094] text-[#381e0c]'
                         }`}
                       >
-                        <span>+{quest.def.rewardCoins}</span>
+                        <span>+{displayedReward}</span>
                         <PixelUiIcon name="honey" size={11} />
                       </span>
                     </div>
@@ -933,7 +936,7 @@ export function DailyQuestsModal({
                       {isClaimed ? (
                         <div className="flex w-full items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#dcfce7] px-2.5 py-1 text-xs font-black text-[#166534]">
                           <PixelUiIcon name="check" size={13} />
-                          <span>已盖章领奖 (+{quest.def.rewardCoins})</span>
+                          <span>已盖章领奖 (+{displayedReward})</span>
                           <PixelUiIcon name="honey" size={11} />
                         </div>
                       ) : isClaimable ? (
@@ -995,7 +998,11 @@ export function DailyQuestsModal({
                       <span>今日全勤大满贯宝箱</span>
                     </h3>
                     <span className="inline-flex items-center gap-1 border-2 border-[#2a170b] bg-[#fae094] px-1.5 py-[1px] text-[11px] font-black tabular-nums text-[#381e0c]">
-                      <span>+{board.grandChestReward}</span>
+                      <span>
+                        +{board.grandChestClaimed
+                          ? (board.grandChestClaimedAmount ?? board.grandChestReward)
+                          : board.grandChestReward}
+                      </span>
                       <PixelUiIcon name="honey" size={11} />
                     </span>
                     <span className="text-[10px] font-semibold text-[#fde59c]/85">
