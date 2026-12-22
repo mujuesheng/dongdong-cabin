@@ -105,8 +105,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     rescueStatus: null,
   };
 
+  private escapeListenerAttached = false;
+
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { hasError: true, error };
+  }
+
+  componentDidMount() {
+    this.syncEscapeListener();
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -116,6 +122,36 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
       this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
+    }
+    this.syncEscapeListener();
+  }
+
+  componentWillUnmount() {
+    if (typeof window !== 'undefined' && this.escapeListenerAttached) {
+      window.removeEventListener('keydown', this.handleEscapeKeyDown);
+      this.escapeListenerAttached = false;
+    }
+  }
+
+  private handleEscapeKeyDown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    if (e.key !== 'Escape') return;
+    if (!this.props.overlay || !this.state.hasError || !this.props.onClose) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
+    this.props.onClose();
+  };
+
+  private syncEscapeListener() {
+    if (typeof window === 'undefined') return;
+    const shouldListen = Boolean(this.props.overlay && this.state.hasError && this.props.onClose);
+    if (shouldListen && !this.escapeListenerAttached) {
+      window.addEventListener('keydown', this.handleEscapeKeyDown);
+      this.escapeListenerAttached = true;
+    } else if (!shouldListen && this.escapeListenerAttached) {
+      window.removeEventListener('keydown', this.handleEscapeKeyDown);
+      this.escapeListenerAttached = false;
     }
   }
 
@@ -211,8 +247,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         : 'mx-auto flex h-full min-h-[55vh] w-full items-center justify-center p-4 sm:p-6';
 
     return (
-      <div className={containerClass} role="alert" aria-live="polite">
+      <div
+        className={containerClass}
+        role={overlay ? 'dialog' : 'alert'}
+        aria-modal={overlay ? 'true' : undefined}
+        aria-label={overlay ? `${label}异常提示` : undefined}
+        aria-live={overlay ? undefined : 'polite'}
+      >
         <div
+          role={overlay ? 'alert' : undefined}
+          aria-live={overlay ? 'polite' : undefined}
           className={`stardew-wood relative w-full ${
             compact ? 'max-w-sm rounded-xl p-4' : 'max-w-md rounded-2xl p-6'
           } text-center`}

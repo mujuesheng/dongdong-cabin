@@ -537,15 +537,28 @@ class StudyAmbientSynth {
     this.clearActiveGraph();
     this.mode = mode;
 
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.masterGain = null;
+    }
+
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.0001;
-      this.masterGain.connect(this.ctx.destination);
+      try {
+        const ctx = new AudioCtx();
+        const masterGain = ctx.createGain();
+        masterGain.gain.value = 0.0001;
+        masterGain.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = masterGain;
+      } catch {
+        this.ctx = null;
+        this.masterGain = null;
+        return;
+      }
     }
 
     const ctx = this.ctx;

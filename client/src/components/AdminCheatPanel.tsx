@@ -61,6 +61,7 @@ import {
 } from '../lib/anomalyTrainData';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
 import { soundEngine } from '../lib/sound';
+import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 interface AdminCheatPanelProps {
   onNotify?: (msg: string) => void;
@@ -74,17 +75,21 @@ interface RawSaveItem {
 const HOLLOW_SAVE_KEY = 'dongdong_hollow_save_v1';
 
 function readAllDongdongSaves(): RawSaveItem[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
-  const items: RawSaveItem[] = [];
-  for (let i = 0; i < window.localStorage.length; i += 1) {
-    const k = window.localStorage.key(i);
-    if (!k) continue;
-    if (k.startsWith('dongdong_') || k.includes('hollow') || k.includes('cabin')) {
-      items.push({ key: k, value: window.localStorage.getItem(k) ?? '' });
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const items: RawSaveItem[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith('dongdong_') || k.includes('hollow') || k.includes('cabin')) {
+        items.push({ key: k, value: window.localStorage.getItem(k) ?? '' });
+      }
     }
+    items.sort((a, b) => a.key.localeCompare(b.key));
+    return items;
+  } catch {
+    return [];
   }
-  items.sort((a, b) => a.key.localeCompare(b.key));
-  return items;
 }
 
 export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
@@ -149,14 +154,14 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     const next = setTownHoneyCoins(target);
     soundEngine.playSecretUnlock();
     refreshAll();
-    flash(`已将通用蜜罐币设为 ${next.toLocaleString()} 🍯`);
+    flash(`已将通用蜜罐币设为 ${next.toLocaleString()} 蜜罐币`);
   };
 
   const handleAddCoins = (delta: number) => {
     const next = addTownHoneyCoins(delta);
     soundEngine.playSecretUnlock();
     refreshAll();
-    flash(`蜜罐币 ${delta >= 0 ? '+' : ''}${delta.toLocaleString()}，当前 ${next.toLocaleString()} 🍯`);
+    flash(`蜜罐币 ${delta >= 0 ? '+' : ''}${delta.toLocaleString()}，当前 ${next.toLocaleString()} 蜜罐币`);
   };
 
   const handleSaveDormStats = () => {
@@ -271,7 +276,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     }
     soundEngine.playClick();
     refreshAll();
-    flash(`副本状态已切换为：${nextVal ? '✨ 已净化' : '👻 未净化'}`);
+    flash(`副本状态已切换为：${nextVal ? '已净化' : '未净化'}`);
   };
 
   const handleSetAllMysteries = (nextVal: boolean) => {
@@ -279,7 +284,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       toggleMysteryClear(k, nextVal);
     });
     soundEngine.playSecretUnlock();
-    flash(nextVal ? '全部 6 大副本已设为【✨ 已净化】状态！' : '全部 6 大副本已重置为【👻 未净化】状态！');
+    flash(nextVal ? '全部 6 大副本已设为【已净化】状态！' : '全部 6 大副本已重置为【未净化】状态！');
   };
 
   const handleApplyRawJson = () => {
@@ -299,13 +304,13 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
     }
   };
 
-  const MYSTERY_ITEMS: { key: keyof typeof clears; emoji: string; label: string }[] = [
-    { key: 'manor', emoji: '❄️', label: '暴风雪山庄' },
-    { key: 'lighthouse', emoji: '🔦', label: '雾海灯塔' },
-    { key: 'maple', emoji: '🏮', label: '赤枫百鬼夜行' },
-    { key: 'zoo', emoji: '🦁', label: '404 动物园' },
-    { key: 'ship', emoji: '🏴‍☠️', label: '星潮幽灵船' },
-    { key: 'train', emoji: '🚂', label: 'K404 列车' },
+  const MYSTERY_ITEMS: { key: keyof typeof clears; icon: PixelUiIconName; label: string }[] = [
+    { key: 'manor', icon: 'winter', label: '暴风雪山庄' },
+    { key: 'lighthouse', icon: 'compass', label: '雾海灯塔' },
+    { key: 'maple', icon: 'autumn', label: '赤枫百鬼夜行' },
+    { key: 'zoo', icon: 'paw', label: '404 动物园' },
+    { key: 'ship', icon: 'skull', label: '星潮幽灵船' },
+    { key: 'train', icon: 'map', label: 'K404 列车' },
   ];
 
   return (
@@ -319,14 +324,17 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         </div>
       )}
 
-      {/* 1. 💰 通用蜜罐币任意数值修改 */}
+      {/* 1. 通用蜜罐币任意数值修改 */}
       <div className="px-modal">
         <div className="px-modal-head">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
             <Coins className="h-4 w-4 text-[#f7df99]" />
             <span>蜜罐币数值控制台（全镇 / 农场 / 扭蛋 / 宿舍通用）</span>
           </div>
-          <span className="px-plate">🍯 {coins.toLocaleString()}</span>
+          <span className="px-plate inline-flex items-center gap-1">
+            <PixelUiIcon name="honey" size={14} />
+            <span>{coins.toLocaleString()}</span>
+          </span>
         </div>
 
         <div className="space-y-3 p-4">
@@ -367,7 +375,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         </div>
       </div>
 
-      {/* 2. ⚔️ 一键全解 & 战绩数值修改 */}
+      {/* 2. 一键全解 & 战绩数值修改 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="px-modal">
           <div className="px-modal-head">
@@ -448,11 +456,12 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         </div>
       </div>
 
-      {/* 3. 👻 6 大副本净化状态自由切换 */}
+      {/* 3. 6 大副本净化状态自由切换 */}
       <div className="px-modal">
         <div className="px-modal-head flex-wrap">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
-            <span>👻 副本净化状态总控</span>
+            <PixelUiIcon name="skull" size={15} />
+            <span>副本净化状态总控</span>
           </div>
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => handleSetAllMysteries(true)} className="px-btn px-btn-accent">
@@ -475,11 +484,13 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
                 data-active={done}
                 className="px-card flex items-center justify-between gap-2 px-3 py-2 text-left transition hover:brightness-110"
               >
-                <span className="truncate text-xs font-black">
-                  {item.emoji} {item.label}
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black">
+                  <PixelUiIcon name={item.icon} size={14} />
+                  <span className="truncate">{item.label}</span>
                 </span>
-                <span className="px-plate text-[10px]">
-                  {done ? '✨ 已净化' : '未净化'}
+                <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+                  {done && <PixelUiIcon name="sparkle" size={11} />}
+                  <span>{done ? '已净化' : '未净化'}</span>
                 </span>
               </button>
             );
@@ -487,7 +498,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         </div>
       </div>
 
-      {/* 4. 🔧 高级存档编辑器 (任意 localStorage 字段实时改写) */}
+      {/* 4. 高级存档编辑器 (任意 localStorage 字段实时改写) */}
       <div className="px-modal">
         <div className="px-modal-head">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">

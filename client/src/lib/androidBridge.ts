@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { EDITION } from './editionConfig';
 
 const EXIT_DOUBLE_PRESS_WINDOW_MS = 2000;
 const TOAST_ELEMENT_ID = 'dd-android-back-toast';
@@ -193,6 +194,6 @@ export function initAndroidBridge(): void {
     }
 
     lastBackPressAt = now;
-    showExitToast('再按一次返回键退出《东东的小屋》');
+    showExitToast(`再按一次返回键退出《${EDITION.appTitle}》`);
   });
 }

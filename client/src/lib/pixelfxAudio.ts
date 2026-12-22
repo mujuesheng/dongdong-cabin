@@ -158,22 +158,39 @@ class PixelFxAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.warmFilter = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let ctx: AudioContext;
       try {
-        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+        ctx = new AudioCtx({ latencyHint: 'interactive' });
       } catch {
-        this.ctx = new AudioCtx();
+        try {
+          ctx = new AudioCtx();
+        } catch {
+          return null;
+        }
       }
-      // Warm analog low-pass bus: removes shrill 3kHz-10kHz 8-bit fizz so combat SFX sit warmly below BGM
-      this.warmFilter = this.ctx.createBiquadFilter();
-      this.warmFilter.type = 'lowpass';
-      this.warmFilter.frequency.setValueAtTime(2050, this.ctx.currentTime);
-      this.warmFilter.Q.setValueAtTime(0.65, this.ctx.currentTime);
-      this.warmFilter.connect(this.ctx.destination);
+      try {
+        // Warm analog low-pass bus: removes shrill 3kHz-10kHz 8-bit fizz so combat SFX sit warmly below BGM
+        const warmFilter = ctx.createBiquadFilter();
+        warmFilter.type = 'lowpass';
+        warmFilter.frequency.setValueAtTime(2050, ctx.currentTime);
+        warmFilter.Q.setValueAtTime(0.65, ctx.currentTime);
+        warmFilter.connect(ctx.destination);
+        this.ctx = ctx;
+        this.warmFilter = warmFilter;
+      } catch {
+        this.ctx = null;
+        this.warmFilter = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});

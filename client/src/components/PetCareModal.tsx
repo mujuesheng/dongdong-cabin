@@ -595,7 +595,7 @@ export function PetCareModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.repeat) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
       if (
         event.key === 'Escape' &&
         !event.altKey &&
@@ -611,6 +611,7 @@ export function PetCareModal({
           return;
         }
         event.preventDefault();
+        event.stopPropagation();
         soundEngine.playClick();
         onClose();
       }

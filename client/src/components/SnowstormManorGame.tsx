@@ -1554,12 +1554,22 @@ export function SnowstormManorGame({
     stageMode,
   ]);
 
-  // Pause held walk keys when opening Story Backlog or Exit Confirm
+  // Pause held walk keys when opening Notebook, Story Backlog, Exit Confirm, Minigame, or other overlays
   useEffect(() => {
-    if (!showBacklog && !exitConfirmOpen) return;
+    if (
+      !showNotebook &&
+      !showBacklog &&
+      !exitConfirmOpen &&
+      !mobileMenuOpen &&
+      activeMinigame === null &&
+      activeDeathId === null &&
+      !showWineTrapPrompt
+    ) {
+      return;
+    }
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog, exitConfirmOpen]);
+  }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
   const handleConfirmReturnToLobby = useCallback(() => {
     setExitConfirmOpen(false);
@@ -1694,9 +1704,19 @@ export function SnowstormManorGame({
       if (activeMinigame !== null || activeDeathId !== null) return;
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+      const inInteractiveControl = Boolean(
+        target?.closest('button, a[href], summary, [role="button"]')
+      );
 
       if (exitConfirmOpen) {
-        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+        if (
+          !inInteractiveControl &&
+          !e.repeat &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key === 'Enter'
+        ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -1751,19 +1771,20 @@ export function SnowstormManorGame({
       }
 
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-        if (showBacklog || showWineTrapPrompt) return;
+        if (showNotebook || showBacklog || mobileMenuOpen || showWineTrapPrompt) return;
         e.preventDefault();
         closeHeaderDetails();
-        setShowNotebook((v) => {
-          if (!v && !muted) horrorAudio.playPaperRustle();
-          return !v;
-        });
+        if (!muted) horrorAudio.playPaperRustle();
+        setShowNotebook(true);
         return;
       }
 
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           advanceBeat();
@@ -1785,6 +1806,9 @@ export function SnowstormManorGame({
         s.pendingExitRoom = null;
         s.pendingMechanism = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         e.preventDefault();
         const room = MANOR_ROOMS[s.roomId];
         if (s.nearbyHotspotId) {
@@ -1817,11 +1841,18 @@ export function SnowstormManorGame({
       }
     };
 
+    const onBlur = () => {
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     activeDeathId,

@@ -1270,7 +1270,7 @@ export function DungeonTouchControls({
         paddingLeft: 'env(safe-area-inset-left, 0px)',
       }}
       className={`game-no-select fixed inset-0 select-none ${
-        editMode ? 'pointer-events-auto z-[92]' : 'pointer-events-none z-30'
+        editMode ? 'pointer-events-auto z-[84]' : 'pointer-events-none z-30'
       } ${className}`}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -1632,7 +1632,7 @@ export function DungeonTouchControls({
             width: 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
             maxHeight: 'calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           }}
-          className="stardew-wood pointer-events-auto absolute left-1/2 z-[96] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
+          className="stardew-wood pointer-events-auto absolute left-1/2 z-[86] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
         >
           {/* Header Row */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1">

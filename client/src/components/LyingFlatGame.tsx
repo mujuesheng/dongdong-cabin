@@ -3303,7 +3303,13 @@ export function LyingFlatGame({
         codexOpenRef.current ||
         topMenuOpenRef.current ||
         editingTouchLayoutRef.current ||
-        buildModalPaused;
+        buildModalPaused ||
+        hasExternalDialog();
+
+      if (isPausedByModal) {
+        sim.keys.clear();
+        clearTouchMovementKeys();
+      }
 
       if (sim.hitstopMs > 0) {
         sim.hitstopMs = Math.max(0, Math.min(75, sim.hitstopMs) - dtMs);
@@ -5799,110 +5805,45 @@ export function LyingFlatGame({
     >
       {/* Top Slim Pixel Stage Header Bar */}
       <div
-        className={`px-stage-header flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3 ${
+        className={`px-stage-header flex items-start justify-between gap-1.5 px-2 py-1 sm:items-center sm:px-2.5 ${
           topMenuOpen ? 'z-[75]' : 'z-30'
         }`}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap md:flex-wrap md:overflow-visible">
+        <div className="flex min-w-0 max-w-[calc(100%-170px)] flex-1 flex-wrap items-center gap-1">
           <span
-            className={`px-plate shrink-0 text-[11px] sm:text-xs ${
+            className={`px-plate shrink-0 !px-2 !py-0.5 text-[11px] sm:text-xs ${
               isHunterMode ? 'border-rose-500 text-rose-200' : 'text-[var(--px-head-fg)]'
             }`}
           >
-            <PixelUiIcon name={isHunterMode ? 'skull' : 'star'} size={14} />
-            <span className="sm:hidden">{isHunterMode ? '猎梦者' : '灵夜宿舍'}</span>
-            <span className="hidden sm:inline">
+            <PixelUiIcon name={isHunterMode ? 'skull' : 'star'} size={13} />
+            <span className="lg:hidden">{isHunterMode ? '猎梦者' : '灵夜宿舍'}</span>
+            <span className="hidden lg:inline">
               {isHunterMode ? '猎梦者模式' : '灵夜宿舍防线'}
             </span>
           </span>
-          <span className="px-plate hidden shrink-0 text-[10px] text-violet-200 xl:inline-flex">
+          <span className="px-plate hidden shrink-0 !px-2 !py-0.5 text-[11px] text-violet-200 2xl:inline-flex">
             <PixelUiIcon name="map" size={13} />
             <span>{activeMapMeta.name}</span>
           </span>
-          {hud.phase === 'playing' && !isHunterMode && (
-            <>
-              <span className="px-plate shrink-0 text-[11px] tabular-nums text-amber-200 sm:text-xs">
-                <PixelUiIcon name="coin" size={14} />
-                <span>{hud.gold}</span>
-              </span>
-              <span className="px-plate shrink-0 text-[11px] tabular-nums text-sky-200 sm:text-xs">
-                <PixelUiIcon name="sparkle" size={14} />
-                <span>{hud.power}</span>
-              </span>
-              {hud.inBed && (
-                <span
-                  title={`实时净产率：金币 +${formatCompactRate(hud.goldPerSec)}/s（床铺 +${formatCompactRate(hud.bedGoldPerSec)}/s${
-                    hud.mineGoldPerSec > 0
-                      ? ` · 矿机×${hud.mineCount} +${formatCompactRate(hud.mineGoldPerSec)}/s`
-                      : ''
-                  }） · 电力 +${formatCompactRate(hud.powerPerSec)}/s${
-                    hud.consoleCount > 0
-                      ? `（游戏机×${hud.consoleCount}）`
-                      : '（建造游戏机产电）'
-                  }`}
-                  className="px-plate shrink-0 gap-1.5 border-emerald-500/45 text-[10px] tabular-nums sm:text-[11px]"
-                >
-                  <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
-                    <PixelUiIcon name="coin" size={11} />
-                    <span>+{formatCompactRate(hud.goldPerSec)}/s</span>
-                  </span>
-                  <span className="text-[var(--px-muted)]/70">/</span>
-                  <span
-                    className={`inline-flex items-center gap-0.5 font-black ${
-                      hud.powerPerSec > 0 ? 'text-sky-300' : 'text-[var(--px-muted)]'
-                    }`}
-                  >
-                    <PixelUiIcon name="sparkle" size={11} />
-                    <span>+{formatCompactRate(hud.powerPerSec)}/s</span>
-                  </span>
-                </span>
-              )}
-              {hud.inBed && (
-                <span className="px-plate !max-w-none shrink-0 whitespace-nowrap text-[10px] tabular-nums text-emerald-200 sm:text-[11px]">
-                  <PixelUiIcon name="door" size={13} />
-                  {hud.playerRoomName} · 门 {hud.doorHp}/{hud.doorMaxHp}
-                </span>
-              )}
-            </>
-          )}
-          {hud.phase === 'playing' && isHunterMode && (
-            <>
-              <span className="px-plate shrink-0 text-[11px] text-rose-200 sm:text-xs">
-                <PixelUiIcon name="skull" size={14} />
-                Lv.{hud.hunterLevel}
-                <span className="text-[10px] font-bold text-rose-300/85">
-                  XP {hud.hunterXp}/{hud.hunterXpToNext}
-                </span>
-              </span>
-              <span className="px-plate shrink-0 text-[11px] text-red-200 sm:text-xs">
-                <PixelUiIcon name="heart" size={14} />
-                {hud.hunterHp}/{hud.hunterMaxHp}
-              </span>
-              <span className="px-plate shrink-0 text-[10px] text-fuchsia-200 sm:text-[11px]">
-                <PixelUiIcon name="warning" size={13} />
-                {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
-              </span>
-            </>
-          )}
 
-          {/* Center Status: Countdown OR Dawn Clock + Hunter Milestone Threat Badge */}
+          {/* Priority Status: Ghost Countdown / Dawn Clock + Hunter Milestone Threat Badge (always first & clear of right controls) */}
           {hud.phase === 'playing' && (
-            <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-black sm:ml-auto sm:text-xs">
+            <div className="flex shrink-0 flex-wrap items-center gap-1 text-[11px] font-black">
               {hud.countdownSec > 0 ? (
-                <span className="px-plate motion-safe:animate-pulse border-rose-500 text-rose-200 tabular-nums">
-                  <PixelUiIcon name="clock" size={14} />
+                <span className="px-plate !max-w-none shrink-0 whitespace-nowrap border-rose-500 bg-rose-950/90 !px-2 !py-0.5 text-rose-100 tabular-nums">
+                  <PixelUiIcon name="clock" size={13} />
                   {isHunterMode
                     ? `${hud.countdownSec}s 后开猎`
                     : `猛鬼 Lv.${hud.hunterLevel} · ${hud.countdownSec}s 后出击`}
                 </span>
               ) : isHunterMode ? (
                 <>
-                  <span className="px-plate text-amber-200 tabular-nums">
-                    <PixelUiIcon name="sun" size={14} />
+                  <span className="px-plate shrink-0 whitespace-nowrap !px-1.5 !py-0.5 text-amber-200 tabular-nums">
+                    <PixelUiIcon name="sun" size={13} />
                     {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                   </span>
-                  <span className="px-plate text-rose-200 tabular-nums">
-                    <PixelUiIcon name="door" size={14} />
+                  <span className="px-plate shrink-0 whitespace-nowrap !px-1.5 !py-0.5 text-rose-200 tabular-nums">
+                    <PixelUiIcon name="door" size={13} />
                     剩 {hud.aliveHumans} 间
                   </span>
                 </>
@@ -5928,13 +5869,13 @@ export function LyingFlatGame({
                           syncHudNow();
                         }}
                         title={`暗影猎梦者 Lv.${hud.hunterLevel} · HP ${hud.hunterHp}/${hud.hunterMaxHp} · 升级进度 ${hud.hunterXp}/${hud.hunterXpToNext} (${hud.hunterXpPct}%) · 下一阶段 Lv.${nextMilestone.level} ${nextMilestone.label}（点击切换猛鬼视角 [G]）`}
-                        className={`px-plate cursor-pointer gap-1.5 tabular-nums transition hover:brightness-115 ${
+                        className={`px-plate !max-w-none shrink-0 cursor-pointer gap-1 whitespace-nowrap !px-1.5 !py-0.5 tabular-nums transition hover:brightness-115 ${
                           hud.hunterAttackingPlayer
-                            ? 'motion-safe:animate-pulse !border-rose-400 !bg-rose-950/85 text-rose-100'
+                            ? '!border-rose-400 !bg-rose-950/90 text-rose-100'
                             : hud.hunterApproachingPlayer
-                              ? 'motion-safe:animate-pulse !border-amber-400/90 text-amber-100'
+                              ? '!border-amber-400/90 !bg-amber-950/85 text-amber-100'
                               : hud.hunterUpgradingSoon
-                                ? 'motion-safe:animate-pulse !border-fuchsia-400/90 text-fuchsia-100'
+                                ? '!border-fuchsia-400/90 !bg-fuchsia-950/85 text-fuchsia-100'
                                 : 'text-rose-200'
                         }`}
                       >
@@ -5944,14 +5885,14 @@ export function LyingFlatGame({
                               ? 'warning'
                               : 'skull'
                           }
-                          size={14}
+                          size={13}
                         />
                         <span>猛鬼 Lv.{hud.hunterLevel}</span>
-                        <span className="text-[10px] font-bold opacity-90">
+                        <span className="text-[11px] font-bold opacity-90">
                           {hud.hunterHp}/{hud.hunterMaxHp}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-[2px] border px-1 py-0.2 text-[9px] font-black ${
+                          className={`inline-flex items-center gap-1 rounded-[2px] border px-1 py-0.5 text-[11px] font-black leading-none ${
                             hud.hunterAttackingPlayer
                               ? 'border-rose-300/80 bg-rose-500/35 text-rose-50'
                               : hud.hunterApproachingPlayer
@@ -5964,23 +5905,23 @@ export function LyingFlatGame({
                           }`}
                         >
                           <span>{threatTag}</span>
-                          <span className="hidden opacity-85 lg:inline">{hud.hunterXpPct}%</span>
+                          <span className="hidden opacity-85 2xl:inline">{hud.hunterXpPct}%</span>
                         </span>
                       </button>
                     );
                   })()}
                   {hud.mode === 'classic' ? (
-                    <span className="px-plate text-amber-200 tabular-nums">
-                      <PixelUiIcon name="sun" size={14} />
+                    <span className="px-plate shrink-0 whitespace-nowrap !px-1.5 !py-0.5 text-amber-200 tabular-nums">
+                      <PixelUiIcon name="sun" size={13} />
                       {dawnMin}:{dawnSec < 10 ? `0${dawnSec}` : dawnSec}
                     </span>
                   ) : (
-                    <span className="px-plate text-fuchsia-200 tabular-nums">
-                      <PixelUiIcon name="sword" size={14} />
+                    <span className="px-plate shrink-0 whitespace-nowrap !px-1.5 !py-0.5 text-fuchsia-200 tabular-nums">
+                      <PixelUiIcon name="sword" size={13} />
                       第 {hud.wave} 波
                     </span>
                   )}
-                  <span className="px-plate hidden text-[10px] tabular-nums text-[var(--px-muted)] xl:inline-flex">
+                  <span className="px-plate hidden shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-[var(--px-muted)] 2xl:inline-flex">
                     存活 {hud.aliveHumans} · 伥鬼 {hud.minionsCount}
                   </span>
                 </>
@@ -5988,7 +5929,7 @@ export function LyingFlatGame({
               {hud.turretStunSec > 0 && (
                 <span
                   title="暗影猎梦者释放了震慑咆哮，所有炮台暂时停火！"
-                  className="px-plate motion-safe:animate-pulse !border-fuchsia-400/90 !bg-fuchsia-950/90 text-[10px] whitespace-nowrap text-fuchsia-100 tabular-nums"
+                  className="px-plate shrink-0 !border-fuchsia-400/90 !bg-fuchsia-950/90 !px-1.5 !py-0.5 text-[11px] whitespace-nowrap text-fuchsia-100 tabular-nums"
                 >
                   <PixelUiIcon name="sparkle" size={13} />
                   <span>停塔 {hud.turretStunSec}s</span>
@@ -5996,10 +5937,82 @@ export function LyingFlatGame({
               )}
             </div>
           )}
+
+          {hud.phase === 'playing' && !isHunterMode && (
+            <>
+              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-amber-200 sm:text-xs">
+                <PixelUiIcon name="coin" size={13} />
+                <span>{hud.gold}</span>
+              </span>
+              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] tabular-nums text-sky-200 sm:text-xs">
+                <PixelUiIcon name="sparkle" size={13} />
+                <span>{hud.power}</span>
+              </span>
+              {hud.inBed && (
+                <span
+                  title={`${hud.playerRoomName} · 房门生命 ${hud.doorHp}/${hud.doorMaxHp}`}
+                  className="px-plate !max-w-none shrink-0 items-center gap-1 whitespace-nowrap !px-1.5 !py-0.5 text-[11px] tabular-nums text-emerald-200"
+                >
+                  <PixelUiIcon name="door" size={13} />
+                  <span className="max-w-[78px] truncate">{hud.playerRoomName}</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono font-black text-emerald-100">
+                    · 门 {hud.doorHp}/{hud.doorMaxHp}
+                  </span>
+                </span>
+              )}
+              {hud.inBed && (
+                <span
+                  title={`实时净产率：金币 +${formatCompactRate(hud.goldPerSec)}/s（床铺 +${formatCompactRate(hud.bedGoldPerSec)}/s${
+                    hud.mineGoldPerSec > 0
+                      ? ` · 矿机×${hud.mineCount} +${formatCompactRate(hud.mineGoldPerSec)}/s`
+                      : ''
+                  }） · 电力 +${formatCompactRate(hud.powerPerSec)}/s${
+                    hud.consoleCount > 0
+                      ? `（游戏机×${hud.consoleCount}）`
+                      : '（建造游戏机产电）'
+                  }`}
+                  className="px-plate shrink-0 gap-1 border-emerald-500/45 !px-1.5 !py-0.5 text-[11px] tabular-nums"
+                >
+                  <span className="inline-flex items-center gap-0.5 font-black text-amber-300">
+                    <PixelUiIcon name="coin" size={11} />
+                    <span>+{formatCompactRate(hud.goldPerSec)}/s</span>
+                  </span>
+                  <span className="text-[var(--px-muted)]/70">/</span>
+                  <span
+                    className={`inline-flex items-center gap-0.5 font-black ${
+                      hud.powerPerSec > 0 ? 'text-sky-300' : 'text-[var(--px-muted)]'
+                    }`}
+                  >
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span>+{formatCompactRate(hud.powerPerSec)}/s</span>
+                  </span>
+                </span>
+              )}
+            </>
+          )}
+          {hud.phase === 'playing' && isHunterMode && (
+            <>
+              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-rose-200 sm:text-xs">
+                <PixelUiIcon name="skull" size={13} />
+                Lv.{hud.hunterLevel}
+                <span className="text-[11px] font-bold text-rose-300/85">
+                  XP {hud.hunterXp}/{hud.hunterXpToNext}
+                </span>
+              </span>
+              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-red-200 sm:text-xs">
+                <PixelUiIcon name="heart" size={13} />
+                {hud.hunterHp}/{hud.hunterMaxHp}
+              </span>
+              <span className="px-plate shrink-0 !px-1.5 !py-0.5 text-[11px] text-fuchsia-200">
+                <PixelUiIcon name="warning" size={13} />
+                {hud.breachedRooms}/7 · 伥鬼 {hud.minionsCount}
+              </span>
+            </>
+          )}
         </div>
 
         {/* Right Controls: Slim BGM Toggle + Click-to-Expand Menu Popover */}
-        <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1.5">
+        <div ref={topMenuRef} className="relative flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={() => {
@@ -6007,10 +6020,10 @@ export function LyingFlatGame({
               lyingFlatBgm.toggleMute();
             }}
             title={`当前配乐：${bgmStatus.title}（${bgmStatus.moodLabel}）`}
-            className="px-btn"
+            className="px-btn !px-2"
           >
             <PixelUiIcon name={bgmStatus.muted ? 'mute' : 'volume'} size={14} />
-            <span className="hidden lg:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
+            <span className="hidden 2xl:inline">{bgmStatus.muted ? '静音' : bgmStatus.moodLabel}</span>
           </button>
 
           <button
@@ -6057,7 +6070,7 @@ export function LyingFlatGame({
                     <PixelUiIcon name="play" size={14} />
                     <span>继续守夜</span>
                   </span>
-                  <span className="rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[9px] font-black">
+                  <span className="rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[11px] font-black">
                     Esc
                   </span>
                 </button>
@@ -6076,7 +6089,7 @@ export function LyingFlatGame({
                   <span>触控</span>
                 </span>
                 <span
-                  className={`rounded-[2px] px-1.5 py-0.5 text-[9px] font-black ${
+                  className={`rounded-[2px] px-1.5 py-0.5 text-[11px] font-black ${
                     touchControlsEnabled
                       ? 'bg-emerald-400/25 text-emerald-200'
                       : 'bg-black/35 text-[var(--px-muted)]'
@@ -6096,7 +6109,7 @@ export function LyingFlatGame({
                   <PixelUiIcon name="settings" size={14} />
                   <span>摇杆布局</span>
                 </span>
-                <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[9px] font-black text-cyan-200">
+                <span className="rounded-[2px] bg-black/35 px-1 py-0.5 text-[11px] font-black text-cyan-200">
                   拖拽
                 </span>
               </button>
@@ -6192,20 +6205,20 @@ export function LyingFlatGame({
         {/* Live Camera Spectate Switcher + Free Zoom / Re-center Dock */}
         {hud.phase === 'playing' && hud.spectateTargets.length > 0 && (
           <div className="px-hud-bar !flex-col !items-stretch absolute top-2 left-2 z-20 max-w-[180px] gap-1 p-1.5 sm:top-2.5 sm:left-2.5 sm:max-w-[216px] lg:max-w-[248px]">
-            <div className="flex items-center justify-between gap-1.5 px-1 text-[9px] font-black text-amber-200">
+            <div className="flex items-center justify-between gap-1.5 px-1 text-[11px] font-black text-amber-200">
               <span className="inline-flex min-w-0 items-center gap-1 truncate">
                 <PixelUiIcon name="camera" size={12} />
                 <span className="truncate">视角 · {hud.activeSpectateLabel}</span>
               </span>
               <div className="flex shrink-0 items-center gap-1">
-                <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] lg:inline">
+                <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline">
                   拖拽/滚轮 · C
                 </span>
                 <button
                   type="button"
                   onClick={() => setCameraDockCollapsed((v) => !v)}
                   title={cameraDockCollapsed ? '展开视角切换面板' : '收起视角切换面板'}
-                  className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.2 text-[8px] font-black text-[var(--px-fg)] hover:border-amber-300"
+                  className="rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-badge-bg)] px-1 py-0.2 text-[11px] font-black text-[var(--px-fg)] hover:border-amber-300"
                 >
                   {cameraDockCollapsed ? '展开' : '收起'}
                 </button>
@@ -6220,7 +6233,7 @@ export function LyingFlatGame({
                       t.status === 'hunter'
                         ? 'bg-rose-500'
                         : t.status === 'underAttack'
-                          ? 'bg-red-500 animate-ping'
+                          ? 'bg-red-500'
                           : t.status === 'self'
                             ? 'bg-emerald-400'
                             : t.status === 'inBed'
@@ -6245,7 +6258,7 @@ export function LyingFlatGame({
                         disabled={t.status === 'dead'}
                         onClick={() => handleSelectSpectateTarget(t)}
                         title={`${t.label}${t.roomName ? ` · ${t.roomName}` : ''}`}
-                        className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[9px] font-black transition ${
+                        className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-black transition ${
                           t.status === 'dead'
                             ? 'cursor-not-allowed border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-slate-500 line-through opacity-60'
                             : isActive
@@ -6278,7 +6291,7 @@ export function LyingFlatGame({
                       type="button"
                       onClick={handleResetZoom}
                       title="点击切换默认缩放 (150%) / 全景 (100%)"
-                      className="px-btn !h-6 !min-h-0 min-w-[42px] !px-1.5 text-[10px] tabular-nums sm:!h-5 sm:text-[9px]"
+                      className="px-btn !h-6 !min-h-0 min-w-[42px] !px-1.5 text-[10px] tabular-nums sm:!h-5 sm:text-[11px]"
                     >
                       {Math.round(hud.zoom * 100)}%
                     </button>
@@ -6296,7 +6309,7 @@ export function LyingFlatGame({
                     type="button"
                     onClick={handleCenterOnSelf}
                     title={isHunterMode ? '回到猎梦者视角 (C 键)' : '回到自己视角 (C 键)'}
-                    className={`px-btn !h-6 !min-h-0 shrink-0 !px-1.5 text-[9px] sm:!h-5 ${
+                    className={`px-btn !h-6 !min-h-0 shrink-0 !px-1.5 text-[11px] sm:!h-5 ${
                       hud.activeSpectateKey === 'free' ||
                       (isHunterMode ? hud.activeSpectateKey !== 'hunter' : hud.activeSpectateKey !== 'self')
                         ? 'px-btn-accent'
@@ -6366,12 +6379,12 @@ export function LyingFlatGame({
         {/* Live Dormitory Global Radar Mini-Map (ALL 3 Modes!) */}
         {hud.phase === 'playing' && hud.radarRooms.length > 0 && (
           <div className="px-hud-bar !flex-col !items-stretch absolute top-2 right-2 z-20 p-1.5 sm:top-2.5 sm:right-2.5">
-            <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[9px] font-black text-violet-200">
+            <div className="mb-1 flex items-center justify-between gap-1.5 px-0.5 text-[11px] font-black text-violet-200">
               <span className="inline-flex items-center gap-1">
                 <PixelUiIcon name="map" size={12} />
                 <span>宿舍雷达</span>
               </span>
-              <span className="hidden text-[8px] font-semibold text-[var(--px-muted)] lg:inline">
+              <span className="hidden text-[11px] font-semibold text-[var(--px-muted)] lg:inline">
                 {isHunterMode ? '点击锁定' : '点击切视角'}
               </span>
             </div>
@@ -6426,7 +6439,7 @@ export function LyingFlatGame({
                   <g
                     key={rm.id}
                     onClick={() => handleRadarRoomClick(rm)}
-                    className={`cursor-pointer ${rm.status === 'attack' ? 'animate-pulse' : ''}`}
+                    className="cursor-pointer"
                   >
                     <title>
                       {rm.name}（
@@ -6500,7 +6513,6 @@ export function LyingFlatGame({
                     cy={hud.radarHunter.ty}
                     r={1.65}
                     fill="rgba(244, 63, 94, 0.35)"
-                    className="animate-ping"
                   />
                 )}
                 <circle
@@ -6513,7 +6525,7 @@ export function LyingFlatGame({
                 />
               </g>
             </svg>
-            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[8px] font-bold text-slate-400">
+            <div className="mt-1 flex items-center justify-between gap-1 px-0.5 text-[11px] font-bold text-slate-400">
               <span className="inline-flex items-center gap-0.5">
                 <i className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500" />
                 猎梦者
@@ -6672,11 +6684,11 @@ export function LyingFlatGame({
                           </span>
                         </div>
                         {isWaiting ? (
-                          <span className="rounded-full border border-slate-600/80 bg-slate-950/80 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-slate-400">
+                          <span className="rounded-full border border-slate-600/80 bg-slate-950/80 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-slate-400">
                             {hud.countdownSec}s
                           </span>
                         ) : isActive ? (
-                          <span className="animate-pulse rounded-full border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[9px] font-black tabular-nums text-amber-100">
+                          <span className="rounded-full border border-amber-200/90 bg-amber-300/25 px-1.5 py-0.5 text-[11px] font-black tabular-nums text-amber-100">
                             {sk.activeLabel} {activeText}
                           </span>
                         ) : isOnCd ? (
@@ -6685,14 +6697,14 @@ export function LyingFlatGame({
                           </span>
                         ) : (
                           <span
-                            className={`rounded-full border px-1.5 py-0.5 text-[9px] font-black tracking-wide ${sk.readyBadgeClass}`}
+                            className={`rounded-full border px-1.5 py-0.5 text-[11px] font-black tracking-wide ${sk.readyBadgeClass}`}
                           >
                             就绪!
                           </span>
                         )}
                       </div>
 
-                      <div className="relative z-10 mt-0.5 flex items-center justify-between gap-1 text-[9px] font-bold">
+                      <div className="relative z-10 mt-0.5 flex items-center justify-between gap-1 text-[11px] font-bold">
                         <span className={isReady || isActive ? 'opacity-90' : 'text-slate-400'}>
                           {sk.desc}
                         </span>
@@ -6761,7 +6773,7 @@ export function LyingFlatGame({
                           <PixelUiIcon name="clock" size={11} />
                           <span>选购中已暂停</span>
                         </span>
-                        <span className="hidden shrink-0 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] leading-none font-black whitespace-nowrap text-amber-300 md:inline">
+                        <span className="hidden shrink-0 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[11px] leading-none font-black whitespace-nowrap text-amber-300 md:inline">
                           [Q][E][R][F] 速建 · [Esc] 取消
                         </span>
                         {buildPreview && (
@@ -6776,7 +6788,7 @@ export function LyingFlatGame({
                               </span>
                             )}
                             <span
-                              className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              className={`rounded-[2px] border px-1 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                                 buildPreview.efficiencyBadge
                               )}`}
                             >
@@ -6848,14 +6860,14 @@ export function LyingFlatGame({
                         }`}
                       >
                         {quickKey !== null && (
-                          <span className="pointer-events-none absolute top-0.5 right-0.5 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 text-[8px] leading-tight font-black text-amber-300">
+                          <span className="pointer-events-none absolute top-0.5 right-0.5 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1 text-[11px] leading-tight font-black text-amber-300">
                             [{quickKey}]
                           </span>
                         )}
                         <PixelUiIcon name={iconName} size={16} />
                         <span className="mt-0.5 truncate text-[10px] font-black text-white">{name}</span>
-                        <span className="text-[8px] text-[var(--px-muted)]">{desc}</span>
-                        <span className="mt-0.5 inline-flex items-center gap-0.5 font-mono text-[9px] font-black text-amber-300">
+                        <span className="text-[11px] text-[var(--px-muted)]">{desc}</span>
+                        <span className="mt-0.5 inline-flex items-center gap-0.5 font-mono text-[11px] font-black text-amber-300">
                           <span>{cGold}</span>
                           <PixelUiIcon name="coin" size={9} />
                           {cPower > 0 && (
@@ -6903,7 +6915,7 @@ export function LyingFlatGame({
                               </span>
                             )}
                             <span
-                              className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                              className={`rounded-[2px] border px-1 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                                 upgradePreview.efficiencyBadge
                               )}`}
                             >
@@ -6930,7 +6942,7 @@ export function LyingFlatGame({
                               )}
                               <span>)</span>
                               <span
-                                className={`ml-0.5 rounded-[2px] border px-1 text-[9px] font-black ${
+                                className={`ml-0.5 rounded-[2px] border px-1 text-[11px] font-black ${
                                   canUp
                                     ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                                     : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300'
@@ -7014,7 +7026,7 @@ export function LyingFlatGame({
                             </span>
                           )}
                           <span
-                            className={`rounded-[2px] border px-1 py-0.5 text-[9px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
+                            className={`rounded-[2px] border px-1 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${getEfficiencyBadgeClass(
                               upgradePreview.efficiencyBadge
                             )}`}
                           >
@@ -7041,7 +7053,7 @@ export function LyingFlatGame({
                             )}
                             <span>)</span>
                             <span
-                              className={`ml-0.5 rounded-[2px] border px-1 text-[9px] font-black ${
+                              className={`ml-0.5 rounded-[2px] border px-1 text-[11px] font-black ${
                                 canUp
                                   ? 'border-slate-950/35 bg-slate-950/20 text-slate-950'
                                   : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-amber-300'
@@ -7064,7 +7076,7 @@ export function LyingFlatGame({
                         className="px-btn !text-rose-200"
                       >
                         <span>拆除回收</span>
-                        <span className="rounded-[2px] border border-rose-400/40 bg-rose-950/60 px-1 text-[9px] font-black text-rose-200">
+                        <span className="rounded-[2px] border border-rose-400/40 bg-rose-950/60 px-1 text-[11px] font-black text-rose-200">
                           [X/Del]
                         </span>
                       </button>
@@ -7196,9 +7208,9 @@ export function LyingFlatGame({
                         hud.selectedKind === 'door' ? 'ring-2 ring-sky-300/90' : ''
                       } ${
                         doorLowHp && canUpgradeDoor
-                          ? 'animate-pulse border-[var(--px-ink)] bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_var(--px-ink)] hover:brightness-108'
+                          ? 'border-amber-200 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[inset_0_2px_0_rgba(255,255,255,0.5),0_2px_0_0_var(--px-ink)] hover:brightness-108'
                           : doorLowHp
-                            ? 'animate-pulse border-amber-400 bg-amber-950/90 text-amber-100'
+                            ? 'border-amber-400 bg-amber-950/90 text-amber-100'
                             : !nextDoor
                               ? 'border-[var(--px-ink)] bg-sky-950/60 text-sky-200'
                               : canUpgradeDoor
@@ -7212,7 +7224,7 @@ export function LyingFlatGame({
                           <span>升级铁门</span>
                           {doorLowHp && (
                             <span
-                              className={`ml-1 rounded-[2px] px-1 py-0.2 text-[9px] font-black ${
+                              className={`ml-1 rounded-[2px] px-1 py-0.2 text-[11px] font-black ${
                                 canUpgradeDoor
                                   ? 'bg-slate-950/20 text-slate-950'
                                   : 'bg-amber-400/25 text-amber-200'
@@ -7282,7 +7294,7 @@ export function LyingFlatGame({
                           />
                         </div>
                         <span
-                          className={`text-[9px] font-black tabular-nums ${
+                          className={`text-[11px] font-black tabular-nums ${
                             canUpgradeDoor
                               ? 'text-slate-950'
                               : doorLowHp
@@ -7352,7 +7364,7 @@ export function LyingFlatGame({
                           <span className="text-[var(--px-muted)]">满血待命</span>
                         )}
                         {hud.repairStationCount > 0 && (doorDamaged || repairOnCd) && (
-                          <span className="text-[9px] opacity-85">台×{hud.repairStationCount}</span>
+                          <span className="text-[11px] opacity-85">台×{hud.repairStationCount}</span>
                         )}
                       </div>
 
@@ -7414,8 +7426,8 @@ export function LyingFlatGame({
         {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-1.5">
-            <div className="px-modal my-auto max-h-[calc(100%-8px)] w-full max-w-3xl">
-              <div className="px-modal-head flex-nowrap px-4 py-2 sm:px-5">
+            <div className="px-modal my-auto flex max-h-[calc(100%-8px)] w-full max-w-4xl flex-col overflow-hidden">
+              <div className="px-modal-head shrink-0 flex-nowrap px-4 py-2 sm:px-5">
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="star" size={18} />
                   <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
@@ -7424,7 +7436,7 @@ export function LyingFlatGame({
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span
-                    className="inline-flex shrink-0 items-center rounded-[2px] border border-amber-400/55 bg-amber-950/65 px-2 py-0.5 text-[10px] font-black whitespace-nowrap text-amber-200 tabular-nums"
+                    className="inline-flex shrink-0 items-center rounded-[2px] border border-amber-400/55 bg-amber-950/65 px-2 py-0.5 text-[11px] font-black whitespace-nowrap text-amber-200 tabular-nums"
                     title={`已三星精通 ${masterySummary.masteredMaps}/${DORM_MAPS.length} 张地图 · 累计胜场 ${masterySummary.totalWins}`}
                   >
                     地图精通 {masterySummary.totalStars}/{masterySummary.maxStars} ★
@@ -7441,7 +7453,7 @@ export function LyingFlatGame({
                 </div>
               </div>
 
-              <div className="overflow-y-auto p-3 text-center sm:px-4 sm:py-3 [@media(max-height:540px)]:p-2.5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 text-center sm:px-4 sm:py-2.5 [@media(max-height:540px)]:p-2">
                 <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2 sm:text-xs">
                   <span className="px-plate text-amber-200">
                     <PixelUiIcon name="honey" size={14} />
@@ -7462,13 +7474,13 @@ export function LyingFlatGame({
                 </div>
 
                 {/* Map Selector */}
-                <div className="mt-2.5 text-left">
+                <div className="mt-2 text-left">
                   <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-black text-violet-200">
                     <span className="inline-flex items-center gap-1.5">
                       <PixelUiIcon name="map" size={14} />
                       <span>选择宿舍地图</span>
                     </span>
-                    <span className="text-[10px] font-semibold text-[var(--px-muted)]">实时预览</span>
+                    <span className="text-[11px] font-semibold text-[var(--px-muted)]">实时预览</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {DORM_MAPS.map((m) => {
@@ -7482,25 +7494,16 @@ export function LyingFlatGame({
                           key={m.id}
                           type="button"
                           onClick={() => handleSelectMap(m.id)}
-                          className={`px-card flex flex-col justify-between gap-1.5 px-2.5 py-1.5 text-left transition ${
+                          className={`px-card flex flex-col justify-between gap-1.5 px-2.5 py-2 text-left transition ${
                             active
                               ? '!border-emerald-400 brightness-115'
                               : 'opacity-85 hover:opacity-100 hover:brightness-108'
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 text-xs font-black text-white">
-                                <PixelUiIcon name="map" size={14} />
-                                <span className="truncate">{m.name}</span>
-                              </div>
-                              <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
-                                {m.subtitle}
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
                               <span
-                                className={`rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[9px] font-black ${
+                                className={`inline-flex shrink-0 items-center rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[11px] font-black leading-none ${
                                   active
                                     ? 'bg-emerald-400 text-slate-950'
                                     : 'bg-[var(--px-badge-bg)] text-violet-200'
@@ -7509,18 +7512,27 @@ export function LyingFlatGame({
                                 {active ? (
                                   <span className="inline-flex items-center gap-0.5">
                                     <PixelUiIcon name="check" size={10} />
-                                    <span>已选</span>
+                                    <span>已选 · {m.badge}</span>
                                   </span>
                                 ) : (
                                   m.badge
                                 )}
                               </span>
-                              <span className="text-[9px] font-bold text-[var(--px-muted)]">
+                              <span className="shrink-0 font-mono text-[11px] font-bold text-slate-300">
                                 {m.roomCount}间
                               </span>
                             </div>
+                            <div className="flex items-start gap-1.5 text-[13px] leading-snug font-black text-white">
+                              <span className="mt-0.5 shrink-0">
+                                <PixelUiIcon name="map" size={14} />
+                              </span>
+                              <span className="min-w-0 break-words">{m.name}</span>
+                            </div>
+                            <div className="truncate text-[11px] leading-snug text-[var(--px-muted)]">
+                              {m.subtitle}
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between gap-1.5 border-t border-white/10 pt-1 text-[9px] font-bold tabular-nums">
+                          <div className="flex items-center justify-between gap-1.5 border-t border-white/10 pt-1 text-[11px] font-bold tabular-nums">
                             <span className="inline-flex items-center gap-1">
                               <span
                                 className="inline-flex items-center gap-0.5 tracking-tight"
@@ -7559,49 +7571,49 @@ export function LyingFlatGame({
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => startGame('classic')}
-                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
                     <div className="inline-flex items-center gap-1.5 text-sm font-black text-emerald-200">
                       <PixelUiIcon name="shield" size={16} />
                       <span>经典防守</span>
                     </div>
-                    <div className="mt-0.5 text-[10px] leading-snug font-bold text-emerald-100/80">
+                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-emerald-100/85">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('endless')}
-                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
                     <div className="inline-flex items-center gap-1.5 text-sm font-black text-fuchsia-200">
                       <PixelUiIcon name="sword" size={16} />
                       <span>无尽狂潮</span>
                     </div>
-                    <div className="mt-0.5 text-[10px] leading-snug font-bold text-fuchsia-100/80">
+                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-fuchsia-100/85">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('hunter')}
-                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-3 py-2.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
                     <div className="inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
                       <PixelUiIcon name="skull" size={16} />
                       <span>猎梦者模式</span>
                     </div>
-                    <div className="mt-0.5 text-[10px] leading-snug font-bold text-rose-100/80">
+                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-rose-100/85">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
                   </button>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 pb-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -7750,7 +7762,7 @@ export function LyingFlatGame({
                     className="px-btn px-btn-accent px-5 py-2 text-xs"
                   >
                     <span>再来一局</span>
-                    <span className="rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[9px] font-black text-slate-950">
+                    <span className="rounded-[2px] border border-slate-950/35 bg-slate-950/20 px-1 py-0.2 text-[11px] font-black text-slate-950">
                       [Enter/R]
                     </span>
                   </button>
@@ -7898,7 +7910,7 @@ export function LyingFlatGame({
                                 />
                                 <span className="truncate">{u.name}</span>
                                 {isNewPerk && (
-                                  <span className="px-plate shrink-0 text-[9px] text-sky-200">
+                                  <span className="px-plate shrink-0 text-[11px] text-sky-200">
                                     新天赋
                                   </span>
                                 )}
@@ -8152,11 +8164,11 @@ export function LyingFlatGame({
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                     <span>防御炮台</span>
-                                    <span className="rounded-[2px] bg-rose-500/25 px-1 py-0.2 text-[9px] font-bold text-rose-200">
+                                    <span className="rounded-[2px] bg-rose-500/25 px-1 py-0.2 text-[11px] font-bold text-rose-200">
                                       Lv.1~{MAX_TURRET_LEVEL}
                                     </span>
                                   </div>
-                                  <div className="truncate text-[9px] font-semibold text-[var(--px-muted)]">
+                                  <div className="truncate text-[11px] font-semibold text-[var(--px-muted)]">
                                     {lv1.name} → {lvMax.name}
                                   </div>
                                 </div>
@@ -8166,24 +8178,24 @@ export function LyingFlatGame({
                                   <span>{lv1.costGold}</span>
                                   <PixelUiIcon name="coin" size={10} />
                                 </div>
-                                <div className="flex items-center justify-end gap-0.5 text-[8px] text-sky-300">
+                                <div className="flex items-center justify-end gap-0.5 text-[11px] text-sky-300">
                                   <span>Lv.5+需</span>
                                   <PixelUiIcon name="sparkle" size={8} />
                                 </div>
                               </div>
                             </div>
-                            <div className="mt-1.5 flex flex-wrap gap-1 text-[9px] font-bold">
-                              <span className="px-plate text-[9px] text-amber-200">
+                            <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
+                              <span className="px-plate text-[11px] text-amber-200">
                                 伤害 {lv1.damage}→{lvMax.damage}
                               </span>
-                              <span className="px-plate text-[9px] text-emerald-200">
+                              <span className="px-plate text-[11px] text-emerald-200">
                                 DPS {lv1.dps}→{lvMax.dps}
                               </span>
-                              <span className="px-plate text-[9px] text-sky-200">
+                              <span className="px-plate text-[11px] text-sky-200">
                                 射程 {lv1.rangeTiles}→{lvMax.rangeTiles}格
                               </span>
                             </div>
-                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[9px] leading-snug text-[var(--px-fg)]/85">
+                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] leading-snug text-[var(--px-fg)]/85">
                               <PixelUiIcon name="guide" size={10} className="mt-0.5 shrink-0" />
                               <span>{tip}</span>
                             </p>
@@ -8204,11 +8216,11 @@ export function LyingFlatGame({
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                     <span>游戏机</span>
-                                    <span className="rounded-[2px] bg-sky-500/25 px-1 py-0.2 text-[9px] font-bold text-sky-200">
+                                    <span className="rounded-[2px] bg-sky-500/25 px-1 py-0.2 text-[11px] font-bold text-sky-200">
                                       Lv.1~{MAX_CONSOLE_LEVEL}
                                     </span>
                                   </div>
-                                  <div className="truncate text-[9px] font-semibold text-[var(--px-muted)]">
+                                  <div className="truncate text-[11px] font-semibold text-[var(--px-muted)]">
                                     {lv1.name} → {lvMax.name}
                                   </div>
                                 </div>
@@ -8218,23 +8230,23 @@ export function LyingFlatGame({
                                   <span>{lv1.costGold}</span>
                                   <PixelUiIcon name="coin" size={10} />
                                 </div>
-                                <div className="flex items-center justify-end gap-0.5 text-[8px] text-sky-300">
+                                <div className="flex items-center justify-end gap-0.5 text-[11px] text-sky-300">
                                   <span>Lv.3+需</span>
                                   <PixelUiIcon name="sparkle" size={8} />
                                 </div>
                               </div>
                             </div>
-                            <div className="mt-1.5 flex flex-wrap gap-1 text-[9px] font-bold">
-                              <span className="px-plate inline-flex items-center gap-0.5 text-[9px] text-sky-200">
+                            <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
+                              <span className="px-plate inline-flex items-center gap-0.5 text-[11px] text-sky-200">
                                 <span>发电 +{lv1.powerPerSec}→+{lvMax.powerPerSec}</span>
                                 <PixelUiIcon name="sparkle" size={9} />
                                 <span>/s</span>
                               </span>
-                              <span className="px-plate text-[9px] text-violet-200">
+                              <span className="px-plate text-[11px] text-violet-200">
                                 无上限
                               </span>
                             </div>
-                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[9px] leading-snug text-[var(--px-fg)]/85">
+                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] leading-snug text-[var(--px-fg)]/85">
                               <PixelUiIcon name="guide" size={10} className="mt-0.5 shrink-0" />
                               <span>{tip}</span>
                             </p>
@@ -8289,16 +8301,16 @@ export function LyingFlatGame({
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1 text-xs font-black text-white">
                                   <span>{sp.name}</span>
-                                  <span className={`rounded-[2px] px-1 py-0.2 text-[8px] font-bold ${catCls}`}>
+                                  <span className={`rounded-[2px] px-1 py-0.2 text-[11px] font-bold ${catCls}`}>
                                     {catLabel}
                                   </span>
                                 </div>
-                                <div className="truncate text-[9px] font-semibold text-[var(--px-muted)]">
+                                <div className="truncate text-[11px] font-semibold text-[var(--px-muted)]">
                                   {sp.description}
                                 </div>
                               </div>
                             </div>
-                            <div className="shrink-0 text-right text-[9px] font-black">
+                            <div className="shrink-0 text-right text-[11px] font-black">
                               <div className="inline-flex items-center justify-end gap-0.5 text-amber-300">
                                 <span>{sp.costGold}</span>
                                 <PixelUiIcon name="coin" size={9} />
@@ -8309,19 +8321,19 @@ export function LyingFlatGame({
                                   </>
                                 )}
                               </div>
-                              <div className="text-[8px] text-[var(--px-muted)]">
+                              <div className="text-[11px] text-[var(--px-muted)]">
                                 上限{sp.maxPerRoom} · Lv.{sp.maxLevel}
                               </div>
                             </div>
                           </div>
-                          <div className="mt-1.5 flex flex-wrap gap-1 text-[9px] font-bold">
+                          <div className="mt-1.5 flex flex-wrap gap-1 text-[11px] font-bold">
                             {statChips.map((chip) => (
-                              <span key={chip} className="px-plate text-[9px]">
+                              <span key={chip} className="px-plate text-[11px]">
                                 {chip}
                               </span>
                             ))}
                           </div>
-                          <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[9px] leading-snug text-[var(--px-fg)]/85">
+                          <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1 text-[11px] leading-snug text-[var(--px-fg)]/85">
                             <PixelUiIcon name="guide" size={10} className="mt-0.5 shrink-0" />
                             <span>{tip}</span>
                           </p>
@@ -8340,7 +8352,7 @@ export function LyingFlatGame({
                           <PixelUiIcon name="coin" size={13} />
                           <span>床铺成长（Lv.1 → Lv.{MAX_BED_LEVEL}）</span>
                         </h4>
-                        <span className="px-plate inline-flex items-center gap-0.5 text-[9px] text-amber-300">
+                        <span className="px-plate inline-flex items-center gap-0.5 text-[11px] text-amber-300">
                           <span>Lv.7+ 需</span>
                           <PixelUiIcon name="sparkle" size={9} />
                         </span>
@@ -8391,7 +8403,7 @@ export function LyingFlatGame({
                           <PixelUiIcon name="door" size={13} />
                           <span>房门防御（Lv.1 → Lv.{MAX_DOOR_LEVEL}）</span>
                         </h4>
-                        <span className="px-plate text-[9px] text-sky-300">
+                        <span className="px-plate text-[11px] text-sky-300">
                           升级瞬回满血
                         </span>
                       </div>
@@ -8452,14 +8464,14 @@ export function LyingFlatGame({
                                   <PixelUiIcon name={sk.icon} size={14} />
                                   <span>{sk.name}</span>
                                 </div>
-                                <span className="px-plate text-[8px]">
+                                <span className="px-plate text-[11px]">
                                   {sk.hotkey}
                                 </span>
                               </div>
-                              <div className="mt-0.5 text-[9px] font-bold opacity-85">{sk.cd}</div>
+                              <div className="mt-0.5 text-[11px] font-bold opacity-85">{sk.cd}</div>
                               <p className="mt-1 text-[10px] leading-snug opacity-95">{sk.desc}</p>
                             </div>
-                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1 text-[9px] leading-snug text-[var(--px-fg)]">
+                            <p className="mt-1.5 flex items-start gap-1 rounded-[2px] border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1 text-[11px] leading-snug text-[var(--px-fg)]">
                               <PixelUiIcon name="sword" size={10} className="mt-0.5 shrink-0" />
                               <span>{sk.tip}</span>
                             </p>
@@ -8475,7 +8487,7 @@ export function LyingFlatGame({
                           <PixelUiIcon name="star" size={13} />
                           <span>猎梦者进化成长曲线</span>
                         </h4>
-                        <span className="text-[9px] font-bold text-[var(--px-muted)]">
+                        <span className="text-[11px] font-bold text-[var(--px-muted)]">
                           挠门与破门积累 XP 升级回血
                         </span>
                       </div>
@@ -8502,7 +8514,7 @@ export function LyingFlatGame({
                                   <td className="px-2 py-0.5 font-black text-rose-300">
                                     Lv.{st.level}
                                     {lv === 5 && (
-                                      <span className="ml-1 rounded-[2px] bg-fuchsia-600/40 px-1 py-0.2 text-[8px] text-fuchsia-200">
+                                      <span className="ml-1 rounded-[2px] bg-fuchsia-600/40 px-1 py-0.2 text-[11px] text-fuchsia-200">
                                         解锁震慑
                                       </span>
                                     )}

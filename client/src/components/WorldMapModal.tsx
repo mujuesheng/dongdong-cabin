@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
@@ -702,6 +702,49 @@ function MapNodePlaque({
   );
 }
 
+const MAP_BG_PRELOAD_SRCS = [
+  './ui/hd/ui_map_dongdong_hd.webp',
+  './ui/hd/ui_map_seaside_hd.webp',
+  './ui/hd/ui_map_towns_hd.webp',
+  './ui/hd/ui_map_city_hd.webp',
+  './ui/hd/ui_map_country_hd.webp',
+] as const;
+
+const PRELOADED_MAP_IMAGES = new Set<string>();
+
+function suppressTrailingActivationKeyUp(key: string, code: string) {
+  if (typeof window === 'undefined') return;
+  const onKeyUp = (ev: KeyboardEvent) => {
+    if (ev.key === key || (code && ev.code === code)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      cleanup();
+    }
+  };
+  const cleanup = () => {
+    window.removeEventListener('keyup', onKeyUp, true);
+    window.clearTimeout(timer);
+  };
+  const timer = window.setTimeout(cleanup, 350);
+  window.addEventListener('keyup', onKeyUp, true);
+}
+
+function handleSvgNodeKeyDown(
+  e: ReactKeyboardEvent<SVGGElement>,
+  onActivate: () => void
+) {
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') {
+    e.preventDefault();
+    e.stopPropagation();
+    e.nativeEvent.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
+    suppressTrailingActivationKeyUp(e.key, e.code);
+    onActivate();
+  }
+}
+
 export function WorldMapModal({
   open,
   currentZone,
@@ -756,9 +799,17 @@ export function WorldMapModal({
     setHoveredZone(null);
     setHoveredNodeId(null);
     setSeason(loadTownSeason());
+    setStoryVersion((v) => v + 1);
     setLockNotice(null);
     setFocusedRegionCrumb(null);
     setRadarTick((t) => t + 1);
+    for (const src of MAP_BG_PRELOAD_SRCS) {
+      if (PRELOADED_MAP_IMAGES.has(src)) continue;
+      PRELOADED_MAP_IMAGES.add(src);
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = src;
+    }
     const sync = () => setSeason(loadTownSeason());
     const syncStory = () => setStoryVersion((v) => v + 1);
     const syncRadar = () => setRadarTick((t) => t + 1);
@@ -835,14 +886,20 @@ export function WorldMapModal({
   }, [open, radarTick]);
 
   const activeStoryQuickJump = useMemo(() => {
+    void currentZone;
     if (!open) return null;
     const active = getCurrentActiveStoryNode(mainStoryState);
     if (!active) return null;
     const status = getStoryNodeStatus(active.id, mainStoryState);
-    const targetZone: WorldZone =
-      status === 'active_gated' && active.gate.type !== 'none'
-        ? active.gate.targetZone
-        : active.targetZone;
+    const primaryLock = getWorldZoneLockInfo(active.targetZone, mainStoryState);
+    let targetZone: WorldZone = active.targetZone;
+    if (!primaryLock.unlocked) {
+      if (status === 'active_gated' && active.gate.type !== 'none') {
+        targetZone = active.gate.targetZone;
+      } else {
+        return null;
+      }
+    }
     const lockInfo = getWorldZoneLockInfo(targetZone, mainStoryState);
     if (!lockInfo.unlocked) return null;
     const targetZoneMeta = WORLD_ZONES.find((z) => z.id === targetZone);
@@ -851,7 +908,7 @@ export function WorldMapModal({
       targetZone,
       targetLabel: targetZoneMeta?.name ?? active.locationLabel,
     };
-  }, [open, mainStoryState]);
+  }, [open, currentZone, mainStoryState]);
 
   const seasideRegionOpen = isStoryRegionUnlocked('seaside', mainStoryState);
   const coralRegionOpen = isStoryRegionUnlocked('coral', mainStoryState);
@@ -1304,11 +1361,15 @@ export function WorldMapModal({
         key={pin.id}
         transform={`translate(${pin.x}, ${pin.y})`}
         onClick={() => handleGo(pin.id)}
+        onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => setHoveredZone(pin.id)}
         onMouseLeave={() => setHoveredZone(null)}
-        className="cursor-pointer"
+        onFocus={() => setHoveredZone(pin.id)}
+        onBlur={() => setHoveredZone(null)}
+        className="cursor-pointer focus:outline-none"
         role="button"
-        aria-label={pin.label}
+        tabIndex={0}
+        aria-label={`前往${pin.label}`}
       >
         {isCurrent && (
           <>
@@ -1448,11 +1509,15 @@ export function WorldMapModal({
         key={pin.id}
         transform={`translate(${pin.x}, ${pin.y})`}
         onClick={() => handleGo(pin.id)}
+        onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => setHoveredZone(pin.id)}
         onMouseLeave={() => setHoveredZone(null)}
-        className="cursor-pointer"
+        onFocus={() => setHoveredZone(pin.id)}
+        onBlur={() => setHoveredZone(null)}
+        className="cursor-pointer focus:outline-none"
         role="button"
-        aria-label={pin.label}
+        tabIndex={0}
+        aria-label={`前往${pin.label}`}
       >
         {isCurrent && (
           <rect
@@ -1627,20 +1692,12 @@ export function WorldMapModal({
 
     return (
       <svg
+        key="map-country"
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
+        className="relative z-[1] block h-full w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <image
-          href="./ui/hd/ui_map_country_hd.webp"
-          x="0"
-          y="0"
-          width="900"
-          height="470"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ imageRendering: 'pixelated' }}
-        />
 
         {/* Subtle Dark Vignette Frame for Cartographic Depth */}
         <defs>
@@ -1735,10 +1792,12 @@ export function WorldMapModal({
         {/* ================= INTERACTIVE PROVINCE NODES ================= */}
         {/* 1. 星绒海湾省 (OPEN — zooms to City!) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="星绒海湾省（绒海市）"
           onClick={() => goLevel('city')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('city'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_emerald');
             inspectProvince(
@@ -1772,10 +1831,12 @@ export function WorldMapModal({
 
         {/* 2. 极光雪峰省 (Dynamically gated by auroraRegionOpen) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={auroraRegionOpen ? '极光雪峰省' : '极光雪峰省（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_aurora');
             if (!auroraRegionOpen) {
@@ -1859,10 +1920,12 @@ export function WorldMapModal({
 
         {/* 3. 赤枫高原省 (Dynamically gated by mapleRegionOpen) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={mapleRegionOpen ? '赤枫高原省' : '赤枫高原省（迷雾封锁）'}
           onClick={() => handleGo('maple_town')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_maple');
             if (!mapleRegionOpen) {
@@ -1945,10 +2008,12 @@ export function WorldMapModal({
 
         {/* 4. 珊瑚群岛省 (Dynamically gated by coralRegionOpen) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={coralRegionOpen ? '珊瑚群岛省' : '珊瑚群岛省（迷雾封锁）'}
           onClick={() => handleGo('coral_island')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_coral');
             if (!coralRegionOpen) {
@@ -2089,20 +2154,12 @@ export function WorldMapModal({
 
     return (
       <svg
+        key="map-city"
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
+        className="relative z-[1] block h-full w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <image
-          href="./ui/hd/ui_map_city_hd.webp"
-          x="0"
-          y="0"
-          width="900"
-          height="470"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ imageRendering: 'pixelated' }}
-        />
 
         {/* ================= RAILWAY & SKY-AIRSHIP ROUTES ================= */}
         {/* Iron Railway Routes connecting Fluffbay Metro (505,248) to Alpine (236,128) & Oasis (168,344) */}
@@ -2138,10 +2195,12 @@ export function WorldMapModal({
         {/* ================= INTERACTIVE CITY NODES ================= */}
         {/* 1. 绒海市 (OPEN — zooms to Towns!) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="绒海市"
           onClick={() => goLevel('towns')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('towns'))}
           onMouseEnter={() => {
             setHoveredNodeId('city_fluffbay');
             inspectCity(
@@ -2179,10 +2238,12 @@ export function WorldMapModal({
 
         {/* 2. 霜冠雪原市 (Dynamically gated by auroraRegionOpen) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={auroraRegionOpen ? '霜冠雪原市' : '霜冠雪原市（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={() => {
             setHoveredNodeId('city_frostcrown');
             if (!auroraRegionOpen) {
@@ -2207,6 +2268,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('city_frostcrown')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'city_frostcrown' ? null : prev))}
         >
           {playerInAurora && auroraRegionOpen && (
             <CurrentLocationBeacon x={236} y={128} color="#38bdf8" ringRadius={34} />
@@ -2239,8 +2302,9 @@ export function WorldMapModal({
 
         {/* 3. 苍穹星港城 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="苍穹星港城"
           onClick={() => {
             soundEngine.playClick();
@@ -2253,6 +2317,19 @@ export function WorldMapModal({
               false
             );
           }}
+          onKeyDown={(e) =>
+            handleSvgNodeKeyDown(e, () => {
+              soundEngine.playClick();
+              setFocusedRegionCrumb({ label: '苍穹星港城', locked: true });
+              inspectCity(
+                'city_skyport',
+                '',
+                '苍穹星港城',
+                '悬于东北海岸云端之上的蒸汽飞艇母港与黄铜星象台，未来可乘飞艇巡游星海航线。敬请期待！',
+                false
+              );
+            })
+          }
           onMouseEnter={() => {
             setHoveredNodeId('city_skyport');
             inspectCity(
@@ -2279,8 +2356,9 @@ export function WorldMapModal({
 
         {/* 4. 琥珀砂海城 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="琥珀砂海城"
           onClick={() => {
             soundEngine.playClick();
@@ -2293,6 +2371,19 @@ export function WorldMapModal({
               false
             );
           }}
+          onKeyDown={(e) =>
+            handleSvgNodeKeyDown(e, () => {
+              soundEngine.playClick();
+              setFocusedRegionCrumb({ label: '琥珀砂海城', locked: true });
+              inspectCity(
+                'city_oasis',
+                '',
+                '琥珀砂海城',
+                '藏在金色沙丘尽头的翡翠绿洲商都，砂岩钟楼下聚集着来自各国的福瑞驼队与香料集市。敬请期待！',
+                false
+              );
+            })
+          }
           onMouseEnter={() => {
             setHoveredNodeId('city_oasis');
             inspectCity(
@@ -2354,20 +2445,12 @@ export function WorldMapModal({
 
     return (
       <svg
+        key="map-towns"
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
+        className="relative z-[1] block h-full w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <image
-          href="./ui/hd/ui_map_towns_hd.webp"
-          x="0"
-          y="0"
-          width="900"
-          height="470"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ imageRendering: 'pixelated' }}
-        />
         <defs>
           <radialGradient id="tmK404Mist" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#581c87" stopOpacity="0.42" />
@@ -2419,11 +2502,13 @@ export function WorldMapModal({
 
         {/* Clickable Inter-Provincial Railway Signposts & 404 Zoo Landmark on Lv.1 Map */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={mapleRegionOpen ? '乘赤枫干线前往赤枫古镇' : '赤枫古镇（迷雾封锁）'}
           transform="translate(806, 44)"
           onClick={() => handleGo('maple_town')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_maple');
             if (!mapleRegionOpen) {
@@ -2444,6 +2529,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('sign_maple')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_maple' ? null : prev))}
         >
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
           <rect
@@ -2481,11 +2568,13 @@ export function WorldMapModal({
           </text>
         </g>
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={coralRegionOpen ? '乘珊瑚海铁联运前往珊瑚珍珠岛' : '珊瑚珍珠岛（迷雾封锁）'}
           transform="translate(806, 312)"
           onClick={() => handleGo('coral_island')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_coral');
             if (!coralRegionOpen) {
@@ -2506,6 +2595,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('sign_coral')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_coral' ? null : prev))}
         >
           <rect x="-74" y="-11" width="152" height="26" rx="0" fill="#1c1108" opacity="0.48" />
           <rect
@@ -2543,11 +2634,13 @@ export function WorldMapModal({
           </text>
         </g>
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
           transform="translate(744, 392)"
           onClick={() => handleGo('zoo_plaza')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_zoo');
             if (!zooRegionOpen) {
@@ -2572,6 +2665,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('sign_zoo')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'sign_zoo' ? null : prev))}
         >
           {playerInZoo && zooRegionOpen && (
             <CurrentLocationBeacon x={0} y={0} color="#38bdf8" ringRadius={32} />
@@ -2679,10 +2774,12 @@ export function WorldMapModal({
         {/* ================= 7 INTERACTIVE TOWN NODES ================= */}
         {/* 1. 东东绒谷小镇 / 福瑞小镇 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={TOWN_DISPLAY_NAME}
           onClick={() => goLevel('town_interior', 'dongdong')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('town_interior', 'dongdong'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_dongdong');
             inspectTownNode({
@@ -2699,6 +2796,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_dongdong')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_dongdong' ? null : prev))}
         >
           {playerInDongdong && <CurrentLocationBeacon x={262} y={214} color="#ef4444" ringRadius={38} />}
           <TownDongdongIcon x={262} y={214} scale={1.12} />
@@ -2724,10 +2823,16 @@ export function WorldMapModal({
 
         {/* 2. 潮汐灯塔海滨镇 (Blocked from drilling into interior when locked!) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={seasideRegionOpen ? '潮汐灯塔海滨镇' : '潮汐灯塔海滨镇（迷雾封锁）'}
           onClick={() => (seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside'))}
+          onKeyDown={(e) =>
+            handleSvgNodeKeyDown(e, () =>
+              seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside')
+            )
+          }
           onMouseEnter={() => {
             setHoveredNodeId('town_seaside');
             if (!seasideRegionOpen) {
@@ -2754,6 +2859,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_seaside')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_seaside' ? null : prev))}
         >
           {playerInSeaside && seasideRegionOpen && (
             <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} />
@@ -2812,10 +2919,12 @@ export function WorldMapModal({
 
         {/* 3. K404 午夜迷雾铁道 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="K404 午夜迷雾铁道"
           onClick={() => handleGo('train')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_k404');
             inspectTownNode({
@@ -2832,6 +2941,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_k404')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_k404' ? null : prev))}
         >
           {playerInTrain && <CurrentLocationBeacon x={476} y={346} color="#c084fc" ringRadius={36} />}
           <TownK404TrainIcon x={476} y={346} scale={1.08} purified={railwayPurified} />
@@ -2871,10 +2982,12 @@ export function WorldMapModal({
 
         {/* 4. 云杉雪岭 · 雾岭老宅堡垒 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="雾岭三层老宅堡垒"
           onClick={() => handleGo('fortress')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('fortress'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_spruce');
             inspectTownNode({
@@ -2889,6 +3002,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_spruce')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_spruce' ? null : prev))}
         >
           {playerInFortress && <CurrentLocationBeacon x={132} y={100} color="#f59e0b" ringRadius={34} />}
           <TownSpruceOnsenIcon x={132} y={100} scale={1.02} />
@@ -2923,10 +3038,12 @@ export function WorldMapModal({
 
         {/* 5. 枫影古巷 · 绒谷第一学园 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="绒谷第一学园"
           onClick={() => handleGo('school')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('school'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_maple');
             inspectTownNode({
@@ -2941,6 +3058,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_maple')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_maple' ? null : prev))}
         >
           {playerInSchool && <CurrentLocationBeacon x={160} y={360} color="#ef4444" ringRadius={36} />}
           <TownMapleAcademyIcon x={160} y={360} scale={1.04} />
@@ -2975,10 +3094,12 @@ export function WorldMapModal({
 
         {/* 6. 绒海金融港 · 昭盛绒光集团大楼 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="昭盛绒光集团大楼"
           onClick={() => handleGo('zhaosheng')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zhaosheng'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_zhaosheng');
             inspectTownNode({
@@ -2993,6 +3114,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_zhaosheng')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_zhaosheng' ? null : prev))}
         >
           {playerInZhaosheng && <CurrentLocationBeacon x={552} y={96} color="#f59e0b" ringRadius={34} />}
           <TownZhaoshengTowerIcon x={552} y={96} scale={1.04} />
@@ -3027,10 +3150,12 @@ export function WorldMapModal({
 
         {/* 7. 极光雪松镇 & 暴风雪山庄 (Dynamically gated by auroraRegionOpen) */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label={auroraRegionOpen ? '极光雪松镇与暴风雪山庄' : '极光雪松镇（迷雾封锁）'}
           onClick={() => handleGo('aurora')}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_aurora');
             if (!auroraRegionOpen) {
@@ -3055,6 +3180,8 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
+          onFocus={() => setHoveredNodeId('town_aurora')}
+          onBlur={() => setHoveredNodeId((prev) => (prev === 'town_aurora' ? null : prev))}
         >
           {playerInAurora && auroraRegionOpen && (
             <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} />
@@ -3158,20 +3285,12 @@ export function WorldMapModal({
 
     return (
       <svg
+        key="map-seaside"
         viewBox="0 0 900 470"
         preserveAspectRatio="xMidYMid meet"
-        className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
+        className="relative z-[1] block h-full w-full select-none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <image
-          href="./ui/hd/ui_map_seaside_hd.webp"
-          x="0"
-          y="0"
-          width="900"
-          height="470"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ imageRendering: 'pixelated' }}
-        />
 
         {/* Subtle Dotted Coastal Walk Route Linking All 5 Landmarks */}
         <path
@@ -3188,10 +3307,12 @@ export function WorldMapModal({
         {/* ================= 5 INTERACTIVE SEASIDE LANDMARKS ================= */}
         {/* 1. 潮汐海滨车站 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="潮汐海滨车站"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[0]))}
           onMouseEnter={() => {
             setHoveredNodeId('coast_station');
             setInspectedNode({
@@ -3222,10 +3343,12 @@ export function WorldMapModal({
 
         {/* 2. 潮汐赶海滩 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="潮汐赶海滩"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[1]))}
           onMouseEnter={() => {
             setHoveredNodeId('tide_cove');
             setInspectedNode({
@@ -3258,10 +3381,12 @@ export function WorldMapModal({
 
         {/* 3. 海獭阿浪小馆 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="海獭阿浪小馆"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[2]))}
           onMouseEnter={() => {
             setHoveredNodeId('otter_cafe');
             setInspectedNode({
@@ -3292,10 +3417,12 @@ export function WorldMapModal({
 
         {/* 4. 栈桥深海钓台 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="栈桥深海钓台"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[3]))}
           onMouseEnter={() => {
             setHoveredNodeId('fishing_pier');
             setInspectedNode({
@@ -3326,10 +3453,12 @@ export function WorldMapModal({
 
         {/* 5. 星穹古灯塔 / 雾海灯塔 */}
         <g
-          className="cursor-pointer"
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="星穹古灯塔"
           onClick={() => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4])}
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleSeasideLandmarkClick(SEASIDE_LANDMARKS[4]))}
           onMouseEnter={() => {
             setHoveredNodeId('lighthouse');
             setInspectedNode({
@@ -3395,8 +3524,10 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
-          className="cursor-pointer"
+          onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
+          className="cursor-pointer focus:outline-none"
           role="button"
+          tabIndex={0}
           aria-label="K404 列车状态"
         >
           <rect x="2" y="3" width="228" height="28" rx="0" fill="#0f172a" opacity="0.48" />
@@ -3454,20 +3585,12 @@ export function WorldMapModal({
    * ======================================================================== */
   const renderDongdongInteriorMap = () => (
     <svg
+      key="map-dongdong"
       viewBox="0 0 900 470"
       preserveAspectRatio="xMidYMid meet"
-      className="px-fs-expand block h-auto max-h-full w-full max-w-full select-none group-data-[px-fullscreen=true]:h-full"
+      className="relative z-[1] block h-full w-full select-none"
       xmlns="http://www.w3.org/2000/svg"
     >
-      <image
-        href="./ui/hd/ui_map_dongdong_hd.webp"
-        x="0"
-        y="0"
-        width="900"
-        height="470"
-        preserveAspectRatio="xMidYMid slice"
-        style={{ imageRendering: 'pixelated' }}
-      />
 
       {/* Non-destructive live seasonal atmospheric tint (keeps HD pixel art 100% crisp) */}
       <rect
@@ -3537,10 +3660,14 @@ export function WorldMapModal({
       <g
         transform="translate(658, 72)"
         onClick={() => handleGo('train')}
+        onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
         onMouseEnter={() => setHoveredZone('train')}
         onMouseLeave={() => setHoveredZone(null)}
-        className="cursor-pointer"
+        onFocus={() => setHoveredZone('train')}
+        onBlur={() => setHoveredZone(null)}
+        className="cursor-pointer focus:outline-none"
         role="button"
+        tabIndex={0}
         aria-label="K404 午夜怪谈列车"
       >
         <rect x="2" y="2.5" width="168" height="23" rx="0" fill="#0f172a" opacity="0.48" />
@@ -3563,10 +3690,14 @@ export function WorldMapModal({
       <g
         transform="translate(736, 336)"
         onClick={() => handleGo('zoo_plaza')}
+        onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
         onMouseEnter={() => setHoveredZone('zoo_plaza')}
         onMouseLeave={() => setHoveredZone(null)}
-        className="cursor-pointer"
+        onFocus={() => setHoveredZone('zoo_plaza')}
+        onBlur={() => setHoveredZone(null)}
+        className="cursor-pointer focus:outline-none"
         role="button"
+        tabIndex={0}
         aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
       >
         <rect x="2" y="2.5" width="144" height="22" rx="0" fill="#0f172a" opacity="0.48" />
@@ -3671,6 +3802,45 @@ export function WorldMapModal({
   );
 
   const mapAspect = 900 / 470;
+  const activeMapBgSrc =
+    mapLevel === 'country'
+      ? './ui/hd/ui_map_country_hd.webp'
+      : mapLevel === 'city'
+        ? './ui/hd/ui_map_city_hd.webp'
+        : mapLevel === 'towns'
+          ? './ui/hd/ui_map_towns_hd.webp'
+          : effectiveInteriorTown === 'seaside'
+            ? './ui/hd/ui_map_seaside_hd.webp'
+            : './ui/hd/ui_map_dongdong_hd.webp';
+
+  // Keep Tab focus cycling smoothly across focusable SVG <g role="button"> map pins
+  const handleModalKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const modalEl = modalRef.current;
+    if (!modalEl) return;
+    const active = document.activeElement;
+    if (!(active instanceof SVGElement) || !modalEl.contains(active)) return;
+    const focusables = Array.from(
+      modalEl.querySelectorAll<HTMLElement | SVGElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => {
+      if (!el.isConnected || el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+      if (el.getClientRects().length === 0) return false;
+      const style = window.getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden';
+    });
+    if (focusables.length === 0) return;
+    const idx = focusables.indexOf(active);
+    if (idx === -1) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.nativeEvent.stopPropagation();
+    const nextIdx = e.shiftKey
+      ? (idx - 1 + focusables.length) % focusables.length
+      : (idx + 1) % focusables.length;
+    focusables[nextIdx]?.focus({ preventScroll: true });
+  };
 
   return (
     <div
@@ -3685,7 +3855,8 @@ export function WorldMapModal({
     >
       <div
         ref={modalRef}
-        className="px-modal group max-h-[94dvh]"
+        onKeyDown={handleModalKeyDown}
+        className="px-modal group flex max-h-[94dvh] flex-col [@media(max-height:720px)]:overflow-y-auto"
         style={{
           width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}
@@ -3849,7 +4020,7 @@ export function WorldMapModal({
           </div>
         </div>
 
-        {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (EDGE-TO-EDGE EXACT ASPECT FIT, ZERO GAPS & ZERO SCROLL!) ================= */}
+        {/* ================= MAIN ILLUSTRATED ATLAS CANVAS (NATIVE HTML <IMG> + 1:1 ASPECT-LOCKED SVG OVERLAY) ================= */}
         <div className="px-fs-expand relative flex min-h-0 w-full flex-auto items-center justify-center overflow-hidden bg-[#1a1009]">
           {lockNotice && (
             <div className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]">
@@ -3857,13 +4028,31 @@ export function WorldMapModal({
               <span>{lockNotice}</span>
             </div>
           )}
-          {mapLevel === 'country' && renderCountryMap()}
-          {mapLevel === 'city' && renderCityMap()}
-          {mapLevel === 'towns' && renderTownsMap()}
-          {mapLevel === 'town_interior' &&
-            (effectiveInteriorTown === 'seaside'
-              ? renderSeasideInteriorMap()
-              : renderDongdongInteriorMap())}
+          <div
+            className="px-fs-expand relative mx-auto max-h-full overflow-hidden bg-[#2d1c11]"
+            style={{
+              aspectRatio: '900 / 470',
+              width: 'min(100%, calc((100dvh - 128px) * 900 / 470))',
+            }}
+          >
+            <img
+              key={activeMapBgSrc}
+              src={activeMapBgSrc}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              draggable={false}
+              className="pointer-events-none absolute inset-0 block h-full w-full object-cover select-none"
+              style={{ imageRendering: 'pixelated' }}
+            />
+            {mapLevel === 'country' && renderCountryMap()}
+            {mapLevel === 'city' && renderCityMap()}
+            {mapLevel === 'towns' && renderTownsMap()}
+            {mapLevel === 'town_interior' &&
+              (effectiveInteriorTown === 'seaside'
+                ? renderSeasideInteriorMap()
+                : renderDongdongInteriorMap())}
+          </div>
         </div>
 
         {/* ================= ULTRA-SLIM SINGLE-LINE LOCATION FOOTER (TELEMETRY + LIVE NPC RADAR + ZERO RAW EMOJI) ================= */}

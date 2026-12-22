@@ -460,9 +460,7 @@ export function PixelBuildingInterior({
       setBardBgmStatus(getMagicShopBardStatus());
     } else {
       stopMagicShopBardBgm();
-      if (!worldBgmEngine.getStatus().muted) {
-        worldBgmEngine.playZone(nextMeta.bgmZone);
-      }
+      worldBgmEngine.playZone(nextMeta.bgmZone);
     }
 
     const el = stageScrollRef.current;
@@ -1478,6 +1476,9 @@ export function PixelBuildingInterior({
       if (inputBlocked) {
         if (keysRef.current.size > 0) keysRef.current.clear();
         clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingHotspotRef.current) pendingHotspotRef.current = null;
+        av.moving = false;
       }
 
       // Movement & A* pathing
@@ -1766,27 +1767,46 @@ export function PixelBuildingInterior({
       ? tavernPatrons.map((n) => n.shortName).join(' · ')
       : npcs.map((n) => n.shortName).join(' · ');
 
+  // Hide all in-world hover/proximity SVG tags while an interior dialog or overlay is open so tooltips never bleed through behind modals
+  const interiorOverlayOpen = Boolean(
+    activeNpcDialog ||
+      activeCameo ||
+      logbookModalOpen ||
+      tavernBoardOpen ||
+      tavernGachaOpen ||
+      magicShopModalTab ||
+      emoteBarOpen
+  );
+
+  useEffect(() => {
+    if (interiorOverlayOpen) {
+      setHoveredId(null);
+    }
+  }, [interiorOverlayOpen]);
+
   // Hide prop tag while seated/sipping so floating labels NEVER cover the seated character's face!
   // Also skip static overhead SVG tags for NPCs (they already have a crisp canvas nameplate below
   // their feet) unless hovered or nearby so there is never duplicate floating text!
-  const visibleTags = hotspots.filter((sp) => {
-    if (
-      playerAction?.propId === sp.id &&
-      (playerAction.kind === 'sit' ||
-        playerAction.kind === 'sip_tea' ||
-        playerAction.kind === 'warm_hands' ||
-        playerAction.kind === 'telescope_peek' ||
-        playerAction.kind === 'dance_groove')
-    ) {
-      return false;
-    }
-    const isHover = hoveredId === sp.id;
-    const isNear = nearbyId === sp.id;
-    if (sp.kind === 'npc') {
-      return isHover || isNear;
-    }
-    return showAllTags || isHover || isNear;
-  });
+  const visibleTags = interiorOverlayOpen
+    ? []
+    : hotspots.filter((sp) => {
+        if (
+          playerAction?.propId === sp.id &&
+          (playerAction.kind === 'sit' ||
+            playerAction.kind === 'sip_tea' ||
+            playerAction.kind === 'warm_hands' ||
+            playerAction.kind === 'telescope_peek' ||
+            playerAction.kind === 'dance_groove')
+        ) {
+          return false;
+        }
+        const isHover = hoveredId === sp.id;
+        const isNear = nearbyId === sp.id;
+        if (sp.kind === 'npc') {
+          return isHover || isNear;
+        }
+        return showAllTags || isHover || isNear;
+      });
 
   return (
     <div
@@ -2227,7 +2247,7 @@ export function PixelBuildingInterior({
           aria-modal="true"
           aria-label={activeNpcDialog.npc.name}
           data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center"
+          className="safe-modal-pad fixed inset-0 z-[75] flex items-end justify-center bg-black/68 backdrop-blur-[2px] sm:items-center"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setActiveNpcDialog(null);
           }}

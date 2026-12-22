@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, FolderDown, Gamepad2, Moon, Shield, Sun } from 'lucide-react';
+import { BookOpen, FolderDown, Gamepad2, Home, Moon, Shield, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { EDITION } from '../lib/editionConfig';
 
 export function Navbar() {
   const { settings, auth, darkMode, toggleDarkMode } = useApp();
@@ -11,18 +12,29 @@ export function Navbar() {
   const isGames = location.pathname.startsWith('/games');
   const isAdmin = location.pathname.startsWith('/admin');
 
-  const navItems = [
+  const navItems: Array<{
+    to: string;
+    label: string;
+    active: boolean;
+    icon: typeof BookOpen;
+    title?: string;
+    showAuthDot?: boolean;
+  }> = [
     { to: '/notes', label: '笔记', active: isNotes, icon: BookOpen },
     { to: '/resources', label: '资料库', active: isResources, icon: FolderDown },
     { to: '/games', label: '游戏厅', active: isGames, icon: Gamepad2 },
-    {
-      to: '/admin',
-      label: '后台',
-      active: isAdmin,
-      icon: Shield,
-      title: auth.authenticated ? '管理后台（已登录）' : '管理后台 / 登录',
-      showAuthDot: auth.authenticated,
-    },
+    ...(EDITION.hasAdminFeatures
+      ? [
+          {
+            to: '/admin',
+            label: '后台',
+            active: isAdmin,
+            icon: Shield,
+            title: auth.authenticated ? '管理后台（已登录）' : '管理后台 / 登录',
+            showAuthDot: auth.authenticated,
+          },
+        ]
+      : []),
   ];
 
   const desktopLinkClass = (active: boolean) =>
@@ -72,7 +84,7 @@ export function Navbar() {
               to="/"
               className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border-2 border-amber-950 bg-amber-300 px-2.5 py-1.5 text-xs font-black tracking-wide whitespace-nowrap text-amber-950 shadow-[2px_2px_0_0_#451a03] transition-all hover:-translate-y-0.5 hover:bg-amber-200 hover:shadow-[3px_3px_0_0_#451a03] active:translate-y-0 active:shadow-[1px_1px_0_0_#451a03] md:min-h-0 lg:gap-1.5 lg:px-3 lg:text-sm dark:border-amber-300/80 dark:bg-amber-400 dark:text-amber-950 dark:shadow-[2px_2px_0_0_rgba(251,191,36,0.35)] dark:hover:bg-amber-300"
             >
-              <span aria-hidden="true">🏡</span>
+              <Home className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" aria-hidden="true" />
               <span className="min-[390px]:hidden">回小屋</span>
               <span className="hidden min-[390px]:inline">返回像素小屋</span>
             </Link>
@@ -118,7 +130,7 @@ export function Navbar() {
         {/* Mobile single-glance tab strip (no horizontal overflow or clipped labels at 390px) */}
         <nav
           aria-label="移动端主导航"
-          className="grid grid-cols-4 gap-1 border-t border-amber-950/10 py-1.5 md:hidden dark:border-zinc-800/90"
+          className={`grid ${navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} gap-1 border-t border-amber-950/10 py-1.5 md:hidden dark:border-zinc-800/90`}
         >
           {navItems.map((item) => {
             const Icon = item.icon;

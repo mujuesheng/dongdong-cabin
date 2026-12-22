@@ -757,7 +757,18 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, handleGrade, settingsOpen, onClose]);
 
-  // Memoized KaTeX HTML renderings
+  // Memoized KaTeX HTML renderings (including inline-math problem titles)
+  const problemTitleHtmlMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of DEMIDOVICH_PROBLEMS) {
+      if (p.title.includes('$')) {
+        map.set(p.id, renderMixedLatexToHtml(p.title).html);
+      }
+    }
+    return map;
+  }, []);
+  const currentTitleHtml = problemTitleHtmlMap.get(currentProblem.id) ?? null;
+
   const statementRendered = useMemo(
     () => renderMixedLatexToHtml(currentProblem.statementLatex),
     [currentProblem.statementLatex]
@@ -902,6 +913,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         .editorial-surface .demi-katex-sheet .text-rose-200,
         .editorial-surface .demi-katex-sheet .text-rose-300 {
           color: #9e3030 !important;
+        }
+        .editorial-surface .demi-katex-inline .katex {
+          font-size: 0.96em;
         }
       `}</style>
 
@@ -1318,11 +1332,19 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           </div>
                         </div>
                         <div
-                          className={`mt-1 text-[13px] line-clamp-1 ${
+                          className={`demi-katex-inline mt-1 text-[13px] leading-snug line-clamp-2 ${
                             active ? 'font-bold text-[#1f1b16]' : 'font-medium text-[#2a251f]'
                           }`}
                         >
-                          {p.title}
+                          {problemTitleHtmlMap.has(p.id) ? (
+                            <span
+                              dangerouslySetInnerHTML={{
+                                __html: problemTitleHtmlMap.get(p.id)!,
+                              }}
+                            />
+                          ) : (
+                            p.title
+                          )}
                         </div>
                         <div className="mt-1 flex items-center justify-between text-[11px] text-[#786c5c]">
                           <span className="truncate">{p.chapterName}</span>
@@ -1339,9 +1361,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           )}
 
           {/* ---------------- RIGHT WORKSPACE: PRINTED MATH ANALYSIS WORKBOOK ---------------- */}
-          <main className="flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-3.5 sm:px-6 sm:py-5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2.5 space-y-5 [@media(max-height:540px)]:space-y-3 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-6 [[data-px-fullscreen=true]_&]:space-y-6">
+          <main className="flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 space-y-3 [@media(max-height:540px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-5">
             {/* 0. Compact Chapter Challenge Progress Strip + Study Note */}
-            <section className="border-b border-[#dfd6c5] pb-3.5 space-y-2">
+            <section className="border-b border-[#dfd6c5] pb-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap">
                   <PixelUiIcon name={chapterBoss.icon} size={16} />
@@ -1398,18 +1420,18 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* Calm Editorial Study Coach Note */}
               <div
-                className={`flex items-center gap-2 border-l-[3px] px-3 py-1.5 text-xs leading-relaxed transition-colors ${coachState.cls}`}
+                className={`flex items-start gap-2 border-l-[3px] px-3 py-1.5 text-xs leading-snug transition-colors ${coachState.cls}`}
               >
                 <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#5c5346]">
                   <PixelUiIcon name="paw" size={12} />
                   <span>陪学小福瑞：</span>
                 </span>
-                <span className="truncate">{coachState.text}</span>
+                <span className="min-w-0 flex-1 break-words">{coachState.text}</span>
               </div>
             </section>
 
             {/* 1. Problem Statement Section */}
-            <section className="space-y-3">
+            <section className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap text-xs">
                   <span className="demi-mono border border-[#d6b981] bg-[#f6ebd4] px-2 py-0.5 font-bold tabular-nums text-[#6e450d]">
@@ -1454,8 +1476,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
               </div>
 
-              <h3 className="flex items-center gap-2.5 flex-wrap text-base sm:text-[18px] [[data-px-fullscreen=true]_&]:text-xl font-bold tracking-tight text-[#1f1b16]">
-                <span>{currentProblem.title}</span>
+              <h3 className="demi-katex-inline flex items-center gap-2.5 flex-wrap text-base sm:text-[17px] [[data-px-fullscreen=true]_&]:text-xl font-bold tracking-tight text-[#1f1b16]">
+                {currentTitleHtml ? (
+                  <span dangerouslySetInnerHTML={{ __html: currentTitleHtml }} />
+                ) : (
+                  <span>{currentProblem.title}</span>
+                )}
                 {currentRecord?.passed && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold tabular-nums text-[#1e6b52]">
                     <CheckCircle2 className="h-3.5 w-3.5" /> 已通关（最高 {currentRecord.bestScore} 分）
@@ -1465,7 +1491,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* KaTeX Rendered Problem Statement */}
               <div
-                className="demi-katex-sheet border border-[#dfd6c5] bg-[#fffdf8] px-4 py-3.5 text-[15px] leading-[1.85] text-[#1f1b16] [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4"
+                className="demi-katex-sheet border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 text-[14.5px] leading-[1.75] text-[#1f1b16] [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4"
                 dangerouslySetInnerHTML={{ __html: statementRendered.html }}
               />
 
@@ -1508,16 +1534,24 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </section>
 
             {/* 2. LaTeX Quick Formula Keypad + Editor + Real-time Preview */}
-            <section className="border-t border-[#dfd6c5] pt-4 space-y-3">
+            <section className="border-t border-[#dfd6c5] pt-2.5 space-y-2">
               {/* Toolbar Header */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
                     <FileCode2 className="h-4 w-4 text-[#1e6b52]" />
                     <span>LaTeX 答题区</span>
                   </span>
-                  <span className="hidden sm:inline text-xs text-[#786c5c]">
-                    支持 `$...$` 行内与 `$$...$$` 居中公式
+                  <span className="hidden sm:inline-flex items-center gap-1 text-xs text-[#786c5c]">
+                    <span>支持</span>
+                    <code className="demi-mono border border-[#dfd6c5] bg-[#f1eadc] px-1 text-[11px] font-medium text-[#2a251f]">
+                      $...$
+                    </code>
+                    <span>行内与</span>
+                    <code className="demi-mono border border-[#dfd6c5] bg-[#f1eadc] px-1 text-[11px] font-medium text-[#2a251f]">
+                      $$...$$
+                    </code>
+                    <span>居中公式</span>
                   </span>
 
                   {/* Live KaTeX Syntax Status */}
@@ -1605,14 +1639,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* 24-Key Tactile Cream LaTeX Formula Keypad */}
-              <div className="flex flex-wrap gap-1.5 border border-[#dfd6c5] bg-[#f1eadc] p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="flex flex-wrap gap-1 border border-[#dfd6c5] bg-[#f1eadc] p-1.5 [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
                 {LATEX_SNIPPETS.map((sn) => (
                   <button
                     key={sn.label}
                     type="button"
                     onClick={() => insertSnippet(sn)}
                     title={sn.title}
-                    className="demi-mono border border-[#d8cebc] border-b-2 border-b-[#c5b69d] bg-[#fffdf8] px-2 py-1 text-xs font-semibold text-[#1f1b16] hover:border-[#1e6b52] hover:bg-[#e6f2ec] hover:text-[#175440] active:translate-y-[1px] transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:px-2.5"
+                    className="demi-mono border border-[#d8cebc] border-b-2 border-b-[#c5b69d] bg-[#fffdf8] px-1.5 py-0.5 text-xs font-semibold text-[#1f1b16] hover:border-[#1e6b52] hover:bg-[#e6f2ec] hover:text-[#175440] active:translate-y-[1px] transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1"
                   >
                     {sn.label}
                   </button>
@@ -1621,13 +1655,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* Split Editor + Live KaTeX Preview Paper Panes */}
               <div
-                className={`grid gap-3 [[data-px-fullscreen=true]_&]:gap-4 ${
+                className={`grid gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 ${
                   editorMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
                 }`}
               >
                 {editorMode !== 'preview' && (
                   <div className="flex flex-col border border-[#d8cebc] bg-[#fffdf8] focus-within:border-[#1e6b52] transition-colors">
-                    <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1.5 text-[11px] font-medium text-[#786c5c]">
+                    <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1 text-[11px] font-medium text-[#786c5c]">
                       <span>LaTeX 源码编辑</span>
                       <span className="tabular-nums">{currentDraft.length} 字符</span>
                     </div>
@@ -1635,21 +1669,21 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       ref={textareaRef}
                       value={currentDraft}
                       onChange={(e) => updateDraft(e.target.value)}
-                      rows={7}
+                      rows={4}
                       spellCheck={false}
                       placeholder={
                         currentProblem.kind === 'proof'
                           ? '在此输入你的证明步骤与 LaTeX 公式（例如：设 $g(x)=...$，由罗尔定理得...）'
                           : '在此输入你的推导步骤与最终结论（建议用 \\boxed{...} 框出最终结果，例如：$$\\lim_{x\\to 0}... = \\boxed{\\frac{1}{2}}$$）'
                       }
-                      className="demi-mono min-h-[160px] [@media(max-height:540px)]:min-h-[115px] [[data-px-fullscreen=true]_&]:min-h-[280px] [[data-px-fullscreen=true]_&]:text-sm w-full flex-1 resize-y bg-[#fffdf8] p-3 sm:p-3.5 text-[13px] leading-[1.75] text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none"
+                      className="demi-mono min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:min-h-[260px] [[data-px-fullscreen=true]_&]:text-sm w-full flex-1 resize-y bg-[#fffdf8] p-2.5 sm:p-3 text-[13px] leading-[1.7] text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none"
                     />
                   </div>
                 )}
 
                 {editorMode !== 'edit' && (
-                  <div className="flex flex-col min-h-[160px] [@media(max-height:540px)]:min-h-[115px] [[data-px-fullscreen=true]_&]:min-h-[280px] border border-[#d8cebc] bg-[#fffdf8]">
-                    <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1.5 text-[11px] font-medium text-[#786c5c]">
+                  <div className="flex flex-col min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:min-h-[260px] border border-[#d8cebc] bg-[#fffdf8]">
+                    <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1 text-[11px] font-medium text-[#786c5c]">
                       <span>实时 KaTeX 渲染预览</span>
                       <span
                         className={
@@ -1660,12 +1694,12 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       </span>
                     </div>
                     {currentDraft.trim().length === 0 ? (
-                      <div className="flex flex-1 items-center justify-center p-4 text-center text-xs text-[#8a7f6f]">
+                      <div className="flex flex-1 items-center justify-center p-3 text-center text-xs text-[#8a7f6f]">
                         在左侧输入 LaTeX 或点击上方公式按键，此处将实时渲染排版。
                       </div>
                     ) : (
                       <div
-                        className="demi-katex-sheet flex-1 overflow-x-auto p-3.5 text-[14px] leading-[1.85] text-[#1f1b16]"
+                        className="demi-katex-sheet flex-1 overflow-x-auto p-3 text-[14px] leading-[1.8] text-[#1f1b16]"
                         dangerouslySetInnerHTML={{ __html: livePreview.html }}
                       />
                     )}
@@ -1674,13 +1708,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <div className="flex items-center gap-2.5 flex-wrap">
                   <button
                     type="button"
                     disabled={grading}
                     onClick={() => void handleGrade()}
-                    className="inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] disabled:opacity-55 px-4 py-2 text-xs sm:text-[13px] font-semibold text-[#faf6ee] transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] disabled:opacity-55 px-4 py-1.5 text-xs sm:text-[13px] font-semibold text-[#faf6ee] transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Bot className="h-4 w-4" />
                     <span>{grading ? '正在评阅中...' : 'AI 自动评阅'}</span>
@@ -1695,7 +1729,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                       soundEngine.playClick();
                       setShowSolution((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1.5 border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                       showSolution
                         ? 'border-[#1e6b52] bg-[#e6f2ec] font-semibold text-[#175440]'
                         : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52] hover:text-[#175440]'
@@ -1709,7 +1743,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 <button
                   type="button"
                   onClick={() => handleStepProblem(1)}
-                  className="inline-flex items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-3.5 py-2 text-xs font-medium text-[#2a251f] hover:border-[#1e6b52] hover:text-[#175440] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-3.5 py-1.5 text-xs font-medium text-[#2a251f] hover:border-[#1e6b52] hover:text-[#175440] transition-colors cursor-pointer"
                 >
                   <span>挑战下一题</span>
                   <ChevronRight className="h-3.5 w-3.5" />

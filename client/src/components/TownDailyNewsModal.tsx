@@ -326,6 +326,17 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     directZone: 'dorm',
   },
   {
+    id: 'train',
+    title: '星穹像素铁路调度',
+    genre: '铁路调度',
+    difficulty: '森林干线 → 夜市环线 → 星穹立交',
+    desc: '亲手扳动像素道岔、控制信号灯与多列萌宠蒸汽专列安全准点到站，解锁隐藏星穹快线！',
+    tip: '提前预判双车交汇道岔，优先放行高速特快车并善用红灯临时避让防止追尾！',
+    accentBg: 'bg-amber-100/90',
+    accentBorder: 'border-amber-700/40',
+    accentText: 'text-amber-900',
+  },
+  {
     id: 'skyrunner3d',
     title: '3D 星穹滑翔跑酷',
     genre: 'Three.js 3D',
@@ -1086,7 +1097,7 @@ export function TownDailyNewsModal({
 
   const resourceCount = stats?.resourceCount ?? 174;
   const noteCount = stats?.noteCount ?? 39;
-  const gameCount = stats?.gameCount ?? activeFeaturedPool.length;
+  const gameCount = snapshot.arcadeSummary.totalGames;
 
   const {
     questBoard,
@@ -1119,7 +1130,7 @@ export function TownDailyNewsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-1.5 sm:p-3"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-1.5 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}
@@ -1133,7 +1144,8 @@ export function TownDailyNewsModal({
       {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Broadsheet Gazette */}
       <div
         ref={modalRef}
-        className="px-modal flex max-h-[94dvh] w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
+        className="px-modal !animate-none !opacity-100 flex max-h-[94dvh] w-full max-w-5xl flex-col !bg-[#F8F3E8] !text-[#1f1b16]"
+        style={{ backgroundColor: '#F8F3E8', opacity: 1, animation: 'none' }}
       >
         {/* ==================== 1. HANDCRAFTED WARM-OAK PIXEL TOP BAR ==================== */}
         <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5">
@@ -1674,7 +1686,11 @@ export function TownDailyNewsModal({
                         </h3>
                       </div>
                       <span className="text-[11px] font-medium text-[#786c5c]">
-                        Steam 纯净游戏版
+                        {EDITION.isSteam
+                          ? 'Steam 纯净游戏版'
+                          : EDITION.isPureGame
+                            ? '纯净游戏版'
+                            : EDITION.versionLabel}
                       </span>
                     </div>
 

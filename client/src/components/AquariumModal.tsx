@@ -1509,7 +1509,7 @@ export function AquariumModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1520,6 +1520,7 @@ export function AquariumModal({
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;

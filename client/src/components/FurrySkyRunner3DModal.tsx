@@ -1822,7 +1822,7 @@ export function FurrySkyRunner3DModal({
 
     // Keyboard Controls
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -1846,6 +1846,7 @@ export function FurrySkyRunner3DModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         if (sim.phase === 'playing') {
           handleTogglePause();
         } else {

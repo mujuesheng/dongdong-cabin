@@ -230,9 +230,9 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
       const bottomPct = Math.max(24, Math.min(58, 100 - liveSpeaker.yPct + 16));
       const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
-      return { leftPct: boxLeftPct, bottomPct, tailLeftPct };
+      return { leftPct: boxLeftPct, bottomPct, tailLeftPct, hasLiveAnchor: true };
     }
-    if (!activeSpeakerId) return { leftPct: 50, bottomPct: 34, tailLeftPct: 50 };
+    if (!activeSpeakerId) return { leftPct: 50, bottomPct: 34, tailLeftPct: 50, hasLiveAnchor: false };
     const map = speakerSideMapRef.current;
     let offset = map.get(activeSpeakerId);
     if (offset === undefined) {
@@ -240,7 +240,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       offset = idx === 0 ? 0 : idx % 2 === 1 ? -1 : 1;
       map.set(activeSpeakerId, offset);
     }
-    return { leftPct: Math.max(26, Math.min(74, 50 + offset * 14)), bottomPct: 34, tailLeftPct: 50 };
+    return {
+      leftPct: Math.max(26, Math.min(74, 50 + offset * 14)),
+      bottomPct: 34,
+      tailLeftPct: 50,
+      hasLiveAnchor: false,
+    };
   }, [activeSpeakerId, speakerPosTick]);
 
   // Broadcast Cutscene Lock while side-quest Guardian-Tales bubbles are open so town NPCs pause calmly
@@ -285,13 +290,38 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     backlog.pushEntry,
   ]);
 
-  const { visibleText, shownCount } = useTypewriterText(
+  const {
+    visibleText,
+    isTyping: typewriterIsTyping,
+    shownCount,
+    total: totalLineChars,
+  } = useTypewriterText(
     open && !finished ? formattedText : '',
     18,
     activeSpeakerId ?? 'narrator',
     revealSignal,
     setIsTyping,
   );
+  const isLineComplete = totalLineChars === 0 || shownCount >= totalLineChars;
+  const isLineTyping = !isLineComplete && (typewriterIsTyping || isTyping);
+  const isFinalLineOfQuest = useMemo(() => {
+    if (waitingForChoice) return false;
+    if (activeReply) {
+      const followUps = activeReply.followUpBeats ?? [];
+      if (replyFollowUpIdx + 1 < followUps.length) return false;
+    }
+    if (quest.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) return false;
+    return beatIndex + 1 >= quest.beats.length;
+  }, [
+    waitingForChoice,
+    activeReply,
+    replyFollowUpIdx,
+    quest.puzzle,
+    puzzleSolved,
+    beatIndex,
+    puzzleTriggerIndex,
+    quest.beats.length,
+  ]);
 
   const finalizeQuest = useCallback(() => {
     if (completedRef.current) return;
@@ -327,7 +357,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const handleAdvance = useCallback(() => {
     if (finished || backlogOpen || puzzleOpen) return;
-    if (isTyping) {
+    if (isLineTyping) {
       soundEngine.playClick();
       setRevealSignal((n) => n + 1);
       return;
@@ -370,7 +400,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     finished,
     backlogOpen,
     puzzleOpen,
-    isTyping,
+    isLineTyping,
     waitingForChoice,
     activeReply,
     replyFollowUpIdx,
@@ -515,7 +545,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       )}
 
       {/* Slim Floating Top Ribbon */}
-      <div className="pointer-events-auto fixed top-2.5 left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]">
+      <div
+        data-story-toolbar="true"
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        className="pointer-events-auto fixed top-2.5 left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]"
+      >
         <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
           <span>{categoryLabel}</span>
@@ -528,6 +563,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.currentTarget.blur();
               soundEngine.playClick();
               setBubbleMode((v) => !v);
             }}
@@ -539,7 +575,12 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         )}
         <StoryBacklogTriggerButton
           count={backlog.count}
-          onClick={() => setBacklogOpen(true)}
+          onClick={() => {
+            if (document.activeElement instanceof HTMLElement) {
+              document.activeElement.blur();
+            }
+            setBacklogOpen(true);
+          }}
           variant="compact"
         />
         {!finished && !puzzleOpen && (
@@ -547,6 +588,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              e.currentTarget.blur();
               soundEngine.playClick();
               finalizeQuest();
             }}
@@ -560,6 +602,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            e.currentTarget.blur();
             soundEngine.playClick();
             onClose();
           }}
@@ -591,32 +634,34 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
           className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[52px] pb-3"
         >
           <div
-            className="max-h-[min(92%,calc(100%-64px))] w-full max-w-[480px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-4 text-center text-[#3b210e]"
+            className="flex max-h-[min(92%,calc(100%-64px))] w-full max-w-[480px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #7e22ce, 0 6px 0 rgba(10,6,3,0.75)',
             }}
           >
-            <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03]">
-              <PixelUiIcon name="check" size={12} />
-              <span>{categoryLabel} · 已完成</span>
-            </div>
-            <h3 className="text-base font-black text-[#2e1809]">{quest.title}</h3>
-            <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
-              {quest.synopsis}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 border-2 border-[#c084fc] bg-[#faf5ff] px-3 py-1.5 text-xs font-black">
-              <span className="inline-flex items-center gap-1 border border-[#7e22ce] bg-[#f3e8ff] px-2 py-0.5 text-[#581c87]">
-                <PixelUiIcon name="star" size={12} />
-                <span>纪念信物：{result.keepsakeName}</span>
-              </span>
-              {result.rewardCoinsGranted > 0 && (
-                <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
-                  <PixelUiIcon name="honey" size={12} />
-                  <span>+{result.rewardCoinsGranted} 蜜罐币</span>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03]">
+                <PixelUiIcon name="check" size={12} />
+                <span>{categoryLabel} · 已完成</span>
+              </div>
+              <h3 className="text-base font-black text-[#2e1809]">{quest.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
+                {quest.synopsis}
+              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 border-2 border-[#c084fc] bg-[#faf5ff] px-3 py-1.5 text-xs font-black">
+                <span className="inline-flex items-center gap-1 border border-[#7e22ce] bg-[#f3e8ff] px-2 py-0.5 text-[#581c87]">
+                  <PixelUiIcon name="star" size={12} />
+                  <span>纪念信物：{result.keepsakeName}</span>
                 </span>
-              )}
+                {result.rewardCoinsGranted > 0 && (
+                  <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                    <PixelUiIcon name="honey" size={12} />
+                    <span>+{result.rewardCoinsGranted} 蜜罐币</span>
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="mt-3.5 flex justify-center">
+            <div className="flex shrink-0 justify-center border-t-2 border-[#d9a660] bg-[#f7ead0] px-4 py-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -645,10 +690,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: '14%',
+                  top: 'max(62px, 14%)',
                   transform: 'translateX(-50%)',
                   width: 'min(460px, 86%)',
-                  maxHeight: 'calc(96% - 110px)',
+                  maxHeight: 'calc(100% - 110px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,
@@ -692,8 +737,14 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                   >
                     {activeSpeakerName}
                   </span>
-                  <span className="text-[10px] font-black opacity-65">
-                    {waitingForChoice ? '请选择' : isTyping ? '…' : '▼'}
+                  <span className="text-[10px] font-black opacity-75">
+                    {waitingForChoice
+                      ? '请选择'
+                      : !isLineComplete
+                        ? '显示全文'
+                        : isFinalLineOfQuest
+                          ? '结束对话 ▼'
+                          : '继续 ▼'}
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-[13px]">
@@ -703,7 +754,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             </div>
           </div>
 
-          {!isNarratorBeat && (
+          {!isNarratorBeat && bubblePos.hasLiveAnchor && (
             <div className="relative h-1.5 w-full shrink-0">
               <div
                 style={{ left: `${bubblePos.tailLeftPct}%` }}
@@ -776,7 +827,15 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                     {activeSpeakerName}
                     {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
                   </span>
-                  <span className="text-[10px] opacity-75">点击 / Space 继续 ▼</span>
+                  <span className="text-[10px] opacity-75">
+                    {waitingForChoice
+                      ? '按键 1-4 选择'
+                      : !isLineComplete
+                        ? '点击 / Space 显示全文'
+                        : isFinalLineOfQuest
+                          ? '点击 / Space 结束对话 ▼'
+                          : '点击 / Space 继续 ▼'}
+                  </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed font-bold sm:text-sm">
                   {visibleText}

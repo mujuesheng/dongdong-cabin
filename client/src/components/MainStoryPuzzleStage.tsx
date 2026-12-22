@@ -1061,7 +1061,7 @@ const RhythmChimePuzzle: React.FC<{
     <div className="space-y-2 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[11px] font-black text-[#4a2810] tabular-nums">
-          进度：{inputSeq.length} / {spec.sequence.length} 音符（序列：
+          进度：{inputSeq.length} / {spec.sequence.length} 音符（节拍槽：
           {spec.sequence.map((b, i) => {
             const isDone = i < inputSeq.length;
             const isNext = !solved && i === inputSeq.length;
@@ -1076,7 +1076,7 @@ const RhythmChimePuzzle: React.FC<{
                       : 'border-transparent bg-[#e7d6b5] text-[#5c3010]'
                 }`}
               >
-                {b + 1}
+                {isDone || solved ? b + 1 : '?'}
               </span>
             );
           })}

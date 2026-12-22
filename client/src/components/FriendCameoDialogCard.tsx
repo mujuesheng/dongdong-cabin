@@ -115,7 +115,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-[95] flex justify-center px-3 sm:bottom-5"
+      className="pointer-events-none fixed inset-x-0 bottom-3 z-[65] flex justify-center px-3 sm:bottom-5"
     >
       <div
         role="dialog"

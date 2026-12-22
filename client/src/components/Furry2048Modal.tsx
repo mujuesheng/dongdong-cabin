@@ -1167,6 +1167,37 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         .f2048-score-pop {
           animation: f2048ScorePop 750ms ease-out forwards;
         }
+        .f2048-board-stage {
+          width: 100%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .f2048-board-box {
+          position: relative;
+          width: 100%;
+          max-width: 360px;
+          aspect-ratio: 1 / 1;
+        }
+        @media (min-width: 1024px) {
+          .f2048-board-stage {
+            container-type: size;
+            flex: 1 1 0%;
+            flex-shrink: 1;
+            min-height: 240px;
+            overflow: hidden;
+          }
+          .f2048-board-box {
+            max-width: none;
+            width: min(100cqw, 100cqh, 440px);
+            height: min(100cqw, 100cqh, 440px);
+          }
+          .px-modal[data-px-fullscreen='true'] .f2048-board-box {
+            width: min(100cqw, 100cqh, 560px);
+            height: min(100cqw, 100cqh, 560px);
+          }
+        }
       `}</style>
 
       <div
@@ -1174,7 +1205,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         role="dialog"
         aria-modal="true"
         aria-label="福瑞萌宠 2048 进化合成"
-        className="px-modal w-full max-w-4xl h-[min(94dvh,720px)] max-h-[96dvh] text-amber-50"
+        className="px-modal w-full max-w-4xl h-[min(94dvh,720px)] max-h-full text-amber-50"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Floating Milestone / Coin Reward Toasts */}
@@ -1246,11 +1277,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 min-h-0 flex flex-col md:flex-row items-stretch justify-center gap-3 p-2.5 sm:p-3 overflow-y-auto md:overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-2.5 sm:p-3">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_308px] gap-3 lg:h-full lg:min-h-0 items-start lg:items-stretch">
           {/* Left Column: HUD + 4x4 Board + D-Pad */}
-          <div className="flex-1 min-w-0 min-h-0 flex flex-col items-center gap-2 w-full">
+          <div className="min-w-0 w-full flex flex-col items-center gap-2 lg:h-full lg:min-h-0">
             {/* Compact HUD & Action Row */}
-            <div className="w-full max-w-[460px] shrink-0 flex items-center justify-between gap-2">
+            <div className="w-full max-w-[440px] shrink-0 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 {/* Score Card */}
                 <div className="relative border-2 border-[var(--px-ink)] bg-[var(--px-card-bg)] px-3 py-1.5 min-w-[84px]">
@@ -1320,13 +1352,12 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* 4x4 Warm Stardew-meets-Neon Wooden Game Board */}
-            <div className="px-arcade-stage w-full min-h-[260px]">
+            <div className="f2048-board-stage">
             <div
-              className={`px-arcade-frame p-2 sm:p-2.5 border-[3px] border-[#8b5a2b] bg-gradient-to-br from-[#4d2f1a] via-[#3c2313] to-[#2d1810] select-none touch-none ${
+              className={`f2048-board-box aspect-square w-full max-w-[360px] p-2 sm:p-2.5 border-[3px] border-[#8b5a2b] bg-gradient-to-br from-[#4d2f1a] via-[#3c2313] to-[#2d1810] select-none touch-none ${
                 boardShake ? 'f2048-shake' : ''
               }`}
               style={{
-                ['--px-aspect' as string]: '1',
                 boxShadow:
                   'inset 0 0 0 2px rgba(251, 191, 36, 0.25), 5px 5px 0 0 rgba(8, 5, 4, 0.72)',
               }}
@@ -1401,7 +1432,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                         }}
                       >
                         <div
-                          className={`relative w-full h-full flex flex-col items-center justify-between py-1 px-1 overflow-hidden ${
+                          className={`relative w-full h-full flex flex-col items-center justify-between py-0.5 px-0.5 overflow-hidden ${
                             tile.isMerged ? 'f2048-merge' : tile.isNew ? 'f2048-spawn' : ''
                           }`}
                           style={{
@@ -1414,9 +1445,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                           }}
                         >
                           {/* Top row: Value badge */}
-                          <div className="w-full flex items-center justify-between px-0.5 leading-none">
+                          <div className="w-full shrink-0 flex items-center justify-between px-0.5 leading-none">
                             <span
-                              className="px-1.5 py-0.5 text-[10px] sm:text-[11px] font-black tabular-nums leading-none"
+                              className="px-1 py-[1px] text-[10px] font-black tabular-nums leading-none"
                               style={{
                                 backgroundColor: meta.badgeBg,
                                 color: meta.badgeText,
@@ -1426,21 +1457,21 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                             </span>
                             {tile.value >= 128 && (
                               <span className="inline-flex items-center leading-none opacity-90">
-                                <PixelUiIcon name={tile.value >= 2048 ? 'crown' : 'sparkle'} size={11} />
+                                <PixelUiIcon name={tile.value >= 2048 ? 'crown' : 'sparkle'} size={10} />
                               </span>
                             )}
                           </div>
 
                           {/* Center: Crisp Pixel Furry Sprite */}
-                          <div className="my-auto flex items-center justify-center select-none">
+                          <div className="min-h-0 flex-1 flex items-center justify-center select-none">
                             <Furry2048PixelSprite
                               value={meta.value}
-                              className="h-8 w-8 sm:h-10 sm:w-10"
+                              className="h-6 w-6 sm:h-7 sm:w-7 lg:h-8 lg:w-8"
                             />
                           </div>
 
                           {/* Bottom: Crisp Chinese Furry Tier Name */}
-                          <div className="w-full text-center text-[10px] sm:text-[11px] font-extrabold leading-tight tracking-tight truncate px-0.5">
+                          <div className="w-full shrink-0 pb-[1px] text-center text-[10px] font-extrabold leading-none tracking-tight truncate px-0.5">
                             {meta.name}
                           </div>
                         </div>
@@ -1572,7 +1603,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* Sleek On-Screen Directional Pad (mobile/touch) + Controls Hint */}
-            <div className="px-card w-full max-w-[460px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5">
+            <div className="px-card w-full max-w-[440px] shrink-0 flex items-center justify-between gap-2 px-3 py-1.5">
               <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-snug text-[var(--px-muted)]">
                 <span className="font-bold text-amber-100">WASD / 方向键 / 滑动</span>
                 <span className="inline-flex items-center gap-1 text-[10px] text-amber-300/85">
@@ -1581,7 +1612,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 </span>
               </div>
 
-              <div className="flex md:hidden items-center gap-1.5 shrink-0">
+              <div className="flex lg:hidden items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleMove('left')}
@@ -1625,29 +1656,29 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
           </div>
 
           {/* Right Column: Evolution Codex & Progress Bar */}
-          <div className="px-card w-full md:w-[308px] lg:w-[324px] shrink-0 flex flex-col p-3 min-h-0">
+          <div className="px-card min-w-0 w-full flex flex-col p-2.5 lg:h-full lg:min-h-0">
             {/* Codex Header + Progress Bar */}
-            <div className="shrink-0 mb-2">
+            <div className="shrink-0 mb-1.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-sm font-extrabold text-amber-100">
-                  <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-100">
+                  <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span>进化图鉴进度</span>
                 </div>
-                <span className="px-plate text-[11px] text-amber-200 tabular-nums">
+                <span className="px-plate !py-0.5 text-[11px] text-amber-200 tabular-nums">
                   {discoveredCoreCount} / {FURRY_TIERS.length} ({discoveredProgressPct}%)
                 </span>
               </div>
 
-              <div className="px-bar mt-1.5 h-2.5 w-full">
+              <div className="px-bar mt-1 h-2 w-full">
                 <div
-                  className="px-bar-fill bg-gradient-to-r from-amber-400 via-pink-400 to-violet-400 transition-all duration-300"
+                  className="px-bar-fill bg-gradient-to-r from-amber-400 via-orange-400 to-amber-300 transition-all duration-300"
                   style={{ width: `${discoveredProgressPct}%` }}
                 />
               </div>
             </div>
 
-            {/* 11 Evolution Tiers List */}
-            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-1">
+            {/* 11 Evolution Tiers List (compactly sized so 2048 row never clips at 1280×720) */}
+            <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-0.5">
               {FURRY_TIERS.map((tier) => {
                 const discovered = discoveredSet.has(tier.value);
                 const isCurrentBest = highestTileInRun === tier.value;
@@ -1656,17 +1687,17 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                 return (
                   <div
                     key={tier.value}
-                    className={`flex items-center justify-between gap-2 border-2 px-2.5 py-1.5 transition-colors ${
+                    className={`flex items-center justify-between gap-2 border-2 px-2 py-1 transition-colors ${
                       discovered
                         ? isCurrentBest
-                          ? 'border-amber-300 bg-amber-950/60'
+                          ? 'border-amber-300 bg-amber-950/70'
                           : 'border-[var(--px-ink)] bg-[var(--px-bg-2)]'
-                        : 'border-[var(--px-ink)] bg-[var(--px-badge-bg)] opacity-60'
+                        : 'border-[#6b4628] bg-[#2a1b12]'
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="flex h-7 w-7 items-center justify-center border-2 text-base shrink-0"
+                        className="flex h-6 w-6 items-center justify-center border-2 shrink-0"
                         style={
                           discovered
                             ? {
@@ -1674,34 +1705,38 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                                 borderColor: tier.tileBorder,
                               }
                             : {
-                                backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                                borderColor: 'rgba(148, 163, 184, 0.25)',
+                                backgroundColor: '#1c110a',
+                                borderColor: '#8b5a2b',
                               }
                         }
                       >
                         {discovered ? (
-                          <Furry2048PixelSprite value={tier.value} className="h-5 w-5" />
+                          <Furry2048PixelSprite value={tier.value} className="h-4 w-4" />
                         ) : (
-                          <PixelUiIcon name="lock" size={14} />
+                          <PixelUiIcon name="lock" size={12} />
                         )}
                       </span>
 
-                      <div className="min-w-0 leading-tight">
+                      <div className="min-w-0 leading-none">
                         <div className="flex items-center gap-1.5">
                           <span
                             className={`text-xs font-extrabold truncate ${
-                              discovered ? 'text-amber-50' : 'text-slate-400'
+                              discovered ? 'text-amber-50' : 'text-amber-100/90'
                             }`}
                           >
                             {discovered ? tier.name : '未解锁萌宠'}
                           </span>
                           {isCurrentBest && (
-                            <span className="border border-amber-300/70 bg-amber-950 px-1 py-0.5 text-[9px] font-black text-amber-200 shrink-0">
+                            <span className="border border-amber-300/80 bg-amber-950 px-1 py-0.5 text-[10px] font-black leading-none text-amber-200 shrink-0">
                               本局最高
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] font-bold text-amber-200/65 tabular-nums">
+                        <div
+                          className={`mt-0.5 text-[11px] font-bold tabular-nums leading-none ${
+                            discovered ? 'text-amber-200/80' : 'text-amber-200/75'
+                          }`}
+                        >
                           进化等级 {tier.value}
                         </div>
                       </div>
@@ -1710,10 +1745,10 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                     <div className="flex items-center gap-1 shrink-0">
                       {tier.milestoneCoins ? (
                         <span
-                          className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                          className={`inline-flex items-center gap-0.5 border px-1.5 py-0.5 text-[11px] font-extrabold leading-none tabular-nums ${
                             milestoneClaimed
                               ? 'border-emerald-400 bg-emerald-950 text-emerald-200'
-                              : 'border-amber-400/70 bg-amber-950 text-amber-200'
+                              : 'border-amber-400/80 bg-amber-950 text-amber-200'
                           }`}
                           title={
                             milestoneClaimed
@@ -1727,8 +1762,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
                         </span>
                       ) : (
                         <span
-                          className={`text-[10px] font-bold ${
-                            discovered ? 'text-emerald-300/90' : 'text-slate-500'
+                          className={`text-[11px] font-bold ${
+                            discovered ? 'text-emerald-300' : 'text-amber-200/75'
                           }`}
                         >
                           {discovered ? '已收录' : '未收录'}
@@ -1741,23 +1776,24 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
             </div>
 
             {/* Endless 4096 Bonus Strip & Lifetime Stats */}
-            <div className="shrink-0 mt-2 pt-2 border-t-2 border-[var(--px-ink)] flex items-center justify-between gap-2 text-[11px]">
+            <div className="shrink-0 mt-1.5 pt-1.5 border-t-2 border-[var(--px-ink)] flex items-center justify-between gap-2 text-[11px]">
               <div
-                className={`flex items-center gap-1.5 border-2 px-2 py-1 min-w-0 ${
+                className={`flex items-center gap-1.5 border-2 px-2 py-0.5 min-w-0 ${
                   hasEndlessKing
                     ? 'border-amber-300 bg-amber-950 text-amber-100'
-                    : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-violet-200/85'
+                    : 'border-[var(--px-ink)] bg-[var(--px-bg-2)] text-amber-100/90'
                 }`}
               >
-                <PixelUiIcon name="crown" size={14} className="shrink-0" />
+                <PixelUiIcon name="crown" size={13} className="shrink-0" />
                 <span className="font-bold truncate">
                   {hasEndlessKing ? '4096 万兽之王 · 已加冕' : '无尽彩蛋: 4096 万兽之王'}
                 </span>
               </div>
-              <span className="text-[10px] font-bold text-amber-200/75 shrink-0 tabular-nums">
+              <span className="text-[11px] font-bold text-amber-200/85 shrink-0 tabular-nums">
                 2048通关 {saveData.wins2048}次
               </span>
             </div>
+          </div>
           </div>
         </div>
       </div>

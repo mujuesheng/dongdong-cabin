@@ -251,12 +251,20 @@ class MinigameAudioSynth {
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        this.ctx = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -795,7 +803,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
                   ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
                   : active
                   ? 'bg-cyan-500/20 border-cyan-300/70 text-cyan-100 font-medium'
-                  : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
+                  : 'bg-[#140f24]/60 border-slate-700/60 text-slate-400'
               }`}
             >
               {done ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" /> : <span className="tabular-nums">{idx + 1}</span>}
@@ -810,13 +818,13 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
         className={`w-full max-w-md rounded-none border-2 px-3.5 py-2 text-center transition-colors ${
           inZone
             ? 'bg-amber-500/20 border-amber-300/70 text-amber-100'
-            : 'bg-slate-900/70 border-cyan-400/30 text-cyan-100'
+            : 'bg-[#140f24]/70 border-cyan-400/30 text-cyan-100'
         }`}
       >
         <div className="text-sm font-semibold tracking-wide tabular-nums">{currentStage.label}</div>
         <div className="text-xs mt-0.5 flex items-center justify-center gap-2 text-amber-200/90 tabular-nums">
           {inZone ? (
-            <span className="animate-pulse inline-flex items-center gap-1 font-semibold text-amber-200">
+            <span className="inline-flex items-center gap-1 font-semibold text-amber-200">
               <PixelUiIcon name="sparkle" size={12} />
               <span>已进入星潮航向！保持稳定锁定 ({Math.round(lockProgress * 100)}%)</span>
             </span>
@@ -993,7 +1001,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           <RotateCcw className="w-3.5 h-3.5" />
           逆时针拨动
         </button>
-        <div className="px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[74px] text-center tabular-nums">
+        <div className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 border border-slate-700/70 font-mono text-xs text-cyan-200 min-w-[74px] text-center tabular-nums">
           {String(displayDeg).padStart(3, '0')}°
         </div>
         <button
@@ -1213,7 +1221,7 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
               className={`rounded-none border-2 px-3 py-2 flex items-center gap-3 transition-colors ${
                 isLocked
                   ? 'bg-emerald-950/40 border-emerald-400/50'
-                  : 'bg-slate-900/65 border-amber-500/25'
+                  : 'bg-[#140f24]/65 border-amber-500/25'
               }`}
             >
               <div className="w-24 shrink-0 text-xs font-medium text-amber-100 flex items-center gap-1.5">
@@ -1382,14 +1390,14 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-amber-500/20 border-amber-400/60 text-amber-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700/60 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700/60 text-slate-400'
           }`}
         >
           2. 三次咬合棘轮 ({hits}/3)
         </span>
       </div>
 
-      <div className="w-full max-w-md rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
+      <div className="w-full max-w-md rounded-none bg-[#140f24]/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
         {feedback}
       </div>
 
@@ -1470,7 +1478,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
           </svg>
 
           <div className="flex flex-col gap-2.5 w-36">
-            <div className="rounded-none bg-slate-900/70 border border-amber-500/30 p-3 text-center">
+            <div className="rounded-none bg-[#140f24]/70 border border-amber-500/30 p-3 text-center">
               <div className="text-[11px] text-slate-400">当前张力</div>
               <div
                 className={`text-2xl font-mono font-bold mt-0.5 tabular-nums ${
@@ -1546,7 +1554,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
                 className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-bold tabular-nums transition-all ${
                   i < hits
                     ? 'bg-emerald-500/30 border-emerald-300 text-emerald-100 scale-105'
-                    : 'bg-slate-900/70 border-slate-600 text-slate-500'
+                    : 'bg-[#140f24]/70 border-slate-600 text-slate-500'
                 }`}
               >
                 {i < hits ? <PixelUiIcon name="check" size={12} /> : i + 1}
@@ -1775,7 +1783,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
               <div
                 key={p.id}
                 className={`rounded-none border-2 px-3 py-2 flex items-center gap-3 ${
-                  ok ? 'bg-emerald-950/40 border-emerald-400/50' : 'bg-slate-900/70 border-teal-500/25'
+                  ok ? 'bg-emerald-950/40 border-emerald-400/50' : 'bg-[#140f24]/70 border-teal-500/25'
                 }`}
               >
                 <span className="w-24 text-xs text-teal-100 font-medium">{p.label}</span>
@@ -1822,7 +1830,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
                       ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
                       : current
                       ? 'bg-amber-500/25 border-amber-300 text-amber-100 scale-105'
-                      : 'bg-slate-900/60 border-slate-700 text-slate-500'
+                      : 'bg-[#140f24]/60 border-slate-700 text-slate-500'
                   }`}
                 >
                   {done && <PixelUiIcon name="check" size={11} />}
@@ -1958,7 +1966,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           className={`font-mono font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${
             matchPct >= 88
               ? 'bg-emerald-500/25 border-emerald-300/70 text-emerald-200'
-              : 'bg-slate-900/80 border-sky-400/35 text-sky-200'
+              : 'bg-[#140f24]/80 border-sky-400/35 text-sky-200'
           }`}
         >
           匹配度 {matchPct}%
@@ -2044,7 +2052,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
 
       {/* Freq & Amp Sliders */}
       <div className="w-full max-w-md space-y-2">
-        <div className="rounded-none bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
+        <div className="rounded-none bg-[#140f24]/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
           <span className="w-20 text-xs text-sky-100 font-medium">频率 Freq</span>
           <input
             type="range"
@@ -2057,7 +2065,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
           />
           <span className="w-14 text-right font-mono text-xs text-cyan-200 tabular-nums">{freq.toFixed(2)} Hz</span>
         </div>
-        <div className="rounded-none bg-slate-900/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
+        <div className="rounded-none bg-[#140f24]/75 border border-sky-400/30 px-3 py-2 flex items-center gap-3">
           <span className="w-20 text-xs text-sky-100 font-medium">振幅 Amp</span>
           <input
             type="range"
@@ -2203,7 +2211,7 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
           className={`px-2.5 py-1 rounded-full border ${
             stage === 2
               ? 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 0404 青铜滚轮锁
@@ -2433,7 +2441,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                   ? 'bg-rose-500/30 border-amber-300 text-amber-100'
                   : active
                   ? 'bg-amber-500/30 border-amber-300 text-amber-50 scale-110'
-                  : 'bg-slate-900/70 border-rose-900/60 text-rose-300/50'
+                  : 'bg-[#140f24]/70 border-rose-900/60 text-rose-300/50'
               }`}
             >
               {FLUTE_HOLES[hId].label}
@@ -2551,7 +2559,7 @@ export const MapleBambooFluteGame: React.FC<MinigameInnerProps> = ({ onSuccess }
               className={`flex-1 py-2.5 rounded-none border-2 text-center transition-all active:scale-95 ${
                 isTarget
                   ? 'bg-amber-500/30 border-amber-300 text-amber-50 font-bold'
-                  : 'bg-slate-900/75 border-rose-500/30 text-rose-100 hover:bg-rose-950/50'
+                  : 'bg-[#140f24]/75 border-rose-500/30 text-rose-100 hover:bg-rose-950/50'
               }`}
             >
               <div className="text-sm">{hole.label}</div>
@@ -2808,7 +2816,7 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
             setBrushTrail([]);
             setLitCount(0);
           }}
-          className="px-2.5 py-1 rounded-lg bg-slate-900/70 border border-rose-500/35 hover:bg-rose-950/60 text-rose-200"
+          className="px-2.5 py-1 rounded-lg bg-[#140f24]/70 border border-rose-500/35 hover:bg-rose-950/60 text-rose-200"
         >
           重洗笔锋
         </button>
@@ -2919,7 +2927,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           className={`px-2.5 py-1 rounded-full border ${
             wired
               ? 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 调谐 104.2 MHz 救援频段
@@ -3055,7 +3063,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           </svg>
 
           {/* Tuning Slider + Readout */}
-          <div className="w-full rounded-none bg-slate-900/80 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
+          <div className="w-full rounded-none bg-[#140f24]/80 border border-amber-500/35 px-3.5 py-2.5 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="text-amber-200 flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-amber-300" />
@@ -3250,7 +3258,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
           className={`px-2.5 py-1 rounded-full border ${
             stage === 2
               ? 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 真相时间线拼证
@@ -3358,7 +3366,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
           </svg>
 
           <div className="flex items-center gap-3">
-            <div className="px-3.5 py-1.5 rounded-lg bg-slate-900/80 border border-amber-500/35 font-mono text-sm font-bold text-amber-200 flex items-center gap-1.5 tabular-nums">
+            <div className="px-3.5 py-1.5 rounded-lg bg-[#140f24]/80 border border-amber-500/35 font-mono text-sm font-bold text-amber-200 flex items-center gap-1.5 tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               {displayTime}
             </div>
@@ -3375,7 +3383,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
         </div>
       ) : (
         <div className="w-full max-w-lg flex flex-col gap-3">
-          <div className="rounded-none bg-slate-900/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
+          <div className="rounded-none bg-[#140f24]/75 border border-amber-500/30 px-3 py-2 text-center text-xs text-amber-100 tabular-nums">
             {deductionHint}
           </div>
 
@@ -3403,7 +3411,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                       ? 'bg-emerald-950/45 border-emerald-400/60'
                       : selectedCard
                       ? 'bg-amber-950/35 border-amber-400/70 cursor-pointer hover:bg-amber-900/40'
-                      : 'bg-slate-900/70 border-slate-700/80'
+                      : 'bg-[#140f24]/70 border-slate-700/80'
                   }`}
                 >
                   <div>
@@ -3448,7 +3456,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                   }}
                   className={`rounded-none border-2 p-2.5 text-left transition-all ${
                     isUsed
-                      ? 'opacity-35 border-slate-700 bg-slate-900/40 cursor-not-allowed'
+                      ? 'opacity-35 border-slate-700 bg-[#140f24]/40 cursor-not-allowed'
                       : isSelected
                       ? 'bg-amber-500/25 border-amber-300 scale-[1.02]'
                       : 'bg-[#221a13] border-amber-600/40 hover:border-amber-400/70 cursor-grab active:scale-95'
@@ -3623,7 +3631,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border tabular-nums transition-all ${
                 locked
                   ? 'bg-amber-500/25 border-amber-300 text-amber-100 font-semibold'
-                  : 'bg-slate-900/70 border-red-500/30 text-red-200/70'
+                  : 'bg-[#140f24]/70 border-red-500/30 text-red-200/70'
               }`}
             >
               {locked ? <PixelUiIcon name="sparkle" size={10} /> : <span>○</span>}
@@ -3937,7 +3945,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
           className={`px-2.5 py-1 rounded-full border ${
             stage === 2
               ? 'bg-amber-500/25 border-amber-300/60 text-amber-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 黄金推进闸冲破黑雾
@@ -4093,7 +4101,7 @@ export const K404LocomotiveBreakerGame: React.FC<MinigameInnerProps> = ({ onSucc
             className={`inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-none border-2 text-xs font-bold transition-all active:scale-95 ${
               alignedIdx >= 0
                 ? 'bg-amber-500/35 border-amber-300 text-amber-50 shadow-lg'
-                : 'bg-slate-900/75 border-amber-500/35 text-amber-200/80 hover:bg-amber-950/50'
+                : 'bg-[#140f24]/75 border-amber-500/35 text-amber-200/80 hover:bg-amber-950/50'
             }`}
           >
             {alignedIdx >= 0 ? (
@@ -4354,7 +4362,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
           className={`px-2.5 py-1 rounded-full border ${
             stage === 2
               ? 'bg-fuchsia-500/25 border-fuchsia-300/60 text-fuchsia-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 擦拭击碎换分伪符
@@ -4372,7 +4380,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border ${
                     found
                       ? 'bg-violet-500/30 border-violet-300 text-violet-100 font-semibold'
-                      : 'bg-slate-900/70 border-slate-700 text-slate-400'
+                      : 'bg-[#140f24]/70 border-slate-700 text-slate-400'
                   }`}
                 >
                   {found ? <PixelUiIcon name="check" size={10} /> : <span>○</span>}
@@ -4651,7 +4659,7 @@ export const GaokaoOmrDecryptGame: React.FC<MinigameInnerProps> = ({ onSuccess }
 
           {/* Integrity Bar + Tap Fallback */}
           <div className="w-full max-w-[404px] flex items-center gap-3">
-            <div className="flex-1 h-2.5 rounded-full bg-slate-900 border border-fuchsia-500/35 overflow-hidden">
+            <div className="flex-1 h-2.5 rounded-full bg-[#140f24] border border-fuchsia-500/35 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-amber-300 via-fuchsia-400 to-violet-500 transition-all duration-100"
                 style={{ width: `${100 - sealHp}%` }}
@@ -4831,7 +4839,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
           className={`px-2.5 py-1 rounded-full border ${
             stage === 2
               ? 'bg-red-500/25 border-red-300/60 text-red-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 全城大屏直播推闸
@@ -4853,7 +4861,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
                       ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
                       : active
                       ? 'bg-yellow-500/25 border-yellow-300 text-yellow-100 scale-105'
-                      : 'bg-slate-900/75 border-slate-700 text-slate-400'
+                      : 'bg-[#140f24]/75 border-slate-700 text-slate-400'
                   }`}
                 >
                   <div className="text-[10px] opacity-80">{VAULT_LABELS[idx]}</div>
@@ -5014,28 +5022,28 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
             <button
               type="button"
               onClick={() => spinDialBy(-5)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+              className="px-2.5 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
             >
               ↺ -5
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(-1)}
-              className="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+              className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
             >
               -1
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(1)}
-              className="px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
+              className="px-3 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/45 text-yellow-100 text-xs font-mono active:scale-95"
             >
               +1
             </button>
             <button
               type="button"
               onClick={() => spinDialBy(5)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
+              className="px-2.5 py-1.5 rounded-lg bg-[#140f24]/80 hover:bg-slate-800 border border-yellow-500/35 text-yellow-200 text-xs font-mono active:scale-95"
             >
               +5 ↻
             </button>
@@ -5319,7 +5327,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           className={`px-2.5 py-1 rounded-full border tabular-nums ${
             stage === 2
               ? 'bg-emerald-500/25 border-emerald-300/60 text-emerald-100 font-medium'
-              : 'bg-slate-900/60 border-slate-700 text-slate-400'
+              : 'bg-[#140f24]/60 border-slate-700 text-slate-400'
           }`}
         >
           2. 太阳能电网配平 ({safeChannelsCount}/3)
@@ -5468,7 +5476,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                   className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg border text-xs font-medium transition-all ${
                     locked
                       ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200 cursor-default'
-                      : 'bg-slate-900/80 hover:bg-emerald-950/60 border-emerald-500/40 text-emerald-100 active:scale-95'
+                      : 'bg-[#140f24]/80 hover:bg-emerald-950/60 border-emerald-500/40 text-emerald-100 active:scale-95'
                   }`}
                 >
                   {locked ? (
@@ -5574,14 +5582,14 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val - 8)}
-                      className="w-7 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                      className="w-7 h-6 rounded bg-[#140f24] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
                     >
                       −
                     </button>
                     <button
                       type="button"
                       onClick={() => updateFader(idx, val + 8)}
-                      className="w-7 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
+                      className="w-7 h-6 rounded bg-[#140f24] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold active:scale-95"
                     >
                       +
                     </button>
@@ -5594,7 +5602,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
           {/* Fortress Lockdown Stability Progress Bar */}
           <div className="w-full flex items-center gap-2.5 text-[11px] text-emerald-200/85">
             <Zap className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <div className="flex-1 h-2.5 rounded-full bg-slate-900 border border-emerald-500/35 overflow-hidden">
+            <div className="flex-1 h-2.5 rounded-full bg-[#140f24] border border-emerald-500/35 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-75"
                 style={{ width: `${Math.round(stabilizeProg * 100)}%` }}
@@ -5656,7 +5664,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
             className={`px-2.5 py-0.5 rounded-full border font-mono tabular-nums ${
               selected.length >= n
                 ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                : 'bg-slate-900/70 border-rose-500/30 text-slate-400'
+                : 'bg-[#140f24]/70 border-rose-500/30 text-slate-400'
             }`}
           >
             第 {n} 句
@@ -5893,8 +5901,8 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
                 done
                   ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
                   : active
-                  ? 'border-amber-300 bg-amber-500/25 text-amber-100 animate-pulse'
-                  : 'border-slate-700 bg-slate-900/70 text-slate-400'
+                  ? 'border-amber-300 bg-amber-500/25 text-amber-100'
+                  : 'border-slate-700 bg-[#140f24]/70 text-slate-400'
               }`}
             >
               {sym === '.' ? '· 短' : '— 长'}

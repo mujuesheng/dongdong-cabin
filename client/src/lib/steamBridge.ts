@@ -135,8 +135,11 @@ export function isAppFullscreen(): boolean {
     }
   }
   try {
-    if (typeof document !== 'undefined') {
-      return Boolean(document.fullscreenElement);
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return Boolean(window.matchMedia('(display-mode: fullscreen)')?.matches);
     }
   } catch {
     // Ignore DOM access errors in non-browser runtimes
@@ -440,6 +443,42 @@ export function subscribeDesktopFullscreenChange(
     }
   } catch {
     // Ignore DOM listener errors in non-browser runtimes
+  }
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia('(display-mode: fullscreen)');
+      if (mql) {
+        const onDisplayModeChange = () => {
+          try {
+            cb(isAppFullscreen());
+          } catch {
+            // Ignore callback errors
+          }
+        };
+        if (typeof mql.addEventListener === 'function') {
+          mql.addEventListener('change', onDisplayModeChange);
+          cleanups.push(() => {
+            try {
+              mql.removeEventListener('change', onDisplayModeChange);
+            } catch {
+              // Ignore cleanup errors
+            }
+          });
+        } else if (typeof mql.addListener === 'function') {
+          mql.addListener(onDisplayModeChange);
+          cleanups.push(() => {
+            try {
+              mql.removeListener(onDisplayModeChange);
+            } catch {
+              // Ignore cleanup errors
+            }
+          });
+        }
+      }
+    }
+  } catch {
+    // Ignore matchMedia listener errors in non-browser runtimes
   }
 
   return () => {

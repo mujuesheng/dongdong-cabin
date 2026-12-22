@@ -358,9 +358,9 @@ export const ARCADE_STATIONS: readonly ArcadeStationDef[] = [
   },
   {
     id: 'csquiz',
-    label: '计科知识竞答台',
-    shortLabel: '计科竞答',
-    subLabel: '高考六科85讲 · 计科10科擂台',
+    label: '计科 · 高考六科自习台',
+    shortLabel: '计科·高考六科',
+    subLabel: '高考六科85讲+613题 · 计科10科擂台',
     emoji: '★',
     x: 892,
     y: 556,

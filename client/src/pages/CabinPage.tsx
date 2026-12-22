@@ -1241,7 +1241,6 @@ export function CabinPage() {
   const openStudio = (tab: 'character' | 'pet' = 'character') => {
     setStudioTab(tab);
     setStudioOpen(true);
-    handleMarkExplored('dressup');
   };
 
   const handleCycleSky = () => {

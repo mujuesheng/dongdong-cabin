@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import { IS_STATIC_MODE } from './lib/api';
 import { EDITION } from './lib/editionConfig';
@@ -75,9 +75,14 @@ function AppShell() {
               <Route path="/notes/:id" element={<NoteDetailPage />} />
               <Route path="/resources" element={<ResourcesPage />} />
               <Route path="/games" element={<GamesPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-              <Route path="/admin/notes/new" element={<NoteEditorPage />} />
-              <Route path="/admin/notes/:id/edit" element={<NoteEditorPage />} />
+              {EDITION.hasAdminFeatures && (
+                <>
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/admin/notes/new" element={<NoteEditorPage />} />
+                  <Route path="/admin/notes/:id/edit" element={<NoteEditorPage />} />
+                </>
+              )}
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </ErrorBoundary>

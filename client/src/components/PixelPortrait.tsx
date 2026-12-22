@@ -169,12 +169,7 @@ export function resolveCastPortraitId(
   if (combined.includes('dolphin_guide') || combined.includes('paopao') || combined.includes('泡泡')) return 'paopao';
   if (combined.includes('raccoon_artisan') || combined.includes('youzhijun') || combined.includes('油纸君')) return 'youzhijun';
   if (combined.includes('frost_fox') || combined.includes('shuangtang') || combined.includes('霜糖')) return 'shuangtang';
-  if (
-    combined.includes('wangcai') ||
-    combined.includes('旺财') ||
-    combined.includes('柯基') ||
-    combined.includes('阿黄')
-  ) {
+  if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基') || combined.includes('阿黄') || combined.includes('lin_yue') || combined.includes('linyue') || combined.includes('林越')) {
     return 'wangcai';
   }
   if (combined.includes('ayan') || combined.includes('阿焰') || combined.includes('拉面老板')) return 'ayan';
@@ -221,12 +216,33 @@ export function resolveCastPortraitId(
   if (combined.includes('bear_bosun') || combined.includes('tiemao') || combined.includes('铁锚')) return 'tiemao';
   if (combined.includes('seal_spirit') || combined.includes('chaoyin') || combined.includes('潮音')) return 'chaoyin';
   if (combined.includes('blackcat_craft') || combined.includes('black_cat_artisan') || combined.includes('mozhua') || combined.includes('墨爪')) return 'mozhua';
-  if (combined.includes('owl_teacher') || combined.includes('owl_doctor') || combined.includes('baiyu_owl') || combined.includes('白羽先生') || combined.includes('白羽医生')) return 'baiyu_owl';
-  if (combined.includes('crane_flutist') || combined.includes('baiyu_crane') || combined.includes('白羽')) return 'baiyu_crane';
+  if (combined.includes('qingyu') || combined.includes('crane_flutist') || combined.includes('baiyu_crane')) return 'baiyu_crane';
+  if (
+    combined.includes('owl_teacher') ||
+    combined.includes('owl_doctor') ||
+    combined.includes('baiyu_owl') ||
+    combined.includes('白羽先生') ||
+    combined.includes('白羽医生') ||
+    (npcId ?? '').toLowerCase() === 'baiyu'
+  ) {
+    return 'baiyu_owl';
+  }
+  if (combined.includes('白羽')) return 'baiyu_crane';
   if (combined.includes('black_panther') || combined.includes('cat_heiress') || combined.includes('mofei') || combined.includes('墨菲')) return 'mofei';
   if (combined.includes('golden_lion') || combined.includes('bear_dealer') || combined.includes('hupo') || combined.includes('琥珀')) return 'hupo';
   if (combined.includes('angora_bunny') || combined.includes('baitu') || combined.includes('白兔')) return 'baitu';
-  if (combined.includes('shiba_lord') || combined.includes('laoshu') || combined.includes('老柴') || combined.includes('庄主')) return 'laoshu';
+  if (
+    combined.includes('shiba_lord') ||
+    combined.includes('laoshu') ||
+    combined.includes('lord_cedar') ||
+    combined.includes('雪松老爷') ||
+    combined.includes('grandpa_lin') ||
+    combined.includes('林爷爷') ||
+    combined.includes('老柴') ||
+    combined.includes('庄主')
+  ) {
+    return 'laoshu';
+  }
   return null;
 }
 
@@ -792,9 +808,12 @@ export function useTypewriterText(
   const [speedMode, setSpeedMode] = useState<TypewriterSpeedMode>(
     () => loadGameSettings().typewriterSpeed
   );
-  const [shownCount, setShownCount] = useState<number>(() =>
-    loadGameSettings().typewriterSpeed === 'instant' ? total : 0
-  );
+  const [progress, setProgress] = useState<{ text: string; count: number }>(() => ({
+    text,
+    count: loadGameSettings().typewriterSpeed === 'instant' ? total : 0,
+  }));
+  const shownCount =
+    progress.text === text ? progress.count : speedMode === 'instant' ? total : 0;
   const lastRevealRef = useRef(revealSignal);
   const onStateRef = useRef(onTypingStateChange);
   onStateRef.current = onTypingStateChange;
@@ -812,28 +831,28 @@ export function useTypewriterText(
     const currentSpeed = loadGameSettings().typewriterSpeed;
     setSpeedMode(currentSpeed);
     if (currentSpeed === 'instant') {
-      setShownCount(total);
+      setProgress({ text, count: total });
       onStateRef.current?.(false);
     } else {
-      setShownCount(0);
+      setProgress({ text, count: 0 });
       onStateRef.current?.(total > 0);
     }
   }, [text, total]);
 
   useEffect(() => {
     if (speedMode === 'instant' && shownCount < total) {
-      setShownCount(total);
+      setProgress({ text, count: total });
       onStateRef.current?.(false);
     }
-  }, [speedMode, shownCount, total]);
+  }, [speedMode, shownCount, total, text]);
 
   useEffect(() => {
     if (revealSignal !== lastRevealRef.current) {
       lastRevealRef.current = revealSignal;
-      setShownCount(total);
+      setProgress({ text, count: total });
       onStateRef.current?.(false);
     }
-  }, [revealSignal, total]);
+  }, [revealSignal, total, text]);
 
   const effectiveIntervalMs =
     speedMode === 'fast'
@@ -847,7 +866,7 @@ export function useTypewriterText(
     }
     const timer = window.setTimeout(() => {
       const next = shownCount + 1;
-      setShownCount(next);
+      setProgress({ text, count: next });
       if (next % 3 === 1 && !/\s|[，。！？、,.!?~～「」]/.test(chars[next - 1] ?? '')) {
         soundEngine.playDialogueBlip(speakerId);
       }
@@ -856,7 +875,7 @@ export function useTypewriterText(
       }
     }, effectiveIntervalMs);
     return () => window.clearTimeout(timer);
-  }, [shownCount, total, effectiveIntervalMs, speedMode, speakerId, chars]);
+  }, [shownCount, total, effectiveIntervalMs, speedMode, speakerId, chars, text]);
 
   const isTyping = shownCount < total;
   const visibleText = useMemo(() => chars.slice(0, shownCount).join(''), [chars, shownCount]);

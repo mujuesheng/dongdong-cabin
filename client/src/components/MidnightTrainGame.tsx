@@ -1563,6 +1563,24 @@ export function MidnightTrainGame({
     });
   }, [phase, stageMode, currentBeat, currentChapter, playerDisplayName, backlog.pushEntry]);
 
+  // Pause held walk keys when opening Manual, Backlog, Archive, Lounge, Minigame, or Exit Confirm overlays
+  useEffect(() => {
+    if (
+      !showManual &&
+      !showBacklog &&
+      !showArchive &&
+      !loungeOpen &&
+      !exitConfirmOpen &&
+      !mobileMenuOpen &&
+      activeMinigame === null &&
+      activeDeathId === null
+    ) {
+      return;
+    }
+    liveRef.current.keyLeft = false;
+    liveRef.current.keyRight = false;
+  }, [showManual, showBacklog, showArchive, loungeOpen, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const hasExternalDialog = () => {
@@ -1657,9 +1675,19 @@ export function MidnightTrainGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+      const inInteractiveControl = Boolean(
+        target?.closest('button, a[href], summary, [role="button"]')
+      );
 
       if (exitConfirmOpen) {
-        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+        if (
+          !inInteractiveControl &&
+          !e.repeat &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key === 'Enter'
+        ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -1709,6 +1737,7 @@ export function MidnightTrainGame({
           e.ctrlKey ||
           e.metaKey ||
           e.altKey ||
+          showManual ||
           activeMinigame !== null ||
           activeDeathId !== null ||
           showBacklog ||
@@ -1720,16 +1749,17 @@ export function MidnightTrainGame({
         }
         e.preventDefault();
         toolsMenuRef.current?.removeAttribute('open');
-        setShowManual((v) => {
-          if (!v && !muted) horrorAudio.playPaperRustle();
-          return !v;
-        });
+        if (!muted) horrorAudio.playPaperRustle();
+        setShowManual(true);
         return;
       }
 
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           advanceBeat();
@@ -1752,6 +1782,9 @@ export function MidnightTrainGame({
         s.pendingNextDoor = false;
         s.pendingSpecialId = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         e.preventDefault();
         const chapter = getK404Chapter(s.carriageIndex);
         if (doorUnlockedRef.current && s.playerX >= EXIT_DOOR_X - 74) {
@@ -1795,11 +1828,18 @@ export function MidnightTrainGame({
       }
     };
 
+    const onBlur = () => {
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     activeDeathId,

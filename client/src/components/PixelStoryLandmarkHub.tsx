@@ -499,7 +499,7 @@ export function PixelStoryLandmarkHub({
   useEffect(() => {
     if (theaterOpen) {
       worldBgmEngine.stop(0.25);
-    } else if (!worldBgmEngine.getStatus().muted) {
+    } else {
       worldBgmEngine.playZone(LANDMARK_BGM_ZONE[landmark]);
     }
   }, [theaterOpen, landmark]);
@@ -2337,10 +2337,10 @@ export function PixelStoryLandmarkHub({
           }}
         >
           <div
-            className="px-modal max-h-[96%] w-full max-w-xl"
+            className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="book" size={16} className="shrink-0" />
                 <h3 className="truncate whitespace-nowrap text-sm font-black">苏晴 · 《重启高三》</h3>
@@ -2365,7 +2365,7 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card px-3 py-2.5 leading-relaxed font-bold">
                 「你也能看见我身旁这道蓝光书页裂隙吗？离高考只剩最后十四天了……上一世我莫名其妙遭遇的离奇变故，至今仍像迷雾一样笼罩在心头。这一次，要和我一起走进考前之夜、揭开真相吗？」
               </div>
@@ -2373,7 +2373,7 @@ export function PixelStoryLandmarkHub({
               <div>
                 <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                   <PixelUiIcon name="star" size={12} />
-                  <span>主要出场角色（血缘同族设定）</span>
+                  <span>主要出场人物</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                   <div className="px-card p-2">
@@ -2389,9 +2389,9 @@ export function PixelStoryLandmarkHub({
                   <div className="px-card p-2">
                     <div className="inline-flex items-center gap-1 font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="paw" size={12} />
-                      <span>苏母（亲生母亲）</span>
+                      <span>苏母</span>
                     </div>
-                    <div className="text-[10px] font-bold text-[var(--px-accent)]">银霜狐夫人 · 同为狐族母女</div>
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">银霜狐夫人 · 苏晴母亲</div>
                     <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                       操劳顾家的优雅母亲，似乎对身边人存有偏见
                     </div>
@@ -2399,9 +2399,9 @@ export function PixelStoryLandmarkHub({
                   <div className="px-card p-2">
                     <div className="inline-flex items-center gap-1 font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="paw" size={12} />
-                      <span>唐心（继妹 · 非亲生）</span>
+                      <span>唐心</span>
                     </div>
-                    <div className="text-[10px] font-bold text-[var(--px-accent)]">折耳猫</div>
+                    <div className="text-[10px] font-bold text-[var(--px-accent)]">折耳猫 · 继妹</div>
                     <div className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
                       人前乖巧柔弱的继妹，深夜走廊里却藏着秘密
                     </div>
@@ -2433,7 +2433,9 @@ export function PixelStoryLandmarkHub({
                   </div>
                 </div>
               </div>
+            </div>
 
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)]/35 bg-[var(--px-bg-2)] px-3 py-2.5">
               <button
                 type="button"
                 onClick={handleLaunchGaokaoTheater}
@@ -2706,10 +2708,10 @@ export function PixelStoryLandmarkHub({
           }}
         >
           <div
-            className="px-modal max-h-[96%] w-full max-w-xl"
+            className="px-modal flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="crown" size={16} className="shrink-0" />
                 <h3 className="truncate whitespace-nowrap text-sm font-black">沈昭宁 · 《真假千金》</h3>
@@ -2734,7 +2736,7 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
+            <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
               <div className="px-card px-3 py-2 leading-relaxed font-bold">
                 「你好，旅人。我是沈昭宁。流落在外二十年后，我终于重新站在这座昭盛大楼与沈宅门前。灯光璀璨的豪门背后究竟藏着什么风波——要随我一起踏入这场迷局吗？」
               </div>
@@ -2742,7 +2744,7 @@ export function PixelStoryLandmarkHub({
               <div>
                 <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                   <PixelUiIcon name="star" size={12} />
-                  <span>核心角色设定（严格血缘同族）</span>
+                  <span>主要出场人物</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                   <div className="px-card p-2">
@@ -2760,9 +2762,9 @@ export function PixelStoryLandmarkHub({
                       <PixelUiIcon name="paw" size={12} />
                       <span>沈建国</span>
                     </div>
-                    <div className="text-[10px] font-black text-[var(--px-accent)]">威严云豹 · 亲生父亲</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">威严云豹 · 昭盛掌门</div>
                     <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
-                      同为豹族父女！昭盛集团掌门人，商海沉浮多年，外表严厉而难以捉摸。
+                      商海沉浮数十年的沈家当家，外表严厉而心思深沉，举手投足皆是筹谋。
                     </p>
                   </div>
                   <div className="px-card p-2">
@@ -2809,7 +2811,7 @@ export function PixelStoryLandmarkHub({
                   <PixelUiIcon name="book" size={12} />
                   <span>副本序幕导览</span>
                 </div>
-                <ul className="space-y-0.5 text-[11px] font-bold text-[var(--px-muted)]">
+                <ul className="space-y-1 text-[11px] leading-relaxed font-bold break-words text-[var(--px-muted)]">
                   <li>◆ 步入冷清与华丽交织的沈家豪宅，亲历归家第一夜的暗流涌动；</li>
                   <li>◆ 在关键时刻自由走位探索并作出抉择，一步步揭开豪门与资本的真相；</li>
                   <li className="flex flex-wrap items-center gap-1">
@@ -2819,7 +2821,9 @@ export function PixelStoryLandmarkHub({
                   </li>
                 </ul>
               </div>
+            </div>
 
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)]/35 bg-[var(--px-bg-2)] px-3 py-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -3069,16 +3073,16 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="林越与爷爷 · 《末世重生》"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3 [@media(max-height:600px)]:p-1.5"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setActiveModal(null);
           }}
         >
           <div
-            className="px-modal max-h-[96%] w-full max-w-xl"
+            className="px-modal max-h-[92dvh] w-full max-w-xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-modal-head flex-nowrap [@media(max-height:660px)]:!py-1.5">
+            <div className="px-modal-head shrink-0 flex-nowrap [@media(max-height:660px)]:!py-1.5 [@media(max-height:520px)]:!py-1">
               <div className="flex min-w-0 items-center gap-2">
                 <PixelUiIcon name="shield" size={16} className="shrink-0" />
                 <h3 className="truncate whitespace-nowrap text-sm font-black">林越与爷爷 · 《末世重生》</h3>
@@ -3103,41 +3107,41 @@ export function PixelStoryLandmarkHub({
               </button>
             </div>
 
-            <div className="space-y-2.5 overflow-y-auto p-3 text-xs text-[var(--px-fg)] [@media(max-height:660px)]:space-y-2 [@media(max-height:660px)]:p-2.5">
-              <div className="px-card px-3 py-2 leading-relaxed font-bold">
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-xs text-[var(--px-fg)] [@media(max-height:600px)]:space-y-1.5 [@media(max-height:600px)]:p-2">
+              <div className="px-card px-2.5 py-1.5 leading-snug font-bold">
                 「林越：手机日历跳回了灾变降临前的整整 72 小时……趁现在天色还亮、街道尚且平静，我必须立刻赶回雾岭老宅陪伴爷爷！你愿意陪我一起度过这惊心动魄的三天倒计时吗？」
               </div>
 
               <div>
                 <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                   <PixelUiIcon name="star" size={12} />
-                  <span>核心角色设定（严格血缘同族）</span>
+                  <span>主要出场人物</span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  <div className="px-card p-2">
+                  <div className="px-card p-1.5 sm:p-2">
                     <div className="inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="paw" size={12} />
                       <span>林越（主角）</span>
                     </div>
                     <div className="text-[10px] font-black text-[var(--px-accent)]">热血柴犬 · 重返灾前72小时</div>
                     <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
-                      带着前世残酷记忆醒来的柴犬青年，行动力拉满，一心只想护住相依为命的爷爷。
+                      带着前世记忆醒来的柴犬青年，行动力拉满，一心只想护住相依为命的爷爷。
                     </p>
                   </div>
-                  <div className="px-card p-2">
+                  <div className="px-card p-1.5 sm:p-2">
                     <div className="inline-flex items-center gap-1 text-xs font-black text-[var(--px-fg)]">
                       <PixelUiIcon name="paw" size={12} />
-                      <span>林爷爷（亲生祖父）</span>
+                      <span>林爷爷</span>
                     </div>
-                    <div className="text-[10px] font-black text-[var(--px-accent)]">白眉老柴犬 · 同为柴犬爷孙</div>
+                    <div className="text-[10px] font-black text-[var(--px-accent)]">白眉老柴犬 · 退伍老工兵</div>
                     <p className="mt-0.5 text-[10px] leading-snug text-[var(--px-muted)]">
-                      退伍老工兵，守着雾岭三层老宅半辈子，手艺精湛、硬朗又疼爱孙子。
+                      守着雾岭三层老宅半辈子的硬朗老爷子，手艺精湛，满心疼爱相依为命的孙子。
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="px-card grid grid-cols-3 gap-2 px-2.5 py-2 text-center">
+              <div className="px-card grid grid-cols-3 gap-2 px-2 py-1.5 text-center">
                 <div>
                   <div className="text-[10px] font-bold text-[var(--px-muted)]">通关状态</div>
                   <div className="inline-flex items-center justify-center gap-1 text-xs font-black text-[var(--px-accent)]">
@@ -3163,16 +3167,16 @@ export function PixelStoryLandmarkHub({
                 </div>
               </div>
 
-              <div className="px-card px-3 py-2">
-                <div className="mb-1 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-accent)]">
-                  <PixelUiIcon name="chest" size={12} />
+              <div className="px-card px-2.5 py-1.5">
+                <div className="mb-0.5 inline-flex items-center gap-1 text-[10.5px] font-black text-[var(--px-accent)]">
+                  <PixelUiIcon name="chest" size={11} />
                   <span>副本序幕导览</span>
                 </div>
-                <ul className="space-y-0.5 text-[11px] font-bold text-[var(--px-muted)]">
-                  <li>◆ 灾前 72 小时争分夺秒：从零规划物资筹备与老宅防线；</li>
-                  <li>◆ 当丧尸灾变与危机接踵而至，每一次取舍都将改写爷孙俩的命运；</li>
+                <ul className="space-y-0.5 text-[10.5px] leading-snug font-bold break-words text-[var(--px-muted)]">
+                  <li>◆ 灾前 72 小时争分夺秒：规划物资筹备与老宅防线；</li>
+                  <li>◆ 灾变危机接踵而至，每次取舍都将改写爷孙命运；</li>
                   <li className="flex flex-wrap items-center gap-1">
-                    <span>◆ 11 幕像素求生演出 + {moshiAllDeaths.length} 种沙雕死法图鉴，通关赢</span>
+                    <span>◆ 11 幕像素求生 + {moshiAllDeaths.length} 种死法图鉴，通关赢</span>
                     <PixelUiIcon name="shield" size={11} />
                     <span>曙光钢铁盾 &amp; +150</span>
                     <PixelUiIcon name="honey" size={11} />
@@ -3180,7 +3184,9 @@ export function PixelStoryLandmarkHub({
                   </li>
                 </ul>
               </div>
+            </div>
 
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)]/35 bg-[var(--px-bg-2)] px-3 py-2 [@media(max-height:600px)]:px-2.5 [@media(max-height:600px)]:py-1.5">
               <button
                 type="button"
                 onClick={() => {
@@ -3188,7 +3194,7 @@ export function PixelStoryLandmarkHub({
                   soundEngine.playDoorOpen();
                   setTheaterOpen(true);
                 }}
-                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1.5 py-2 text-sm"
+                className="px-btn px-btn-accent inline-flex w-full items-center justify-center gap-1.5 py-1.5 text-sm [@media(max-height:600px)]:py-1 [@media(max-height:600px)]:text-xs"
               >
                 <PixelUiIcon name="shield" size={14} />
                 <span>

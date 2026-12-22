@@ -229,6 +229,36 @@ const PET_OUTFIT_ICON: Readonly<Record<PetOutfit, PixelUiIconName>> = {
   wings: 'sparkle',
 };
 
+const PET_OUTFIT_DISPLAY_LABEL: Partial<Record<PetOutfit, string>> = {
+  hat: '魔法尖尖帽',
+};
+
+const PET_FUR_COLOR_NAMES: Readonly<Record<string, string>> = {
+  '#3b2214': '焦糖深棕',
+  '#1e293b': '墨夜玄黑',
+  '#b45309': '琥珀栗棕',
+  '#ea580c': '赤狐暖橘',
+  '#f59e0b': '蜂蜜金黄',
+  '#f8fafc': '霜雪纯白',
+  '#94a3b8': '云雾银灰',
+  '#ec4899': '樱桃粉红',
+  '#8b5cf6': '星云薰紫',
+  '#0ea5e9': '晴空蔚蓝',
+  '#10b981': '青苔薄荷',
+  '#be123c': '玫瑰绯红',
+};
+
+const PET_ACCENT_COLOR_NAMES: Readonly<Record<string, string>> = {
+  '#fed7aa': '奶油暖杏',
+  '#fde68a': '香草浅黄',
+  '#f5c7a9': '柔桃浅褐',
+  '#d69e7a': '奶茶浅棕',
+  '#fff7ed': '乳霜米白',
+  '#f1f5f9': '绒雪亮白',
+  '#fef08a': '柠檬鹅黄',
+  '#fbcfe8': '樱花柔粉',
+};
+
 function drawPixelStar(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -936,15 +966,17 @@ export function CharacterStudioModal({
                   </div>
                   <CharacterPreviewCanvas config={character} />
                   <div className="mt-1.5 flex w-full flex-col items-center gap-1">
-                    <div className="inline-flex max-w-full items-center gap-1 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-0.5 text-[10px] font-black text-[#593318]">
-                      <span className="shrink-0 whitespace-nowrap bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
+                    <div className="inline-flex max-w-full items-start gap-1.5 border-2 border-[var(--px-ink)] bg-[#fffaf0]/95 px-2 py-1 text-[10px] font-black text-[#593318]">
+                      <span className="mt-0.5 shrink-0 whitespace-nowrap bg-[#fde08d] px-1 text-[9px] text-[#451a03]">
                         {activeSpeciesProfile.buildTag}
                       </span>
-                      <span className="truncate">{activeSpeciesProfile.traitBadge}</span>
+                      <span className="min-w-0 line-clamp-2 break-words text-left leading-snug">
+                        {activeSpeciesProfile.traitBadge}
+                      </span>
                     </div>
                     <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 text-[10px] font-semibold text-[#6b3e1f]">
                       <PixelUiIcon name={OUTFIT_STYLE_ICON[character.outfitStyle]} size={12} />
-                      <span className="truncate">
+                      <span className="break-words text-center leading-snug">
                         {getSpeciesOutfitMeta(character.species, character.outfitStyle).name}
                       </span>
                     </div>
@@ -1228,7 +1260,7 @@ export function CharacterStudioModal({
                         {SPECIES_OPTIONS.length} 物种唯一高定 · HD-256 × 7 专属服装
                       </span>
                     </div>
-                    <div className="mt-1.5 grid max-h-32 grid-cols-3 gap-1 overflow-y-auto pr-1 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
+                    <div className="mt-1.5 grid max-h-40 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:max-h-none [[data-px-fullscreen=true]_&]:grid-cols-5 [[data-px-fullscreen=true]_&]:gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-6">
                       {SPECIES_OPTIONS.map((sp) => {
                         const spProfile = SPECIES_PROFILES[sp.id];
                         const active = character.species === sp.id;
@@ -1255,7 +1287,7 @@ export function CharacterStudioModal({
                                 })
                               );
                             }}
-                            className={`flex min-w-0 flex-col items-center border-2 px-2 py-2 text-xs font-bold transition-all ${
+                            className={`flex min-w-0 flex-col items-center border-2 px-2 py-1.5 text-xs font-bold transition-all ${
                               active
                                 ? 'border-[var(--px-ink)] bg-[#fde08d] shadow-[0_2px_0_0_var(--px-ink)]'
                                 : 'border-[var(--px-card-border)] bg-[var(--px-bg)] hover:border-[var(--px-frame)] hover:bg-[#fef6dc]'
@@ -1272,7 +1304,8 @@ export function CharacterStudioModal({
                               </span>
                             </div>
                             <span
-                              className={`mt-1 w-full truncate px-1.5 py-0.5 text-center text-[9px] font-bold ${
+                              title={spProfile.traitBadge}
+                              className={`mt-1 line-clamp-2 w-full break-words px-1 py-0.5 text-center text-[9.5px] leading-tight font-bold ${
                                 active
                                   ? 'bg-[#593318]/15 text-[#3d2210]'
                                   : 'bg-[#f7ebd2] text-[#754822]'
@@ -1427,21 +1460,24 @@ export function CharacterStudioModal({
                     <span>宠物装扮</span>
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
-                    {PET_OUTFIT_OPTIONS.map((o) => (
-                      <button
-                        key={o.id}
-                        type="button"
-                        data-active={pet.outfit === o.id ? 'true' : undefined}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          onChangePet({ ...pet, outfit: o.id });
-                        }}
-                        className={`px-btn !py-1 !text-[11px] ${pet.outfit === o.id ? 'px-btn-accent' : ''}`}
-                      >
-                        <PixelUiIcon name={PET_OUTFIT_ICON[o.id]} size={12} />
-                        <span>{o.label}</span>
-                      </button>
-                    ))}
+                    {PET_OUTFIT_OPTIONS.map((o) => {
+                      const label = PET_OUTFIT_DISPLAY_LABEL[o.id] ?? o.label;
+                      return (
+                        <button
+                          key={o.id}
+                          type="button"
+                          data-active={pet.outfit === o.id ? 'true' : undefined}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            onChangePet({ ...pet, outfit: o.id });
+                          }}
+                          className={`px-btn !py-1 !text-[11px] ${pet.outfit === o.id ? 'px-btn-accent' : ''}`}
+                        >
+                          <PixelUiIcon name={PET_OUTFIT_ICON[o.id]} size={12} />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -1470,19 +1506,29 @@ export function CharacterStudioModal({
                       )}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {HAIR_FUR_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangePet({ ...pet, furColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 border-2 ${
-                            pet.furColor.toLowerCase() === c.toLowerCase()
-                              ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
-                              : 'border-black/30'
-                          }`}
-                        />
-                      ))}
+                      {HAIR_FUR_PALETTE.map((c) => {
+                        const colorName = PET_FUR_COLOR_NAMES[c.toLowerCase()] ?? c;
+                        const selected = pet.furColor.toLowerCase() === c.toLowerCase();
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            title={`宠物毛色：${colorName}`}
+                            aria-label={`宠物毛色：${colorName}`}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              onChangePet({ ...pet, furColor: c });
+                            }}
+                            style={{ backgroundColor: c }}
+                            className={`h-6 w-6 border-2 ${
+                              selected
+                                ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                                : 'border-black/30'
+                            }`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1492,19 +1538,29 @@ export function CharacterStudioModal({
                       <span>肚皮 / 爪爪配色</span>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {SKIN_MUZZLE_PALETTE.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => onChangePet({ ...pet, accentColor: c })}
-                          style={{ backgroundColor: c }}
-                          className={`h-6 w-6 border-2 ${
-                            pet.accentColor.toLowerCase() === c.toLowerCase()
-                              ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
-                              : 'border-black/30'
-                          }`}
-                        />
-                      ))}
+                      {SKIN_MUZZLE_PALETTE.map((c) => {
+                        const colorName = PET_ACCENT_COLOR_NAMES[c.toLowerCase()] ?? c;
+                        const selected = pet.accentColor.toLowerCase() === c.toLowerCase();
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            title={`肚皮/爪爪配色：${colorName}`}
+                            aria-label={`肚皮/爪爪配色：${colorName}`}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              onChangePet({ ...pet, accentColor: c });
+                            }}
+                            style={{ backgroundColor: c }}
+                            className={`h-6 w-6 border-2 ${
+                              selected
+                                ? 'scale-110 border-[var(--px-ink)] ring-2 ring-amber-400'
+                                : 'border-black/30'
+                            }`}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 </div>

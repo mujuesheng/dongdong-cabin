@@ -2019,12 +2019,21 @@ export function GhostShipMysteryGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook, Story Backlog, or Exit Confirm
+  // Pause held walk keys when opening Notebook, Story Backlog, Minigame, Mobile Menu, or Exit Confirm
   useEffect(() => {
-    if (!showBacklog && !showNotebook && !exitConfirmOpen) return;
+    if (
+      !showBacklog &&
+      !showNotebook &&
+      !exitConfirmOpen &&
+      !mobileMenuOpen &&
+      activeMinigame === null &&
+      activeDeathId === null
+    ) {
+      return;
+    }
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [showBacklog, showNotebook, exitConfirmOpen]);
+  }, [showBacklog, showNotebook, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
 
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
@@ -2113,9 +2122,19 @@ export function GhostShipMysteryGame({
           (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       );
       if (inInput) return;
+      const inInteractiveControl = Boolean(
+        target?.closest('button, a[href], summary, [role="button"]')
+      );
 
       if (exitConfirmOpen) {
-        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+        if (
+          !inInteractiveControl &&
+          !e.repeat &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key === 'Enter'
+        ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -2163,6 +2182,8 @@ export function GhostShipMysteryGame({
         !e.metaKey &&
         !e.altKey &&
         e.key === 'Tab' &&
+        !showNotebook &&
+        !mobileMenuOpen &&
         activeMinigame === null &&
         activeDeathId === null &&
         !showBacklog
@@ -2170,13 +2191,16 @@ export function GhostShipMysteryGame({
         e.preventDefault();
         closeHeaderDetails();
         if (!mutedRef.current) horrorAudio.playPaperRustle();
-        setShowNotebook((v) => !v);
+        setShowNotebook(true);
         return;
       }
 
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           e.stopPropagation();
@@ -2197,6 +2221,9 @@ export function GhostShipMysteryGame({
         s.pendingHotspotId = null;
         s.pendingExitDeck = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         e.preventDefault();
         const deck = GHOST_SHIP_DECKS[s.deckId];
         if (s.nearbyHotspotId) {
@@ -2229,11 +2256,18 @@ export function GhostShipMysteryGame({
       }
     };
 
+    const onBlur = () => {
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     activeDeathId,

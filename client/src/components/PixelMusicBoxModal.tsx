@@ -453,49 +453,61 @@ class MusicBoxSynthEngine {
           .webkitAudioContext;
       if (!AudioCtx) return null;
 
-      const ctx = new AudioCtx();
-      const master = ctx.createGain();
-      master.gain.value = 0.78;
+      try {
+        const ctx = new AudioCtx();
+        const master = ctx.createGain();
+        master.gain.value = 0.78;
 
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.knee.value = 18;
-      comp.ratio.value = 4;
-      comp.attack.value = 0.004;
-      comp.release.value = 0.14;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.14;
 
-      const dry = ctx.createGain();
-      dry.gain.value = 0.9;
+        const dry = ctx.createGain();
+        dry.gain.value = 0.9;
 
-      // Warm cozy wooden-box hall echo
-      const echoIn = ctx.createGain();
-      echoIn.gain.value = 0.24;
-      const delay = ctx.createDelay(0.6);
-      delay.delayTime.value = 0.21;
-      const feedback = ctx.createGain();
-      feedback.gain.value = 0.26;
-      const echoLp = ctx.createBiquadFilter();
-      echoLp.type = 'lowpass';
-      echoLp.frequency.value = 2600;
+        // Warm cozy wooden-box hall echo
+        const echoIn = ctx.createGain();
+        echoIn.gain.value = 0.24;
+        const delay = ctx.createDelay(0.6);
+        delay.delayTime.value = 0.21;
+        const feedback = ctx.createGain();
+        feedback.gain.value = 0.26;
+        const echoLp = ctx.createBiquadFilter();
+        echoLp.type = 'lowpass';
+        echoLp.frequency.value = 2600;
 
-      dry.connect(comp);
-      echoIn.connect(delay);
-      delay.connect(echoLp);
-      echoLp.connect(feedback);
-      feedback.connect(delay);
-      echoLp.connect(comp);
+        dry.connect(comp);
+        echoIn.connect(delay);
+        delay.connect(echoLp);
+        echoLp.connect(feedback);
+        feedback.connect(delay);
+        echoLp.connect(comp);
 
-      comp.connect(master);
-      master.connect(ctx.destination);
+        comp.connect(master);
+        master.connect(ctx.destination);
 
-      this.ctx = ctx;
-      this.masterGain = master;
-      this.compressor = comp;
-      this.dryGain = dry;
-      this.echoInput = echoIn;
-      this.echoDelay = delay;
-      this.echoFeedback = feedback;
-      this.echoLowpass = echoLp;
+        this.ctx = ctx;
+        this.masterGain = master;
+        this.compressor = comp;
+        this.dryGain = dry;
+        this.echoInput = echoIn;
+        this.echoDelay = delay;
+        this.echoFeedback = feedback;
+        this.echoLowpass = echoLp;
+      } catch {
+        this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
+        this.dryGain = null;
+        this.echoInput = null;
+        this.echoDelay = null;
+        this.echoFeedback = null;
+        this.echoLowpass = null;
+        return null;
+      }
     }
 
     if (this.ctx.state === 'suspended') {

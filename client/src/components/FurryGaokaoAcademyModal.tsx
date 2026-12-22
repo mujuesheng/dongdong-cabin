@@ -412,7 +412,6 @@ export function FurryGaokaoAcademyModal({
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
 
   const saveRef = useRef<GaokaoAcademySave>(save);
-  saveRef.current = save;
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -433,24 +432,23 @@ export function FurryGaokaoAcademyModal({
   }, []);
 
   const updateSave = useCallback((updater: (prev: GaokaoAcademySave) => GaokaoAcademySave) => {
-    setSave((prev) => {
-      const today = getTodayKey();
-      const base: GaokaoAcademySave =
-        prev.dailyDate === today
-          ? prev
-          : {
-              ...prev,
-              dailyDate: today,
-              dailyReadCount: 0,
-              dailyQuizCount: 0,
-              dailyReviewCount: 0,
-              dailyRewardedRunCount: 0,
-            };
-      const next = updater(base);
-      saveRef.current = next;
-      persistSave(next);
-      return next;
-    });
+    const prev = saveRef.current;
+    const today = getTodayKey();
+    const base: GaokaoAcademySave =
+      prev.dailyDate === today
+        ? prev
+        : {
+            ...prev,
+            dailyDate: today,
+            dailyReadCount: 0,
+            dailyQuizCount: 0,
+            dailyReviewCount: 0,
+            dailyRewardedRunCount: 0,
+          };
+    const next = updater(base);
+    saveRef.current = next;
+    persistSave(next);
+    setSave(next);
   }, []);
 
   const initChapterBattle = useCallback(
@@ -488,6 +486,7 @@ export function FurryGaokaoAcademyModal({
   useEffect(() => {
     if (!open) return;
     const loaded = loadSave();
+    saveRef.current = loaded;
     setSave(loaded);
     setCoins(getTownHoneyCoins());
     setSessionAnswered(0);
@@ -588,9 +587,7 @@ export function FurryGaokaoAcademyModal({
       const allDone = chQs.length > 0 && chQs.every((q) => mSet.has(q.id));
       if (!isRead || !allDone || s.claimedChapterChestIds.includes(chapId)) return;
 
-      soundEngine.playSecretUnlock();
-      const updated = addTownHoneyCoins(CHAPTER_CHEST_COINS);
-      setCoins(updated);
+      // Synchronously record claim in saveRef BEFORE awarding coins to prevent double-claim
       updateSave((prev) => ({
         ...prev,
         xp: prev.xp + CHAPTER_CHEST_XP,
@@ -598,6 +595,9 @@ export function FurryGaokaoAcademyModal({
           ? prev.claimedChapterChestIds
           : [...prev.claimedChapterChestIds, chapId],
       }));
+      soundEngine.playSecretUnlock();
+      const updated = addTownHoneyCoins(CHAPTER_CHEST_COINS);
+      setCoins(updated);
       koiRef.current?.victoryShower(0.5, 0.35, 52);
       showToast(`章节满星宝箱已领取：+${CHAPTER_CHEST_COINS} 蜜罐币 · +${CHAPTER_CHEST_XP} XP`);
     },
@@ -670,19 +670,21 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleCheckInLesson = useCallback(() => {
-    const alreadyRead = readChapterSet.has(currentChapter.id);
+    const chapId = currentChapter.id;
+    const alreadyRead = saveRef.current.readChapterIds.includes(chapId);
     if (!alreadyRead) {
-      soundEngine.playSecretUnlock();
-      const updatedCoins = addTownHoneyCoins(LESSON_CHECKIN_COINS);
-      setCoins(updatedCoins);
+      // Synchronously record lesson check-in in saveRef BEFORE awarding coins
       updateSave((prev) => ({
         ...prev,
-        readChapterIds: prev.readChapterIds.includes(currentChapter.id)
+        readChapterIds: prev.readChapterIds.includes(chapId)
           ? prev.readChapterIds
-          : [...prev.readChapterIds, currentChapter.id],
+          : [...prev.readChapterIds, chapId],
         xp: prev.xp + LESSON_CHECKIN_XP,
         dailyReadCount: prev.dailyReadCount + 1,
       }));
+      soundEngine.playSecretUnlock();
+      const updatedCoins = addTownHoneyCoins(LESSON_CHECKIN_COINS);
+      setCoins(updatedCoins);
       koiRef.current?.burst(0.35, 0.72, '#1e6b52', {
         count: 18,
         kind: 'starGlint',
@@ -696,7 +698,7 @@ export function FurryGaokaoAcademyModal({
     if (viewMode === 'lesson') {
       setViewMode('split');
     }
-  }, [currentChapter.id, readChapterSet, showToast, updateSave, viewMode]);
+  }, [currentChapter.id, showToast, updateSave, viewMode]);
 
   const handleGoPrevChapter = useCallback(() => {
     const idx = currentSubject.chapters.findIndex((c) => c.id === currentChapter.id);
@@ -1161,18 +1163,29 @@ export function FurryGaokaoAcademyModal({
   const dailyClaimed = save.dailyRewardClaimedDate === todayKey;
 
   const handleClaimDailyReward = useCallback(() => {
-    if (!dailyAllDone || dailyClaimed) return;
-    soundEngine.playSecretUnlock();
-    const updated = addTownHoneyCoins(DAILY_CHEST_COINS);
-    setCoins(updated);
+    const s = saveRef.current;
+    const today = getTodayKey();
+    const sameDay = s.dailyDate === today;
+    const canClaim =
+      sameDay &&
+      s.dailyReadCount >= 1 &&
+      s.dailyQuizCount >= 1 &&
+      s.dailyReviewCount >= 1 &&
+      s.dailyRewardClaimedDate !== today;
+    if (!canClaim) return;
+
+    // Synchronously mark daily chest claimed in saveRef BEFORE awarding coins
     updateSave((prev) => ({
       ...prev,
       xp: prev.xp + DAILY_CHEST_XP,
-      dailyRewardClaimedDate: getTodayKey(),
+      dailyRewardClaimedDate: today,
     }));
+    soundEngine.playSecretUnlock();
+    const updated = addTownHoneyCoins(DAILY_CHEST_COINS);
+    setCoins(updated);
     koiRef.current?.victoryShower(0.5, 0.35, 44);
     showToast(`今日打卡宝箱已领取：+${DAILY_CHEST_COINS} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
-  }, [dailyAllDone, dailyClaimed, showToast, updateSave]);
+  }, [showToast, updateSave]);
 
   // Capture-phase Keyboard Shortcuts
   useEffect(() => {
@@ -1848,22 +1861,25 @@ export function FurryGaokaoAcademyModal({
                   </div>
                 </section>
 
-                {/* RIGHT PANE: Calm, Focused Practice Workbook */}
+                {/* RIGHT PANE: Calm, Focused Practice Workbook with Sticky Answer Action Footer */}
                 <section
-                  ref={quizScrollRef}
-                  className={`min-h-0 flex-1 overflow-y-auto bg-[#faf6ee] px-4 py-4 sm:px-6 sm:py-5 ${
+                  className={`min-h-0 flex-1 flex-col overflow-hidden bg-[#faf6ee] ${
                     mobilePane === 'quiz'
                       ? showQuizDesktop
-                        ? 'block'
-                        : 'block lg:hidden'
+                        ? 'flex'
+                        : 'flex lg:hidden'
                       : showQuizDesktop
-                        ? 'hidden lg:block'
+                        ? 'hidden lg:flex'
                         : 'hidden'
                   }`}
                 >
-                  <div className={`${viewMode === 'quiz' ? 'mx-auto max-w-3xl' : ''} space-y-4`}>
-                    {/* Ultra-Clean Progress & Filter Bar (Zero Boss Banner Clutter) */}
-                    <div className="border-b border-[#dfd6c5] pb-3 space-y-2.5">
+                  <div
+                    ref={quizScrollRef}
+                    className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-3.5"
+                  >
+                    <div className={`${viewMode === 'quiz' ? 'mx-auto max-w-3xl' : ''} space-y-3`}>
+                      {/* Ultra-Clean Progress & Filter Bar (Zero Boss Banner Clutter) */}
+                      <div className="border-b border-[#dfd6c5] pb-2 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-3">
                           <span className="font-semibold text-[#1f1b16] tabular-nums">
@@ -2034,9 +2050,9 @@ export function FurryGaokaoAcademyModal({
                       </div>
                     ) : currentBattleQuestion ? (
                       /* CLEAN QUESTION WORKBOOK AREA */
-                      <div className="space-y-4 gk-pop" key={currentBattleQuestion.id}>
+                      <div className="space-y-3 gk-pop" key={currentBattleQuestion.id}>
                         {/* Metadata Line + Question Prompt */}
-                        <div className="space-y-2.5">
+                        <div className="space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="text-[#6b6052]">
                               <strong className="font-semibold text-[#1e6b52]">
@@ -2113,7 +2129,7 @@ export function FurryGaokaoAcademyModal({
                         </div>
 
                         {/* 4 Clean Tactile Paper Options */}
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                           {currentBattleQuestion.options.map((opt, idx) => {
                             const isEliminated = battleEliminated.includes(idx);
                             const revealed = battleSelectedOpt !== null;
@@ -2151,21 +2167,21 @@ export function FurryGaokaoAcademyModal({
                                 type="button"
                                 disabled={revealed || isEliminated}
                                 onClick={() => handleBattleAnswer(idx)}
-                                className={`w-full flex items-start gap-3 border px-3.5 py-2.5 text-left transition-colors ${cardCls}`}
+                                className={`w-full flex items-start gap-2.5 border px-3 py-2 text-left transition-colors ${cardCls}`}
                               >
                                 <span
                                   className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold ${letterCls}`}
                                 >
                                   {OPTION_LETTERS[idx]}
                                 </span>
-                                <span className="flex-1 text-[14px] leading-relaxed">
+                                <span className="flex-1 text-[13.5px] leading-snug">
                                   <GaokaoRichText text={opt} />
                                 </span>
                                 {revealed && isCorrectOpt && (
-                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1e6b52] mt-1" />
+                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1e6b52] mt-0.5" />
                                 )}
                                 {revealed && isSelected && !isCorrectOpt && (
-                                  <XCircle className="h-4 w-4 shrink-0 text-[#b83b3b] mt-1" />
+                                  <XCircle className="h-4 w-4 shrink-0 text-[#b83b3b] mt-0.5" />
                                 )}
                               </button>
                             );
@@ -2192,7 +2208,47 @@ export function FurryGaokaoAcademyModal({
                         )}
                       </div>
                     ) : null}
+                    </div>
                   </div>
+
+                  {/* Sticky Compact Result & Next-Question Footer (always reachable at 1280×720) */}
+                  {!isBattleFinished && currentBattleQuestion && battleSelectedOpt !== null && (
+                    <div
+                      className={`shrink-0 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 sm:px-5 gk-pop ${
+                        battleSelectedOpt === currentBattleQuestion.correctIndex
+                          ? 'border-[#c4dfd1] bg-[#e6f2ec] text-[#175440]'
+                          : 'border-[#e8c6c3] bg-[#fbeceb] text-[#8f2d2d]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold">
+                        {battleSelectedOpt === currentBattleQuestion.correctIndex ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1e6b52]" />
+                        ) : (
+                          <XCircle className="h-4 w-4 shrink-0 text-[#b83b3b]" />
+                        )}
+                        <span>
+                          {battleSelectedOpt === currentBattleQuestion.correctIndex
+                            ? `回答正确 · 答案 ${OPTION_LETTERS[currentBattleQuestion.correctIndex]}`
+                            : `回答有误 · 正确答案 ${OPTION_LETTERS[currentBattleQuestion.correctIndex]}`}
+                        </span>
+                        {battleSelectedOpt === currentBattleQuestion.correctIndex &&
+                          battleInstantBonus && (
+                            <span className="inline-flex items-center gap-0.5 text-[#8c5a14] tabular-nums">
+                              <span>+{battleInstantBonus.coins}</span>
+                              <PixelUiIcon name="honey" size={11} />
+                            </span>
+                          )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleBattleNext}
+                        className="shrink-0 inline-flex items-center gap-1 bg-[#1e6b52] hover:bg-[#175440] active:translate-y-px text-[#faf6ee] px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <span>{battleIdx + 1 >= battleDeck.length ? '结算本轮' : '下一题 →'}</span>
+                      </button>
+                    </div>
+                  )}
                 </section>
               </div>
             </div>

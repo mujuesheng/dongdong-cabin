@@ -13,35 +13,35 @@ const TOAST_DURATION_MS = 5600;
 
 const CATEGORY_TOAST_STYLE: Record<
   AchievementCategory,
-  { label: string; icon: PixelUiIconName; border: string; accent: string; glow: string }
+  { label: string; icon: PixelUiIconName; border: string; accent: string; bar: string }
 > = {
   life: {
     label: '休闲生活成就',
     icon: 'spring',
-    border: '#4ade80',
-    accent: '#86efac',
-    glow: 'rgba(74, 222, 128, 0.28)',
+    border: '#B47A24',
+    accent: '#2D6A4F',
+    bar: '#2D6A4F',
   },
   dungeon: {
     label: '地牢肉鸽成就',
     icon: 'sword',
-    border: '#c084fc',
-    accent: '#e9d5ff',
-    glow: 'rgba(192, 132, 252, 0.30)',
+    border: '#B47A24',
+    accent: '#8B3A2B',
+    bar: '#8B3A2B',
   },
   dorm: {
     label: '宿舍防线成就',
     icon: 'door',
-    border: '#818cf8',
-    accent: '#c7d2fe',
-    glow: 'rgba(129, 140, 248, 0.28)',
+    border: '#B47A24',
+    accent: '#6E4A1E',
+    bar: '#9A631B',
   },
   arcade: {
     label: '游艺大师成就',
     icon: 'arcade',
-    border: '#fbbf24',
-    accent: '#fde68a',
-    glow: 'rgba(251, 191, 36, 0.32)',
+    border: '#B47A24',
+    accent: '#8A5416',
+    bar: '#B47A24',
   },
 };
 
@@ -57,9 +57,9 @@ function resolveToastStyle(def: TownAchievementDef) {
     return {
       label: '福瑞小镇成就',
       icon: (def.id === 'dorm_honey_collector' ? 'honey' : 'sparkle') as PixelUiIconName,
-      border: '#fbbf24',
-      accent: '#fde68a',
-      glow: 'rgba(251, 191, 36, 0.30)',
+      border: '#B47A24',
+      accent: '#8A5416',
+      bar: '#B47A24',
     };
   }
   return CATEGORY_TOAST_STYLE[def.category] ?? CATEGORY_TOAST_STYLE.arcade;
@@ -225,7 +225,7 @@ export function SteamAchievementToast() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-3 left-1/2 z-[120] flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-col items-center sm:bottom-4"
+      className="safe-pt pointer-events-none fixed top-2 left-1/2 z-[120] flex w-full max-w-[min(420px,calc(100vw-160px))] -translate-x-1/2 flex-col items-center"
     >
       <button
         key={active.id}
@@ -236,57 +236,57 @@ export function SteamAchievementToast() {
         }}
         title="点击关闭成就提示"
         style={{
-          boxShadow: `0 0 0 2px #140d1f, 0 0 22px ${style.glow}, 4px 4px 0 #140d1f`,
-          borderColor: style.border,
+          boxShadow: 'inset 0 0 0 2px #B47A24, 4px 4px 0 #2B1C12',
+          borderColor: '#2B1C12',
         }}
-        className="px-toast-rise pointer-events-auto relative w-[min(312px,calc(100vw-24px))] overflow-hidden border-2 bg-[#1a1226]/95 p-2.5 text-left text-[#fffbeb] transition hover:brightness-110"
+        className="editorial-surface px-toast-rise pointer-events-auto relative w-[min(360px,100%)] overflow-hidden border-[3px] bg-[#FFF8EA] p-3 text-left text-[#2B1C12] transition hover:bg-[#FFFDF6]"
       >
-        {/* Pixel gold corner rivets */}
-        <span className="pointer-events-none absolute top-1 left-1 h-1 w-1 bg-[#fde047]" />
-        <span className="pointer-events-none absolute top-1 right-1 h-1 w-1 bg-[#fde047]" />
-        <span className="pointer-events-none absolute bottom-1.5 left-1 h-1 w-1 bg-[#fde047]/70" />
-        <span className="pointer-events-none absolute right-1 bottom-1.5 h-1 w-1 bg-[#fde047]/70" />
+        {/* Warm-brass corner rivets */}
+        <span className="pointer-events-none absolute top-1.5 left-1.5 h-1 w-1 bg-[#B47A24]" />
+        <span className="pointer-events-none absolute top-1.5 right-1.5 h-1 w-1 bg-[#B47A24]" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-1 w-1 bg-[#B47A24]/75" />
+        <span className="pointer-events-none absolute right-1.5 bottom-1.5 h-1 w-1 bg-[#B47A24]/75" />
 
-        <div className="flex items-center gap-2.5">
-          {/* Gilded 16-bit Trophy Emblem Socket */}
+        <div className="flex items-start gap-2.5">
+          {/* Warm-Oak & Cream-Gold Trophy Emblem Socket */}
           <div
             style={{ borderColor: style.border }}
-            className="relative flex h-11 w-11 shrink-0 items-center justify-center border-2 bg-[#2b1a3d] shadow-[inset_2px_2px_0_rgba(255,255,255,0.2),inset_-2px_-2px_0_rgba(0,0,0,0.65)]"
+            className="relative mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center border-2 bg-[#2B1C12] shadow-[inset_2px_2px_0_rgba(255,248,234,0.18),inset_-2px_-2px_0_rgba(0,0,0,0.5)]"
           >
             <PixelUiIcon name="trophy" size={26} />
-            <span className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center border border-[#140d1f] bg-[#1a1226]">
+            <span className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center border border-[#2B1C12] bg-[#FFF8EA]">
               <PixelUiIcon name={style.icon} size={11} />
             </span>
           </div>
 
-          {/* Achievement Copy */}
+          {/* Achievement Copy (wraps cleanly without truncation) */}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <span
                 style={{ color: style.accent }}
-                className="text-[10px] font-black tracking-wider uppercase"
+                className="text-[11px] font-black tracking-wide"
               >
                 成就解锁 · {style.label}
               </span>
-              <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#f59e0b]/70 bg-[#451a03]/85 px-1.5 py-0.5 text-[10px] font-black text-[#fde047]">
+              <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#B47A24] bg-[#2B1C12] px-1.5 py-0.5 text-[11px] font-black text-[#FFF8EA]">
                 +{active.rewardCoins}
-                <PixelUiIcon name="honey" size={10} />
+                <PixelUiIcon name="honey" size={11} />
               </span>
             </div>
-            <div className="mt-0.5 truncate text-[13px] font-black text-white">
+            <div className="mt-1 text-[13px] leading-snug font-black break-words text-[#2B1C12]">
               {active.title}
             </div>
-            <div className="mt-0.5 line-clamp-1 text-[10px] font-bold text-[#e2d9f3]/80">
+            <div className="mt-0.5 text-[11px] leading-relaxed font-semibold break-words text-[#5C3D24]">
               {active.desc}
             </div>
           </div>
         </div>
 
         {/* Animated Pixel Countdown Bar */}
-        <div className="mt-2 h-1 w-full bg-black/55">
+        <div className="mt-2.5 h-1.5 w-full border border-[#2B1C12]/35 bg-[#EBDDC0]">
           <div
             style={{
-              backgroundColor: style.border,
+              backgroundColor: style.bar,
               transformOrigin: 'left center',
               animation: `steamToastDrain ${TOAST_DURATION_MS}ms linear forwards`,
             }}

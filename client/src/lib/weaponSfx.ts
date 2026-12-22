@@ -826,39 +826,64 @@ class WeaponSfxEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.compressor = null;
+      this.warmLowpass = null;
+      this.masterGain = null;
+      this.noiseBuffer = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let ctx: AudioContext;
       try {
-        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+        ctx = new AudioCtx({ latencyHint: 'interactive' });
       } catch {
-        this.ctx = new AudioCtx();
+        try {
+          ctx = new AudioCtx();
+        } catch {
+          return null;
+        }
       }
-      this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.setValueAtTime(-16, this.ctx.currentTime);
-      this.compressor.knee.setValueAtTime(18, this.ctx.currentTime);
-      this.compressor.ratio.setValueAtTime(4.5, this.ctx.currentTime);
-      this.compressor.attack.setValueAtTime(0.003, this.ctx.currentTime);
-      this.compressor.release.setValueAtTime(0.12, this.ctx.currentTime);
+      try {
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+        compressor.knee.setValueAtTime(18, ctx.currentTime);
+        compressor.ratio.setValueAtTime(4.5, ctx.currentTime);
+        compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+        compressor.release.setValueAtTime(0.12, ctx.currentTime);
 
-      // Warm dark master low-pass filter: softens harsh 3kHz–10kHz metallic screech so
-      // weapon swings feel weighty, velvety, rhythmic, and sit gently just below BGM!
-      this.warmLowpass = this.ctx.createBiquadFilter();
-      this.warmLowpass.type = 'lowpass';
-      this.warmLowpass.frequency.setValueAtTime(2050, this.ctx.currentTime);
-      this.warmLowpass.Q.setValueAtTime(0.65, this.ctx.currentTime);
+        // Warm dark master low-pass filter: softens harsh 3kHz–10kHz metallic screech so
+        // weapon swings feel weighty, velvety, rhythmic, and sit gently just below BGM!
+        const warmLowpass = ctx.createBiquadFilter();
+        warmLowpass.type = 'lowpass';
+        warmLowpass.frequency.setValueAtTime(2050, ctx.currentTime);
+        warmLowpass.Q.setValueAtTime(0.65, ctx.currentTime);
 
-      this.masterGain = this.ctx.createGain();
-      // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
-      this.masterGain.gain.setValueAtTime(
-        this.muted ? 0 : this.BASE_MASTER_GAIN,
-        this.ctx.currentTime
-      );
-      this.masterGain.connect(this.warmLowpass);
-      this.warmLowpass.connect(this.compressor);
-      this.compressor.connect(this.ctx.destination);
+        const masterGain = ctx.createGain();
+        // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
+        masterGain.gain.setValueAtTime(
+          this.muted ? 0 : this.BASE_MASTER_GAIN,
+          ctx.currentTime
+        );
+        masterGain.connect(warmLowpass);
+        warmLowpass.connect(compressor);
+        compressor.connect(ctx.destination);
+
+        this.ctx = ctx;
+        this.compressor = compressor;
+        this.warmLowpass = warmLowpass;
+        this.masterGain = masterGain;
+      } catch {
+        this.ctx = null;
+        this.compressor = null;
+        this.warmLowpass = null;
+        this.masterGain = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});

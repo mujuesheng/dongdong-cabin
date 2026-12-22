@@ -1579,12 +1579,21 @@ export function MapleNightParadeGame({
     });
   }, []);
 
-  // Pause held walk keys when opening Notebook, Story Backlog, or Escape Confirm modal
+  // Pause held walk keys when opening Notebook, Story Backlog, Minigame, Mobile Menu, or Escape Confirm modal
   useEffect(() => {
-    if (!showBacklog && !showNotebook && !exitConfirmOpen) return;
+    if (
+      !showBacklog &&
+      !showNotebook &&
+      !exitConfirmOpen &&
+      !mobileMenuOpen &&
+      activeMinigame === null &&
+      activeDeathId === null
+    ) {
+      return;
+    }
     liveRef.current.keyLeft = false;
     liveRef.current.keyRight = false;
-  }, [exitConfirmOpen, showBacklog, showNotebook]);
+  }, [exitConfirmOpen, showBacklog, showNotebook, mobileMenuOpen, activeMinigame, activeDeathId]);
 
   // ---- Typewriter Effect ----
   useEffect(() => {
@@ -1684,9 +1693,19 @@ export function MapleNightParadeGame({
 
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+      const inInteractiveControl = Boolean(
+        target?.closest('button, a[href], summary, [role="button"]')
+      );
 
       if (exitConfirmOpen) {
-        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+        if (
+          !inInteractiveControl &&
+          !e.repeat &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key === 'Enter'
+        ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -1733,19 +1752,24 @@ export function MapleNightParadeGame({
         !e.metaKey &&
         !e.altKey &&
         e.key === 'Tab' &&
+        !showNotebook &&
+        !mobileMenuOpen &&
         !showBacklog &&
         activeMinigame === null &&
         activeDeathId === null
       ) {
         e.preventDefault();
         closeHeaderDetails();
-        setShowNotebook((v) => !v);
+        setShowNotebook(true);
         return;
       }
 
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           advanceBeat();
@@ -1767,6 +1791,9 @@ export function MapleNightParadeGame({
         s.pendingMechanism = null;
         s.pendingExitScene = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         e.preventDefault();
         const sc = MAPLE_SCENES[s.sceneId];
         if (s.nearbyHotspotId) {
@@ -1799,11 +1826,18 @@ export function MapleNightParadeGame({
       }
     };
 
+    const onBlur = () => {
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     activeDeathId,

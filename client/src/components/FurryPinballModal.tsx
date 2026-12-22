@@ -467,12 +467,20 @@ class PinballSynth {
 
   private ensureCtx(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        this.ctx = null;
+        return null;
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -1505,6 +1513,13 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         e.preventDefault();
         setRightFlipper(true);
       } else if (e.code === 'Space' || key === ' ') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest('button, a[href], summary, [role="button"]')
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (!e.repeat) {
           const phase = stateRef.current.phase;
@@ -1542,6 +1557,13 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         e.preventDefault();
         setRightFlipper(false);
       } else if (e.code === 'Space' || key === ' ') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest('button, a[href], summary, [role="button"]')
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         releasePlunger();
       }

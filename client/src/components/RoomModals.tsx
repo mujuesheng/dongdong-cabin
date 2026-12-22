@@ -115,9 +115,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && !previewResource && !previewImage) {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
@@ -283,7 +284,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       subtitle: 'PDF / Word / PPT / 图片 / 压缩包均可直接预览或一键下载',
       fullLink: '/resources',
       fullLinkLabel: '打开完整资料库',
-      accentBg: 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300',
+      accentBg: 'bg-[#F8F3E8] text-[#1F1B16]',
     },
     desk: {
       icon: BookOpen,
@@ -291,7 +292,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       subtitle: '点击「深度阅读器」直达目录导航、代码一键复制与 Markdown / PDF 导出',
       fullLink: '/notes',
       fullLinkLabel: '打开全部笔记页',
-      accentBg: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300',
+      accentBg: 'bg-[#F8F3E8] text-[#1F1B16]',
     },
     games: {
       icon: Gamepad2,
@@ -299,7 +300,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
       subtitle: '欢迎复制 UID / 好友码加我一起开黑！点击截图可放大查看',
       fullLink: '/games',
       fullLinkLabel: '独立游戏墙页面',
-      accentBg: 'bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300',
+      accentBg: 'bg-[#F8F3E8] text-[#1F1B16]',
     },
   }[active];
 
@@ -313,7 +314,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         aria-label={modalHeader.title}
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
-        className="safe-pt safe-pb fixed inset-0 z-40 flex items-center justify-center bg-black/58 p-2 sm:p-4"
+        className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/58 p-2 sm:p-4"
         onClick={onClose}
       >
         <div
@@ -352,7 +353,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   }}
                   title="打开计科期末刷题擂台 · 100 道计科期末真题"
                   aria-label="刷题擂台 · 100 道计科期末真题"
-                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border-2 border-indigo-600 bg-gradient-to-b from-indigo-500 to-indigo-700 px-2.5 py-1.5 text-xs font-black text-white shadow-xs transition hover:brightness-110"
+                  className="px-btn px-btn-accent whitespace-nowrap"
                 >
                   <PixelUiIcon name="trophy" size={14} />
                   <span>刷题擂台 · 100 道计科期末真题</span>
@@ -362,10 +363,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 <Link
                   to={modalHeader.fullLink}
                   onClick={onClose}
-                  className="stardew-btn inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black"
+                  className="px-btn whitespace-nowrap"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  {modalHeader.fullLinkLabel}
+                  <span>{modalHeader.fullLinkLabel}</span>
                 </Link>
               )}
               <button
@@ -381,7 +382,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
 
           {/* Search / Filter bar for bookshelf & desk */}
           {active !== 'games' && (
-            <div className="shrink-0 space-y-2 border-b border-[#d4a66a] bg-[#fbf0d6] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-2">
+            <div className="editorial-surface shrink-0 space-y-2 border-b border-[#d4c3a3] bg-[#F8F3E8] px-4 py-2.5 text-[#1F1B16] sm:px-5 sm:py-3 [@media(max-height:660px)]:space-y-1.5 [@media(max-height:660px)]:px-3 [@media(max-height:660px)]:py-2">
               {/* Grade Quick-Filter Chips (大三 / 大二 / 大一) */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {visibleGradeOptions.map((grade) => {
@@ -390,36 +391,36 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   const count = gradeCounts[grade.id];
                   const inactiveStyle =
                     grade.id === 'grade3'
-                      ? 'border border-amber-600/70 bg-amber-100/90 text-amber-950 hover:bg-amber-200/80'
+                      ? 'border border-[#b8864b] bg-[#FFFDF8] text-[#593318] hover:bg-[#f3e6cc]'
                       : grade.id === 'grade2'
-                        ? 'border border-sky-600/60 bg-sky-50/95 text-sky-950 hover:bg-sky-100'
+                        ? 'border border-[#6a8fa5] bg-[#FFFDF8] text-[#1f445c] hover:bg-[#eaf2f7]'
                         : grade.id === 'grade1'
-                          ? 'border border-emerald-600/60 bg-emerald-50/95 text-emerald-950 hover:bg-emerald-100'
-                          : 'border border-[#c89454] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fcecc9]';
+                          ? 'border border-[#5c8f73] bg-[#FFFDF8] text-[#1e5237] hover:bg-[#e8f4ec]'
+                          : 'border border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]';
                   const activeStyle =
                     grade.id === 'grade2'
-                      ? 'border-2 border-sky-900 bg-sky-600 text-white shadow-2xs'
+                      ? 'border-2 border-[#1F1B16] bg-[#2a5c78] text-[#FFFDF8]'
                       : grade.id === 'grade1'
-                        ? 'border-2 border-emerald-900 bg-emerald-600 text-white shadow-2xs'
-                        : 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210] shadow-2xs';
+                        ? 'border-2 border-[#1F1B16] bg-[#1e6b52] text-[#FFFDF8]'
+                        : 'border-2 border-[#1F1B16] bg-[#e5a93c] text-[#1F1B16]';
                   return (
                     <button
                       key={grade.id}
                       type="button"
                       onClick={() => handleSelectGrade(grade.id)}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-black transition-all ${
+                      className={`inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1 text-xs font-bold transition-colors ${
                         isActive ? activeStyle : inactiveStyle
                       }`}
                     >
                       <PixelUiIcon name={grade.icon} size={13} />
                       <span>{label}</span>
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none font-extrabold tabular-nums ${
+                        className={`px-1.5 py-0.5 text-[11px] leading-none font-bold tabular-nums ${
                           isActive
                             ? grade.id === 'grade2' || grade.id === 'grade1'
-                              ? 'bg-white/25 text-white'
-                              : 'bg-[#593318]/15 text-[#3d2210]'
-                            : 'bg-black/10 text-current'
+                              ? 'bg-white/20 text-[#FFFDF8]'
+                              : 'bg-[#1F1B16]/12 text-[#1F1B16]'
+                            : 'bg-[#1F1B16]/8 text-current'
                         }`}
                       >
                         {count}
@@ -432,17 +433,17 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#c89454] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold text-[#754822] transition-colors hover:bg-[#fcecc9]"
+                    className="px-btn ml-auto !min-h-[26px] !px-2 text-[11px]"
                   >
                     <X className="h-3 w-3" />
-                    重置筛选
+                    <span>重置筛选</span>
                   </button>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[190px] flex-1">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#8c5a2b]" />
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#7c5c39]" />
                   <input
                     type="text"
                     value={query}
@@ -452,7 +453,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         ? '搜索资料名称、学科分类或文件格式...'
                         : '搜索笔记标题、学科分类、摘要或标签...'
                     }
-                    className="w-full rounded-xl border-2 border-[#b8864b] bg-[#fffaf0] py-1.5 pr-3 pl-9 text-sm text-[#3d2210] outline-none placeholder:text-[#9c7248] focus:border-[#593318]"
+                    className="w-full border-2 border-[#b8864b] bg-[#FFFDF8] py-1.5 pr-3 pl-9 text-sm text-[#1F1B16] outline-none placeholder:text-[#8c7355] focus:border-[#593318]"
                   />
                 </div>
 
@@ -470,10 +471,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         key={id}
                         type="button"
                         onClick={() => setTypeFilter(id)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                        className={`px-2.5 py-1 text-xs font-bold transition-colors ${
                           typeFilter === id
-                            ? 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210]'
-                            : 'border border-[#c89454] bg-[#fff8e7] text-[#6b3e1f] hover:bg-[#fcecc9]'
+                            ? 'border-2 border-[#1F1B16] bg-[#e5a93c] text-[#1F1B16]'
+                            : 'border border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                         }`}
                       >
                         {label}
@@ -482,7 +483,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   </div>
                 )}
 
-                <span className="rounded-lg border border-[#d4a66a] bg-[#fff8e7] px-2 py-1 text-[11px] font-extrabold tabular-nums text-[#754822]">
+                <span className="border border-[#cbb899] bg-[#FFFDF8] px-2 py-1 text-[11px] font-bold tabular-nums text-[#5c4328]">
                   {active === 'bookshelf'
                     ? `共 ${filteredResources.length} 份资料`
                     : `共 ${filteredNotes.length} 篇笔记`}
@@ -495,10 +496,10 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('all')}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       categoryFilter === 'all'
-                        ? 'border-2 border-[#593318] bg-[#fde08d] text-[#3d2210]'
-                        : 'border border-[#c89454] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fcecc9]'
+                        ? 'border-2 border-[#1F1B16] bg-[#f3d48c] text-[#1F1B16]'
+                        : 'border border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                     }`}
                   >
                     <PixelUiIcon name={currentGradeMeta.icon} size={12} />
@@ -521,16 +522,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         key={cat.id}
                         type="button"
                         onClick={() => setCategoryFilter(cat.id)}
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors ${
+                        className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-bold transition-colors ${
                           isActive
-                            ? 'border-2 border-[#593318] bg-[#f3b94c] text-[#3d2210]'
+                            ? 'border-2 border-[#1F1B16] bg-[#e5a93c] text-[#1F1B16]'
                             : isJunior
-                              ? 'border border-amber-600/70 bg-amber-100/90 text-amber-950 hover:bg-amber-200/80'
+                              ? 'border border-[#b8864b] bg-[#FFFDF8] text-[#593318] hover:bg-[#f3e6cc]'
                               : isSophomore
-                                ? 'border border-sky-600/50 bg-sky-50/90 text-sky-950 hover:bg-sky-100'
+                                ? 'border border-[#6a8fa5] bg-[#FFFDF8] text-[#1f445c] hover:bg-[#eaf2f7]'
                                 : isFreshman
-                                  ? 'border border-emerald-600/50 bg-emerald-50/90 text-emerald-950 hover:bg-emerald-100'
-                                  : 'border border-[#c89454] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fcecc9]'
+                                  ? 'border border-[#5c8f73] bg-[#FFFDF8] text-[#1e5237] hover:bg-[#e8f4ec]'
+                                  : 'border border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                         }`}
                       >
                         {prefixIcon && <PixelUiIcon name={prefixIcon} size={12} />}
@@ -546,22 +547,25 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
           )}
 
           {/* Scrollable Body */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fbf3df] p-4 text-[#3d2210] sm:p-5 [@media(max-height:660px)]:p-3">
+          <div className="editorial-surface min-h-0 flex-1 overflow-y-auto bg-[#F8F3E8] p-4 text-[#1F1B16] sm:p-5 [@media(max-height:660px)]:p-3">
             {loading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-32 animate-pulse rounded-xl bg-zinc-200/70 dark:bg-zinc-800" />
+                  <div
+                    key={i}
+                    className="h-32 border-2 border-[#d9ccb4] bg-[#EFE6D5] opacity-80"
+                  />
                 ))}
               </div>
             ) : active === 'bookshelf' ? (
               filteredResources.length === 0 ? (
-                <div className="py-12 text-center text-sm text-zinc-500">
+                <div className="py-12 text-center text-sm text-[#6b5a46]">
                   <p>书架上暂时没有符合条件的资料，可在管理后台上传 PDF / Word / PPT / 图片等文件！</p>
                   {hasFilter && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="stardew-btn mt-3 inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-black"
+                      className="px-btn px-btn-accent mt-3"
                     >
                       查看全部资料
                     </button>
@@ -574,56 +578,56 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                     return (
                       <div
                         key={res.id}
-                        className="flex flex-col justify-between rounded-xl border-2 border-[#c89454] bg-[#fffaf0] p-4 transition-colors hover:border-[#593318]"
+                        className="flex flex-col justify-between border-2 border-[#cbb899] bg-[#FFFDF8] p-4 text-[#1F1B16] transition-colors hover:border-[#593318]"
                       >
                         <div>
                           <div className="flex items-start gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#d4a66a] bg-[#f7e7c4]">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#d4c3a3] bg-[#F8F3E8]">
                               <FileIcon type={res.file_type} className="h-5 w-5" />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className={`rounded border px-1.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}>
+                                <span className={`border px-1.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}>
                                   {meta.label}
                                 </span>
                                 {res.category_name && (
-                                  <span className="rounded border border-[#d4a66a] bg-[#f7e7c4] px-1.5 py-0.5 text-[10px] font-extrabold text-[#593318]">
+                                  <span className="border border-[#d4c3a3] bg-[#F8F3E8] px-1.5 py-0.5 text-[11px] font-bold text-[#593318]">
                                     {res.category_name}
                                   </span>
                                 )}
-                                <span className="text-xs font-semibold text-[#8c5a2b]">{formatBytes(res.file_size)}</span>
+                                <span className="text-xs font-semibold text-[#755a3b]">{formatBytes(res.file_size)}</span>
                               </div>
-                              <h3 className="mt-1 truncate text-sm font-black text-[#3d2210]">
+                              <h3 className="mt-1 truncate text-sm font-black text-[#1F1B16]">
                                 {res.title}
                               </h3>
-                              <p className="truncate text-xs text-[#7c5029]">{res.original_name}</p>
+                              <p className="truncate text-xs text-[#6b5338]">{res.original_name}</p>
                             </div>
                           </div>
                           {res.description && (
-                            <p className="mt-2.5 line-clamp-2 text-xs text-[#6b4423]">
+                            <p className="mt-2.5 line-clamp-2 text-xs text-[#59432c]">
                               {res.description}
                             </p>
                           )}
                         </div>
 
-                        <div className="mt-3.5 flex items-center gap-2 border-t border-[#e5c998] pt-3">
+                        <div className="mt-3.5 flex items-center gap-2 border-t border-[#e3d6be] pt-3">
                           {meta.canPreview && (
                             <button
                               type="button"
                               onClick={() => setPreviewResource(res)}
-                              className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border-2 border-[#b8864b] bg-[#fff5db] px-3 py-1.5 text-xs font-bold text-[#451a03] hover:bg-[#fcecc9]"
+                              className="px-btn flex-1 justify-center"
                             >
                               <Eye className="h-3.5 w-3.5" />
-                              在线预览
+                              <span>在线预览</span>
                             </button>
                           )}
                           <a
                             href={res.download_url}
                             download
-                            className="stardew-btn inline-flex flex-1 items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-xs font-black"
+                            className="px-btn px-btn-accent flex-1 justify-center"
                           >
                             <Download className="h-3.5 w-3.5" />
-                            下载 ({res.downloads})
+                            <span>下载 ({res.downloads})</span>
                           </a>
                         </div>
                       </div>
@@ -633,13 +637,13 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
               )
             ) : active === 'desk' ? (
               filteredNotes.length === 0 ? (
-                <div className="py-12 text-center text-sm text-zinc-500">
+                <div className="py-12 text-center text-sm text-[#6b5a46]">
                   <p>书桌上还没有匹配的笔记。</p>
                   {hasFilter && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="stardew-btn mt-3 inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-black"
+                      className="px-btn px-btn-accent mt-3"
                     >
                       查看全部笔记
                     </button>
@@ -650,32 +654,32 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                   {filteredNotes.map((note) => (
                     <div
                       key={note.id}
-                      className="flex flex-col justify-between gap-3 rounded-xl border-2 border-[#c89454] bg-[#fffaf0] p-4 transition-colors hover:border-[#593318] sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 border-2 border-[#cbb899] bg-[#FFFDF8] p-4 text-[#1F1B16] transition-colors hover:border-[#593318] sm:flex-row sm:items-center"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           {note.category_name && (
-                            <span className="rounded border border-[#d4a66a] bg-[#f7e7c4] px-2 py-0.5 font-bold text-[#593318]">
+                            <span className="border border-[#d4c3a3] bg-[#F8F3E8] px-2 py-0.5 font-bold text-[#593318]">
                               {note.category_name}
                             </span>
                           )}
                           {note.attachment_count > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
+                            <span className="inline-flex items-center gap-1 border border-[#5c8f73]/60 bg-[#e8f4ec] px-2 py-0.5 font-semibold text-[#1e5237]">
                               <Paperclip className="h-3 w-3" />
                               {note.attachment_count} 个附件
                             </span>
                           )}
-                          <span className="text-[#8c5a2b]">{formatDate(note.updated_at)}</span>
+                          <span className="text-[#755a3b]">{formatDate(note.updated_at)}</span>
                         </div>
                         <Link
                           to={`/notes/${note.id}`}
                           onClick={onClose}
-                          className="mt-1.5 block text-base font-black text-[#3d2210] hover:text-[#9a3412]"
+                          className="mt-1.5 block text-base font-black text-[#1F1B16] hover:text-[#9a3412]"
                         >
                           {note.title}
                         </Link>
                         {note.summary && (
-                          <p className="mt-1 line-clamp-2 text-xs text-[#6b4423]">
+                          <p className="mt-1 line-clamp-2 text-xs text-[#59432c]">
                             {note.summary}
                           </p>
                         )}
@@ -684,16 +688,16 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                         <a
                           href={getNoteDownloadUrl(note.id)}
                           download={`${note.title}.md`}
-                          className="inline-flex items-center gap-1 rounded-lg border-2 border-[#b8864b] bg-[#fff5db] px-3 py-1.5 text-xs font-bold text-[#451a03] hover:bg-[#fcecc9]"
+                          className="px-btn"
                         >
                           <Download className="h-3.5 w-3.5" />
-                          下载 .md
+                          <span>下载 .md</span>
                         </a>
                         <Link
                           to={`/notes/${note.id}`}
                           onClick={onClose}
                           title="进入沉浸深度阅读器（目录导航 · 阅读进度 · 代码一键复制）"
-                          className="stardew-btn inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-black"
+                          className="px-btn px-btn-accent whitespace-nowrap"
                         >
                           <PixelUiIcon name="guide" size={13} />
                           <span>深度阅读器</span>
@@ -704,7 +708,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 </div>
               )
             ) : games.length === 0 ? (
-              <div className="py-12 text-center text-sm text-zinc-500">
+              <div className="py-12 text-center text-sm text-[#6b5a46]">
                 游戏机里还没有添加游戏名片，进入管理后台即可上传你的游戏账号截图！
               </div>
             ) : (
@@ -712,7 +716,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                 {games.map((game) => (
                   <div
                     key={game.id}
-                    className="overflow-hidden rounded-2xl border-2 border-[#c89454] bg-[#fffaf0] shadow-xs transition-all hover:border-[#593318]"
+                    className="overflow-hidden border-2 border-[#cbb899] bg-[#FFFDF8] text-[#1F1B16] transition-colors hover:border-[#593318]"
                   >
                     {game.screenshot_url ? (
                       <button
@@ -723,29 +727,29 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                             alt: `${game.name} 账号截图`,
                           })
                         }
-                        className="group relative block h-44 w-full overflow-hidden bg-zinc-900"
+                        className="group relative block h-44 w-full overflow-hidden bg-[#1F1B16]"
                       >
                         <img
                           src={game.screenshot_url}
                           alt={game.name}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
-                        <span className="absolute right-2.5 bottom-2.5 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="absolute right-2.5 bottom-2.5 border border-[#d4a66a]/70 bg-[#1F1B16]/85 px-2 py-0.5 text-[11px] font-semibold text-[#FFFDF8]">
                           点击放大截图
                         </span>
                       </button>
                     ) : (
-                      <div className="flex h-36 items-center justify-center bg-gradient-to-br from-rose-500/20 to-indigo-500/20 text-zinc-500">
-                        <Gamepad2 className="h-10 w-10 opacity-40" />
+                      <div className="flex h-36 items-center justify-center bg-[#EFE6D5] text-[#7c5c39]">
+                        <Gamepad2 className="h-10 w-10 opacity-45" />
                       </div>
                     )}
 
                     <div className="p-4">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-base font-black text-[#3d2210]">
+                        <h3 className="text-base font-black text-[#1F1B16]">
                           {game.name}
                         </h3>
-                        <span className="rounded-md border border-[#d4a66a] bg-[#f7e7c4] px-2 py-0.5 text-[11px] font-bold text-[#593318]">
+                        <span className="border border-[#d4c3a3] bg-[#F8F3E8] px-2 py-0.5 text-[11px] font-bold text-[#593318]">
                           {game.platform}
                         </span>
                       </div>
@@ -758,29 +762,29 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                       )}
 
                       {game.account_id && (
-                        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border-2 border-[#d4a66a] bg-[#fbf0d6] px-3 py-2">
+                        <div className="mt-3 flex items-center justify-between gap-2 border-2 border-[#d4c3a3] bg-[#F8F3E8] px-3 py-2">
                           <div className="min-w-0">
-                            <div className="text-[10px] font-bold uppercase text-[#8c5a2b]">
+                            <div className="text-[11px] font-bold uppercase text-[#755a3b]">
                               好友码 / 游戏 ID
                             </div>
-                            <div className="truncate font-mono text-sm font-black text-[#3d2210]">
+                            <div className="truncate font-mono text-sm font-black text-[#1F1B16]">
                               {game.account_id}
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleCopyAccount(game)}
-                            className="stardew-btn inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black"
+                            className="px-btn px-btn-accent shrink-0"
                           >
                             {copiedId === game.id ? (
                               <>
                                 <Check className="h-3.5 w-3.5" />
-                                已复制
+                                <span>已复制</span>
                               </>
                             ) : (
                               <>
                                 <Copy className="h-3.5 w-3.5" />
-                                复制
+                                <span>复制</span>
                               </>
                             )}
                           </button>
@@ -788,7 +792,7 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
                       )}
 
                       {game.description && (
-                        <p className="mt-2.5 text-xs leading-relaxed text-[#6b4423]">
+                        <p className="mt-2.5 text-xs leading-relaxed text-[#59432c]">
                           {game.description}
                         </p>
                       )}

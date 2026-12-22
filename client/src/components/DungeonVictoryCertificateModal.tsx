@@ -618,7 +618,7 @@ export function DungeonVictoryCertificateModal({
       role="dialog"
       aria-modal="true"
       aria-label="地牢通关证书"
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-[#06050c]/86 p-2 sm:p-3"
+      className="fixed inset-0 z-[75] flex items-center justify-center bg-[#06050c]/86 p-2 sm:p-3"
       onMouseDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -669,7 +669,7 @@ export function DungeonVictoryCertificateModal({
                 >
                   {activeGrade.grade} 印记
                 </div>
-                <div className="hidden text-[9px] font-black text-[var(--px-fg)]/85 sm:block">
+                <div className="hidden text-[11px] font-black text-[var(--px-fg)]/85 sm:block">
                   {activeGrade.title}
                 </div>
               </div>
@@ -783,7 +783,7 @@ export function DungeonVictoryCertificateModal({
                     }`}
                   >
                     <span>全部职业</span>
-                    <span className="font-mono text-[9px] tabular-nums opacity-85">
+                    <span className="font-mono text-[11px] tabular-nums opacity-85">
                       {records.length}
                     </span>
                   </button>
@@ -802,7 +802,7 @@ export function DungeonVictoryCertificateModal({
                       >
                         <PixelUiIcon name={getClassPixelIcon(opt.classId)} size={11} />
                         <span>{opt.className}</span>
-                        <span className="font-mono text-[9px] tabular-nums opacity-85">
+                        <span className="font-mono text-[11px] tabular-nums opacity-85">
                           {opt.count}
                         </span>
                       </button>
@@ -841,11 +841,11 @@ export function DungeonVictoryCertificateModal({
                         <PixelUiIcon name={getClassPixelIcon(rec.classId)} size={12} />
                         <span
                           style={{ color: active ? undefined : recGrade.accentHex }}
-                          className="font-mono text-[9px] font-black"
+                          className="font-mono text-[11px] font-black"
                         >
                           {recGrade.grade}
                         </span>
-                        <span className="font-mono text-[9px] tabular-nums opacity-85">
+                        <span className="font-mono text-[11px] tabular-nums opacity-85">
                           {formatRunDuration(rec.elapsedMs)}
                         </span>
                       </button>
@@ -998,14 +998,14 @@ export function DungeonVictoryCertificateModal({
               >
                 <PixelHonorGradeStampSvg badge={activeGrade} size={28} />
                 <div className="min-w-0 text-left leading-tight">
-                  <div className="text-[9px] font-bold text-[var(--px-muted)]">荣誉勋章</div>
+                  <div className="text-[11px] font-bold text-[var(--px-muted)]">荣誉勋章</div>
                   <div
                     style={{ color: activeGrade.accentHex }}
                     className="font-mono text-sm font-black tracking-wide [[data-px-fullscreen=true]_&]:text-base"
                   >
                     {activeGrade.grade}
                   </div>
-                  <div className="truncate text-[9px] font-black text-[var(--px-fg)]">
+                  <div className="truncate text-[11px] font-black text-[var(--px-fg)]">
                     {activeGrade.title}
                   </div>
                 </div>
@@ -1072,7 +1072,7 @@ export function DungeonVictoryCertificateModal({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   {bindingRules && (
-                    <span className="inline-flex items-center gap-1 border border-amber-400/70 bg-[#2b1912] px-1.5 py-0.5 font-mono text-[9px] font-black tabular-nums text-amber-200">
+                    <span className="inline-flex items-center gap-1 border border-amber-400/70 bg-[#2b1912] px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums text-amber-200">
                       <PixelUiIcon
                         name={bindingRules.isRadiant ? 'skull' : 'lock'}
                         size={10}
@@ -1090,7 +1090,7 @@ export function DungeonVictoryCertificateModal({
                       backgroundColor: activeGrade.bgHex,
                       color: activeGrade.accentHex,
                     }}
-                    className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[9px] font-black tracking-wide"
+                    className="inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[11px] font-black tracking-wide"
                   >
                     <span>总评 {activeGrade.grade}</span>
                   </span>
@@ -1147,7 +1147,7 @@ export function DungeonVictoryCertificateModal({
                             borderColor: axisPalette.borderHex,
                             backgroundColor: axisPalette.bgHex,
                           }}
-                          className="shrink-0 border px-1 font-mono text-[9px] font-black leading-tight"
+                          className="shrink-0 border px-1 font-mono text-[11px] font-black leading-tight"
                         >
                           {axis.tier}
                         </span>
@@ -1218,7 +1218,7 @@ export function DungeonVictoryCertificateModal({
                             </span>
                           )}
                         </div>
-                        <div className="text-[9px] font-black" style={{ color: rMeta.hex }}>
+                        <div className="text-[11px] font-black" style={{ color: rMeta.hex }}>
                           {rMeta.label}
                         </div>
                       </div>

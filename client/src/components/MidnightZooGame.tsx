@@ -1754,9 +1754,19 @@ export function MidnightZooGame({
       }
       if (phaseRef.current !== 'playing') return;
       if (inInput) return;
+      const inInteractiveControl = Boolean(
+        target?.closest('button, a[href], summary, [role="button"]')
+      );
 
       if (exitConfirmOpen) {
-        if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Enter') {
+        if (
+          !inInteractiveControl &&
+          !e.repeat &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          e.key === 'Enter'
+        ) {
           e.preventDefault();
           handleConfirmReturnToLobby();
         }
@@ -1795,16 +1805,19 @@ export function MidnightZooGame({
       }
 
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-        if (showBacklog) return;
+        if (showNotebook || showBacklog || mobileMenuOpen) return;
         e.preventDefault();
         closeHeaderDetails();
-        setShowNotebook((v) => !v);
+        setShowNotebook(true);
         return;
       }
 
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
           e.preventDefault();
           advanceBeat();
@@ -1824,6 +1837,9 @@ export function MidnightZooGame({
         s.pendingHotspotId = null;
         s.pendingExitZone = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+          return;
+        }
         e.preventDefault();
         const zone = ZOO_ZONES[s.zoneId];
         if (s.nearbyHotspotId) {
@@ -1856,11 +1872,18 @@ export function MidnightZooGame({
       }
     };
 
+    const onBlur = () => {
+      liveRef.current.keyLeft = false;
+      liveRef.current.keyRight = false;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [
     activeDeathId,

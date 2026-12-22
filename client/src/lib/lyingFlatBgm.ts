@@ -758,125 +758,163 @@ class LyingFlatBgmEngine {
 
   private ensureAudio(): boolean {
     if (typeof window === 'undefined') return false;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+      this.compressor = null;
+      this.bgmMasterGain = null;
+      this.sfxMasterGain = null;
+      this.echoDelay = null;
+      this.echoFilter = null;
+      this.echoFeedback = null;
+      this.echoWet = null;
+      this.decks = null;
+      this.whiteNoiseBuffer = null;
+      this.pinkNoiseBuffer = null;
+    }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return false;
-      this.ctx = new AudioCtx();
+      try {
+        const ctx = new AudioCtx();
 
-      // Master studio dynamics compressor — keeps everything lush & non-clipping
-      this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.value = -16;
-      this.compressor.knee.value = 20;
-      this.compressor.ratio.value = 4;
-      this.compressor.attack.value = 0.006;
-      this.compressor.release.value = 0.16;
+        // Master studio dynamics compressor — keeps everything lush & non-clipping
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -16;
+        compressor.knee.value = 20;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.006;
+        compressor.release.value = 0.16;
 
-      // Gentle master warmth shelf/cut so synthesis never becomes piercing
-      const masterWarmth = this.ctx.createBiquadFilter();
-      masterWarmth.type = 'lowpass';
-      masterWarmth.frequency.value = 10500;
-      masterWarmth.Q.value = 0.5;
+        // Gentle master warmth shelf/cut so synthesis never becomes piercing
+        const masterWarmth = ctx.createBiquadFilter();
+        masterWarmth.type = 'lowpass';
+        masterWarmth.frequency.value = 10500;
+        masterWarmth.Q.value = 0.5;
 
-      this.bgmMasterGain = this.ctx.createGain();
-      this.bgmMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0.0001 : this.volume;
+        const bgmMasterGain = ctx.createGain();
+        bgmMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0.0001 : this.volume;
 
-      this.sfxMasterGain = this.ctx.createGain();
-      this.sfxMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0 : this.computeSfxGain();
+        const sfxMasterGain = ctx.createGain();
+        sfxMasterGain.gain.value = this.muted || this.volume <= 0.001 ? 0 : this.computeSfxGain();
 
-      // Warm Hall / Dormitory Echo Bus
-      this.echoDelay = this.ctx.createDelay(1.0);
-      this.echoDelay.delayTime.value = 0.34;
+        // Warm Hall / Dormitory Echo Bus
+        const echoDelay = ctx.createDelay(1.0);
+        echoDelay.delayTime.value = 0.34;
 
-      this.echoFilter = this.ctx.createBiquadFilter();
-      this.echoFilter.type = 'lowpass';
-      this.echoFilter.frequency.value = 1950;
-      this.echoFilter.Q.value = 0.6;
+        const echoFilter = ctx.createBiquadFilter();
+        echoFilter.type = 'lowpass';
+        echoFilter.frequency.value = 1950;
+        echoFilter.Q.value = 0.6;
 
-      this.echoFeedback = this.ctx.createGain();
-      this.echoFeedback.gain.value = 0.28;
+        const echoFeedback = ctx.createGain();
+        echoFeedback.gain.value = 0.28;
 
-      this.echoWet = this.ctx.createGain();
-      this.echoWet.gain.value = 0.28;
+        const echoWet = ctx.createGain();
+        echoWet.gain.value = 0.28;
 
-      this.echoDelay.connect(this.echoFilter);
-      this.echoFilter.connect(this.echoFeedback);
-      this.echoFeedback.connect(this.echoDelay);
-      this.echoFilter.connect(this.echoWet);
-      this.echoWet.connect(this.bgmMasterGain);
+        echoDelay.connect(echoFilter);
+        echoFilter.connect(echoFeedback);
+        echoFeedback.connect(echoDelay);
+        echoFilter.connect(echoWet);
+        echoWet.connect(bgmMasterGain);
 
-      this.bgmMasterGain.connect(masterWarmth);
-      this.sfxMasterGain.connect(this.compressor);
-      masterWarmth.connect(this.compressor);
-      this.compressor.connect(this.ctx.destination);
+        bgmMasterGain.connect(masterWarmth);
+        sfxMasterGain.connect(compressor);
+        masterWarmth.connect(compressor);
+        compressor.connect(ctx.destination);
 
-      const createDeck = (): BgmDeck => {
-        const gain = this.ctx!.createGain();
-        gain.gain.value = 0.0001;
+        const createDeck = (): BgmDeck => {
+          const gain = ctx.createGain();
+          gain.gain.value = 0.0001;
 
-        const filter = this.ctx!.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 3400;
-        filter.Q.value = 0.65;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 3400;
+          filter.Q.value = 0.65;
 
-        const echoSend = this.ctx!.createGain();
-        echoSend.gain.value = 0.35;
+          const echoSend = ctx.createGain();
+          echoSend.gain.value = 0.35;
 
-        filter.connect(gain);
-        gain.connect(this.bgmMasterGain!);
-        gain.connect(echoSend);
-        echoSend.connect(this.echoDelay!);
+          filter.connect(gain);
+          gain.connect(bgmMasterGain);
+          gain.connect(echoSend);
+          echoSend.connect(echoDelay);
 
-        return {
-          gain,
-          filter,
-          echoSend,
-          mood: null,
-          step: 0,
-          nextNoteTime: 0,
-          timer: null,
-          fadeOutTimer: null,
-          lastSectionStart: -1,
-          windRig: null,
+          return {
+            gain,
+            filter,
+            echoSend,
+            mood: null,
+            step: 0,
+            nextNoteTime: 0,
+            timer: null,
+            fadeOutTimer: null,
+            lastSectionStart: -1,
+            windRig: null,
+          };
         };
-      };
 
-      this.decks = [createDeck(), createDeck()];
+        const decks: [BgmDeck, BgmDeck] = [createDeck(), createDeck()];
 
-      // 2-second White Noise buffer for snares, hi-hats, claws, & percussive clicks
-      const sr = this.ctx.sampleRate;
-      const whiteLen = sr * 2;
-      const whiteBuf = this.ctx.createBuffer(1, whiteLen, sr);
-      const whiteData = whiteBuf.getChannelData(0);
-      for (let i = 0; i < whiteLen; i++) {
-        whiteData[i] = Math.random() * 2 - 1;
+        // 2-second White Noise buffer for snares, hi-hats, claws, & percussive clicks
+        const sr = ctx.sampleRate;
+        const whiteLen = sr * 2;
+        const whiteBuf = ctx.createBuffer(1, whiteLen, sr);
+        const whiteData = whiteBuf.getChannelData(0);
+        for (let i = 0; i < whiteLen; i++) {
+          whiteData[i] = Math.random() * 2 - 1;
+        }
+
+        // 4-second Pink-ish Noise buffer for silky midnight dorm wind & airy frost
+        const pinkLen = sr * 4;
+        const pinkBuf = ctx.createBuffer(1, pinkLen, sr);
+        const pinkData = pinkBuf.getChannelData(0);
+        let b0 = 0;
+        let b1 = 0;
+        let b2 = 0;
+        let b3 = 0;
+        let b4 = 0;
+        let b5 = 0;
+        let b6 = 0;
+        for (let i = 0; i < pinkLen; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.09;
+          b6 = white * 0.115926;
+        }
+
+        this.ctx = ctx;
+        this.compressor = compressor;
+        this.bgmMasterGain = bgmMasterGain;
+        this.sfxMasterGain = sfxMasterGain;
+        this.echoDelay = echoDelay;
+        this.echoFilter = echoFilter;
+        this.echoFeedback = echoFeedback;
+        this.echoWet = echoWet;
+        this.decks = decks;
+        this.whiteNoiseBuffer = whiteBuf;
+        this.pinkNoiseBuffer = pinkBuf;
+      } catch {
+        this.ctx = null;
+        this.compressor = null;
+        this.bgmMasterGain = null;
+        this.sfxMasterGain = null;
+        this.echoDelay = null;
+        this.echoFilter = null;
+        this.echoFeedback = null;
+        this.echoWet = null;
+        this.decks = null;
+        this.whiteNoiseBuffer = null;
+        this.pinkNoiseBuffer = null;
+        return false;
       }
-      this.whiteNoiseBuffer = whiteBuf;
-
-      // 4-second Pink-ish Noise buffer for silky midnight dorm wind & airy frost
-      const pinkLen = sr * 4;
-      const pinkBuf = this.ctx.createBuffer(1, pinkLen, sr);
-      const pinkData = pinkBuf.getChannelData(0);
-      let b0 = 0;
-      let b1 = 0;
-      let b2 = 0;
-      let b3 = 0;
-      let b4 = 0;
-      let b5 = 0;
-      let b6 = 0;
-      for (let i = 0; i < pinkLen; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.99886 * b0 + white * 0.0555179;
-        b1 = 0.99332 * b1 + white * 0.0750759;
-        b2 = 0.96900 * b2 + white * 0.1538520;
-        b3 = 0.86650 * b3 + white * 0.3104856;
-        b4 = 0.55000 * b4 + white * 0.5329522;
-        b5 = -0.7616 * b5 - white * 0.0168980;
-        pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.09;
-        b6 = white * 0.115926;
-      }
-      this.pinkNoiseBuffer = pinkBuf;
     }
 
     if (this.ctx.state === 'suspended') {

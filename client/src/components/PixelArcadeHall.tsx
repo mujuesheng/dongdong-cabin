@@ -1591,14 +1591,14 @@ export function PixelArcadeHall({
           document.body
         )}
 
-      {/* Desktop Bottom-Left Control Hint (cleared past bottom-left 系统设置 button & styled in neon purple/cyan for 1280×610) */}
-      <div className="px-plate pointer-events-none fixed bottom-[max(0.75rem,var(--safe-bottom))] left-[max(8.25rem,calc(var(--safe-left)+7.75rem))] z-20 hidden items-center gap-1.5 border-[#22d3ee]/70 bg-[#140b29]/95 px-2.5 py-1.5 text-[10px] font-bold text-[#67e8f9] shadow-[0_3px_0_#0a0518] xl:inline-flex">
+      {/* Desktop Bottom-Left Control Hint (cleared past bottom-left 系统设置 button) */}
+      <div className="px-plate pointer-events-none fixed bottom-[max(0.35rem,var(--safe-bottom))] left-[max(8.25rem,calc(var(--safe-left)+7.75rem))] z-20 hidden items-center gap-1.5 border-[#22d3ee]/70 bg-[#140b29]/95 px-2 py-1 text-[10px] font-bold text-[#67e8f9] shadow-[0_3px_0_#0a0518] xl:inline-flex">
         WASD / 点击散步 · [E] 互动 · [1-5] 表情 · [Ctrl+K] 传送
       </div>
 
-      {/* Desktop Bottom-Right Emotes + 4-Room Switcher */}
-      <div className="fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden items-center gap-3 md:flex [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))]">
-        <div className="px-hud-bar relative shrink-0">
+      {/* Desktop Bottom-Right Compact Emotes + 4-Room Switcher (ultra-compact at bottom-1 right-2 so bottom study desks stay 100% unobstructed) */}
+      <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.25rem,var(--safe-bottom))] z-20 hidden items-center gap-1 md:flex">
+        <div className="px-hud-bar relative shrink-0 !p-0.5">
           {emotePickerOpen && (
             <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">
               <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
@@ -1636,13 +1636,13 @@ export function PixelArcadeHall({
             }}
             data-active={emotePickerOpen ? 'true' : undefined}
             title="角色像素表情动作（快捷键 1–5）"
-            className="px-btn px-btn-icon"
+            className="px-btn px-btn-icon !min-h-[24px] !min-w-[24px]"
           >
-            <PixelUiIcon name="emote" size={14} />
+            <PixelUiIcon name="emote" size={13} />
           </button>
         </div>
 
-        <div className="px-hud-bar">
+        <div className="px-hud-bar !gap-1 !p-0.5">
           {indoorTabs.map(([id, label]) => (
             <button
               key={id}
@@ -1652,7 +1652,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}
+              className={`!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
             >
               {label}
             </button>
@@ -1660,9 +1660,9 @@ export function PixelArcadeHall({
         </div>
       </div>
 
-      {/* Mobile Bottom 4-Room Switcher (< 768px) */}
-      <div className="fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-20 flex flex-col items-center gap-1 md:hidden">
-        <div className="px-hud-bar flex w-full max-w-md justify-between gap-1">
+      {/* Compact Top-Right 4-Room Switcher (< 768px — sits cleanly below top HUD so bottom-row study desks stay 100% unobstructed) */}
+      <div className="fixed top-[max(3.25rem,calc(var(--safe-top)+2.85rem))] right-[max(0.5rem,var(--safe-right))] z-20 flex items-center md:hidden">
+        <div className="px-hud-bar inline-flex items-center !gap-1 !p-0.5">
           {indoorTabs.map(([id, label]) => (
             <button
               key={id}
@@ -1672,7 +1672,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={`flex-1 ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
+              className={`!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
             >
               {label}
             </button>

@@ -1052,7 +1052,7 @@ export function DungeonMiniMap({
             </button>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3 pb-2">{renderSvgMap()}</div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 pb-2">{renderSvgMap()}</div>
 
           {/* Live single-line hover readout in expanded mode (fixed height, zero layout shift) */}
           <div className="flex h-7 shrink-0 items-center justify-between border-t border-slate-800/90 bg-slate-950/75 px-4 text-[11px] font-bold">
@@ -1200,23 +1200,23 @@ export function DungeonMiniMap({
 
   return (
     <div
-      className={`group px-float-drawer w-fit max-w-[196px] overflow-hidden p-1.5 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:max-w-[152px] [@media(max-height:480px)]:p-1 ${
+      className={`group px-float-drawer w-fit max-w-[244px] overflow-hidden p-1.5 transition-opacity duration-150 motion-reduce:transition-none [@media(max-height:480px)]:max-w-[184px] [@media(max-height:480px)]:p-1 ${
         touchOpaque
           ? 'opacity-100'
           : 'opacity-65 hover:opacity-100 focus-within:opacity-100'
       }`}
     >
       {/* Top Bar: Floor Code + Current Room + Exploration Counter + Controls */}
-      <div className="mb-1 flex items-center justify-between gap-1">
+      <div className="mb-1 flex items-center justify-between gap-1.5">
         <div className="flex min-w-0 items-center gap-1">
           <div
             title={`${floorMap.floorCode} · ${currentRoom.name}`}
-            className="flex min-w-0 items-center gap-1 text-[9.5px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden"
+            className="flex min-w-0 items-center gap-1 text-[10.5px] font-black text-sky-300 [@media(max-width:420px)_and_(orientation:portrait)]:hidden"
           >
-            <span className="shrink-0 border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[8.5px] leading-none text-sky-100">
+            <span className="shrink-0 border border-sky-400/50 bg-sky-500/20 px-1 py-0.5 font-mono text-[10px] leading-none text-sky-100">
               {floorMap.floorCode}
             </span>
-            <span className="max-w-[44px] truncate text-slate-100">
+            <span className="max-w-[104px] truncate text-slate-100">
               {currentRoom.name}
             </span>
           </div>

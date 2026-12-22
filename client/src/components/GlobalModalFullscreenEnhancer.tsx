@@ -9,6 +9,56 @@ const MINIMIZE_SVG =
 
 const MODAL_OVERLAY_SELECTOR = '.px-modal, [role="dialog"][aria-modal="true"]';
 const TOPMOST_OVERLAY_SELECTOR = '.px-modal, [role="dialog"]';
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'area[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'iframe',
+  'object',
+  'embed',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[tabindex]:not([tabindex="-1"])',
+  'audio[controls]',
+  'video[controls]',
+  'summary',
+].join(', ');
+
+function getFocusableElements(container: HTMLElement): HTMLElement[] {
+  const candidates = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+  const checkedRadioNames = new Set<string>();
+  for (const el of candidates) {
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && el.checked) {
+      checkedRadioNames.add(el.name);
+    }
+  }
+  return candidates.filter((el) => {
+    if (!el.isConnected) return false;
+    if (el.tabIndex < 0) return false;
+    if (el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true') return false;
+    try {
+      if (el.matches(':disabled')) return false;
+    } catch {
+      // ignore unsupported selector
+    }
+    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (
+      el instanceof HTMLInputElement &&
+      el.type === 'radio' &&
+      el.name &&
+      !el.checked &&
+      checkedRadioNames.has(el.name)
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -315,7 +365,10 @@ export function GlobalModalFullscreenEnhancer() {
       const trackedSet = new Set(focusStack.map((e) => e.modal));
       const addedModals = currentModals.filter((m) => !trackedSet.has(m));
       const replacedReturnTarget =
-        removedEntries.find((r) => r.wasTop)?.entry.returnFocusTo ?? null;
+        removedEntries
+          .map((r) => r.entry.returnFocusTo)
+          .find((candidate): candidate is HTMLElement => Boolean(candidate && isRestorableFocusTarget(candidate))) ??
+        null;
 
       for (const modal of addedModals) {
         let returnFocusTo: HTMLElement | null = pendingReturnFocus.get(modal) ?? null;
@@ -354,20 +407,30 @@ export function GlobalModalFullscreenEnhancer() {
       }
 
       // Restore focus cleanly if the top modal unmounted and no new modal took over
-      if (addedModals.length === 0 && removedEntries.length > 0) {
-        const poppedTop = removedEntries.find((r) => r.wasTop);
-        const target = poppedTop?.entry.returnFocusTo ?? null;
-        if (target && isRestorableFocusTarget(target)) {
-          const remainingTop = focusStack[focusStack.length - 1]?.modal ?? null;
-          const allowedByStack = !remainingTop || remainingTop.contains(target);
-          const activeEl = document.activeElement;
-          const noOtherElementTookFocus =
-            !activeEl ||
-            activeEl === document.body ||
-            activeEl === document.documentElement ||
-            !activeEl.isConnected;
+      if (addedModals.length === 0 && removedEntries.some((r) => r.wasTop)) {
+        const remainingTop = focusStack[focusStack.length - 1]?.modal ?? null;
+        const activeEl = document.activeElement;
+        const noOtherElementTookFocus =
+          !activeEl ||
+          activeEl === document.body ||
+          activeEl === document.documentElement ||
+          !activeEl.isConnected;
 
-          if (allowedByStack && noOtherElementTookFocus) {
+        if (noOtherElementTookFocus) {
+          // removedEntries is collected in reverse-pop order (topmost child B -> parent A):
+          // walk it to find the first restorable opener allowed by the remaining stack.
+          let target: HTMLElement | null = null;
+          for (const removed of removedEntries) {
+            const candidate = removed.entry.returnFocusTo;
+            if (!candidate || !isRestorableFocusTarget(candidate)) continue;
+            const allowedByStack = !remainingTop || remainingTop.contains(candidate);
+            if (allowedByStack) {
+              target = candidate;
+              break;
+            }
+          }
+
+          if (target) {
             try {
               target.focus({ preventScroll: true });
             } catch {
@@ -511,9 +574,69 @@ export function GlobalModalFullscreenEnhancer() {
       }
     };
 
+    const onTabFocusTrap = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      const topOverlay = getTopmostActiveOverlay();
+      if (
+        !topOverlay ||
+        topOverlay.getAttribute('aria-modal') === 'false' ||
+        topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+        Boolean(topOverlay.closest('[data-keybind-capturing="true"]'))
+      ) {
+        return;
+      }
+
+      const focusables = getFocusableElements(topOverlay);
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const activeEl =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const insideOverlay = Boolean(activeEl && topOverlay.contains(activeEl));
+
+      if (!insideOverlay) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus({ preventScroll: true });
+        return;
+      }
+
+      if (focusables.length === 1) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+        return;
+      }
+
+      const activeIdx = activeEl ? focusables.indexOf(activeEl) : -1;
+      if (activeIdx === -1 && activeEl) {
+        if (e.shiftKey && Boolean(activeEl.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+          e.preventDefault();
+          last.focus({ preventScroll: true });
+        } else if (
+          !e.shiftKey &&
+          Boolean(last.compareDocumentPosition(activeEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+        ) {
+          e.preventDefault();
+          first.focus({ preventScroll: true });
+        }
+        return;
+      }
+
+      if (e.shiftKey && activeEl === first) {
+        e.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!e.shiftKey && activeEl === last) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    };
+
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onTabFocusTrap);
 
     return () => {
       active = false;
@@ -522,6 +645,7 @@ export function GlobalModalFullscreenEnhancer() {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onTabFocusTrap);
       if (enhanceRafId !== null) window.cancelAnimationFrame(enhanceRafId);
       if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
       injectedButtons.forEach((btn) => {

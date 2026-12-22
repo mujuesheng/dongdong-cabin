@@ -160,33 +160,18 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const [confirmSkipArmed, setConfirmSkipArmed] = useState(false);
   const confirmSkipArmedRef = useRef(false);
-  const confirmSkipTimerRef = useRef<number | null>(null);
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
 
-  const clearConfirmSkipTimer = useCallback(() => {
-    if (confirmSkipTimerRef.current !== null) {
-      window.clearTimeout(confirmSkipTimerRef.current);
-      confirmSkipTimerRef.current = null;
-    }
-  }, []);
-
   const disarmConfirmSkip = useCallback(() => {
-    clearConfirmSkipTimer();
     confirmSkipArmedRef.current = false;
     setConfirmSkipArmed(false);
-  }, [clearConfirmSkipTimer]);
+  }, []);
 
   const armConfirmSkip = useCallback(() => {
-    clearConfirmSkipTimer();
     confirmSkipArmedRef.current = true;
     setConfirmSkipArmed(true);
-    confirmSkipTimerRef.current = window.setTimeout(() => {
-      confirmSkipTimerRef.current = null;
-      confirmSkipArmedRef.current = false;
-      setConfirmSkipArmed(false);
-    }, 8000);
-  }, [clearConfirmSkipTimer]);
+  }, []);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -231,10 +216,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
-    return () => {
-      clearConfirmSkipTimer();
-    };
-  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex, disarmConfirmSkip, clearConfirmSkipTimer]);
+  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex, disarmConfirmSkip]);
 
   useEffect(() => {
     if (!open) return;
@@ -377,7 +359,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
       const bottomPct = Math.max(minBottom, Math.min(maxBottom, 100 - liveSpeaker.yPct + 14));
       const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
-      return { leftPct: boxLeftPct, bottomPct, tailLeftPct };
+      return { leftPct: boxLeftPct, bottomPct, tailLeftPct, hasLiveAnchor: true };
     }
 
     const baseX = anchor?.xPct ?? (worldSpot ? (worldSpot.x / 640) * 100 : 50);
@@ -390,7 +372,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           : 30;
 
     if (!activeSpeakerId) {
-      return { leftPct: 50, bottomPct: baseBottom, tailLeftPct: 50 };
+      return { leftPct: 50, bottomPct: baseBottom, tailLeftPct: 50, hasLiveAnchor: false };
     }
     const map = speakerSideMapRef.current;
     let offset = map.get(activeSpeakerId);
@@ -400,7 +382,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       map.set(activeSpeakerId, offset);
     }
     const shiftedX = Math.max(24, Math.min(76, baseX + offset * 14));
-    return { leftPct: shiftedX, bottomPct: baseBottom, tailLeftPct: 50 };
+    return { leftPct: shiftedX, bottomPct: baseBottom, tailLeftPct: 50, hasLiveAnchor: false };
   }, [anchor, node.id, activeSpeakerId, speakerPosTick, waitingForChoice]);
 
   // Broadcast live Cutscene Actor Staging & AI Freeze state while main story dialogue is open
@@ -455,6 +437,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     visibleText,
     isTyping: typewriterIsTyping,
     shownCount,
+    total: totalLineChars,
   } = useTypewriterText(
     open && !finished ? formattedText : '',
     typewriterIntervalMs,
@@ -462,7 +445,27 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     revealSignal,
     setIsTyping,
   );
-  const isLineTyping = isTyping || typewriterIsTyping;
+  const isLineComplete = totalLineChars === 0 || shownCount >= totalLineChars;
+  const isLineTyping = !isLineComplete && (typewriterIsTyping || isTyping);
+  const isFinalLineOfAct = useMemo(() => {
+    if (waitingForChoice) return false;
+    if (activeReply) {
+      const followUps = activeReply.followUpBeats ?? [];
+      if (replyFollowUpIdx + 1 < followUps.length) return false;
+      if (activeReply.retryOnMiss) return false;
+    }
+    if (node.puzzle && !puzzleSolved && beatIndex === puzzleTriggerIndex) return false;
+    return findNextEligibleBeatIndex(beatIndex + 1) < 0;
+  }, [
+    waitingForChoice,
+    activeReply,
+    replyFollowUpIdx,
+    node.puzzle,
+    puzzleSolved,
+    beatIndex,
+    puzzleTriggerIndex,
+    findNextEligibleBeatIndex,
+  ]);
 
   const toggleAutoPlay = useCallback(() => {
     soundEngine.playClick();
@@ -846,6 +849,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* ========== SLIM FLOATING TOP STORY CONTROL RIBBON ========== */}
       <div
+        data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         className="pointer-events-auto fixed top-[54px] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
@@ -884,6 +888,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                e.currentTarget.blur();
                 soundEngine.playClick();
                 setBubbleMode((v) => !v);
               }}
@@ -898,6 +903,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               aria-pressed={autoPlay}
               onClick={(e) => {
                 e.stopPropagation();
+                e.currentTarget.blur();
                 toggleAutoPlay();
               }}
               className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border px-1.5 py-0.5 text-[10px] font-black transition ${
@@ -914,6 +920,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                e.currentTarget.blur();
                 cycleAutoSpeed();
               }}
               className={`inline-flex shrink-0 cursor-pointer items-center border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums transition ${
@@ -930,7 +937,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         )}
         <StoryBacklogTriggerButton
           count={backlog.count}
-          onClick={() => setBacklogOpen(true)}
+          onClick={() => {
+            if (document.activeElement instanceof HTMLElement) {
+              document.activeElement.blur();
+            }
+            setBacklogOpen(true);
+          }}
           variant="compact"
         />
         {!finished && (
@@ -940,13 +952,14 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
+              e.currentTarget.blur();
               handleSkipClick();
             }}
             title={
               wasNodeCompleted
                 ? '跳过本幕重温并结算'
                 : confirmSkipArmed
-                  ? '再次点击确认跳过未读对话、抉择与机关（8 秒后自动取消）'
+                  ? '再次点击确认跳过未读对话、抉择与机关'
                   : '首次阅读防误触：需再点一次确认跳过'
             }
             className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition ${
@@ -963,6 +976,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            e.currentTarget.blur();
             soundEngine.playClick();
             onClose();
           }}
@@ -973,6 +987,42 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           <X className="h-3 w-3" />
         </button>
       </div>
+
+      {/* Explicit Inline Skip Confirmation Bar so first-time skip click never feels unresponsive */}
+      {confirmSkipArmed && !finished && !puzzleOpen && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="pointer-events-auto fixed top-[94px] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 border-2 border-[#fde047] bg-[#450a0a]/96 px-3 py-1.5 text-[11px] font-black text-[#fef9c3] shadow-[3px_3px_0_rgba(8,5,3,0.82)] [@media(max-height:500px)]:top-12"
+        >
+          <PixelUiIcon name="warning" size={12} />
+          <span>确认跳过本幕未读剧情并直接结算奖励？</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              e.currentTarget.blur();
+              disarmConfirmSkip();
+              finalizeNode();
+            }}
+            className="cursor-pointer border border-[#fef08a] bg-[#b91c1c] px-2 py-0.5 text-[11px] font-black text-white hover:bg-[#dc2626]"
+          >
+            确认跳过并结算
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              e.currentTarget.blur();
+              soundEngine.playClick();
+              disarmConfirmSkip();
+            }}
+            className="cursor-pointer border border-[#c88e52] bg-[#2a170b] px-2 py-0.5 text-[11px] font-black text-[#fde68a] hover:bg-[#462410]"
+          >
+            继续阅读
+          </button>
+        </div>
+      )}
 
       {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
       {consequenceToast && !finished && !puzzleOpen && (
@@ -1022,164 +1072,168 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {finished && completionResult && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[84px] pb-2.5 [@media(max-height:500px)]:pt-11"
         >
           <div
             data-no-fullscreen="true"
-            className="max-h-[min(92%,calc(100%-104px))] w-full max-w-[540px] overflow-y-auto border-2 border-[#2a170b] bg-[#fdf4dc]/97 p-3.5 text-center text-[#3b210e] sm:p-4"
+            className="flex max-h-full w-full max-w-[540px] flex-col overflow-hidden border-2 border-[#2a170b] bg-[#fdf4dc]/97 text-center text-[#3b210e]"
             style={{
               boxShadow: 'inset 0 0 0 2px #b45309, 0 6px 0 rgba(10,6,3,0.75)',
             }}
           >
-            <div className="mb-1.5 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-3 py-0.5 text-[11px] font-black text-[#451a03] tabular-nums">
-              <PixelUiIcon name={isGrandFinale ? 'crown' : 'check'} size={12} />
-              <span>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-3.5 sm:py-3">
+              <div className="mb-1 inline-flex items-center gap-1.5 border-2 border-[#2a170b] bg-[#fde047] px-2.5 py-0.5 text-[11px] font-black text-[#451a03] tabular-nums">
+                <PixelUiIcon name={isGrandFinale ? 'crown' : 'check'} size={12} />
+                <span>
+                  {isGrandFinale
+                    ? completionResult.state.storyFlags.includes('ending_true_404')
+                      ? '真结局 · 共担罪与记忆的第四百零四拍'
+                      : completionResult.state.storyFlags.includes('ending_dawn_truth')
+                        ? '结局 I · 破晓：直面残缺的真实'
+                        : completionResult.state.storyFlags.includes('ending_eternal_shelter')
+                          ? '结局 II · 永昼：续签温柔的谎言'
+                          : '《第 404 号完美小镇》六大地区 36 幕终审落幕'
+                    : `${node.code} · 主线推进（${node.order}/36）`}
+                </span>
+              </div>
+
+              <h3 className="text-base font-black text-[#2e1809]">{node.title}</h3>
+              {isGrandFinale && (
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-black tabular-nums">
+                  <span className="border border-[#991b1b] bg-[#fee2e2] px-2 py-0.5 text-[#7f1d1d]">
+                    直面真实 {completionResult.state.stance.truth}
+                  </span>
+                  <span className="border border-[#1e40af] bg-[#dbeafe] px-2 py-0.5 text-[#1e3a8a]">
+                    护住安稳 {completionResult.state.stance.shelter}
+                  </span>
+                  <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                    卷宗物证 {completionResult.state.collectedCaseClues.length} 份
+                  </span>
+                </div>
+              )}
+              <p className="mt-0.5 text-xs leading-snug font-semibold text-[#6b3d1e]">
                 {isGrandFinale
-                  ? completionResult.state.storyFlags.includes('ending_true_404')
-                    ? '真结局 · 共担罪与记忆的第四百零四拍'
-                    : completionResult.state.storyFlags.includes('ending_dawn_truth')
-                      ? '结局 I · 破晓：直面残缺的真实'
-                      : completionResult.state.storyFlags.includes('ending_eternal_shelter')
-                        ? '结局 II · 永昼：续签温柔的谎言'
-                        : '《第 404 号完美小镇》六大地区 36 幕终审落幕'
-                  : `${node.code} · 主线推进（${node.order}/36）`}
-              </span>
+                  ? `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
+                  : node.synopsis}
+              </p>
+
+              {(completionResult.rewardCoinsGranted > 0 ||
+                completionResult.newlyMetCast.length > 0) && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 border-2 border-[#d9a660] bg-[#fff8e7] px-2.5 py-1 text-[11px] font-black">
+                  {completionResult.rewardCoinsGranted > 0 && (
+                    <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                      <PixelUiIcon name="honey" size={12} />
+                      <span>+{completionResult.rewardCoinsGranted} 蜜罐币</span>
+                    </span>
+                  )}
+                  {completionResult.newlyMetCast.length > 0 && (
+                    <span className="inline-flex flex-wrap items-center gap-1 border border-[#7c3aed] bg-[#f3e8ff] px-2 py-0.5 text-[#4c1d95]">
+                      <PixelUiIcon name="paw" size={11} />
+                      <span>
+                        结识人物：{completionResult.newlyMetCast.map((c) => c.name).join('、')}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {unlockedRegion && (
+                <div className="mt-1.5 border-2 border-[#15803d] bg-gradient-to-b from-[#dcfce7] to-[#bbf7d0] px-2.5 py-1.5 text-left">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-[#14532d]">
+                    <PixelUiIcon name="map" size={13} />
+                    <span>
+                      {node.unlocksRegionBanner ?? `新地区解锁 · ${unlockedRegion.regionName}！`}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-semibold text-[#166534]">
+                    {unlockedRegion.chapterCode} · 《{unlockedRegion.arcTitle}》已在大地图解除迷雾锁链！
+                  </p>
+                </div>
+              )}
+
+              {isGrandFinale && (
+                <div className="mt-2 flex flex-col items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] p-2">
+                  <div className="inline-flex items-center gap-1.5 border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-3 py-0.5 text-sm font-black text-[#3b1b06]">
+                    <PixelUiIcon name="crown" size={14} />
+                    <span>永久称号解锁：星穹归航守望者</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={handleEquipFinaleTitle}
+                      disabled={titleEquipped}
+                      className="px-btn px-btn-accent !min-h-[28px] !px-3 text-xs font-black disabled:opacity-75"
+                    >
+                      <PixelUiIcon name={titleEquipped ? 'check' : 'star'} size={12} />
+                      <span>{titleEquipped ? '已佩戴称号' : '立即佩戴该称号'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playEasterEggChime();
+                        launchFireworkShow(12, true);
+                      }}
+                      className="px-btn !min-h-[28px] !px-3 text-xs font-black"
+                    >
+                      <PixelUiIcon name="firework" size={12} />
+                      <span>再放一轮烟花</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <h3 className="text-base font-black text-[#2e1809]">{node.title}</h3>
-            {isGrandFinale && (
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 font-mono text-[10.5px] font-black tabular-nums">
-                <span className="border border-[#991b1b] bg-[#fee2e2] px-2 py-0.5 text-[#7f1d1d]">
-                  直面真实 {completionResult.state.stance.truth}
-                </span>
-                <span className="border border-[#1e40af] bg-[#dbeafe] px-2 py-0.5 text-[#1e3a8a]">
-                  护住安稳 {completionResult.state.stance.shelter}
-                </span>
-                <span className="border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
-                  卷宗物证 {completionResult.state.collectedCaseClues.length} 份
-                </span>
-              </div>
-            )}
-            <p className="mt-1 text-xs leading-relaxed font-semibold text-[#6b3d1e]">
-              {isGrandFinale
-                ? `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
-                : node.synopsis}
-            </p>
-
-            {(completionResult.rewardCoinsGranted > 0 ||
-              completionResult.newlyMetCast.length > 0) && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 border-2 border-[#d9a660] bg-[#fff8e7] px-3 py-1.5 text-[11px] font-black">
-                {completionResult.rewardCoinsGranted > 0 && (
-                  <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
-                    <PixelUiIcon name="honey" size={12} />
-                    <span>+{completionResult.rewardCoinsGranted} 蜜罐币</span>
-                  </span>
-                )}
-                {completionResult.newlyMetCast.length > 0 && (
-                  <span className="inline-flex flex-wrap items-center gap-1 border border-[#7c3aed] bg-[#f3e8ff] px-2 py-0.5 text-[#4c1d95]">
-                    <PixelUiIcon name="paw" size={11} />
-                    <span>
-                      结识人物：{completionResult.newlyMetCast.map((c) => c.name).join('、')}
-                    </span>
-                  </span>
-                )}
-              </div>
-            )}
-
-            {unlockedRegion && (
-              <div className="mt-2.5 border-2 border-[#15803d] bg-gradient-to-b from-[#dcfce7] to-[#bbf7d0] px-3 py-2 text-left">
-                <div className="flex items-center gap-1.5 text-xs font-black text-[#14532d]">
-                  <PixelUiIcon name="map" size={13} />
-                  <span>
-                    {node.unlocksRegionBanner ?? `新地区解锁 · ${unlockedRegion.regionName}！`}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] font-semibold text-[#166534]">
-                  {unlockedRegion.chapterCode} · 《{unlockedRegion.arcTitle}》已在大地图解除迷雾锁链！
-                </p>
-              </div>
-            )}
-
-            {isGrandFinale && (
-              <div className="mt-2.5 flex flex-col items-center gap-1.5 border-2 border-[#b45309] bg-[#fef3c7] p-2.5">
-                <div className="inline-flex items-center gap-1.5 border-2 border-[#78350f] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-3 py-0.5 text-sm font-black text-[#3b1b06]">
-                  <PixelUiIcon name="crown" size={14} />
-                  <span>永久称号解锁：星穹归航守望者</span>
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={handleEquipFinaleTitle}
-                    disabled={titleEquipped}
-                    className="px-btn px-btn-accent !min-h-[28px] !px-3 text-xs font-black disabled:opacity-75"
-                  >
-                    <PixelUiIcon name={titleEquipped ? 'check' : 'star'} size={12} />
-                    <span>{titleEquipped ? '已佩戴称号' : '立即佩戴该称号'}</span>
-                  </button>
+            <div className="shrink-0 border-t-2 border-[#d9a660] bg-[#f7ead0] px-3 py-2 sm:px-3.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {unlockedRegion && (
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playEasterEggChime();
-                      launchFireworkShow(12, true);
+                      soundEngine.playClick();
+                      onClose();
+                      triggerMainStoryWayfindZone(unlockedRegion.entryZone);
                     }}
-                    className="px-btn !min-h-[28px] !px-3 text-xs font-black"
+                    className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
                   >
-                    <PixelUiIcon name="firework" size={12} />
-                    <span>再放一轮烟花</span>
+                    <PixelUiIcon name="map" size={13} />
+                    <span>启程前往{unlockedRegion.regionName}</span>
                   </button>
-                </div>
+                )}
+
+                {!unlockedRegion && nextNode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onClose();
+                      const target =
+                        nextNode.gate.type !== 'none'
+                          ? nextNode.gate.targetZone
+                          : nextNode.targetZone;
+                      triggerMainStoryWayfindZone(target);
+                    }}
+                    className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
+                  >
+                    <PixelUiIcon name="compass" size={13} />
+                    <span>前往下一地点（{nextNode.targetNpcLabel}）</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onClose();
+                  }}
+                  className="px-btn !min-h-[30px] !px-3.5 text-xs font-black"
+                >
+                  <PixelUiIcon name="door" size={13} />
+                  <span>留在大世界探索</span>
+                </button>
               </div>
-            )}
-
-            <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-              {unlockedRegion && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onClose();
-                    triggerMainStoryWayfindZone(unlockedRegion.entryZone);
-                  }}
-                  className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
-                >
-                  <PixelUiIcon name="map" size={13} />
-                  <span>启程前往{unlockedRegion.regionName}</span>
-                </button>
-              )}
-
-              {!unlockedRegion && nextNode && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onClose();
-                    const target =
-                      nextNode.gate.type !== 'none'
-                        ? nextNode.gate.targetZone
-                        : nextNode.targetZone;
-                    triggerMainStoryWayfindZone(target);
-                  }}
-                  className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
-                >
-                  <PixelUiIcon name="compass" size={13} />
-                  <span>前往下一地点（{nextNode.targetNpcLabel}）</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onClose();
-                }}
-                className="px-btn !min-h-[30px] !px-3.5 text-xs font-black"
-              >
-                <PixelUiIcon name="door" size={13} />
-                <span>留在大世界探索</span>
-              </button>
-            </div>
-            <div className="mt-2 text-[10px] font-bold text-[#754a26]">
-              按 Space / Enter / Esc 收下奖励并返回大世界
+              <div className="mt-1.5 text-[10px] font-bold text-[#754a26]">
+                按 Space / Enter / Esc 收下奖励并返回大世界
+              </div>
             </div>
           </div>
         </div>
@@ -1197,10 +1251,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: chapterBanner ? '22%' : '16%',
+                  top:
+                    chapterBanner || consequenceToast || confirmSkipArmed
+                      ? 'max(142px, 22%)'
+                      : 'max(106px, 16%)',
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88%)',
-                  maxHeight: 'calc(96% - 132px)',
+                  maxHeight: 'calc(100% - 156px)',
                 }
               : {
                   left: `${bubblePos.leftPct}%`,
@@ -1285,7 +1342,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                       </span>
                     )}
                     <span>
-                      {waitingForChoice ? '请选择' : isLineTyping ? '展开' : '▼'}
+                      {waitingForChoice
+                        ? '请选择'
+                        : !isLineComplete
+                          ? '显示全文'
+                          : isFinalLineOfAct
+                            ? '结束对话 ▼'
+                            : '继续 ▼'}
                     </span>
                   </span>
                 </div>
@@ -1296,8 +1359,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             </div>
           </div>
 
-          {/* Crisp Guardian-Tales downward speech bubble tail pointer aimed straight at active speaker */}
-          {!isNarratorBeat && (
+          {/* Crisp Guardian-Tales downward speech bubble tail pointer aimed straight at active speaker (hidden cleanly when speaker isn't staged on screen) */}
+          {!isNarratorBeat && bubblePos.hasLiveAnchor && (
             <div className="relative h-1.5 w-full shrink-0">
               <div
                 style={{ left: `${bubblePos.tailLeftPct}%` }}
@@ -1422,7 +1485,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   <span className="shrink-0 text-[10px] text-amber-200/75 tabular-nums">
                     {waitingForChoice
                       ? '按键 1-4 选择'
-                      : `${isLineTyping ? 'Space 展开全文' : 'Space 下一句'} · A ${autoPlay ? `自动中 ${autoSpeed}×` : `自动 ${autoSpeed}×`} · L 回放 ▼`}
+                      : `${!isLineComplete ? 'Space 显示全文' : isFinalLineOfAct ? 'Space 结束对话' : 'Space 继续'} · A ${autoPlay ? `自动中 ${autoSpeed}×` : `自动 ${autoSpeed}×`} · L 回放 ▼`}
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed font-bold whitespace-pre-wrap break-words sm:text-sm">

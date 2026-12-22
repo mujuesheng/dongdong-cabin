@@ -258,12 +258,12 @@ interface RuneOption {
 }
 
 const MASTERMIND_RUNES: readonly RuneOption[] = [
-  { id: 0, name: '灵狐', accent: 'border-orange-400/70 bg-orange-950/70 text-orange-200' },
-  { id: 1, name: '星猫', accent: 'border-sky-400/70 bg-sky-950/70 text-sky-200' },
-  { id: 2, name: '柯基', accent: 'border-amber-400/70 bg-amber-950/70 text-amber-200' },
-  { id: 3, name: '月兔', accent: 'border-pink-400/70 bg-pink-950/70 text-pink-200' },
-  { id: 4, name: '团子', accent: 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200' },
-  { id: 5, name: '天龙', accent: 'border-violet-400/70 bg-violet-950/70 text-violet-200' },
+  { id: 0, name: '灵狐', accent: 'border-[#c2410c] bg-[#ffedd5] text-[#7c2d12]' },
+  { id: 1, name: '星猫', accent: 'border-[#0369a1] bg-[#e0f2fe] text-[#0c4a6e]' },
+  { id: 2, name: '柯基', accent: 'border-[#b45309] bg-[#fef3c7] text-[#78350f]' },
+  { id: 3, name: '月兔', accent: 'border-[#be185d] bg-[#fce7f3] text-[#831843]' },
+  { id: 4, name: '团子', accent: 'border-[#15803d] bg-[#dcfce7] text-[#14532d]' },
+  { id: 5, name: '天龙', accent: 'border-[#6b3d1e] bg-[#f3e4c6] text-[#3b210e]' },
 ] as const;
 
 /** Crisp 16x16 pixel-art furry rune emblems for Chamber 2 Mastermind */
@@ -1366,7 +1366,7 @@ function LaserPuzzleCanvas({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <div className="relative border-2 border-amber-400/70 bg-slate-950 p-1.5 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
+      <div className="relative border-2 border-[#6b3d1e] bg-[#2a170b] p-1.5 shadow-[4px_4px_0_rgba(42,23,11,0.45)]">
         <canvas
           ref={canvasRef}
           onClick={handleClick}
@@ -1376,7 +1376,7 @@ function LaserPuzzleCanvas({
           className={`px-fs-expand block ${hoveringMirror ? 'cursor-pointer' : 'cursor-default'}`}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-amber-100/85">
+      <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs text-[#3b210e]">
         {level.receivers.map((rec) => {
           const lit = trace.litReceivers.has(rec.id);
           return (
@@ -1384,8 +1384,8 @@ function LaserPuzzleCanvas({
               key={rec.id}
               className={`inline-flex items-center gap-1.5 border-2 px-2.5 py-0.5 font-semibold transition-all ${
                 lit
-                  ? 'border-amber-300 bg-[#362208] text-amber-100'
-                  : 'border-slate-700 bg-slate-900 text-slate-400'
+                  ? 'border-[#b45309] bg-[#fef3c7] text-[#6e450d]'
+                  : 'border-[#b88246] bg-[var(--px-card-bg)] text-[#754a26]'
               }`}
             >
               <span>{lit ? '✦' : '◇'}</span>
@@ -1395,7 +1395,7 @@ function LaserPuzzleCanvas({
           );
         })}
         {level.portal && (
-          <span className="inline-flex items-center gap-1 border-2 border-fuchsia-400/70 bg-fuchsia-950 px-2.5 py-0.5 text-fuchsia-200">
+          <span className="inline-flex items-center gap-1 border-2 border-[#8c5a14] bg-[#f6ebd4] px-2.5 py-0.5 font-semibold text-[#6e450d]">
             <PixelUiIcon name="sparkle" size={12} />
             <span>星门 A ⇄ B（同向跃迁）</span>
           </span>
@@ -1948,8 +1948,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
   return (
     <div
-      data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-4"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞星穹机关密室"
@@ -1962,7 +1962,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
     >
       <div
         ref={modalRef}
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-amber-50"
+        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-[96vw] max-w-[980px] text-[var(--px-fg)]"
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Top Brass Alchemy Header */}
@@ -1977,14 +1977,14 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 已破译 {vaultSave.clearedIds.length}/6
               </span>
               <span className="px-plate hidden shrink-0 whitespace-nowrap text-[11px] sm:inline-flex">
-                <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
+                <Star className="h-3 w-3 fill-[#f6cf70] text-[#f6cf70]" />
                 {totalStarsEarned}/18
               </span>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-            <div className="px-plate inline-flex items-center gap-1 text-xs text-amber-200">
+            <div className="px-plate inline-flex items-center gap-1 text-xs text-[#fde59c]">
               <PixelUiIcon name="honey" size={12} />
               <span>{coins}</span>
             </div>
@@ -2016,10 +2016,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 onClick={() => selectChamber(ch.id)}
                 className={`group relative flex flex-col items-center border-2 px-1.5 py-1 text-center transition-all cursor-pointer ${
                   active
-                    ? 'border-amber-300 bg-[#321b54] text-amber-100 shadow-[2px_2px_0_var(--px-ink)]'
+                    ? 'border-[var(--px-ink)] bg-[#f8d47c] text-[#351b09] shadow-[2px_2px_0_var(--px-ink)]'
                     : cleared
-                      ? 'border-emerald-400/70 bg-[#0d2b22] text-emerald-100 hover:border-emerald-300'
-                      : 'border-[var(--px-ink)] bg-[#190f33] text-slate-300 hover:border-amber-400/60 hover:text-amber-100'
+                      ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#14532d] hover:border-[#14532d]'
+                      : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)] text-[#4a321b] hover:border-[#6b3d1e] hover:text-[#2a170b]'
                 }`}
               >
                 <div className="flex items-center gap-1 text-xs font-bold">
@@ -2041,15 +2041,15 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                   />
                   <span>第{ch.id}室</span>
                   {cleared ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#1e6b52]" />
                   ) : (
-                    <Lock className="h-3 w-3 text-slate-500" />
+                    <Lock className="h-3 w-3 text-[#8a6d4b]" />
                   )}
                 </div>
                 <div className="mt-0.5 text-[11px] font-medium opacity-90">{ch.shortName}</div>
-                <div className="mt-0.5 flex items-center gap-0.5 text-[10px]">
+                <div className="mt-0.5 flex items-center gap-0.5 text-[11px] leading-none">
                   {[1, 2, 3].map((s) => (
-                    <span key={s} className={s <= stars ? 'text-amber-300' : 'text-slate-600'}>
+                    <span key={s} className={s <= stars ? 'text-[#b45309]' : 'text-[#c9b492]'}>
                       ★
                     </span>
                   ))}
@@ -2061,24 +2061,24 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
         {/* Grand Master Crown Banner when all 6 chambers cleared */}
         {allSixCleared && (
-          <div className="flex shrink-0 items-center justify-center gap-2 border-b-2 border-[var(--px-ink)] bg-[#3a250a] px-4 py-1.5 text-xs font-extrabold text-amber-100">
-            <Crown className="h-4 w-4 text-amber-300" />
+          <div className="flex shrink-0 items-center justify-center gap-2 border-b-2 border-[var(--px-ink)] bg-[#fef3c7] px-4 py-1.5 text-xs font-extrabold text-[#6e450d]">
+            <Crown className="h-4 w-4 text-[#b45309]" />
             <span>星穹密室破解大师 · 全 6 室终极通关荣耀达成！（总星级 {totalStarsEarned}/18 ★）</span>
-            <Sparkles className="h-4 w-4 text-amber-300" />
+            <Sparkles className="h-4 w-4 text-[#b45309]" />
           </div>
         )}
 
         {/* Main Workspace Body */}
         <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 sm:flex-row sm:p-3">
           {/* Left / Center Puzzle Stage */}
-          <div className="px-card flex flex-1 flex-col items-center justify-center bg-[#080b19] p-2.5 sm:p-3">
+          <div className="px-card flex flex-1 flex-col items-center justify-center !bg-[#efe0be] p-2.5 sm:p-3">
             {/* CHAMBER 1: Lights Out 3x3 */}
             {activeChamber === 1 && (
               <div className="flex flex-col items-center gap-2.5">
-                <div className="text-xs font-semibold text-pink-200/90">
+                <div className="text-xs font-bold text-[#6b3d1e]">
                   已点亮：{c1Grid.filter(Boolean).length} / 9 枚樱花符文
                 </div>
-                <div className="grid w-max grid-cols-3 gap-2.5 border-2 border-amber-400/60 bg-[#121024] p-3 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="grid w-max grid-cols-3 gap-2.5 border-2 border-[#6b3d1e] bg-[#dfc596] p-3 shadow-[4px_4px_0_rgba(42,23,11,0.35)]">
                   {c1Grid.map((lit, idx) => {
                     const isHint = c1HintIdx === idx;
                     return (
@@ -2088,18 +2088,18 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         onClick={() => handleC1Click(idx)}
                         className={`relative flex h-20 w-20 shrink-0 flex-col items-center justify-center border-2 transition-all duration-150 active:scale-95 cursor-pointer sm:h-[90px] sm:w-[90px] ${
                           lit
-                            ? 'border-pink-300 bg-[#3d1730] text-pink-100 shadow-[3px_3px_0_rgba(0,0,0,0.65)]'
-                            : 'border-slate-700 bg-slate-900 text-slate-500 hover:border-amber-400/60'
-                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                            ? 'border-[#b45309] bg-[#fef3c7] text-[#6e450d] shadow-[3px_3px_0_rgba(42,23,11,0.35)]'
+                            : 'border-[#9c7a52] bg-[#f7ebd1] text-[#754a26] hover:border-[#6b3d1e]'
+                        } ${isHint ? 'ring-4 ring-[#d97706]' : ''}`}
                       >
-                        <span className={`inline-flex items-center justify-center transition-transform ${lit ? 'scale-110' : 'opacity-35 grayscale'}`}>
+                        <span className={`inline-flex items-center justify-center transition-transform ${lit ? 'scale-110' : 'opacity-40 grayscale'}`}>
                           <PixelUiIcon name="spring" size={30} />
                         </span>
                         <span className="mt-1 text-[11px] font-bold">
                           {lit ? '已点亮' : '熄灭'}
                         </span>
                         {isHint && (
-                          <span className="absolute -right-1.5 -top-1.5 border border-slate-950 bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                          <span className="absolute -right-1.5 -top-1.5 border border-[#2a170b] bg-[#f59e0b] px-1.5 py-0.5 text-[11px] font-extrabold text-[#2a170b]">
                             点此
                           </span>
                         )}
@@ -2114,10 +2114,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             {activeChamber === 2 && (
               <div className="flex w-full max-w-[490px] flex-col gap-3">
                 {/* Active Draft Row + Submit */}
-                <div className="border-2 border-amber-400/60 bg-[#13152e] p-3">
-                  <div className="mb-2 flex items-center justify-between text-xs text-amber-200/90">
+                <div className="border-2 border-[#b88246] bg-[var(--px-card-bg)] p-3">
+                  <div className="mb-2 flex items-center justify-between text-xs text-[#3b210e]">
                     <span className="font-bold">输入 4 位无重复符文组合（点击槽位可清空）</span>
-                    <span className="text-slate-400">
+                    <span className="font-semibold text-[#754a26]">
                       剩余 {Math.max(0, MASTERMIND_MAX_ATTEMPTS - c2Attempts.length)} 次
                     </span>
                   </div>
@@ -2133,25 +2133,25 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                               onClick={() => handleC2ClearSlot(slotIdx)}
                               className={`flex h-13 w-13 items-center justify-center border-2 text-2xl transition cursor-pointer ${
                                 val !== null
-                                  ? 'border-amber-300 bg-[#362208] hover:bg-rose-950'
+                                  ? 'border-[#b45309] bg-[#fef3c7] hover:bg-[#fee2e2]'
                                   : revealedId !== undefined
-                                    ? 'border-emerald-400/70 border-dashed bg-emerald-950'
-                                    : 'border-slate-600 border-dashed bg-slate-900'
+                                    ? 'border-[#1e6b52] border-dashed bg-[#e6f2ec]'
+                                    : 'border-[#b88246] border-dashed bg-[#f6e6c4]'
                               }`}
                               title="点击清空此槽"
                             >
                               {val !== null ? (
                                 <MastermindRuneSprite id={val} size={28} />
                               ) : revealedId !== undefined ? (
-                                <span className="opacity-45">
+                                <span className="opacity-55">
                                   <MastermindRuneSprite id={revealedId} size={24} />
                                 </span>
                               ) : (
-                                <span className="text-xs text-slate-500">#{slotIdx + 1}</span>
+                                <span className="text-xs font-bold text-[#8a6d4b]">#{slotIdx + 1}</span>
                               )}
                             </button>
                             {revealedId !== undefined && (
-                              <span className="inline-flex items-center gap-0.5 border border-emerald-400/50 bg-emerald-950 px-1 text-[10px] font-bold text-emerald-300">
+                              <span className="inline-flex items-center gap-0.5 border border-[#1e6b52] bg-[#e6f2ec] px-1 text-[11px] font-bold text-[#14532d]">
                                 <span>提示:</span>
                                 <MastermindRuneSprite id={revealedId} size={12} />
                               </span>
@@ -2182,11 +2182,11 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           disabled={c2Status !== 'playing' || alreadyPicked}
                           onClick={() => handleC2PickRune(rune.id)}
                           className={`flex flex-col items-center border-2 px-1 py-1.5 transition active:scale-95 ${rune.accent} ${
-                            alreadyPicked ? 'opacity-35 cursor-not-allowed' : 'hover:brightness-125 cursor-pointer'
+                            alreadyPicked ? 'opacity-40 cursor-not-allowed' : 'hover:brightness-95 cursor-pointer'
                           }`}
                         >
                           <MastermindRuneSprite id={rune.id} size={22} />
-                          <span className="mt-0.5 text-[10px] font-bold">{rune.name}</span>
+                          <span className="mt-0.5 text-[11px] font-bold">{rune.name}</span>
                         </button>
                       );
                     })}
@@ -2194,24 +2194,24 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 </div>
 
                 {/* History Rows */}
-                <div className="flex max-h-[168px] flex-col gap-1.5 overflow-y-auto border-2 border-slate-700 bg-slate-950 p-2">
+                <div className="flex max-h-[168px] flex-col gap-1.5 overflow-y-auto border-2 border-[#b88246] bg-[#faf0d7] p-2">
                   {c2Attempts.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-400">
+                    <div className="py-6 text-center text-xs text-[#754a26]">
                       选择 4 枚不同福瑞符文并点击「验证密码」开始推演…
                     </div>
                   ) : (
                     c2Attempts.map((att, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between border border-slate-800 bg-slate-900 px-3 py-1.5"
+                        className="flex items-center justify-between border border-[#d8be92] bg-[var(--px-card-bg)] px-3 py-1.5"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="w-6 font-mono text-xs text-slate-500">#{idx + 1}</span>
+                          <span className="w-6 font-mono text-xs font-bold text-[#754a26]">#{idx + 1}</span>
                           <div className="flex items-center gap-1.5">
                             {att.guess.map((rid, sIdx) => (
                               <span
                                 key={sIdx}
-                                className="flex h-8 w-8 items-center justify-center border border-slate-700 bg-slate-800"
+                                className="flex h-8 w-8 items-center justify-center border border-[#b88246] bg-[#f6e6c4]"
                                 title={MASTERMIND_RUNES[rid].name}
                               >
                                 <MastermindRuneSprite id={rid} size={20} />
@@ -2220,12 +2220,12 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           </div>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-bold">
-                          <span className="inline-flex items-center gap-1 border border-emerald-500/60 bg-emerald-950 px-2 py-0.5 text-emerald-300">
-                            <span className="inline-block h-2.5 w-2.5 border border-emerald-950 bg-emerald-400" />
+                          <span className="inline-flex items-center gap-1 border border-[#1e6b52] bg-[#e6f2ec] px-2 py-0.5 text-[#14532d]">
+                            <span className="inline-block h-2.5 w-2.5 border border-[#14532d] bg-[#1e6b52]" />
                             <span>{att.exact}</span>
                           </span>
-                          <span className="inline-flex items-center gap-1 border border-amber-500/60 bg-amber-950 px-2 py-0.5 text-amber-300">
-                            <span className="inline-block h-2.5 w-2.5 border border-amber-950 bg-amber-300" />
+                          <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-0.5 text-[#78350f]">
+                            <span className="inline-block h-2.5 w-2.5 border border-[#78350f] bg-[#d97706]" />
                             <span>{att.misplaced}</span>
                           </span>
                         </div>
@@ -2235,7 +2235,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                 </div>
 
                 {c2Status === 'lost' && (
-                  <div className="flex items-center justify-between border-2 border-rose-400 bg-rose-950 px-3 py-2 text-xs text-rose-100">
+                  <div className="flex items-center justify-between border-2 border-[#b83b3b] bg-[#fbeceb] px-3 py-2 text-xs text-[#8f2d2d]">
                     <span className="inline-flex flex-wrap items-center gap-1">
                       <span>次数耗尽！本次谜底：</span>
                       <strong className="inline-flex items-center gap-1.5">
@@ -2274,15 +2274,15 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             {activeChamber === 4 && (
               <div className="flex flex-col items-center gap-2">
                 <div className="flex items-center gap-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1 border-2 border-cyan-400/70 bg-cyan-950 px-2.5 py-0.5 font-bold text-cyan-200">
+                  <span className="inline-flex items-center gap-1 border-2 border-[#0369a1] bg-[#e0f2fe] px-2.5 py-0.5 font-bold text-[#0c4a6e]">
                     <PixelUiIcon name="rain" size={12} />
                     <span>起点：左上山泉</span>
                   </span>
                   <span
                     className={`inline-flex items-center gap-1 border-2 px-2.5 py-0.5 font-bold ${
                       c4WetSet.has(15)
-                        ? 'border-pink-300 bg-[#3d1730] text-pink-100'
-                        : 'border-slate-600 bg-slate-900 text-slate-300'
+                        ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#14532d]'
+                        : 'border-[#b88246] bg-[var(--px-card-bg)] text-[#754a26]'
                     }`}
                   >
                     <PixelUiIcon name="spring" size={12} />
@@ -2290,7 +2290,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                   </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1.5 border-2 border-amber-400/60 bg-[#0d1628] p-2.5 shadow-[4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="grid grid-cols-4 gap-1.5 border-2 border-[#6b3d1e] bg-[#dfc596] p-2.5 shadow-[4px_4px_0_rgba(42,23,11,0.35)]">
                   {CHAMBER4_PIPE_DEFS.map((cellDef, idx) => {
                     const isWet = c4WetSet.has(idx);
                     const isSpring = idx === 0;
@@ -2302,25 +2302,25 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                       return (
                         <div
                           key={idx}
-                          className="flex h-[72px] w-[72px] flex-col items-center justify-center border-2 border-slate-700 bg-slate-900 text-slate-400 sm:h-[78px] sm:w-[78px]"
+                          className="flex h-[72px] w-[72px] flex-col items-center justify-center border-2 border-[#8a6d4b] bg-[#d3be9a] text-[#4a321b] sm:h-[78px] sm:w-[78px]"
                           title="青苔巨石（不可旋转）"
                         >
                           <svg viewBox="0 0 16 16" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
-                            <rect x="4" y="3" width="8" height="10" fill="#1e293b" />
-                            <rect x="2" y="6" width="12" height="7" fill="#1e293b" />
-                            <rect x="5" y="4" width="6" height="8" fill="#64748b" />
-                            <rect x="3" y="7" width="10" height="5" fill="#475569" />
-                            <rect x="5" y="4" width="4" height="2" fill="#94a3b8" />
+                            <rect x="4" y="3" width="8" height="10" fill="#2a170b" />
+                            <rect x="2" y="6" width="12" height="7" fill="#2a170b" />
+                            <rect x="5" y="4" width="6" height="8" fill="#78716c" />
+                            <rect x="3" y="7" width="10" height="5" fill="#57534e" />
+                            <rect x="5" y="4" width="4" height="2" fill="#a8a29e" />
                             <rect x="4" y="6" width="3" height="2" fill="#22c55e" />
                             <rect x="9" y="8" width="2" height="2" fill="#16a34a" />
                           </svg>
-                          <span className="mt-0.5 text-[10px] font-bold text-slate-400">巨石</span>
+                          <span className="mt-0.5 text-[11px] font-bold text-[#4a321b]">巨石</span>
                         </div>
                       );
                     }
 
-                    const pipeColor = isWet ? '#22d3ee' : '#475569';
-                    const pipeCore = isWet ? '#a5f3fc' : '#64748b';
+                    const pipeColor = isWet ? '#0284c7' : '#8a6d4b';
+                    const pipeCore = isWet ? '#7dd3fc' : '#c2a680';
                     const hasN = (mask & PIPE_N) !== 0;
                     const hasE = (mask & PIPE_E) !== 0;
                     const hasS = (mask & PIPE_S) !== 0;
@@ -2333,18 +2333,18 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         onClick={() => handleC4RotateTile(idx)}
                         className={`relative flex h-[72px] w-[72px] items-center justify-center border-2 transition-all active:scale-95 cursor-pointer sm:h-[78px] sm:w-[78px] ${
                           isWet
-                            ? 'border-cyan-400/80 bg-[#0b2638]'
-                            : 'border-slate-700 bg-[#141b30] hover:border-amber-400/70'
-                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                            ? 'border-[#0369a1] bg-[#dceff6]'
+                            : 'border-[#9c7a52] bg-[#f7ebd1] hover:border-[#6b3d1e]'
+                        } ${isHint ? 'ring-4 ring-[#d97706]' : ''}`}
                       >
                         {/* Crisp Pixel-Style SVG Aqueduct Conduit */}
                         <svg viewBox="0 0 64 64" className="h-full w-full">
                           {/* Stone trench border */}
-                          {hasN && <rect x="21" y="0" width="22" height="36" fill="#0f172a" />}
-                          {hasS && <rect x="21" y="28" width="22" height="36" fill="#0f172a" />}
-                          {hasW && <rect x="0" y="21" width="36" height="22" fill="#0f172a" />}
-                          {hasE && <rect x="28" y="21" width="36" height="22" fill="#0f172a" />}
-                          <circle cx="32" cy="32" r="11" fill="#0f172a" />
+                          {hasN && <rect x="21" y="0" width="22" height="36" fill="#4a321b" />}
+                          {hasS && <rect x="21" y="28" width="22" height="36" fill="#4a321b" />}
+                          {hasW && <rect x="0" y="21" width="36" height="22" fill="#4a321b" />}
+                          {hasE && <rect x="28" y="21" width="36" height="22" fill="#4a321b" />}
+                          <circle cx="32" cy="32" r="11" fill="#4a321b" />
 
                           {/* Main channel */}
                           {hasN && <rect x="24" y="0" width="16" height="34" fill={pipeColor} />}
@@ -2358,11 +2358,11 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           {hasS && <rect x="29" y="32" width="6" height="32" fill={pipeCore} />}
                           {hasW && <rect x="0" y="29" width="32" height="6" fill={pipeCore} />}
                           {hasE && <rect x="32" y="29" width="32" height="6" fill={pipeCore} />}
-                          <circle cx="32" cy="32" r="4" fill={isWet ? '#ecfeff' : '#94a3b8'} />
+                          <circle cx="32" cy="32" r="4" fill={isWet ? '#e0f2fe' : '#e5d4b6'} />
                         </svg>
 
                         {isSpring && (
-                          <span className="pointer-events-none absolute flex h-7 w-7 items-center justify-center rounded-full px-keep-circle border border-cyan-300 bg-cyan-950/95">
+                          <span className="pointer-events-none absolute flex h-7 w-7 items-center justify-center rounded-full px-keep-circle border border-[#0369a1] bg-[#e0f2fe]">
                             <PixelUiIcon name="rain" size={16} />
                           </span>
                         )}
@@ -2370,8 +2370,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           <span
                             className={`pointer-events-none absolute flex h-7 w-7 items-center justify-center rounded-full px-keep-circle border transition-transform ${
                               isWet
-                                ? 'scale-110 border-pink-300 bg-[#521a3d]'
-                                : 'border-slate-500 bg-slate-900'
+                                ? 'scale-110 border-[#1e6b52] bg-[#e6f2ec]'
+                                : 'border-[#8a6d4b] bg-[#f6e6c4]'
                             }`}
                           >
                             <PixelUiIcon name="spring" size={16} />
@@ -2387,9 +2387,9 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
             {/* CHAMBER 5: 4-Gear Coupled Clockwork Lock */}
             {activeChamber === 5 && (
               <div className="flex w-full flex-col items-center gap-4">
-                <div className="inline-flex items-center gap-1.5 border-2 border-amber-400/60 bg-[#2b1a08] px-3.5 py-1 text-xs font-bold text-amber-200">
+                <div className="inline-flex flex-wrap items-center justify-center gap-1.5 border-2 border-[#b88246] bg-[#fef3c7] px-3.5 py-1 text-xs font-bold text-[#451a03]">
                   <span>目标：全部 4 枚表盘指针归位至 12 点</span>
-                  <span className="inline-flex items-center gap-0.5 border border-amber-300/60 bg-[#1a0f04] px-1.5 py-0.5">
+                  <span className="inline-flex items-center gap-0.5 border border-[#b45309] bg-[#fff6e0] px-1.5 py-0.5">
                     <ClockworkCelestialGlyph index={0} size={13} />
                     <span>新月</span>
                   </span>
@@ -2410,18 +2410,18 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                         onClick={() => handleC5ClickGear(idx)}
                         className={`group relative flex flex-col items-center border-2 p-3 transition-all active:scale-95 cursor-pointer ${
                           aligned
-                            ? 'border-emerald-400 bg-[#0d2b22] shadow-[3px_3px_0_rgba(0,0,0,0.65)]'
-                            : 'border-amber-400/55 bg-[#15152e] hover:border-amber-300'
-                        } ${isHint ? 'ring-4 ring-amber-300/90 animate-pulse' : ''}`}
+                            ? 'border-[#1e6b52] bg-[#e6f2ec] shadow-[3px_3px_0_rgba(42,23,11,0.28)]'
+                            : 'border-[#b88246] bg-[var(--px-card-bg)] hover:border-[#6b3d1e]'
+                        } ${isHint ? 'ring-4 ring-[#d97706]' : ''}`}
                       >
-                        <div className="mb-1 text-xs font-extrabold text-amber-200">
+                        <div className="mb-1 text-xs font-extrabold text-[#3b210e]">
                           #{idx + 1} {gear.name}
                         </div>
 
                         {/* Clockwork Brass Dial */}
                         <div className="relative my-1 flex h-24 w-24 items-center justify-center">
                           {/* Top 12 o'clock target notch */}
-                          <div className="absolute -top-1.5 z-10 h-3 w-3 rotate-45 border border-amber-200 bg-amber-400" />
+                          <div className="absolute -top-1.5 z-10 h-3 w-3 rotate-45 border border-[#2a170b] bg-[#e7a93b]" />
 
                           {/* Gear SVG */}
                           <svg
@@ -2438,7 +2438,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                                 width="10"
                                 height="12"
                                 rx="2"
-                                fill={aligned ? '#34d399' : gear.ringColor}
+                                fill={aligned ? '#1e6b52' : gear.ringColor}
                                 transform={`rotate(${deg} 50 50)`}
                               />
                             ))}
@@ -2447,8 +2447,8 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                               cx="50"
                               cy="50"
                               r="39"
-                              fill="#0f1226"
-                              stroke={aligned ? '#34d399' : gear.ringColor}
+                              fill="#2a170b"
+                              stroke={aligned ? '#1e6b52' : gear.ringColor}
                               strokeWidth="5"
                             />
                             {/* Inner dashed ring */}
@@ -2457,7 +2457,7 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                               cy="50"
                               r="26"
                               fill="none"
-                              stroke="rgba(251, 191, 36, 0.35)"
+                              stroke="rgba(251, 191, 36, 0.45)"
                               strokeWidth="1.5"
                               strokeDasharray="4 4"
                             />
@@ -2472,10 +2472,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                           </span>
                         </div>
 
-                        <div className="mt-1 font-mono text-xs font-bold text-slate-200">
+                        <div className="mt-1 font-mono text-xs font-bold text-[#3b210e]">
                           刻度 {pos}/6 {aligned ? '✓' : ''}
                         </div>
-                        <span className="mt-1 border border-indigo-400/50 bg-indigo-950 px-2 py-0.5 text-[10px] font-semibold text-indigo-200">
+                        <span className="mt-1 border border-[#b88246] bg-[#f6e6c4] px-2 py-0.5 text-[11px] font-semibold text-[#6e450d]">
                           {gear.linkLabel}
                         </span>
                       </button>
@@ -2503,10 +2503,10 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
               {/* Chamber Title & Stats */}
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-badge text-[11px] text-amber-300">
+                  <span className="px-badge text-[11px]">
                     难度 {currentMeta.difficultyLabel}
                   </span>
-                  <span className="px-plate inline-flex items-center gap-1 text-[11px] text-amber-200">
+                  <span className="px-plate inline-flex items-center gap-1 text-[11px] text-[#fde59c]">
                     {vaultSave.clearedIds.includes(currentMeta.id) ? (
                       '已领首通'
                     ) : (
@@ -2517,26 +2517,26 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
                     )}
                   </span>
                 </div>
-                <h3 className="mt-1.5 text-base font-extrabold text-amber-100">{currentMeta.title}</h3>
-                <p className="text-xs font-medium text-indigo-300/90">{currentMeta.subtitle}</p>
+                <h3 className="mt-1.5 text-base font-extrabold text-[#3b210e]">{currentMeta.title}</h3>
+                <p className="text-xs font-medium text-[#754a26]">{currentMeta.subtitle}</p>
               </div>
 
               {/* Rule Card */}
-              <div className="border-2 border-[var(--px-ink)] bg-[#100921] p-2.5 text-xs leading-relaxed text-slate-200">
-                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-amber-300/90">
+              <div className="border-2 border-[var(--px-card-border)] bg-[var(--px-bg)] p-2.5 text-xs leading-relaxed text-[#3b210e]">
+                <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-[#8c5a14]">
                   <span className="inline-flex items-center gap-1">
                     <PixelUiIcon name="guide" size={12} />
                     <span>机关说明</span>
                   </span>
-                  <span className="font-mono text-cyan-300">{activeMovesDisplay}</span>
+                  <span className="font-mono font-bold text-[#1e6b52]">{activeMovesDisplay}</span>
                 </div>
                 {currentMeta.ruleSummary}
               </div>
 
               {/* Hint Box */}
               {hintText && (
-                <div className="border-2 border-amber-300/80 bg-[#2d1c08] p-2.5 text-xs leading-relaxed text-amber-100">
-                  <div className="mb-0.5 flex items-center gap-1 font-extrabold text-amber-300">
+                <div className="border-2 border-[#b45309] bg-[#fef3c7] p-2.5 text-xs leading-relaxed text-[#451a03]">
+                  <div className="mb-0.5 flex items-center gap-1 font-extrabold text-[#8c5a14]">
                     <Lightbulb className="h-3.5 w-3.5" />
                     <span>机关提示</span>
                   </div>
@@ -2546,24 +2546,24 @@ export function FurryCipherVaultModal({ open, onClose }: FurryCipherVaultModalPr
 
               {/* Clear Celebration Banner */}
               {clearBanner && clearBanner.chamberId === activeChamber && (
-                <div className="border-2 border-emerald-400 bg-[#0b2a22] p-3 text-center">
-                  <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-emerald-200">
-                    <Unlock className="h-4 w-4 text-emerald-300" />
+                <div className="border-2 border-[#1e6b52] bg-[#e6f2ec] p-3 text-center">
+                  <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold text-[#14532d]">
+                    <Unlock className="h-4 w-4 text-[#1e6b52]" />
                     <span>机关破译成功！</span>
                   </div>
-                  <div className="mt-1 text-lg tracking-widest text-amber-300">
+                  <div className="mt-1 text-lg tracking-widest text-[#d97706]">
                     {'★'.repeat(clearBanner.stars)}
-                    <span className="text-slate-600">{'★'.repeat(3 - clearBanner.stars)}</span>
+                    <span className="text-[#c9b492]">{'★'.repeat(3 - clearBanner.stars)}</span>
                   </div>
                   {clearBanner.firstClearCoins > 0 && (
-                    <div className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-amber-200">
+                    <div className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#8c5a14]">
                       <span>首通奖励 +{clearBanner.firstClearCoins}</span>
                       <PixelUiIcon name="honey" size={11} />
                       <span>蜜罐币！</span>
                     </div>
                   )}
                   {clearBanner.grandMasterTriggered && (
-                    <div className="mt-1.5 inline-flex items-center gap-1 border border-amber-300 bg-[#362208] px-2 py-1 text-xs font-extrabold text-amber-100">
+                    <div className="mt-1.5 inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-2 py-1 text-xs font-extrabold text-[#6e450d]">
                       <PixelUiIcon name="crown" size={12} />
                       <span>荣膺【星穹密室破解大师】额外 +{GRAND_MASTER_BONUS}</span>
                       <PixelUiIcon name="honey" size={11} />

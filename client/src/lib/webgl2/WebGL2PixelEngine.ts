@@ -613,10 +613,12 @@ export class WebGL2PixelEngine {
     if (this.bloomA) {
       gl.deleteFramebuffer(this.bloomA.fbo);
       gl.deleteTexture(this.bloomA.tex);
+      this.bloomA = null;
     }
     if (this.bloomB) {
       gl.deleteFramebuffer(this.bloomB.fbo);
       gl.deleteTexture(this.bloomB.tex);
+      this.bloomB = null;
     }
     this.bloomA = createBloomTarget(gl, bw, bh);
     this.bloomB = createBloomTarget(gl, bw, bh);
@@ -636,113 +638,128 @@ export class WebGL2PixelEngine {
   ): boolean {
     if (!this.isReady) return false;
     const gl = this.gl!;
+    if (gl.isContextLost()) {
+      this.contextLost = true;
+      this.bloomA = null;
+      this.bloomB = null;
+      return false;
+    }
     const sw = sourceCanvas.width;
     const sh = sourceCanvas.height;
     if (sw < 16 || sh < 16) return false;
 
-    // Resize output WebGL2 canvas cleanly to match DPR-aware display size (avoid per-frame forced layout reflow!)
-    const cssW = displayWidth && displayWidth > 0 ? displayWidth : this.canvas.offsetWidth || sw;
-    const cssH = displayHeight && displayHeight > 0 ? displayHeight : this.canvas.offsetHeight || sh;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.max(sw, Math.min(2560, Math.round(cssW * dpr)));
-    const targetH = Math.max(sh, Math.min(1440, Math.round(cssH * dpr)));
-    if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
-      this.canvas.width = targetW;
-      this.canvas.height = targetH;
+    try {
+      // Resize output WebGL2 canvas cleanly to match DPR-aware display size (avoid per-frame forced layout reflow!)
+      const cssW = displayWidth && displayWidth > 0 ? displayWidth : this.canvas.offsetWidth || sw;
+      const cssH = displayHeight && displayHeight > 0 ? displayHeight : this.canvas.offsetHeight || sh;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.max(sw, Math.min(2560, Math.round(cssW * dpr)));
+      const targetH = Math.max(sh, Math.min(1440, Math.round(cssH * dpr)));
+      if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
+        this.canvas.width = targetW;
+        this.canvas.height = targetH;
+      }
+
+      // Upload Canvas2D pixel buffer to WebGL2 RGBA8 texture
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
+      if (this.srcW !== sw || this.srcH !== sh) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+        this.srcW = sw;
+        this.srcH = sh;
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+      }
+
+      // Quarter-res bloom FBOs (super smooth wide glow at minimal GPU bandwidth!)
+      const bw = Math.max(64, Math.min(480, Math.round(sw * 0.35)));
+      const bh = Math.max(36, Math.min(270, Math.round(sh * 0.35)));
+      this.ensureBloomTargets(gl, bw, bh);
+
+      gl.bindVertexArray(this.vao);
+      gl.disable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+
+      // ---- PASS 1: Emissive Bright-Pass Extract -> bloomA ----
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
+      gl.viewport(0, 0, bw, bh);
+      gl.useProgram(this.extractProg);
+      gl.uniform1i(this.uExtractScene, 0);
+      gl.uniform1f(this.uExtractThreshold, params.bloomThreshold);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // ---- PASS 2A: Horizontal Blur (bloomA -> bloomB) ----
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB!.fbo);
+      gl.useProgram(this.blurProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
+      gl.uniform1i(this.uBlurTex, 0);
+      gl.uniform2f(this.uBlurDir, 1.35 / bw, 0.0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // ---- PASS 2B: Vertical Blur (bloomB -> bloomA) ----
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
+      gl.bindTexture(gl.TEXTURE_2D, this.bloomB!.tex);
+      gl.uniform2f(this.uBlurDir, 0.0, 1.35 / bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // ---- PASS 3: Pixelcore Master HD-2D Composite -> Screen ----
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.useProgram(this.compositeProg);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
+      gl.uniform1i(this.uCompScene, 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
+      gl.uniform1i(this.uCompBloom, 1);
+
+      gl.uniform2f(this.uCompSrcSize, sw, sh);
+      gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
+      gl.uniform1f(this.uCompTime, timeSec);
+      gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
+      gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
+      gl.uniform1f(this.uCompReliefStrength, params.reliefStrength);
+      gl.uniform2f(this.uCompLightDir, params.lightDir[0], params.lightDir[1]);
+      gl.uniform3f(this.uCompShadowTint, params.shadowTint[0], params.shadowTint[1], params.shadowTint[2]);
+      gl.uniform3f(this.uCompHighlightTint, params.highlightTint[0], params.highlightTint[1], params.highlightTint[2]);
+      gl.uniform1f(this.uCompContrast, params.contrast);
+      gl.uniform1f(this.uCompSaturation, params.saturation);
+      gl.uniform1f(this.uCompVignette, params.vignette);
+      gl.uniform1f(this.uCompCA, params.chromaticAberration);
+      gl.uniform3f(this.uCompWaterBand, params.waterBand[0], params.waterBand[1], params.waterBand[2]);
+      gl.uniform1f(this.uCompGodRayStrength, params.godRayStrength);
+      gl.uniform3f(this.uCompGodRayColor, params.godRayColor[0], params.godRayColor[1], params.godRayColor[2]);
+      gl.uniform1f(this.uCompBayerDither, params.bayerDither);
+
+      const lut = extras?.lut ?? EMPTY_LUT;
+      gl.uniform3f(this.uCompLutShadow, lut.shadow[0], lut.shadow[1], lut.shadow[2]);
+      gl.uniform3f(this.uCompLutMid, lut.mid[0], lut.mid[1], lut.mid[2]);
+      gl.uniform3f(this.uCompLutHighlight, lut.highlight[0], lut.highlight[1], lut.highlight[2]);
+      gl.uniform1f(this.uCompLutStrength, lut.strength);
+      gl.uniform1f(this.uCompCrtStrength, extras?.crtStrength ?? 0);
+
+      const tr = extras?.transition ?? EMPTY_TRANSITION;
+      gl.uniform1i(this.uCompTransType, tr.typeId);
+      gl.uniform1f(this.uCompTransProgress, tr.progress);
+      gl.uniform2f(this.uCompTransOrigin, tr.origin[0], tr.origin[1]);
+      gl.uniform3f(this.uCompTransFill, tr.fillColor[0], tr.fillColor[1], tr.fillColor[2]);
+      gl.uniform3f(this.uCompTransEdge, tr.edgeColor[0], tr.edgeColor[1], tr.edgeColor[2]);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      return true;
+    } catch {
+      if (gl.isContextLost()) {
+        this.contextLost = true;
+      }
+      this.bloomA = null;
+      this.bloomB = null;
+      return false;
     }
-
-    // Upload Canvas2D pixel buffer to WebGL2 RGBA8 texture
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-    if (this.srcW !== sw || this.srcH !== sh) {
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-      this.srcW = sw;
-      this.srcH = sh;
-    } else {
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
-    }
-
-    // Quarter-res bloom FBOs (super smooth wide glow at minimal GPU bandwidth!)
-    const bw = Math.max(64, Math.min(480, Math.round(sw * 0.35)));
-    const bh = Math.max(36, Math.min(270, Math.round(sh * 0.35)));
-    this.ensureBloomTargets(gl, bw, bh);
-
-    gl.bindVertexArray(this.vao);
-    gl.disable(gl.BLEND);
-    gl.disable(gl.DEPTH_TEST);
-
-    // ---- PASS 1: Emissive Bright-Pass Extract -> bloomA ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
-    gl.viewport(0, 0, bw, bh);
-    gl.useProgram(this.extractProg);
-    gl.uniform1i(this.uExtractScene, 0);
-    gl.uniform1f(this.uExtractThreshold, params.bloomThreshold);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // ---- PASS 2A: Horizontal Blur (bloomA -> bloomB) ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomB!.fbo);
-    gl.useProgram(this.blurProg);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
-    gl.uniform1i(this.uBlurTex, 0);
-    gl.uniform2f(this.uBlurDir, 1.35 / bw, 0.0);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // ---- PASS 2B: Vertical Blur (bloomB -> bloomA) ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.bloomA!.fbo);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomB!.tex);
-    gl.uniform2f(this.uBlurDir, 0.0, 1.35 / bh);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    // ---- PASS 3: Pixelcore Master HD-2D Composite -> Screen ----
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.useProgram(this.compositeProg);
-
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
-    gl.uniform1i(this.uCompScene, 0);
-
-    gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, this.bloomA!.tex);
-    gl.uniform1i(this.uCompBloom, 1);
-
-    gl.uniform2f(this.uCompSrcSize, sw, sh);
-    gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
-    gl.uniform1f(this.uCompTime, timeSec);
-    gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
-    gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
-    gl.uniform1f(this.uCompReliefStrength, params.reliefStrength);
-    gl.uniform2f(this.uCompLightDir, params.lightDir[0], params.lightDir[1]);
-    gl.uniform3f(this.uCompShadowTint, params.shadowTint[0], params.shadowTint[1], params.shadowTint[2]);
-    gl.uniform3f(this.uCompHighlightTint, params.highlightTint[0], params.highlightTint[1], params.highlightTint[2]);
-    gl.uniform1f(this.uCompContrast, params.contrast);
-    gl.uniform1f(this.uCompSaturation, params.saturation);
-    gl.uniform1f(this.uCompVignette, params.vignette);
-    gl.uniform1f(this.uCompCA, params.chromaticAberration);
-    gl.uniform3f(this.uCompWaterBand, params.waterBand[0], params.waterBand[1], params.waterBand[2]);
-    gl.uniform1f(this.uCompGodRayStrength, params.godRayStrength);
-    gl.uniform3f(this.uCompGodRayColor, params.godRayColor[0], params.godRayColor[1], params.godRayColor[2]);
-    gl.uniform1f(this.uCompBayerDither, params.bayerDither);
-
-    const lut = extras?.lut ?? EMPTY_LUT;
-    gl.uniform3f(this.uCompLutShadow, lut.shadow[0], lut.shadow[1], lut.shadow[2]);
-    gl.uniform3f(this.uCompLutMid, lut.mid[0], lut.mid[1], lut.mid[2]);
-    gl.uniform3f(this.uCompLutHighlight, lut.highlight[0], lut.highlight[1], lut.highlight[2]);
-    gl.uniform1f(this.uCompLutStrength, lut.strength);
-    gl.uniform1f(this.uCompCrtStrength, extras?.crtStrength ?? 0);
-
-    const tr = extras?.transition ?? EMPTY_TRANSITION;
-    gl.uniform1i(this.uCompTransType, tr.typeId);
-    gl.uniform1f(this.uCompTransProgress, tr.progress);
-    gl.uniform2f(this.uCompTransOrigin, tr.origin[0], tr.origin[1]);
-    gl.uniform3f(this.uCompTransFill, tr.fillColor[0], tr.fillColor[1], tr.fillColor[2]);
-    gl.uniform3f(this.uCompTransEdge, tr.edgeColor[0], tr.edgeColor[1], tr.edgeColor[2]);
-
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindVertexArray(null);
-    return true;
   }
 
   public dispose(): void {

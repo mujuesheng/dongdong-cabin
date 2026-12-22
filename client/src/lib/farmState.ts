@@ -928,7 +928,7 @@ export function tickFarmGrowthOnly(nowMs: number = Date.now()): SprinklerTickRes
     changed = true;
     if (firstAdvancedIdx === undefined) firstAdvancedIdx = idx;
     const nextStage = (plot.stage + stagesGained) as FarmStage;
-    const nextWateredAt = nextStage >= 2 ? safeNow : startedAt + stagesGained * stageMs;
+    const nextWateredAt = Math.min(safeNow, startedAt + stagesGained * stageMs);
     return {
       cropId: plot.cropId,
       stage: nextStage,

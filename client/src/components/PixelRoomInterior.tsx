@@ -255,9 +255,9 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 384, walkY: 224 },
   { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
   { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
-  { id: 'lamp', label: '台灯', x: 516, y: 74, w: 36, h: 128, tx: 534, ty: 88, walkX: 508, walkY: 236 },
-  { id: 'mural', label: '像素挂画 · 点击创作', x: 540, y: 30, w: 58, h: 66, tx: 569, ty: 86, walkX: 512, walkY: 256 },
-  { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 576, ty: 130, walkX: 536, walkY: 274 },
+  { id: 'lamp', label: '台灯', x: 514, y: 74, w: 38, h: 128, tx: 528, ty: 114, walkX: 508, walkY: 236 },
+  { id: 'mural', label: '像素挂画 · 点击创作', x: 544, y: 34, w: 62, h: 52, tx: 575, ty: 42, walkX: 512, walkY: 256 },
+  { id: 'bed', label: '躺床休息', x: 548, y: 150, w: 84, h: 114, tx: 590, ty: 132, walkX: 536, walkY: 274 },
   { id: 'vinyl', label: '唱片机·八音盒', x: 34, y: 252, w: 68, h: 68, tx: 68, ty: 232, walkX: 112, walkY: 284 },
   { id: 'toDungeon', label: '福瑞的地牢冒险', x: 132, y: 282, w: 56, h: 36, tx: 160, ty: 262, walkX: 160, walkY: 282 },
   { id: 'chest', label: '神秘木箱', x: 442, y: 278, w: 46, h: 34, tx: 465, ty: 258, walkX: 432, walkY: 296 },
@@ -265,12 +265,12 @@ const LIVING_BOXES: HotspotBox[] = [
 ];
 
 const LOFT_BOXES: HotspotBox[] = [
-  { id: 'toLiving', label: '回一楼客厅', x: 36, y: 82, w: 74, h: 118, tx: 73, ty: 60, walkX: 80, walkY: 236 },
-  { id: 'toArcade', label: '像素游艺厅入口', x: 140, y: 74, w: 72, h: 130, tx: 176, ty: 56, walkX: 176, walkY: 236 },
-  { id: 'games', label: '复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 84, walkX: 262, walkY: 236 },
-  { id: 'telescope', label: '观星望远镜', x: 344, y: 40, w: 96, h: 158, tx: 392, ty: 94, walkX: 368, walkY: 226 },
-  { id: 'trophyCase', label: '探索成就柜', x: 444, y: 84, w: 82, h: 112, tx: 485, ty: 64, walkX: 482, walkY: 238 },
-  { id: 'toDorm', label: '404 诡异宿舍 · 躺平发育', x: 532, y: 80, w: 66, h: 120, tx: 565, ty: 58, walkX: 544, walkY: 238 },
+  { id: 'toLiving', label: '回一楼客厅', x: 36, y: 96, w: 74, h: 108, tx: 73, ty: 90, walkX: 80, walkY: 236 },
+  { id: 'toArcade', label: '像素游艺厅入口', x: 140, y: 82, w: 72, h: 124, tx: 176, ty: 78, walkX: 176, walkY: 236 },
+  { id: 'games', label: '复古游戏机', x: 218, y: 100, w: 88, h: 98, tx: 262, ty: 94, walkX: 254, walkY: 236 },
+  { id: 'telescope', label: '观星望远镜', x: 348, y: 84, w: 94, h: 122, tx: 394, ty: 108, walkX: 394, walkY: 228 },
+  { id: 'trophyCase', label: '探索成就柜', x: 444, y: 86, w: 82, h: 112, tx: 485, ty: 84, walkX: 482, walkY: 238 },
+  { id: 'toDorm', label: '404 诡异宿舍 · 躺平发育', x: 532, y: 86, w: 66, h: 116, tx: 565, ty: 84, walkX: 544, walkY: 238 },
 ];
 
 const SUNROOM_BOXES: HotspotBox[] = [
@@ -1257,7 +1257,6 @@ export function PixelRoomInterior({
       }
       case 'mirror':
         soundEngine.playClick();
-        onMarkExplored('dressup');
         setDialogue(null);
         onOpenStudio('character');
         break;
@@ -1481,8 +1480,8 @@ export function PixelRoomInterior({
           break;
         }
         const isSunroom = room === 'sunroom';
-        const targetX = isSunroom ? 282 : 368;
-        const targetY = isSunroom ? 236 : 226;
+        const targetX = isSunroom ? 282 : 394;
+        const targetY = isSunroom ? 236 : 228;
         walkAndPerform(targetX, targetY, walkFirst, () => {
           soundEngine.playSecretUnlock();
           setDialogue(null);
@@ -3361,6 +3360,22 @@ export function PixelRoomInterior({
                     <span>游艺厅</span>
                   </button>
                 )}
+                {(onOpenCSQuiz || onOpenArcade) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      if (onOpenCSQuiz) onOpenCSQuiz();
+                      else onOpenArcade?.();
+                    }}
+                    title="进入计科竞答与高考六科通关学院"
+                    className="px-tile-btn"
+                  >
+                    <PixelUiIcon name="book" size={20} />
+                    <span>计科·高考六科</span>
+                  </button>
+                )}
                 {EDITION.hasStudyFeatures && (
                   <>
                     <button
@@ -3858,7 +3873,7 @@ export function PixelRoomInterior({
 
       {/* Desktop Bottom-Right Compact Room Switcher (>= 768px) */}
       {!dialogue && !resting && (
-        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.75rem,var(--safe-bottom))] z-20 hidden md:inline-flex">
+        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] z-20 hidden !gap-1 !px-1.5 !py-1 md:inline-flex">
           <div className="relative">
             {emotePickerOpen && (
               <div className="stardew-wood absolute right-0 bottom-full mb-2 flex w-40 flex-col gap-1 p-1.5 shadow-xl">
@@ -3904,9 +3919,9 @@ export function PixelRoomInterior({
               data-active={emotePickerOpen}
               title="角色真8帧动作 & 表情 (1-7)"
               aria-label="角色动作与表情"
-              className="px-btn gap-1 px-2"
+              className="px-btn !min-h-[26px] gap-1 !px-2 !py-0.5 text-[11px]"
             >
-              <PixelUiIcon name="emote" size={14} />
+              <PixelUiIcon name="emote" size={13} />
               <span className="text-[11px] font-black">动作</span>
             </button>
           </div>
@@ -3924,7 +3939,7 @@ export function PixelRoomInterior({
                 onChangeZone(id);
               }}
               data-active={room === id}
-              className={`px-btn ${room === id ? 'px-btn-accent' : ''}`}
+              className={`px-btn !min-h-[26px] !px-2 !py-0.5 text-[11px] ${room === id ? 'px-btn-accent' : ''}`}
             >
               {label}
             </button>
@@ -4469,7 +4484,7 @@ export function PixelRoomInterior({
         createPortal(
           <div
             data-px-theme="cabin"
-            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 sm:items-center"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-[#1c120a]/50 sm:items-center"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setCsDialogOpen(false);
             }}
@@ -4479,10 +4494,10 @@ export function PixelRoomInterior({
             data-room-inline-dialog="cuicuisha"
           >
             <div
-              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-sky-400 bg-[#0b1730] p-4 text-sky-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
+              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-[#5C3B22] bg-[#F8F3E8] p-4 text-[#1F1B16] shadow-[6px_6px_0_0_rgba(42,23,11,0.55)]"
               onMouseDown={(e) => e.stopPropagation()}
             >
-            <div className="flex items-start justify-between gap-3 border-b border-sky-500/30 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[#5C3B22]/25 pb-3">
               <div className="flex items-center gap-3">
                 <PixelPortrait
                   npcId="cuicuisha"
@@ -4495,23 +4510,23 @@ export function PixelRoomInterior({
                       : CUICUISHA_PROFILE.lines[csLineIdx % CUICUISHA_PROFILE.lines.length]!)
                   }
                   size="lg"
-                  tone="sky"
+                  tone="wood"
                 />
                 <div>
-                  <div className="text-sm font-black text-sky-200">{CUICUISHA_PROFILE.name}</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-sky-400/90">{CUICUISHA_PROFILE.title}</div>
+                  <div className="text-sm font-black text-[#3B210E]">{CUICUISHA_PROFILE.name}</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-[#6B4423]">{CUICUISHA_PROFILE.title}</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setCsDialogOpen(false)}
-                className="rounded-lg border border-sky-500/40 bg-sky-950/80 p-1.5 text-sky-200 hover:bg-sky-900"
+                className="border-2 border-[#5C3B22]/55 bg-[#FFFDF8] p-1.5 text-[#5C3B22] transition hover:bg-[#F3E5C8]"
                 aria-label="关闭"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-3 min-h-[2.75rem] text-sm leading-relaxed text-sky-50/95">
+            <p className="mt-3 min-h-[2.75rem] border-2 border-[#5C3B22]/25 bg-[#FFFDF8] p-3 text-sm leading-relaxed font-semibold text-[#1F1B16]">
               <PixelTypewriterText
                 text={
                   csLineIdx < 0
@@ -4522,7 +4537,7 @@ export function PixelRoomInterior({
               />
             </p>
             {csCuddleNote && (
-              <div className="mt-2.5 rounded-lg border border-pink-400/50 bg-pink-500/15 px-3 py-1.5 text-xs font-bold text-pink-200">
+              <div className="mt-2.5 border-2 border-[#B45309]/45 bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#5C3B22]">
                 {csCuddleNote}
               </div>
             )}
@@ -4553,7 +4568,7 @@ export function PixelRoomInterior({
                   soundEngine.playClick();
                   setCsLineIdx((prev) => prev + 1);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-sky-400/60 bg-sky-900/70 px-3 py-2 text-xs font-black text-sky-100 hover:bg-sky-800"
+                className="px-btn inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-[#5C3B22] bg-[#FFFDF8] px-3 py-2 text-xs font-black text-[#1F1B16] hover:bg-[#F3E5C8]"
               >
                 <PixelUiIcon name="emote" size={13} />
                 <span>再聊聊</span>
@@ -4571,7 +4586,7 @@ export function PixelRoomInterior({
                       : '脆脆鲨眯起星空蓝眼睛蹭了蹭东东的脸颊，右耳的小蓝铃铛叮当作响～'
                   );
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-sky-300 bg-gradient-to-r from-sky-500 to-cyan-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+                className="px-btn px-btn-accent inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-[#5C3B22] bg-[#FDE08D] px-3 py-2 text-xs font-black text-[#3B210E] hover:bg-[#FCD34D]"
               >
                 <PixelUiIcon name="heart" size={13} />
                 <span>贴贴抱抱</span>
@@ -4587,7 +4602,7 @@ export function PixelRoomInterior({
         createPortal(
           <div
             data-px-theme="cabin"
-            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 sm:items-center"
+            className="safe-modal-pad fixed inset-0 z-[70] flex items-end justify-center bg-[#1c120a]/50 sm:items-center"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) setDdDialogOpen(false);
             }}
@@ -4597,10 +4612,10 @@ export function PixelRoomInterior({
             data-room-inline-dialog="dongdong"
           >
             <div
-              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-amber-400 bg-[#231409] p-4 text-amber-50 shadow-[6px_6px_0_0_rgba(6,5,12,0.85)]"
+              className="max-h-[92dvh] w-full max-w-md overflow-y-auto border-[3px] border-[#5C3B22] bg-[#F8F3E8] p-4 text-[#1F1B16] shadow-[6px_6px_0_0_rgba(42,23,11,0.55)]"
               onMouseDown={(e) => e.stopPropagation()}
             >
-            <div className="flex items-start justify-between gap-3 border-b border-amber-500/30 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[#5C3B22]/25 pb-3">
               <div className="flex items-center gap-3">
                 <PixelPortrait
                   npcId="dongdong"
@@ -4616,20 +4631,20 @@ export function PixelRoomInterior({
                   tone="amber"
                 />
                 <div>
-                  <div className="text-sm font-black text-amber-200">{DONGDONG_PROFILE.name}</div>
-                  <div className="mt-0.5 text-[11px] font-bold text-amber-400/90">{DONGDONG_PROFILE.title}</div>
+                  <div className="text-sm font-black text-[#3B210E]">{DONGDONG_PROFILE.name}</div>
+                  <div className="mt-0.5 text-[11px] font-bold text-[#6B4423]">{DONGDONG_PROFILE.title}</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDdDialogOpen(false)}
-                className="rounded-lg border border-amber-500/40 bg-amber-950/80 p-1.5 text-amber-200 hover:bg-amber-900"
+                className="border-2 border-[#5C3B22]/55 bg-[#FFFDF8] p-1.5 text-[#5C3B22] transition hover:bg-[#F3E5C8]"
                 aria-label="关闭"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-3 min-h-[2.75rem] text-sm leading-relaxed text-amber-50/95">
+            <p className="mt-3 min-h-[2.75rem] border-2 border-[#5C3B22]/25 bg-[#FFFDF8] p-3 text-sm leading-relaxed font-semibold text-[#1F1B16]">
               <PixelTypewriterText
                 text={
                   ddLineIdx < 0
@@ -4640,7 +4655,7 @@ export function PixelRoomInterior({
               />
             </p>
             {ddCuddleNote && (
-              <div className="mt-2.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-200">
+              <div className="mt-2.5 border-2 border-[#B45309]/45 bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#5C3B22]">
                 {ddCuddleNote}
               </div>
             )}
@@ -4671,7 +4686,7 @@ export function PixelRoomInterior({
                   soundEngine.playClick();
                   setDdLineIdx((prev) => prev + 1);
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-900/70 px-3 py-2 text-xs font-black text-amber-100 hover:bg-amber-800"
+                className="px-btn inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-[#5C3B22] bg-[#FFFDF8] px-3 py-2 text-xs font-black text-[#1F1B16] hover:bg-[#F3E5C8]"
               >
                 <PixelUiIcon name="emote" size={13} />
                 <span>再聊聊</span>
@@ -4689,7 +4704,7 @@ export function PixelRoomInterior({
                       : '东东眯起翠绿大眼睛开心地蹭了蹭你，和身边的脆脆鲨一起比了个耶～'
                   );
                 }}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-amber-300 bg-gradient-to-r from-amber-500 to-orange-400 px-3 py-2 text-xs font-black text-slate-950 shadow hover:brightness-105"
+                className="px-btn px-btn-accent inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-[#5C3B22] bg-[#FDE08D] px-3 py-2 text-xs font-black text-[#3B210E] hover:bg-[#FCD34D]"
               >
                 <PixelUiIcon name="heart" size={13} />
                 <span>贴贴东东</span>

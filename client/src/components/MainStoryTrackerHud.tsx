@@ -408,27 +408,8 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
           ) : (
             <div
               onClick={onOpenPassport || onOpenGuide ? handleOpenPassportCard : undefined}
-              role={onOpenPassport || onOpenGuide ? 'button' : undefined}
-              tabIndex={onOpenPassport || onOpenGuide ? 0 : undefined}
-              onKeyDown={
-                onOpenPassport || onOpenGuide
-                  ? (e) => {
-                      if (
-                        e.target !== e.currentTarget ||
-                        e.nativeEvent.isComposing ||
-                        e.keyCode === 229
-                      ) {
-                        return;
-                      }
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleOpenPassportCard();
-                      }
-                    }
-                  : undefined
-              }
               title={expandedTooltip}
-              className="pointer-events-auto w-[236px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-2 focus-visible:outline-[#fde047]"
+              className="pointer-events-auto w-[252px] max-w-[calc(100vw-24px)] cursor-pointer border-2 border-[#2a170b] bg-[#f6e6c4] text-[#3b210e] transition-transform hover:-translate-y-0.5 active:translate-y-0"
               style={{
                 boxShadow:
                   'inset 0 0 0 2px #6b3d1e, inset 0 2px 0 2px #b87c47, inset 0 -2px 0 2px #3e210e, 0 4px 0 0 rgba(10, 6, 4, 0.65)',
@@ -440,14 +421,14 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   {objectiveReadyHere && (
                     <span
                       aria-hidden="true"
-                      className="inline-block h-2 w-2 shrink-0 animate-pulse border border-[#2a170b] bg-[#fde047]"
+                      className="inline-block h-2 w-2 shrink-0 border border-[#2a170b] bg-[#fde047]"
                     />
                   )}
                   <PixelUiIcon name={allDone ? 'crown' : 'star'} size={12} />
-                  <span className="truncate text-[10.5px] font-black tracking-wide">
+                  <span className="truncate text-[11px] font-black tracking-wide">
                     {allDone ? '主线 · 星穹归航' : (regionArc?.regionName ?? '主线')}
                   </span>
-                  <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[9px] leading-none font-black text-[#2a170b] tabular-nums">
+                  <span className="shrink-0 border border-[#2a170b] bg-[#fde047] px-1 py-[0.5px] font-mono text-[10px] leading-none font-black text-[#2a170b] tabular-nums">
                     {allDone ? `${totalCount}/${totalCount}` : `${activeNode?.order}/${totalCount}`}
                   </span>
                 </div>
@@ -459,7 +440,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   }}
                   aria-expanded={true}
                   title="收起主线追踪"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#462410] px-1.5 py-[1px] text-[9.5px] leading-tight font-black text-[#fde59c] transition hover:bg-[#5c3016]"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#462410] px-1.5 py-[1px] text-[10px] leading-tight font-black text-[#fde59c] transition hover:bg-[#5c3016]"
                 >
                   <span>收起</span>
                   <span aria-hidden="true">▾</span>
@@ -509,19 +490,19 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                 ) : activeNode && regionArc ? (
                   <div className="space-y-1">
                     {/* Stage Title */}
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-start justify-between gap-1.5">
                       <span
                         title={`第 ${activeNode.order} 幕：${activeNode.title} · ${activeNode.subtitle}`}
-                        className="truncate text-[11px] leading-tight font-black text-[#3b210e]"
+                        className="line-clamp-2 text-[11px] leading-snug font-black text-[#3b210e]"
                       >
                         {activeNode.title}
                       </span>
                       {unmetGate ? (
-                        <span className="shrink-0 border border-[#9f1239] bg-[#ffe4e6] px-1 py-[0.5px] text-[8.5px] font-black text-[#881337]">
+                        <span className="shrink-0 border border-[#9f1239] bg-[#ffe4e6] px-1 py-[0.5px] text-[10px] font-black text-[#881337]">
                           前置
                         </span>
                       ) : activeNode.puzzle ? (
-                        <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-1 py-[0.5px] text-[8.5px] font-black text-[#7c370f]">
+                        <span className="shrink-0 border border-[#7c370f] bg-[#fef3c7] px-1 py-[0.5px] text-[10px] font-black text-[#7c370f]">
                           含机关
                         </span>
                       ) : null}

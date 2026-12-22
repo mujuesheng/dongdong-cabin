@@ -191,7 +191,7 @@ export function PixelLoadingOverlay({
   }
 
   return (
-    <div className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-[#120c08]/88 p-4">
+    <div className="safe-pt safe-pb fixed inset-0 z-[100] flex items-center justify-center bg-[#120c08]/88 p-4">
       {card}
     </div>
   );

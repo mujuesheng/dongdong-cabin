@@ -3514,6 +3514,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                e.currentTarget.blur();
                 soundEngine.playClick();
                 setDialogueMode('footer');
               }}
@@ -3607,6 +3608,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
+                      e.currentTarget.blur();
                       soundEngine.playClick();
                       setDialogueMode('bubble');
                     }}

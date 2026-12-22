@@ -170,7 +170,7 @@ export const StoryBacklogTriggerButton: React.FC<StoryBacklogTriggerButtonProps>
       <span>{variant === 'compact' ? '回放' : '剧情回放'}</span>
       {count > 0 && (
         <span
-          className={`px-1 text-[10px] font-mono tabular-nums ${
+          className={`px-1 text-[11px] font-mono tabular-nums ${
             variant === 'warm'
               ? 'bg-[#7c4a1d]/15 text-[#7c2d12]'
               : 'bg-amber-400/20 text-amber-200'
@@ -338,6 +338,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   const prevOpenRef = useRef(false);
 
   const safeTitle = cleanLabel(title) || '剧情';
+  const modalHeading = safeTitle.includes('回放') ? safeTitle : `${safeTitle} · 剧情回放`;
 
   // Play crisp paper page-turn SFX and re-sync persisted bookmarks whenever the backlog opens
   useEffect(() => {
@@ -646,7 +647,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   return (
     <div
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
-      className="pointer-events-auto fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-2 sm:p-4"
+      className="pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-2 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           e.stopPropagation();
@@ -659,7 +660,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label={`${safeTitle} 剧情回放`}
+        aria-label={modalHeading}
         onClick={(e) => e.stopPropagation()}
         className="px-modal h-[min(94%,720px)] max-h-[96%] w-full max-w-3xl"
       >
@@ -676,16 +677,16 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
               <PixelUiIcon name="book" size={15} />
             </div>
             <h2 className="truncate text-sm font-black tracking-wide sm:text-base">
-              {safeTitle} · 剧情回放
+              {modalHeading}
             </h2>
-            <span className="px-badge shrink-0 text-[10px] font-black tabular-nums">
+            <span className="px-badge shrink-0 text-[11px] font-black tabular-nums">
               {entries.length} 条
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
             <span
-              className={`hidden border px-1.5 py-0.5 font-mono text-[10px] font-bold sm:inline-flex ${
+              className={`hidden border px-1.5 py-0.5 font-mono text-[11px] font-bold sm:inline-flex ${
                 isWarm
                   ? 'border-[#b87c47]/70 bg-[#3e210e]/70 text-[#fde59c]'
                   : 'border-amber-400/40 bg-[#120d21]/80 text-amber-200/85'
@@ -708,13 +709,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         </div>
 
         {/* Category Filter + Search Bar + Speaker Quick-Filter Chips */}
-        <div
-          className={`shrink-0 border-b px-3 py-2 sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-2.5 ${
-            isWarm
-              ? 'border-[#c8a26a] bg-[#f4e2bf]'
-              : 'border-[#3b2d63]/90 bg-[#131020]'
-          }`}
-        >
+        <div className="editorial-surface shrink-0 border-b border-[#d4c3a3] bg-[#F1EADC] px-3 py-2 text-[#1F1B16] sm:px-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-2.5">
           <div className="space-y-1.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl">
             {/* Row 1: Category Tabs + Bookmark Toggle + Live Match Counter + Search Input */}
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -737,16 +732,12 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition ${
                         active
-                          ? isWarm
-                            ? 'border-[#593318] bg-[#f59e0b] text-[#2a170b]'
-                            : 'border-amber-300 bg-amber-400/25 text-amber-100'
-                          : isWarm
-                            ? 'border-[#c8a26a] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fde68a]/60'
-                            : 'border-slate-700 bg-[#1b162b] text-slate-300 hover:border-slate-500'
+                          ? 'border-[#593318] bg-[#e5a93c] text-[#1F1B16]'
+                          : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                       }`}
                     >
                       <span>{tab.label}</span>
-                      <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                      <span className="font-mono text-[11px] opacity-80 tabular-nums">
                         {tab.count}
                       </span>
                     </button>
@@ -767,12 +758,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   }
                   className={`inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-black transition ${
                     onlyBookmarked
-                      ? isWarm
-                        ? 'border-[#78350f] bg-[#fde047] text-[#3d2210]'
-                        : 'border-amber-300 bg-amber-400/30 text-amber-100'
-                      : isWarm
-                        ? 'border-[#c8a26a] bg-[#fffaf0] text-[#7c370f] hover:bg-[#fde68a]/60'
-                        : 'border-amber-500/40 bg-[#1b162b] text-amber-200/90 hover:border-amber-300/70'
+                      ? 'border-[#78350f] bg-[#fde047] text-[#1F1B16]'
+                      : 'border-[#cbb899] bg-[#FFFDF8] text-[#7c370f] hover:bg-[#f3e6cc]'
                   }`}
                 >
                   <Star
@@ -781,7 +768,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     }`}
                   />
                   <span>已收藏</span>
-                  <span className="font-mono text-[10px] opacity-85 tabular-nums">
+                  <span className="font-mono text-[11px] opacity-85 tabular-nums">
                     ({tabCounts.bookmarked})
                   </span>
                 </button>
@@ -791,14 +778,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                 {hasActiveFilter && (
                   <>
                     <span
-                      className={`shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums ${
+                      className={`shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums ${
                         filteredEntries.length === 0
-                          ? isWarm
-                            ? 'border-rose-600/60 bg-rose-100 text-rose-800'
-                            : 'border-rose-400/60 bg-rose-950/70 text-rose-200'
-                          : isWarm
-                            ? 'border-[#b45309]/60 bg-[#fef3c7] text-[#78350f]'
-                            : 'border-amber-400/55 bg-amber-950/70 text-amber-200'
+                          ? 'border-rose-600/60 bg-rose-100 text-rose-800'
+                          : 'border-[#b45309]/60 bg-[#fef3c7] text-[#78350f]'
                       }`}
                     >
                       命中 {filteredEntries.length}/{entries.length}
@@ -807,11 +790,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       <button
                         type="button"
                         onClick={resetAllFilters}
-                        className={`shrink-0 border px-1.5 py-0.5 text-[10px] font-black transition ${
-                          isWarm
-                            ? 'border-[#b45309]/50 bg-[#fff4d4] text-[#7c2d12] hover:bg-[#fde68a]'
-                            : 'border-amber-400/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
-                        }`}
+                        className="shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
                       >
                         重置
                       </button>
@@ -820,21 +799,13 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                 )}
 
                 <div className="relative w-full max-w-[235px] [[data-px-fullscreen=true]_&]:max-w-[300px]">
-                  <Search
-                    className={`pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 ${
-                      isWarm ? 'text-[#8c5a2b]' : 'text-slate-400'
-                    }`}
-                  />
+                  <Search className="pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2 text-[#7c5c39]" />
                   <input
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="搜索角色、台词或章节..."
-                    className={`w-full border py-1 pr-6 pl-7 text-xs font-bold outline-none ${
-                      isWarm
-                        ? 'border-[#b4834b] bg-[#fffaf0] text-[#3d2210] placeholder:text-[#9a6b3e] focus:border-[#d97706]'
-                        : 'border-slate-600 bg-[#0c0a15] text-slate-100 placeholder:text-slate-400 focus:border-amber-400'
-                    }`}
+                    className="w-full border border-[#b4834b] bg-[#FFFDF8] py-1 pr-6 pl-7 text-xs font-semibold text-[#1F1B16] outline-none placeholder:text-[#8c7355] focus:border-[#593318]"
                   />
                   {query && (
                     <button
@@ -844,11 +815,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                         setQuery('');
                       }}
                       aria-label="清空搜索关键词"
-                      className={`absolute top-1/2 right-1.5 flex h-4 w-4 -translate-y-1/2 items-center justify-center transition ${
-                        isWarm
-                          ? 'text-[#7c4a1d] hover:text-[#2a170b]'
-                          : 'text-slate-400 hover:text-amber-200'
-                      }`}
+                      className="absolute top-1/2 right-1.5 flex h-4 w-4 -translate-y-1/2 items-center justify-center text-[#7c4a1d] transition hover:text-[#1F1B16]"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -860,11 +827,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             {/* Row 2: Chapter Quick-Jump Selector (shown whenever multiple chapters/acts exist) */}
             {chapterStats.length >= 2 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-black ${
-                    isWarm ? 'text-[#754822]' : 'text-slate-400'
-                  }`}
-                >
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328]">
                   <PixelUiIcon name="books" size={11} />
                   <span>章节跳转</span>
                 </span>
@@ -872,29 +835,16 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   aria-label="按章节或幕次快速跳转筛选"
                   value={activeChapter}
                   onChange={(e) => handleSelectChapter(e.target.value)}
-                  className={`min-w-0 max-w-[280px] flex-1 border px-2 py-0.5 text-[11px] font-black tabular-nums outline-none sm:flex-initial sm:min-w-[220px] [[data-px-fullscreen=true]_&]:max-w-[380px] ${
-                    isWarm
-                      ? 'border-[#b4834b] bg-[#fffaf0] text-[#3d2210] focus:border-[#d97706]'
-                      : 'border-slate-600 bg-[#0c0a15] text-amber-100 focus:border-amber-400'
-                  }`}
+                  className="min-w-0 max-w-[280px] flex-1 border border-[#b4834b] bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-bold text-[#1F1B16] tabular-nums outline-none focus:border-[#593318] sm:flex-initial sm:min-w-[220px] [[data-px-fullscreen=true]_&]:max-w-[380px]"
                 >
-                  <option
-                    value="all"
-                    className={
-                      isWarm ? 'bg-[#fffaf0] text-[#3d2210]' : 'bg-[#131020] text-slate-100'
-                    }
-                  >
+                  <option value="all" className="bg-[#FFFDF8] text-[#1F1B16]">
                     全部章节（{chapterStats.length} 章 · {entries.length} 条）
                   </option>
                   {chapterStats.map((ch) => (
                     <option
                       key={ch.chapter}
                       value={ch.chapter}
-                      className={
-                        isWarm
-                          ? 'bg-[#fffaf0] text-[#3d2210]'
-                          : 'bg-[#131020] text-slate-100'
-                      }
+                      className="bg-[#FFFDF8] text-[#1F1B16]"
                     >
                       {ch.chapter}（{ch.count} 条 · #{String(ch.firstSeq).padStart(2, '0')}）
                     </option>
@@ -906,11 +856,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       type="button"
                       onClick={() => handleJumpChapterInTimeline(activeChapter)}
                       title={`退出单章筛选，并在完整时间线中直接定位到「${activeChapter}」`}
-                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[10px] font-black transition ${
-                        isWarm
-                          ? 'border-[#b45309]/55 bg-[#fef3c7] text-[#78350f] hover:bg-[#fde68a]'
-                          : 'border-sky-400/50 bg-sky-950/60 text-sky-200 hover:bg-sky-900/60'
-                      }`}
+                      className="inline-flex shrink-0 items-center gap-1 border border-[#b45309]/55 bg-[#fef3c7] px-2 py-0.5 text-[11px] font-black text-[#78350f] transition hover:bg-[#fde68a]"
                     >
                       <LocateFixed className="h-3 w-3 shrink-0" />
                       <span>全文定位</span>
@@ -919,11 +865,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                       type="button"
                       onClick={() => handleSelectChapter('all')}
                       title="显示全部章节"
-                      className={`inline-flex shrink-0 items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition ${
-                        isWarm
-                          ? 'border-[#c8a26a] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fde68a]/60'
-                          : 'border-slate-700 bg-[#1b162b] text-slate-300 hover:border-slate-500'
-                      }`}
+                      className="inline-flex shrink-0 items-center gap-0.5 border border-[#cbb899] bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-black text-[#4a3520] transition hover:bg-[#f3e6cc]"
                     >
                       <X className="h-3 w-3 shrink-0" />
                       <span>全部章</span>
@@ -934,11 +876,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className={`ml-auto shrink-0 border px-2 py-0.5 text-[10px] font-black transition ${
-                      isWarm
-                        ? 'border-[#b45309]/50 bg-[#fff4d4] text-[#7c2d12] hover:bg-[#fde68a]'
-                        : 'border-amber-400/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
-                    }`}
+                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
                   >
                     重置筛选
                   </button>
@@ -949,11 +887,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
             {/* Row 3: Speaker Quick-Filter Chips (auto-derived from unique speakers) */}
             {speakerStats.length >= 2 && (
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-                <span
-                  className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-black ${
-                    isWarm ? 'text-[#754822]' : 'text-slate-400'
-                  }`}
-                >
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-black text-[#5c4328]">
                   <PixelUiIcon name="emote" size={11} />
                   <span>角色</span>
                 </span>
@@ -963,14 +897,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     soundEngine.playClick();
                     setSelectedSpeaker('all');
                   }}
-                  className={`shrink-0 border px-2 py-0.5 text-[10px] font-black transition ${
+                  className={`shrink-0 border px-2 py-0.5 text-[11px] font-black transition ${
                     activeSpeaker === 'all'
-                      ? isWarm
-                        ? 'border-[#593318] bg-[#7c4a1d] text-[#fff4d4]'
-                        : 'border-sky-300 bg-sky-500/25 text-sky-100'
-                      : isWarm
-                        ? 'border-[#c8a26a] bg-[#fffaf0] text-[#6b3e1f] hover:bg-[#fde68a]/60'
-                        : 'border-slate-700 bg-[#1b162b] text-slate-300 hover:border-slate-500'
+                      ? 'border-[#593318] bg-[#593318] text-[#FFFDF8]'
+                      : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                   }`}
                 >
                   全部
@@ -990,18 +920,14 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                           ? `取消筛选「${chip.speaker}」`
                           : `只看「${chip.speaker}」的 ${chip.count} 条记录`
                       }
-                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[10px] font-black transition ${
+                      className={`inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[11px] font-black transition ${
                         active
-                          ? isWarm
-                            ? 'border-[#593318] bg-[#f59e0b] text-[#2a170b]'
-                            : 'border-amber-300 bg-amber-400/25 text-amber-100'
-                          : isWarm
-                            ? 'border-[#c8a26a] bg-[#fffaf0] text-[#5c3417] hover:bg-[#fde68a]/60'
-                            : 'border-slate-700 bg-[#1b162b] text-slate-200 hover:border-amber-400/50'
+                          ? 'border-[#593318] bg-[#e5a93c] text-[#1F1B16]'
+                          : 'border-[#cbb899] bg-[#FFFDF8] text-[#4a3520] hover:bg-[#f3e6cc]'
                       }`}
                     >
                       <span className="max-w-[96px] truncate">{chip.speaker}</span>
-                      <span className="font-mono text-[9px] opacity-75 tabular-nums">
+                      <span className="font-mono text-[11px] opacity-75 tabular-nums">
                         {chip.count}
                       </span>
                     </button>
@@ -1011,11 +937,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className={`ml-auto shrink-0 border px-2 py-0.5 text-[10px] font-black transition ${
-                      isWarm
-                        ? 'border-[#b45309]/50 bg-[#fff4d4] text-[#7c2d12] hover:bg-[#fde68a]'
-                        : 'border-amber-400/40 bg-amber-950/50 text-amber-200 hover:bg-amber-900/60'
-                    }`}
+                    className="ml-auto shrink-0 border border-[#b45309]/50 bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-black text-[#7c2d12] transition hover:bg-[#fde68a]"
                   >
                     重置筛选
                   </button>
@@ -1025,12 +947,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Dialogue Timeline + Floating Quick-Scroll Pill */}
-        <div
-          className={`relative flex min-h-0 flex-1 flex-col overflow-hidden ${
-            isWarm ? 'bg-[#fbf1d6]/95' : 'bg-[#0e0c18]/95'
-          }`}
-        >
+        {/* Scrollable Dialogue Timeline (Editorial Warm-Cream Paper) + Floating Quick-Scroll Pill */}
+        <div className="editorial-surface relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F8F3E8] text-[#1F1B16]">
           <div
             ref={scrollRef}
             onScroll={syncScrollState}
@@ -1040,15 +958,9 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           >
             <div className="space-y-2 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:space-y-2.5">
               {filteredEntries.length === 0 ? (
-                <div
-                  className={`flex flex-col items-center justify-center gap-2 border border-dashed py-12 text-center ${
-                    isWarm
-                      ? 'border-[#c8a26a] bg-[#fffaf0]/70 text-[#754822]'
-                      : 'border-slate-700 bg-[#161224]/70 text-slate-400'
-                  }`}
-                >
+                <div className="flex flex-col items-center justify-center gap-2 border border-dashed border-[#cbb899] bg-[#FFFDF8]/85 py-12 text-center text-[#5c4328]">
                   <PixelUiIcon name="book" size={22} />
-                  <div className="px-4 text-xs font-black">
+                  <div className="px-4 text-xs font-bold">
                     {entries.length === 0
                       ? '当前尚未触发剧情对话，继续探索后这里会自动记录每一句台词与线索。'
                       : onlyBookmarked && tabCounts.bookmarked === 0
@@ -1059,11 +971,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                     <button
                       type="button"
                       onClick={resetAllFilters}
-                      className={`mt-1 border-2 px-3 py-1 text-[11px] font-black tabular-nums transition ${
-                        isWarm
-                          ? 'border-[#593318] bg-[#fde08d] text-[#2a170b] hover:brightness-105'
-                          : 'border-amber-400/70 bg-amber-500/20 text-amber-100 hover:bg-amber-500/35'
-                      }`}
+                      className="px-btn px-btn-accent mt-1 text-[11px] tabular-nums"
                     >
                       显示全部 {entries.length} 条记录
                     </button>
@@ -1099,39 +1007,29 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                               chapterAnchorRefs.current.set(chapter, node);
                             }
                           }}
-                          className={`flex items-center gap-2 pt-1.5 pb-0.5 text-[10px] font-black ${
-                            isWarm ? 'text-[#7c4a1d]' : 'text-amber-300/90'
-                          }`}
+                          className="flex items-center gap-2 pt-1.5 pb-0.5 text-[11px] font-black text-[#6b4423]"
                         >
                           <span
                             aria-hidden="true"
-                            className={`h-[1px] flex-1 ${
-                              isWarm ? 'bg-[#c8a26a]/70' : 'bg-[#3b2d63]'
-                            }`}
+                            className="h-[1px] flex-1 bg-[#cbb899]"
                           />
                           <button
                             type="button"
                             onClick={() => handleSelectChapter(chapter)}
                             title={`只看「${chapter}」的全部记录`}
-                            className={`inline-flex max-w-[75%] items-center gap-1 border px-2 py-0.5 transition ${
-                              isWarm
-                                ? 'border-[#b4834b] bg-[#f4e2bf] text-[#451a03] hover:bg-[#fde68a]'
-                                : 'border-amber-400/40 bg-[#1a142d] text-amber-200 hover:border-amber-300'
-                            }`}
+                            className="inline-flex max-w-[75%] items-center gap-1 border border-[#c8a26a] bg-[#F1EADC] px-2 py-0.5 text-[#3d2210] transition hover:bg-[#fde68a]"
                           >
-                            <PixelUiIcon name="books" size={10} />
+                            <PixelUiIcon name="books" size={11} />
                             <span className="truncate">
-                              {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                              {renderHighlightedText(chapter, trimmedQuery, true)}
                             </span>
-                            <span className="shrink-0 font-mono text-[9px] opacity-75 tabular-nums">
+                            <span className="shrink-0 font-mono text-[11px] opacity-75 tabular-nums">
                               #{String(seqNum).padStart(2, '0')}
                             </span>
                           </button>
                           <span
                             aria-hidden="true"
-                            className={`h-[1px] flex-1 ${
-                              isWarm ? 'bg-[#c8a26a]/70' : 'bg-[#3b2d63]'
-                            }`}
+                            className="h-[1px] flex-1 bg-[#cbb899]"
                           />
                         </div>
                       )}
@@ -1147,14 +1045,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                             chapterAnchorRefs.current.set(chapter, node);
                           }
                         }}
-                        className={`flex items-start gap-2.5 border p-2.5 transition [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:p-3.5 ${
+                        className={`flex items-start gap-2.5 border p-3 transition [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:p-3.5 ${
                           isBookmarked
-                            ? isWarm
-                              ? 'border-[#d6b888] border-l-[3px] border-l-[#d97706] bg-[#fff8e1]'
-                              : 'border-[#4a3975] border-l-[3px] border-l-amber-400 bg-[#1c1630]/95'
-                            : isWarm
-                              ? 'border-[#d6b888] bg-[#fffaf0]'
-                              : 'border-[#352b54] bg-[#161226]/95'
+                            ? 'border-[#d4c3a3] border-l-[3px] border-l-[#B47A24] bg-[#FFF8E1]'
+                            : 'border-[#d9ccb4] bg-[#FFFDF8]'
                         }`}
                       >
                         {hasHdPortrait ? (
@@ -1164,16 +1058,10 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                             expression={entry.expression}
                             dialogueText={text}
                             size="sm"
-                            tone={isWarm ? 'wood' : 'sky'}
+                            tone="wood"
                           />
                         ) : (
-                          <div
-                            className={`flex h-11 w-11 shrink-0 items-center justify-center border-2 ${
-                              isWarm
-                                ? 'border-[#7c4a1d]/60 bg-[#f6e6c4]'
-                                : 'border-[#4a3b75] bg-[#1e1833]'
-                            }`}
-                          >
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#b8864b]/70 bg-[#F1EADC]">
                             <PixelUiIcon name={tagMeta.icon} size={18} />
                           </div>
                         )}
@@ -1191,18 +1079,14 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                                   ? '点击取消角色筛选'
                                   : `点击只看「${speaker}」的全部台词`
                               }
-                              className={`text-left text-xs font-black underline-offset-2 hover:underline [[data-px-fullscreen=true]_&]:text-[13px] ${
-                                isWarm ? 'text-[#451a03]' : 'text-amber-200'
-                              }`}
+                              className="text-left text-xs font-black text-[#3d2210] underline-offset-2 hover:underline [[data-px-fullscreen=true]_&]:text-[13px]"
                             >
-                              {renderHighlightedText(speaker, trimmedQuery, isWarm)}
+                              {renderHighlightedText(speaker, trimmedQuery, true)}
                             </button>
                             <span
-                              className={`inline-flex items-center gap-0.5 border px-1.5 py-0.2 text-[10px] font-black ${
-                                isWarm ? tagMeta.warmCls : tagMeta.mysteryCls
-                              }`}
+                              className={`inline-flex items-center gap-0.5 border px-1.5 py-0.2 text-[11px] font-bold ${tagMeta.warmCls}`}
                             >
-                              <PixelUiIcon name={tagMeta.icon} size={10} />
+                              <PixelUiIcon name={tagMeta.icon} size={11} />
                               <span>{tagMeta.label}</span>
                             </span>
                             {chapter &&
@@ -1217,25 +1101,15 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                                       ? '点击取消章节筛选'
                                       : `点击只看「${chapter}」的全部记录`
                                   }
-                                  className={`max-w-[180px] truncate text-left text-[10px] font-bold underline-offset-2 hover:underline ${
-                                    isChapterFocused
-                                      ? isWarm
-                                        ? 'text-[#b45309]'
-                                        : 'text-amber-300'
-                                      : isWarm
-                                        ? 'text-[#8c5a2b]'
-                                        : 'text-slate-400'
+                                  className={`max-w-[180px] truncate text-left text-[11px] font-bold underline-offset-2 hover:underline ${
+                                    isChapterFocused ? 'text-[#9a4b12]' : 'text-[#6e5235]'
                                   }`}
                                 >
-                                  · {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                                  · {renderHighlightedText(chapter, trimmedQuery, true)}
                                 </button>
                               ) : (
-                                <span
-                                  className={`text-[10px] font-bold ${
-                                    isWarm ? 'text-[#8c5a2b]' : 'text-slate-400'
-                                  }`}
-                                >
-                                  · {renderHighlightedText(chapter, trimmedQuery, isWarm)}
+                                <span className="text-[11px] font-bold text-[#6e5235]">
+                                  · {renderHighlightedText(chapter, trimmedQuery, true)}
                                 </span>
                               ))}
 
@@ -1249,38 +1123,26 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                                     ? '点击取消收藏该条伏笔台词'
                                     : '收藏此条台词或伏笔，便于后续推理复盘'
                                 }
-                                className={`inline-flex items-center gap-1 border px-1.5 py-[1px] text-[10px] font-black transition ${
+                                className={`inline-flex items-center gap-1 border px-1.5 py-[1px] text-[11px] font-bold transition ${
                                   isBookmarked
-                                    ? isWarm
-                                      ? 'border-[#b45309] bg-[#fde68a] text-[#593318]'
-                                      : 'border-amber-300/80 bg-amber-400/25 text-amber-200'
-                                    : isWarm
-                                      ? 'border-[#d6b888] bg-[#fffaf0]/80 text-[#9a6b3e] hover:border-[#b45309] hover:bg-[#fef3c7] hover:text-[#593318]'
-                                      : 'border-slate-700/90 bg-[#120e1f]/70 text-slate-400 hover:border-amber-400/55 hover:text-amber-200'
+                                    ? 'border-[#b45309] bg-[#fde68a] text-[#3d2210]'
+                                    : 'border-[#d4c3a3] bg-[#F8F3E8] text-[#6e5235] hover:border-[#b45309] hover:bg-[#fef3c7] hover:text-[#3d2210]'
                                 }`}
                               >
                                 <Star
-                                  className={`h-2.5 w-2.5 shrink-0 ${
+                                  className={`h-3 w-3 shrink-0 ${
                                     isBookmarked ? 'fill-current' : ''
                                   }`}
                                 />
                                 <span>{isBookmarked ? '已收藏' : '收藏伏笔'}</span>
                               </button>
-                              <span
-                                className={`font-mono text-[10px] tabular-nums ${
-                                  isWarm ? 'text-[#a1784d]' : 'text-slate-500'
-                                }`}
-                              >
+                              <span className="font-mono text-[11px] text-[#7c6244] tabular-nums">
                                 #{String(seqNum).padStart(2, '0')}
                               </span>
                             </div>
                           </div>
-                          <div
-                            className={`whitespace-pre-wrap text-xs leading-relaxed font-semibold [[data-px-fullscreen=true]_&]:text-[13px] [[data-px-fullscreen=true]_&]:leading-relaxed ${
-                              isWarm ? 'text-[#3d2210]' : 'text-slate-100/95'
-                            }`}
-                          >
-                            {renderHighlightedText(text, trimmedQuery, isWarm)}
+                          <div className="whitespace-pre-wrap text-[13px] leading-relaxed font-medium text-[#1F1B16] [[data-px-fullscreen=true]_&]:text-sm [[data-px-fullscreen=true]_&]:leading-relaxed">
+                            {renderHighlightedText(text, trimmedQuery, true)}
                           </div>
                         </div>
                       </div>
@@ -1294,35 +1156,20 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           {/* 1-Click Quick-Scroll Pill (shown when backlog has >8 entries) */}
           {showQuickScroll && (
             <div className="pointer-events-none absolute right-3 bottom-2.5 z-10 flex justify-end sm:right-4 [[data-px-fullscreen=true]_&]:right-6">
-              <div
-                className={`pointer-events-auto inline-flex items-center border-2 shadow-[3px_3px_0_rgba(0,0,0,0.5)] ${
-                  isWarm
-                    ? 'border-[#593318] bg-[#fff4d4] text-[#3d2210]'
-                    : 'border-amber-400/75 bg-[#151126]/95 text-amber-100'
-                }`}
-              >
+              <div className="pointer-events-auto inline-flex items-center border-2 border-[#593318] bg-[#FFF8EA] text-[#1F1B16] shadow-[3px_3px_0_rgba(43,28,18,0.4)]">
                 <button
                   type="button"
                   onClick={scrollToTop}
                   disabled={scrollPos.atTop}
                   title="一键回到剧情开头"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
-                    scrollPos.atTop
-                      ? 'cursor-default opacity-45'
-                      : isWarm
-                        ? 'hover:bg-[#fde68a]'
-                        : 'hover:bg-amber-400/20'
+                    scrollPos.atTop ? 'cursor-default opacity-45' : 'hover:bg-[#fde68a]'
                   }`}
                 >
                   <ArrowUpToLine className="h-3.5 w-3.5" />
                   <span>回到开头</span>
                 </button>
-                <span
-                  aria-hidden="true"
-                  className={`h-4 w-[1px] ${
-                    isWarm ? 'bg-[#b4834b]/60' : 'bg-amber-400/35'
-                  }`}
-                />
+                <span aria-hidden="true" className="h-4 w-[1px] bg-[#cbb899]" />
                 <button
                   type="button"
                   onClick={scrollToLatest}
@@ -1331,9 +1178,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
                   className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-black transition ${
                     scrollPos.atBottom
                       ? 'cursor-default opacity-45'
-                      : isWarm
-                        ? 'bg-[#fde08d]/75 hover:bg-[#f59e0b]/45'
-                        : 'bg-amber-400/15 hover:bg-amber-400/30'
+                      : 'bg-[#fde08d]/75 hover:bg-[#e5a93c]/60'
                   }`}
                 >
                   <ArrowDownToLine className="h-3.5 w-3.5" />
@@ -1345,13 +1190,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
         </div>
 
         {/* Compact Footer */}
-        <div
-          className={`flex shrink-0 items-center justify-between gap-2 border-t px-3 py-1.5 text-[11px] font-bold sm:px-4 [[data-px-fullscreen=true]_&]:px-6 ${
-            isWarm
-              ? 'border-[#c8a26a] bg-[#f2dfba] text-[#6b3e1f]'
-              : 'border-[#3b2d63]/90 bg-[#131020] text-slate-300'
-          }`}
-        >
+        <div className="editorial-surface flex shrink-0 items-center justify-between gap-2 border-t border-[#d4c3a3] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-bold text-[#5c4328] sm:px-4 [[data-px-fullscreen=true]_&]:px-6">
           <span className="truncate tabular-nums">
             {hasActiveFilter
               ? `当前显示 ${filteredEntries.length} / ${entries.length} 条筛选结果 · 已收藏 ${tabCounts.bookmarked} 条伏笔`
@@ -1363,11 +1202,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
               soundEngine.playClick();
               onClose();
             }}
-            className={`shrink-0 border-2 px-3 py-1 text-xs font-black transition ${
-              isWarm
-                ? 'border-[#593318] bg-[#fde08d] text-[#2a170b] hover:brightness-105'
-                : 'border-amber-400/70 bg-amber-500/20 text-amber-100 hover:bg-amber-500/35'
-            }`}
+            className="px-btn px-btn-accent shrink-0"
           >
             继续游玩
           </button>

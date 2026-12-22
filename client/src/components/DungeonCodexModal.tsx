@@ -173,42 +173,42 @@ const BOSS_ARCHETYPE_META: Record<
   rabbit: {
     label: '诡捷兽王',
     icon: 'paw',
-    badgeClass: 'bg-pink-900/75 text-pink-200 border-pink-400/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/40',
   },
   treant: {
     label: '古树巨魔',
     icon: 'spring',
-    badgeClass: 'bg-emerald-900/75 text-emerald-200 border-emerald-400/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   golem: {
     label: '重装魔像',
     icon: 'shield',
-    badgeClass: 'bg-amber-900/75 text-amber-200 border-amber-400/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   priest: {
     label: '秘法祭司',
     icon: 'wand',
-    badgeClass: 'bg-indigo-900/75 text-indigo-200 border-indigo-400/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   beast: {
     label: '狂暴猛兽',
     icon: 'warning',
-    badgeClass: 'bg-rose-900/75 text-rose-200 border-rose-400/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/45',
   },
   queen: {
     label: '弹幕女皇',
     icon: 'sparkle',
-    badgeClass: 'bg-fuchsia-900/75 text-fuchsia-200 border-fuchsia-400/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   ufo: {
     label: '浮游母舰',
     icon: 'cube3d',
-    badgeClass: 'bg-cyan-900/75 text-cyan-200 border-cyan-400/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   overlord: {
     label: '终焉统领',
     icon: 'crown',
-    badgeClass: 'bg-purple-900/75 text-purple-200 border-purple-400/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/45',
   },
 };
 
@@ -303,29 +303,29 @@ const MEDAL_META: Record<
     label: '无勋章',
     shortLabel: '无',
     icon: 'lock',
-    badgeClass: 'bg-slate-800/90 text-slate-300 border-slate-500/60',
-    borderHex: '#475569',
+    badgeClass: 'bg-[#F1EADC] text-[#6B6052] border-[#C8BEA9]',
+    borderHex: '#D8CEBC',
   },
   attuned: {
     label: '调谐',
     shortLabel: '调谐',
     icon: 'trophy',
-    badgeClass: 'bg-amber-900/85 text-amber-200 border-amber-400/75',
-    borderHex: '#f59e0b',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/50',
+    borderHex: '#1E6B52',
   },
   ascended: {
     label: '升华',
     shortLabel: '升华',
     icon: 'star',
-    badgeClass: 'bg-sky-900/85 text-sky-100 border-sky-400/80',
-    borderHex: '#38bdf8',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/50',
+    borderHex: '#2C4E73',
   },
   radiant: {
     label: '辉光',
     shortLabel: '辉光',
     icon: 'crown',
-    badgeClass: 'bg-yellow-700/95 text-yellow-100 border-yellow-300',
-    borderHex: '#fde047',
+    badgeClass: 'bg-[#F6E6C4] text-[#8C5A14] border-[#8C5A14]',
+    borderHex: '#8C5A14',
   },
 };
 
@@ -450,7 +450,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 34,
     baseSpeed: 2.2,
-    badgeClass: 'bg-emerald-900/70 text-emerald-200 border-emerald-500/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   crawler: {
     role: '甲壳爬虫',
@@ -458,7 +458,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 38,
     baseSpeed: 2.5,
-    badgeClass: 'bg-lime-900/70 text-lime-200 border-lime-500/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   goblin: {
     role: '投弹游击',
@@ -466,7 +466,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 36,
     baseSpeed: 2.8,
-    badgeClass: 'bg-amber-900/70 text-amber-200 border-amber-500/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   furryMerc: {
     role: '近战剑士',
@@ -474,7 +474,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 50,
     baseSpeed: 3.1,
-    badgeClass: 'bg-orange-900/70 text-orange-200 border-orange-500/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   furryCrossbow: {
     role: '狙击弩手',
@@ -482,7 +482,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 40,
     baseSpeed: 2.6,
-    badgeClass: 'bg-sky-900/70 text-sky-200 border-sky-500/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   fungalSpore: {
     role: '孢子飞蛾',
@@ -490,7 +490,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 34,
     baseSpeed: 2.4,
-    badgeClass: 'bg-teal-900/70 text-teal-200 border-teal-500/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   crystalGolem: {
     role: '重装傀儡',
@@ -498,7 +498,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 68,
     baseSpeed: 1.7,
-    badgeClass: 'bg-fuchsia-900/70 text-fuchsia-200 border-fuchsia-500/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   astralMage: {
     role: '秘法施法者',
@@ -506,7 +506,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 44,
     baseSpeed: 2.3,
-    badgeClass: 'bg-indigo-900/70 text-indigo-200 border-indigo-500/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   boarCharger: {
     role: '蛮力冲锋',
@@ -514,7 +514,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 54,
     baseSpeed: 3.4,
-    badgeClass: 'bg-red-900/70 text-red-200 border-red-500/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/45',
   },
   mantisAssassin: {
     role: '暗影刺客',
@@ -522,7 +522,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 42,
     baseSpeed: 3.7,
-    badgeClass: 'bg-purple-900/70 text-purple-200 border-purple-500/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   shieldKnight: {
     role: '重盾铁卫',
@@ -530,7 +530,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 64,
     baseSpeed: 1.9,
-    badgeClass: 'bg-slate-800/85 text-slate-200 border-slate-400/50',
+    badgeClass: 'bg-[#F1EADC] text-[#5C5346] border-[#C8BEA9]',
   },
   yetiCrusher: {
     role: '撼地巨兽',
@@ -538,7 +538,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 72,
     baseSpeed: 2.0,
-    badgeClass: 'bg-cyan-900/70 text-cyan-200 border-cyan-500/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   mimicBox: {
     role: '拟态宝箱',
@@ -546,7 +546,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 48,
     baseSpeed: 2.7,
-    badgeClass: 'bg-yellow-900/70 text-yellow-200 border-yellow-500/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   sawDrone: {
     role: '旋刃机兵',
@@ -554,7 +554,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 44,
     baseSpeed: 3.2,
-    badgeClass: 'bg-zinc-800/85 text-zinc-200 border-zinc-400/50',
+    badgeClass: 'bg-[#F1EADC] text-[#5C5346] border-[#C8BEA9]',
   },
   skeletonWarrior: {
     role: '骸骨武士',
@@ -562,7 +562,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 46,
     baseSpeed: 2.9,
-    badgeClass: 'bg-stone-800/85 text-stone-200 border-stone-400/50',
+    badgeClass: 'bg-[#F1EADC] text-[#5C5346] border-[#C8BEA9]',
   },
   candyBazooka: {
     role: '分裂炮手',
@@ -570,7 +570,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 46,
     baseSpeed: 2.2,
-    badgeClass: 'bg-pink-900/70 text-pink-200 border-pink-500/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/40',
   },
   chalkSniper: {
     role: '精准狙手',
@@ -578,7 +578,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 38,
     baseSpeed: 2.6,
-    badgeClass: 'bg-sky-900/70 text-sky-200 border-sky-400/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   mortarTurtle: {
     role: '重甲迫击炮',
@@ -586,7 +586,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 62,
     baseSpeed: 1.6,
-    badgeClass: 'bg-emerald-950/85 text-emerald-200 border-emerald-500/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   flamethrowerImp: {
     role: '喷火飞魔',
@@ -594,7 +594,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 40,
     baseSpeed: 2.9,
-    badgeClass: 'bg-orange-900/70 text-orange-200 border-orange-500/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   laserTurret: {
     role: '浮游炮台',
@@ -602,7 +602,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 48,
     baseSpeed: 1.8,
-    badgeClass: 'bg-cyan-900/70 text-cyan-100 border-cyan-400/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   boomerangFox: {
     role: '回旋忍狐',
@@ -610,7 +610,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 42,
     baseSpeed: 3.3,
-    badgeClass: 'bg-rose-900/70 text-rose-200 border-rose-500/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/40',
   },
   spiralWeaver: {
     role: '弹幕织法者',
@@ -618,7 +618,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 46,
     baseSpeed: 2.2,
-    badgeClass: 'bg-violet-900/70 text-violet-200 border-violet-500/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   frostWisp: {
     role: '寒霜精魄',
@@ -626,7 +626,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 38,
     baseSpeed: 2.7,
-    badgeClass: 'bg-sky-950/85 text-sky-200 border-sky-400/50',
+    badgeClass: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   thunderHawk: {
     role: '雷鸣猛禽',
@@ -634,7 +634,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 44,
     baseSpeed: 3.5,
-    badgeClass: 'bg-amber-900/70 text-amber-200 border-amber-400/50',
+    badgeClass: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   acidPuffer: {
     role: '剧毒爆囊',
@@ -642,7 +642,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 50,
     baseSpeed: 2.1,
-    badgeClass: 'bg-lime-950/85 text-lime-200 border-lime-400/50',
+    badgeClass: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   necroAcolyte: {
     role: '幽冥唤灵师',
@@ -650,7 +650,7 @@ const ARCHETYPE_META: Record<
     aerial: true,
     baseHp: 45,
     baseSpeed: 2.4,
-    badgeClass: 'bg-purple-950/85 text-purple-200 border-purple-400/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   magmaElemental: {
     role: '震荡元素',
@@ -658,7 +658,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 66,
     baseSpeed: 1.8,
-    badgeClass: 'bg-red-950/85 text-red-200 border-red-500/50',
+    badgeClass: 'bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/45',
   },
   cyberHacker: {
     role: '相位黑客',
@@ -666,7 +666,7 @@ const ARCHETYPE_META: Record<
     aerial: false,
     baseHp: 46,
     baseSpeed: 3.1,
-    badgeClass: 'bg-fuchsia-950/85 text-fuchsia-200 border-fuchsia-400/50',
+    badgeClass: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
 };
 
@@ -785,27 +785,79 @@ const CLASS_NAME_MAP: Record<FurryClassId, { short: string; icon: PixelUiIconNam
   warrior: {
     short: '战士',
     icon: 'sword',
-    badge: 'bg-amber-900/75 text-amber-200 border-amber-400/50',
+    badge: 'bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45',
   },
   ranger: {
     short: '射手',
     icon: 'bow',
-    badge: 'bg-emerald-900/75 text-emerald-200 border-emerald-400/50',
+    badge: 'bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40',
   },
   mage: {
     short: '法师',
     icon: 'wand',
-    badge: 'bg-indigo-900/75 text-indigo-200 border-indigo-400/50',
+    badge: 'bg-[#EDF3F9] text-[#2C4E73] border-[#2C4E73]/40',
   },
   summoner: {
     short: '召唤师',
     icon: 'paw',
-    badge: 'bg-fuchsia-900/75 text-fuchsia-200 border-fuchsia-400/50',
+    badge: 'bg-[#F4EEF7] text-[#5B3A6E] border-[#5B3A6E]/40',
   },
   student: {
     short: '学生',
     icon: 'book',
-    badge: 'bg-cyan-900/75 text-cyan-200 border-cyan-400/50',
+    badge: 'bg-[#F1EADC] text-[#5C5346] border-[#C8BEA9]',
+  },
+};
+
+const PAPER_WEAPON_RARITY: Record<
+  WeaponRarity,
+  { borderClass: string; badgeClass: string; dotHex: string }
+> = {
+  common: {
+    borderClass: 'border-[#D8CEBC]',
+    badgeClass: 'border-[#C8BEA9] bg-[#F1EADC] text-[#5C5346]',
+    dotHex: '#6B6052',
+  },
+  fine: {
+    borderClass: 'border-[#1E6B52]/50',
+    badgeClass: 'border-[#1E6B52]/40 bg-[#EAF4EF] text-[#1E6B52]',
+    dotHex: '#1E6B52',
+  },
+  epic: {
+    borderClass: 'border-[#5B3A6E]/50',
+    badgeClass: 'border-[#5B3A6E]/40 bg-[#F4EEF7] text-[#5B3A6E]',
+    dotHex: '#5B3A6E',
+  },
+  legendary: {
+    borderClass: 'border-[#8C5A14]/70',
+    badgeClass: 'border-[#8C5A14]/55 bg-[#F6E6C4] text-[#8C5A14]',
+    dotHex: '#8C5A14',
+  },
+};
+
+const PAPER_RELIC_RARITY: Record<
+  RelicRarity,
+  { borderHex: string; badgeClass: string; inkHex: string }
+> = {
+  common: {
+    borderHex: '#C8BEA9',
+    badgeClass: 'border-[#C8BEA9] bg-[#F1EADC] text-[#5C5346]',
+    inkHex: '#5C5346',
+  },
+  rare: {
+    borderHex: '#2C4E73',
+    badgeClass: 'border-[#2C4E73]/45 bg-[#EDF3F9] text-[#2C4E73]',
+    inkHex: '#2C4E73',
+  },
+  epic: {
+    borderHex: '#5B3A6E',
+    badgeClass: 'border-[#5B3A6E]/45 bg-[#F4EEF7] text-[#5B3A6E]',
+    inkHex: '#5B3A6E',
+  },
+  legendary: {
+    borderHex: '#8C5A14',
+    badgeClass: 'border-[#8C5A14]/55 bg-[#F6E6C4] text-[#8C5A14]',
+    inkHex: '#8C5A14',
   },
 };
 
@@ -1201,11 +1253,11 @@ export function DungeonCodexModal({
 
   return (
     <div
-      data-px-theme="dungeon"
+      data-px-theme="cabin"
       role="dialog"
       aria-modal="true"
       aria-label="地牢图鉴"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#06050c]/88 p-2 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-4"
       onMouseDown={(e) => {
         e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
@@ -1216,8 +1268,8 @@ export function DungeonCodexModal({
         ref={modalRef}
         className="px-modal flex h-full max-h-full w-full max-w-6xl flex-col overflow-hidden"
       >
-        {/* ======================== Header (Strictly Single-Line) ======================== */}
-        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-5 sm:py-2">
+        {/* ======================== Header (Strictly Single-Line Warm-Oak) ======================== */}
+        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] text-[var(--px-accent)] sm:h-8 sm:w-8">
               <PixelUiIcon name="book" size={16} />
@@ -1237,1091 +1289,1145 @@ export function DungeonCodexModal({
           </button>
         </div>
 
-        {/* ======================== Career Telemetry Ribbon ======================== */}
-        <div className="shrink-0 border-b-2 border-[var(--px-ink)] bg-[#100b1e]/95 px-3.5 py-1 sm:px-5">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
-            <span className="inline-flex items-center gap-1 font-black tracking-wide text-amber-300">
-              <PixelUiIcon name="passport" size={12} />
-              <span>生涯</span>
-            </span>
+        {/* ======================== Editorial Cream Paper Interior ======================== */}
+        <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F8F3E8] text-[#1F1B16]">
+          {/* ======================== Scrollable Body (Telemetry + Wrapped 5-Tab Switcher + Cards) ======================== */}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {/* ======================== Career Telemetry Ribbon ======================== */}
+            <div className="border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 sm:px-5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <span className="inline-flex items-center gap-1 font-semibold tracking-wide text-[#8C5A14]">
+                <PixelUiIcon name="passport" size={12} />
+                <span>生涯</span>
+              </span>
 
-            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="trophy" size={11} />
-              <span className="text-[var(--px-muted)]">通关</span>
-              <span className="font-mono font-black text-amber-300">{clearRecords.length}</span>
-              {fastestClearMs !== null && (
-                <span className="hidden font-mono text-[10px] text-emerald-300 md:inline">
-                  (最快 {formatRunDuration(fastestClearMs)})
+              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+                <PixelUiIcon name="trophy" size={11} />
+                <span className="text-[#6B6052]">通关</span>
+                <span className="font-mono font-semibold text-[#8C5A14]">{clearRecords.length}</span>
+                {fastestClearMs !== null && (
+                  <span className="hidden font-mono text-[11px] text-[#1E6B52] md:inline">
+                    (最快 {formatRunDuration(fastestClearMs)})
+                  </span>
+                )}
+              </span>
+
+              <span className="inline-flex items-center gap-1.5 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+                <PixelUiIcon name="crown" size={11} />
+                <span className="text-[#6B6052]">众神殿堂</span>
+                <span className="font-mono font-semibold text-[#1E6B52]">
+                  调谐 {hallSummary.attunedCount}
                 </span>
-              )}
-            </span>
-
-            <span className="inline-flex items-center gap-1.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="crown" size={11} />
-              <span className="text-[var(--px-muted)]">众神殿堂</span>
-              <span className="font-mono font-black text-amber-300">
-                调谐 {hallSummary.attunedCount}
+                <span className="opacity-40">/</span>
+                <span className="font-mono font-semibold text-[#2C4E73]">
+                  升华 {hallSummary.ascendedCount}
+                </span>
+                <span className="opacity-40">/</span>
+                <span className="font-mono font-semibold text-[#8C5A14]">
+                  辉光 {hallSummary.radiantCount}
+                </span>
+                <span className="font-mono text-[11px] text-[#6B6052]">
+                  ({hallSummary.total})
+                </span>
               </span>
-              <span className="opacity-40">/</span>
-              <span className="font-mono font-black text-sky-300">
-                升华 {hallSummary.ascendedCount}
+
+              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+                <PixelUiIcon name="sparkle" size={11} />
+                <span className="text-[#6B6052]">圣物收录</span>
+                <span className="font-mono font-semibold text-[#5B3A6E]">
+                  {discoveryStats.discovered}/{discoveryStats.total} · {discoveryStats.percent}%
+                </span>
               </span>
-              <span className="opacity-40">/</span>
-              <span className="font-mono font-black text-yellow-200">
-                辉光 {hallSummary.radiantCount}
+
+              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+                <PixelUiIcon name="sword" size={11} />
+                <span className="text-[#6B6052]">Boss 车轮战</span>
+                <span className="font-mono font-semibold text-[#B83B3B]">{bossRushClears} 胜</span>
               </span>
-              <span className="font-mono text-[10px] text-[var(--px-muted)]">
-                ({hallSummary.total})
+
+              <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 font-medium text-[#1F1B16]">
+                <PixelUiIcon name="dungeon" size={11} />
+                <span className="text-[#6B6052]">无尽试炼塔</span>
+                <span className="font-mono font-semibold text-[#2C4E73]">
+                  {endlessBestFloor > 0 ? `第 ${endlessBestFloor} 层` : '未登塔'}
+                </span>
               </span>
-            </span>
-
-            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="sparkle" size={11} />
-              <span className="text-[var(--px-muted)]">圣物收录</span>
-              <span className="font-mono font-black text-fuchsia-300">
-                {discoveryStats.discovered}/{discoveryStats.total} · {discoveryStats.percent}%
-              </span>
-            </span>
-
-            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="sword" size={11} />
-              <span className="text-[var(--px-muted)]">Boss 车轮战</span>
-              <span className="font-mono font-black text-rose-300">{bossRushClears} 胜</span>
-            </span>
-
-            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-0.5 font-bold text-slate-200">
-              <PixelUiIcon name="dungeon" size={11} />
-              <span className="text-[var(--px-muted)]">无尽试炼塔</span>
-              <span className="font-mono font-black text-cyan-300">
-                {endlessBestFloor > 0 ? `第 ${endlessBestFloor} 层` : '未登塔'}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        {/* ======================== 5-Tab Switcher ======================== */}
-        <div className="shrink-0 flex flex-wrap items-center gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:gap-2 sm:px-5">
-          <button
-            type="button"
-            data-active={activeTab === 'bosses' ? 'true' : undefined}
-            onClick={() => setActiveTab('bosses')}
-            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'bosses' ? 'px-btn-accent' : ''}`}
-          >
-            <PixelUiIcon name="crown" size={14} />
-            <span>24 首领图鉴</span>
-            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
-              {hallSummary.attunedCount}/{DUNGEON_BIOMES.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-active={activeTab === 'weapons' ? 'true' : undefined}
-            onClick={() => setActiveTab('weapons')}
-            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'weapons' ? 'px-btn-accent' : ''}`}
-          >
-            <PixelUiIcon name="sword" size={14} />
-            <span>武器图鉴</span>
-            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
-              {TOTAL_WEAPON_COUNT}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-active={activeTab === 'enemies' ? 'true' : undefined}
-            onClick={() => setActiveTab('enemies')}
-            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'enemies' ? 'px-btn-accent' : ''}`}
-          >
-            <PixelUiIcon name="skull" size={14} />
-            <span>怪物图鉴</span>
-            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
-              {TOTAL_BIOME_ENEMY_COUNT}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-active={activeTab === 'relics' ? 'true' : undefined}
-            onClick={() => setActiveTab('relics')}
-            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'relics' ? 'px-btn-accent' : ''}`}
-          >
-            <PixelUiIcon name="sparkle" size={14} />
-            <span>圣物图鉴</span>
-            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
-              {ownedRelics.length > 0
-                ? `${ownedRelics.length}/${discoveryStats.total}`
-                : `${discoveryStats.discovered}/${discoveryStats.total}`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            data-active={activeTab === 'synergies' ? 'true' : undefined}
-            onClick={() => setActiveTab('synergies')}
-            className={`px-btn text-xs sm:text-[13px] ${activeTab === 'synergies' ? 'px-btn-accent' : ''}`}
-          >
-            <PixelUiIcon name="star" size={14} />
-            <span>流派羁绊</span>
-            <span className="border border-[var(--px-ink)] bg-black/35 px-1.5 py-0.5 font-mono text-[10px]">
-              {activeResonanceTierCount > 0
-                ? `${activeResonanceTierCount}/${DUNGEON_BUILD_SYNERGIES.length}`
-                : `${DUNGEON_BUILD_SYNERGIES.length} 流派`}
-            </span>
-          </button>
-        </div>
-
-        {/* ======================== Tab Body ======================== */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-2.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
-          {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
-          {activeTab === 'bosses' && (
-            <div className="space-y-3.5">
-              {/* Filter & Search Bar */}
-              <div className="px-card space-y-2.5 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* Status Filter Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {BOSS_FILTER_OPTIONS.map((opt) => {
-                      const active = bossFilter === opt.id;
-                      const count = bossFilterCounts[opt.id];
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => setBossFilter(opt.id)}
-                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <PixelUiIcon name={opt.icon} size={13} />
-                          <span>{opt.label}</span>
-                          <span className="font-mono text-[10px] opacity-80">({count})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Search Input */}
-                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                    <input
-                      type="text"
-                      value={bossQuery}
-                      onChange={(e) => setBossQuery(e.target.value)}
-                      placeholder="搜索生态 / 首领名 / 招式 / 破解攻略..."
-                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
-                    />
-                    {bossQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setBossQuery('')}
-                        aria-label="清空首领搜索"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Stage filter + Hall of Gods Legend */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      data-active={bossStageFilter === 'all' ? 'true' : undefined}
-                      onClick={() => setBossStageFilter('all')}
-                      className={`px-btn text-[11px] ${bossStageFilter === 'all' ? 'px-btn-accent' : ''}`}
-                    >
-                      全部大层
-                    </button>
-                    {([1, 2, 3] as DungeonStage[]).map((stage) => (
-                      <button
-                        key={stage}
-                        type="button"
-                        data-active={bossStageFilter === stage ? 'true' : undefined}
-                        onClick={() => setBossStageFilter(stage)}
-                        className={`px-btn text-[11px] ${bossStageFilter === stage ? 'px-btn-accent' : ''}`}
-                      >
-                        第 {stage} 大层
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--px-muted)]">
-                    <span className="inline-flex items-center gap-1 text-amber-200">
-                      <PixelUiIcon name="trophy" size={11} />
-                      <span>调谐: 击败</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-sky-200">
-                      <PixelUiIcon name="star" size={11} />
-                      <span>升华: ≥2束缚</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-yellow-200">
-                      <PixelUiIcon name="crown" size={11} />
-                      <span>辉光: 辐辉之锁(1血无伤)</span>
-                    </span>
-                    <span>
-                      · 显示 <span className="font-mono font-black text-amber-300">{filteredBossEntries.length}</span> /{' '}
-                      {DUNGEON_BIOMES.length}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 24 Boss Cards Grid */}
-              {filteredBossEntries.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center border-dashed py-14 text-center">
-                  <div className="mb-2 opacity-80">
-                    <PixelUiIcon name="crown" size={28} />
-                  </div>
-                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到符合条件的首领档案</p>
-                  <p className="mt-1 text-xs text-[var(--px-muted)]">
-                    试试切换状态筛选或清空搜索关键词
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:2xl:grid-cols-3">
-                  {filteredBossEntries.map((entry) => (
-                    <BossCodexCard
-                      key={entry.biome.id}
-                      index={entry.index}
-                      biome={entry.biome}
-                      script={entry.script}
-                      record={entry.record}
-                      medal={entry.medal}
-                      tip={entry.tip}
-                      p1Moves={entry.p1Moves}
-                      p2Moves={entry.p2Moves}
-                      p3Moves={entry.p3Moves}
-                      cleanBosses={entry.cleanBosses}
-                    />
-                  ))}
-                </div>
-              )}
             </div>
-          )}
-          {/* ---------------- TAB 1: WEAPONS ---------------- */}
-          {activeTab === 'weapons' && (
-            <div className="space-y-3.5">
-              {/* Filter Bar */}
-              <div className="px-card space-y-2.5 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* Class chips */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {CLASS_FILTER_OPTIONS.map((cls) => {
-                      const active = weaponClass === cls.id;
-                      const count =
-                        cls.id === 'all'
-                          ? TOTAL_WEAPON_COUNT
-                          : FURRY_WEAPONS.filter((w) => w.classId === cls.id).length;
-                      return (
-                        <button
-                          key={cls.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => setWeaponClass(cls.id)}
-                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <PixelUiIcon name={cls.icon} size={13} />
-                          <span>{cls.label}</span>
-                          <span className="font-mono text-[10px] tabular-nums opacity-75">
-                            ({count})
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+          </div>
 
-                  {/* Search Input */}
-                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                    <input
-                      type="text"
-                      value={weaponQuery}
-                      onChange={(e) => setWeaponQuery(e.target.value)}
-                      placeholder="搜索武器名 / 特质 / 联动 / 词条..."
-                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
-                    />
-                    {weaponQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setWeaponQuery('')}
-                        aria-label="清空武器搜索"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
+            {/* ======================== 5-Tab Compact Wrapped Switcher ======================== */}
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-5">
+            {(
+              [
+                {
+                  id: 'bosses' as const,
+                  label: '24 首领图鉴',
+                  icon: 'crown' as PixelUiIconName,
+                  badge: `${hallSummary.attunedCount}/${DUNGEON_BIOMES.length}`,
+                },
+                {
+                  id: 'weapons' as const,
+                  label: '武器图鉴',
+                  icon: 'sword' as PixelUiIconName,
+                  badge: String(TOTAL_WEAPON_COUNT),
+                },
+                {
+                  id: 'enemies' as const,
+                  label: '怪物图鉴',
+                  icon: 'skull' as PixelUiIconName,
+                  badge: String(TOTAL_BIOME_ENEMY_COUNT),
+                },
+                {
+                  id: 'relics' as const,
+                  label: '圣物图鉴',
+                  icon: 'sparkle' as PixelUiIconName,
+                  badge:
+                    ownedRelics.length > 0
+                      ? `${ownedRelics.length}/${discoveryStats.total}`
+                      : `${discoveryStats.discovered}/${discoveryStats.total}`,
+                },
+                {
+                  id: 'synergies' as const,
+                  label: '流派羁绊',
+                  icon: 'star' as PixelUiIconName,
+                  badge:
+                    activeResonanceTierCount > 0
+                      ? `${activeResonanceTierCount}/${DUNGEON_BUILD_SYNERGIES.length}`
+                      : `${DUNGEON_BUILD_SYNERGIES.length} 流派`,
+                },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-active={active ? 'true' : undefined}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2.5 py-1 text-[11px] transition-colors ${
+                    active
+                      ? 'border-[#1E6B52] bg-[#1E6B52] font-semibold text-[#FAF6EE]'
+                      : 'border-[#D8CEBC] bg-[#FFFDF8] font-medium text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                  }`}
+                >
+                  <PixelUiIcon name={tab.icon} size={13} />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`border px-1 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                      active
+                        ? 'border-[#FAF6EE]/35 bg-black/15 text-[#FAF6EE]'
+                        : 'border-[#DFD6C5] bg-[#F1EADC] text-[#6B6052]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                </button>
+              );
+            })}
+            </div>
 
-                {/* Rarity chips + Sort selector + summary */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {RARITY_FILTER_OPTIONS.map((rar) => {
-                      const active = weaponRarity === rar.id;
-                      const hex = rar.id === 'all' ? '#f59e0b' : RARITY_META[rar.id].hex;
-                      return (
-                        <button
-                          key={rar.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => setWeaponRarity(rar.id)}
-                          className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <span
-                            className="h-2 w-2 border border-black/50"
-                            style={{ backgroundColor: hex }}
-                          />
-                          {rar.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div
-                      className="flex flex-wrap items-center gap-1"
-                      role="group"
-                      aria-label="武器排序方式"
-                    >
-                      <span className="text-[11px] font-black text-[var(--px-muted)]">排序</span>
-                      {WEAPON_SORT_OPTIONS.map((opt) => {
-                        const active = weaponSort === opt.id;
+            {/* ======================== Tab Body ======================== */}
+            <div className="px-3 py-2.5 sm:px-5 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
+            {/* ---------------- TAB 0: 24 BOSSES ENCYCLOPEDIA ---------------- */}
+            {activeTab === 'bosses' && (
+              <div className="space-y-3.5">
+                {/* Filter & Search Bar */}
+                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Status Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {BOSS_FILTER_OPTIONS.map((opt) => {
+                        const active = bossFilter === opt.id;
+                        const count = bossFilterCounts[opt.id];
                         return (
                           <button
                             key={opt.id}
                             type="button"
                             data-active={active ? 'true' : undefined}
-                            onClick={() => setWeaponSort(opt.id)}
-                            className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
+                            onClick={() => setBossFilter(opt.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                              active
+                                ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                                : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                            }`}
                           >
-                            {opt.label}
+                            <PixelUiIcon name={opt.icon} size={13} />
+                            <span>{opt.label}</span>
+                            <span className="font-mono text-[11px] opacity-80">({count})</span>
                           </button>
                         );
                       })}
                     </div>
 
-                    <div className="text-[11px] font-bold text-[var(--px-muted)] tabular-nums">
-                      已匹配{' '}
-                      <span className="font-mono font-black text-amber-300">
-                        {filteredWeapons.length}
-                      </span>{' '}
-                      / {TOTAL_WEAPON_COUNT} 把
-                      {filteredWeapons.length > visibleWeapons.length && (
-                        <span className="ml-1 opacity-80">
-                          （前 {visibleWeapons.length} 把）
-                        </span>
+                    {/* Search Input */}
+                    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
+                      <input
+                        type="text"
+                        value={bossQuery}
+                        onChange={(e) => setBossQuery(e.target.value)}
+                        placeholder="搜索生态 / 首领名 / 招式 / 破解攻略..."
+                        className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
+                      />
+                      {bossQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setBossQuery('')}
+                          aria-label="清空首领搜索"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
                   </div>
-                </div>
-              </div>
 
-              {/* Weapon Grid */}
-              {visibleWeapons.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center border-dashed py-16 text-center">
-                  <div className="mb-2 opacity-80">
-                    <PixelUiIcon name="sword" size={28} />
+                  {/* Stage filter + Hall of Gods Legend */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] pt-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-active={bossStageFilter === 'all' ? 'true' : undefined}
+                        onClick={() => setBossStageFilter('all')}
+                        className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          bossStageFilter === 'all'
+                            ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
+                            : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
+                        }`}
+                      >
+                        全部大层
+                      </button>
+                      {([1, 2, 3] as DungeonStage[]).map((stage) => (
+                        <button
+                          key={stage}
+                          type="button"
+                          data-active={bossStageFilter === stage ? 'true' : undefined}
+                          onClick={() => setBossStageFilter(stage)}
+                          className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            bossStageFilter === stage
+                              ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
+                              : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
+                          }`}
+                        >
+                          第 {stage} 大层
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#5C5346]">
+                      <span className="inline-flex items-center gap-1 text-[#1E6B52]">
+                        <PixelUiIcon name="trophy" size={11} />
+                        <span>调谐: 击败</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#2C4E73]">
+                        <PixelUiIcon name="star" size={11} />
+                        <span>升华: ≥2束缚</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#8C5A14]">
+                        <PixelUiIcon name="crown" size={11} />
+                        <span>辉光: 辐辉之锁(1血无伤)</span>
+                      </span>
+                      <span>
+                        · 显示{' '}
+                        <span className="font-mono font-semibold text-[#8C5A14]">
+                          {filteredBossEntries.length}
+                        </span>{' '}
+                        / {DUNGEON_BIOMES.length}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到匹配的武器</p>
-                  <p className="mt-1 text-xs text-[var(--px-muted)]">
-                    试试清空关键词或切换职业 / 品质筛选
-                  </p>
                 </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
-                    {visibleWeapons.map((weapon) => (
-                      <WeaponCodexCard
-                        key={weapon.id}
-                        weapon={weapon}
-                        insight={weaponInsightMap.get(weapon.id)}
-                        clearUses={weaponMasteryMap.get(weapon.id) ?? 0}
+
+                {/* 24 Boss Cards Grid */}
+                {filteredBossEntries.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border border-dashed border-[#C8BEA9] bg-[#FFFDF8] py-14 text-center">
+                    <div className="mb-2 opacity-80">
+                      <PixelUiIcon name="crown" size={28} />
+                    </div>
+                    <p className="text-sm font-semibold text-[#1F1B16]">未找到符合条件的首领档案</p>
+                    <p className="mt-1 text-xs text-[#6B6052]">
+                      试试切换状态筛选或清空搜索关键词
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:2xl:grid-cols-3">
+                    {filteredBossEntries.map((entry) => (
+                      <BossCodexCard
+                        key={entry.biome.id}
+                        index={entry.index}
+                        biome={entry.biome}
+                        script={entry.script}
+                        record={entry.record}
+                        medal={entry.medal}
+                        tip={entry.tip}
+                        p1Moves={entry.p1Moves}
+                        p2Moves={entry.p2Moves}
+                        p3Moves={entry.p3Moves}
+                        cleanBosses={entry.cleanBosses}
                       />
                     ))}
                   </div>
+                )}
+              </div>
+            )}
 
-                  {visibleWeapons.length < filteredWeapons.length && (
-                    <div className="flex justify-center pt-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setWeaponVisibleCount((prev) =>
-                            Math.min(filteredWeapons.length, prev + WEAPONS_PAGE_SIZE)
-                          )
-                        }
-                        className="px-btn px-btn-accent px-6 py-2 text-xs sm:text-sm"
-                      >
-                        <PixelUiIcon name="sparkle" size={14} />
-                        加载更多武器（剩余 {filteredWeapons.length - visibleWeapons.length} 把）
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-
-          {/* ---------------- TAB 2: BIOME ENEMIES ---------------- */}
-          {activeTab === 'enemies' && (
-            <div className="space-y-4">
-              {/* Biome Selector grouped by Stage 1 / 2 / 3 */}
-              <div className="px-card space-y-3 p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide text-amber-300">
-                    <PixelUiIcon name="map" size={14} />
-                    <span>
-                      生态大层（{DUNGEON_BIOMES.length} 生态 × 20 魔物 = {TOTAL_BIOME_ENEMY_COUNT}）
-                    </span>
-                  </div>
-                  <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                    <input
-                      type="text"
-                      value={enemyQuery}
-                      onChange={(e) => setEnemyQuery(e.target.value)}
-                      placeholder="全局搜索480种怪物名 / 技能 / 生态..."
-                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
-                    />
-                    {enemyQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setEnemyQuery('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {([1, 2, 3] as DungeonStage[]).map((stage) => (
-                  <div key={stage} className="space-y-1.5">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-[var(--px-muted)]">
-                      {STAGE_LABELS[stage]}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {biomesByStage[stage].map((biome) => {
-                        const active =
-                          !enemyQuery.trim() && selectedBiome.backdropStyle === biome.backdropStyle;
+            {/* ---------------- TAB 1: WEAPONS ---------------- */}
+            {activeTab === 'weapons' && (
+              <div className="space-y-3.5">
+                {/* Filter Bar */}
+                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Class chips */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {CLASS_FILTER_OPTIONS.map((cls) => {
+                        const active = weaponClass === cls.id;
+                        const count =
+                          cls.id === 'all'
+                            ? TOTAL_WEAPON_COUNT
+                            : FURRY_WEAPONS.filter((w) => w.classId === cls.id).length;
                         return (
                           <button
-                            key={biome.id}
+                            key={cls.id}
                             type="button"
                             data-active={active ? 'true' : undefined}
-                            onClick={() => {
-                              setEnemyQuery('');
-                              setSelectedBiomeStyle(biome.backdropStyle);
-                            }}
-                            className={`px-btn ${active ? 'px-btn-accent' : ''}`}
+                            onClick={() => setWeaponClass(cls.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                              active
+                                ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                                : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                            }`}
                           >
-                            <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={13} />
-                            <span>{biome.name}</span>
-                            {biome.isSecret && (
-                              <span className="border border-[var(--px-ink)] bg-black/35 px-1 text-[9px] font-black text-amber-200">
-                                隐藏
-                              </span>
-                            )}
+                            <PixelUiIcon name={cls.icon} size={13} />
+                            <span>{cls.label}</span>
+                            <span className="font-mono text-[11px] tabular-nums opacity-80">
+                              ({count})
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
-                ))}
-              </div>
 
-              {/* Selected Biome Hero Banner */}
-              {!enemyQuery.trim() ? (
-                <div
-                  className="px-card p-4"
-                  style={{
-                    backgroundColor: selectedBiome.palette.skyTop,
-                    backgroundImage: `linear-gradient(180deg, ${selectedBiome.palette.skyTop} 0%, ${selectedBiome.palette.skyTop} 60%, ${selectedBiome.palette.skyMid} 60%, ${selectedBiome.palette.skyMid} 100%)`,
-                  }}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#140e22]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.2)]">
-                          <PixelUiIcon
-                            name={BIOME_ICON_MAP[selectedBiome.backdropStyle]}
-                            size={24}
-                          />
-                        </div>
-                        <h3 className="text-lg font-black text-white">{selectedBiome.name}</h3>
-                        <span className="text-xs font-semibold text-white/75">
-                          {selectedBiome.enName}
-                        </span>
-                        <span className="px-plate text-[10px]">
-                          第 {selectedBiome.stage} 大层
-                        </span>
-                        {selectedBiome.isSecret && (
-                          <span className="px-plate inline-flex items-center gap-1 border-amber-300 text-[10px] text-amber-200">
-                            <PixelUiIcon name="star" size={11} />
-                            <span>隐藏秘境</span>
+                    {/* Search Input */}
+                    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
+                      <input
+                        type="text"
+                        value={weaponQuery}
+                        onChange={(e) => setWeaponQuery(e.target.value)}
+                        placeholder="搜索武器名 / 特质 / 联动 / 词条..."
+                        className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
+                      />
+                      {weaponQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setWeaponQuery('')}
+                          aria-label="清空武器搜索"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Rarity chips + Sort selector + summary */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] pt-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {RARITY_FILTER_OPTIONS.map((rar) => {
+                        const active = weaponRarity === rar.id;
+                        const dotHex =
+                          rar.id === 'all' ? '#8C5A14' : PAPER_WEAPON_RARITY[rar.id].dotHex;
+                        return (
+                          <button
+                            key={rar.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => setWeaponRarity(rar.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-[11px] font-semibold transition ${
+                              active
+                                ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
+                                : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
+                            }`}
+                          >
+                            <span
+                              className="h-2 w-2 border border-black/25"
+                              style={{ backgroundColor: active ? '#FAF6EE' : dotHex }}
+                            />
+                            {rar.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        className="flex flex-wrap items-center gap-1"
+                        role="group"
+                        aria-label="武器排序方式"
+                      >
+                        <span className="text-[11px] font-semibold text-[#6B6052]">排序</span>
+                        {WEAPON_SORT_OPTIONS.map((opt) => {
+                          const active = weaponSort === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-active={active ? 'true' : undefined}
+                              onClick={() => setWeaponSort(opt.id)}
+                              className={`cursor-pointer border px-2 py-1 text-[11px] font-semibold transition ${
+                                active
+                                  ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                                  : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="text-[11px] font-medium text-[#6B6052] tabular-nums">
+                        已匹配{' '}
+                        <span className="font-mono font-semibold text-[#8C5A14]">
+                          {filteredWeapons.length}
+                        </span>{' '}
+                        / {TOTAL_WEAPON_COUNT} 把
+                        {filteredWeapons.length > visibleWeapons.length && (
+                          <span className="ml-1 opacity-80">
+                            （前 {visibleWeapons.length} 把）
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-bold text-white/85">
-                        <PixelUiIcon name="crown" size={12} />
-                        <span>
-                          守关 Boss：
-                          {selectedBiome.bossPool
-                            .map((b) => `${stripOsEmojis(b.name)}（${b.subtitle}）`)
-                            .join(' / ')}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="px-plate text-xs text-emerald-200">
-                      原生怪物：{displayedEnemies.length} 种
                     </div>
                   </div>
                 </div>
-              ) : (
-                <div className="px-card flex items-center justify-between px-4 py-2 text-xs font-bold text-emerald-200">
-                  <span>
-                    全生态检索 “{enemyQuery.trim()}” — 共找到 {displayedEnemies.length} 种魔物
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setEnemyQuery('')}
-                    className="px-btn"
-                  >
-                    返回单生态视图
-                  </button>
-                </div>
-              )}
 
-              {/* Enemy Grid */}
-              {displayedEnemies.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center border-dashed py-14 text-center">
-                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到匹配的生态怪物</p>
-                  <p className="mt-1 text-xs text-[var(--px-muted)]">可尝试搜索怪物名、技能名或生态名称</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
-                  {displayedEnemies.map((enemy) => (
-                    <EnemyCodexCard
-                      key={enemy.id}
-                      enemy={enemy}
-                      biome={biomeByStyle[enemy.biome] ?? selectedBiome}
-                      showBiomeBadge={Boolean(enemyQuery.trim())}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ---------------- TAB 3: RELICS & LIVE DISCOVERY TRACKER ---------------- */}
-          {activeTab === 'relics' && (
-            <div className="space-y-3">
-              {/* Discovery Progress + Active Run Synergy Overview */}
-              <div className="px-card space-y-2.5 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="crown" size={16} />
-                    <h3 className="text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
-                      圣物收集进度与当前构筑
-                    </h3>
+                {/* Weapon Grid */}
+                {visibleWeapons.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border border-dashed border-[#C8BEA9] bg-[#FFFDF8] py-16 text-center">
+                    <div className="mb-2 opacity-80">
+                      <PixelUiIcon name="sword" size={28} />
+                    </div>
+                    <p className="text-sm font-semibold text-[#1F1B16]">未找到匹配的武器</p>
+                    <p className="mt-1 text-xs text-[#6B6052]">
+                      试试清空关键词或切换职业 / 品质筛选
+                    </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                    {ownedRelics.length > 0 && (
-                      <span className="px-plate border-emerald-400/80 text-emerald-200">
-                        <PixelUiIcon name="check" size={11} />
-                        <span>
-                          局内持有 {ownedRelics.length}/{discoveryStats.total}
-                        </span>
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('synergies')}
-                      className="px-btn text-[11px]"
-                    >
-                      <PixelUiIcon name="star" size={12} />
-                      <span>查看流派羁绊配方</span>
-                    </button>
-                  </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
+                      {visibleWeapons.map((weapon) => (
+                        <WeaponCodexCard
+                          key={weapon.id}
+                          weapon={weapon}
+                          insight={weaponInsightMap.get(weapon.id)}
+                          clearUses={weaponMasteryMap.get(weapon.id) ?? 0}
+                        />
+                      ))}
+                    </div>
 
-                {/* Live Discovery Progress Bar */}
-                <RelicDiscoveryProgressBar stats={discoveryStats} />
-
-                {/* Active In-Run Resonances & Stat Pills */}
-                {activeSynergy ? (
-                  <div className="space-y-2 border-t border-[var(--px-card-border)]/45 pt-2">
-                    {activeResonances.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-black text-amber-300">✦ 局内流派共鸣：</span>
-                        {activeResonances.map((res) => (
-                          <button
-                            key={res.id}
-                            type="button"
-                            onClick={() => {
-                              setSynergyFilter('all');
-                              setSynergyQuery(res.meta.name);
-                              setActiveTab('synergies');
-                            }}
-                            className="inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 font-black transition hover:brightness-115"
-                            style={{
-                              backgroundColor: res.meta.badgeBg,
-                              borderColor: res.activeTier > 0 ? res.meta.badgeBorder : 'rgba(148,163,184,0.45)',
-                              color: res.meta.badgeText,
-                            }}
-                          >
-                            <span>{res.meta.name}</span>
-                            <span className="font-mono text-[10px]">
-                              {res.count}/4
-                              {res.activeTier > 0 ? ` · ${res.activeTier}件激活` : ''}
-                            </span>
-                          </button>
-                        ))}
+                    {visibleWeapons.length < filteredWeapons.length && (
+                      <div className="flex justify-center pt-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setWeaponVisibleCount((prev) =>
+                              Math.min(filteredWeapons.length, prev + WEAPONS_PAGE_SIZE)
+                            )
+                          }
+                          className="inline-flex cursor-pointer items-center gap-1.5 border border-[#8C5A14] bg-[#8C5A14] px-6 py-2 text-xs font-semibold text-[#FAF6EE] transition hover:bg-[#70470E] sm:text-sm"
+                        >
+                          <PixelUiIcon name="sparkle" size={14} />
+                          加载更多武器（剩余 {filteredWeapons.length - visibleWeapons.length} 把）
+                        </button>
                       </div>
                     )}
+                  </>
+                )}
+              </div>
+            )}
 
-                    <div className="flex flex-wrap gap-1.5 text-xs">
-                      <SynergyPill
-                        label="伤害倍率"
-                        value={`×${activeSynergy.dmgMult.toFixed(2)}`}
-                        highlight={activeSynergy.dmgMult > 1}
+            {/* ---------------- TAB 2: BIOME ENEMIES ---------------- */}
+            {activeTab === 'enemies' && (
+              <div className="space-y-4">
+                {/* Biome Selector grouped by Stage 1 / 2 / 3 */}
+                <div className="space-y-3 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#8C5A14]">
+                      <PixelUiIcon name="map" size={14} />
+                      <span>
+                        生态大层（{DUNGEON_BIOMES.length} 生态 × 20 魔物 = {TOTAL_BIOME_ENEMY_COUNT}）
+                      </span>
+                    </div>
+                    <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
+                      <input
+                        type="text"
+                        value={enemyQuery}
+                        onChange={(e) => setEnemyQuery(e.target.value)}
+                        placeholder="全局搜索480种怪物名 / 技能 / 生态..."
+                        className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
-                      <SynergyPill
-                        label="暴击加成"
-                        value={`+${Math.round(activeSynergy.critBonus * 100)}%`}
-                        highlight={activeSynergy.critBonus > 0}
-                      />
-                      <SynergyPill
-                        label="移速倍率"
-                        value={`×${activeSynergy.speedMult.toFixed(2)}`}
-                        highlight={activeSynergy.speedMult > 1}
-                      />
-                      <SynergyPill
-                        label="冲刺冷却"
-                        value={`×${activeSynergy.dashCdMult.toFixed(2)}`}
-                        highlight={activeSynergy.dashCdMult < 1}
-                      />
-                      <SynergyPill
-                        label="生命上限"
-                        value={`${activeSynergy.extraMaxHp >= 0 ? '+' : ''}${activeSynergy.extraMaxHp}`}
-                        highlight={activeSynergy.extraMaxHp !== 0}
-                      />
-                      <SynergyPill
-                        label="额外召唤栏"
-                        value={`+${activeSynergy.extraSummonSlots}`}
-                        highlight={activeSynergy.extraSummonSlots > 0}
-                      />
-                      <SynergyPill
-                        label="金币倍率"
-                        value={`×${activeSynergy.goldMult.toFixed(2)}`}
-                        highlight={activeSynergy.goldMult > 1}
-                      />
-                      {activeSynergy.hasPhoenix && (
-                        <SynergyPill label="特殊" value="凤凰涅槃" icon="firework" highlight />
+                      {enemyQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setEnemyQuery('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       )}
-                      {activeSynergy.hasThunderCrit && (
-                        <SynergyPill label="特殊" value="暴击落雷" icon="sparkle" highlight />
-                      )}
-                      {activeSynergy.hasFrostHit && (
-                        <SynergyPill label="特殊" value="霜缓命中" icon="winter" highlight />
-                      )}
-                      {activeSynergy.hasDashBomb && (
-                        <SynergyPill label="特殊" value="疾影爆弹" icon="warning" highlight />
-                      )}
-                      {activeSynergy.hasSecretCompass && (
-                        <SynergyPill label="特殊" value="秘境罗盘" icon="compass" highlight />
-                      )}
+                    </div>
+                  </div>
+
+                  {([1, 2, 3] as DungeonStage[]).map((stage) => (
+                    <div key={stage} className="space-y-1.5">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6052]">
+                        {STAGE_LABELS[stage]}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {biomesByStage[stage].map((biome) => {
+                          const active =
+                            !enemyQuery.trim() && selectedBiome.backdropStyle === biome.backdropStyle;
+                          return (
+                            <button
+                              key={biome.id}
+                              type="button"
+                              data-active={active ? 'true' : undefined}
+                              onClick={() => {
+                                setEnemyQuery('');
+                                setSelectedBiomeStyle(biome.backdropStyle);
+                              }}
+                              className={`inline-flex cursor-pointer items-center gap-1 border px-2 py-1 text-xs font-semibold transition ${
+                                active
+                                  ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                                  : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                              }`}
+                            >
+                              <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={13} />
+                              <span>{biome.name}</span>
+                              {biome.isSecret && (
+                                <span
+                                  className={`border px-1 text-[11px] font-semibold leading-none ${
+                                    active
+                                      ? 'border-[#FAF6EE]/40 bg-black/15 text-[#FAF6EE]'
+                                      : 'border-[#5B3A6E]/40 bg-[#F4EEF7] text-[#5B3A6E]'
+                                  }`}
+                                >
+                                  隐藏
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Selected Biome Hero Banner */}
+                {!enemyQuery.trim() ? (
+                  <div className="border border-[#D8CEBC] bg-[#F1EADC] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <div
+                            className="flex h-10 w-10 shrink-0 items-center justify-center border border-[#C8BEA9] bg-[#FFFDF8]"
+                            style={{ borderLeftWidth: '4px', borderLeftColor: selectedBiome.palette.midAccent }}
+                          >
+                            <PixelUiIcon
+                              name={BIOME_ICON_MAP[selectedBiome.backdropStyle]}
+                              size={22}
+                            />
+                          </div>
+                          <h3 className="text-base font-semibold text-[#1F1B16]">{selectedBiome.name}</h3>
+                          <span className="text-xs font-medium text-[#6B6052]">
+                            {selectedBiome.enName}
+                          </span>
+                          <span className="border border-[#D8CEBC] bg-[#FFFDF8] px-2 py-0.5 text-[11px] font-semibold text-[#5C5346]">
+                            第 {selectedBiome.stage} 大层
+                          </span>
+                          {selectedBiome.isSecret && (
+                            <span className="inline-flex items-center gap-1 border border-[#5B3A6E]/45 bg-[#F4EEF7] px-2 py-0.5 text-[11px] font-semibold text-[#5B3A6E]">
+                              <PixelUiIcon name="star" size={11} />
+                              <span>隐藏秘境</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-[#5C5346]">
+                          <PixelUiIcon name="crown" size={12} />
+                          <span>
+                            守关 Boss：
+                            {selectedBiome.bossPool
+                              .map((b) => `${stripOsEmojis(b.name)}（${b.subtitle}）`)
+                              .join(' / ')}
+                          </span>
+                        </p>
+                      </div>
+                      <div className="border border-[#1E6B52]/40 bg-[#EAF4EF] px-2.5 py-1 text-xs font-semibold text-[#1E6B52]">
+                        原生怪物：{displayedEnemies.length} 种
+                      </div>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[11px] font-bold text-[var(--px-muted)]">
-                    ◆ 探索宝箱房、击败精英与大层 Boss 可三选一获取圣物；凑齐同流派 2 件 / 4 件自动激活高阶共鸣。
-                  </p>
-                )}
-              </div>
-
-              {/* Compact Rarity Filter Pills + Synergy Filter + Instant Search */}
-              <div className="px-card space-y-2 p-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* Rarity Filter Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {RELIC_RARITY_FILTERS.map((f) => {
-                      const active = relicRarityFilter === f.id;
-                      const hex = f.id === 'all' ? '#f59e0b' : RELIC_RARITY_META[f.id].hex;
-                      const bucket = f.id === 'all' ? null : discoveryStats.byRarity[f.id];
-                      const countText = bucket
-                        ? `${bucket.discovered}/${bucket.total}`
-                        : `${discoveryStats.discovered}/${discoveryStats.total}`;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => setRelicRarityFilter(f.id)}
-                          className={`px-btn text-xs ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <span
-                            className="h-2 w-2 border border-black/50"
-                            style={{ backgroundColor: hex }}
-                          />
-                          <span>{f.label}</span>
-                          <span className="font-mono text-[10px] opacity-80">({countText})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Instant Search Input */}
-                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                    <input
-                      type="text"
-                      value={relicQuery}
-                      onChange={(e) => setRelicQuery(e.target.value)}
-                      placeholder="搜索遗物名 / 效果 / 流派羁绊..."
-                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
-                    />
-                    {relicQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setRelicQuery('')}
-                        aria-label="清空遗物搜索"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Synergy Filter Row + Matched Counter */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center justify-between border border-[#1E6B52]/40 bg-[#EAF4EF] px-4 py-2 text-xs font-semibold text-[#1E6B52]">
+                    <span>
+                      全生态检索 “{enemyQuery.trim()}” — 共找到 {displayedEnemies.length} 种魔物
+                    </span>
                     <button
                       type="button"
-                      data-active={relicSynergyFilter === 'all' ? 'true' : undefined}
-                      onClick={() => setRelicSynergyFilter('all')}
-                      className={`px-btn text-[11px] ${relicSynergyFilter === 'all' ? 'px-btn-accent' : ''}`}
+                      onClick={() => setEnemyQuery('')}
+                      className="cursor-pointer border border-[#1E6B52] bg-[#FFFDF8] px-2.5 py-1 text-xs font-semibold text-[#1E6B52] hover:bg-[#1E6B52] hover:text-[#FAF6EE]"
                     >
-                      全流派
+                      返回单生态视图
                     </button>
-                    {DUNGEON_BUILD_SYNERGIES.map((syn) => {
-                      const active = relicSynergyFilter === syn.id;
-                      return (
-                        <button
-                          key={syn.id}
-                          type="button"
-                          data-active={active ? 'true' : undefined}
-                          onClick={() => setRelicSynergyFilter(syn.id)}
-                          className={`px-btn text-[11px] ${active ? 'px-btn-accent' : ''}`}
-                        >
-                          <PixelUiIcon name={syn.icon} size={12} />
-                          <span>{syn.shortName}</span>
-                        </button>
-                      );
-                    })}
                   </div>
+                )}
 
-                  <div className="text-[11px] font-bold text-[var(--px-muted)]">
-                    显示{' '}
-                    <span className="font-mono font-black text-amber-300">
-                      {filteredRelics.length}
-                    </span>{' '}
-                    / {DUNGEON_RELICS.length} 件圣物
+                {/* Enemy Grid */}
+                {displayedEnemies.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border border-dashed border-[#C8BEA9] bg-[#FFFDF8] py-14 text-center">
+                    <p className="text-sm font-semibold text-[#1F1B16]">未找到匹配的生态怪物</p>
+                    <p className="mt-1 text-xs text-[#6B6052]">可尝试搜索怪物名、技能名或生态名称</p>
                   </div>
-                </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
+                    {displayedEnemies.map((enemy) => (
+                      <EnemyCodexCard
+                        key={enemy.id}
+                        enemy={enemy}
+                        biome={biomeByStyle[enemy.biome] ?? selectedBiome}
+                        showBiomeBadge={Boolean(enemyQuery.trim())}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
+            )}
 
-              {/* Relic Grid */}
-              {filteredRelics.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center border-dashed py-12 text-center">
-                  <div className="mb-2 opacity-80">
-                    <PixelUiIcon name="sparkle" size={26} />
-                  </div>
-                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到符合条件的圣物</p>
-                  <p className="mt-1 text-xs text-[var(--px-muted)]">
-                    试试切换品质、流派筛选或清空搜索关键词
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRelicRarityFilter('all');
-                      setRelicSynergyFilter('all');
-                      setRelicQuery('');
-                    }}
-                    className="px-btn px-btn-accent mt-3 text-xs"
-                  >
-                    重置圣物筛选
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
-                  {filteredRelics.map((relic) => {
-                    const meta = RELIC_RARITY_META[relic.rarity];
-                    const synMeta = RELIC_SYNERGY_META[relic.synergy];
-                    const isOwned = ownedSet.has(relic.id);
-                    const isDiscovered = discoveredSet.has(relic.id);
-
-                    return (
-                      <div
-                        key={relic.id}
-                        className={`px-card relative flex flex-col justify-between p-3 transition ${
-                          isOwned
-                            ? 'ring-2 ring-emerald-400/90'
-                            : isDiscovered
-                              ? ''
-                              : 'opacity-85'
-                        }`}
-                        style={{
-                          borderColor: isDiscovered ? meta.hex : 'rgba(100, 116, 139, 0.55)',
-                        }}
+            {/* ---------------- TAB 3: RELICS & LIVE DISCOVERY TRACKER ---------------- */}
+            {activeTab === 'relics' && (
+              <div className="space-y-3">
+                {/* Discovery Progress + Active Run Synergy Overview */}
+                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PixelUiIcon name="crown" size={16} />
+                      <h3 className="text-xs font-semibold text-[#1F1B16] sm:text-sm">
+                        圣物收集进度与当前构筑
+                      </h3>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+                      {ownedRelics.length > 0 && (
+                        <span className="inline-flex items-center gap-1 border border-[#1E6B52]/45 bg-[#EAF4EF] px-2 py-0.5 text-[#1E6B52]">
+                          <PixelUiIcon name="check" size={11} />
+                          <span>
+                            局内持有 {ownedRelics.length}/{discoveryStats.total}
+                          </span>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('synergies')}
+                        className="inline-flex cursor-pointer items-center gap-1 border border-[#D8CEBC] bg-[#F8F3E8] px-2.5 py-1 text-[11px] font-semibold text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]"
                       >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <div
-                                className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
-                                style={{
-                                  borderColor: isDiscovered ? relic.accent : '#475569',
-                                }}
-                              >
-                                <span className={isDiscovered ? '' : 'opacity-45 grayscale'}>
-                                  <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={22} />
-                                </span>
-                                {!isDiscovered && (
-                                  <span className="absolute -bottom-1 -right-1 border border-[var(--px-ink)] bg-[#0f172a] p-0.5">
-                                    <PixelUiIcon name="lock" size={9} />
+                        <PixelUiIcon name="star" size={12} />
+                        <span>查看流派羁绊配方</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Discovery Progress Bar */}
+                  <RelicDiscoveryProgressBar stats={discoveryStats} />
+
+                  {/* Active In-Run Resonances & Stat Pills */}
+                  {activeSynergy ? (
+                    <div className="space-y-2 border-t border-[#DFD6C5] pt-2">
+                      {activeResonances.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-semibold text-[#8C5A14]">✦ 局内流派共鸣：</span>
+                          {activeResonances.map((res) => (
+                            <button
+                              key={res.id}
+                              type="button"
+                              onClick={() => {
+                                setSynergyFilter('all');
+                                setSynergyQuery(res.meta.name);
+                                setActiveTab('synergies');
+                              }}
+                              className={`inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 font-semibold transition ${
+                                res.activeTier > 0
+                                  ? 'border-[#1E6B52] bg-[#EAF4EF] text-[#1E6B52]'
+                                  : 'border-[#D8CEBC] bg-[#F1EADC] text-[#5C5346]'
+                              }`}
+                            >
+                              <span>{res.meta.name}</span>
+                              <span className="font-mono text-[11px]">
+                                {res.count}/4
+                                {res.activeTier > 0 ? ` · ${res.activeTier}件激活` : ''}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        <SynergyPill
+                          label="伤害倍率"
+                          value={`×${activeSynergy.dmgMult.toFixed(2)}`}
+                          highlight={activeSynergy.dmgMult > 1}
+                        />
+                        <SynergyPill
+                          label="暴击加成"
+                          value={`+${Math.round(activeSynergy.critBonus * 100)}%`}
+                          highlight={activeSynergy.critBonus > 0}
+                        />
+                        <SynergyPill
+                          label="移速倍率"
+                          value={`×${activeSynergy.speedMult.toFixed(2)}`}
+                          highlight={activeSynergy.speedMult > 1}
+                        />
+                        <SynergyPill
+                          label="冲刺冷却"
+                          value={`×${activeSynergy.dashCdMult.toFixed(2)}`}
+                          highlight={activeSynergy.dashCdMult < 1}
+                        />
+                        <SynergyPill
+                          label="生命上限"
+                          value={`${activeSynergy.extraMaxHp >= 0 ? '+' : ''}${activeSynergy.extraMaxHp}`}
+                          highlight={activeSynergy.extraMaxHp !== 0}
+                        />
+                        <SynergyPill
+                          label="额外召唤栏"
+                          value={`+${activeSynergy.extraSummonSlots}`}
+                          highlight={activeSynergy.extraSummonSlots > 0}
+                        />
+                        <SynergyPill
+                          label="金币倍率"
+                          value={`×${activeSynergy.goldMult.toFixed(2)}`}
+                          highlight={activeSynergy.goldMult > 1}
+                        />
+                        {activeSynergy.hasPhoenix && (
+                          <SynergyPill label="特殊" value="凤凰涅槃" icon="firework" highlight />
+                        )}
+                        {activeSynergy.hasThunderCrit && (
+                          <SynergyPill label="特殊" value="暴击落雷" icon="sparkle" highlight />
+                        )}
+                        {activeSynergy.hasFrostHit && (
+                          <SynergyPill label="特殊" value="霜缓命中" icon="winter" highlight />
+                        )}
+                        {activeSynergy.hasDashBomb && (
+                          <SynergyPill label="特殊" value="疾影爆弹" icon="warning" highlight />
+                        )}
+                        {activeSynergy.hasSecretCompass && (
+                          <SynergyPill label="特殊" value="秘境罗盘" icon="compass" highlight />
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] font-medium text-[#6B6052]">
+                      ◆ 探索宝箱房、击败精英与大层 Boss 可三选一获取圣物；凑齐同流派 2 件 / 4 件自动激活高阶共鸣。
+                    </p>
+                  )}
+                </div>
+
+                {/* Compact Rarity Filter Pills + Synergy Filter + Instant Search */}
+                <div className="space-y-2 border border-[#D8CEBC] bg-[#FFFDF8] p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Rarity Filter Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {RELIC_RARITY_FILTERS.map((f) => {
+                        const active = relicRarityFilter === f.id;
+                        const dotHex = f.id === 'all' ? '#8C5A14' : PAPER_RELIC_RARITY[f.id].inkHex;
+                        const bucket = f.id === 'all' ? null : discoveryStats.byRarity[f.id];
+                        const countText = bucket
+                          ? `${bucket.discovered}/${bucket.total}`
+                          : `${discoveryStats.discovered}/${discoveryStats.total}`;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => setRelicRarityFilter(f.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                              active
+                                ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
+                                : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
+                            }`}
+                          >
+                            <span
+                              className="h-2 w-2 border border-black/25"
+                              style={{ backgroundColor: active ? '#FAF6EE' : dotHex }}
+                            />
+                            <span>{f.label}</span>
+                            <span className="font-mono text-[11px] opacity-80">({countText})</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Instant Search Input */}
+                    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
+                      <input
+                        type="text"
+                        value={relicQuery}
+                        onChange={(e) => setRelicQuery(e.target.value)}
+                        placeholder="搜索遗物名 / 效果 / 流派羁绊..."
+                        className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
+                      />
+                      {relicQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setRelicQuery('')}
+                          aria-label="清空遗物搜索"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Synergy Filter Row + Matched Counter */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] pt-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-active={relicSynergyFilter === 'all' ? 'true' : undefined}
+                        onClick={() => setRelicSynergyFilter('all')}
+                        className={`cursor-pointer border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          relicSynergyFilter === 'all'
+                            ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                            : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                        }`}
+                      >
+                        全流派
+                      </button>
+                      {DUNGEON_BUILD_SYNERGIES.map((syn) => {
+                        const active = relicSynergyFilter === syn.id;
+                        return (
+                          <button
+                            key={syn.id}
+                            type="button"
+                            data-active={active ? 'true' : undefined}
+                            onClick={() => setRelicSynergyFilter(syn.id)}
+                            className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-[11px] font-semibold transition ${
+                              active
+                                ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                                : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                            }`}
+                          >
+                            <PixelUiIcon name={syn.icon} size={12} />
+                            <span>{syn.shortName}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="text-[11px] font-medium text-[#6B6052]">
+                      显示{' '}
+                      <span className="font-mono font-semibold text-[#8C5A14]">
+                        {filteredRelics.length}
+                      </span>{' '}
+                      / {DUNGEON_RELICS.length} 件圣物
+                    </div>
+                  </div>
+                </div>
+
+                {/* Relic Grid */}
+                {filteredRelics.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border border-dashed border-[#C8BEA9] bg-[#FFFDF8] py-12 text-center">
+                    <div className="mb-2 opacity-80">
+                      <PixelUiIcon name="sparkle" size={26} />
+                    </div>
+                    <p className="text-sm font-semibold text-[#1F1B16]">未找到符合条件的圣物</p>
+                    <p className="mt-1 text-xs text-[#6B6052]">
+                      试试切换品质、流派筛选或清空搜索关键词
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRelicRarityFilter('all');
+                        setRelicSynergyFilter('all');
+                        setRelicQuery('');
+                      }}
+                      className="mt-3 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
+                    >
+                      重置圣物筛选
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-4">
+                    {filteredRelics.map((relic) => {
+                      const meta = RELIC_RARITY_META[relic.rarity];
+                      const paperMeta = PAPER_RELIC_RARITY[relic.rarity];
+                      const synMeta = RELIC_SYNERGY_META[relic.synergy];
+                      const isOwned = ownedSet.has(relic.id);
+                      const isDiscovered = discoveredSet.has(relic.id);
+
+                      return (
+                        <div
+                          key={relic.id}
+                          className={`relative flex flex-col justify-between border bg-[#FFFDF8] p-3 transition ${
+                            isOwned
+                              ? 'border-[#1E6B52] ring-1 ring-[#1E6B52]'
+                              : isDiscovered
+                                ? 'border-[#D8CEBC]'
+                                : 'border-[#DFD6C5] bg-[#F5EFE2]/80 opacity-85'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <div
+                                  className="relative flex h-10 w-10 shrink-0 items-center justify-center border bg-[#F1EADC]"
+                                  style={{
+                                    borderColor: isDiscovered ? paperMeta.borderHex : '#C8BEA9',
+                                  }}
+                                >
+                                  <span className={isDiscovered ? '' : 'opacity-45 grayscale'}>
+                                    <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={22} />
+                                  </span>
+                                  {!isDiscovered && (
+                                    <span className="absolute -bottom-1 -right-1 border border-[#C8BEA9] bg-[#FFFDF8] p-0.5">
+                                      <PixelUiIcon name="lock" size={9} />
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <h4 className="truncate text-sm font-semibold text-[#1F1B16]">
+                                    {relic.name}
+                                  </h4>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                    <span
+                                      className={`inline-block border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${paperMeta.badgeClass}`}
+                                    >
+                                      {meta.label}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSynergyFilter('all');
+                                        setSynergyQuery(synMeta.name);
+                                        setActiveTab('synergies');
+                                      }}
+                                      title={`查看「${synMeta.name}」流派羁绊配方`}
+                                      className="inline-flex cursor-pointer items-center gap-0.5 border border-[#5B3A6E]/40 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#5B3A6E] transition hover:border-[#5B3A6E]"
+                                    >
+                                      <span>◆ {synMeta.shortName}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex shrink-0 flex-col items-end gap-1">
+                                {isOwned ? (
+                                  <span className="inline-flex items-center gap-1 border border-[#1E6B52] bg-[#EAF4EF] px-1.5 py-0.5 text-[11px] font-semibold text-[#1E6B52]">
+                                    <PixelUiIcon name="check" size={11} />
+                                    <span>已持有</span>
+                                  </span>
+                                ) : isDiscovered ? (
+                                  <span className="inline-flex items-center gap-1 border border-[#8C5A14]/45 bg-[#FBF3E2] px-1.5 py-0.5 text-[11px] font-semibold text-[#8C5A14]">
+                                    <span>★ 已收录</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 border border-[#C8BEA9] bg-[#F1EADC] px-1.5 py-0.5 text-[11px] font-medium text-[#6B6052]">
+                                    <PixelUiIcon name="lock" size={10} />
+                                    <span>未收录</span>
                                   </span>
                                 )}
                               </div>
-                              <div className="min-w-0">
-                                <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">
-                                  {relic.name}
-                                </h4>
-                                <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                                  <span
-                                    className={`inline-block border px-1.5 py-0.5 text-[10px] font-black ${meta.badgeClass}`}
-                                  >
-                                    {meta.label}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSynergyFilter('all');
-                                      setSynergyQuery(synMeta.name);
-                                      setActiveTab('synergies');
-                                    }}
-                                    title={`查看「${synMeta.name}」流派羁绊配方`}
-                                    className="inline-flex cursor-pointer items-center gap-0.5 border px-1.5 py-0.5 text-[10px] font-black transition hover:brightness-115"
-                                    style={{
-                                      backgroundColor: synMeta.badgeBg,
-                                      borderColor: synMeta.badgeBorder,
-                                      color: synMeta.badgeText,
-                                    }}
-                                  >
-                                    <span>◆ {synMeta.shortName}</span>
-                                  </button>
-                                </div>
-                              </div>
                             </div>
 
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                              {isOwned ? (
-                                <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
-                                  <PixelUiIcon name="check" size={11} />
-                                  <span>已持有</span>
-                                </span>
-                              ) : isDiscovered ? (
-                                <span className="px-plate border-amber-400/80 text-[10px] text-amber-200">
-                                  <span>★ 已收录</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 border border-slate-600/70 bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
-                                  <PixelUiIcon name="lock" size={10} />
-                                  <span>未收录</span>
-                                </span>
-                              )}
+                            <div className="mt-2 border border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 text-xs font-semibold text-[#8C5A14]">
+                              <PixelUiIcon name="sparkle" size={12} className="mr-1" />
+                              {relic.shortStat}
                             </div>
-                          </div>
 
-                          <div
-                            className="mt-2 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2.5 py-1.5 text-xs font-extrabold"
-                            style={{ color: relic.accent }}
-                          >
-                            <PixelUiIcon name="sparkle" size={12} className="mr-1" />
-                            {relic.shortStat}
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#5C5346]">
+                              {relic.desc}
+                            </p>
                           </div>
-
-                          <p className="mt-1.5 text-xs leading-relaxed text-[var(--px-fg)]/85">
-                            {relic.desc}
-                          </p>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-          {/* ---------------- TAB 4: BUILD SYNERGIES CODEX ---------------- */}
-          {activeTab === 'synergies' && (
-            <div className="space-y-3">
-              {/* Top Filter, Live Discovery Bar & Search */}
-              <div className="px-card space-y-2.5 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="star" size={16} />
-                    <h3 className="text-xs font-black text-[var(--px-head-fg)] sm:text-sm">
-                      流派羁绊配方图鉴（2 件激活 · 4 件满阶质变）
-                    </h3>
+            {/* ---------------- TAB 4: BUILD SYNERGIES CODEX ---------------- */}
+            {activeTab === 'synergies' && (
+              <div className="space-y-3">
+                {/* Top Filter, Live Discovery Bar & Search */}
+                <div className="space-y-2.5 border border-[#D8CEBC] bg-[#FFFDF8] p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PixelUiIcon name="star" size={16} />
+                      <h3 className="text-xs font-semibold text-[#1F1B16] sm:text-sm">
+                        流派羁绊配方图鉴（2 件激活 · 4 件满阶质变）
+                      </h3>
+                    </div>
+
+                    <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B6052]" />
+                      <input
+                        type="text"
+                        value={synergyQuery}
+                        onChange={(e) => setSynergyQuery(e.target.value)}
+                        placeholder="搜索流派羁绊 / 遗物配方 / 职业..."
+                        className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
+                      />
+                      {synergyQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSynergyQuery('')}
+                          aria-label="清空流派搜索"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-[#6B6052] hover:text-[#1F1B16]"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="relative min-w-[210px] flex-1 sm:max-w-xs">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--px-muted)]" />
-                    <input
-                      type="text"
-                      value={synergyQuery}
-                      onChange={(e) => setSynergyQuery(e.target.value)}
-                      placeholder="搜索流派羁绊 / 遗物配方 / 职业..."
-                      className="w-full border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] py-1.5 pl-8 pr-8 text-xs font-bold text-[var(--px-fg)] placeholder-[var(--px-muted)] focus:border-[var(--px-accent)] focus:outline-none"
-                    />
-                    {synergyQuery && (
+                  {/* Live Discovery Progress Bar */}
+                  <RelicDiscoveryProgressBar stats={discoveryStats} compact />
+
+                  {/* Filter Pills + Legend */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] pt-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setSynergyQuery('')}
-                        aria-label="清空流派搜索"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--px-muted)] hover:text-white"
+                        data-active={synergyFilter === 'all' ? 'true' : undefined}
+                        onClick={() => setSynergyFilter('all')}
+                        className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                          synergyFilter === 'all'
+                            ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                            : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                        }`}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <PixelUiIcon name="star" size={12} />
+                        <span>全部流派</span>
+                        <span className="font-mono text-[11px] opacity-80">({synergyCounts.all})</span>
                       </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Live Discovery Progress Bar */}
-                <RelicDiscoveryProgressBar stats={discoveryStats} compact />
-
-                {/* Filter Pills + Legend */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--px-card-border)]/45 pt-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      data-active={synergyFilter === 'all' ? 'true' : undefined}
-                      onClick={() => setSynergyFilter('all')}
-                      className={`px-btn text-xs ${synergyFilter === 'all' ? 'px-btn-accent' : ''}`}
-                    >
-                      <PixelUiIcon name="star" size={12} />
-                      <span>全部流派</span>
-                      <span className="font-mono text-[10px] opacity-80">({synergyCounts.all})</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-active={synergyFilter === 'craftable' ? 'true' : undefined}
-                      onClick={() => setSynergyFilter('craftable')}
-                      className={`px-btn text-xs ${synergyFilter === 'craftable' ? 'px-btn-accent' : ''}`}
-                    >
-                      <PixelUiIcon name="trophy" size={12} />
-                      <span>已解锁≥2件</span>
-                      <span className="font-mono text-[10px] opacity-80">
-                        ({synergyCounts.craftable})
-                      </span>
-                    </button>
-                    {ownedRelics.length > 0 && (
                       <button
                         type="button"
-                        data-active={synergyFilter === 'active' ? 'true' : undefined}
-                        onClick={() => setSynergyFilter('active')}
-                        className={`px-btn text-xs ${synergyFilter === 'active' ? 'px-btn-accent' : ''}`}
+                        data-active={synergyFilter === 'craftable' ? 'true' : undefined}
+                        onClick={() => setSynergyFilter('craftable')}
+                        className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                          synergyFilter === 'craftable'
+                            ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
+                            : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#8C5A14] hover:text-[#1F1B16]'
+                        }`}
                       >
-                        <PixelUiIcon name="check" size={12} />
-                        <span>局内已激活</span>
-                        <span className="font-mono text-[10px] opacity-80">
-                          ({synergyCounts.active})
+                        <PixelUiIcon name="trophy" size={12} />
+                        <span>已解锁≥2件</span>
+                        <span className="font-mono text-[11px] opacity-80">
+                          ({synergyCounts.craftable})
                         </span>
                       </button>
-                    )}
-                  </div>
+                      {ownedRelics.length > 0 && (
+                        <button
+                          type="button"
+                          data-active={synergyFilter === 'active' ? 'true' : undefined}
+                          onClick={() => setSynergyFilter('active')}
+                          className={`inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-semibold transition ${
+                            synergyFilter === 'active'
+                              ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
+                              : 'border-[#D8CEBC] bg-[#F8F3E8] text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
+                          }`}
+                        >
+                          <PixelUiIcon name="check" size={12} />
+                          <span>局内已激活</span>
+                          <span className="font-mono text-[11px] opacity-80">
+                            ({synergyCounts.active})
+                          </span>
+                        </button>
+                      )}
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-[var(--px-muted)]">
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
-                      <span>■</span>
-                      <span>绿框：局内持有</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-amber-300">
-                      <span>★</span>
-                      <span>金框：图鉴已收录</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <PixelUiIcon name="lock" size={10} />
-                      <span>暗影：未收录</span>
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#5C5346]">
+                      <span className="inline-flex items-center gap-1 text-[#1E6B52]">
+                        <span>■</span>
+                        <span>绿框：局内持有</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#8C5A14]">
+                        <span>★</span>
+                        <span>金框：图鉴已收录</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[#6B6052]">
+                        <PixelUiIcon name="lock" size={10} />
+                        <span>浅灰：未收录</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Build Synergy Recipe Cards */}
-              {filteredSynergyEntries.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center border-dashed py-12 text-center">
-                  <div className="mb-2 opacity-80">
-                    <PixelUiIcon name="star" size={26} />
-                  </div>
-                  <p className="text-sm font-bold text-[var(--px-fg)]">未找到匹配的流派羁绊</p>
-                  <p className="mt-1 text-xs text-[var(--px-muted)]">
-                    试试切换筛选条件或清空关键词
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSynergyFilter('all');
-                      setSynergyQuery('');
-                    }}
-                    className="px-btn px-btn-accent mt-3 text-xs"
-                  >
-                    显示全部流派
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-4">
-                  {filteredSynergyEntries.map((entry) => (
-                    <SynergyCodexCard
-                      key={entry.synergy.id}
-                      synergy={entry.synergy}
-                      relics={entry.relics}
-                      discoveredSet={discoveredSet}
-                      ownedSet={ownedSet}
-                      discoveredCount={entry.discoveredCount}
-                      ownedCount={entry.ownedCount}
-                      activeTier={entry.activeTier}
-                      pairDiscovered={entry.pairDiscovered}
-                      onInspectRelic={(relicName) => {
-                        setRelicRarityFilter('all');
-                        setRelicSynergyFilter('all');
-                        setRelicQuery(relicName);
-                        setActiveTab('relics');
+                {/* Build Synergy Recipe Cards */}
+                {filteredSynergyEntries.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center border border-dashed border-[#C8BEA9] bg-[#FFFDF8] py-12 text-center">
+                    <div className="mb-2 opacity-80">
+                      <PixelUiIcon name="star" size={26} />
+                    </div>
+                    <p className="text-sm font-semibold text-[#1F1B16]">未找到匹配的流派羁绊</p>
+                    <p className="mt-1 text-xs text-[#6B6052]">
+                      试试切换筛选条件或清空关键词
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSynergyFilter('all');
+                        setSynergyQuery('');
                       }}
-                    />
-                  ))}
-                </div>
-              )}
+                      className="mt-3 cursor-pointer border border-[#1E6B52] bg-[#1E6B52] px-4 py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#175540]"
+                    >
+                      显示全部流派
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-4">
+                    {filteredSynergyEntries.map((entry) => (
+                      <SynergyCodexCard
+                        key={entry.synergy.id}
+                        synergy={entry.synergy}
+                        relics={entry.relics}
+                        discoveredSet={discoveredSet}
+                        ownedSet={ownedSet}
+                        discoveredCount={entry.discoveredCount}
+                        ownedCount={entry.ownedCount}
+                        activeTier={entry.activeTier}
+                        pairDiscovered={entry.pairDiscovered}
+                        onInspectRelic={(relicName) => {
+                          setRelicRarityFilter('all');
+                          setRelicSynergyFilter('all');
+                          setRelicQuery(relicName);
+                          setActiveTab('relics');
+                        }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             </div>
-          )}
-        </div>
 
-        {/* ======================== Footer Hint ======================== */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-1 text-[11px] font-bold text-[var(--px-muted)] sm:px-5">
-          <span className="inline-flex flex-wrap items-center gap-1.5">
-            <span>全职业：</span>
-            {FURRY_CLASSES.map((c, idx) => (
-              <span key={c.id} className="inline-flex items-center gap-1">
-                {idx > 0 && <span className="opacity-50">·</span>}
-                <PixelUiIcon name={CLASS_NAME_MAP[c.id].icon} size={12} />
-                <span>{c.name}</span>
+            {/* ======================== Footer Hint ======================== */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] bg-[#F1EADC] px-3.5 py-1.5 text-[11px] font-medium text-[#5C5346] sm:px-5">
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <span>全职业：</span>
+                {FURRY_CLASSES.map((c, idx) => (
+                  <span key={c.id} className="inline-flex items-center gap-1">
+                    {idx > 0 && <span className="opacity-50">·</span>}
+                    <PixelUiIcon name={CLASS_NAME_MAP[c.id].icon} size={12} />
+                    <span>{c.name}</span>
+                  </span>
+                ))}
               </span>
-            ))}
-          </span>
-          <span className="text-[var(--px-head-fg)]">《福瑞的地牢冒险》 · 古籍图鉴</span>
+              <span className="font-semibold text-[#1F1B16]">《福瑞的地牢冒险》 · 古籍图鉴</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2366,44 +2472,41 @@ function BossCodexCard({
 
   return (
     <div
-      className="px-card flex flex-col justify-between overflow-hidden p-0 transition hover:brightness-106"
+      className="flex flex-col justify-between overflow-hidden border bg-[#FFFDF8] transition hover:border-[#8C5A14]"
       style={{
-        borderColor: medal === 'none' ? biome.palette.rockTrim : medalMeta.borderHex,
+        borderColor: medal === 'none' ? '#D8CEBC' : medalMeta.borderHex,
       }}
     >
       <div>
         {/* Biome Header Strip */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-3 py-2"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-2"
           style={{
-            backgroundColor: biome.palette.skyTop,
-            backgroundImage: `linear-gradient(180deg, ${biome.palette.skyTop} 0%, ${biome.palette.skyMid} 100%)`,
+            borderLeftWidth: '4px',
+            borderLeftColor: biome.palette.midAccent,
           }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center border-2 bg-[#140e22]/85 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.18)]"
-              style={{ borderColor: biome.palette.rockTrim }}
-            >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#C8BEA9] bg-[#FFFDF8]">
               <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={20} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-mono text-[10px] font-black text-white/70">
+                <span className="font-mono text-[11px] font-semibold text-[#6B6052]">
                   #{String(index).padStart(2, '0')}
                 </span>
-                <h4 className="truncate text-sm font-black text-white">{biome.name}</h4>
-                <span className="border border-white/25 bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-slate-200">
+                <h4 className="truncate text-sm font-semibold text-[#1F1B16]">{biome.name}</h4>
+                <span className="border border-[#D8CEBC] bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#5C5346]">
                   第 {biome.stage} 大层
                 </span>
                 {biome.isSecret && (
-                  <span className="inline-flex items-center gap-0.5 border border-amber-300/75 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
+                  <span className="inline-flex items-center gap-0.5 border border-[#5B3A6E]/45 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#5B3A6E]">
                     <PixelUiIcon name="star" size={10} />
                     <span>隐藏</span>
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-amber-200/95">
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#8C5A14]">
                 <PixelUiIcon name="sparkle" size={11} />
                 <span>{script.combatBadge}</span>
               </div>
@@ -2413,35 +2516,35 @@ function BossCodexCard({
           {/* Hall of Gods Highest Medal Badge + 3-tier pips */}
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
-              className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-black ${medalMeta.badgeClass}`}
+              className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold ${medalMeta.badgeClass}`}
             >
               <PixelUiIcon name={medalMeta.icon} size={12} />
               <span>{medalMeta.shortLabel}</span>
             </span>
-            <div className="flex items-center gap-1 text-[9px] font-black">
+            <div className="flex items-center gap-1 text-[11px] font-semibold leading-none">
               <span
-                className={`border px-1 ${
+                className={`border px-1 py-0.5 ${
                   record?.attuned
-                    ? 'border-amber-400/80 bg-amber-900/80 text-amber-200'
-                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                    ? 'border-[#1E6B52]/50 bg-[#EAF4EF] text-[#1E6B52]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
                 }`}
               >
                 调
               </span>
               <span
-                className={`border px-1 ${
+                className={`border px-1 py-0.5 ${
                   record?.ascended
-                    ? 'border-sky-400/80 bg-sky-900/80 text-sky-200'
-                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                    ? 'border-[#2C4E73]/50 bg-[#EDF3F9] text-[#2C4E73]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
                 }`}
               >
                 升
               </span>
               <span
-                className={`border px-1 ${
+                className={`border px-1 py-0.5 ${
                   record?.radiant
-                    ? 'border-yellow-300 bg-yellow-700/90 text-yellow-100'
-                    : 'border-slate-600/60 bg-black/45 text-slate-500'
+                    ? 'border-[#8C5A14] bg-[#F6E6C4] text-[#8C5A14]'
+                    : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#9A8E7D]'
                 }`}
               >
                 辉
@@ -2459,22 +2562,22 @@ function BossCodexCard({
               return (
                 <div
                   key={boss.id}
-                  className="flex flex-wrap items-center justify-between gap-1.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-2 py-1"
+                  className="flex flex-wrap items-center justify-between gap-1.5 border border-[#DFD6C5] bg-[#F8F3E8] px-2 py-1"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 border border-white/50"
+                      className="h-2.5 w-2.5 shrink-0 border border-[#1F1B16]/40"
                       style={{ backgroundColor: boss.primaryColor }}
                     />
-                    <span className="truncate text-xs font-black text-[var(--px-head-fg)]">
+                    <span className="truncate text-xs font-semibold text-[#1F1B16]">
                       {boss.cleanName}
                     </span>
-                    <span className="truncate text-[10px] font-semibold text-[var(--px-muted)]">
+                    <span className="truncate text-[11px] text-[#6B6052]">
                       {boss.subtitle}
                     </span>
                   </div>
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${archMeta.badgeClass}`}
+                    className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${archMeta.badgeClass}`}
                   >
                     <PixelUiIcon name={archMeta.icon} size={10} />
                     <span>{archMeta.label}</span>
@@ -2485,19 +2588,19 @@ function BossCodexCard({
           </div>
 
           {/* Combat Spec Strip */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-slate-200">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <span className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#F1EADC] px-1.5 py-0.5 text-[#5C5346]">
               <PixelUiIcon name={moveMeta.icon} size={11} />
               <span>{moveMeta.label}</span>
             </span>
-            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-emerald-300">
+            <span className="border border-[#1E6B52]/35 bg-[#EAF4EF] px-1.5 py-0.5 font-mono text-[#1E6B52]">
               血量 ×{script.hpMult.toFixed(2)}
             </span>
-            <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-sky-300">
+            <span className="border border-[#2C4E73]/35 bg-[#EDF3F9] px-1.5 py-0.5 font-mono text-[#2C4E73]">
               节奏 ×{script.tempoMult.toFixed(2)}
             </span>
             {script.shieldCoreCount > 0 && (
-              <span className="inline-flex items-center gap-1 border border-fuchsia-400/50 bg-fuchsia-950/60 px-1.5 py-0.5 text-fuchsia-200">
+              <span className="inline-flex items-center gap-1 border border-[#5B3A6E]/40 bg-[#F4EEF7] px-1.5 py-0.5 text-[#5B3A6E]">
                 <PixelUiIcon name="shield" size={11} />
                 <span>护盾星核 ×{script.shieldCoreCount}</span>
               </span>
@@ -2505,38 +2608,38 @@ function BossCodexCard({
           </div>
 
           {/* P1 / P2 / P3 Signature Skill Cycles */}
-          <div className="space-y-1 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2 text-[11px]">
-            <BossPhaseRow phase="P1" labelClass="bg-emerald-900/80 text-emerald-200 border-emerald-500/50" moves={p1Moves} />
-            <BossPhaseRow phase="P2" labelClass="bg-amber-900/80 text-amber-200 border-amber-500/50" moves={p2Moves} />
-            <BossPhaseRow phase="P3" labelClass="bg-rose-900/80 text-rose-200 border-rose-500/50" moves={p3Moves} />
+          <div className="space-y-1.5 border border-[#DFD6C5] bg-[#F8F3E8] p-2 text-[11px]">
+            <BossPhaseRow phase="P1" labelClass="bg-[#EAF4EF] text-[#1E6B52] border-[#1E6B52]/40" moves={p1Moves} />
+            <BossPhaseRow phase="P2" labelClass="bg-[#FBF3E2] text-[#8C5A14] border-[#8C5A14]/45" moves={p2Moves} />
+            <BossPhaseRow phase="P3" labelClass="bg-[#FCEEEE] text-[#B83B3B] border-[#B83B3B]/45" moves={p3Moves} />
           </div>
 
           {/* Counterplay Tactical Tip */}
-          <div className="border-2 border-amber-500/45 bg-amber-950/35 px-2.5 py-2">
-            <div className="flex items-center gap-1 text-[11px] font-black text-amber-300">
+          <div className="border border-[#8C5A14]/40 bg-[#FBF3E2] px-2.5 py-2">
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-[#8C5A14]">
               <PixelUiIcon name="guide" size={12} />
               <span>破解攻略</span>
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/90">{tip}</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[#3D3122]">{tip}</p>
           </div>
         </div>
       </div>
 
       {/* Personal Record Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#120d21]/90 px-3 py-1.5 text-[10px] font-bold text-[var(--px-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-medium text-[#5C5346]">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="sword" size={11} />
             <span>
-              击败 <span className="font-mono font-black text-emerald-300">{clears}</span> / 挑战{' '}
-              <span className="font-mono font-black text-slate-200">{attempts}</span>
+              击败 <span className="font-mono font-semibold text-[#1E6B52]">{clears}</span> / 挑战{' '}
+              <span className="font-mono font-semibold text-[#1F1B16]">{attempts}</span>
             </span>
           </span>
           <span className="inline-flex items-center gap-1">
             <PixelUiIcon name="clock" size={11} />
             <span>
               最快{' '}
-              <span className="font-mono font-black text-sky-300">
+              <span className="font-mono font-semibold text-[#2C4E73]">
                 {bestTimeMs !== null ? formatBossTimeMs(bestTimeMs) : '--'}
               </span>
             </span>
@@ -2544,12 +2647,12 @@ function BossCodexCard({
         </div>
 
         {bestBindings > 0 ? (
-          <span className="inline-flex items-center gap-1 border border-rose-400/50 bg-rose-950/60 px-1.5 py-0.5 text-rose-200">
+          <span className="inline-flex items-center gap-1 border border-[#B83B3B]/45 bg-[#FCEEEE] px-1.5 py-0.5 font-semibold text-[#B83B3B]">
             <PixelUiIcon name="warning" size={10} />
             <span>最高 {bestBindings} 束缚</span>
           </span>
         ) : (
-          <span className="text-[10px] opacity-75">众神殿堂可随时单挑练招</span>
+          <span className="text-[11px] text-[#6B6052]">众神殿堂可随时单挑练招</span>
         )}
       </div>
     </div>
@@ -2568,7 +2671,7 @@ function BossPhaseRow({
   return (
     <div className="flex items-start gap-1.5">
       <span
-        className={`mt-0.5 shrink-0 border px-1 py-0.2 font-mono text-[9px] font-black ${labelClass}`}
+        className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${labelClass}`}
       >
         {phase}
       </span>
@@ -2576,7 +2679,7 @@ function BossPhaseRow({
         {moves.map((move) => (
           <span
             key={move}
-            className="border border-white/10 bg-black/35 px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-fg)]"
+            className="border border-[#DFD6C5] bg-[#FFFDF8] px-1.5 py-0.5 text-[11px] font-medium text-[#1F1B16]"
           >
             {move}
           </span>
@@ -2596,6 +2699,7 @@ function WeaponCodexCard({
   clearUses?: number;
 }) {
   const rarityMeta = RARITY_META[weapon.rarity];
+  const paperRar = PAPER_WEAPON_RARITY[weapon.rarity];
   const classMeta = CLASS_NAME_MAP[weapon.classId];
   const insight = providedInsight ?? computeWeaponCodexInsight(weapon);
   const effectiveRange =
@@ -2610,21 +2714,20 @@ function WeaponCodexCard({
 
   return (
     <div
-      className="px-card flex flex-col justify-between p-3 transition hover:brightness-108"
-      style={{ borderColor: rarityMeta.hex }}
+      className={`flex flex-col justify-between border bg-[#FFFDF8] p-3 transition hover:border-[#8C5A14] ${paperRar.borderClass}`}
     >
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center border-2 bg-[#140e22] shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.16)]"
-              style={{ borderColor: weapon.colorOuter }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center border bg-[#F1EADC]"
+              style={{ borderColor: paperRar.dotHex }}
             >
               <PixelUiIcon name={resolveWeaponIcon(weapon)} size={22} />
             </div>
             <div className="min-w-0">
-              <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">{weapon.name}</h4>
-              <div className="truncate text-[10px] font-medium text-[var(--px-muted)]">
+              <h4 className="truncate text-sm font-semibold text-[#1F1B16]">{weapon.name}</h4>
+              <div className="truncate text-[11px] text-[#6B6052]">
                 {weapon.enName}
               </div>
             </div>
@@ -2632,12 +2735,12 @@ function WeaponCodexCard({
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span
-              className={`border px-1.5 py-0.5 text-[10px] font-black ${rarityMeta.badgeClass}`}
+              className={`border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${paperRar.badgeClass}`}
             >
               {rarityMeta.label}
             </span>
             <span
-              className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${classMeta.badge}`}
+              className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[11px] font-medium leading-none ${classMeta.badge}`}
             >
               <PixelUiIcon name={classMeta.icon} size={11} />
               <span>{classMeta.short}</span>
@@ -2647,22 +2750,22 @@ function WeaponCodexCard({
 
         {/* Stats Row */}
         <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">伤害</div>
-            <div className="font-mono font-black tabular-nums text-rose-300">
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">伤害</div>
+            <div className="font-mono font-semibold tabular-nums text-[#B83B3B]">
               {weapon.damage}
               {weapon.projectileCount && weapon.projectileCount > 1
                 ? `×${weapon.projectileCount}`
                 : ''}
             </div>
           </div>
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">冷却</div>
-            <div className="font-mono font-black tabular-nums text-sky-300">{cdSec}s</div>
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">冷却</div>
+            <div className="font-mono font-semibold tabular-nums text-[#2C4E73]">{cdSec}s</div>
           </div>
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">射程</div>
-            <div className="font-mono font-black tabular-nums text-amber-300">
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">射程</div>
+            <div className="font-mono font-semibold tabular-nums text-[#8C5A14]">
               {effectiveRange}px
             </div>
           </div>
@@ -2670,16 +2773,16 @@ function WeaponCodexCard({
 
         {/* Telemetry Pills: DPS, Range/Speed, Archetype */}
         <div className="mt-2 flex flex-wrap items-center gap-1">
-          <span className="inline-flex items-center border border-emerald-400/70 bg-emerald-950/75 px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums text-emerald-200">
+          <span className="inline-flex items-center border border-[#1E6B52]/40 bg-[#EAF4EF] px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums text-[#1E6B52]">
             DPS {dpsText}
           </span>
-          <span className="inline-flex items-center border border-sky-400/55 bg-sky-950/65 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+          <span className="inline-flex items-center border border-[#2C4E73]/35 bg-[#EDF3F9] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#2C4E73]">
             {insight.rangeTier} · {insight.speedLabel}
           </span>
           {insight.archetypeTags.slice(0, 2).map((tag) => (
             <span
               key={tag}
-              className="border border-violet-400/45 bg-violet-950/55 px-1.5 py-0.5 text-[10px] font-bold text-violet-200"
+              className="border border-[#5B3A6E]/35 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#5B3A6E]"
             >
               {tag}
             </span>
@@ -2688,13 +2791,13 @@ function WeaponCodexCard({
 
         {/* Quirk Summary Strip */}
         {insight.quirkSummary && (
-          <div className="mt-2 flex items-start gap-1.5 border border-amber-400/55 bg-amber-950/45 px-2 py-1 text-[10px] font-bold leading-snug text-amber-200">
+          <div className="mt-2 flex items-start gap-1.5 border border-[#8C5A14]/40 bg-[#FBF3E2] px-2 py-1 text-[11px] font-medium leading-snug text-[#8C5A14]">
             <PixelUiIcon name="sparkle" size={11} className="mt-0.5 shrink-0" />
             <span>特质 · {insight.quirkSummary}</span>
           </div>
         )}
 
-        <p className="mt-2 text-xs leading-relaxed text-[var(--px-fg)]/85">{weapon.desc}</p>
+        <p className="mt-2 text-xs leading-relaxed text-[#5C5346]">{weapon.desc}</p>
       </div>
 
       {/* Special tags & Combo badges */}
@@ -2703,50 +2806,50 @@ function WeaponCodexCard({
           <span
             key={combo.id}
             title={combo.partnerHint}
-            className="inline-flex items-center gap-1 border border-fuchsia-400/60 bg-fuchsia-950/65 px-1.5 py-0.5 text-[10px] font-black text-fuchsia-200"
+            className="inline-flex items-center gap-1 border border-[#5B3A6E]/45 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#5B3A6E]"
           >
             <PixelUiIcon name="star" size={10} />
             <span>联动: {combo.name}</span>
           </span>
         ))}
         {clearUses > 0 && (
-          <span className="inline-flex items-center gap-1 border border-amber-300/75 bg-amber-900/70 px-1.5 py-0.5 text-[10px] font-black tabular-nums text-amber-100">
+          <span className="inline-flex items-center gap-1 border border-[#8C5A14]/50 bg-[#FBF3E2] px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums text-[#8C5A14]">
             <PixelUiIcon name="trophy" size={10} />
             <span>通关使用 ×{clearUses}</span>
           </span>
         )}
         {weapon.isStarter && (
-          <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
+          <span className="border border-[#D8CEBC] bg-[#F1EADC] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#5C5346]">
             初始武器
           </span>
         )}
         {weapon.supportsPogo && (
-          <span className="border border-amber-500/40 bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+          <span className="border border-[#8C5A14]/40 bg-[#FBF3E2] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#8C5A14]">
             可下劈弹跳
           </span>
         )}
         {weapon.homing && (
-          <span className="border border-indigo-400/40 bg-indigo-950/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
+          <span className="border border-[#2C4E73]/40 bg-[#EDF3F9] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#2C4E73]">
             追踪制导
           </span>
         )}
         {weapon.pierce && weapon.pierce > 0 && (
-          <span className="border border-cyan-400/40 bg-cyan-950/60 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
+          <span className="border border-[#1E6B52]/40 bg-[#EAF4EF] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#1E6B52]">
             穿透 {weapon.pierce}
           </span>
         )}
         {weapon.chainJumps && weapon.chainJumps > 0 && (
-          <span className="border border-yellow-400/40 bg-yellow-950/60 px-1.5 py-0.5 text-[10px] font-bold text-yellow-200">
+          <span className="border border-[#8C5A14]/40 bg-[#FBF3E2] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#8C5A14]">
             连锁 {weapon.chainJumps}
           </span>
         )}
         {weapon.burn && (
-          <span className="border border-orange-400/40 bg-orange-950/60 px-1.5 py-0.5 text-[10px] font-bold text-orange-200">
+          <span className="border border-[#B83B3B]/40 bg-[#FCEEEE] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#B83B3B]">
             灼烧
           </span>
         )}
         {weapon.rainbow && (
-          <span className="border border-fuchsia-400/40 bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-200">
+          <span className="border border-[#5B3A6E]/40 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#5B3A6E]">
             虹彩特效
           </span>
         )}
@@ -2771,32 +2874,31 @@ function EnemyCodexCard({
   const auraText = AURA_FLAVOR[enemy.skin.aura];
 
   return (
-    <div className="px-card flex flex-col justify-between p-3.5 transition hover:brightness-108">
+    <div className="flex flex-col justify-between border border-[#D8CEBC] bg-[#FFFDF8] p-3.5 transition hover:border-[#8C5A14]">
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            {/* Color-coded recessed arcane pixel creature emblem */}
+            {/* Color-coded pixel creature emblem */}
             <div
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center border-2 p-0.5 shadow-[inset_0_2px_0_rgba(0,0,0,0.5),inset_0_-1px_0_rgba(255,255,255,0.18)]"
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center border border-[#1F1B16]/30 p-0.5"
               style={{
                 backgroundColor: enemy.skin.primary,
                 backgroundImage: `linear-gradient(180deg, ${enemy.skin.primary} 0%, ${enemy.skin.primary} 56%, ${enemy.skin.secondary} 56%, ${enemy.skin.secondary} 100%)`,
-                borderColor: enemy.skin.accent,
               }}
             >
-              <div className="flex h-full w-full items-center justify-center bg-[#0d0917]/55">
+              <div className="flex h-full w-full items-center justify-center bg-[#1F1B16]/55">
                 <PixelUiIcon name={arch.icon} size={20} />
               </div>
             </div>
             <div className="min-w-0">
-              <h4 className="truncate text-sm font-black text-[var(--px-head-fg)]">{enemy.name}</h4>
+              <h4 className="truncate text-sm font-semibold text-[#1F1B16]">{enemy.name}</h4>
               <div className="mt-0.5 flex flex-wrap items-center gap-1">
                 <span
-                  className={`border px-1.5 py-0.5 text-[10px] font-bold ${arch.badgeClass}`}
+                  className={`border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${arch.badgeClass}`}
                 >
                   {arch.role}
                 </span>
-                <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                <span className="border border-[#D8CEBC] bg-[#F1EADC] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[#5C5346]">
                   {arch.aerial ? '空中' : '地面'}
                 </span>
               </div>
@@ -2804,7 +2906,7 @@ function EnemyCodexCard({
           </div>
 
           {showBiomeBadge && (
-            <span className="px-plate inline-flex shrink-0 items-center gap-1 text-[10px]">
+            <span className="inline-flex shrink-0 items-center gap-1 border border-[#D8CEBC] bg-[#F1EADC] px-1.5 py-0.5 text-[11px] font-medium text-[#5C5346]">
               <PixelUiIcon name={BIOME_ICON_MAP[biome.backdropStyle]} size={12} />
               <span>{biome.name}</span>
             </span>
@@ -2813,41 +2915,41 @@ function EnemyCodexCard({
 
         {/* Base HP / Speed / Bullet Cadence */}
         <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">基础生命</div>
-            <div className="font-mono font-black text-emerald-300">{estHp}</div>
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">基础生命</div>
+            <div className="font-mono font-semibold text-[#1E6B52]">{estHp}</div>
           </div>
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">移速</div>
-            <div className="font-mono font-black text-sky-300">{estSpeed}</div>
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">移速</div>
+            <div className="font-mono font-semibold text-[#2C4E73]">{estSpeed}</div>
           </div>
-          <div className="border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-1">
-            <div className="text-[9px] text-[var(--px-muted)]">技能冷却</div>
-            <div className="font-mono font-black text-amber-300">
+          <div className="border border-[#DFD6C5] bg-[#F8F3E8] px-1.5 py-1">
+            <div className="text-[11px] text-[#6B6052]">技能冷却</div>
+            <div className="font-mono font-semibold text-[#8C5A14]">
               {(enemy.combat.cooldownMs / 1000).toFixed(1)}s
             </div>
           </div>
         </div>
 
         {/* Signature Skill */}
-        <div className="mt-2.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2">
-          <div className="flex items-center justify-between gap-1 text-[11px] font-black text-amber-200">
+        <div className="mt-2.5 border border-[#DFD6C5] bg-[#F8F3E8] p-2">
+          <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#8C5A14]">
             <span className="inline-flex items-center gap-1">
               <PixelUiIcon name="sparkle" size={12} />
               <span>招牌技 · {skill.name}</span>
             </span>
             <span
-              className="h-2.5 w-2.5 shrink-0 border border-white/50"
+              className="h-2.5 w-2.5 shrink-0 border border-[#1F1B16]/40"
               style={{ backgroundColor: enemy.combat.projColor }}
               title="弹幕主色"
             />
           </div>
-          <p className="mt-1 text-[11px] leading-snug text-[var(--px-fg)]/85">{skill.desc}</p>
+          <p className="mt-1 text-[11px] leading-snug text-[#5C5346]">{skill.desc}</p>
         </div>
       </div>
 
       {/* Biome Flavor */}
-      <p className="mt-2 text-[11px] italic text-[var(--px-muted)]">
+      <p className="mt-2 text-[11px] italic text-[#6B6052]">
         「栖息于{biome.name}，{auraText}。」
       </p>
     </div>
@@ -2864,33 +2966,34 @@ function RelicDiscoveryProgressBar({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-black text-amber-200">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1B16]">
           <PixelUiIcon name="sparkle" size={13} />
           <span>
             已图鉴收录{' '}
-            <span className="font-mono text-amber-300">
+            <span className="font-mono text-[#8C5A14]">
               {stats.discovered} / {stats.total}
             </span>{' '}
-            · <span className="font-mono text-yellow-200">{stats.percent}%</span>
+            · <span className="font-mono text-[#1E6B52]">{stats.percent}%</span>
           </span>
         </span>
 
         {!compact && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
             {RELIC_RARITY_ORDER.map((rarity) => {
               const meta = RELIC_RARITY_META[rarity];
+              const paperMeta = PAPER_RELIC_RARITY[rarity];
               const bucket = stats.byRarity[rarity];
               return (
                 <span
                   key={rarity}
-                  className="inline-flex items-center gap-1 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-slate-200"
+                  className="inline-flex items-center gap-1 border border-[#D8CEBC] bg-[#F8F3E8] px-1.5 py-0.5 text-[#5C5346]"
                 >
                   <span
-                    className="h-2 w-2 border border-black/50"
-                    style={{ backgroundColor: meta.hex }}
+                    className="h-2 w-2 border border-black/25"
+                    style={{ backgroundColor: paperMeta.inkHex }}
                   />
-                  <span className="text-[var(--px-muted)]">{meta.label}</span>
-                  <span className="font-mono font-black" style={{ color: meta.hex }}>
+                  <span>{meta.label}</span>
+                  <span className="font-mono font-semibold" style={{ color: paperMeta.inkHex }}>
                     {bucket.discovered}/{bucket.total}
                   </span>
                 </span>
@@ -2900,19 +3003,15 @@ function RelicDiscoveryProgressBar({
         )}
       </div>
 
-      {/* Crisp 16-bit Pixel Progress Bar */}
-      <div className="relative h-2.5 w-full overflow-hidden border-2 border-[var(--px-ink)] bg-[#0b0815] shadow-[inset_0_2px_0_rgba(0,0,0,0.65)]">
+      {/* Crisp Editorial Progress Bar */}
+      <div className="relative h-2 w-full overflow-hidden border border-[#C8BEA9] bg-[#E8DFCE]">
         <div
-          className="h-full transition-[width] duration-200"
-          style={{
-            width: `${stats.percent}%`,
-            backgroundImage: 'linear-gradient(90deg, #d97706 0%, #f59e0b 55%, #fde047 100%)',
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45)',
-          }}
+          className="h-full bg-[#1E6B52] transition-[width] duration-200"
+          style={{ width: `${stats.percent}%` }}
         />
-        <span className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-black/45" />
-        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/45" />
-        <span className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-black/45" />
+        <span className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-[#FFFDF8]/70" />
+        <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#FFFDF8]/70" />
+        <span className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-[#FFFDF8]/70" />
       </div>
     </div>
   );
@@ -2946,46 +3045,32 @@ function SynergyCodexCard({
 
   return (
     <div
-      className={`px-card flex flex-col justify-between overflow-hidden p-0 transition ${
+      className={`flex flex-col justify-between overflow-hidden border bg-[#FFFDF8] transition ${
         activeTier === 4
-          ? 'ring-2 ring-yellow-300/90'
+          ? 'border-[#8C5A14] ring-1 ring-[#8C5A14]'
           : activeTier === 2
-            ? 'ring-2 ring-emerald-400/80'
-            : ''
+            ? 'border-[#1E6B52] ring-1 ring-[#1E6B52]'
+            : 'border-[#D8CEBC]'
       }`}
-      style={{ borderColor: synergy.accent }}
     >
       <div>
         {/* Synergy Header Strip */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] px-3 py-2"
-          style={{
-            backgroundColor: synergy.badgeBg,
-            backgroundImage: `linear-gradient(180deg, ${synergy.badgeBg} 0%, rgba(16, 12, 26, 0.92) 100%)`,
-          }}
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFD6C5] bg-[#F1EADC] px-3 py-2"
+          style={{ borderLeftWidth: '4px', borderLeftColor: synergy.accent }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center border-2 bg-[#140e22]/90 shadow-[inset_0_2px_0_rgba(0,0,0,0.65),inset_0_-1px_0_rgba(255,255,255,0.2)]"
-              style={{ borderColor: synergy.accent }}
-            >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#C8BEA9] bg-[#FFFDF8]">
               <PixelUiIcon name={synergy.icon} size={20} />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h4 className="truncate text-sm font-black text-white">{synergy.name}</h4>
-                <span
-                  className="border px-1.5 py-0.5 text-[10px] font-black"
-                  style={{
-                    backgroundColor: 'rgba(9, 8, 15, 0.65)',
-                    borderColor: synergy.badgeBorder,
-                    color: synergy.badgeText,
-                  }}
-                >
+                <h4 className="truncate text-sm font-semibold text-[#1F1B16]">{synergy.name}</h4>
+                <span className="border border-[#5B3A6E]/40 bg-[#F4EEF7] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#5B3A6E]">
                   ◆ {synergy.tag}
                 </span>
               </div>
-              <div className="mt-0.5 truncate text-[10px] font-bold text-white/80">
+              <div className="mt-0.5 truncate text-[11px] text-[#6B6052]">
                 推荐职业：{synergy.recommendedClasses}
               </div>
             </div>
@@ -2993,20 +3078,20 @@ function SynergyCodexCard({
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             {activeTier > 0 ? (
-              <span className="px-plate border-emerald-400 text-[10px] text-emerald-200">
+              <span className="inline-flex items-center gap-1 border border-[#1E6B52] bg-[#EAF4EF] px-1.5 py-0.5 text-[11px] font-semibold text-[#1E6B52]">
                 <PixelUiIcon name="check" size={11} />
                 <span>★ 局内 {activeTier} 件激活</span>
               </span>
             ) : ownedCount > 0 ? (
-              <span className="px-plate border-sky-400/80 text-[10px] text-sky-200">
+              <span className="border border-[#2C4E73]/40 bg-[#EDF3F9] px-1.5 py-0.5 text-[11px] font-semibold text-[#2C4E73]">
                 <span>局内 {ownedCount}/2 待激活</span>
               </span>
             ) : null}
             <span
-              className={`border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+              className={`border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${
                 discoveredCount >= 2
-                  ? 'border-amber-300/85 bg-amber-900/75 text-amber-100'
-                  : 'border-slate-500/60 bg-black/55 text-slate-300'
+                  ? 'border-[#8C5A14]/50 bg-[#FBF3E2] text-[#8C5A14]'
+                  : 'border-[#D8CEBC] bg-[#FFFDF8] text-[#6B6052]'
               }`}
             >
               图鉴 {discoveredCount}/{synergy.relicIds.length}
@@ -3017,36 +3102,36 @@ function SynergyCodexCard({
         {/* Body */}
         <div className="space-y-2.5 p-3">
           {/* 2-Piece & 4-Piece Resonance Effects */}
-          <div className="space-y-1.5 border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)] p-2 text-[11px]">
+          <div className="space-y-1.5 border border-[#DFD6C5] bg-[#F8F3E8] p-2.5 text-[11px]">
             <div className="flex items-start gap-2">
               <span
-                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${
                   activeTier >= 2
-                    ? 'border-emerald-300 bg-emerald-900/85 text-emerald-100'
+                    ? 'border-[#1E6B52] bg-[#1E6B52] text-[#FAF6EE]'
                     : discoveredCount >= 2
-                      ? 'border-amber-400/80 bg-amber-900/75 text-amber-200'
-                      : 'border-slate-600/70 bg-slate-900/80 text-slate-400'
+                      ? 'border-[#8C5A14]/50 bg-[#FBF3E2] text-[#8C5A14]'
+                      : 'border-[#C8BEA9] bg-[#F1EADC] text-[#6B6052]'
                 }`}
               >
                 ★ 2件共鸣
               </span>
-              <span className="leading-snug font-bold text-[var(--px-fg)]">
+              <span className="leading-snug font-medium text-[#1F1B16]">
                 {synergy.tier2Desc}
               </span>
             </div>
             <div className="flex items-start gap-2">
               <span
-                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                className={`mt-0.5 shrink-0 border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none ${
                   activeTier === 4
-                    ? 'border-yellow-300 bg-yellow-800/90 text-yellow-100'
+                    ? 'border-[#8C5A14] bg-[#8C5A14] text-[#FAF6EE]'
                     : discoveredCount >= 4
-                      ? 'border-amber-300/85 bg-amber-900/80 text-amber-100'
-                      : 'border-slate-600/70 bg-slate-900/80 text-slate-400'
+                      ? 'border-[#8C5A14]/55 bg-[#F6E6C4] text-[#8C5A14]'
+                      : 'border-[#C8BEA9] bg-[#F1EADC] text-[#6B6052]'
                 }`}
               >
                 ✦ 4件满阶
               </span>
-              <span className="leading-snug font-bold text-[var(--px-fg)]">
+              <span className="leading-snug font-medium text-[#1F1B16]">
                 {synergy.tier4Desc}
               </span>
             </div>
@@ -3054,9 +3139,9 @@ function SynergyCodexCard({
 
           {/* Constituent Relic Recipe Slots */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-black text-[var(--px-muted)]">
+            <div className="flex items-center justify-between text-[11px] font-medium text-[#6B6052]">
               <span>构成圣物配方（点击跳转详情）</span>
-              <span className="font-mono text-amber-200">
+              <span className="font-mono font-semibold text-[#8C5A14]">
                 任意 2 / 4 件同系即生效
               </span>
             </div>
@@ -3065,6 +3150,7 @@ function SynergyCodexCard({
                 const isOwned = ownedSet.has(relic.id);
                 const isDiscovered = discoveredSet.has(relic.id);
                 const rarityMeta = RELIC_RARITY_META[relic.rarity];
+                const paperMeta = PAPER_RELIC_RARITY[relic.rarity];
 
                 return (
                   <button
@@ -3072,40 +3158,40 @@ function SynergyCodexCard({
                     type="button"
                     onClick={() => onInspectRelic(relic.name)}
                     title={`${relic.name}（${rarityMeta.label}）· ${relic.shortStat}`}
-                    className={`flex cursor-pointer items-center gap-1.5 border-2 px-2 py-1.5 text-left transition hover:brightness-115 ${
+                    className={`flex cursor-pointer items-center gap-1.5 border px-2 py-1.5 text-left transition ${
                       isOwned
-                        ? 'border-emerald-400 bg-emerald-950/55 text-emerald-100'
+                        ? 'border-[#1E6B52] bg-[#EAF4EF] text-[#1F1B16]'
                         : isDiscovered
-                          ? 'border-amber-400/85 bg-amber-950/35 text-amber-100'
-                          : 'border-slate-700/85 bg-[#0b0914]/90 text-slate-400'
+                          ? 'border-[#8C5A14]/55 bg-[#FBF3E2] text-[#1F1B16]'
+                          : 'border-[#D8CEBC] bg-[#F1EADC] text-[#6B6052]'
                     }`}
                   >
                     <div
-                      className={`relative flex h-6 w-6 shrink-0 items-center justify-center border bg-[#140e22] ${
+                      className={`relative flex h-6 w-6 shrink-0 items-center justify-center border bg-[#FFFDF8] ${
                         isOwned
-                          ? 'border-emerald-300'
+                          ? 'border-[#1E6B52]'
                           : isDiscovered
-                            ? 'border-amber-300/80'
-                            : 'border-slate-600/80'
+                            ? 'border-[#8C5A14]/55'
+                            : 'border-[#C8BEA9]'
                       }`}
                     >
                       <span className={isDiscovered ? '' : 'opacity-35 grayscale'}>
                         <PixelUiIcon name={RELIC_ICON_MAP[relic.id]} size={14} />
                       </span>
                       {!isDiscovered && (
-                        <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+                        <span className="absolute inset-0 flex items-center justify-center bg-[#F1EADC]/60">
                           <PixelUiIcon name="lock" size={10} />
                         </span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[11px] font-black leading-tight">
+                      <div className="truncate text-[11px] font-semibold leading-tight">
                         {relic.name}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[9px] font-bold">
+                      <div className="mt-0.5 flex items-center gap-1 text-[11px] font-medium leading-none">
                         <span
                           className="h-1.5 w-1.5 shrink-0"
-                          style={{ backgroundColor: rarityMeta.hex }}
+                          style={{ backgroundColor: paperMeta.inkHex }}
                         />
                         <span className="truncate opacity-85">
                           {isOwned ? '已持有' : isDiscovered ? `★ ${rarityMeta.label}` : '未收录'}
@@ -3119,13 +3205,13 @@ function SynergyCodexCard({
           </div>
 
           {/* Signature Pair Highlight */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 border border-[var(--px-ink)] bg-[#140e24]/90 px-2.5 py-1.5 text-[11px]">
-            <span className="font-black text-amber-300">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border border-[#DFD6C5] bg-[#F1EADC] px-2.5 py-1.5 text-[11px]">
+            <span className="font-semibold text-[#8C5A14]">
               ◆ 黄金双核 · {synergy.signaturePairTitle}
             </span>
             <span
-              className={`font-bold ${
-                pairDiscovered ? 'text-yellow-200' : 'text-slate-300'
+              className={`font-semibold ${
+                pairDiscovered ? 'text-[#1E6B52]' : 'text-[#5C5346]'
               }`}
             >
               {pairA.name} + {pairB.name}
@@ -3134,12 +3220,12 @@ function SynergyCodexCard({
           </div>
 
           {/* Practical Combat Tip */}
-          <div className="border-2 border-amber-500/45 bg-amber-950/30 px-2.5 py-1.5">
-            <div className="flex items-center gap-1 text-[10px] font-black text-amber-300">
+          <div className="border border-[#8C5A14]/40 bg-[#FBF3E2] px-2.5 py-1.5">
+            <div className="flex items-center gap-1 text-[11px] font-semibold text-[#8C5A14]">
               <PixelUiIcon name="guide" size={11} />
               <span>实战构筑技巧</span>
             </div>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-100/90">
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[#3D3122]">
               {synergy.combatTip}
             </p>
           </div>
@@ -3162,13 +3248,13 @@ function SynergyPill({
 }) {
   return (
     <span
-      className={`px-plate inline-flex items-center gap-1 ${
+      className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-semibold ${
         highlight
-          ? 'border-amber-400 text-amber-200'
-          : 'text-[var(--px-muted)]'
+          ? 'border-[#8C5A14]/50 bg-[#FBF3E2] text-[#8C5A14]'
+          : 'border-[#D8CEBC] bg-[#F1EADC] text-[#6B6052]'
       }`}
     >
-      <span className="text-[10px] opacity-80">{label}</span>
+      <span className="opacity-80">{label}</span>
       {icon && <PixelUiIcon name={icon} size={12} />}
       <span>{value}</span>
     </span>

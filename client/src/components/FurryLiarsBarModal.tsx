@@ -1135,12 +1135,19 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     };
   }, [clearAllTimers]);
 
-  // Fullscreen-first Escape handler
+  // Rules-first & Fullscreen-first Escape handler
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (showRules) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setShowRules(false);
+          return;
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1160,7 +1167,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     };
     window.addEventListener('keydown', handleKey, true);
     return () => window.removeEventListener('keydown', handleKey, true);
-  }, [open, onClose]);
+  }, [open, onClose, showRules]);
 
   const buildInitialSeats = useCallback((): SeatState[] => {
     const playerName = character.nickname?.trim() || '小镇旅人';

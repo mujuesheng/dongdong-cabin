@@ -1246,7 +1246,7 @@ export function K404LuxuryLoungeModal({
       player.stop(0.25);
       const prev = prevWorldBgmRef.current;
       prevWorldBgmRef.current = null;
-      if (!travelingOutRef.current && prev && !worldBgmEngine.getStatus().muted) {
+      if (!travelingOutRef.current && prev) {
         worldBgmEngine.playZone(prev.zone, prev.sky);
       }
     };

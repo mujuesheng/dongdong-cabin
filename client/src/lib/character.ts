@@ -620,7 +620,7 @@ export const PET_OUTFIT_OPTIONS: { id: PetOutfit; label: string; emoji: string }
   { id: 'scarf', label: '暖心红围巾', emoji: '' },
   { id: 'bowtie', label: '绅士小领结', emoji: '' },
   { id: 'crown', label: '迷你小皇冠', emoji: '' },
-  { id: 'hat', label: '魔法小礼帽', emoji: '' },
+  { id: 'hat', label: '魔法尖尖帽', emoji: '' },
   { id: 'shades', label: '酷炫像素墨镜', emoji: '' },
   { id: 'backpack', label: '探险小书包', emoji: '' },
   { id: 'tophat', label: '绅士小礼帽', emoji: '' },

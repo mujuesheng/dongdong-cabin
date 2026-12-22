@@ -1511,7 +1511,24 @@ export function PixelOutdoorWorld({
   const petHeartUntilRef = useRef<number>(0);
   const activeEmoteRef = useRef<ActivePlayerEmote | null>(null);
   const [emotePickerOpen, setEmotePickerOpen] = useState(false);
-  const [showAllTags, setShowAllTags] = useState(false);
+  const [showAllTags, setShowAllTags] = useState<boolean>(() => {
+    try {
+      return window.sessionStorage.getItem('furry_town_outdoor_show_tags_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('furry_town_outdoor_show_tags_v1', showAllTags ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [showAllTags]);
+  const toggleShowAllTags = () => {
+    setShowAllTags((v) => !v);
+  };
+  const [externalDialogOpen, setExternalDialogOpen] = useState<boolean>(false);
   const [storyCutsceneActive, setStoryCutsceneActive] = useState<boolean>(
     () => getActiveStoryCutscene().active
   );
@@ -1624,6 +1641,19 @@ export function PixelOutdoorWorld({
       window.removeEventListener('focus', syncPurification);
       window.removeEventListener('focus', syncGameplayLoop);
     };
+  }, []);
+
+  // Track external story/modal dialogs cleanly so farm seed bar hides whenever any top story dialogue overlay is open
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncExternalDialog = () => {
+      const hasDialog = Boolean(document.querySelector('[role="dialog"]'));
+      setExternalDialogOpen((prev) => (prev === hasDialog ? prev : hasDialog));
+    };
+    syncExternalDialog();
+    const obs = new MutationObserver(syncExternalDialog);
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
+    return () => obs.disconnect();
   }, []);
 
   // Live animation refs in 640x360 world coordinates
@@ -1962,7 +1992,22 @@ export function PixelOutdoorWorld({
     return () => window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncCutscene);
   }, []);
 
-  const clampZoneNpcsInBounds = (npcs: TownNpcRuntime[], currentZone: OutdoorZone): TownNpcRuntime[] => {
+  const clampZoneNpcsInBounds = (
+    npcs: TownNpcRuntime[],
+    currentZone: OutdoorZone,
+    currentSkyMode: SkyMode = skyMode
+  ): TownNpcRuntime[] => {
+    if (currentSkyMode !== 'night') {
+      for (const npc of npcs) {
+        if (npc.id === 'calico_gardener' && /细雨|下雨|听雨|雨/.test(npc.greeting)) {
+          npc.greeting =
+            '喵呜～微风吹过的时候最适合在花坛边打理花草，不管是晴天还是细雨，花瓣都透亮得很喵～';
+        } else if (npc.id === 'otter_painter' && /下雨|雨点|雨雾|雨/.test(npc.greeting)) {
+          npc.greeting =
+            '微风拂过绒溪水面泛起细碎银光，不管是晴天还是细雨，水彩都能画出最温柔的诗意！';
+        }
+      }
+    }
     if (currentZone === 'market') {
       for (const npc of npcs) {
         if (npc.id === 'raccoon_gacha') {
@@ -1973,6 +2018,33 @@ export function PixelOutdoorWorld({
           }
           if (npc.targetX < 126) {
             npc.targetX = 148;
+          }
+        }
+      }
+    } else if (currentZone === 'pond') {
+      // Strictly partition 团子 (west bank <= 238) and 凌巽 (east-central bank >= 318) -> >= 80px separation, zero nameplate overlap!
+      for (const npc of npcs) {
+        if (npc.id === 'otter_painter') {
+          npc.minX = 110;
+          npc.maxX = 238;
+          npc.homeX = Math.min(npc.homeX, 210);
+          if (npc.x > 238) {
+            npc.x = 186;
+            npc.facing = 'right';
+          }
+          if (npc.targetX > 238) {
+            npc.targetX = 180;
+          }
+        } else if (npc.id === 'lingxun') {
+          npc.minX = 318;
+          npc.maxX = 468;
+          npc.homeX = Math.max(npc.homeX, 356);
+          if (npc.x < 318) {
+            npc.x = 356;
+            npc.facing = 'left';
+          }
+          if (npc.targetX < 318) {
+            npc.targetX = 368;
           }
         }
       }
@@ -1988,9 +2060,9 @@ export function PixelOutdoorWorld({
       hideMingsu: character.species === 'mingsu',
       playerSpecies: character.species,
     };
-    npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone);
+    npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
     const id = window.setInterval(() => {
-      npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone);
+      npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
     }, 55000);
     return () => window.clearInterval(id);
   }, [zone, skyMode, character.species]);
@@ -2009,6 +2081,7 @@ export function PixelOutdoorWorld({
     setFishingModalOpen(false);
     setGachaModalOpen(false);
     setK404LoungeOpen(false);
+    setHovered(null);
     setNearbyId(null);
     setLockHintToast(null);
     if (zone !== 'station') {
@@ -2021,7 +2094,8 @@ export function PixelOutdoorWorld({
         hideMingsu: character.species === 'mingsu',
         playerSpecies: character.species,
       }),
-      zone
+      zone,
+      skyMode
     );
     hoveredNpcIdRef.current = null;
     clearFireworks();
@@ -2438,6 +2512,9 @@ export function PixelOutdoorWorld({
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
         clearGamepadDirs();
+        if (pathQueueRef.current.length > 0) pathQueueRef.current = [];
+        if (pendingActionRef.current) pendingActionRef.current = null;
+        av.moving = false;
       }
 
       if (activeCutscene.active) {
@@ -2482,6 +2559,26 @@ export function PixelOutdoorWorld({
               npc.x = 118;
               npc.facing = 'right';
               if (npc.targetX < 126) npc.targetX = 148;
+            }
+          }
+        }
+      } else if (s.zone === 'pond') {
+        for (const npc of npcsRef.current) {
+          if (npc.id === 'otter_painter') {
+            npc.minX = 110;
+            npc.maxX = 238;
+            if (npc.x > 238) {
+              npc.x = 238;
+              npc.facing = 'left';
+              if (npc.targetX > 230) npc.targetX = 176;
+            }
+          } else if (npc.id === 'lingxun') {
+            npc.minX = 318;
+            npc.maxX = 468;
+            if (npc.x < 318) {
+              npc.x = 318;
+              npc.facing = 'right';
+              if (npc.targetX < 326) npc.targetX = 376;
             }
           }
         }
@@ -2611,15 +2708,23 @@ export function PixelOutdoorWorld({
             consider('yardGarland', 442, 244, 56);
           }
         } else if (s.zone === 'pond') {
-          consider('pondBench', 414, 265);
-          consider('pondFish', 472, 260);
-          consider('pondFish', 362, 260);
+          let nearestPondNpcDist = Infinity;
+          for (const npc of npcsRef.current) {
+            const dNpc = Math.hypot(av.x - npc.x, av.y - npc.y);
+            if (dNpc < nearestPondNpcDist) nearestPondNpcDist = dNpc;
+          }
+          // When standing near 团子 / 老木 / 凌巽, suppress dock fishing [E] badge so NPC dialogue priority stays crystal clear!
+          if (nearestPondNpcDist > 68) {
+            consider('pondBench', 414, 265);
+            consider('pondFish', 472, 260);
+            consider('pondFish', 362, 260);
+          }
           if (s.hasAquarium) consider('aquarium', 192, 288);
         } else if (s.zone === 'farm') {
           consider('barnDoor', 112, 254);
           consider('windmillDoor', 510, 254);
           consider('farmBench', 592, 262);
-          consider('farmChicken', 464, 272);
+          consider('farmChicken', 166, 266);
           for (let idx = 0; idx < s.crops.length; idx++) {
             const col = idx % 3;
             const row = Math.floor(idx / 3);
@@ -2901,6 +3006,63 @@ export function PixelOutdoorWorld({
           entities.push({
             y: 244,
             draw: () => drawKoiWoodBench(ctx, 592, 252, 'park'),
+          });
+          // Animated crisp pixel Hen & hopping Baby Chick on left near the Red Barn (zero shadowBlur!)
+          entities.push({
+            y: 266,
+            draw: () => {
+              const peckCycle = (timeMs % 2400) / 2400;
+              const isPecking = peckCycle > 0.65 && peckCycle < 0.85;
+              const bob = Math.floor(timeMs / 420) % 2;
+              const hx = 160;
+              const hy = 260 + (isPecking ? 1.5 : bob * 0.5);
+              ctx.save();
+              ctx.fillStyle = 'rgba(11, 31, 20, 0.25)';
+              ctx.fillRect(hx - 6, 266, 13, 2);
+              ctx.fillStyle = '#f97316';
+              ctx.fillRect(hx - 2, 263, 1, 4);
+              ctx.fillRect(hx + 2, 263, 1, 4);
+              ctx.fillStyle = '#23140e';
+              ctx.fillRect(hx - 6, hy - 5, 13, 9);
+              ctx.fillStyle = '#f8fafc';
+              ctx.fillRect(hx - 5, hy - 4, 11, 7);
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(hx - 2, hy - 1, 6, 3);
+              // Tail plumes
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(hx + 5, hy - 6, 3, 4);
+              // Head + red comb + orange beak
+              const headY = hy - (isPecking ? 2 : 6);
+              ctx.fillStyle = '#23140e';
+              ctx.fillRect(hx - 8, headY - 3, 6, 6);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(hx - 7, headY - 2, 4, 4);
+              ctx.fillStyle = '#ef4444';
+              ctx.fillRect(hx - 7, headY - 4, 3, 2);
+              ctx.fillStyle = '#f97316';
+              ctx.fillRect(hx - 10, headY - 1, 2, 2);
+              ctx.fillStyle = '#18181b';
+              ctx.fillRect(hx - 6, headY - 1, 1, 1);
+              // Tiny hopping yellow chick beside hen
+              const hopPhase = Math.max(0, Math.sin(timeMs / 240));
+              const chickHop = hopPhase > 0.55 ? -Math.round((hopPhase - 0.55) * 7) : 0;
+              const cx0 = 175;
+              const cy0 = 263 + chickHop;
+              ctx.fillStyle = 'rgba(11, 31, 20, 0.22)';
+              ctx.fillRect(cx0 - 3, 266, 6, 2);
+              ctx.fillStyle = '#f97316';
+              ctx.fillRect(cx0 - 1, 265, 1, 2);
+              ctx.fillRect(cx0 + 1, 265, 1, 2);
+              ctx.fillStyle = '#422006';
+              ctx.fillRect(cx0 - 4, cy0 - 3, 8, 6);
+              ctx.fillStyle = '#facc15';
+              ctx.fillRect(cx0 - 3, cy0 - 2, 6, 4);
+              ctx.fillStyle = '#f97316';
+              ctx.fillRect(cx0 - 5, cy0, 2, 1);
+              ctx.fillStyle = '#18181b';
+              ctx.fillRect(cx0 - 2, cy0 - 1, 1, 1);
+              ctx.restore();
+            },
           });
         } else if (s.zone === 'pond') {
           entities.push({
@@ -3358,6 +3520,21 @@ export function PixelOutdoorWorld({
         const dlg = getNpcDialogue(hitNpc, skyMode);
         const friendId = resolveFriendBondId(hitNpc.id);
         let finalDialogueText = dlg.text;
+        if (skyMode !== 'night') {
+          const giftSuffixMatch = finalDialogueText.match(/（每日初次问候奖励：[^）]*）$/);
+          const preservedGiftSuffix = giftSuffixMatch ? giftSuffixMatch[0] : '';
+          if (
+            hitNpc.id === 'calico_gardener' &&
+            /这场细雨|绵绵细雨|下雨|听雨/.test(finalDialogueText)
+          ) {
+            finalDialogueText = `喵呜～微风吹过的时候最适合在花坛边打理花草，不管是晴天还是细雨，泥土松软、花瓣透亮的样子都让人想在树荫下打个盹喵～${preservedGiftSuffix}`;
+          } else if (
+            hitNpc.id === 'otter_painter' &&
+            /下雨天|雨点|雨雾|下雨/.test(finalDialogueText)
+          ) {
+            finalDialogueText = `不管是晴天还是细雨，画水彩最迷人的都是水分与光影的晕染——微风拂过绒溪水面时，调出来的湖蓝色最有诗意啦！${preservedGiftSuffix}`;
+          }
+        }
         if (friendId) {
           const congratLine =
             getDynamicFriendCongratLine(friendId, character.nickname) ??
@@ -3932,18 +4109,18 @@ export function PixelOutdoorWorld({
 
   const handlePetFarmChicken = () => {
     setDialogue(null);
-    walkThenTrigger(462, 278, () => {
+    walkThenTrigger(166, 276, () => {
       soundEngine.playCatMeow();
       startPhysicalAction({
         kind: 'pet_cuddle',
-        x: 462,
-        y: 278,
-        facing: 'right',
+        x: 166,
+        y: 276,
+        facing: 'left',
         startedAt: performance.now(),
         durationMs: 850,
         label:'逗逗农场小鸡',
       });
-      interactionVfxRef.current.spawnHeartBurst(468, 260, 6,'咯咯哒！小鸡开心蹦起来啦～');
+      interactionVfxRef.current.spawnHeartBurst(166, 256, 6,'咯咯哒！小鸡开心蹦起来啦～');
     });
   };
 
@@ -4421,10 +4598,10 @@ export function PixelOutdoorWorld({
       return;
     }
 
-    // Priority 2 (<=64px): Nearby wandering/standing Town NPC —
+    // Priority 2 (<=64px, or <=76px in pond so NPCs like 团子 always beat dock fishing): Nearby wandering/standing Town NPC —
     // EXCEPT in Night Market when standing closer to a building doorway (e.g. 进拉面馆内) than to wandering 叮当!
     let nearestNpc: TownNpcRuntime | null = null;
-    let nearestNpcDist = 64;
+    let nearestNpcDist = zone === 'pond' ? 76 : 64;
     for (const npc of npcsRef.current) {
       const dist = Math.hypot(npc.x - av.x, npc.y - av.y);
       if (dist <= nearestNpcDist) {
@@ -4519,7 +4696,7 @@ export function PixelOutdoorWorld({
         )
       );
       consider(592, 262, handleSitFarmBench);
-      consider(464, 272, handlePetFarmChicken);
+      consider(166, 266, handlePetFarmChicken);
       let nearPlotIdx = -1;
       let nearPlotDist = 64;
       let nearRipeIdx = -1;
@@ -5099,7 +5276,7 @@ export function PixelOutdoorWorld({
               {renderOutdoorTag({
                 id: 'windmillDoor',
                 cx: 510,
-                y: 146,
+                y: 194,
                 text:'进入风车塔',
                 fill: '#fef3c7',
                 stroke: '#92400e',
@@ -5135,11 +5312,11 @@ export function PixelOutdoorWorld({
                 text:'观风车长椅',
                 onClick: handleSitFarmBench,
               })}
-              {/* Animated Pixel Hen & Chick (drawn x=452..480, y=253..274) */}
+              {/* Animated Pixel Hen & Chick near left Red Barn (drawn cx=166, y=260..267) */}
               <rect
-                x="450"
-                y="250"
-                width="36"
+                x="148"
+                y="246"
+                width="38"
                 height="28"
                 fill="transparent"
                 className="cursor-pointer"
@@ -5149,8 +5326,8 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'farmChicken',
-                cx: 468,
-                y: 238,
+                cx: 166,
+                y: 236,
                 text:'逗小鸡',
                 onClick: handlePetFarmChicken,
               })}
@@ -5186,7 +5363,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('pondBench')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleSitPondDock}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleSitPondDock();
+                }}
               />
               {/* Fishing Pier Tackle & Casting Zone (right tackle + left pier deck x=344..386, y=244..272 + upper casting strip) */}
               <rect
@@ -5198,7 +5383,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('pondFish')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleCastFishing}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleCastFishing();
+                }}
               />
               <rect
                 x="344"
@@ -5209,7 +5402,15 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('pondFish')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleCastFishing}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleCastFishing();
+                }}
               />
               <rect
                 x="344"
@@ -5220,11 +5421,19 @@ export function PixelOutdoorWorld({
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('pondFish')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleCastFishing}
+                onClick={(e) => {
+                  const svg = e.currentTarget.ownerSVGElement;
+                  const hitNpc = svg ? findHitNpcAtClient(svg, e.clientX, e.clientY) : null;
+                  if (hitNpc) {
+                    triggerNpcInteraction(hitNpc);
+                    return;
+                  }
+                  handleCastFishing();
+                }}
               />
               {renderOutdoorTag({
                 id: 'pondBench',
-                cx: 404,
+                cx: 394,
                 y: 230,
                 text:'栈台小坐·打水漂',
                 fill: '#e0f2fe',
@@ -5234,9 +5443,12 @@ export function PixelOutdoorWorld({
               })}
               {renderOutdoorTag({
                 id: 'pondFish',
-                cx: 468,
-                y: 176,
-                text:'开始垂钓',
+                cx: 506,
+                y: 186,
+                text:'垂钓栈台·钓鱼',
+                fill: '#dbeafe',
+                stroke: '#1d4ed8',
+                textColor: '#1e3a8a',
                 onClick: handleCastFishing,
               })}
               {onOpenAquarium &&
@@ -5745,8 +5957,8 @@ export function PixelOutdoorWorld({
               />
               {renderOutdoorTag({
                 id: 'marketRamenDoor',
-                cx: 86,
-                y: 236,
+                cx: 112,
+                y: 174,
                 text:'进拉面馆内',
                 fill: '#ffedd5',
                 stroke: '#9a3412',
@@ -6063,12 +6275,13 @@ export function PixelOutdoorWorld({
               type="button"
               onClick={() => {
                 soundEngine.playClick();
-                setShowAllTags((v) => !v);
+                toggleShowAllTags();
               }}
-              data-active={showAllTags}
+              data-active={showAllTags ? 'true' : 'false'}
+              aria-pressed={showAllTags}
               aria-label="切换标签显示"
               title={showAllTags ? '隐藏标签' : '显示标签'}
-              className="px-btn px-btn-icon"
+              className={`px-btn px-btn-icon ${showAllTags ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="compass" size={14} />
             </button>
@@ -6097,8 +6310,8 @@ export function PixelOutdoorWorld({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            data-px-theme={zone === 'market' || zone === 'station' ? 'lantern' : 'cabin'}
-            className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/55 md:items-start md:justify-end md:bg-black/25 md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
+            data-px-theme="cabin"
+            className="safe-modal-pad fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-[2px] md:items-start md:justify-end md:bg-black/65 md:backdrop-blur-[2px] md:pt-[max(3.5rem,calc(var(--safe-top)+3rem))] md:pr-[max(0.875rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
                 setMobileMenuOpen(false);
@@ -6111,7 +6324,8 @@ export function PixelOutdoorWorld({
           >
             <div
               data-no-fullscreen="true"
-              className="px-modal safe-pb max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
+              className="px-modal safe-pb !animate-none !opacity-100 !bg-[#f6e6c4] !text-[#3b210e] max-h-[min(86dvh,calc(100dvh-24px))] md:max-h-[calc(100dvh-4.5rem)] w-full max-w-md [@media(max-height:520px)]:max-h-[calc(100dvh-16px)] [@media(max-height:520px)]:max-w-lg"
+              style={{ backgroundColor: '#f6e6c4', opacity: 1, animation: 'none' }}
               onMouseDown={(e) => e.stopPropagation()}
             >
             <div className="px-modal-head flex-nowrap">
@@ -6135,7 +6349,7 @@ export function PixelOutdoorWorld({
               </button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-3 [@media(max-height:520px)]:p-2">
+            <div className="min-h-0 flex-1 overflow-y-auto bg-[#f6e6c4] p-3 [@media(max-height:520px)]:p-2">
               {hasMobileBadge && (
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-2 border-rose-400/70 bg-rose-50/95 px-2.5 py-2 text-[11px] font-black text-rose-950 shadow-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -6575,12 +6789,13 @@ export function PixelOutdoorWorld({
           type="button"
           onClick={() => {
             soundEngine.playClick();
-            setShowAllTags((v) => !v);
+            toggleShowAllTags();
           }}
-          data-active={showAllTags}
+          data-active={showAllTags ? 'true' : 'false'}
+          aria-pressed={showAllTags}
           title={showAllTags ? '隐藏场景标签' : '显示场景标签'}
           aria-label="切换标签显示"
-          className="px-btn px-btn-icon"
+          className={`px-btn px-btn-icon ${showAllTags ? 'px-btn-accent' : ''}`}
         >
           <PixelUiIcon name="compass" size={14} />
         </button>
@@ -6963,14 +7178,24 @@ export function PixelOutdoorWorld({
                 const dialogueFriendId = dialogue.npcId
                   ? resolveFriendBondId(dialogue.npcId)
                   : null;
+                const isLockDialogue =
+                  dialogue.speaker.includes('尚未解锁') || dialogue.speaker.includes('未解锁');
                 const showYardDuoCameo =
                   zone === 'yard' &&
                   (dialogueFriendId === 'dongdong' || dialogueFriendId === 'cuicuisha');
                 const showOutdoorTeaCameo =
                   dialogueFriendId === 'mingsu' || dialogueFriendId === 'lingxun';
-                const showMarketRivalryCameo = zone === 'market';
-                const showOnsenBanterCameo = zone === 'hotspring';
-                const showStationClockCameo = zone === 'station';
+                const showMarketRivalryCameo =
+                  zone === 'market' &&
+                  !isLockDialogue &&
+                  (dialogueFriendId === 'ramian' ||
+                    dialogueFriendId === 'mingsu' ||
+                    dialogue.npcId === 'ramian' ||
+                    dialogue.npcId === 'mingsu' ||
+                    dialogue.speaker.includes('拉面') ||
+                    dialogue.speaker.includes('汤头'));
+                const showOnsenBanterCameo = zone === 'hotspring' && !isLockDialogue;
+                const showStationClockCameo = zone === 'station' && !isLockDialogue;
                 const hasActionBtn = Boolean(dialogue.actionLabel && dialogue.onAction);
 
                 if (
@@ -7105,7 +7330,13 @@ export function PixelOutdoorWorld({
           </div>
         </div>
       )}
-      {zone === 'farm' && !dialogue && (
+      {zone === 'farm' &&
+        !dialogue &&
+        !storyCutsceneActive &&
+        !activeCameo &&
+        !externalDialogOpen &&
+        !mobileMenuOpen &&
+        !emotePickerOpen && (
         <FarmSeedBar
           farmState={farmState}
           honeyCoins={honeyCoins}

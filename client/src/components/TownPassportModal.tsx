@@ -78,9 +78,11 @@ import {
   loadWorldLoreState,
 } from '../lib/storyArcs/worldLoreEggs';
 import {
+  EXPLORER_RANK_META,
   PASSPORT_TITLES,
   computePassportProfile,
   saveEquippedTitleId,
+  type ExplorerRank,
   type PassportProfile,
   type PassportRadarAxis,
   type PassportRadarAxisKey,
@@ -388,6 +390,51 @@ function drawPassportRadarChart(
   }
 }
 
+function resolveAlignedExplorerRank(totalScore: number): ExplorerRank {
+  if (totalScore >= 500) return 'SSS';
+  if (totalScore >= 400) return 'S';
+  if (totalScore >= 300) return 'A';
+  if (totalScore >= 200) return 'B';
+  if (totalScore >= 120) return 'C';
+  if (totalScore >= 50) return 'D';
+  return 'E';
+}
+
+function alignArcadeRadarProfile(raw: PassportProfile): PassportProfile {
+  const { arcadeTotalStars, arcadePlayedGames } = raw.mastery;
+  if (arcadeTotalStars <= 0 && arcadePlayedGames <= 0) return raw;
+
+  const masteryFloor = Math.min(45, arcadeTotalStars * 6 + arcadePlayedGames * 2);
+  let changed = false;
+  const alignedAxes: readonly PassportRadarAxis[] = raw.axes.map((axis) => {
+    if (axis.key !== 'arcade') return axis;
+    const nextScore = Math.max(axis.score, masteryFloor);
+    const masteryNote = `已游玩 ${arcadePlayedGames} 款 · ★${arcadeTotalStars}`;
+    const nextDetail = axis.detail.includes('★')
+      ? axis.detail
+      : `${masteryNote} · ${axis.detail}`;
+    if (nextScore !== axis.score || nextDetail !== axis.detail) {
+      changed = true;
+      return { ...axis, score: nextScore, detail: nextDetail };
+    }
+    return axis;
+  });
+
+  if (!changed) return raw;
+  const totalScore = Math.min(
+    600,
+    alignedAxes.reduce((sum, axis) => sum + axis.score, 0)
+  );
+  const rank = resolveAlignedExplorerRank(totalScore);
+  return {
+    ...raw,
+    axes: alignedAxes,
+    totalScore,
+    rank,
+    rankMeta: EXPLORER_RANK_META[rank],
+  };
+}
+
 export function TownPassportModal({
   open,
   character,
@@ -396,7 +443,7 @@ export function TownPassportModal({
   onOpenBackup,
 }: TownPassportModalProps) {
   const [profile, setProfile] = useState<PassportProfile>(() =>
-    computePassportProfile()
+    alignArcadeRadarProfile(computePassportProfile())
   );
   const [activeTab, setActiveTab] = useState<PassportTabId>('story');
   const [storySubTab, setStorySubTab] = useState<
@@ -431,7 +478,7 @@ export function TownPassportModal({
   const actionToastTimerRef = useRef<number | null>(null);
 
   const refreshProfile = useCallback(() => {
-    setProfile(computePassportProfile());
+    setProfile(alignArcadeRadarProfile(computePassportProfile()));
     setCameoSave(loadFriendCameoSave());
     setLoopVersion((v) => v + 1);
   }, []);
@@ -1174,10 +1221,12 @@ export function TownPassportModal({
                     className="pointer-events-none absolute top-0 right-0 left-0 h-[3px]"
                     style={{ backgroundColor: fb.accent }}
                   />
-                  <div className="flex items-center justify-between gap-1 pt-0.5">
-                    <span className="truncate text-xs font-bold text-[#1f1b16]">
+                  <div className="pt-0.5">
+                    <div className="text-xs leading-tight font-bold whitespace-nowrap text-[#1f1b16]">
                       {fb.shortName}
-                    </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-[11px] font-medium">
                     <span
                       className={`shrink-0 px-1 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                         fb.isMaxBond
@@ -1187,20 +1236,13 @@ export function TownPassportModal({
                     >
                       Lv.{fb.level}
                     </span>
-                  </div>
-                  <div
-                    className={`truncate text-[11px] font-medium ${
-                      fb.isMaxBond ? 'text-[#8c5a14]' : 'text-[#786c5c]'
-                    }`}
-                  >
-                    {fb.isMaxBond ? (
-                      <span className="inline-flex items-center gap-0.5 font-semibold">
-                        <span className="text-[#8c5a14]">★</span>
-                        <span>满绊信物</span>
-                      </span>
-                    ) : (
-                      <span>Lv.5 解锁信物</span>
-                    )}
+                    <span
+                      className={`truncate ${
+                        fb.isMaxBond ? 'font-semibold text-[#8c5a14]' : 'text-[#786c5c]'
+                      }`}
+                    >
+                      {fb.isMaxBond ? '★信物' : '待解锁'}
+                    </span>
                   </div>
                 </button>
               ))}
@@ -1227,7 +1269,7 @@ export function TownPassportModal({
                       ref={portraitCanvasRef}
                       width={PORTRAIT_LOGICAL_W * PORTRAIT_SCALE}
                       height={PORTRAIT_LOGICAL_H * PORTRAIT_SCALE}
-                      className="block h-[108px] w-[176px] max-w-full border border-[#cbbda6]"
+                      className="block h-[92px] w-[150px] max-w-full border border-[#cbbda6] [[data-px-fullscreen=true]_&]:h-[108px] [[data-px-fullscreen=true]_&]:w-[176px]"
                       style={{ imageRendering: 'pixelated' }}
                     />
                     {/* Official Vermilion Wax-Ink Passport Stamp */}
@@ -1238,9 +1280,9 @@ export function TownPassportModal({
 
                   {/* Nickname + Golden Explorer Rank Crest */}
                   <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-semibold tracking-wider text-[#786c5c] uppercase">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 overflow-hidden">
+                        <div className="truncate text-[10px] font-semibold tracking-[0.06em] text-[#786c5c] uppercase">
                           ADVENTURER
                         </div>
                         <h3 className="mt-0.5 truncate text-lg font-bold text-[#1f1b16]">
@@ -1253,7 +1295,7 @@ export function TownPassportModal({
                         className="flex h-12 w-12 shrink-0 flex-col items-center justify-center border border-[#c9a259] bg-[#fdf7ea]"
                         title={`探险等级：${profile.rank} · ${profile.rankMeta.label}`}
                       >
-                        <span className="text-[11px] leading-none font-semibold text-[#8c5a14]">
+                        <span className="text-[10px] leading-none font-semibold text-[#8c5a14]">
                           RANK
                         </span>
                         <span className="mt-0.5 text-base leading-none font-bold text-[#1f1b16]">
@@ -1262,18 +1304,19 @@ export function TownPassportModal({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5c5346]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[#5c5346]">
                       <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <PixelUiIcon name="paw" size={12} />
                         <span>{speciesMeta?.label ?? '旅人'}</span>
                       </span>
-                      <span className="text-[#cbbda6]">·</span>
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                        <PixelUiIcon name="pet" size={12} />
-                        <span>
-                          {pet.name} Lv.{profile.petLevel}
+                      {pet.name.trim().length > 0 && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <PixelUiIcon name="pet" size={12} />
+                          <span>
+                            {pet.name.trim()} Lv.{profile.petLevel}
+                          </span>
                         </span>
-                      </span>
+                      )}
                     </div>
                   </div>
                 </div>

@@ -64,6 +64,7 @@ interface AudioDeck {
   trackId: string | null;
   url: string;
   usingFallback: boolean;
+  loadToken: number;
   fadeTimer: number | null;
   remoteTimer: number | null;
   onError: (() => void) | null;
@@ -120,6 +121,7 @@ export class StudioAudioPlayer {
         trackId: null,
         url: '',
         usingFallback: false,
+        loadToken: 0,
         fadeTimer: null,
         remoteTimer: null,
         onError: null,
@@ -205,6 +207,7 @@ export class StudioAudioPlayer {
   }
 
   private resetDeck(deck: AudioDeck): void {
+    deck.loadToken += 1;
     this.clearFade(deck);
     this.clearDeckHandlers(deck);
     try {
@@ -294,6 +297,7 @@ export class StudioAudioPlayer {
     const inDeck = decks[nextIdx];
     const fadeSec = Math.max(0.05, crossfadeSec);
 
+    this.clearDeckHandlers(outDeck);
     if (outDeck.trackId !== null) {
       this.fadeDeck(outDeck, 0, fadeSec, true);
     }
@@ -323,6 +327,8 @@ export class StudioAudioPlayer {
     this.clearFade(deck);
     this.clearDeckHandlers(deck);
 
+    deck.loadToken += 1;
+    const token = deck.loadToken;
     deck.trackId = trackId;
     deck.url = url;
     deck.usingFallback = isFallbackAttempt;
@@ -330,7 +336,16 @@ export class StudioAudioPlayer {
     deck.audio.volume = 0;
 
     const triggerFallback = () => {
-      if (deck.trackId !== trackId || isFallbackAttempt || !fallbackUrl || fallbackUrl === url) {
+      if (
+        !this.isPlaying ||
+        !this.decks ||
+        this.decks[this.activeIdx] !== deck ||
+        deck.loadToken !== token ||
+        deck.trackId !== trackId ||
+        isFallbackAttempt ||
+        !fallbackUrl ||
+        fallbackUrl === url
+      ) {
         return;
       }
       this.usingFallback = true;
@@ -359,7 +374,7 @@ export class StudioAudioPlayer {
     if (!isFallbackAttempt && fallbackUrl && isRemoteUrl(url)) {
       deck.remoteTimer = window.setTimeout(() => {
         deck.remoteTimer = null;
-        if (deck.trackId === trackId && deck.audio.readyState < 2) {
+        if (deck.loadToken === token && deck.trackId === trackId && deck.audio.readyState < 2) {
           triggerFallback();
         }
       }, REMOTE_TIMEOUT_MS);
@@ -382,9 +397,11 @@ export class StudioAudioPlayer {
             !this.isPlaying ||
             !this.decks ||
             this.decks[this.activeIdx] !== deck ||
-            deck.trackId !== trackId
+            deck.loadToken !== token
           ) {
-            this.resetDeck(deck);
+            if (deck.loadToken === token) {
+              this.resetDeck(deck);
+            }
             return;
           }
           this.pendingUnlock = false;
@@ -396,9 +413,11 @@ export class StudioAudioPlayer {
             !this.isPlaying ||
             !this.decks ||
             this.decks[this.activeIdx] !== deck ||
-            deck.trackId !== trackId
+            deck.loadToken !== token
           ) {
-            this.resetDeck(deck);
+            if (deck.loadToken === token) {
+              this.resetDeck(deck);
+            }
             return;
           }
           const name = (err as { name?: string } | null)?.name ?? '';
@@ -422,7 +441,7 @@ export class StudioAudioPlayer {
 
     const active = decks[this.activeIdx];
     if (this.isPlaying && active.trackId && active.audio.paused) {
-      const activeTrackId = active.trackId;
+      const token = active.loadToken;
       const p = active.audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
@@ -430,9 +449,11 @@ export class StudioAudioPlayer {
             !this.isPlaying ||
             !this.decks ||
             this.decks[this.activeIdx] !== active ||
-            active.trackId !== activeTrackId
+            active.loadToken !== token
           ) {
-            this.resetDeck(active);
+            if (active.loadToken === token) {
+              this.resetDeck(active);
+            }
             return;
           }
           this.pendingUnlock = false;
@@ -443,9 +464,11 @@ export class StudioAudioPlayer {
             !this.isPlaying ||
             !this.decks ||
             this.decks[this.activeIdx] !== active ||
-            active.trackId !== activeTrackId
+            active.loadToken !== token
           ) {
-            this.resetDeck(active);
+            if (active.loadToken === token) {
+              this.resetDeck(active);
+            }
             return;
           }
           this.pendingUnlock = true;
@@ -470,6 +493,7 @@ export class StudioAudioPlayer {
     const decks = this.decks;
     if (decks) {
       for (const deck of decks) {
+        this.clearDeckHandlers(deck);
         if (deck.trackId !== null || !deck.audio.paused) {
           this.fadeDeck(deck, 0, Math.max(0.03, fadeSec), true);
         } else {

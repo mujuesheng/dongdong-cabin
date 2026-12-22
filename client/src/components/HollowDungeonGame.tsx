@@ -2206,6 +2206,10 @@ export function HollowDungeonGame({
         window.clearTimeout(victoryCertTimerRef.current);
         victoryCertTimerRef.current = null;
       }
+      if (soulRejectTimerRef.current !== null) {
+        window.clearTimeout(soulRejectTimerRef.current);
+        soulRejectTimerRef.current = null;
+      }
       unsub();
       window.removeEventListener('pointerdown', unlockOnce);
       window.removeEventListener('keydown', unlockOnce);
@@ -2570,19 +2574,14 @@ export function HollowDungeonGame({
     if (typeof window === 'undefined') return false;
     try {
       const saved = localStorage.getItem(TOUCH_PREF_STORAGE_KEY);
-      if (saved === '1') return true;
-      if (saved === '0') return false;
+      if (saved === '1' || saved === 'true') return true;
+      if (saved === '0' || saved === 'false') return false;
     } catch {
       // ignore storage failures
     }
-    const hasCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-    const maxTouchPoints = typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0;
-    // Fine-pointer desktop with zero touch points NEVER auto-enables virtual touch joysticks
-    if (!hasCoarsePointer && maxTouchPoints === 0) {
-      return false;
-    }
-    const coarseOnly = hasCoarsePointer && !window.matchMedia('(hover: hover)').matches;
-    return coarseOnly || (maxTouchPoints > 0 && window.innerWidth < 900);
+    // Only default virtual touch controls ON when the device actually has a coarse primary touch pointer;
+    // never auto-enable on desktop fine-pointer browsers simply because viewport or stage width is compact.
+    return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
   };
   const [touchControlsEnabled, setTouchControlsEnabled] = useState<boolean>(
     detectTouchOrCompactViewport
@@ -3945,7 +3944,9 @@ export function HollowDungeonGame({
     const oy = opts.originScreenY ?? Math.max(40, Math.min(VIEW_H - 40, sim.py - 18 - sim.camRenderY));
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
     sim.vx = 0;
     sim.vy = 0;
     sim.dashMs = 0;
@@ -4008,6 +4009,16 @@ export function HollowDungeonGame({
     sim.invulnMs = 0;
     sim.dashInvulnMs = 0;
     sim.deathSequence = null;
+    sim.perfectDodgeSlowMoMs = 0;
+    sim.perfectDodgeCooldownMs = 0;
+    sim.perfectDodgeCounterMs = 0;
+    sim.bossKillSlowMoMs = 0;
+    sim.whipSpeedBuffMs = 0;
+    sim.whipCritBonusMs = 0;
+    sim.whipCritBonus = 0;
+    sim.bossShockwaves = [];
+    sim.perfectDodgeRings = [];
+    sim.trophyLifted = false;
     if (!inFloorTransitionSwapRef.current) {
       sim.floorTransition = null;
       setWebGL2ManualTransition(canvasRef.current, null);
@@ -4841,7 +4852,9 @@ export function HollowDungeonGame({
 
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
     sim.arrivalBeamMs = 520;
     syncUnopenedChestRooms();
 
@@ -4937,6 +4950,7 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    sim.runElapsedMs = 0;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -4983,7 +4997,9 @@ export function HollowDungeonGame({
     setRoomsWithUnopenedChest([]);
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -5155,7 +5171,9 @@ export function HollowDungeonGame({
     sim.checkpointY = startY;
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     enterRoom(pkMap.startRoomId, startX, startY, 0, 0, pkMap, freshProg);
     setHud({
@@ -5494,6 +5512,7 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    sim.runElapsedMs = 0;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -5526,7 +5545,9 @@ export function HollowDungeonGame({
     sim.hiredMercenary = null;
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -5697,6 +5718,7 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    sim.runElapsedMs = 0;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -5724,7 +5746,9 @@ export function HollowDungeonGame({
     sim.brokenDestructibleIds.clear();
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -6075,6 +6099,7 @@ export function HollowDungeonGame({
 
     const sim = simRef.current;
     resetTransientFloorAndRunState(sim);
+    sim.runElapsedMs = 0;
     sim.maxHp = startMaxHp;
     sim.hp = startMaxHp;
     sim.shieldCharges = startShields;
@@ -6107,7 +6132,9 @@ export function HollowDungeonGame({
     sim.hiredMercenary = null;
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     if (clsId === 'summoner') {
       const staffId = cls.secondaryStarterWeaponId ?? 'finchStaff';
@@ -6415,7 +6442,9 @@ export function HollowDungeonGame({
     sim.checkpointY = 372;
     sim.keys.clear();
     sim.justPressed.clear();
+    kbHeldCodesRef.current.clear();
     clearAllTouchInputs();
+    clearAllGamepadInputs();
 
     enterRoom(courtyardRoom.id, 210, 372, 0, 0, trainingMap, freshProg);
     sim.secretWall = null;
@@ -6705,6 +6734,14 @@ export function HollowDungeonGame({
           skipCutscene(simRef.current.cam);
           return;
         }
+        e.preventDefault();
+        simRef.current.keys.clear();
+        simRef.current.justPressed.clear();
+        kbHeldCodesRef.current.clear();
+        clearAllTouchInputs();
+        clearAllGamepadInputs();
+        setMenuOpen(true);
+        return;
       }
       if (mapExpandedRef.current) return;
 
@@ -7933,7 +7970,7 @@ export function HollowDungeonGame({
 
         // Record statue light-up in Hall of Gods whenever ANY biome Boss is defeated!
         const hogElapsed = hallOfGodsRef.current.active
-          ? Math.max(1000, performance.now() - hallOfGodsRef.current.startedAtMs)
+          ? Math.max(1000, sim.runElapsedMs)
           : Math.max(5000, sim.runElapsedMs);
         const hogResult = recordHallOfGodsClear(
           hallOfGodsRef.current.active ? hallOfGodsRef.current.biomeId : map.biome.id,
@@ -8858,7 +8895,17 @@ export function HollowDungeonGame({
       const room: RoguelikeRoomDef = map.rooms[sim.roomId] ?? map.rooms[map.startRoomId];
       const prog = floorProgressRef.current;
 
+      const externalDialogPaused = hasExternalDialog();
+      if (externalDialogPaused) {
+        sim.keys.clear();
+        sim.justPressed.clear();
+        kbHeldCodesRef.current.clear();
+        clearAllTouchInputs();
+        clearAllGamepadInputs();
+      }
+
       if (
+        externalDialogPaused ||
         showClassSelectRef.current ||
         showKeybindsRef.current ||
         editingTouchLayoutRef.current ||
@@ -14110,6 +14157,9 @@ export function HollowDungeonGame({
             sim.hp = 0;
             sim.keys.clear();
             sim.justPressed.clear();
+            kbHeldCodesRef.current.clear();
+            clearAllTouchInputs();
+            clearAllGamepadInputs();
             const reachedFloor = endlessTowerRef.current.floor;
             const bestFloor = Math.max(endlessTowerRef.current.bestFloor, loadEndlessBestFloor());
             const summary = {
@@ -17994,10 +18044,10 @@ export function HollowDungeonGame({
                 const spellRejected = soulRejectPulse?.kind === 'spell';
                 const healRejected = soulRejectPulse?.kind === 'heal';
                 return (
-                  <div className="flex flex-col gap-0.5 font-mono text-[9.5px] font-black leading-none">
+                  <div className="flex flex-col gap-0.5 font-mono text-[10.5px] font-black leading-none">
                     <span
                       title={`灵魂冲击波：按 ${getActionShortLabel(keybinds, 'spell')} 消耗 25 灵魂`}
-                      className={`inline-flex items-center justify-between gap-1 rounded-[2px] border px-1 py-0.5 transition-colors ${
+                      className={`inline-flex items-center justify-between gap-1.5 rounded-[2px] border px-1.5 py-0.5 transition-colors ${
                         spellRejected
                           ? 'border-rose-400 bg-rose-950/90 text-rose-200'
                           : spellReady
@@ -18005,7 +18055,7 @@ export function HollowDungeonGame({
                             : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
                       }`}
                     >
-                      <span>{spellKeyTxt}</span>
+                      <span>魂技·{spellKeyTxt}</span>
                       <span className={spellReady ? 'text-cyan-300' : 'text-slate-500'}>25</span>
                     </span>
                     <span
@@ -18014,7 +18064,7 @@ export function HollowDungeonGame({
                           ? '断泉之锁生效：禁止灵魂回血'
                           : `凝聚灵魂回血：按 ${getActionShortLabel(keybinds, 'heal')} 消耗 33 灵魂恢复 1 格生命`
                       }
-                      className={`inline-flex items-center justify-between gap-1 rounded-[2px] border px-1 py-0.5 transition-colors ${
+                      className={`inline-flex items-center justify-between gap-1.5 rounded-[2px] border px-1.5 py-0.5 transition-colors ${
                         healRejected
                           ? 'border-rose-400 bg-rose-950/90 text-rose-200'
                           : healReady
@@ -18022,8 +18072,10 @@ export function HollowDungeonGame({
                             : 'border-[var(--px-ink)] bg-[#14111f]/90 text-slate-400'
                       }`}
                     >
-                      <span>{healKeyTxt}</span>
-                      <span className={healReady ? 'text-emerald-300' : 'text-slate-500'}>33</span>
+                      <span>{noHealBound ? '禁疗' : `回血·${healKeyTxt}`}</span>
+                      <span className={healReady ? 'text-emerald-300' : 'text-slate-500'}>
+                        {noHealBound ? '--' : '33'}
+                      </span>
                     </span>
                   </div>
                 );
@@ -18063,7 +18115,7 @@ export function HollowDungeonGame({
                   {stripUiEmojis(floorMap.floorCode)} {stripUiEmojis(floorMap.stageName)}
                 </span>
                 {floorMap.biome.isSecret && !floorMap.stageName.includes('隐藏') && (
-                  <span className="inline-flex animate-pulse items-center gap-0.5 rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[11px] font-black text-amber-200">
+                  <span className="inline-flex items-center gap-0.5 rounded-[2px] border border-amber-300 bg-amber-500/25 px-1 py-0.5 text-[11px] font-black text-amber-200">
                     <PixelUiIcon name="sparkle" size={11} />
                     <span>隐藏</span>
                   </span>
@@ -18176,7 +18228,7 @@ export function HollowDungeonGame({
                 </div>
 
                 {hud.hp <= 1 && hud.maxHp > 1 && (
-                  <span className="inline-flex animate-pulse items-center gap-1 rounded-[2px] border border-rose-400 bg-rose-950/90 px-1 py-0.5 text-[11px] font-black text-rose-200">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-rose-400 bg-rose-950/95 px-1.5 py-0.5 text-[11px] font-black text-rose-100">
                     <PixelUiIcon name="warning" size={12} />
                     <span>残血</span>
                   </span>
@@ -18292,9 +18344,9 @@ export function HollowDungeonGame({
                 >
                   <span className="font-mono text-[11px] opacity-65">{idx + 1}</span>
                   <PixelUiIcon name={getWeaponPixelIcon(w)} size={13} />
-                  <span className="hidden lg:inline">{w.name}</span>
+                  <span className={active ? 'inline' : 'hidden lg:inline'}>{w.name}</span>
                   {isTrialRelic && (
-                    <span className="inline-flex animate-pulse items-center gap-0.5 rounded-[2px] bg-amber-400/25 px-1 font-mono text-[11px] text-amber-200">
+                    <span className="inline-flex items-center gap-0.5 rounded-[2px] bg-amber-400/25 px-1 font-mono text-[11px] text-amber-200">
                       <PixelUiIcon name="clock" size={10} />
                       <span>本层</span>
                     </span>
@@ -18605,8 +18657,24 @@ export function HollowDungeonGame({
                   />
                   <div
                     role="menu"
-                    className="px-float-drawer fixed top-12 right-2 z-[80] flex max-h-[calc(100%-56px)] w-48 flex-col gap-1.5 overflow-y-auto p-2 [@media(max-height:680px)]:grid [@media(max-height:680px)]:w-[min(350px,calc(100%-20px))] [@media(max-height:680px)]:grid-cols-2 [@media(max-height:680px)]:gap-1.5 [@media(max-height:680px)]:p-2"
+                    className="px-float-drawer fixed top-10 right-2 z-[80] grid max-h-[90dvh] w-[min(372px,calc(100%-16px))] grid-cols-2 gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:480px)]:top-2 [&>.px-btn]:!min-h-[26px] [&>.px-btn]:!py-1 [&>.px-btn]:text-[11px]"
                   >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setMenuOpen(false);
+                    }}
+                    className="px-btn px-btn-accent col-span-2 justify-between"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="play" size={13} />
+                      <span>继续战斗</span>
+                    </span>
+                    <span className="rounded-[2px] border border-black/30 bg-black/20 px-1.5 py-0.5 font-mono text-[11px] font-black">
+                      ESC
+                    </span>
+                  </button>
                   <button
                     type="button"
                     data-active={touchControlsEnabled ? 'true' : undefined}
@@ -18938,7 +19006,7 @@ export function HollowDungeonGame({
                     {adminUnlocked ? '调试台' : '管理员'}
                   </button>
 
-                  <div className="my-0.5 h-[2px] bg-[var(--px-ink)] [@media(max-height:680px)]:col-span-2" />
+                  <div className="col-span-2 my-0.5 h-[2px] bg-[var(--px-ink)]" />
 
                   <button
                     type="button"
@@ -18995,7 +19063,7 @@ export function HollowDungeonGame({
                       setMenuOpen(false);
                       handleExitToCabin(true);
                     }}
-                    className="px-btn px-btn-accent justify-start"
+                    className="px-btn px-btn-accent col-span-2 justify-center"
                   >
                     <Home className="h-3.5 w-3.5" />
                     {!isParkourMode && !trainingMode && !bossRushInfo.active && !endlessTowerInfo.active && !hallOfGodsRef.current.active
@@ -19278,7 +19346,7 @@ export function HollowDungeonGame({
                     </span>
                   )}
                   {hud.bossStaggered ? (
-                    <span className="inline-flex animate-pulse items-center gap-1 border border-[#fde047] bg-[#451a03]/95 px-1.5 py-0.5 text-[10px] tracking-wider text-[#fef08a]">
+                    <span className="inline-flex items-center gap-1 border border-[#fde047] bg-[#451a03]/95 px-1.5 py-0.5 text-[11px] tracking-wider text-[#fef08a]">
                       <PixelUiIcon name="sparkle" size={12} />
                       <span>破防易伤 1.6×</span>
                     </span>
@@ -19452,22 +19520,57 @@ export function HollowDungeonGame({
       {/* Slim Bottom Dynamic Controls Bar (Collapsible into a tiny right-edge arrow so pits & floor traps are 100% visible!) */}
       {selectedClass && !showTouchGamepad && (
         <div className="pointer-events-none fixed right-2 bottom-2 left-2 z-20 flex items-center justify-between gap-1.5">
-          {!bottomBarCollapsed && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
-            <div className="px-plate pointer-events-auto !block min-w-0 max-w-full shrink overflow-hidden text-ellipsis whitespace-nowrap !px-2 !py-1 text-[10px] font-semibold text-slate-300">
-              <b className="text-white">
-                {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
-              </b>
-              移 · <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b>跳 ·{' '}
-              <b className="text-emerald-300">
-                {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}
-              </b>
-              下台 · <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b>攻 ·{' '}
-              <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b>冲 ·{' '}
-              <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b>魂 ·{' '}
-              <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b>奶 ·{' '}
-              <b className="text-amber-200">1-4</b>武 ·{' '}
-              <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b>互 ·{' '}
-              <b className="text-white">M</b>图
+          {!bottomBarCollapsed && !menuOpen && !(hud.bossMaxHp > 0 && hud.bossHp > 0) ? (
+            <div className="px-plate pointer-events-auto flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 !px-2.5 !py-1 text-[11px] font-semibold text-slate-200">
+              <span>
+                <b className="text-white">
+                  {getActionPrimaryLabel(keybinds, 'moveLeft')}/{getActionPrimaryLabel(keybinds, 'moveRight')}
+                </b>{' '}
+                移
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-white">{getActionPrimaryLabel(keybinds, 'jump')}</b> 跳
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-emerald-300">
+                  {getActionPrimaryLabel(keybinds, 'down')}+{getActionPrimaryLabel(keybinds, 'jump')}
+                </b>{' '}
+                下台
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-sky-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'attack'))}</b> 攻
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-fuchsia-300">{getActionPrimaryLabel(keybinds, 'dash')}</b> 冲
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-cyan-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'))}</b> 魂技
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-emerald-300">{formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'))}</b> 回血
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-amber-200">1-4</b> 武器
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-white">{getActionPrimaryLabel(keybinds, 'interact')}</b> 互动
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-white">M</b> 全图
+              </span>
+              <span className="opacity-45">·</span>
+              <span>
+                <b className="text-white">ESC</b> 暂停
+              </span>
             </div>
           ) : (
             <div />
@@ -19515,7 +19618,7 @@ export function HollowDungeonGame({
                 bgmStatus.muted
                   ? 'opacity-70'
                   : bgmStatus.mood === 'boss'
-                  ? 'animate-pulse !text-rose-200'
+                  ? '!border-rose-400/80 !text-rose-200'
                   : bgmStatus.mood === 'combat'
                   ? '!text-orange-200'
                   : bgmStatus.mood === 'treasure'

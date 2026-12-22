@@ -1052,19 +1052,29 @@ class RhythmAudioController {
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
 
-    const ctx = new AudioCtx();
-    const master = ctx.createGain();
-    const st = worldBgmEngine.getStatus();
-    const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
-    master.gain.setValueAtTime(g, ctx.currentTime);
-    master.connect(ctx.destination);
+    let ctx: AudioContext;
+    let master: GainNode;
+    let buffer: AudioBuffer;
+    try {
+      ctx = new AudioCtx();
+      master = ctx.createGain();
+      const st = worldBgmEngine.getStatus();
+      const g = this.muted || st.muted ? 0 : 0.78 * st.volume;
+      master.gain.setValueAtTime(g, ctx.currentTime);
+      master.connect(ctx.destination);
 
-    // Pre-generate crisp white noise buffer for snare/hi-hat synthesis
-    const bufferLen = Math.floor(ctx.sampleRate * 0.28);
-    const buffer = ctx.createBuffer(1, bufferLen, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferLen; i++) {
-      data[i] = Math.random() * 2 - 1;
+      // Pre-generate crisp white noise buffer for snare/hi-hat synthesis
+      const bufferLen = Math.floor(ctx.sampleRate * 0.28);
+      buffer = ctx.createBuffer(1, bufferLen, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferLen; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+    } catch {
+      this.ctx = null;
+      this.masterGain = null;
+      this.noiseBuffer = null;
+      return null;
     }
 
     this.ctx = ctx;
@@ -2863,6 +2873,13 @@ export function FurryRhythmModal({
           return;
         }
         if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) {
+          if (
+            Boolean(
+              (e.target as HTMLElement | null)?.closest('button, a[href], summary, [role="button"]')
+            )
+          ) {
+            return;
+          }
           e.preventDefault();
           startSong(selectedSongIdRef.current);
           return;

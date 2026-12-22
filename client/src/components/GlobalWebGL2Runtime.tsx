@@ -558,75 +558,82 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     let rafId = 0;
     const renderLoop = (nowMs: number) => {
       if (unmounted) return;
-      if (document.hidden) {
-        rafId = window.requestAnimationFrame(renderLoop);
-        return;
-      }
-      if (prefsRef.current.enabled && surfaces.size > 0) {
-        const isReducedMotion = reducedMotionRef.current;
-        // Freeze decorative shader oscillation when reduced-motion is enabled
-        const tSec = isReducedMotion ? 0 : nowMs * 0.001;
-        const mode = prefsRef.current.mode;
-        const rawCrtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
-        // Calm decorative CRT scanline/phosphor jitter smoothly under reduced-motion
-        const crtStrength = isReducedMotion
-          ? rawCrtStrength > 0
-            ? Math.min(0.2, rawCrtStrength * 0.25)
-            : 0
-          : rawCrtStrength;
-        for (const s of surfaces.values()) {
-          if (!s.source.isConnected) continue;
-          if (s.geomDirty || s.geom.w <= 0 || s.geom.h <= 0) {
-            syncOutputGeometry(s);
-          }
-          const w = s.geom.w;
-          const h = s.geom.h;
-          if (w <= 0 || h <= 0) continue;
-
-          if (s.contextLost || !s.engine.isReady) {
-            if (!s.contextLostFallback) {
-              s.source.style.opacity = s.prevOpacity;
-              s.output.style.display = 'none';
-              s.contextLostFallback = true;
+      try {
+        if (document.hidden) {
+          return;
+        }
+        if (prefsRef.current.enabled && surfaces.size > 0) {
+          const isReducedMotion = reducedMotionRef.current;
+          // Freeze decorative shader oscillation when reduced-motion is enabled
+          const tSec = isReducedMotion ? 0 : nowMs * 0.001;
+          const mode = prefsRef.current.mode;
+          const rawCrtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
+          // Calm decorative CRT scanline/phosphor jitter smoothly under reduced-motion
+          const crtStrength = isReducedMotion
+            ? rawCrtStrength > 0
+              ? Math.min(0.2, rawCrtStrength * 0.25)
+              : 0
+            : rawCrtStrength;
+          for (const s of surfaces.values()) {
+            if (!s.source.isConnected) continue;
+            if (s.geomDirty || s.geom.w <= 0 || s.geom.h <= 0) {
+              syncOutputGeometry(s);
             }
-            continue;
-          }
+            const w = s.geom.w;
+            const h = s.geom.h;
+            if (w <= 0 || h <= 0) continue;
 
-          const baseParams = resolveModeParams(s.profile, mode);
-          const params = isReducedMotion
-            ? {
-                ...baseParams,
-                chromaticAberration: 0,
-                waterBand: [
-                  baseParams.waterBand[0],
-                  baseParams.waterBand[1],
-                  0,
-                ] as [number, number, number],
-                godRayStrength: baseParams.godRayStrength * 0.45,
+            if (s.contextLost || !s.engine.isReady) {
+              if (!s.contextLostFallback) {
+                s.source.style.opacity = s.prevOpacity;
+                s.output.style.display = 'none';
+                s.contextLostFallback = true;
               }
-            : baseParams;
-          const lut = resolveWebGL2Lut(s.source);
-          const transition = resolveWebGL2Transition(s.source, nowMs);
-          const rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
-            lut,
-            crtStrength,
-            transition,
-          });
-          if (!rendered) {
-            if (!s.contextLostFallback) {
-              s.source.style.opacity = s.prevOpacity;
-              s.output.style.display = 'none';
-              s.contextLostFallback = true;
+              continue;
             }
-          } else if (s.contextLostFallback) {
-            s.source.style.opacity = '0';
-            s.output.style.display = 'block';
-            s.contextLostFallback = false;
+
+            const baseParams = resolveModeParams(s.profile, mode);
+            const params = isReducedMotion
+              ? {
+                  ...baseParams,
+                  chromaticAberration: 0,
+                  waterBand: [
+                    baseParams.waterBand[0],
+                    baseParams.waterBand[1],
+                    0,
+                  ] as [number, number, number],
+                  godRayStrength: baseParams.godRayStrength * 0.45,
+                }
+              : baseParams;
+            const lut = resolveWebGL2Lut(s.source);
+            const transition = resolveWebGL2Transition(s.source, nowMs);
+            let rendered = false;
+            try {
+              rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
+                lut,
+                crtStrength,
+                transition,
+              });
+            } catch {
+              rendered = false;
+            }
+            if (!rendered) {
+              if (!s.contextLostFallback) {
+                s.source.style.opacity = s.prevOpacity;
+                s.output.style.display = 'none';
+                s.contextLostFallback = true;
+              }
+            } else if (s.contextLostFallback) {
+              s.source.style.opacity = '0';
+              s.output.style.display = 'block';
+              s.contextLostFallback = false;
+            }
           }
         }
-      }
-      if (!unmounted) {
-        rafId = window.requestAnimationFrame(renderLoop);
+      } finally {
+        if (!unmounted) {
+          rafId = window.requestAnimationFrame(renderLoop);
+        }
       }
     };
     rafId = window.requestAnimationFrame(renderLoop);
