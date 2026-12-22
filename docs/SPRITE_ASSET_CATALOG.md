@@ -1,8 +1,8 @@
 # 《福瑞小镇 / 东东的小屋》全量精灵图与美术资产目录手册
 
 > **最后更新**：2026-12-22  
-> **资产总计**：**1,488** 个图像资产，共 **130.67 MB**（`client/public/` 1,485 个 + `client/src/assets/` 3 个；另有 2 个像素字体文件）  
-> **重构范围**：已完成 `client/public/sprites/nb3/` 下全部 **889** 个原平铺精灵文件的分层目录整理，根目录与 `actions_8f/` 根目录零散文件均为 **0**。
+> **资产总计**：**1,481** 个图像资产，共 **129.60 MB**（`client/public/` 1,478 个 + `client/src/assets/` 3 个；另有 2 个像素字体文件）  
+> **重构范围**：已完成 `client/public/sprites/nb3/` 下全部 **884** 个有效精灵文件的分层目录整理并清理 7 个历史冗余文件，根目录与 `actions_8f/` 根目录零散文件均为 **0**。
 
 ---
 
@@ -10,32 +10,32 @@
 
 | 目录路径 | 用途说明 | 文件数 | 体积 (MB) | 组织状态 | 运行时加载入口 |
 | :--- | :--- | ---: | ---: | :--- | :--- |
-| `client/public/sprites/nb3/` | 角色/宠物/NPC 行走表、动作表与 8 帧动作条 | **889** | **75.16** | 已按 48 个分层子目录归类 | `client/src/lib/nb3SpriteEngine.ts`、`nb3Customization.ts` |
+| `client/public/sprites/nb3/` | 角色/宠物/NPC 行走表、动作表与 8 帧动作条 | **884** | **74.81** | 已按 48 个分层子目录归类 | `client/src/lib/nb3SpriteEngine.ts`、`nb3Customization.ts` |
 | `client/public/modular_hd/` | 建筑、家具、道具、瓦片、可破坏物、武器、怪物与 Boss | **357** | **29.58** | 已按 8 个子目录归类（+ `manifest.json`） | `client/src/lib/modularHdSprites.ts` |
 | `client/public/scenes/hd/` | 室内/室外四季/外域/怪谈副本/地牢群系/剧情背景图 | **138** | **22.24** | 按业务前缀平铺命名 | `hiRes*.ts` 与各场景渲染器 |
 | `client/public/portraits/hd/` | 对话框高清像素头像（7 主角×4 表情 + 60 群像角色） | **88** | **0.75** | 按角色/前缀命名 | `client/src/components/PixelPortrait.tsx` |
-| `client/public/ui/hd/` | 分区高清大地图、面板边框与 UI 套件 | **9** | **2.39** | 已归类 | 地图与主题 CSS/TSX |
+| `client/public/ui/hd/` | 分区高清大地图与面板边框 | **7** | **1.68** | 已归类 | 地图与主题 CSS/TSX |
 | `client/public/icons/` | PWA / 移动端 / 桌面端应用图标 | **4** | **0.01** | 已归类 | `client/index.html`、`manifest.webmanifest` |
 | `client/src/assets/` | Vite 静态打包内联图（`scenes/` 1 + `ui/` 2） | **3** | **0.52** | 已按子目录归类 | TSX 静态 `import` |
-| **合计** | **全仓库图像资产** | **1,488** | **130.67** | — | — |
+| **合计** | **全仓库图像资产** | **1,481** | **129.60** | — | — |
 
 ---
 
-## 2. `client/public/sprites/nb3/` 分层目录结构（889 个文件 / 75.16 MB）
+## 2. `client/public/sprites/nb3/` 分层目录结构（884 个文件 / 74.81 MB）
 
 ```text
 client/public/sprites/nb3/
-├── players/                     # 24 种可操作兽人/角色 × 16 张 = 384 文件 (32.02 MB)
+├── players/                     # 24 种可操作兽人/角色 = 381 文件 (31.76 MB)
 │   ├── bear/                    # 16 文件
 │   ├── bunny/                   # 16 文件
 │   ├── cat/                     # 16 文件
 │   ├── corgi/                   # 16 文件
 │   ├── cuicuisha/               # 16 文件
 │   ├── deer/                    # 16 文件
-│   ├── dongdong/                # 16 文件
+│   ├── dongdong/                # 14 文件（已清理重定向重复的 player_dongdong / _actions）
 │   ├── dragon/                  # 16 文件
 │   ├── dragonwolf/              # 16 文件
-│   ├── fox/                     # 16 文件
+│   ├── fox/                     # 15 文件（已清理旧通用 player_fox_actions）
 │   ├── lingxun/                 # 16 文件
 │   ├── mingsu/                  # 16 文件
 │   ├── otter/                   # 16 文件
@@ -67,17 +67,16 @@ client/public/sprites/nb3/
 │   ├── panda/                   # 9 文件 (0.23 MB)
 │   ├── penguin/                 # 9 文件 (0.26 MB)
 │   └── shiba/                   # 9 文件 (0.36 MB)
-├── npcs/                        # 87 位全场景 NPC 行走/待机精灵表 (12.23 MB)
-│   ├── town/                    # 27 文件 (2.47 MB) — 小镇常驻居民与伙伴
+├── npcs/                        # 86 位全场景 NPC 行走/待机精灵表 (12.13 MB)
+│   ├── town/                    # 26 文件 (2.37 MB) — 小镇常驻居民与伙伴
 │   ├── mystery/                 # 24 文件 (4.01 MB) — 六大怪谈副本专属角色
 │   ├── story/                   # 17 文件 (3.02 MB) — 主线与支线剧情角色
 │   ├── interior/                #  9 文件 (1.22 MB) — 室内店铺与建筑内 NPC
 │   ├── outer/                   #  8 文件 (1.25 MB) — 外域海滨/珊瑚/枫叶/极光 NPC
 │   └── booth/                   #  2 文件 (0.26 MB) — 车站售票员与摊位主厨
-└── sheets/                      # 3 张辅助配饰/历史图集 (0.07 MB)
+└── sheets/                      # 2 张兼容兜底配饰图集 (0.07 MB)
     ├── pet_accessories_256.webp
-    ├── nb3_accessories_64.webp
-    └── nb3_pet_outfits_48.webp
+    └── nb3_accessories_64.webp
 ```
 
 ### 2.1 `players/<species>/` 单物种内部 16 文件规范
@@ -131,7 +130,7 @@ client/public/sprites/nb3/
 - **60 位小镇居民、室内店长、怪谈角色与外域 NPC 头像**（60 张）：`cast_<id>.webp`
 
 ### 3.4 `client/public/ui/hd/`、`icons/` 与 `client/src/assets/`
-- `ui/hd/`（9 文件，2.39 MB）：5 张分区高清世界地图（`ui_map_{city,country,dongdong,seaside,towns}_hd.webp`）、2 张像素九宫格边框（`ui_panel_frame_{wood,arcane}.png`），以及 2 张历史未引用图（见第 5 节）。
+- `ui/hd/`（7 文件，1.68 MB）：5 张分区高清世界地图（`ui_map_{city,country,dongdong,seaside,towns}_hd.webp`）与 2 张像素九宫格边框（`ui_panel_frame_{wood,arcane}.png`）。
 - `icons/`（4 文件，0.01 MB）：`apple-touch-icon.png`、`icon-192.png`、`icon-512.png`、`icon-1024.png`。
 - `client/src/assets/`（3 图像 + 2 字体）：`scenes/`（1）、`ui/`（2）、`fonts/`（2 个像素字体）。
 
@@ -151,22 +150,18 @@ client/public/sprites/nb3/
 
 ---
 
-## 5. 疑似未引用 / 历史遗留资产审计清单（仅列出，未删除）
+## 5. 冗余资产清理记录与兼容兜底清单
 
-本次全仓库静态扫描（覆盖 `client/src/**`、`client/index.html`、`desktop/**` 及所有清单文件）共发现 **8 个未被运行时引用的文件（总计 1.08 MB）**，另附 **2 个代码有引用但主流程已极少触发的旧版兜底图集**。**所有文件均已保留在磁盘上，等待确认后再决定是否清理。**
+### 5.1 已清理的历史冗余文件（7 个 / 1.07 MB，2026-12-22）
+- `client/public/ui/hd/ui_world_map_bg.webp`（498.3 KB）
+- `client/public/ui/hd/ui_hud_bar_kit.png`（231.5 KB）
+- `client/public/sprites/nb3/players/dongdong/player_dongdong.webp`（112.2 KB）
+- `client/public/sprites/nb3/npcs/town/town_rf_cui.webp`（102.9 KB）
+- `client/public/sprites/nb3/players/dongdong/player_dongdong_actions.webp`（81.2 KB）
+- `client/public/sprites/nb3/players/fox/player_fox_actions.webp`（63.5 KB）
+- `client/public/sprites/nb3/sheets/nb3_pet_outfits_48.webp`（4.3 KB）
 
-### 5.1 完全未被引用的文件（8 个 / 1.08 MB）
-
-| 文件路径 | 大小 | 审计原因 | 建议 |
-| :--- | ---: | :--- | :--- |
-| `client/public/ui/hd/ui_world_map_bg.webp` | 498.3 KB | 早期单张世界地图底图，已被 5 张分区高清地图 (`ui_map_*_hd.webp`) 取代 | 可确认后删除 |
-| `client/public/ui/hd/ui_hud_bar_kit.png` | 231.5 KB | 早期 HUD 切图套件原图，未被 CSS/TSX 引用 | 可确认后删除 |
-| `client/public/sprites/nb3/players/dongdong/player_dongdong.webp` | 112.2 KB | 与 `player_dongdong_hoodie.webp` 内容重复，`getOrLoadSprite()` 已自动重定向 | 可确认后删除 |
-| `client/public/sprites/nb3/npcs/town/town_rf_cui.webp` | 102.9 KB | 旧命名遗留（`NB3_SPRITE_MANIFEST` 实际登记的是 `town_rf_cuimingzhe.webp`） | 核对两图差异后删除冗余张 |
-| `client/public/sprites/nb3/players/dongdong/player_dongdong_actions.webp` | 81.2 KB | 与 `player_dongdong_hoodie_actions.webp` 重复，`getOrLoadSprite()` 已自动重定向 | 可确认后删除 |
-| `client/public/sprites/nb3/players/fox/player_fox_actions.webp` | 63.5 KB | 旧通用狐狸动作表，已被 7 套分服装动作表（`player_fox_<outfit>_actions.webp`）取代 | 可确认后删除 |
-| `client/public/icons/icon-1024.png` | 6.9 KB | 高分打包源图标，运行时页面不加载 | **建议保留**（发版母图） |
-| `client/public/sprites/nb3/sheets/nb3_pet_outfits_48.webp` | 4.3 KB | 早期 48px 宠物叠加装扮图集，已被 72 张 HD-256 宠物步态表全面替代 | 可确认后删除 |
+> 清理后，全仓库唯一未在运行时直接请求的图像为 `client/public/icons/icon-1024.png`（6.9 KB，按要求保留作为发版打包源母图）。
 
 ### 5.2 代码仍有引用但属于历史兜底层的图集（2 个 / 64 KB）
 
