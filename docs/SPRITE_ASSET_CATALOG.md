@@ -1,8 +1,8 @@
 # 《福瑞小镇 / 东东的小屋》全量精灵图与美术资产目录手册
 
-> **最后更新**：2026-12-22  
-> **资产总计**：**1,481** 个图像资产，共 **129.60 MB**（`client/public/` 1,478 个 + `client/src/assets/` 3 个；另有 2 个像素字体文件）  
-> **重构范围**：已完成 `client/public/sprites/nb3/` 下全部 **884** 个有效精灵文件的分层目录整理并清理 7 个历史冗余文件，根目录与 `actions_8f/` 根目录零散文件均为 **0**。
+> **最后更新**：2026-12-23  
+> **资产总计**：**1,481** 个图像资产，共 **243.43 MB**（`client/public/` 1,478 个 + `client/src/assets/` 3 个；另有 2 个像素字体文件）  
+> **编码与洁净标准**：`sprites/nb3/`（884 张）与 `modular_hd/`（357 张）共 **1,241 张**已 100% 统一为 **无损 `VP8L (exact=True)`**，透明像素底色 100% 归零（`dirty_a0 = 0`），彻底杜绝有损 VP8 宏块脏边与外轮廓暗洋红溢色。
 
 ---
 
@@ -10,18 +10,18 @@
 
 | 目录路径 | 用途说明 | 文件数 | 体积 (MB) | 组织状态 | 运行时加载入口 |
 | :--- | :--- | ---: | ---: | :--- | :--- |
-| `client/public/sprites/nb3/` | 角色/宠物/NPC 行走表、动作表与 8 帧动作条 | **884** | **74.81** | 已按 48 个分层子目录归类 | `client/src/lib/nb3SpriteEngine.ts`、`nb3Customization.ts` |
-| `client/public/modular_hd/` | 建筑、家具、道具、瓦片、可破坏物、武器、怪物与 Boss | **357** | **29.58** | 已按 8 个子目录归类（+ `manifest.json`） | `client/src/lib/modularHdSprites.ts` |
+| `client/public/sprites/nb3/` | 角色/宠物/NPC 行走表、动作表与 8 帧动作条（全量无损 `VP8L`） | **884** | **192.11** | 已按 48 个分层子目录归类 | `client/src/lib/nb3SpriteEngine.ts`、`nb3Customization.ts` |
+| `client/public/modular_hd/` | 建筑、家具、道具、瓦片、可破坏物、武器、怪物与 Boss（全量无损 `VP8L`） | **357** | **26.10** | 已按 8 个子目录归类（+ `manifest.json`） | `client/src/lib/modularHdSprites.ts` |
 | `client/public/scenes/hd/` | 室内/室外四季/外域/怪谈副本/地牢群系/剧情背景图 | **138** | **22.24** | 按业务前缀平铺命名 | `hiRes*.ts` 与各场景渲染器 |
 | `client/public/portraits/hd/` | 对话框高清像素头像（7 主角×4 表情 + 60 群像角色） | **88** | **0.75** | 按角色/前缀命名 | `client/src/components/PixelPortrait.tsx` |
 | `client/public/ui/hd/` | 分区高清大地图与面板边框 | **7** | **1.68** | 已归类 | 地图与主题 CSS/TSX |
 | `client/public/icons/` | PWA / 移动端 / 桌面端应用图标 | **4** | **0.01** | 已归类 | `client/index.html`、`manifest.webmanifest` |
 | `client/src/assets/` | Vite 静态打包内联图（`scenes/` 1 + `ui/` 2） | **3** | **0.52** | 已按子目录归类 | TSX 静态 `import` |
-| **合计** | **全仓库图像资产** | **1,481** | **129.60** | — | — |
+| **合计** | **全仓库图像资产** | **1,481** | **243.43** | — | — |
 
 ---
 
-## 2. `client/public/sprites/nb3/` 分层目录结构（884 个文件 / 74.81 MB）
+## 2. `client/public/sprites/nb3/` 分层目录结构（884 个文件 / 192.11 MB，100% 无损 `VP8L`）
 
 ```text
 client/public/sprites/nb3/
@@ -98,7 +98,7 @@ client/public/sprites/nb3/
 
 ## 3. 其他已分组美术资产目录明细
 
-### 3.1 `client/public/modular_hd/`（357 个图像 + `manifest.json`，29.58 MB）
+### 3.1 `client/public/modular_hd/`（357 个图像 + `manifest.json`，26.10 MB，100% 无损 `VP8L`）
 由 `client/src/lib/modularHdSprites.ts` 统一懒加载，像素级边界框对齐数据存放在 `modularHdBboxes.ts`：
 
 | 子目录 | 文件数 | 体积 (MB) | 说明 |
