@@ -520,6 +520,55 @@
   .dungeon-room-title { top: auto; bottom: calc(50dvh + 28.125vw + 4px); }
 }
 
+/* Warm-Paper Editorial Reading Surface:
+ * Keeps outer pixel-wood frame & HUD authentic while restoring smooth anti-aliased
+ * typography & ink-crisp KaTeX inside long-form study/catalog modals. */
+.editorial-surface,
+.editorial-surface button,
+.editorial-surface input,
+.editorial-surface select,
+.editorial-surface textarea {
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.editorial-surface .font-pixel {
+  font-family: 'FurryPixel', "PingFang SC", monospace !important;
+  -webkit-font-smoothing: none;
+}
+
+.editorial-surface .katex {
+  font-size: 1.04em;
+  color: #1f1b16;
+}
+
+.editorial-surface .katex-display {
+  margin: 0.75em 0 !important;
+  padding: 0.5rem 0.75rem;
+  background: #f1eadc;
+  border-left: 3px solid #1e6b52;
+  overflow-x: auto;
+}
+
+.editorial-surface ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.editorial-surface ::-webkit-scrollbar-track {
+  background: #f1eadc;
+}
+
+.editorial-surface ::-webkit-scrollbar-thumb {
+  background: #cbbda6;
+  border: 2px solid #f1eadc;
+}
+
+.editorial-surface ::-webkit-scrollbar-thumb:hover {
+  background: #a9987d;
+}
+
 /* Reduced-Motion Accessibility Guard: pause decorative infinite keyframe loops
  * while preserving layout visibility and interactive feedback transitions. */
 @media (prefers-reduced-motion: reduce) {

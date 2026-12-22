@@ -911,6 +911,14 @@ export function FurryArcadeHubModal({
   const hasActiveFilters =
     activeCat !== 'all' || masteryFilter !== 'all' || normalizedQuery.length > 0;
 
+  const categoryAccentBar = (cat: string): string => {
+    if (cat === 'puzzle') return 'border-l-[#1e6b52]';
+    if (cat === 'board') return 'border-l-[#9a6518]';
+    if (cat === 'action') return 'border-l-[#2f5d7c]';
+    if (cat === 'music_race') return 'border-l-[#7c3f58]';
+    return 'border-l-[#8c4a1d]';
+  };
+
   return (
     <>
       {!activeMini && (
@@ -918,8 +926,8 @@ export function FurryArcadeHubModal({
           role="dialog"
           aria-modal="true"
           aria-label="福瑞像素游艺厅"
-          data-px-theme="arcade"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090814]/88 p-2.5 sm:p-4"
+          data-px-theme="cabin"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               soundEngine.playClick();
@@ -929,17 +937,17 @@ export function FurryArcadeHubModal({
         >
           <div
             ref={modalRef}
-            className="px-modal max-h-[94dvh] w-full max-w-4xl"
+            className="px-modal max-h-[94dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
           >
-            {/* Header (single-line, zero subtitle) */}
-            <div className="px-modal-head flex-nowrap px-3.5 py-2 sm:px-5 sm:py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
+            {/* Handcrafted Oak Header */}
+            <div className="px-modal-head flex-nowrap px-3.5 py-2 sm:px-5 sm:py-2 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
               <div className="flex min-w-0 items-center gap-2">
-                <PixelUiIcon name="arcade" size={20} />
+                <PixelUiIcon name="arcade" size={18} />
                 <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base [@media(max-height:540px)]:text-sm">
                   福瑞像素游艺厅
                 </h2>
-                <span className="px-plate hidden shrink-0 text-[10px] tabular-nums sm:inline-flex sm:text-[11px]">
-                  {availableGames.length} 款机台
+                <span className="hidden shrink-0 text-[11px] font-bold text-[#f6e6c4]/85 tabular-nums sm:inline">
+                  · {availableGames.length} 款机台
                 </span>
               </div>
 
@@ -947,14 +955,13 @@ export function FurryArcadeHubModal({
                 {arcadeBonusPct > 0 && (
                   <span
                     title="亲友「脆脆鲨」羁绊与「霓虹游艺拱门」正在为全部游艺厅蜜罐币结算提供加成"
-                    className="hidden items-center gap-1 border-2 border-amber-400/80 bg-amber-950/85 px-2 py-0.5 text-[10px] font-black tabular-nums text-amber-200 shadow-[inset_0_1px_0_rgba(254,243,199,0.25)] md:inline-flex"
+                    className="hidden items-center gap-1 text-[11px] font-bold tabular-nums text-[#fde6a8] md:inline-flex"
                   >
-                    <PixelUiIcon name="sparkle" size={12} />
-                    <span>+{arcadeBonusPct}%</span>
+                    结算 +{arcadeBonusPct}%
                   </span>
                 )}
-                <span className="px-plate inline-flex items-center gap-1 tabular-nums text-amber-200">
-                  <PixelUiIcon name="honey" size={14} />
+                <span className="px-plate inline-flex items-center gap-1 tabular-nums">
+                  <PixelUiIcon name="honey" size={13} />
                   <span>{coins}</span>
                 </span>
                 <button
@@ -967,7 +974,7 @@ export function FurryArcadeHubModal({
                   title="传送至可漫游的实体像素游艺厅房间，点击微缩游戏机台游玩"
                   className="px-btn !px-2.5 !py-1 text-xs"
                 >
-                  <PixelUiIcon name="hall" size={14} />
+                  <PixelUiIcon name="hall" size={13} />
                   <span>实体游艺厅</span>
                 </button>
                 {onOpenGameCards && (
@@ -980,7 +987,7 @@ export function FurryArcadeHubModal({
                     }}
                     className="px-btn !px-2.5 !py-1 text-xs"
                   >
-                    <PixelUiIcon name="gamepad" size={14} />
+                    <PixelUiIcon name="gamepad" size={13} />
                     <span className="hidden sm:inline">名片墙</span>
                   </button>
                 )}
@@ -999,246 +1006,199 @@ export function FurryArcadeHubModal({
               </div>
             </div>
 
-            {/* Compact Arcade Career Honor Strip & Daily Featured Challenge */}
-            <div
-              aria-label="街机生涯荣誉条"
-              className="flex shrink-0 flex-col gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#190d33] px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:py-1.5"
-            >
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
-                {/* Left: 街机生涯荣誉条 */}
-                <div
-                  className="flex min-w-0 flex-1 items-center gap-2.5"
-                  title={
-                    favoriteGame
-                      ? `街机生涯荣誉 · 最常玩：${favoriteGame.title}（${metaSummary.playedCounts[favoriteGame.id] ?? 0} 局）`
-                      : '街机生涯荣誉 · 体验更多机台收集星级勋章'
-                  }
-                >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#2b1457] shadow-[inset_0_2px_0_rgba(232,121,249,0.28)]">
-                    <PixelUiIcon name="trophy" size={16} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap text-xs font-black text-purple-100">
-                      <span className="shrink-0">街机生涯荣誉</span>
-                      <span className="shrink-0 font-mono tabular-nums text-amber-300">
-                        {careerStats.totalStars} / {careerStats.maxStars} ★
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 border border-fuchsia-400/65 bg-fuchsia-950/75 px-1.5 py-0 text-[10px] font-black tabular-nums text-fuchsia-200">
-                        <PixelUiIcon name="crown" size={11} />
-                        <span>三星大师 {careerStats.masteredCount} 款</span>
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap">
+            {/* Warm Editorial Interior */}
+            <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
+              {/* Clean Single-Row Career & Daily Featured Summary */}
+              <div
+                aria-label="街机生涯荣誉条"
+                className="shrink-0 flex flex-col gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5"
+              >
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  {/* Left: Career Progress */}
+                  <div
+                    className="flex min-w-0 items-center gap-3 text-xs"
+                    title={
+                      favoriteGame
+                        ? `最常玩：${favoriteGame.title}（${metaSummary.playedCounts[favoriteGame.id] ?? 0} 局）`
+                        : '体验更多机台收集星级勋章'
+                    }
+                  >
+                    <span className="font-semibold text-[#1f1b16] shrink-0">生涯星级</span>
+                    <div
+                      className="h-1.5 w-24 sm:w-32 shrink-0 bg-[#dfd6c5] overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={careerStats.totalStars}
+                      aria-valuemin={0}
+                      aria-valuemax={careerStats.maxStars}
+                      aria-label="街机生涯星级进度"
+                    >
                       <div
-                        className="h-2 w-28 shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#0c061c] sm:w-36"
-                        role="progressbar"
-                        aria-valuenow={careerStats.totalStars}
-                        aria-valuemin={0}
-                        aria-valuemax={careerStats.maxStars}
-                        aria-label="街机生涯星级进度"
-                      >
-                        <div
-                          className="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-amber-300 transition-all duration-300"
-                          style={{ width: `${masteryPct}%` }}
-                        />
-                      </div>
-                      <span className="shrink-0 font-mono text-[10px] font-bold tabular-nums text-cyan-200/90">
-                        {masteryPct}%
-                      </span>
-                      <span className="shrink-0 text-[10px] font-bold tabular-nums text-purple-200/75">
-                        已体验 {careerStats.playedCount}/{availableGames.length} · 累计 {careerStats.totalPlays} 局
-                      </span>
+                        className="h-full bg-[#8c5a14] transition-all duration-300"
+                        style={{ width: `${masteryPct}%` }}
+                      />
                     </div>
+                    <span className="font-semibold tabular-nums text-[#8c5a14] shrink-0">
+                      {careerStats.totalStars}/{careerStats.maxStars} ★
+                    </span>
+                    <span className="hidden md:inline text-[#6b6052] tabular-nums truncate">
+                      已玩 {careerStats.playedCount}/{availableGames.length} 款 · 三星 {careerStats.masteredCount} · 共 {careerStats.totalPlays} 局
+                    </span>
                   </div>
+
+                  {/* Right: Calm Daily Recommendation */}
+                  {featuredGame && (
+                    <div className="flex shrink-0 items-center justify-between sm:justify-end gap-2.5 border border-[#d8cebc] bg-[#fffdf8] px-3 py-1.5 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PixelArcadeCartridgeIcon id={featuredGame.id} size={18} />
+                        <span className="text-[11px] text-[#786c5c] shrink-0">今日推荐</span>
+                        <span className="font-semibold text-[#1f1b16] truncate max-w-[160px]">
+                          {featuredGame.title}
+                        </span>
+                      </div>
+
+                      {!dailyState.played ? (
+                        <button
+                          type="button"
+                          onClick={() => handleCardClick(featuredGame.id)}
+                          className="shrink-0 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          去玩一局
+                        </button>
+                      ) : !dailyState.claimed ? (
+                        <button
+                          type="button"
+                          onClick={handleClaimDailyChallenge}
+                          className="shrink-0 inline-flex items-center gap-1 bg-[#8c5a14] hover:bg-[#70470e] text-[#faf6ee] px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors cursor-pointer"
+                        >
+                          <PixelUiIcon name="honey" size={11} />
+                          <span>领 +{DAILY_ARCADE_CHALLENGE_REWARD}</span>
+                        </button>
+                      ) : (
+                        <span className="shrink-0 text-[11px] font-semibold text-[#1e6b52] tabular-nums">
+                          {claimFlash ? `+${DAILY_ARCADE_CHALLENGE_REWARD} 已入账` : '今日已领'}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Right: Daily Featured Challenge Card */}
-                {featuredGame && (
-                  <div className="flex max-w-full shrink-0 flex-nowrap items-center justify-between gap-2 border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/70 via-[#2a134d]/90 to-fuchsia-950/75 px-2.5 py-1.5 shadow-[inset_0_1px_0_rgba(253,224,71,0.25)]">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <PixelArcadeCartridgeIcon id={featuredGame.id} size={22} />
-                      <div className="min-w-0">
-                        <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[10px] font-black tracking-wide text-amber-300">
-                          <span className="shrink-0 whitespace-nowrap">✦ 今日推荐挑战</span>
-                          {!dailyState.played && (
-                            <span className="shrink-0 whitespace-nowrap border border-cyan-300/60 bg-cyan-950/80 px-1 py-0 text-[9px] text-cyan-200">
-                              进行中
+                {/* Recent Games Inline Links (Only when populated) */}
+                {recentGames.length > 0 && (
+                  <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-t border-[#e3dac9] pt-1.5 text-xs">
+                    <span className="shrink-0 text-[11px] text-[#786c5c]">最近游玩</span>
+                    {recentGames.map((rg) => {
+                      const rgPlays = metaSummary.playedCounts[rg.id] ?? 0;
+                      const rgStars = getArcadeMasteryTier(rgPlays).stars;
+                      return (
+                        <button
+                          key={rg.id}
+                          type="button"
+                          onClick={() => handleCardClick(rg.id)}
+                          title={`快速启动：${rg.title}（已玩 ${rgPlays} 次）`}
+                          className="inline-flex max-w-[170px] shrink-0 items-center gap-1.5 border border-[#dfd6c5] bg-[#fffdf8] hover:border-[#1e6b52] px-2 py-0.5 text-[11px] font-medium text-[#2a251f] transition-colors cursor-pointer"
+                        >
+                          <PixelArcadeCartridgeIcon id={rg.id} size={14} />
+                          <span className="truncate">{rg.title}</span>
+                          {rgStars > 0 && (
+                            <span className="shrink-0 text-[10px] text-[#8c5a14]">
+                              {'★'.repeat(rgStars)}
                             </span>
                           )}
-                          {dailyState.played && !dailyState.claimed && (
-                            <span className="shrink-0 whitespace-nowrap border border-amber-300 bg-amber-500/25 px-1 py-0 text-[9px] text-amber-200">
-                              已完成
-                            </span>
-                          )}
-                          {dailyState.claimed && (
-                            <span className="shrink-0 whitespace-nowrap border border-emerald-400/70 bg-emerald-950/85 px-1 py-0 text-[9px] tabular-nums text-emerald-200">
-                              {claimFlash ? `+${DAILY_ARCADE_CHALLENGE_REWARD} 已入账` : '已达成'}
-                            </span>
-                          )}
-                        </div>
-                        <div className="max-w-[200px] truncate whitespace-nowrap text-xs font-black text-white">
-                          {featuredGame.title}
-                        </div>
-                      </div>
-                    </div>
-
-                    {!dailyState.played ? (
-                      <button
-                        type="button"
-                        onClick={() => handleCardClick(featuredGame.id)}
-                        className="px-btn px-btn-accent shrink-0 whitespace-nowrap !px-2.5 !py-1 text-[11px]"
-                      >
-                        <PixelUiIcon name="play" size={12} />
-                        <span>立即开玩</span>
-                      </button>
-                    ) : !dailyState.claimed ? (
-                      <button
-                        type="button"
-                        onClick={handleClaimDailyChallenge}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border-2 border-[#0a0518] bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-2.5 py-1 text-[11px] font-black tabular-nums text-[#261304] shadow-[0_0_12px_rgba(251,191,36,0.55),inset_0_2px_0_#fef3c7,0_2px_0_#0a0518] transition hover:brightness-110 active:translate-y-0.5"
-                      >
-                        <PixelUiIcon name="honey" size={12} />
-                        <span>领取 +{DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币</span>
-                      </button>
-                    ) : (
-                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-2 border-emerald-400/75 bg-emerald-950/90 px-2.5 py-1 text-[11px] font-black text-emerald-200">
-                        <PixelUiIcon name="check" size={12} />
-                        <span>今日已领 ✓</span>
-                      </span>
-                    )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              {/* Quick-Launch Recent Games Row (only shown when recentGameIds.length > 0) */}
-              {recentGames.length > 0 && (
-                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap border-t border-purple-400/20 pt-1.5">
-                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] font-black tracking-wide text-cyan-200/90">
-                    <PixelUiIcon name="clock" size={11} />
-                    <span>最近游玩</span>
-                  </span>
-                  {recentGames.map((rg) => {
-                    const rgPlays = metaSummary.playedCounts[rg.id] ?? 0;
-                    const rgStars = getArcadeMasteryTier(rgPlays).stars;
+              {/* Unified Single-Row Category + Mastery + Search Toolbar */}
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f8f3e8] px-4 py-1.5">
+                <div className="flex items-center gap-1 overflow-x-auto">
+                  {ARCADE_CATEGORIES.map((cat) => {
+                    const isActive = activeCat === cat.id;
+                    const count =
+                      cat.id === 'all'
+                        ? availableGames.length
+                        : availableGames.filter((g) => g.category === cat.id).length;
                     return (
                       <button
-                        key={rg.id}
+                        key={cat.id}
                         type="button"
-                        onClick={() => handleCardClick(rg.id)}
-                        title={`快速启动：${rg.title}（已玩 ${rgPlays} 次）`}
-                        className="inline-flex max-w-[168px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-cyan-400/55 bg-[#23124a]/90 px-2 py-0.5 text-[11px] font-bold text-purple-100 shadow-[inset_0_1px_0_rgba(165,243,252,0.2)] transition hover:-translate-y-0.5 hover:border-cyan-300 hover:bg-[#2f1864] hover:text-white active:translate-y-0"
+                        data-active={isActive ? 'true' : undefined}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setActiveCat(cat.id);
+                        }}
+                        className={`shrink-0 inline-flex items-baseline gap-1 px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
+                            : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
+                        }`}
                       >
-                        <PixelArcadeCartridgeIcon id={rg.id} size={15} />
-                        <span className="truncate">{rg.title}</span>
-                        {rgStars > 0 && (
-                          <span className="shrink-0 font-mono text-[10px] tabular-nums text-amber-300">
-                            {'★'.repeat(rgStars)}
-                          </span>
-                        )}
+                        <span>{cat.label}</span>
+                        <span className="text-[11px] tabular-nums opacity-75">{count}</span>
                       </button>
                     );
                   })}
                 </div>
-              )}
-            </div>
 
-            {/* Category Filter Pills, Mastery Filter Pills & Compact Search */}
-            <div className="flex shrink-0 flex-col gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {ARCADE_CATEGORIES.map((cat) => {
-                  const isActive = activeCat === cat.id;
-                  const count =
-                    cat.id === 'all'
-                      ? availableGames.length
-                      : availableGames.filter((g) => g.category === cat.id).length;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      data-active={isActive ? 'true' : undefined}
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setActiveCat(cat.id);
-                      }}
-                      className={`px-btn shrink-0 !px-2 !py-1 text-[11px] ${isActive ? 'px-btn-accent' : ''}`}
-                    >
-                      <PixelUiIcon name={cat.icon} size={13} />
-                      <span>{cat.label}</span>
-                      <span className="border border-[var(--px-ink)] bg-black/35 px-1 font-mono text-[10px] tabular-nums opacity-90">
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                  {/* Quiet Mastery Filter */}
+                  <div className="inline-flex items-center border border-[#d8cebc] bg-[#fffdf8] text-[11px]">
+                    {ARCADE_MASTERY_FILTERS.map((mf) => {
+                      const isActive = masteryFilter === mf.id;
+                      const count = masteryFilterCounts[mf.id];
+                      return (
+                        <button
+                          key={mf.id}
+                          type="button"
+                          data-active={isActive ? 'true' : undefined}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setMasteryFilter(mf.id);
+                          }}
+                          className={`px-2 py-1 transition-colors cursor-pointer tabular-nums ${
+                            isActive
+                              ? 'bg-[#1e6b52] text-[#faf6ee] font-semibold'
+                              : 'text-[#5c5346] hover:bg-[#f1eadc] font-medium'
+                          }`}
+                        >
+                          {mf.label} {count}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                {/* Compact Search Input */}
-                <div className="relative ml-auto flex min-w-[150px] flex-1 items-center sm:w-48 sm:flex-none">
-                  <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-purple-300/75" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="搜索街机..."
-                    aria-label="搜索街机"
-                    className="w-full border-2 border-[var(--px-ink)] bg-[#0b0618] py-1 pl-7 pr-6 text-xs font-bold text-white placeholder:text-purple-300/60 focus:border-cyan-300 focus:outline-none"
-                  />
-                  {searchQuery.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setSearchQuery('');
-                        searchInputRef.current?.focus();
-                      }}
-                      aria-label="清空搜索"
-                      className="absolute right-1.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center text-purple-300 hover:text-white"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
+                  {/* Clean Search Box */}
+                  <div className="relative flex w-40 sm:w-44 items-center">
+                    <Search className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[#8a7f6f]" />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="搜索机台..."
+                      aria-label="搜索街机"
+                      className="w-full border border-[#d8cebc] bg-[#fffdf8] py-1 pl-7 pr-6 text-xs text-[#1f1b16] placeholder:text-[#9b907f] focus:border-[#1e6b52] focus:outline-none"
+                    />
+                    {searchQuery.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSearchQuery('');
+                          searchInputRef.current?.focus();
+                        }}
+                        aria-label="清空搜索"
+                        className="absolute right-1.5 inline-flex h-4 w-4 cursor-pointer items-center justify-center text-[#786c5c] hover:text-[#1f1b16]"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
 
-              {/* Mastery Status Filter Row */}
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-1.5">
-                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-black tracking-wide text-purple-200/80">
-                  <PixelUiIcon name="star" size={11} />
-                  <span>进度筛选</span>
-                </span>
-                {ARCADE_MASTERY_FILTERS.map((mf) => {
-                  const isActive = masteryFilter === mf.id;
-                  const count = masteryFilterCounts[mf.id];
-                  return (
-                    <button
-                      key={mf.id}
-                      type="button"
-                      data-active={isActive ? 'true' : undefined}
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setMasteryFilter(mf.id);
-                      }}
-                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-black transition ${
-                        isActive
-                          ? 'border-amber-300 bg-amber-500/25 text-amber-200 shadow-[inset_0_1px_0_rgba(254,243,199,0.3)]'
-                          : 'border-[var(--px-ink)] bg-[#140a2b] text-purple-200/85 hover:border-purple-400/70 hover:text-white'
-                      }`}
-                    >
-                      <PixelUiIcon name={mf.icon} size={11} />
-                      <span>{mf.label}</span>
-                      <span className="border border-[var(--px-ink)] bg-black/40 px-1 font-mono text-[10px] tabular-nums opacity-90">
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                <div className="ml-auto flex items-center gap-2 text-[10px] font-bold text-purple-200/75">
-                  <span className="font-mono tabular-nums">
-                    显示 {visibleGames.length} / {availableGames.length} 款
-                  </span>
                   {hasActiveFilters && (
                     <button
                       type="button"
@@ -1248,118 +1208,107 @@ export function FurryArcadeHubModal({
                         setMasteryFilter('all');
                         setSearchQuery('');
                       }}
-                      className="cursor-pointer border border-purple-400/50 bg-[#23124a] px-1.5 py-0.5 text-[10px] font-black text-cyan-200 transition hover:border-cyan-300 hover:text-white"
+                      className="text-xs font-medium text-[#1e6b52] hover:underline cursor-pointer"
                     >
                       重置
                     </button>
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* Arcade Cabinet Grid */}
-            <div className="min-h-0 flex-1 overflow-y-auto p-3.5 sm:p-4">
-              {visibleGames.length === 0 ? (
-                <div className="px-card flex flex-col items-center justify-center gap-2.5 py-10 text-center">
-                  <PixelUiIcon name="arcade" size={28} />
-                  <div className="text-sm font-black text-purple-100">
-                    未找到匹配的像素机台
+              {/* Clean Handcrafted Cartridge Grid (ZERO Rainbow Gradients) */}
+              <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                {visibleGames.length === 0 ? (
+                  <div className="mx-auto max-w-md border border-[#dfd6c5] bg-[#fffdf8] py-10 px-6 text-center space-y-3">
+                    <div className="text-sm font-semibold text-[#1f1b16]">未找到匹配的机台</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setActiveCat('all');
+                        setMasteryFilter('all');
+                        setSearchQuery('');
+                      }}
+                      className="bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      重置筛选
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setActiveCat('all');
-                      setMasteryFilter('all');
-                      setSearchQuery('');
-                    }}
-                    className="px-btn px-btn-accent text-xs"
-                  >
-                    重置筛选条件
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleGames.map((g) => {
-                    const isFeatured = dailyState.gameId === g.id;
-                    const playCount = metaSummary.playedCounts[g.id] ?? 0;
-                    const mastery = getArcadeMasteryTier(playCount);
-                    const best = readArcadeBestChip(g.id);
+                ) : (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {visibleGames.map((g) => {
+                      const isFeatured = dailyState.gameId === g.id;
+                      const playCount = metaSummary.playedCounts[g.id] ?? 0;
+                      const mastery = getArcadeMasteryTier(playCount);
+                      const best = readArcadeBestChip(g.id);
 
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        title={`${g.title} · ${g.difficulty} — ${g.desc}`}
-                        onClick={() => handleCardClick(g.id)}
-                        className={`px-card group flex flex-col justify-between bg-gradient-to-br p-3 text-left transition duration-150 hover:-translate-y-0.5 hover:brightness-110 ${g.gradient} ${
-                          isFeatured
-                            ? '!border-amber-300 shadow-[inset_0_0_0_1px_rgba(253,224,71,0.45),2px_2px_0_0_rgba(10,6,4,0.3)]'
-                            : g.border
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-1.5">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <PixelArcadeCartridgeIcon id={g.id} size={26} />
-                              <h3 className="truncate text-sm font-black text-white group-hover:text-cyan-200 sm:text-[15px]">
-                                {g.title}
-                              </h3>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1">
-                              {isFeatured && (
-                                <span className="inline-flex items-center gap-0.5 border border-amber-300 bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
-                                  ✦ 今日挑战
-                                </span>
-                              )}
-                              <span className="px-plate !py-0.5 text-[11px]">
-                                {g.tag}
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          title={`${g.title} · ${g.difficulty} — ${g.desc}`}
+                          onClick={() => handleCardClick(g.id)}
+                          className={`group flex flex-col justify-between border border-l-[3px] p-3 text-left transition-colors cursor-pointer ${categoryAccentBar(
+                            g.category,
+                          )} ${
+                            isFeatured
+                              ? 'border-[#b88635] bg-[#fdf7ea] hover:bg-[#faf0db]'
+                              : 'border-[#dfd6c5] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef]'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex min-w-0 items-center gap-2">
+                                <PixelArcadeCartridgeIcon id={g.id} size={24} />
+                                <h3 className="truncate text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors">
+                                  {g.title}
+                                </h3>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-medium text-[#786c5c]">
+                                {isFeatured ? '今日推荐' : g.tag}
                               </span>
                             </div>
+                            <p className="mt-1.5 line-clamp-1 text-xs text-[#5c5346] leading-relaxed">
+                              {renderPixelCopy(g.desc)}
+                            </p>
                           </div>
-                          <p className="mt-1.5 line-clamp-1 text-xs text-[var(--px-fg)]/85">
-                            {renderPixelCopy(g.desc)}
-                          </p>
-                        </div>
-                        <div
-                          data-record-rev={recordRev}
-                          className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2 text-xs font-black text-amber-300"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-1">
-                              <PixelUiIcon name="play" size={12} />
-                              开玩
-                            </span>
+
+                          <div
+                            data-record-rev={recordRev}
+                            className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2 text-xs"
+                          >
                             <span
                               title={`${mastery.label}${playCount > 0 ? ` · 已玩 ${playCount} 次` : ''}`}
                               className="inline-flex items-center font-mono text-[11px] tracking-tight"
                             >
                               {mastery.stars > 0 && (
-                                <span className="text-amber-300">
+                                <span className="text-[#8c5a14]">
                                   {'★'.repeat(mastery.stars)}
                                 </span>
                               )}
                               {mastery.stars < 3 && (
-                                <span className="text-white/25">
+                                <span className="text-[#cfc4b0]">
                                   {'☆'.repeat(3 - mastery.stars)}
                                 </span>
                               )}
                             </span>
+
+                            {best ? (
+                              <span className="text-[11px] font-semibold tabular-nums text-[#8c5a14]">
+                                {best}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-medium text-[#1e6b52] group-hover:translate-x-0.5 transition-transform">
+                                进入 →
+                              </span>
+                            )}
                           </div>
-                          {best ? (
-                            <span className="inline-flex items-center gap-1 border border-amber-300/60 bg-amber-950/75 px-1.5 py-0.5 font-mono text-xs font-black tabular-nums text-amber-200">
-                              <PixelUiIcon name="trophy" size={11} />
-                              <span>{best}</span>
-                            </span>
-                          ) : (
-                            <span className="transition-transform group-hover:translate-x-1">→</span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
