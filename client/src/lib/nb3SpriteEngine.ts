@@ -14,9 +14,10 @@ import {
 /**
  * Unified Nano Banana 3 (`nb3-pixel-character-craft`) Studio-Grade True-Pixel Sprite Engine
  *
- * Loads extracted, `--lock-head` stabilized transparent PNG sprite sheets from
- * `./sprites/nb3/<id>.png` (100% relative URL — works identically on local Express,
- * GitHub Pages, and Offline Android APK Capacitor WebView).
+ * Loads extracted, `--lock-head` stabilized transparent WebP sprite sheets from
+ * organized subdirectories under `./sprites/nb3/` (`players/<species>/`, `pets/<species>/`,
+ * `npcs/<category>/`, `sheets/`, and `actions_8f/<character>/`) via 100% relative URLs
+ * so local Express, Steam/Electron, GitHub Pages, and offline Android APK all resolve identically.
  *
  * Strictly pure integer pixel rendering (`imageSmoothingEnabled = false`, ZERO `shadowBlur`).
  * Automatically mirrors East-facing (`right`) sprites cleanly for West-facing (`left`),
@@ -404,25 +405,71 @@ function canRetryCachedSprite(entry: CachedSprite): boolean {
   return nowTimestampMs() - entry.errorAtMs >= SPRITE_RETRY_DELAY_MS;
 }
 
+/**
+ * Resolve an NB3 sprite stem (without `.webp`) to its organized relative path under `sprites/nb3/`.
+ * E.g. `player_dongdong_hoodie` -> `players/dongdong/player_dongdong_hoodie`,
+ *      `player_rf_cui_cloak` -> `players/rf_cui/player_rf_cui_cloak`,
+ *      `pet_cat_scarf` -> `pets/cat/pet_cat_scarf`,
+ *      `town_dongdong` -> `npcs/town/town_dongdong`,
+ *      `pet_accessories_256` -> `sheets/pet_accessories_256`.
+ */
+export function resolveNb3SpriteRelPath(file: string): string {
+  if (file === 'pet_accessories_256' || file.startsWith('nb3_')) {
+    return `sheets/${file}`;
+  }
+  if (file.startsWith('player_')) {
+    if (file === 'player_rf_cui' || file.startsWith('player_rf_cui_')) {
+      return `players/rf_cui/${file}`;
+    }
+    const sp = file.slice('player_'.length).split('_')[0];
+    return `players/${sp}/${file}`;
+  }
+  if (file.startsWith('pet_')) {
+    const sp = file.slice('pet_'.length).split('_')[0];
+    return `pets/${sp}/${file}`;
+  }
+  if (file.startsWith('town_')) return `npcs/town/${file}`;
+  if (file.startsWith('mystery_')) return `npcs/mystery/${file}`;
+  if (file.startsWith('story_')) return `npcs/story/${file}`;
+  if (file.startsWith('interior_')) return `npcs/interior/${file}`;
+  if (file.startsWith('outer_')) return `npcs/outer/${file}`;
+  if (file.startsWith('booth_')) return `npcs/booth/${file}`;
+  return file;
+}
+
+/**
+ * Resolve an 8-frame action strip key (without `.webp`) to its organized relative path under `sprites/nb3/actions_8f/`.
+ * E.g. `dongdong_hoodie_drink_tea` -> `dongdong/dongdong_hoodie_drink_tea`,
+ *      `rf_cui_cloak_wave_greet` -> `rf_cui/rf_cui_cloak_wave_greet`.
+ */
+export function resolveNb3Action8fRelPath(key: string): string {
+  if (key.startsWith('rf_cui_')) {
+    return `rf_cui/${key}`;
+  }
+  const ch = key.split('_')[0];
+  return `${ch}/${key}`;
+}
+
 function getOrLoadSprite(file: string): CachedSprite | null {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   // The default Dongdong walk and pose sheets are byte-identical to the hoodie versions.
   if (file === 'player_dongdong') file = 'player_dongdong_hoodie';
   if (file === 'player_dongdong_actions') file = 'player_dongdong_hoodie_actions';
   const ver = file.startsWith('pet_') ? '20261221_pet_hd256_v1' : '20261217_cal_v6';
+  const relPath = resolveNb3SpriteRelPath(file);
   let entry = spriteCache.get(file);
   if (entry) {
     if (canRetryCachedSprite(entry)) {
       const nextRetries = (entry.retries ?? 0) + 1;
       entry = createCachedSpriteEntry(
-        `./sprites/nb3/${file}.webp?v=${ver}&retry=${nextRetries}`,
+        `./sprites/nb3/${relPath}.webp?v=${ver}&retry=${nextRetries}`,
         nextRetries
       );
       spriteCache.set(file, entry);
     }
     return entry;
   }
-  entry = createCachedSpriteEntry(`./sprites/nb3/${file}.webp?v=${ver}`, 0);
+  entry = createCachedSpriteEntry(`./sprites/nb3/${relPath}.webp?v=${ver}`, 0);
   spriteCache.set(file, entry);
   return entry;
 }
@@ -572,19 +619,20 @@ const action8fCache = new Map<string, CachedSprite>();
 function getOrLoadAction8f(key: string): CachedSprite | null {
   if (!READY_8F_ACTIONS.has(key)) return null;
   if (typeof Image === 'undefined') return null;
+  const relPath = resolveNb3Action8fRelPath(key);
   let entry = action8fCache.get(key);
   if (entry) {
     if (canRetryCachedSprite(entry)) {
       const nextRetries = (entry.retries ?? 0) + 1;
       entry = createCachedSpriteEntry(
-        `./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`,
+        `./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}&retry=${nextRetries}`,
         nextRetries
       );
       action8fCache.set(key, entry);
     }
     return entry;
   }
-  entry = createCachedSpriteEntry(`./sprites/nb3/actions_8f/${key}.webp?v=${ACTIONS_8F_VER}`, 0);
+  entry = createCachedSpriteEntry(`./sprites/nb3/actions_8f/${relPath}.webp?v=${ACTIONS_8F_VER}`, 0);
   action8fCache.set(key, entry);
   return entry;
 }

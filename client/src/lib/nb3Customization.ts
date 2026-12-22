@@ -286,7 +286,7 @@ function ensurePetAccSheet(): LoadedSheet | null {
     img.onload = () => {
       entry.ready = img.naturalWidth >= 1024;
     };
-    img.src = `./sprites/nb3/pet_accessories_256.webp?v=${NB3_PET_HD_VER}`;
+    img.src = `./sprites/nb3/sheets/pet_accessories_256.webp?v=${NB3_PET_HD_VER}`;
     petAccSheet = entry;
   }
   return petAccSheet;
@@ -305,7 +305,7 @@ function ensureCharAccSheet(): LoadedSheet | null {
     img.onload = () => {
       entry.ready = img.naturalWidth >= 480;
     };
-    img.src = `./sprites/nb3/nb3_accessories_64.webp?v=${NB3_ASSET_VER}`;
+    img.src = `./sprites/nb3/sheets/nb3_accessories_64.webp?v=${NB3_ASSET_VER}`;
     charAccSheet = entry;
   }
   return charAccSheet;
