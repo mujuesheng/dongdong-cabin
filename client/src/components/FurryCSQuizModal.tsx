@@ -134,10 +134,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: 'OS',
     icon: 'keyboard',
     topics: '进程线程 · 死锁 · 银行家 · 虚拟内存 · PV · inode',
-    accentBorder: 'border-sky-400/40',
-    accentBg: 'bg-sky-500/12',
-    accentText: 'text-sky-300',
-    barColor: 'bg-sky-400',
+    accentBorder: 'border-[#b9cad6]',
+    accentBg: 'bg-[#edf3f7]',
+    accentText: 'text-[#244963]',
+    barColor: 'bg-[#2f5d7c]',
   },
   {
     id: 'net',
@@ -145,10 +145,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '计网',
     icon: 'compass',
     topics: 'TCP握手挥手 · 拥塞控制 · OSPF/BGP · HTTP · CIDR',
-    accentBorder: 'border-cyan-400/40',
-    accentBg: 'bg-cyan-500/12',
-    accentText: 'text-cyan-300',
-    barColor: 'bg-cyan-400',
+    accentBorder: 'border-[#b3d0d1]',
+    accentBg: 'bg-[#eaf3f3]',
+    accentText: 'text-[#1e5255]',
+    barColor: 'bg-[#26676b]',
   },
   {
     id: 'ds',
@@ -156,10 +156,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '数构',
     icon: 'spring',
     topics: '红黑/AVL/B+树 · 排序 · Dijkstra · KMP · 哈夫曼',
-    accentBorder: 'border-emerald-400/40',
-    accentBg: 'bg-emerald-500/12',
-    accentText: 'text-emerald-300',
-    barColor: 'bg-emerald-400',
+    accentBorder: 'border-[#b6d5c8]',
+    accentBg: 'bg-[#e6f2ec]',
+    accentText: 'text-[#175440]',
+    barColor: 'bg-[#1e6b52]',
   },
   {
     id: 'db',
@@ -167,10 +167,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '数据库',
     icon: 'chest',
     topics: 'ACID · MVCC · 聚簇索引 · 范式 · 2PL · WAL日志',
-    accentBorder: 'border-amber-400/40',
-    accentBg: 'bg-amber-500/12',
-    accentText: 'text-amber-300',
-    barColor: 'bg-amber-400',
+    accentBorder: 'border-[#dfc89e]',
+    accentBg: 'bg-[#f6ebd4]',
+    accentText: 'text-[#6e450d]',
+    barColor: 'bg-[#8c5a14]',
   },
   {
     id: 'ml',
@@ -178,10 +178,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: 'ML/计组',
     icon: 'sparkle',
     topics: 'L1/L2 · ROC-AUC · SVM · 反向传播 · 流水线 · MESI',
-    accentBorder: 'border-violet-400/40',
-    accentBg: 'bg-violet-500/12',
-    accentText: 'text-violet-300',
-    barColor: 'bg-violet-400',
+    accentBorder: 'border-[#c8c0d9]',
+    accentBg: 'bg-[#f0edf6]',
+    accentText: 'text-[#463861]',
+    barColor: 'bg-[#5a4a78]',
   },
   {
     id: 'java',
@@ -189,10 +189,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: 'Java/软工',
     icon: 'wand',
     topics: 'JVM/GC · HashMap · volatile · Spring · 设计模式',
-    accentBorder: 'border-rose-400/40',
-    accentBg: 'bg-rose-500/12',
-    accentText: 'text-rose-300',
-    barColor: 'bg-rose-400',
+    accentBorder: 'border-[#debdb4]',
+    accentBg: 'bg-[#f7ece9]',
+    accentText: 'text-[#753221]',
+    barColor: 'bg-[#96432e]',
   },
   {
     id: 'cpp',
@@ -200,10 +200,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: 'C++/OOP',
     icon: 'settings',
     topics: '虚析构 · 深拷贝 · const指针 · vector/map · 虚表 · RAII · move',
-    accentBorder: 'border-indigo-400/40',
-    accentBg: 'bg-indigo-500/12',
-    accentText: 'text-indigo-300',
-    barColor: 'bg-indigo-400',
+    accentBorder: 'border-[#bcc6d1]',
+    accentBg: 'bg-[#edf0f4]',
+    accentText: 'text-[#2d3d52]',
+    barColor: 'bg-[#3e526b]',
   },
   {
     id: 'logic',
@@ -211,10 +211,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '数电/计组',
     icon: 'arcade',
     topics: '补码溢出 · 卡诺图 · JK触发器 · Moore/Mealy · Verilog · Cache · IEEE 754',
-    accentBorder: 'border-orange-400/40',
-    accentBg: 'bg-orange-500/12',
-    accentText: 'text-orange-300',
-    barColor: 'bg-orange-400',
+    accentBorder: 'border-[#dec3b0]',
+    accentBg: 'bg-[#f6ede6]',
+    accentText: 'text-[#6e3814]',
+    barColor: 'bg-[#8c4a1d]',
   },
   {
     id: 'discrete',
@@ -222,10 +222,10 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '离散数学',
     icon: 'cube3d',
     topics: '命题谓词 · 等价划分 · 哈斯图 · 欧拉/平面图 · Warshall · 拉格朗日定理',
-    accentBorder: 'border-teal-400/40',
-    accentBg: 'bg-teal-500/12',
-    accentText: 'text-teal-300',
-    barColor: 'bg-teal-400',
+    accentBorder: 'border-[#b8d1c4]',
+    accentBg: 'bg-[#eaf2ee]',
+    accentText: 'text-[#274d3b]',
+    barColor: 'bg-[#36664f]',
   },
   {
     id: 'math',
@@ -233,12 +233,25 @@ const SUBJECTS: readonly SubjectMeta[] = [
     shortName: '高数/线代/概率',
     icon: 'books',
     topics: '等价无穷小 · 泰勒 · 格林公式 · 级数 · 特征值/正定 · 贝叶斯 · 期望方差',
-    accentBorder: 'border-fuchsia-400/40',
-    accentBg: 'bg-fuchsia-500/12',
-    accentText: 'text-fuchsia-300',
-    barColor: 'bg-fuchsia-400',
+    accentBorder: 'border-[#d6bcc6]',
+    accentBg: 'bg-[#f5ebf0]',
+    accentText: 'text-[#5f2f43]',
+    barColor: 'bg-[#7c3f58]',
   },
 ] as const;
+
+const SUBJECT_LEFT_STRIPE: Record<CoreSubjectId, string> = {
+  os: 'border-l-[#2f5d7c]',
+  net: 'border-l-[#26676b]',
+  ds: 'border-l-[#1e6b52]',
+  db: 'border-l-[#8c5a14]',
+  ml: 'border-l-[#5a4a78]',
+  java: 'border-l-[#96432e]',
+  cpp: 'border-l-[#3e526b]',
+  logic: 'border-l-[#8c4a1d]',
+  discrete: 'border-l-[#36664f]',
+  math: 'border-l-[#7c3f58]',
+};
 
 const SUBJECT_MAP: Readonly<Record<CoreSubjectId, SubjectMeta>> = {
   os: SUBJECTS[0],
@@ -1895,47 +1908,47 @@ function getGradeInfo(accuracyPct: number): GradeInfo {
   if (accuracyPct >= 90) {
     return {
       icon: 'crown',
-      badge: '★ S级学神',
-      title: '计科满绩战神！',
-      subtext: '柯基教官起立鼓掌，这套期末卷子在你面前轻轻松松！',
-      borderClass: 'border-amber-400/70',
-      bgClass: 'bg-gradient-to-br from-amber-500/20 via-yellow-500/12 to-orange-500/15',
-      textClass: 'text-amber-300',
+      badge: 'S 级 · 优秀',
+      title: '计科满绩水准',
+      subtext: '柯基教官评价：核心考点掌握十分扎实，本套试卷轻松过关。',
+      borderClass: 'border-[#d4b886]',
+      bgClass: 'bg-[#fdf7ea]',
+      textClass: 'text-[#6e450d]',
       gradeBonus: 8,
     };
   }
   if (accuracyPct >= 75) {
     return {
       icon: 'star',
-      badge: '✦ A级优等生',
-      title: '保研稳稳拿捏！',
-      subtext: '核心考点掌握得非常扎实，再补齐几个细节就能冲刺 S 级！',
-      borderClass: 'border-emerald-400/60',
-      bgClass: 'bg-gradient-to-br from-emerald-500/20 via-teal-500/12 to-cyan-500/12',
-      textClass: 'text-emerald-300',
+      badge: 'A 级 · 良好',
+      title: '基础扎实，稳步精进',
+      subtext: '核心知识点掌握牢固，补齐下方细节即可冲刺 S 级。',
+      borderClass: 'border-[#b8d8c8]',
+      bgClass: 'bg-[#eef6f2]',
+      textClass: 'text-[#175440]',
       gradeBonus: 5,
     };
   }
   if (accuracyPct >= 55) {
     return {
       icon: 'book',
-      badge: '◆ B级进阶',
-      title: '稳步上分进行中！',
-      subtext: '基础框架已经搭好了，看看下面的错题精析马上再涨 20 分！',
-      borderClass: 'border-sky-400/60',
-      bgClass: 'bg-gradient-to-br from-sky-500/20 via-indigo-500/12 to-blue-500/12',
-      textClass: 'text-sky-300',
+      badge: 'B 级 · 进阶',
+      title: '框架成型，继续巩固',
+      subtext: '知识主线已经建立，复盘下方错题精析后提升会很快。',
+      borderClass: 'border-[#b9cad6]',
+      bgClass: 'bg-[#edf3f7]',
+      textClass: 'text-[#244963]',
       gradeBonus: 2,
     };
   }
   return {
     icon: 'paw',
-    badge: '◆ C级加油',
-    title: '摸摸头继续加油！',
-    subtext: '刷题就是把坑提前踩完，开着无时限模式再复习一轮吧！',
-    borderClass: 'border-rose-400/55',
-    bgClass: 'bg-gradient-to-br from-rose-500/18 via-pink-500/10 to-orange-500/12',
-    textClass: 'text-rose-300',
+    badge: 'C 级 · 夯实',
+    title: '先把易错点逐个吃透',
+    subtext: '刷题的意义在于提前暴露盲区，可开启无时限模式再复习一轮。',
+    borderClass: 'border-[#dfb8b8]',
+    bgClass: 'bg-[#fbf1f0]',
+    textClass: 'text-[#8f2d2d]',
     gradeBonus: 0,
   };
 }
@@ -1952,79 +1965,79 @@ const CS_SUBJECT_BOSSES: Record<QuizSubjectId, CSBossMeta> = {
   all: {
     icon: 'crown',
     name: '计科期末大魔王',
-    title: '十科全栈终极 Boss',
-    taunt: '十门专业课混合轰炸，看你能连击几招！',
-    defeatLine: '十科防线全线告破，学神请收下满绩宝箱！',
+    title: '十科全栈终极守关者',
+    taunt: '十门专业课综合抽测，看看你能连对几题。',
+    defeatLine: '十科防线已全部攻克，满绩宝箱已解锁。',
   },
   os: {
     icon: 'skull',
     name: '死锁八爪鱼内核王',
-    title: 'OS 进程调度 Boss',
-    taunt: '四个死锁条件齐发，敢来抢我的临界区吗？',
-    defeatLine: '信号量 P/V 完美解锁，内核王乖乖交出宝箱！',
+    title: 'OS 进程调度守关者',
+    taunt: '四个死锁条件齐发，准备进入临界区。',
+    defeatLine: '信号量 P/V 顺利解锁，内核防线已通关。',
   },
   net: {
     icon: 'bow',
     name: 'TCP 拥塞风暴蛛',
-    title: '计网协议栈 Boss',
-    taunt: '三次握手丢包警告，拥塞窗口减半！',
-    defeatLine: '数据包 0 丢包直达终点，网络畅通无阻！',
+    title: '计网协议栈守关者',
+    taunt: '三次握手与拥塞控制来袭，注意每个状态细节。',
+    defeatLine: '数据包零丢包直达终点，网络畅通无阻。',
   },
   ds: {
     icon: 'shield',
     name: '红黑平衡古树魔',
-    title: '数据结构 Boss',
-    taunt: '左右旋转看花眼，复杂度的深渊等着你！',
-    defeatLine: 'O(log n) 一刀斩断枝桠，平衡树彻底服软！',
+    title: '数据结构守关者',
+    taunt: '左右旋转与复杂度分析，考验你的基本功。',
+    defeatLine: 'O(log n) 精准破局，平衡树考验顺利通过。',
   },
   db: {
     icon: 'hall',
     name: 'B+ 树事务魔像',
-    title: '数据库 ACID Boss',
-    taunt: '脏读幻读不可重复读，隔离级别全考验！',
-    defeatLine: 'MVCC 精准锁敌，事务魔像轰然瓦解！',
+    title: '数据库 ACID 守关者',
+    taunt: '脏读、不可重复读与幻读，隔离级别全考验。',
+    defeatLine: 'MVCC 与锁机制掌握到位，事务考验通过。',
   },
   ml: {
     icon: 'dungeon',
     name: '过拟合梯度巨兽',
-    title: '机器学习 Boss',
-    taunt: '训练集 100%，测试集崩盘，接我一记梯度爆炸！',
-    defeatLine: '正则化 + Adam 完美收敛，泛化能力拉满！',
+    title: '机器学习守关者',
+    taunt: '训练集 100%，测试集崩盘，如何应对泛化挑战？',
+    defeatLine: '正则化与优化策略清晰，模型顺利收敛。',
   },
   java: {
     icon: 'sword',
     name: 'JVM 垃圾回收巨龙',
-    title: 'Java 并发虚拟机 Boss',
-    taunt: 'Full GC STW 警告，双亲委派你能顶住吗？',
-    defeatLine: 'G1 毫秒回收，并发锁全部丝滑通关！',
+    title: 'Java 并发虚拟机守关者',
+    taunt: 'GC 停顿与双亲委派机制来袭，稳住节奏。',
+    defeatLine: '并发锁与内存模型全部理清，顺利通关。',
   },
   cpp: {
     icon: 'warning',
     name: '野指针虚表蛇妖',
-    title: 'C++ 底层内存 Boss',
-    taunt: '悬垂指针 + 内存泄漏，Segmentation Fault 来袭！',
-    defeatLine: 'RAII 智能指针精准封印，零泄漏秒杀！',
+    title: 'C++ 底层内存守关者',
+    taunt: '悬垂指针、虚函数表与资源管理，步步留神。',
+    defeatLine: 'RAII 与对象生命周期掌握清晰，零泄漏通关。',
   },
   logic: {
     icon: 'clock',
     name: '竞争冒险时钟魔',
-    title: '数字逻辑 Boss',
-    taunt: '卡诺图化简陷阱 + 触发器毛刺双重偷袭！',
-    defeatLine: '最简与或式一击必杀，时序逻辑稳如磐石！',
+    title: '数字逻辑守关者',
+    taunt: '卡诺图化简陷阱与时序触发器双重考验。',
+    defeatLine: '最简逻辑与时序分析稳妥无误，顺利通关。',
   },
   discrete: {
     icon: 'cube3d',
     name: '欧拉哈密顿星图蛛',
-    title: '离散数学 Boss',
-    taunt: '等价关系、偏序格与图论着色，谁能全解？',
-    defeatLine: '数理逻辑滴水不漏，离散星图为你点亮！',
+    title: '离散数学守关者',
+    taunt: '等价关系、偏序格与图论结构，逐一拆解。',
+    defeatLine: '数理逻辑推演严密，离散星图已点亮。',
   },
   math: {
     icon: 'wand',
     name: '泰勒特征值魔导士',
-    title: '高数线代 Boss',
-    taunt: '奇异矩阵与拉格朗日中值定理联合压境！',
-    defeatLine: '微积分与特征分解双绝杀，满分解题！',
+    title: '高数线代守关者',
+    taunt: '奇异矩阵与微积分定理联合压境，保持冷静。',
+    defeatLine: '微积分与特征分解游刃有余，顺利通关。',
   },
 };
 
@@ -2041,18 +2054,18 @@ function getCorgiReaction(
   streak: number
 ): { icon: PixelUiIconName; headline: string } {
   if (timedOut) {
-    return { icon: 'clock', headline: '柯基教官：时间到啦！别慌，先把考点记牢～' };
+    return { icon: 'clock', headline: '柯基教官：作答超时，先看下方精析记住考点。' };
   }
   if (!isCorrect) {
-    return { icon: 'notes', headline: '柯基教官：差一点点！记进错题本下次必拿分！' };
+    return { icon: 'notes', headline: '柯基教官：差一点，记下这个易错点下次稳拿分。' };
   }
   if (streak >= 5) {
-    return { icon: 'firework', headline: `柯基教官：${streak} 连对神操作！学神气场全开！` };
+    return { icon: 'firework', headline: `柯基教官：已连续答对 ${streak} 题，状态极佳。` };
   }
   if (streak >= 3) {
-    return { icon: 'sparkle', headline: `柯基教官：漂亮！已经 ${streak} 连对，倍率飙升！` };
+    return { icon: 'sparkle', headline: `柯基教官：回答准确，已达 ${streak} 连对，倍率提升。` };
   }
-  return { icon: 'trophy', headline: '柯基教官：回答正确！思路非常清晰！' };
+  return { icon: 'trophy', headline: '柯基教官：回答正确，思路清晰。' };
 }
 
 // ---------------------------------------------------------------------------
@@ -2484,7 +2497,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const timePct = Math.max(0, Math.min(100, (timeLeftMs / (QUESTION_TIME_LIMIT_SEC * 1000)) * 100));
   const timeSecDisplay = Math.ceil(timeLeftMs / 1000);
   const timerBarColor =
-    timePct > 50 ? 'bg-emerald-400' : timePct > 25 ? 'bg-amber-400' : 'bg-rose-500';
+    timePct > 50 ? 'bg-[#1e6b52]' : timePct > 25 ? 'bg-[#8c5a14]' : 'bg-[#b83b3b]';
   const currentMultiplier = getComboMultiplier(streak);
   const nextMultiplierPreview = getComboMultiplier(streak + 1);
   const activeBoss = CS_SUBJECT_BOSSES[selectedSubject];
@@ -2498,8 +2511,8 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
   return (
     <div
-      data-px-theme="arcade"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b0a16]/88 p-2 sm:p-3"
+      data-px-theme="cabin"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           soundEngine.playClick();
@@ -2509,24 +2522,11 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     >
       <style>{`
         @keyframes csQuizPopIn {
-          0% { transform: translateY(6px) scale(0.98); opacity: 0; }
-          100% { transform: translateY(0) scale(1); opacity: 1; }
-        }
-        @keyframes csQuizStreakPulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.06); }
+          0% { transform: translateY(4px); opacity: 0; }
+          100% { transform: translateY(0); opacity: 1; }
         }
         .csquiz-pop-in {
-          animation: csQuizPopIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .csquiz-streak-pulse {
-          animation: csQuizStreakPulse 1.1s ease-in-out infinite;
-        }
-        .csquiz-pixel-grid {
-          background-image:
-            linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-          background-size: 20px 20px;
+          animation: csQuizPopIn 180ms ease-out;
         }
       `}</style>
 
@@ -2534,40 +2534,35 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="东东计科·福瑞刷题像素擂台"
-        className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl bg-[#0f172a] text-slate-100 csquiz-pixel-grid"
+        aria-label="东东计科·福瑞刷题擂台"
+        className="px-modal relative h-[min(95dvh,780px)] max-h-[96dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         <KoiParticleOverlay ref={koiRef} />
-        {/* Compact Single-Line Top Header Bar */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-badge-bg)]">
-              <PixelUiIcon name="arcade" size={16} />
-            </div>
-            <h2 className="min-w-0 truncate text-xs sm:text-sm font-extrabold tracking-wide text-[var(--px-head-fg)]">
-              东东计科 · 福瑞刷题像素擂台
+
+        {/* Handcrafted Oak Header */}
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <PixelUiIcon name="arcade" size={18} />
+            <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
+              东东计科 · 福瑞刷题擂台
             </h2>
-            <span className="px-badge hidden sm:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px]">
-              <PixelUiIcon name="paw" size={11} />
-              <span>{character.nickname}</span>
+            <span className="hidden sm:inline-flex shrink-0 items-center text-[11px] font-bold text-[#f6e6c4]/90">
+              · {character.nickname}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <div
-              className="px-plate hidden md:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] text-emerald-200 tabular-nums"
+          <div className="flex shrink-0 items-center gap-2">
+            <span
+              className="hidden md:inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#f6e6c4]/90 tabular-nums"
               title={`本次打开擂台累计作答 ${sessionAnswered} 题，答对 ${sessionCorrect} 题（正确率 ${sessionAccuracyPct}%）`}
             >
-              <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-300" />
-              <span>
-                本次正确 {sessionCorrect}/{sessionAnswered} · {sessionAccuracyPct}%
-              </span>
-            </div>
+              本次正确 {sessionCorrect}/{sessionAnswered} · {sessionAccuracyPct}%
+            </span>
 
-            <div className="px-plate shrink-0 whitespace-nowrap text-xs text-amber-200 tabular-nums">
+            <span className="px-plate shrink-0 whitespace-nowrap text-[11px] tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
-            </div>
+            </span>
 
             {phase !== 'lobby' && (
               <button
@@ -2576,7 +2571,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   soundEngine.playClick();
                   setPhase('lobby');
                 }}
-                className="px-btn shrink-0 whitespace-nowrap text-xs py-1 px-2.5"
+                className="px-btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>选科大厅</span>
@@ -2597,30 +2592,30 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4">
+        {/* Warm Editorial Paper Workspace */}
+        <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ======================== LOBBY SCREEN ======================== */}
           {phase === 'lobby' && (
-            <div className="space-y-3 [[data-px-fullscreen=true]_&]:space-y-4 csquiz-pop-in">
-              {/* Career Stats + Relaxed Mode Toggle Row */}
-              <div className="px-card flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5">
-                <div className="grid grid-cols-4 gap-2 flex-1 tabular-nums">
-                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
-                    <div className="text-[10px] text-slate-400">累计刷题</div>
-                    <div className="text-sm font-extrabold text-slate-100">{saveData.totalAnswered}</div>
-                  </div>
-                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
-                    <div className="text-[10px] text-slate-400">总正确率</div>
-                    <div className="text-sm font-extrabold text-emerald-300">{overallAccuracy}%</div>
-                  </div>
-                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
-                    <div className="text-[10px] text-slate-400">历史最高分</div>
-                    <div className="text-sm font-extrabold text-amber-300">{saveData.bestScore}</div>
-                  </div>
-                  <div className="bg-[#120d26] px-2.5 py-1.5 text-center border-2 border-[var(--px-ink)]">
-                    <div className="text-[10px] text-slate-400">最长连对</div>
-                    <div className="text-sm font-extrabold text-orange-300">★ {saveData.bestStreak}</div>
-                  </div>
+            <>
+              {/* Clean Single-Row Career Stats + Mode Toggle Strip */}
+              <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums">
+                  <span className="text-[#5c5346]">
+                    累计刷题{' '}
+                    <strong className="font-semibold text-[#1f1b16]">{saveData.totalAnswered}</strong>
+                  </span>
+                  <span className="text-[#5c5346]">
+                    总正确率{' '}
+                    <strong className="font-semibold text-[#1e6b52]">{overallAccuracy}%</strong>
+                  </span>
+                  <span className="text-[#5c5346]">
+                    历史最高分{' '}
+                    <strong className="font-semibold text-[#8c5a14]">{saveData.bestScore}</strong>
+                  </span>
+                  <span className="text-[#5c5346]">
+                    最长连对{' '}
+                    <strong className="font-semibold text-[#8c4a1d]">{saveData.bestStreak}</strong>
+                  </span>
                 </div>
 
                 <button
@@ -2629,330 +2624,318 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     soundEngine.playClick();
                     setUntimedMode((v) => !v);
                   }}
-                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 border-2 px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 border px-3 py-1.5 text-xs transition-colors cursor-pointer ${
                     untimedMode
-                      ? 'border-violet-400 bg-[#2b1447] text-violet-200'
-                      : 'border-emerald-400/70 bg-[#0d2b22] text-emerald-200 hover:brightness-115'
+                      ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440] font-semibold'
+                      : 'border-[#d8cebc] bg-[#fffdf8] text-[#2a251f] hover:border-[#1e6b52] font-medium'
                   }`}
                 >
-                  {untimedMode ? (
-                    <>
-                      <PixelUiIcon name="clock" size={14} />
-                      <span>刷题无时限模式：已开启</span>
-                    </>
-                  ) : (
-                    <>
-                      <Clock className="h-3.5 w-3.5" />
-                      <span>20秒擂台计时（点此切换无时限）</span>
-                    </>
-                  )}
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>
+                    {untimedMode ? '无时限刷题：已开启' : '20 秒计时模式（切换无时限）'}
+                  </span>
                 </button>
               </div>
 
-              {/* Featured All-Subjects Comprehensive Challenge Banner */}
-              <button
-                type="button"
-                onClick={() => startMatch('all')}
-                className="group w-full text-left border-2 border-amber-400/80 bg-[#241838] hover:bg-[#2d1e47] px-3.5 py-2.5 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-amber-400/75 bg-[#362208]">
-                      <PixelUiIcon name="gamepad" size={22} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm sm:text-base font-extrabold text-amber-200">全科综合挑战</span>
-                        <span className="bg-[#362208] border border-amber-400/60 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                          10科各抽 1 题 · 共 100 题库
-                        </span>
-                        <span className="inline-flex items-center gap-1 bg-[#0d2b22] border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300 tabular-nums">
-                          <PixelUiIcon name="honey" size={11} />
-                          <span>
-                            {remainingRewardRuns > 0
-                              ? `今日奖学金剩余 ${remainingRewardRuns}/${DAILY_REWARDED_RUN_CAP} 局`
-                              : '今日奖学金已领满 · 自由练习不限次'}
+              {/* Scrollable Lobby Content */}
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 csquiz-pop-in">
+                {/* Featured All-Subjects Comprehensive Challenge */}
+                <button
+                  type="button"
+                  onClick={() => startMatch('all')}
+                  className="group w-full text-left border border-[#d4b886] border-l-[3px] border-l-[#8c5a14] bg-[#fdf7ea] hover:bg-[#faf0db] px-4 py-3.5 transition-colors cursor-pointer"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="mt-0.5 shrink-0">
+                        <PixelUiIcon name="gamepad" size={22} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-baseline gap-2.5 flex-wrap">
+                          <span className="text-[15px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors">
+                            全科综合挑战
                           </span>
-                        </span>
+                          <span className="text-xs font-medium text-[#6e450d]">
+                            10 科各抽 1 题 · 共 100 题库
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1e6b52] tabular-nums">
+                            <PixelUiIcon name="honey" size={12} />
+                            <span>
+                              {remainingRewardRuns > 0
+                                ? `今日奖学金剩余 ${remainingRewardRuns}/${DAILY_REWARDED_RUN_CAP} 局`
+                                : '今日奖学金已领满 · 自由练习不限次'}
+                            </span>
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#5c5346] mt-1 leading-relaxed">
+                          覆盖操作系统、计网、数据结构、数据库、机器学习/计组、Java、C++、数字逻辑、离散数学与高数线代概率，全面检验综合掌握度。
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-300 mt-0.5">
-                        覆盖 OS · 计网 · 数构 · 数据库 · ML/计组 · Java · C++ · 数字逻辑 · 离散 · 高数线代概率全 100 题库，检验综合硬实力！
-                      </p>
                     </div>
-                  </div>
 
-                  <div className="px-btn px-btn-accent shrink-0 px-3.5 py-2 text-xs self-start sm:self-center">
-                    <Zap className="h-3.5 w-3.5" />
-                    <span>立刻开考 →</span>
-                  </div>
-                </div>
-              </button>
-
-              {/* Triple Study Studio Callout Banner: Gaokao 6-Subject + Demidovich + LeetCode Hot 100 */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    setGaokaoOpen(true);
-                  }}
-                  className="group flex flex-col justify-between text-left border-2 border-emerald-400/80 bg-[#0d2624] hover:bg-[#123330] px-3 py-2.5 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-emerald-300/75 bg-[#0a362c]">
-                      <PixelUiIcon name="books" size={19} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-black text-emerald-200">
-                          高考六科零基础学院
-                        </span>
-                        <span className="bg-[#0a362c] border border-emerald-300/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">
-                          6科85讲·613题
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-200/85 mt-1 leading-relaxed">
-                        名师速查卡 + KaTeX 公式讲义 + 613 题四段详解 + 双栏/专注切换 + 首通新题即时发蜜罐币与满星宝箱！
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
-                    <span className="text-[10px] font-bold text-emerald-200/85">100%离线·零基础友好</span>
-                    <span className="inline-flex items-center gap-1 border border-emerald-950 bg-gradient-to-r from-emerald-300 to-teal-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-teal-200">
-                      <Sparkles className="h-3 w-3" />
-                      进入通关学院 →
+                    <span className="shrink-0 inline-flex items-center gap-1.5 bg-[#1e6b52] group-hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs font-semibold transition-colors self-start sm:self-center">
+                      <Zap className="h-3.5 w-3.5" />
+                      <span>立刻开考 →</span>
                     </span>
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    setDemidovichOpen(true);
-                  }}
-                  className="group flex flex-col justify-between text-left border-2 border-indigo-400/80 bg-[#1a1638] hover:bg-[#221c47] px-3 py-2.5 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-amber-300/75 bg-[#362208]">
-                      <PixelUiIcon name="wand" size={19} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-black text-amber-200">
-                          吉米多维奇 · LaTeX 数学分析
-                        </span>
-                        <span className="bg-indigo-950 border border-indigo-300/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-200">
-                          8章 60 名题
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-200/85 mt-1 leading-relaxed">
-                        KaTeX 实时排版 + 12 点符号数值等价检验，支持接入 DeepSeek / OpenAI / Gemini 深度批改。
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
-                    <span className="text-[10px] font-bold text-amber-200/85">数学分析 · AI 评阅</span>
-                    <span className="inline-flex items-center gap-1 border border-amber-950 bg-gradient-to-r from-amber-300 to-yellow-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-amber-200 group-hover:to-yellow-200">
-                      <Sparkles className="h-3 w-3" />
-                      进入数分自习室 →
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    setLeetcodeOpen(true);
-                  }}
-                  className="group flex flex-col justify-between text-left border-2 border-cyan-400/80 bg-[#0d1f38] hover:bg-[#11294a] px-3 py-2.5 transition-all cursor-pointer shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-cyan-300/75 bg-[#0a2c3d]">
-                      <PixelUiIcon name="keyboard" size={19} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-black text-cyan-200">
-                          力扣热题 100 · 算法在线判题
-                        </span>
-                        <span className="bg-cyan-950 border border-cyan-300/60 px-1.5 py-0.5 text-[10px] font-bold text-cyan-200">
-                          15 专题 100 题
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-200/85 mt-1 leading-relaxed">
-                        浏览器独立 Web Worker 沙箱实时判题（300+ 用例）+ JS/C++/Python 三语言题解与 AI 点评。
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-cyan-200/85">
-                      <span>首通 +12/+22/+36</span>
-                      <PixelUiIcon name="honey" size={11} />
-                    </span>
-                    <span className="inline-flex items-center gap-1 border border-cyan-950 bg-gradient-to-r from-emerald-300 to-cyan-300 px-2.5 py-1 text-[11px] font-black text-slate-950 group-hover:from-emerald-200 group-hover:to-cyan-200">
-                      <Sparkles className="h-3 w-3" />
-                      进入算法工坊 →
-                    </span>
-                  </div>
-                </button>
-              </div>
-
-              {/* 10 Core Subject Filter Pills & Cards Grid */}
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                  <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                    <GraduationCap className="h-4 w-4 text-amber-300" />
-                    <span>专项学科擂台（10 门高校计科与数理核心课 · 共 100 题）</span>
-                  </span>
-                  <span className="text-[11px] text-slate-400 hidden sm:inline">
-                    快捷键：1-4 / A-D 答题 · Enter 下一题 · 2次 50/50 排错
-                  </span>
-                </div>
-
-                {/* Subject Filter Pills (graceful flex-wrap for 1280×610 & 1024×768) */}
-                <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+                {/* Triple Study Studio Callouts: Gaokao 6-Subject + Demidovich + LeetCode Hot 100 */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
-                      setLobbyFilter('all');
+                      soundEngine.playDoorOpen();
+                      setGaokaoOpen(true);
                     }}
-                    className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                    className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PixelUiIcon name="books" size={18} />
+                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors truncate">
+                            高考六科零基础学院
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#1e6b52] tabular-nums">
+                          6科85讲·613题
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5c5346] mt-1.5 leading-relaxed">
+                        名师速查卡、KaTeX 公式讲义与 613 题四段详解，支持双栏专注切换，首通新题即时发放蜜罐币。
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#ebe3d5] pt-2 text-xs">
+                      <span className="text-[11px] text-[#786c5c]">100% 离线 · 零基础友好</span>
+                      <span className="font-semibold text-[#1e6b52] group-hover:translate-x-0.5 transition-transform">
+                        进入学院 →
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setDemidovichOpen(true);
+                    }}
+                    className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PixelUiIcon name="wand" size={18} />
+                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#8c5a14] transition-colors truncate">
+                            吉米多维奇 · LaTeX 数分
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#8c5a14] tabular-nums">
+                          8章 60 名题
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5c5346] mt-1.5 leading-relaxed">
+                        KaTeX 实时排版与 12 点符号数值等价检验，支持接入 DeepSeek / OpenAI / Gemini 深度批改。
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#ebe3d5] pt-2 text-xs">
+                      <span className="text-[11px] text-[#786c5c]">数学分析 · AI 评阅</span>
+                      <span className="font-semibold text-[#8c5a14] group-hover:translate-x-0.5 transition-transform">
+                        进入自习室 →
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      setLeetcodeOpen(true);
+                    }}
+                    className="group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] border-l-[#2f5d7c] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] px-3.5 py-3 transition-colors cursor-pointer"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <PixelUiIcon name="keyboard" size={18} />
+                          <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#2f5d7c] transition-colors truncate">
+                            力扣热题 100 · 在线判题
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-semibold text-[#2f5d7c] tabular-nums">
+                          15 专题 100 题
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5c5346] mt-1.5 leading-relaxed">
+                        浏览器独立 Web Worker 沙箱实时判题（300+ 用例），附 JS/C++/Python 三语言题解与 AI 点评。
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#ebe3d5] pt-2 text-xs">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-[#786c5c] tabular-nums">
+                        <span>首通 +12/+22/+36</span>
+                        <PixelUiIcon name="honey" size={11} />
+                      </span>
+                      <span className="font-semibold text-[#2f5d7c] group-hover:translate-x-0.5 transition-transform">
+                        进入工坊 →
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                {/* 10 Core Subjects Section */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                    <h3 className="text-[13.5px] font-bold text-[#1f1b16] flex items-center gap-1.5">
+                      <GraduationCap className="h-4 w-4 text-[#1e6b52]" />
+                      <span>专项学科擂台</span>
+                      <span className="text-xs font-normal text-[#786c5c]">
+                        · 10 门高校计科与数理核心课（共 100 题）
+                      </span>
+                    </h3>
+                    <span className="text-xs text-[#786c5c] hidden sm:inline">
+                      1-4 / A-D 答题 · Enter 下一题 · 2 次 50/50 排错
+                    </span>
+                  </div>
+
+                  {/* Clean Editorial Subject Filter Strip */}
+                  <div className="flex flex-wrap items-center gap-1 border-b border-[#dfd6c5] pb-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setLobbyFilter('all');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                        lobbyFilter === 'all'
+                          ? 'bg-[#e6f2ec] text-[#175440] font-semibold'
+                          : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
+                      }`}
+                    >
+                      <span>全部 10 科</span>
+                      <span className="text-[11px] tabular-nums opacity-75">100</span>
+                    </button>
+                    {SUBJECTS.map((sub) => {
+                      const active = lobbyFilter === sub.id;
+                      return (
+                        <button
+                          key={`pill-${sub.id}`}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setLobbyFilter((prev) => (prev === sub.id ? 'all' : sub.id));
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                            active
+                              ? `${sub.accentBg} ${sub.accentText} font-semibold`
+                              : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16] font-medium'
+                          }`}
+                        >
+                          <PixelUiIcon name={sub.icon} size={12} />
+                          <span>{sub.shortName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Subject Cards Grid */}
+                  <div
+                    className={`grid gap-2.5 ${
                       lobbyFilter === 'all'
-                        ? 'border-amber-400 bg-[#362208] text-amber-200'
-                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-slate-100'
+                        ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-5'
+                        : 'grid-cols-1'
                     }`}
                   >
-                    <PixelUiIcon name="gamepad" size={12} />
-                    <span>全部 10 科</span>
-                    <span className="opacity-75">(100题)</span>
-                  </button>
-                  {SUBJECTS.map((sub) => {
-                    const active = lobbyFilter === sub.id;
-                    return (
-                      <button
-                        key={`pill-${sub.id}`}
-                        type="button"
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setLobbyFilter((prev) => (prev === sub.id ? 'all' : sub.id));
-                        }}
-                        className={`inline-flex items-center gap-1 border-2 px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
-                          active
-                            ? `${sub.accentBorder} ${sub.accentBg} ${sub.accentText} ring-1 ring-inset ring-white/15`
-                            : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-slate-100'
-                        }`}
-                      >
-                        <PixelUiIcon name={sub.icon} size={12} />
-                        <span>{sub.shortName}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div
-                  className={`grid gap-2 ${
-                    lobbyFilter === 'all'
-                      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:xl:grid-cols-5'
-                      : 'grid-cols-1'
-                  }`}
-                >
-                  {(lobbyFilter === 'all'
-                    ? SUBJECTS
-                    : SUBJECTS.filter((sub) => sub.id === lobbyFilter)
-                  ).map((sub) => {
-                    const m = saveData.subjectMastery[sub.id];
-                    const masteryPct = m.answered > 0 ? Math.round((m.correct / m.answered) * 100) : 0;
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => startMatch(sub.id)}
-                        className={`group flex flex-col justify-between text-left border-2 ${sub.accentBorder} bg-slate-900 hover:bg-slate-800 p-2.5 transition-all cursor-pointer`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`flex h-7 w-7 shrink-0 items-center justify-center border ${sub.accentBorder} ${sub.accentBg}`}
-                              >
-                                <PixelUiIcon name={sub.icon} size={15} />
-                              </span>
-                              <span className="text-sm font-extrabold text-slate-100 truncate">
-                                {sub.name}
+                    {(lobbyFilter === 'all'
+                      ? SUBJECTS
+                      : SUBJECTS.filter((sub) => sub.id === lobbyFilter)
+                    ).map((sub) => {
+                      const m = saveData.subjectMastery[sub.id];
+                      const masteryPct = m.answered > 0 ? Math.round((m.correct / m.answered) * 100) : 0;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => startMatch(sub.id)}
+                          className={`group flex flex-col justify-between text-left border border-[#dfd6c5] border-l-[3px] ${SUBJECT_LEFT_STRIPE[sub.id]} bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef] p-3 transition-colors cursor-pointer`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <PixelUiIcon name={sub.icon} size={16} />
+                                <span className="text-[13.5px] font-bold text-[#1f1b16] group-hover:text-[#1e6b52] transition-colors truncate">
+                                  {sub.name}
+                                </span>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-medium text-[#786c5c] tabular-nums">
+                                10 题
                               </span>
                             </div>
-                            <span
-                              className={`shrink-0 px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBg} ${sub.accentText}`}
-                            >
-                              10 题
-                            </span>
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346] line-clamp-2">
+                              {sub.topics}
+                            </p>
                           </div>
-                          <p className="mt-1.5 text-[11px] leading-snug text-slate-400 line-clamp-2">
-                            {sub.topics}
-                          </p>
-                        </div>
 
-                        <div className="mt-2 pt-2 border-t border-slate-800">
-                          <div className="flex items-center justify-between text-[10px] mb-1 tabular-nums">
-                            <span className="text-slate-400">
-                              熟练度 {m.answered > 0 ? `${m.correct}/${m.answered} (${masteryPct}%)` : '待挑战'}
-                            </span>
-                            <span className={`font-bold ${sub.accentText}`}>
-                              {m.bestAccuracy > 0 ? `最高 ${m.bestAccuracy}%` : '开始刷题 →'}
-                            </span>
+                          <div className="mt-2.5 pt-2 border-t border-[#ebe3d5]">
+                            <div className="flex items-center justify-between text-[11px] mb-1.5 tabular-nums">
+                              <span className="text-[#786c5c]">
+                                熟练度 {m.answered > 0 ? `${m.correct}/${m.answered} (${masteryPct}%)` : '待挑战'}
+                              </span>
+                              <span className={`font-semibold ${sub.accentText}`}>
+                                {m.bestAccuracy > 0 ? `最高 ${m.bestAccuracy}%` : '开始刷题 →'}
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden">
+                              <div
+                                className={`h-full transition-all duration-300 ${sub.barColor}`}
+                                style={{ width: `${masteryPct}%` }}
+                              />
+                            </div>
                           </div>
-                          <div className="px-bar h-2 w-full">
-                            <div
-                              className={`px-bar-fill transition-all duration-300 ${sub.barColor}`}
-                              style={{ width: `${masteryPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Corgi Instructor Editorial Note */}
+                <div className="flex items-start gap-2.5 border-l-[3px] border-[#b59c72] bg-[#f1eadc] px-3.5 py-2.5 text-xs text-[#4a4237]">
+                  <div className="mt-0.5 shrink-0">
+                    <PixelUiIcon name="pet" size={16} />
+                  </div>
+                  <p className="leading-relaxed">
+                    <strong className="font-semibold text-[#1f1b16]">柯基教官提示：</strong>
+                    连续答对可叠加 <strong className="font-semibold text-[#8c4a1d]">×1.0 至 ×2.5</strong> 分数倍率；每局提供{' '}
+                    <strong className="font-semibold text-[#1e6b52]">2 次 50/50 排错</strong>，答完即看考点精析，完赛可领{' '}
+                    <strong className="font-semibold text-[#8c5a14]">+15 ~ +85 蜜罐币</strong> 奖学金。
+                  </p>
                 </div>
               </div>
-
-              {/* Corgi Instructor Cozy Tip Footer */}
-              <div className="flex items-center gap-2.5 border-2 border-amber-400/45 bg-[#24170a] px-3 py-2 text-xs text-amber-100/90">
-                <PixelUiIcon name="pet" size={18} />
-                <p className="leading-relaxed">
-                  <strong className="text-amber-300">柯基教官小贴士：</strong>
-                  连续答对可叠加 <strong className="text-orange-300">★ ×1.0 → ×2.5</strong> 分数倍率；每局赠送{' '}
-                  <strong className="text-cyan-300">2 次 50/50 排除两错项</strong>，每题答完立刻查看考点精析，完赛可领{' '}
-                  <strong className="text-amber-300">+15 ~ +85 蜜罐币</strong> 奖学金！
-                </p>
-              </div>
-            </div>
+            </>
           )}
 
           {/* ======================== PLAYING ARENA ======================== */}
           {phase === 'playing' && currentQuestion && (
-            <div className="space-y-2 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl [[data-px-fullscreen=true]_&]:space-y-3 csquiz-pop-in">
-              {/* Arena HUD Strip */}
-              <div className="px-card flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-badge inline-flex items-center gap-1 text-xs">
-                    <PixelUiIcon name={activeSubjectIcon} size={13} />
+            <>
+              {/* Clean Single-Row Arena Status Strip */}
+              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
+                    <PixelUiIcon name={activeSubjectIcon} size={14} />
                     <span>{activeSubjectLabel}</span>
                   </span>
-                  <span className="text-xs font-extrabold tabular-nums text-slate-200">
-                    第 <span className="text-amber-300">{currentIndex + 1}</span> / {questions.length} 题
+                  <span className="text-xs font-semibold tabular-nums text-[#5c5346]">
+                    第 <strong className="text-[#1f1b16]">{currentIndex + 1}</strong> / {questions.length} 题
                   </span>
 
                   {/* Mini Progress Dots */}
-                  <div className="hidden md:flex items-center gap-1 ml-1">
+                  <div className="hidden md:flex items-center gap-1 ml-0.5">
                     {questions.map((q, idx) => {
                       const rec = records[idx];
-                      let dotClass = 'bg-slate-700';
+                      let dotClass = 'bg-[#d8cebc]';
                       if (rec) {
-                        dotClass = rec.isCorrect ? 'bg-emerald-400' : 'bg-rose-400';
+                        dotClass = rec.isCorrect ? 'bg-[#1e6b52]' : 'bg-[#b83b3b]';
                       } else if (idx === currentIndex) {
-                        dotClass = 'bg-amber-300';
+                        dotClass = 'bg-[#8c5a14]';
                       }
                       return (
                         <span
@@ -2964,38 +2947,38 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap tabular-nums">
+                <div className="flex items-center gap-2 flex-wrap tabular-nums text-xs">
                   {/* Score */}
-                  <div className="px-plate text-xs text-amber-200 tabular-nums">
-                    <Trophy className="h-3.5 w-3.5 text-amber-300" />
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#1f1b16]">
+                    <Trophy className="h-3.5 w-3.5 text-[#8c5a14]" />
                     <span>{score}</span>
-                  </div>
+                  </span>
 
                   {/* Live Earned Coins */}
-                  <div
-                    className="px-plate text-xs text-yellow-200 tabular-nums"
+                  <span
+                    className="inline-flex items-center gap-1 font-semibold text-[#8c5a14]"
                     title={
                       matchRewardCapped
                         ? `今日 ${DAILY_REWARDED_RUN_CAP} 局奖学金已领满，本局为自由练习模式（不限次刷题，计入熟练度与战绩）`
-                        : '每答对一题立刻入账全镇钱包，击败期末 Boss 还能再领额外宝箱！'
+                        : '每答对一题立刻入账全镇钱包，击败期末守关者还能再领额外宝箱'
                     }
                   >
                     <PixelUiIcon name="honey" size={13} />
                     <span>{matchRewardCapped ? '自由练习' : `+${liveCoinsEarned}`}</span>
-                  </div>
+                  </span>
 
                   {/* Combo Multiplier */}
-                  <div
-                    className={`flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                  <span
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${
                       streak >= 2
-                        ? 'border-orange-400 bg-[#3a1d08] text-orange-200 csquiz-streak-pulse'
-                        : 'border-slate-700 bg-slate-800 text-slate-300'
+                        ? 'border-[#d4b886] bg-[#fdf7ea] text-[#8c5a14]'
+                        : 'border-[#dfd6c5] bg-[#fffdf8] text-[#5c5346]'
                     }`}
                   >
-                    <Flame className={`h-3.5 w-3.5 ${streak >= 2 ? 'text-orange-400' : 'text-slate-400'}`} />
+                    <Flame className={`h-3.5 w-3.5 ${streak >= 2 ? 'text-[#8c4a1d]' : 'text-[#8a7f6f]'}`} />
                     <span>×{currentMultiplier.toFixed(currentMultiplier % 1 === 0 ? 1 : 2)}</span>
-                    {streak > 0 && <span className="text-[10px] text-orange-300">({streak}连)</span>}
-                  </div>
+                    {streak > 0 && <span className="text-[11px] text-[#8c4a1d]">({streak}连)</span>}
+                  </span>
 
                   {/* 50/50 Lifeline Button */}
                   <button
@@ -3004,16 +2987,15 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       fiftyFiftyLeft <= 0 || currentAnswer !== null || eliminatedIndices.length > 0
                     }
                     onClick={handleUseFiftyFifty}
-                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-xs font-bold tabular-nums transition-all ${
+                    className={`inline-flex items-center gap-1 border px-2.5 py-0.5 font-medium transition-colors ${
                       fiftyFiftyLeft > 0 && currentAnswer === null && eliminatedIndices.length === 0
-                        ? 'border-cyan-400 bg-[#0d2e3d] text-cyan-200 hover:brightness-115 cursor-pointer'
-                        : 'border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed'
+                        ? 'border-[#d8cebc] bg-[#fffdf8] text-[#1f1b16] hover:border-[#1e6b52] hover:text-[#1e6b52] cursor-pointer'
+                        : 'border-[#e5ddd0] bg-[#f4eee2] text-[#a39887] cursor-not-allowed'
                     }`}
-                    title="排除两个错误选项（每局2次）"
+                    title="排除两个错误选项（每局 2 次）"
                   >
                     <PixelUiIcon name="guide" size={12} />
-                    <span>50/50</span>
-                    <span className="bg-slate-950/70 px-1 text-[10px] tabular-nums">{fiftyFiftyLeft}</span>
+                    <span>50/50 ({fiftyFiftyLeft})</span>
                   </button>
 
                   {/* Relaxed Untimed Toggle */}
@@ -3023,469 +3005,479 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       soundEngine.playClick();
                       setUntimedMode((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1 border-2 px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                       untimedMode
-                        ? 'border-violet-400 bg-[#2b1447] text-violet-200'
-                        : 'border-slate-700 bg-slate-800 text-slate-300 hover:border-violet-400/60'
+                        ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440] font-semibold'
+                        : 'border-[#d8cebc] bg-[#fffdf8] text-[#5c5346] hover:border-[#1e6b52]'
                     }`}
                     title="切换刷题无时限模式"
                   >
-                    <PixelUiIcon name="clock" size={12} />
+                    <Clock className="h-3 w-3" />
                     <span>{untimedMode ? '无时限' : '20s'}</span>
                   </button>
                 </div>
               </div>
 
-              {/* RPG Finals Boss HP Bar + Furry Study Coach Strip */}
-              <div className="border-2 border-rose-400/55 bg-[#1e1222] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <PixelUiIcon name={bossSlain ? 'trophy' : activeBoss.icon} size={18} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-extrabold text-rose-200 truncate">{activeBoss.name}</span>
-                        <span className="border border-rose-400/50 bg-rose-950 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
-                          {bossSlain ? '已斩杀 · 宝箱解锁 +20 蜜罐币' : activeBoss.title}
+              {/* Scrollable Playing Workbook Area */}
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 [[data-px-fullscreen=true]_&]:px-8">
+                <div className="mx-auto max-w-4xl space-y-4 csquiz-pop-in">
+                  {/* Compact Boss Progress & Companion Strip */}
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <PixelUiIcon name={bossSlain ? 'trophy' : activeBoss.icon} size={16} />
+                        <span className="font-bold text-[#1f1b16] truncate">{activeBoss.name}</span>
+                        <span
+                          className={`text-[11px] ${
+                            bossSlain ? 'font-semibold text-[#1e6b52]' : 'text-[#786c5c]'
+                          }`}
+                        >
+                          · {bossSlain ? '已击败 · 宝箱解锁 +20 蜜罐币' : activeBoss.title}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                        {lastBossHit && currentAnswer && (
+                          <span
+                            className={`px-2 py-0.5 text-[11px] border ${
+                              lastBossHit.dmg > 0
+                                ? lastBossHit.crit
+                                  ? 'border-[#d4b886] bg-[#fdf7ea] text-[#6e450d]'
+                                  : 'border-[#b8d8c8] bg-[#e6f2ec] text-[#175440]'
+                                : 'border-[#dfb8b8] bg-[#fbeceb] text-[#8f2d2d]'
+                            }`}
+                          >
+                            {lastBossHit.dmg > 0
+                              ? `${lastBossHit.crit ? '暴击' : '命中'} -${lastBossHit.dmg} HP${lastBossHit.coins > 0 ? ` · +${lastBossHit.coins} 币` : ''}`
+                              : '未命中 · 看解析下题反击'}
+                          </span>
+                        )}
+                        <span className={bossSlain ? 'text-[#1e6b52]' : 'text-[#b83b3b]'}>
+                          HP {bossHp} / 100
                         </span>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-[11px] font-extrabold tabular-nums">
-                    {lastBossHit && currentAnswer && (
-                      <span
-                        className={`px-2 py-0.5 text-[10px] font-extrabold border ${
-                          lastBossHit.dmg > 0
-                            ? lastBossHit.crit
-                              ? 'bg-[#362208] text-amber-200 border-amber-400'
-                              : 'bg-[#0d2b22] text-emerald-200 border-emerald-400'
-                            : 'bg-[#361119] text-rose-200 border-rose-400'
+
+                    <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          bossSlain
+                            ? 'bg-[#1e6b52]'
+                            : bossHp > 50
+                              ? 'bg-[#b83b3b]'
+                              : 'bg-[#8c5a14]'
                         }`}
-                      >
-                        {lastBossHit.dmg > 0
-                          ? `${lastBossHit.crit ? '★ 暴击' : '◆ 命中'} -${lastBossHit.dmg} HP${lastBossHit.coins > 0 ? ` · +${lastBossHit.coins} 蜜罐币` : ''}`
-                          : '◆ Boss 闪避！看解析下题反杀'}
-                      </span>
-                    )}
-                    <span className={bossSlain ? 'text-emerald-300' : 'text-rose-300'}>
-                      HP {bossHp} / 100
-                    </span>
-                  </div>
-                </div>
-                <div className="px-bar mt-1.5 h-2 w-full">
-                  <div
-                    className={`px-bar-fill transition-all duration-300 ${
-                      bossSlain
-                        ? 'bg-emerald-400'
-                        : bossHp > 50
-                          ? 'bg-gradient-to-r from-rose-500 to-orange-400'
-                          : 'bg-gradient-to-r from-amber-500 to-yellow-300'
-                    }`}
-                    style={{ width: `${bossHp}%` }}
-                  />
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-amber-100/85">
-                  <span className="inline-flex items-center gap-1 truncate">
-                    <PixelUiIcon name="pet" size={13} />
-                    <strong className="text-amber-300 shrink-0">陪学小福瑞：</strong>
-                    <span className="truncate">
-                      {bossSlain
-                        ? activeBoss.defeatLine
-                        : streak >= 3
-                          ? `★ ${streak} 连击暴走中！每题暴击 -20 HP 且立得 +6 蜜罐币！`
-                          : currentAnswer && !currentAnswer.isCorrect
-                            ? '没关系～吃透下面柯基教官的考点精析，下一题马上打爆它！'
-                            : activeBoss.taunt}
-                    </span>
-                  </span>
-                  <span className="shrink-0 inline-flex items-center gap-1 text-[10px] text-amber-300/90 hidden sm:inline-flex">
-                    <span>答对 +4 · 3连击 +6</span>
-                    <PixelUiIcon name="honey" size={11} />
-                  </span>
-                </div>
-              </div>
+                        style={{ width: `${bossHp}%` }}
+                      />
+                    </div>
 
-              {/* Countdown Bar */}
-              {untimedMode ? (
-                <div className="flex items-center justify-between border-2 border-violet-400/50 bg-[#1e1233] px-3 py-1 text-xs text-violet-200">
-                  <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <PixelUiIcon name="clock" size={13} />
-                    <span>刷题无时限模式 · 慢慢思考，吃透每一个计科考点</span>
-                  </span>
-                  <span className="text-[11px] tabular-nums text-violet-300">
-                    答对预计倍率 ×{nextMultiplierPreview.toFixed(nextMultiplierPreview % 1 === 0 ? 1 : 2)}
-                  </span>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-semibold text-slate-300 flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-amber-300" />
-                      <span>剩余思考时间</span>
-                    </span>
-                    <span
-                      className={`font-extrabold tabular-nums ${
-                        timeSecDisplay <= 5 ? 'text-rose-400' : 'text-amber-200'
-                      }`}
-                    >
-                      {currentAnswer ? '已作答' : `${timeSecDisplay}s`}
-                    </span>
-                  </div>
-                  <div className="px-bar h-2 w-full">
-                    <div
-                      className={`px-bar-fill transition-all duration-100 ${timerBarColor}`}
-                      style={{ width: `${timePct}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Question Prompt Card */}
-              <div className="px-card bg-slate-900 p-3 [[data-px-fullscreen=true]_&]:p-4">
-                <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-bold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
-                    >
-                      <PixelUiIcon name={SUBJECT_MAP[currentQuestion.subject].icon} size={12} />
-                      <span>{SUBJECT_MAP[currentQuestion.subject].name}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                      <HelpCircle className="h-3 w-3 text-amber-300" />
-                      <span>考点：{currentQuestion.topic}</span>
-                    </span>
-                  </div>
-                  <span className="text-[11px] text-slate-400 hidden sm:inline">
-                    按 1-4 或 A-D 快速作答
-                  </span>
-                </div>
-
-                <h3 className="text-sm sm:text-[15px] [[data-px-fullscreen=true]_&]:text-base font-bold leading-relaxed text-slate-50">
-                  {currentQuestion.prompt}
-                </h3>
-              </div>
-
-              {/* 4 Options Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 [[data-px-fullscreen=true]_&]:gap-3">
-                {currentQuestion.options.map((optText, idx) => {
-                  const isEliminated = eliminatedIndices.includes(idx);
-                  const isCorrectOpt = idx === currentQuestion.correctIndex;
-                  const isSelected = currentAnswer?.selectedIndex === idx;
-                  const revealed = currentAnswer !== null;
-
-                  let cardClass =
-                    'border-slate-700 bg-slate-900 hover:border-amber-400 hover:bg-slate-800 text-slate-100 cursor-pointer';
-                  let keycapClass = 'border-slate-600 bg-slate-800 text-slate-200';
-
-                  if (isEliminated && !revealed) {
-                    cardClass =
-                      'border-slate-800 bg-slate-950 text-slate-600 line-through opacity-50 cursor-not-allowed';
-                    keycapClass = 'border-slate-800 bg-slate-900 text-slate-600';
-                  } else if (revealed) {
-                    if (isCorrectOpt) {
-                      cardClass =
-                        'border-emerald-400 bg-[#0d2b22] text-emerald-100 cursor-default';
-                      keycapClass = 'border-emerald-400 bg-emerald-500 text-slate-950';
-                    } else if (isSelected && !isCorrectOpt) {
-                      cardClass =
-                        'border-rose-400 bg-[#361119] text-rose-100 cursor-default';
-                      keycapClass = 'border-rose-400 bg-rose-500 text-slate-950';
-                    } else {
-                      cardClass =
-                        'border-slate-800 bg-slate-900/70 text-slate-500 cursor-default';
-                      keycapClass = 'border-slate-800 bg-slate-900 text-slate-600';
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={`${currentQuestion.id}-opt-${idx}`}
-                      type="button"
-                      disabled={revealed || isEliminated}
-                      onClick={() => submitAnswer(idx, false)}
-                      className={`flex items-start gap-2.5 text-left border-2 p-2.5 [[data-px-fullscreen=true]_&]:p-3.5 transition-all ${cardClass}`}
-                    >
-                      <span
-                        className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-extrabold ${keycapClass}`}
-                      >
-                        {OPTION_LETTERS[idx]}
-                      </span>
-                      <span className="flex-1 text-xs sm:text-[13px] [[data-px-fullscreen=true]_&]:text-sm font-medium leading-snug">
-                        {optText}
-                      </span>
-                      {revealed && isCorrectOpt && (
-                        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
-                      )}
-                      {revealed && isSelected && !isCorrectOpt && (
-                        <XCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
-                      )}
-                      {!revealed && isEliminated && (
-                        <span className="shrink-0 text-[10px] font-bold text-slate-500 mt-0.5">
-                          × 排除
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#5c5346]">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <PixelUiIcon name="pet" size={13} />
+                        <strong className="font-semibold text-[#1f1b16] shrink-0">陪学小福瑞：</strong>
+                        <span className="truncate">
+                          {bossSlain
+                            ? activeBoss.defeatLine
+                            : streak >= 3
+                              ? `已达 ${streak} 连击，每题暴击 -20 HP 并即时获得 +6 蜜罐币。`
+                              : currentAnswer && !currentAnswer.isCorrect
+                                ? '先看下方考点精析理清思路，下一题继续。'
+                                : activeBoss.taunt}
                         </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                      </span>
+                      <span className="shrink-0 hidden sm:inline-flex items-center gap-1 text-[11px] text-[#8c5a14] tabular-nums">
+                        <span>答对 +4 · 3连 +6</span>
+                        <PixelUiIcon name="honey" size={11} />
+                      </span>
+                    </div>
+                  </div>
 
-              {/* Corgi Instructor Explanation Card (shown right after answering) */}
-              {currentAnswer && (() => {
-                const reaction = getCorgiReaction(
-                  currentAnswer.isCorrect,
-                  currentAnswer.timedOut,
-                  streak
-                );
-                return (
-                  <div
-                    className={`border-2 p-2.5 sm:p-3 [[data-px-fullscreen=true]_&]:p-4 csquiz-pop-in ${
-                      currentAnswer.isCorrect
-                        ? 'border-emerald-400 bg-[#0d2b22]'
-                        : 'border-amber-400 bg-[#2d1c08]'
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-200">
-                            <PixelUiIcon name={reaction.icon} size={15} />
-                            <span>{reaction.headline}</span>
+                  {/* Countdown Progress / Quiet Untimed Indicator */}
+                  {untimedMode ? (
+                    <div className="flex items-center justify-between border-b border-[#dfd6c5] pb-2 text-xs text-[#5c5346]">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#175440]">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>无时限练习模式 · 从容思考，吃透每个计科考点</span>
+                      </span>
+                      <span className="tabular-nums text-[#786c5c]">
+                        答对预计倍率 ×{nextMultiplierPreview.toFixed(nextMultiplierPreview % 1 === 0 ? 1 : 2)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[#5c5346] flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-[#8c5a14]" />
+                          <span>剩余思考时间</span>
+                        </span>
+                        <span
+                          className={`font-semibold tabular-nums ${
+                            timeSecDisplay <= 5 ? 'text-[#b83b3b]' : 'text-[#1f1b16]'
+                          }`}
+                        >
+                          {currentAnswer ? '已作答' : `${timeSecDisplay}s`}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full bg-[#e5ddd0] overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-100 ${timerBarColor}`}
+                          style={{ width: `${timePct}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Question Prompt Sheet */}
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4 sm:p-5">
+                    <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap text-xs">
+                        <span
+                          className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${SUBJECT_MAP[currentQuestion.subject].accentBorder} ${SUBJECT_MAP[currentQuestion.subject].accentBg} ${SUBJECT_MAP[currentQuestion.subject].accentText}`}
+                        >
+                          <PixelUiIcon name={SUBJECT_MAP[currentQuestion.subject].icon} size={12} />
+                          <span>{SUBJECT_MAP[currentQuestion.subject].name}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[#5c5346]">
+                          <HelpCircle className="h-3.5 w-3.5 text-[#8c5a14]" />
+                          <span>考点：{currentQuestion.topic}</span>
+                        </span>
+                      </div>
+                      <span className="text-xs text-[#786c5c] hidden sm:inline">
+                        按 1-4 或 A-D 快速作答
+                      </span>
+                    </div>
+
+                    <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16]">
+                      {currentQuestion.prompt}
+                    </h3>
+                  </div>
+
+                  {/* 4 Clean Tactile Paper Options */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [[data-px-fullscreen=true]_&]:gap-3">
+                    {currentQuestion.options.map((optText, idx) => {
+                      const isEliminated = eliminatedIndices.includes(idx);
+                      const isCorrectOpt = idx === currentQuestion.correctIndex;
+                      const isSelected = currentAnswer?.selectedIndex === idx;
+                      const revealed = currentAnswer !== null;
+
+                      let cardClass =
+                        'border-[#d8cebc] bg-[#fffdf8] hover:border-[#1e6b52] hover:bg-[#f3f8f5] text-[#1f1b16] cursor-pointer';
+                      let keycapClass = 'border-[#cfc4b0] bg-[#f4eee2] text-[#4a4237]';
+
+                      if (isEliminated && !revealed) {
+                        cardClass =
+                          'border-[#e5ddd0] bg-[#f3ede2] text-[#a39887] line-through opacity-55 cursor-not-allowed';
+                        keycapClass = 'border-[#dfd6c5] bg-[#ece5d8] text-[#a39887]';
+                      } else if (revealed) {
+                        if (isCorrectOpt) {
+                          cardClass =
+                            'border-[#1e6b52] bg-[#e6f2ec] text-[#175440] cursor-default';
+                          keycapClass = 'border-[#1e6b52] bg-[#1e6b52] text-[#faf6ee]';
+                        } else if (isSelected && !isCorrectOpt) {
+                          cardClass =
+                            'border-[#b83b3b] bg-[#fbeceb] text-[#8f2d2d] cursor-default';
+                          keycapClass = 'border-[#b83b3b] bg-[#b83b3b] text-[#faf6ee]';
+                        } else {
+                          cardClass =
+                            'border-[#e5ddd0] bg-[#f6f1e7] text-[#8a7f6f] cursor-default';
+                          keycapClass = 'border-[#dfd6c5] bg-[#efe8da] text-[#9b907f]';
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={`${currentQuestion.id}-opt-${idx}`}
+                          type="button"
+                          disabled={revealed || isEliminated}
+                          onClick={() => submitAnswer(idx, false)}
+                          className={`flex items-start gap-3 text-left border px-3.5 py-3 transition-colors ${cardClass}`}
+                        >
+                          <span
+                            className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border text-xs font-semibold ${keycapClass}`}
+                          >
+                            {OPTION_LETTERS[idx]}
                           </span>
-                          {currentAnswer.isCorrect ? (
-                            <span className="bg-emerald-950 border border-emerald-400 px-2 py-0.5 text-[11px] font-extrabold tabular-nums text-emerald-200">
-                              +{currentAnswer.earnedPoints} 分 (×
-                              {currentAnswer.multiplierUsed.toFixed(
-                                currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
-                              )}
-                              )
-                            </span>
-                          ) : (
-                            <span className="bg-rose-950 border border-rose-400 px-2 py-0.5 text-[11px] font-bold text-rose-200">
-                              正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
+                          <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed">
+                            {optText}
+                          </span>
+                          {revealed && isCorrectOpt && (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1e6b52] mt-0.5" />
+                          )}
+                          {revealed && isSelected && !isCorrectOpt && (
+                            <XCircle className="h-4 w-4 shrink-0 text-[#b83b3b] mt-0.5" />
+                          )}
+                          {!revealed && isEliminated && (
+                            <span className="shrink-0 text-[11px] font-medium text-[#a39887] mt-0.5">
+                              已排除
                             </span>
                           )}
-                        </div>
-                        <p className="text-xs sm:text-[13px] leading-relaxed text-slate-200">
-                          <strong className="inline-flex items-center gap-1 text-amber-300 mr-1">
-                            <PixelUiIcon name="pet" size={13} />
-                            <span>柯基教官考点精析：</span>
-                          </strong>
-                          {currentQuestion.explanation}
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleNextQuestion}
-                        className="px-btn px-btn-accent shrink-0 px-4 py-2 text-xs sm:text-sm self-end sm:self-center"
-                      >
-                        <span>
-                          {currentIndex + 1 >= questions.length ? '查看学霸成绩单 ★' : '下一题 →'}
-                        </span>
-                        <span className="hidden sm:inline text-[10px] font-bold bg-slate-950/20 px-1.5 py-0.5">
-                          Enter
-                        </span>
-                      </button>
-                    </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                );
-              })()}
-            </div>
+
+                  {/* Corgi Instructor Editorial Explanation Card */}
+                  {currentAnswer && (() => {
+                    const reaction = getCorgiReaction(
+                      currentAnswer.isCorrect,
+                      currentAnswer.timedOut,
+                      streak
+                    );
+                    return (
+                      <div
+                        className={`border border-l-[3px] p-4 csquiz-pop-in ${
+                          currentAnswer.isCorrect
+                            ? 'border-[#b8d8c8] border-l-[#1e6b52] bg-[#eef6f2]'
+                            : 'border-[#dfb8b8] border-l-[#b83b3b] bg-[#fbf1f0]'
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1.5 flex-1 min-w-0">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                                <PixelUiIcon name={reaction.icon} size={15} />
+                                <span>{reaction.headline}</span>
+                              </span>
+                              {currentAnswer.isCorrect ? (
+                                <span className="text-xs font-semibold tabular-nums text-[#175440]">
+                                  +{currentAnswer.earnedPoints} 分（×
+                                  {currentAnswer.multiplierUsed.toFixed(
+                                    currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
+                                  )}
+                                  ）
+                                </span>
+                              ) : (
+                                <span className="text-xs font-semibold text-[#8f2d2d]">
+                                  正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[13px] leading-[1.75] text-[#2a251f]">
+                              <strong className="font-semibold text-[#1f1b16] mr-1">
+                                考点精析：
+                              </strong>
+                              {currentQuestion.explanation}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleNextQuestion}
+                            className="shrink-0 inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer self-end sm:self-center"
+                          >
+                            <span>
+                              {currentIndex + 1 >= questions.length ? '查看本轮成绩单' : '下一题 →'}
+                            </span>
+                            <span className="hidden sm:inline text-[11px] font-normal opacity-80">
+                              Enter
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            </>
           )}
 
           {/* ======================== SCHOLAR REPORT SCREEN ======================== */}
           {phase === 'result' && (
-            <div className="space-y-3 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-5xl csquiz-pop-in">
-              {/* Hero Grade & Scholarship Card */}
-              <div
-                className={`border-2 p-4 ${resultStats.grade.borderClass} ${resultStats.grade.bgClass}`}
-              >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-sm font-extrabold bg-slate-950 ${resultStats.grade.borderClass} ${resultStats.grade.textClass}`}
-                      >
-                        <PixelUiIcon name={resultStats.grade.icon} size={15} />
-                        <span>{resultStats.grade.badge}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 border-2 border-slate-600 bg-slate-900 px-2.5 py-0.5 text-xs font-semibold text-slate-200">
-                        <PixelUiIcon name={activeSubjectIcon} size={13} />
-                        <span>{activeSubjectLabel}</span>
-                      </span>
-                      {isNewBestScore && (
-                        <span className="inline-flex items-center gap-1 border border-amber-950 bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
-                          <Sparkles className="h-3 w-3" /> 新纪录!
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-extrabold text-white">
-                      {resultStats.grade.title}
-                    </h3>
-                    <p className="text-xs text-slate-200/90">{resultStats.grade.subtext}</p>
-                  </div>
-
-                  {/* Scholarship Pill */}
-                  <div className="shrink-0 flex flex-col items-start md:items-end gap-1 border-2 border-amber-400/70 bg-slate-950 px-4 py-2.5 tabular-nums">
-                    <div className="text-[11px] font-semibold text-amber-200/90 flex items-center gap-1">
-                      <Award className="h-3.5 w-3.5 text-amber-300" />
-                      <span>本轮蜜罐币总入账</span>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 text-xl font-extrabold text-amber-300">
-                      <span>+{earnedCoins}</span>
-                      <PixelUiIcon name="honey" size={18} />
-                    </div>
-                    <div className="text-[10px] text-amber-200/80">
-                      {matchRewardCapped
-                        ? `今日 ${DAILY_REWARDED_RUN_CAP} 局奖学金已领满 · 自由练习不限次`
-                        : resultStats.correct === 0
-                          ? '本轮 0 题答对不发放奖学金 · 复盘错题再战'
-                          : `答题掉落 +${liveCoinsEarned} · 结算${bossSlain ? '含斩杀宝箱' : '奖学金'} +${bossBonusCoins} 蜜罐币`}
-                    </div>
-                    <div className="text-[11px] text-slate-300">当前钱包余额：{honeyCoins} 蜜罐币</div>
-                  </div>
-                </div>
-
-                {/* 4 Key Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 tabular-nums">
-                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
-                    <div className="text-[11px] text-slate-400">本轮总分</div>
-                    <div className="text-lg font-extrabold text-amber-300">{score}</div>
-                  </div>
-                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
-                    <div className="text-[11px] text-slate-400">正确率</div>
-                    <div className="text-lg font-extrabold text-emerald-300">
-                      {resultStats.accuracy}%{' '}
-                      <span className="text-xs text-slate-400">
-                        ({resultStats.correct}/{resultStats.total})
-                      </span>
-                    </div>
-                  </div>
-                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
-                    <div className="text-[11px] text-slate-400">最高连对</div>
-                    <div className="text-lg font-extrabold text-orange-300">★ {maxStreak}</div>
-                  </div>
-                  <div className="border-2 border-slate-700 bg-slate-950 px-3 py-2 text-center">
-                    <div className="text-[11px] text-slate-400">刷题模式</div>
-                    <div className="text-sm font-extrabold text-indigo-200 mt-1">
-                      {untimedMode ? '◆ 无时限' : '◆ 20秒擂台'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-slate-400">答题轨迹：</span>
-                  {records.map((rec, idx) => (
-                    <span
-                      key={`${rec.question.id}-${idx}`}
-                      className={`inline-flex h-5 w-5 items-center justify-center text-[10px] font-extrabold tabular-nums ${
-                        rec.isCorrect
-                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-400'
-                          : 'bg-rose-950 text-rose-300 border border-rose-400'
-                      }`}
-                    >
-                      {idx + 1}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startMatch(selectedSubject)}
-                    className="px-btn px-btn-accent px-3.5 py-2 text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>再来一局</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setPhase('lobby');
-                    }}
-                    className="px-btn px-3.5 py-2 text-xs"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    <span>换个科目</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Missed Questions Review Notebook */}
-              {resultStats.missed.length === 0 ? (
-                <div className="border-2 border-emerald-400/70 bg-[#0d2b22] p-4 text-center space-y-1.5">
-                  <div className="flex items-center justify-center gap-2.5">
-                    <PixelUiIcon name="trophy" size={24} />
-                    <PixelUiIcon name="pet" size={26} />
-                    <PixelUiIcon name="sparkle" size={24} />
-                  </div>
-                  <div className="text-sm font-extrabold text-emerald-200">
-                    完美 10/10 零错题通关！
-                  </div>
-                  <p className="text-xs text-emerald-100/80">
-                    柯基教官宣布：本轮所有考点已被你全部收入囊中，快去挑战其他计科课程或全科综合吧！
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-extrabold tabular-nums text-amber-200 flex items-center gap-1.5">
-                      <PixelUiIcon name="notes" size={14} />
-                      <span>错题精析复盘（共 {resultStats.missed.length} 题）</span>
-                    </h4>
-                    <span className="text-[11px] text-slate-400">考前多看一遍，真题稳拿分</span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {resultStats.missed.map((rec, idx) => {
-                      const sub = SUBJECT_MAP[rec.question.subject];
-                      return (
-                        <div
-                          key={`missed-${rec.question.id}-${idx}`}
-                          className="border-2 border-slate-700 bg-slate-900 p-3 space-y-1.5"
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+              <div className="mx-auto max-w-4xl space-y-5 csquiz-pop-in">
+                {/* Editorial Grade & Scholarship Summary Sheet */}
+                <div
+                  className={`border p-5 ${resultStats.grade.borderClass} ${resultStats.grade.bgClass}`}
+                >
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 border bg-[#fffdf8] px-2.5 py-0.5 text-xs font-bold ${resultStats.grade.borderClass} ${resultStats.grade.textClass}`}
                         >
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-[10px] font-bold ${sub.accentBorder} ${sub.accentBg} ${sub.accentText}`}
-                            >
-                              <PixelUiIcon name={sub.icon} size={11} />
-                              <span>{sub.name}</span>
-                            </span>
-                            <span className="text-[10px] font-semibold text-slate-400">
-                              考点：{rec.question.topic}
-                            </span>
-                          </div>
-                          <p className="text-xs sm:text-[13px] font-bold text-slate-100 leading-snug">
-                            {rec.question.prompt}
-                          </p>
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4 text-[11px]">
-                            <span className="text-rose-300">
-                              你的选择：
-                              {rec.timedOut || rec.selectedIndex === null
-                                ? '× 超时未作答'
-                                : `${OPTION_LETTERS[rec.selectedIndex]}. ${rec.question.options[rec.selectedIndex]}`}
-                            </span>
-                            <span className="text-emerald-300 font-semibold">
-                              正确答案：{OPTION_LETTERS[rec.question.correctIndex]}.{' '}
-                              {rec.question.options[rec.question.correctIndex]}
-                            </span>
-                          </div>
-                          <p className="text-[11px] leading-relaxed text-amber-100/85 bg-[#24170a] border border-amber-400/35 px-2.5 py-1.5">
-                            <strong className="inline-flex items-center gap-1 text-amber-300 mr-1">
-                              <PixelUiIcon name="pet" size={12} />
-                              <span>精析：</span>
-                            </strong>
-                            {rec.question.explanation}
-                          </p>
-                        </div>
-                      );
-                    })}
+                          <PixelUiIcon name={resultStats.grade.icon} size={14} />
+                          <span>{resultStats.grade.badge}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#5c5346]">
+                          <PixelUiIcon name={activeSubjectIcon} size={13} />
+                          <span>{activeSubjectLabel}</span>
+                        </span>
+                        {isNewBestScore && (
+                          <span className="inline-flex items-center gap-1 bg-[#8c5a14] text-[#faf6ee] px-2 py-0.5 text-[11px] font-semibold">
+                            <Sparkles className="h-3 w-3" /> 新纪录
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-bold text-[#1f1b16]">
+                        {resultStats.grade.title}
+                      </h3>
+                      <p className="text-xs text-[#5c5346] leading-relaxed">
+                        {resultStats.grade.subtext}
+                      </p>
+                    </div>
+
+                    {/* Scholarship Summary Panel */}
+                    <div className="shrink-0 flex flex-col items-start md:items-end gap-1 border border-[#d4b886] bg-[#fffdf8] px-4 py-3 tabular-nums">
+                      <div className="text-xs font-medium text-[#6e450d] flex items-center gap-1">
+                        <Award className="h-3.5 w-3.5 text-[#8c5a14]" />
+                        <span>本轮蜜罐币总入账</span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 text-xl font-bold text-[#8c5a14]">
+                        <span>+{earnedCoins}</span>
+                        <PixelUiIcon name="honey" size={18} />
+                      </div>
+                      <div className="text-[11px] text-[#5c5346]">
+                        {matchRewardCapped
+                          ? `今日 ${DAILY_REWARDED_RUN_CAP} 局奖学金已领满 · 自由练习不限次`
+                          : resultStats.correct === 0
+                            ? '本轮 0 题答对不发放奖学金 · 复盘错题再战'
+                            : `答题掉落 +${liveCoinsEarned} · 结算${bossSlain ? '含守关宝箱' : '奖学金'} +${bossBonusCoins} 蜜罐币`}
+                      </div>
+                      <div className="text-[11px] text-[#786c5c]">
+                        当前钱包余额：{honeyCoins} 蜜罐币
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4 Key Metrics (Open Typographic Columns, Zero Nested Boxes) */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3.5 border-t border-[#dfd6c5] tabular-nums">
+                    <div>
+                      <div className="text-[11px] text-[#786c5c]">本轮总分</div>
+                      <div className="text-lg font-bold text-[#8c5a14] mt-0.5">{score}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#786c5c]">正确率</div>
+                      <div className="text-lg font-bold text-[#1e6b52] mt-0.5">
+                        {resultStats.accuracy}%{' '}
+                        <span className="text-xs font-medium text-[#786c5c]">
+                          ({resultStats.correct}/{resultStats.total})
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#786c5c]">最高连对</div>
+                      <div className="text-lg font-bold text-[#8c4a1d] mt-0.5">{maxStreak}</div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-[#786c5c]">刷题模式</div>
+                      <div className="text-sm font-semibold text-[#1f1b16] mt-1.5">
+                        {untimedMode ? '无时限练习' : '20 秒计时'}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              )}
+
+                {/* Answer Track & Action Row */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c5] pb-3.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-medium text-[#786c5c]">答题轨迹：</span>
+                    {records.map((rec, idx) => (
+                      <span
+                        key={`${rec.question.id}-${idx}`}
+                        className={`inline-flex h-6 w-6 items-center justify-center border text-[11px] font-semibold tabular-nums ${
+                          rec.isCorrect
+                            ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                            : 'border-[#b83b3b] bg-[#fbeceb] text-[#8f2d2d]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startMatch(selectedSubject)}
+                      className="inline-flex items-center gap-1.5 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>再来一局</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setPhase('lobby');
+                      }}
+                      className="inline-flex items-center gap-1.5 border border-[#cfc4b0] bg-[#fffdf8] hover:border-[#1e6b52] text-[#2a251f] px-4 py-2 text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      <span>换个科目</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Missed Questions Review Notebook */}
+                {resultStats.missed.length === 0 ? (
+                  <div className="border border-[#b8d8c8] bg-[#eef6f2] p-5 text-center space-y-2">
+                    <div className="flex items-center justify-center gap-2.5">
+                      <PixelUiIcon name="trophy" size={22} />
+                      <PixelUiIcon name="pet" size={24} />
+                    </div>
+                    <div className="text-[15px] font-bold text-[#175440]">
+                      本轮 10/10 全对通关
+                    </div>
+                    <p className="text-xs text-[#274d3b]">
+                      柯基教官：本轮涉及的考点已全部掌握，可继续挑战其他计科课程或全科综合。
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[13.5px] font-bold tabular-nums text-[#1f1b16] flex items-center gap-1.5">
+                        <PixelUiIcon name="notes" size={14} />
+                        <span>错题精析复盘（共 {resultStats.missed.length} 题）</span>
+                      </h4>
+                      <span className="text-xs text-[#786c5c]">考前复盘一遍，真题稳拿分</span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {resultStats.missed.map((rec, idx) => {
+                        const sub = SUBJECT_MAP[rec.question.subject];
+                        return (
+                          <div
+                            key={`missed-${rec.question.id}-${idx}`}
+                            className="border border-[#dfd6c5] bg-[#fffdf8] p-4 space-y-2"
+                          >
+                            <div className="flex items-center gap-2 flex-wrap text-xs">
+                              <span
+                                className={`inline-flex items-center gap-1 border px-2 py-0.5 font-semibold ${sub.accentBorder} ${sub.accentBg} ${sub.accentText}`}
+                              >
+                                <PixelUiIcon name={sub.icon} size={11} />
+                                <span>{sub.name}</span>
+                              </span>
+                              <span className="text-[#786c5c]">
+                                考点：{rec.question.topic}
+                              </span>
+                            </div>
+                            <p className="text-[13.5px] font-semibold text-[#1f1b16] leading-relaxed">
+                              {rec.question.prompt}
+                            </p>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-5 text-xs">
+                              <span className="text-[#b83b3b]">
+                                你的选择：
+                                {rec.timedOut || rec.selectedIndex === null
+                                  ? '超时未作答'
+                                  : `${OPTION_LETTERS[rec.selectedIndex]}. ${rec.question.options[rec.selectedIndex]}`}
+                              </span>
+                              <span className="text-[#1e6b52] font-semibold">
+                                正确答案：{OPTION_LETTERS[rec.question.correctIndex]}.{' '}
+                                {rec.question.options[rec.question.correctIndex]}
+                              </span>
+                            </div>
+                            <p className="border-l-2 border-[#b59c72] bg-[#f4eee2] px-3 py-2 text-xs leading-relaxed text-[#3a3126]">
+                              <strong className="font-semibold text-[#1f1b16] mr-1">
+                                精析：
+                              </strong>
+                              {rec.question.explanation}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

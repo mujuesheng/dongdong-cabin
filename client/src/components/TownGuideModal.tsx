@@ -281,9 +281,9 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     badge: '诡异副本',
     tagline: '阁楼 404 号门背后的反向塔防生存副本：关门躺平抵御猎梦者',
     highlights: ['抢床关门躺平赚金币', '升床升门建炮台游戏机', '抵御或化身暗影猎梦者'],
-    accentBorder: 'border-slate-700/45',
-    accentBg: 'bg-slate-200/85',
-    accentText: 'text-slate-900',
+    accentBorder: 'border-[#786c5c]/45',
+    accentBg: 'bg-[#ede6d8]',
+    accentText: 'text-[#2a251f]',
   },
   train: {
     badge: '支线怪谈',
@@ -707,16 +707,16 @@ const GUIDE_TABS: {
 function KbdChip({ label }: { label: ControlKeySpec }) {
   if (typeof label === 'string') {
     if (label === '+' || label === '–' || label === '或') {
-      return <span className="px-0.5 text-[11px] font-black text-[#754a26]">{label}</span>;
+      return <span className="px-0.5 text-[11px] font-semibold text-[#786c5c]">{label}</span>;
     }
     return (
-      <kbd className="inline-flex min-w-[26px] items-center justify-center border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-0.5 font-mono text-[11px] font-black text-[#3b210e] shadow-[0_2px_0_0_var(--px-ink)]">
+      <kbd className="inline-flex min-w-[26px] items-center justify-center border border-[#cbbda6] bg-[#fffdf8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1f1b16] shadow-[0_1px_0_#cbbda6]">
         {label}
       </kbd>
     );
   }
   return (
-    <kbd className="inline-flex min-w-[26px] items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#fffaf0] px-2 py-0.5 font-mono text-[11px] font-black text-[#3b210e] shadow-[0_2px_0_0_var(--px-ink)]">
+    <kbd className="inline-flex min-w-[26px] items-center justify-center gap-1 border border-[#cbbda6] bg-[#fffdf8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1f1b16] shadow-[0_1px_0_#cbbda6]">
       <PixelUiIcon name={label.icon} size={12} />
       <span>{label.label}</span>
     </kbd>
@@ -835,22 +835,22 @@ export function TownGuideModal({
     badgeIcon: PixelUiIconName,
     zones: typeof WORLD_ZONES
   ) => (
-    <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#c89454]/65 pb-1">
+    <section className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-1.5">
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
+          <span className="flex h-6 w-6 items-center justify-center border border-[#d8cebc] bg-[#f1eadc]">
             <PixelUiIcon name={badgeIcon} size={13} />
           </span>
-          <h3 className="text-sm font-black tracking-wide text-[#3b210e] sm:text-base">
+          <h3 className="text-sm font-bold tracking-wide text-[#1f1b16]">
             {title}
           </h3>
-          <span className="px-plate !py-0.5 text-xs tabular-nums">
-            {zones.length} 处
+          <span className="text-[11px] font-medium text-[#786c5c] tabular-nums">
+            · {zones.length} 处
           </span>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 2xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 2xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
         {zones.map((zone) => {
           const meta = ZONE_HIGHLIGHTS[zone.id];
           const lockInfo = getWorldZoneLockInfo(zone.id);
@@ -859,25 +859,34 @@ export function TownGuideModal({
             <div
               key={zone.id}
               title={isLocked ? `${lockInfo.lockReason} · ${getGuideZoneDesc(zone)}` : getGuideZoneDesc(zone)}
-              className={`px-card group relative flex flex-col justify-between p-2.5 ${
-                isLocked ? 'opacity-85' : ''
+              className={`group relative flex flex-col justify-between border p-3 transition-colors ${
+                isLocked
+                  ? 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
+                  : 'border-[#dfd6c5] bg-[#fffdf8] hover:border-[#b5a78f] hover:bg-[#fcf8ef]'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
-                      isLocked ? 'bg-[#e5d5b5]' : 'bg-[#fef3c7]'
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border ${
+                      isLocked
+                        ? 'border-[#d8cebc] bg-[#ebe3d3]'
+                        : 'border-[#d8cebc] bg-[#f1eadc]'
                     }`}
                   >
                     <PixelUiIcon name={isLocked ? 'lock' : ZONE_PIXEL_ICON[zone.id]} size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="truncate text-sm font-black text-[#3b210e]">{zone.name}</h4>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h4 className="truncate text-[13.5px] font-bold text-[#1f1b16]">
+                        {zone.name}
+                      </h4>
+                      <span className="shrink-0 text-[11px] font-medium text-[#786c5c]">
+                        {meta.badge}
+                      </span>
                       {isLocked && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#7c2d12] bg-[#fee2e2] px-1 py-0 text-[10px] font-black text-[#991b1b]">
-                          <PixelUiIcon name="lock" size={9} />
+                        <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#fbeeee] px-1.5 py-0.5 text-[11px] font-semibold text-[#b83b3b]">
+                          <PixelUiIcon name="lock" size={10} />
                           <span>未解锁</span>
                         </span>
                       )}
@@ -885,8 +894,8 @@ export function TownGuideModal({
                     <p
                       className={
                         isLocked
-                          ? 'line-clamp-2 text-xs leading-snug font-medium text-[#754a26]'
-                          : 'truncate text-xs font-medium text-[#754a26]'
+                          ? 'mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#786c5c]'
+                          : 'mt-0.5 line-clamp-1 text-xs leading-relaxed text-[#5c5346]'
                       }
                     >
                       {isLocked ? lockInfo.lockReason : meta.tagline}
@@ -899,8 +908,10 @@ export function TownGuideModal({
                   onClick={() => handleJump(zone.id)}
                   disabled={!onJumpZone || isLocked}
                   title={isLocked ? lockInfo.lockReason : `前往 ${zone.name}`}
-                  className={`px-btn shrink-0 !min-h-[26px] !px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-55 ${
-                    isLocked ? '' : 'px-btn-accent'
+                  className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isLocked
+                      ? 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
+                      : 'cursor-pointer bg-[#1e6b52] text-[#faf6ee] hover:bg-[#175440]'
                   }`}
                 >
                   {isLocked && <PixelUiIcon name="lock" size={11} />}
@@ -908,13 +919,11 @@ export function TownGuideModal({
                 </button>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap gap-1 border-t border-[#c89454]/35 pt-1.5">
-                {meta.highlights.slice(0, 3).map((hl) => (
-                  <span
-                    key={hl}
-                    className="inline-flex items-center border border-[#b88246]/55 bg-[#f6e6c4] px-1.5 py-0.5 text-[11px] font-bold text-[#4a2810]"
-                  >
-                    {cleanGuideHighlight(hl)}
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#ebe3d5] pt-2 text-[11px] text-[#5c5346]">
+                {meta.highlights.slice(0, 3).map((hl, idx) => (
+                  <span key={hl} className="inline-flex items-center gap-1.5">
+                    {idx > 0 && <span className="text-[#cbbda6]" aria-hidden="true">·</span>}
+                    <span>{cleanGuideHighlight(hl)}</span>
                   </span>
                 ))}
               </div>
@@ -928,7 +937,7 @@ export function TownGuideModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -938,15 +947,18 @@ export function TownGuideModal({
     >
       <div
         ref={modalRef}
-        className="px-modal h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-4xl"
+        className="px-modal flex h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-4xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]"
       >
-        {/* Slim Warm Oak Header */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-4">
+        {/* Handcrafted Warm Oak Header */}
+        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
             <PixelUiIcon name="guide" size={18} />
-            <h2 className="truncate whitespace-nowrap text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate whitespace-nowrap text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 漫游指南
             </h2>
+            <span className="hidden shrink-0 text-[11px] font-bold text-[#f6e6c4]/85 tabular-nums sm:inline">
+              · {WORLD_ZONES.length} 处漫游地点
+            </span>
           </div>
 
           <button
@@ -959,584 +971,611 @@ export function TownGuideModal({
           </button>
         </div>
 
-        {/* 4 Clean Warm-Oak Tab Buttons */}
-        <nav
-          className="grid shrink-0 grid-cols-2 gap-1.5 border-b-2 border-[#b88246] bg-[#ebd6ad] px-3.5 py-1.5 sm:grid-cols-4 sm:px-4"
-          role="tablist"
-          aria-label="百科指南栏目切换"
-        >
-          {GUIDE_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                data-active={active ? 'true' : 'false'}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveTab(tab.id);
-                }}
-                className={`px-btn justify-center !min-h-[28px] !py-1 text-xs ${
-                  active ? 'px-btn-accent' : ''
-                }`}
+        {/* Warm Editorial Handbook Interior */}
+        <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
+          {/* Clean Editorial Underline Navigation Tabs */}
+          <nav
+            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 sm:gap-2 sm:px-5"
+            role="tablist"
+            aria-label="百科指南栏目切换"
+          >
+            {GUIDE_TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-active={active ? 'true' : 'false'}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setActiveTab(tab.id);
+                  }}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-xs transition-colors sm:px-3 ${
+                    active
+                      ? 'border-[#1e6b52] font-semibold text-[#175440]'
+                      : 'border-transparent font-medium text-[#5c5346] hover:border-[#cbbda6] hover:text-[#1f1b16]'
+                  }`}
+                >
+                  <PixelUiIcon name={tab.icon} size={13} />
+                  <span className="truncate md:hidden">{tab.shortLabel}</span>
+                  <span className="hidden truncate md:inline">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Scrollable Editorial Paper Body */}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5">
+            {/* Live Daily Buff Strip: Fortune Micro-Blessing + Fishing Tide + Arcade Challenge */}
+            {liveBuffSnapshot && (
+              <section
+                aria-label="今日实时加成与热点"
+                className="mb-4 border border-[#dfd6c5] bg-[#f1eadc] p-3 [[data-px-fullscreen=true]_&]:mb-5 [[data-px-fullscreen=true]_&]:p-3.5"
               >
-                <PixelUiIcon name={tab.icon} size={13} />
-                <span className="truncate md:hidden">{tab.shortLabel}</span>
-                <span className="hidden truncate md:inline">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Scrollable Parchment Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 sm:px-4 sm:py-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4">
-          {/* Live Daily Buff Strip: Fortune Micro-Blessing + Fishing Tide + Arcade Challenge */}
-          {liveBuffSnapshot && (
-            <section
-              aria-label="今日实时加成与热点"
-              className="mb-3 border-2 border-[var(--px-ink)] bg-[#f4e2bc] p-2 shadow-[inset_0_2px_0_#fff7e2] [[data-px-fullscreen=true]_&]:mb-4 [[data-px-fullscreen=true]_&]:p-2.5"
-            >
-              <div className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 border-b border-[#c89454]/60 pb-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <PixelUiIcon name="sparkle" size={13} />
-                  <h3 className="truncate text-xs font-black tracking-wide text-[#3b210e]">
-                    今日实时加成与热点
-                  </h3>
+                <div className="mb-2 flex flex-nowrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <PixelUiIcon name="sparkle" size={13} />
+                    <h3 className="truncate text-xs font-bold tracking-wide text-[#1f1b16]">
+                      今日实时加成与热点
+                    </h3>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11px] font-medium text-[#786c5c] tabular-nums">
+                    {liveBuffSnapshot.fishingForecast.dateStr}
+                  </span>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] font-bold text-[#754a26]">
-                  {liveBuffSnapshot.fishingForecast.dateStr}
-                </span>
-              </div>
 
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-2.5">
-                {/* 1. Daily Fortune Micro-Blessing */}
-                <button
-                  type="button"
-                  disabled={!onOpenModal}
-                  onClick={() => {
-                    if (!onOpenModal) return;
-                    soundEngine.playClick();
-                    onOpenModal('fortune');
-                    onClose();
-                  }}
-                  title={
-                    liveBuffSnapshot.fortuneBlessing
-                      ? `${liveBuffSnapshot.fortuneBlessing.name}：${liveBuffSnapshot.fortuneBlessing.effectDesc}`
-                      : '前往每日签筒抽取今日运势签，激活全天微加成祝福'
-                  }
-                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#fef3c7] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
-                      <PixelUiIcon name="fortune" size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
-                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#754a26]">今日签运加成</span>
-                        {liveBuffSnapshot.fortuneBlessing ? (
-                          <span className="shrink-0 whitespace-nowrap border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
-                            生效中
-                          </span>
-                        ) : (
-                          <span className="shrink-0 whitespace-nowrap border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
-                            待抽取
-                          </span>
-                        )}
-                      </div>
-                      <div className="truncate text-xs font-black text-[#3b210e]">
-                        {liveBuffSnapshot.fortuneBlessing
-                          ? `${liveBuffSnapshot.fortuneBlessing.name} · ${liveBuffSnapshot.fortuneBlessing.shortLabel}`
-                          : '每日签筒待抽取'}
-                      </div>
-                    </div>
-                  </div>
-                  {onOpenModal && (
-                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
-                  )}
-                </button>
-
-                {/* 2. Daily Fishing Tide Forecast */}
-                <button
-                  type="button"
-                  disabled={!onJumpZone}
-                  onClick={() => handleJump('pond')}
-                  title={`${liveBuffSnapshot.fishingForecast.title}：${liveBuffSnapshot.fishingForecast.description}`}
-                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#e0f2fe] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#bae6fd]">
-                      <PixelUiIcon name="rain" size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
-                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#0c4a6e]">今日鱼汛预报</span>
-                        <span className="shrink-0 whitespace-nowrap border border-[#0369a1] bg-[#e0f2fe] px-1 text-[9px] font-black text-[#075985]">
-                          {TOWN_RARITY_META[liveBuffSnapshot.fishingForecast.featuredSpecies.rarity].label}UP
-                        </span>
-                      </div>
-                      <div className="truncate text-xs font-black text-[#3b210e]">
-                        {liveBuffSnapshot.fishingForecast.title} · {liveBuffSnapshot.fishingForecast.featuredSpecies.name}
-                      </div>
-                    </div>
-                  </div>
-                  {onJumpZone && (
-                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
-                  )}
-                </button>
-
-                {/* 3. Today's Arcade Featured Challenge */}
-                <button
-                  type="button"
-                  disabled={!onOpenModal}
-                  onClick={() => {
-                    if (!onOpenModal) return;
-                    soundEngine.playClick();
-                    onOpenModal('arcade');
-                    onClose();
-                  }}
-                  title={`今日主打街机挑战：游玩「${liveBuffSnapshot.featuredGameTitle}」可领 +${DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币`}
-                  className="flex min-w-0 items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fffaf0] px-2 py-1.5 text-left transition-colors hover:border-[var(--px-ink)] hover:bg-[#fae8ff] disabled:cursor-default disabled:hover:border-[#b88246] disabled:hover:bg-[#fffaf0]"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#f5d0fe]">
-                      <PixelUiIcon name="arcade" size={14} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="flex flex-nowrap items-center gap-1 overflow-hidden">
-                        <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-[#581c87]">今日游艺挑战</span>
-                        {liveBuffSnapshot.arcadeSummary.dailyChallenge.claimed ? (
-                          <span className="shrink-0 whitespace-nowrap border border-[#15803d] bg-[#dcfce7] px-1 text-[9px] font-black text-[#14532d]">
-                            已领奖
-                          </span>
-                        ) : liveBuffSnapshot.arcadeSummary.dailyChallenge.played ? (
-                          <span className="shrink-0 whitespace-nowrap border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
-                            可领 +{DAILY_ARCADE_CHALLENGE_REWARD}
-                          </span>
-                        ) : (
-                          <span className="shrink-0 whitespace-nowrap border border-[#7e22ce] bg-[#f3e8ff] px-1 text-[9px] font-black text-[#6b21a8]">
-                            待挑战 +{DAILY_ARCADE_CHALLENGE_REWARD}
-                          </span>
-                        )}
-                      </div>
-                      <div className="truncate text-xs font-black text-[#3b210e]">
-                        {liveBuffSnapshot.featuredGameTitle}
-                      </div>
-                    </div>
-                  </div>
-                  {onOpenModal && (
-                    <PixelUiIcon name="play" size={11} className="shrink-0 opacity-70" />
-                  )}
-                </button>
-              </div>
-            </section>
-          )}
-
-          {/* TAB 1: All Zones Overview & One-Click Teleport */}
-          {activeTab === 'zones' && (
-            <div className="space-y-4">
-              {/* Compact Zone Filter Chips */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'all', icon: 'map' as PixelUiIconName, label: `全部 ${WORLD_ZONES.length} 处` },
-                    { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: `户外 ${groupedZones.outdoor.length}` },
-                    { id: 'indoor', icon: 'door' as PixelUiIconName, label: `室内 ${groupedZones.indoor.length}` },
-                    { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: `地下与副本 ${groupedZones.underground.length}` },
-                  ] as const
-                ).map((item) => {
-                  const selected = zoneFilter === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-active={selected ? 'true' : undefined}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setZoneFilter(item.id);
-                      }}
-                      className={`px-btn !min-h-[26px] !px-2.5 !py-0.5 text-xs ${
-                        selected ? 'px-btn-accent' : ''
-                      }`}
-                    >
-                      <PixelUiIcon name={item.icon} size={13} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {(zoneFilter === 'all' || zoneFilter === 'outdoor') &&
-                renderZoneSection(
-                  '户外风光 · 主题景区与城镇',
-                  'spring',
-                  groupedZones.outdoor
-                )}
-
-              {(zoneFilter === 'all' || zoneFilter === 'indoor') &&
-                renderZoneSection(
-                  '温馨木屋 · 室内与可进建筑',
-                  'door',
-                  groupedZones.indoor
-                )}
-
-              {(zoneFilter === 'all' || zoneFilter === 'underground') &&
-                renderZoneSection(
-                  '地下秘境 · 深度玩法与剧情副本',
-                  'dungeon',
-                  groupedZones.underground
-                )}
-            </div>
-          )}
-
-          {/* TAB 2: Signature Features Directory */}
-          {activeTab === 'features' && (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
-              {FEATURE_CARDS.map((card) => {
-                const zoneLock = !card.modal && card.zone ? getWorldZoneLockInfo(card.zone) : null;
-                const isZoneLocked = Boolean(zoneLock && !zoneLock.unlocked);
-                const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone) && !isZoneLocked;
-                return (
-                  <div
-                    key={card.id}
-                    className="px-card flex flex-col justify-between gap-2 p-2.5"
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
+                  {/* 1. Daily Fortune Micro-Blessing */}
+                  <button
+                    type="button"
+                    disabled={!onOpenModal}
+                    onClick={() => {
+                      if (!onOpenModal) return;
+                      soundEngine.playClick();
+                      onOpenModal('fortune');
+                      onClose();
+                    }}
+                    title={
+                      liveBuffSnapshot.fortuneBlessing
+                        ? `${liveBuffSnapshot.fortuneBlessing.name}：${liveBuffSnapshot.fortuneBlessing.effectDesc}`
+                        : '前往每日签筒抽取今日运势签，激活全天微加成祝福'
+                    }
+                    className="flex min-w-0 cursor-pointer items-center justify-between gap-2 border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] px-2.5 py-2 text-left transition-colors hover:border-[#b5a78f] hover:bg-[#fcf8ef] disabled:cursor-default disabled:hover:border-[#dfd6c5] disabled:hover:bg-[#fffdf8]"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                            <PixelUiIcon name={isZoneLocked ? 'lock' : card.icon} size={15} />
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#e3dac9] bg-[#f9f1de]">
+                        <PixelUiIcon name="fortune" size={14} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-nowrap items-center gap-1.5 overflow-hidden">
+                          <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#786c5c]">
+                            今日签运
                           </span>
-                          <h3 className="truncate text-sm font-black text-[#3b210e]">
-                            {card.title}
-                          </h3>
+                          {liveBuffSnapshot.fortuneBlessing ? (
+                            <span className="shrink-0 whitespace-nowrap bg-[#e6f2ec] px-1.5 py-0.5 text-[11px] font-semibold text-[#175440]">
+                              生效中
+                            </span>
+                          ) : (
+                            <span className="shrink-0 whitespace-nowrap bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
+                              待抽取
+                            </span>
+                          )}
                         </div>
+                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                          {liveBuffSnapshot.fortuneBlessing
+                            ? `${liveBuffSnapshot.fortuneBlessing.name} · ${liveBuffSnapshot.fortuneBlessing.shortLabel}`
+                            : '每日签筒待抽取'}
+                        </div>
+                      </div>
+                    </div>
+                    {onOpenModal && (
+                      <PixelUiIcon name="play" size={11} className="shrink-0 opacity-60" />
+                    )}
+                  </button>
+
+                  {/* 2. Daily Fishing Tide Forecast */}
+                  <button
+                    type="button"
+                    disabled={!onJumpZone}
+                    onClick={() => handleJump('pond')}
+                    title={`${liveBuffSnapshot.fishingForecast.title}：${liveBuffSnapshot.fishingForecast.description}`}
+                    className="flex min-w-0 cursor-pointer items-center justify-between gap-2 border border-[#dfd6c5] border-l-[3px] border-l-[#2f5d7c] bg-[#fffdf8] px-2.5 py-2 text-left transition-colors hover:border-[#b5a78f] hover:bg-[#fcf8ef] disabled:cursor-default disabled:hover:border-[#dfd6c5] disabled:hover:bg-[#fffdf8]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d6e2eb] bg-[#eaf1f6]">
+                        <PixelUiIcon name="rain" size={14} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-nowrap items-center gap-1.5 overflow-hidden">
+                          <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#2f5d7c]">
+                            今日鱼汛
+                          </span>
+                          <span className="shrink-0 whitespace-nowrap bg-[#eaf1f6] px-1.5 py-0.5 text-[11px] font-semibold text-[#2f5d7c]">
+                            {TOWN_RARITY_META[liveBuffSnapshot.fishingForecast.featuredSpecies.rarity].label}UP
+                          </span>
+                        </div>
+                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                          {liveBuffSnapshot.fishingForecast.title} · {liveBuffSnapshot.fishingForecast.featuredSpecies.name}
+                        </div>
+                      </div>
+                    </div>
+                    {onJumpZone && (
+                      <PixelUiIcon name="play" size={11} className="shrink-0 opacity-60" />
+                    )}
+                  </button>
+
+                  {/* 3. Today's Arcade Featured Challenge */}
+                  <button
+                    type="button"
+                    disabled={!onOpenModal}
+                    onClick={() => {
+                      if (!onOpenModal) return;
+                      soundEngine.playClick();
+                      onOpenModal('arcade');
+                      onClose();
+                    }}
+                    title={`今日主打街机挑战：游玩「${liveBuffSnapshot.featuredGameTitle}」可领 +${DAILY_ARCADE_CHALLENGE_REWARD} 蜜罐币`}
+                    className="flex min-w-0 cursor-pointer items-center justify-between gap-2 border border-[#dfd6c5] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] px-2.5 py-2 text-left transition-colors hover:border-[#b5a78f] hover:bg-[#fcf8ef] disabled:cursor-default disabled:hover:border-[#dfd6c5] disabled:hover:bg-[#fffdf8]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#cde0d7] bg-[#e6f2ec]">
+                        <PixelUiIcon name="arcade" size={14} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-nowrap items-center gap-1.5 overflow-hidden">
+                          <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#1e6b52]">
+                            游艺挑战
+                          </span>
+                          {liveBuffSnapshot.arcadeSummary.dailyChallenge.claimed ? (
+                            <span className="shrink-0 whitespace-nowrap bg-[#e6f2ec] px-1.5 py-0.5 text-[11px] font-semibold text-[#175440]">
+                              已领奖
+                            </span>
+                          ) : liveBuffSnapshot.arcadeSummary.dailyChallenge.played ? (
+                            <span className="shrink-0 whitespace-nowrap bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14] tabular-nums">
+                              可领 +{DAILY_ARCADE_CHALLENGE_REWARD}
+                            </span>
+                          ) : (
+                            <span className="shrink-0 whitespace-nowrap bg-[#f1eadc] px-1.5 py-0.5 text-[11px] font-semibold text-[#5c5346] tabular-nums">
+                              +{DAILY_ARCADE_CHALLENGE_REWARD}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 truncate text-xs font-bold text-[#1f1b16]">
+                          {liveBuffSnapshot.featuredGameTitle}
+                        </div>
+                      </div>
+                    </div>
+                    {onOpenModal && (
+                      <PixelUiIcon name="play" size={11} className="shrink-0 opacity-60" />
+                    )}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* TAB 1: All Zones Overview & One-Click Teleport */}
+            {activeTab === 'zones' && (
+              <div className="space-y-5">
+                {/* Quiet Segmented Zone Filter */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex flex-wrap items-center border border-[#d8cebc] bg-[#fffdf8]">
+                    {(
+                      [
+                        { id: 'all', icon: 'map' as PixelUiIconName, label: `全部 ${WORLD_ZONES.length}` },
+                        { id: 'outdoor', icon: 'spring' as PixelUiIconName, label: `户外 ${groupedZones.outdoor.length}` },
+                        { id: 'indoor', icon: 'door' as PixelUiIconName, label: `室内 ${groupedZones.indoor.length}` },
+                        { id: 'underground', icon: 'dungeon' as PixelUiIconName, label: `地下与副本 ${groupedZones.underground.length}` },
+                      ] as const
+                    ).map((item) => {
+                      const selected = zoneFilter === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          data-active={selected ? 'true' : undefined}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setZoneFilter(item.id);
+                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs transition-colors tabular-nums ${
+                            selected
+                              ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
+                              : 'font-medium text-[#5c5346] hover:bg-[#f1eadc] hover:text-[#1f1b16]'
+                          }`}
+                        >
+                          <PixelUiIcon name={item.icon} size={13} />
+                          <span>{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {(zoneFilter === 'all' || zoneFilter === 'outdoor') &&
+                  renderZoneSection(
+                    '户外风光 · 主题景区与城镇',
+                    'spring',
+                    groupedZones.outdoor
+                  )}
+
+                {(zoneFilter === 'all' || zoneFilter === 'indoor') &&
+                  renderZoneSection(
+                    '温馨木屋 · 室内与可进建筑',
+                    'door',
+                    groupedZones.indoor
+                  )}
+
+                {(zoneFilter === 'all' || zoneFilter === 'underground') &&
+                  renderZoneSection(
+                    '地下秘境 · 深度玩法与剧情副本',
+                    'dungeon',
+                    groupedZones.underground
+                  )}
+              </div>
+            )}
+
+            {/* TAB 2: Signature Features Directory */}
+            {activeTab === 'features' && (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-3">
+                {FEATURE_CARDS.map((card) => {
+                  const zoneLock = !card.modal && card.zone ? getWorldZoneLockInfo(card.zone) : null;
+                  const isZoneLocked = Boolean(zoneLock && !zoneLock.unlocked);
+                  const canAction = card.modal ? Boolean(onOpenModal) : Boolean(onJumpZone) && !isZoneLocked;
+                  return (
+                    <div
+                      key={card.id}
+                      className="flex flex-col justify-between gap-2.5 border border-[#dfd6c5] bg-[#fffdf8] p-3.5 transition-colors hover:border-[#b5a78f] hover:bg-[#fcf8ef]"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#f1eadc]">
+                              <PixelUiIcon name={isZoneLocked ? 'lock' : card.icon} size={15} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-[#786c5c]">
+                                {card.category} · {card.badgeText}
+                              </div>
+                              <h3 className="mt-0.5 truncate text-[13.5px] font-bold text-[#1f1b16]">
+                                {card.title}
+                              </h3>
+                            </div>
+                          </div>
+                        </div>
+
+                        <p
+                          title={card.desc}
+                          className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#5c5346]"
+                        >
+                          {card.desc}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2">
+                        <span className="truncate text-[11px] text-[#786c5c]">
+                          {card.actionHint ?? '快捷直达'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleOpenFeature(card)}
                           disabled={!canAction}
                           title={isZoneLocked ? zoneLock?.lockReason : undefined}
-                          className={`px-btn shrink-0 !min-h-[25px] !px-2 text-xs disabled:cursor-not-allowed disabled:opacity-50 ${
-                            isZoneLocked ? '' : 'px-btn-accent'
+                          className={`inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                            isZoneLocked
+                              ? 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
+                              : 'cursor-pointer bg-[#1e6b52] text-[#faf6ee] hover:bg-[#175440]'
                           }`}
                         >
                           {isZoneLocked && <PixelUiIcon name="lock" size={11} />}
                           <span>{isZoneLocked ? '未解锁' : '打开'}</span>
                         </button>
                       </div>
-
-                      <p
-                        title={card.desc}
-                        className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[#5c3518]"
-                      >
-                        {card.desc}
-                      </p>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* TAB 3: Controls & Hidden Tips */}
-          {activeTab === 'controls' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                {/* Overworld / Cabin */}
-                <div className="px-card p-3">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
-                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                      <PixelUiIcon name="door" size={15} />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-black text-[#3b210e]">大世界与小屋漫游</h3>
-                      <p className="text-[11px] font-semibold text-[#754a26]">Overworld &amp; Cabin</p>
-                    </div>
-                  </div>
-                  <ul className="mt-2.5 space-y-2">
-                    {OVERWORLD_CONTROLS.map((row) => (
-                      <li
-                        key={row.action}
-                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-1.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {row.keys.map((k, idx) => (
-                              <KbdChip key={`${row.action}-${idx}`} label={k} />
-                            ))}
-                          </div>
-                          <span className="text-xs font-black text-[#3b210e]">{row.action}</span>
-                        </div>
-                        {row.tip && (
-                          <p className="mt-1 text-[11px] font-medium text-[#754a26]">{row.tip}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Roguelike Dungeon */}
-                <div className="px-card p-3">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
-                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fde68a]">
-                      <PixelUiIcon name="sword" size={15} />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-black text-[#3b210e]">福瑞的地牢冒险</h3>
-                      <p className="text-[11px] font-semibold text-[#754a26]">Roguelike Dungeon</p>
-                    </div>
-                  </div>
-                  <ul className="mt-2.5 space-y-2">
-                    {DUNGEON_CONTROLS.map((row) => (
-                      <li
-                        key={row.action}
-                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-1.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {row.keys.map((k, idx) => (
-                              <KbdChip key={`${row.action}-${idx}`} label={k} />
-                            ))}
-                          </div>
-                          <span className="text-xs font-black text-[#3b210e]">{row.action}</span>
-                        </div>
-                        {row.tip && (
-                          <p className="mt-1 text-[11px] font-medium text-[#754a26]">{row.tip}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Lying Flat Dormitory */}
-                <div className="px-card p-3">
-                  <div className="flex items-center gap-2 border-b-2 border-[#c89454]/55 pb-2">
-                    <span className="flex h-7 w-7 items-center justify-center border-2 border-[var(--px-ink)] bg-[#f6d99a]">
-                      <PixelUiIcon name="skull" size={15} />
-                    </span>
-                    <div>
-                      <h3 className="text-sm font-black text-[#3b210e]">躺平发育·猛鬼宿舍</h3>
-                      <p className="text-[11px] font-semibold text-[#754a26]">Midnight Dormitory</p>
-                    </div>
-                  </div>
-                  <ul className="mt-2.5 space-y-2">
-                    {DORM_CONTROLS.map((row) => (
-                      <li
-                        key={row.action}
-                        className="border-2 border-[#c89454]/65 bg-[#f6e6c4]/75 px-2.5 py-1.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {row.keys.map((k, idx) => (
-                              <KbdChip key={`${row.action}-${idx}`} label={k} />
-                            ))}
-                          </div>
-                          <span className="text-xs font-black text-[#3b210e]">{row.action}</span>
-                        </div>
-                        {row.tip && (
-                          <p className="mt-1 text-[11px] font-medium text-[#754a26]">{row.tip}</p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                  );
+                })}
               </div>
+            )}
 
-              {/* Collapsible Pro Tips Drawer */}
-              <details className="px-card overflow-hidden">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2 text-xs font-black text-[#3b210e] sm:text-sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <PixelUiIcon name="sparkle" size={15} />
-                    <span>实用小技巧（点击展开）</span>
-                  </span>
-                  <span>▾</span>
-                </summary>
-                <div className="grid grid-cols-1 gap-2 border-t border-[#c89454]/45 p-3 text-xs text-[#593318] sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-4">
-                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="font-black text-[#3b210e]">客厅装修：</strong>
-                    6 套主题可单件混搭，也可一键随机灵感。
+            {/* TAB 3: Controls & Hidden Tips */}
+            {activeTab === 'controls' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+                  {/* Overworld / Cabin */}
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5">
+                    <div className="flex items-center gap-2.5 border-b border-[#dfd6c5] pb-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#f1eadc]">
+                        <PixelUiIcon name="door" size={15} />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1f1b16]">大世界与小屋漫游</h3>
+                        <p className="text-[11px] font-medium text-[#786c5c]">Overworld &amp; Cabin</p>
+                      </div>
+                    </div>
+                    <ul className="mt-1 divide-y divide-[#ebe3d5]">
+                      {OVERWORLD_CONTROLS.map((row) => (
+                        <li key={row.action} className="py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {row.keys.map((k, idx) => (
+                                <KbdChip key={`${row.action}-${idx}`} label={k} />
+                              ))}
+                            </div>
+                            <span className="text-xs font-semibold text-[#1f1b16]">{row.action}</span>
+                          </div>
+                          {row.tip && (
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#5c5346]">{row.tip}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="font-black text-[#3b210e]">蜜罐币通用：</strong>
-                    转盘、成就、巡游 NPC、钓鱼与悬赏全镇互通。
+
+                  {/* Roguelike Dungeon */}
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5">
+                    <div className="flex items-center gap-2.5 border-b border-[#dfd6c5] pb-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#f9f1de]">
+                        <PixelUiIcon name="sword" size={15} />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1f1b16]">福瑞的地牢冒险</h3>
+                        <p className="text-[11px] font-medium text-[#786c5c]">Roguelike Dungeon</p>
+                      </div>
+                    </div>
+                    <ul className="mt-1 divide-y divide-[#ebe3d5]">
+                      {DUNGEON_CONTROLS.map((row) => (
+                        <li key={row.action} className="py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {row.keys.map((k, idx) => (
+                                <KbdChip key={`${row.action}-${idx}`} label={k} />
+                              ))}
+                            </div>
+                            <span className="text-xs font-semibold text-[#1f1b16]">{row.action}</span>
+                          </div>
+                          {row.tip && (
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#5c5346]">{row.tip}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="font-black text-[#3b210e]">存档备份：</strong>
-                    按 <kbd className="border border-[var(--px-ink)] bg-[#fffaf0] px-1 font-mono text-xs font-black">Ctrl+K</kbd> 或进手账随时导出 JSON 备份。
-                  </div>
-                  <div className="rounded border border-[#c89454]/60 bg-[#f6e6c4]/70 p-2.5">
-                    <strong className="font-black text-[#3b210e]">热点高亮：</strong>
-                    找不着交互点时，按顶部「显示标签」一键高亮全场。
+
+                  {/* Lying Flat Dormitory */}
+                  <div className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5">
+                    <div className="flex items-center gap-2.5 border-b border-[#dfd6c5] pb-2.5">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#f1eadc]">
+                        <PixelUiIcon name="skull" size={15} />
+                      </span>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#1f1b16]">躺平发育·猛鬼宿舍</h3>
+                        <p className="text-[11px] font-medium text-[#786c5c]">Midnight Dormitory</p>
+                      </div>
+                    </div>
+                    <ul className="mt-1 divide-y divide-[#ebe3d5]">
+                      {DORM_CONTROLS.map((row) => (
+                        <li key={row.action} className="py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {row.keys.map((k, idx) => (
+                                <KbdChip key={`${row.action}-${idx}`} label={k} />
+                              ))}
+                            </div>
+                            <span className="text-xs font-semibold text-[#1f1b16]">{row.action}</span>
+                          </div>
+                          {row.tip && (
+                            <p className="mt-1 text-[11px] leading-relaxed text-[#5c5346]">{row.tip}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
-              </details>
-            </div>
-          )}
 
-          {/* TAB 4: Secrets & Easter Eggs (Crisp Spoiler-Free Cards) */}
-          {activeTab === 'secrets' && (
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
-              <article className="px-card flex flex-col justify-between gap-2 p-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                    <PixelUiIcon name="chest" size={15} />
-                    <span>一楼客厅 · 神秘木箱</span>
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    3 位密码藏在客厅「壁炉」「宠物」「布告栏」的对话里，与一年天数有关。
-                  </p>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleJump('living')}
-                    disabled={!onJumpZone}
-                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
-                  >
-                    <span>去客厅探秘</span>
-                  </button>
-                </div>
-              </article>
-
-              <article className="px-card flex flex-col justify-between gap-2 p-3">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                      <PixelUiIcon name="star" size={15} />
-                      <span>星穹秘宝 · 四地寻宝</span>
-                    </h3>
-                    <span className="text-xs font-black text-[#92400e]">
-                      {treasureState.solved ? '已解开' : `${treasureState.foundClues.length}/${TREASURE_CLUES.length}`}
+                {/* Collapsible Pro Tips Drawer */}
+                <details className="border border-[#dfd6c5] bg-[#fffdf8]">
+                  <summary className="flex cursor-pointer list-none items-center justify-between bg-[#f1eadc] px-4 py-2.5 text-xs font-bold text-[#1f1b16] sm:text-[13px]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <PixelUiIcon name="sparkle" size={14} />
+                      <span>实用小技巧（点击展开）</span>
                     </span>
+                    <span className="text-[#786c5c]">▾</span>
+                  </summary>
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-[#dfd6c5] p-3.5 text-xs leading-relaxed text-[#5c5346] sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-4">
+                    <div className="border border-[#ebe3d5] bg-[#f8f3e8] p-2.5">
+                      <strong className="font-bold text-[#1f1b16]">客厅装修：</strong>
+                      6 套主题可单件混搭，也可一键随机灵感。
+                    </div>
+                    <div className="border border-[#ebe3d5] bg-[#f8f3e8] p-2.5">
+                      <strong className="font-bold text-[#1f1b16]">蜜罐币通用：</strong>
+                      转盘、成就、巡游 NPC、钓鱼与悬赏全镇互通。
+                    </div>
+                    <div className="border border-[#ebe3d5] bg-[#f8f3e8] p-2.5">
+                      <strong className="font-bold text-[#1f1b16]">存档备份：</strong>
+                      按{' '}
+                      <kbd className="border border-[#cbbda6] bg-[#fffdf8] px-1 font-mono text-[11px] font-semibold text-[#1f1b16]">
+                        Ctrl+K
+                      </kbd>{' '}
+                      或进手账随时导出 JSON 备份。
+                    </div>
+                    <div className="border border-[#ebe3d5] bg-[#f8f3e8] p-2.5">
+                      <strong className="font-bold text-[#1f1b16]">热点高亮：</strong>
+                      找不着交互点时，按顶部「显示标签」一键高亮全场。
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    集齐温泉、车站、夜市、展馆 4 处铭文拨动星盘，赢 +{TREASURE_REWARD_COINS} 蜜罐币。
-                  </p>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onOpenModal?.('treasure');
-                      onClose();
-                    }}
-                    disabled={!onOpenModal}
-                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
-                  >
-                    <span>打开藏宝图</span>
-                  </button>
-                </div>
-              </article>
+                </details>
+              </div>
+            )}
 
-              <article className="px-card flex flex-col justify-between gap-2 p-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                    <PixelUiIcon name="dungeon" size={15} />
-                    <span>地牢深处 · 裂纹密墙</span>
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    留意石壁边角渗出星芒的裂纹墙砖，连续挥砍可击破暗门发现隐藏宝库。
-                  </p>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleJump('dungeon')}
-                    disabled={!onJumpZone}
-                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
-                  >
-                    <span>下地牢寻宝</span>
-                  </button>
-                </div>
-              </article>
-
-              <article className="px-card flex flex-col justify-between gap-2 p-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                    <PixelUiIcon name="paw" size={15} />
-                    <span>夜空烟花 &amp; 巡游 NPC</span>
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    户外夜空可随时燃放烟花；偶遇狐狸掌柜阿东与柯基教官旺财按 E 互动领赠礼。
-                  </p>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => handleJump('yard')}
-                    disabled={!onJumpZone}
-                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
-                  >
-                    <span>去户外逛逛</span>
-                  </button>
-                </div>
-              </article>
-
-              <article className="px-card flex flex-col justify-between gap-2 p-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                    <PixelUiIcon name="save" size={15} />
-                    <span>全站存档备份舱</span>
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                    随时在手账中一键导出/导入全站 JSON 存档，跨设备也不丢进度。
-                  </p>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      onOpenModal?.('passport');
-                      onClose();
-                    }}
-                    disabled={!onOpenModal}
-                    className="px-btn px-btn-accent !min-h-[28px] text-xs disabled:opacity-50"
-                  >
-                    <span>打开手账</span>
-                  </button>
-                </div>
-              </article>
-
-              {EDITION.hasStudyFeatures && (
-                <article className="px-card flex flex-col justify-between gap-2 p-3">
+            {/* TAB 4: Secrets & Easter Eggs (Crisp Spoiler-Free Cards) */}
+            {activeTab === 'secrets' && (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
+                <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] p-3.5">
                   <div>
-                    <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
-                      <PixelUiIcon name="book" size={15} />
-                      <span>公开资料与学习笔记</span>
+                    <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                      <PixelUiIcon name="chest" size={15} />
+                      <span>一楼客厅 · 神秘木箱</span>
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c3518]">
-                      收录 174 份公开资料、39 篇笔记与 100 道计科真题，随时免费查阅。
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                      3 位密码藏在客厅「壁炉」「宠物」「布告栏」的对话里，与一年天数有关。
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      to="/resources"
-                      onClick={() => {
-                        soundEngine.playDoorOpen();
-                        onClose();
-                      }}
-                      className="px-btn px-btn-accent flex-1 !min-h-[28px] text-xs"
+                  <div className="flex justify-end border-t border-[#ebe3d5] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleJump('living')}
+                      disabled={!onJumpZone}
+                      className="cursor-pointer bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <span>资料库</span>
-                    </Link>
-                    <Link
-                      to="/notes"
-                      onClick={() => {
-                        soundEngine.playDoorOpen();
-                        onClose();
-                      }}
-                      className="px-btn flex-1 !min-h-[28px] text-xs"
-                    >
-                      <span>学习笔记</span>
-                    </Link>
+                      去客厅探秘
+                    </button>
                   </div>
                 </article>
-              )}
-            </div>
-          )}
+
+                <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] p-3.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                        <PixelUiIcon name="star" size={15} />
+                        <span>星穹秘宝 · 四地寻宝</span>
+                      </h3>
+                      <span
+                        className={`text-xs font-semibold tabular-nums ${
+                          treasureState.solved ? 'text-[#1e6b52]' : 'text-[#8c5a14]'
+                        }`}
+                      >
+                        {treasureState.solved ? '已解开' : `${treasureState.foundClues.length}/${TREASURE_CLUES.length}`}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                      集齐温泉、车站、夜市、展馆 4 处铭文拨动星盘，赢 +{TREASURE_REWARD_COINS} 蜜罐币。
+                    </p>
+                  </div>
+                  <div className="flex justify-end border-t border-[#ebe3d5] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onOpenModal?.('treasure');
+                        onClose();
+                      }}
+                      disabled={!onOpenModal}
+                      className="cursor-pointer bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      打开藏宝图
+                    </button>
+                  </div>
+                </article>
+
+                <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#2f5d7c] bg-[#fffdf8] p-3.5">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                      <PixelUiIcon name="dungeon" size={15} />
+                      <span>地牢深处 · 裂纹密墙</span>
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                      留意石壁边角渗出星芒的裂纹墙砖，连续挥砍可击破暗门发现隐藏宝库。
+                    </p>
+                  </div>
+                  <div className="flex justify-end border-t border-[#ebe3d5] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleJump('dungeon')}
+                      disabled={!onJumpZone}
+                      className="cursor-pointer bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      下地牢寻宝
+                    </button>
+                  </div>
+                </article>
+
+                <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] p-3.5">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                      <PixelUiIcon name="paw" size={15} />
+                      <span>夜空烟花 &amp; 巡游 NPC</span>
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                      户外夜空可随时燃放烟花；偶遇狐狸掌柜阿东与柯基教官旺财按 E 互动领赠礼。
+                    </p>
+                  </div>
+                  <div className="flex justify-end border-t border-[#ebe3d5] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleJump('yard')}
+                      disabled={!onJumpZone}
+                      className="cursor-pointer bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      去户外逛逛
+                    </button>
+                  </div>
+                </article>
+
+                <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] p-3.5">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                      <PixelUiIcon name="save" size={15} />
+                      <span>全站存档备份舱</span>
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                      随时在手账中一键导出/导入全站 JSON 存档，跨设备也不丢进度。
+                    </p>
+                  </div>
+                  <div className="flex justify-end border-t border-[#ebe3d5] pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onOpenModal?.('passport');
+                        onClose();
+                      }}
+                      disabled={!onOpenModal}
+                      className="cursor-pointer bg-[#1e6b52] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      打开手账
+                    </button>
+                  </div>
+                </article>
+
+                {EDITION.hasStudyFeatures && (
+                  <article className="flex flex-col justify-between gap-3 border border-[#dfd6c5] border-l-[3px] border-l-[#2f5d7c] bg-[#fffdf8] p-3.5">
+                    <div>
+                      <h3 className="flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
+                        <PixelUiIcon name="book" size={15} />
+                        <span>公开资料与学习笔记</span>
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#5c5346]">
+                        收录 174 份公开资料、39 篇笔记与 100 道计科真题，随时免费查阅。
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2 border-t border-[#ebe3d5] pt-2">
+                      <Link
+                        to="/resources"
+                        onClick={() => {
+                          soundEngine.playDoorOpen();
+                          onClose();
+                        }}
+                        className="flex-1 bg-[#1e6b52] px-3 py-1 text-center text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
+                      >
+                        资料库
+                      </Link>
+                      <Link
+                        to="/notes"
+                        onClick={() => {
+                          soundEngine.playDoorOpen();
+                          onClose();
+                        }}
+                        className="flex-1 border border-[#d8cebc] bg-[#fffdf8] px-3 py-1 text-center text-xs font-medium text-[#2a251f] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
+                      >
+                        学习笔记
+                      </Link>
+                    </div>
+                  </article>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

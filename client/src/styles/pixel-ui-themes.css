@@ -2237,6 +2237,25 @@
   --px-fs-focus: #fde047;
 }
 
+/* Explicit warm-oak fullscreen button so cabin modals nested inside dark/arcade rooms stay warm */
+[data-px-theme='cabin'] .px-fullscreen-btn {
+  --px-fs-bg: #f6c963;
+  --px-fs-bg2: #db9c34;
+  --px-fs-hi: #fff2c2;
+  --px-fs-lo: #8f5714;
+  --px-fs-fg: #2b1606;
+  --px-fs-hover-bg: #ffd778;
+  --px-fs-hover-bg2: #e7ab42;
+  --px-fs-hover-hi: #fff9de;
+  --px-fs-hover-fg: #201004;
+  --px-fs-active-bg: #1e6b52;
+  --px-fs-active-bg2: #144d3b;
+  --px-fs-active-hi: #5eb597;
+  --px-fs-active-lo: #0c3125;
+  --px-fs-active-fg: #faf6ee;
+  --px-fs-focus: #fbbf24;
+}
+
 .px-modal[data-px-fullscreen='true'] {
   position: fixed !important;
   inset: 0 !important;

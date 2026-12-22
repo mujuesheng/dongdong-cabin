@@ -777,7 +777,7 @@ export function TownPassportModal({
     <div
       ref={dialogRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
@@ -788,15 +788,18 @@ export function TownPassportModal({
         }
       }}
     >
-      {/* Handcrafted 16-Bit Warm-Oak Pixel Journal Window (Master-Detail Left Sidebar) */}
-      <div className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col">
+      {/* Handcrafted Warm-Oak Outer Frame + Warm Cream Editorial Dossier */}
+      <div className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col !bg-[#f8f3e8] !text-[#1f1b16]">
         {/* ==================== Slim Warm-Oak Header ==================== */}
-        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2 sm:px-4">
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2.5 px-3.5 py-2 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="passport" size={18} />
-            <h2 className="truncate text-base font-black text-[var(--px-head-fg)] sm:text-lg">
+            <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
               {EDITION.isPureGame ? '福瑞小镇' : '东东小镇'} · 冒险者手账
             </h2>
+            <span className="hidden shrink-0 font-mono text-[11px] font-bold text-[#f6e6c4]/85 tabular-nums sm:inline">
+              · {profile.rank} 级 · {profile.totalScore}/{profile.maxScore}
+            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -834,16 +837,16 @@ export function TownPassportModal({
           </div>
         </div>
 
-        {/* ==================== Master-Detail Body: Left Sidebar (>=1024px) + Wrapping Top Tab Bar (<1024px) ==================== */}
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          {/* Left Navigation Sidebar on wide screens; clean flex-wrap tab bar on 704px–960px (zero mid-char clipping!) */}
+        {/* ==================== Editorial Master-Detail Interior ==================== */}
+        <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16] lg:flex-row">
+          {/* Left Navigation Sidebar on wide screens; clean wrapping tab bar on narrow screens */}
           <aside
             role="tablist"
             aria-label="手账目录"
-            className="flex shrink-0 flex-row flex-wrap gap-1 border-b-2 border-[#b88246] bg-[#ebd6ad] p-1.5 lg:w-[180px] lg:flex-col lg:flex-nowrap lg:justify-between lg:overflow-y-auto lg:border-r-2 lg:border-b-0 lg:p-2.5 [[data-px-fullscreen=true]_&]:lg:w-[210px] [[data-px-fullscreen=true]_&]:lg:p-3"
+            className="flex shrink-0 flex-row flex-wrap gap-1 border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-2 lg:w-[192px] lg:flex-col lg:flex-nowrap lg:justify-between lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-full flex-row flex-wrap gap-1 lg:flex-col lg:flex-nowrap lg:gap-1">
-              <div className="hidden px-2 pt-0.5 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 lg:block">
+            <div className="flex w-full flex-row flex-wrap gap-1 lg:flex-col lg:flex-nowrap lg:gap-0.5">
+              <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
               {(
@@ -914,23 +917,23 @@ export function TownPassportModal({
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1 border-2 px-2 py-1 text-left text-[11px] font-black transition lg:w-full lg:gap-1.5 lg:px-2 lg:py-1.5 lg:text-xs [[data-px-fullscreen=true]_&]:lg:px-2.5 [[data-px-fullscreen=true]_&]:lg:py-2 ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
                       isSelected
-                        ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
-                        : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
+                        ? 'border-[#1e6b52] bg-[#fffdf8] font-semibold text-[#175440]'
+                        : 'border-transparent bg-transparent font-medium text-[#5c5346] hover:bg-[#e7dfd0] hover:text-[#1f1b16]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap lg:min-w-0 lg:gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
                       <span className="whitespace-nowrap lg:truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[10px] font-black tabular-nums lg:text-[10.5px] ${
+                      className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${
                         item.highlight
-                          ? 'bg-[#dc2626] px-1.5 py-[1px] text-white'
+                          ? 'bg-[#b83b3b] px-1.5 py-0.5 text-[#faf6ee]'
                           : isSelected
-                            ? 'text-[#92400e]'
-                            : 'text-[#8c5a2b]'
+                            ? 'text-[#1e6b52]'
+                            : 'text-[#786c5c]'
                       }`}
                     >
                       {item.count}
@@ -939,8 +942,8 @@ export function TownPassportModal({
                 );
               })}
 
-              <div className="my-1 hidden border-t border-dashed border-[#b88246]/70 lg:block" />
-              <div className="hidden px-2 pb-0.5 text-[10.5px] font-black tracking-wider text-[#754a26]/85 lg:block">
+              <div className="my-2 hidden border-t border-[#dfd6c5] lg:block" />
+              <div className="hidden px-2 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 小镇档案
               </div>
 
@@ -973,19 +976,19 @@ export function TownPassportModal({
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1 border-2 px-2 py-1 text-left text-[11px] font-black transition lg:w-full lg:gap-1.5 lg:px-2 lg:py-1.5 lg:text-xs [[data-px-fullscreen=true]_&]:lg:px-2.5 [[data-px-fullscreen=true]_&]:lg:py-2 ${
+                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
                       isSelected
-                        ? 'border-[#2a170b] bg-[#fef3c7] text-[#3b210e] shadow-[2px_2px_0_rgba(42,23,11,0.3)]'
-                        : 'border-transparent bg-transparent text-[#5c3518] hover:border-[#c8a26a] hover:bg-[#f6e6c4]'
+                        ? 'border-[#1e6b52] bg-[#fffdf8] font-semibold text-[#175440]'
+                        : 'border-transparent bg-transparent font-medium text-[#5c5346] hover:bg-[#e7dfd0] hover:text-[#1f1b16]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap lg:min-w-0 lg:gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
                       <span className="whitespace-nowrap lg:truncate">{item.label}</span>
                     </span>
                     <span
-                      className={`shrink-0 font-mono text-[10px] font-black tabular-nums lg:text-[10.5px] ${
-                        isSelected ? 'text-[#92400e]' : 'text-[#8c5a2b]'
+                      className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${
+                        isSelected ? 'text-[#1e6b52]' : 'text-[#786c5c]'
                       }`}
                     >
                       {item.count}
@@ -995,23 +998,23 @@ export function TownPassportModal({
               })}
             </div>
 
-            <div className="mt-2 hidden border-t border-dashed border-[#b88246]/60 pt-2 text-[11px] font-bold text-[#754a26] lg:block">
-              <div className="flex items-center gap-1.5">
+            <div className="mt-3 hidden border-t border-[#dfd6c5] pt-2.5 text-[11px] text-[#786c5c] lg:block">
+              <div className="flex items-center gap-1.5 font-medium text-[#5c5346]">
                 <PixelUiIcon name="heart" size={12} />
                 <span className="truncate">萌宠 Lv.{profile.petLevel}</span>
               </div>
-              <div className="mt-0.5 text-[10px] opacity-80">按 ESC 或 J 合上手账</div>
+              <div className="mt-1 text-[11px]">按 ESC 或 J 合上手账</div>
             </div>
           </aside>
 
-          {/* Right Single-Focus Parchment Content Area */}
-          <div className="min-h-0 flex-1 overflow-y-auto bg-[#fdf6e3] p-3 sm:p-4 [[data-px-fullscreen=true]_&]:p-5">
+          {/* Right Single-Focus Editorial Paper Content Area */}
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[#f8f3e8] p-4 sm:p-5 [[data-px-fullscreen=true]_&]:p-6">
           {actionToast && (
             <div
-              className={`mb-3 flex items-center gap-1.5 border-2 border-[var(--px-ink)] px-3 py-2 text-xs font-black ${
+              className={`mb-3.5 flex items-center gap-2 border border-l-[3px] px-3.5 py-2.5 text-xs font-semibold ${
                 actionToast.tone === 'warn'
-                  ? 'bg-[#fee2e2] text-[#991b1b]'
-                  : 'bg-[#fef08a] text-[#3b210e]'
+                  ? 'border-[#e6c2c2] border-l-[#b83b3b] bg-[#fbeeee] text-[#8f2626]'
+                  : 'border-[#dfd2b5] border-l-[#8c5a14] bg-[#fdf7ea] text-[#5e3c0d]'
               }`}
             >
               <PixelUiIcon
@@ -1023,23 +1026,23 @@ export function TownPassportModal({
           )}
 
           {activeTab === 'archive' && (
-          <div className="space-y-3 [[data-px-fullscreen=true]_&]:space-y-3.5">
+          <div className="space-y-4 [[data-px-fullscreen=true]_&]:space-y-5">
           {/* ==================== Compact Cross-System Mastery Strip ==================== */}
           <section
             aria-label="小镇精通总览"
-            className="border-2 border-[#b88246] bg-[#fff8e7] p-2.5 sm:p-3"
+            className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5"
           >
-            <div className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-[#d4b078] pb-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2">
+              <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
                 <PixelUiIcon name="compass" size={14} />
                 <span>小镇精通总览</span>
               </div>
-              <span className="px-plate !py-0.5 font-mono text-[10px]">
+              <span className="font-mono text-xs font-semibold text-[#8c5a14] tabular-nums">
                 综合评分 {profile.totalScore} / {profile.maxScore}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
               {/* Tile 1: Main Story */}
               <button
                 type="button"
@@ -1048,35 +1051,35 @@ export function TownPassportModal({
                   setActiveTab('story');
                   setStorySubTab('arcs');
                 }}
-                className="px-card flex min-w-0 cursor-pointer items-center gap-2 px-2.5 py-2 text-left transition hover:brightness-105"
+                className="flex min-w-0 cursor-pointer items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2 text-left transition-colors hover:border-[#1e6b52] hover:bg-[#f2f8f5]"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="book" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
                     主线剧情
                   </div>
-                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
                     {profile.mastery.mainStoryActsCleared}/{profile.mastery.mainStoryTotalActs}
                   </div>
                 </div>
               </button>
 
               {/* Tile 2: Arcade Hall */}
-              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="arcade" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
                     游艺厅
                   </div>
-                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                    <span className="text-[#b45309]">★</span>
+                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
+                    <span className="text-[#8c5a14]">★</span>
                     {profile.mastery.arcadeTotalStars}
                     {profile.mastery.arcadePlayedGames > 0 && (
-                      <span className="ml-1 text-[10px] font-bold text-[#754a26]">
+                      <span className="ml-1 text-[11px] font-medium text-[#786c5c]">
                         ({profile.mastery.arcadePlayedGames}款)
                       </span>
                     )}
@@ -1085,22 +1088,22 @@ export function TownPassportModal({
               </div>
 
               {/* Tile 3: Abyssal Dungeon */}
-              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="sword" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
                     深渊地牢
                   </div>
-                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
                     {profile.mastery.dungeonClearedCount}通
                     {profile.mastery.dungeonBestGrade ? (
-                      <span className="ml-1 text-[10.5px] font-black text-[#92400e]">
+                      <span className="ml-1 text-[11px] font-semibold text-[#8c5a14]">
                         (最高 {profile.mastery.dungeonBestGrade})
                       </span>
                     ) : (
-                      <span className="ml-1 text-[10px] font-bold text-[#8c5a2b]">
+                      <span className="ml-1 text-[11px] font-medium text-[#786c5c]">
                         (待通关)
                       </span>
                     )}
@@ -1109,15 +1112,15 @@ export function TownPassportModal({
               </div>
 
               {/* Tile 4: Fresh Crop Stock & Recipes */}
-              <div className="px-card flex min-w-0 items-center gap-2 px-2.5 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
+              <div className="flex min-w-0 items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
                   <PixelUiIcon name="spring" size={14} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[10px] font-bold text-[#754a26]">
+                  <div className="truncate text-[11px] font-medium text-[#786c5c]">
                     鲜蔬储备 / 菜谱
                   </div>
-                  <div className="truncate font-mono text-xs font-black text-[#3b210e] tabular-nums">
+                  <div className="truncate font-mono text-[13px] font-bold text-[#1f1b16] tabular-nums">
                     ×{profile.mastery.freshCropStock} / {profile.mastery.uniqueDishesCooked}道
                   </div>
                 </div>
@@ -1129,19 +1132,19 @@ export function TownPassportModal({
           <section
             aria-label="七友羁绊信物架"
             data-bond-version={bondVersion}
-            className="border-2 border-[#b88246] bg-[#fff8e7] p-2.5 sm:p-3"
+            className="border border-[#dfd6c5] bg-[#fffdf8] p-3.5"
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#d4b078] pb-1.5">
-              <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2">
+              <div className="flex items-center gap-1.5 text-[13px] font-bold text-[#1f1b16]">
                 <PixelUiIcon name="heart" size={14} />
                 <span>七友羁绊信物架</span>
               </div>
-              <span className="px-plate !py-0.5 font-mono text-[10px]">
+              <span className="font-mono text-xs font-medium text-[#5c5346] tabular-nums">
                 已集齐 {profile.mastery.maxBondFriends} / {profile.mastery.totalFriends} 枚满绊信物
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7 [[data-px-fullscreen=true]_&]:gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {profile.friendBonds.map((fb) => (
                 <button
                   key={fb.id}
@@ -1160,10 +1163,10 @@ export function TownPassportModal({
                       setSelectedFriendId(fb.id);
                     }
                   }}
-                  className={`relative flex min-w-0 cursor-pointer flex-col justify-between gap-1 overflow-hidden border-2 px-2 py-1.5 text-left transition active:translate-y-[1px] ${
+                  className={`relative flex min-w-0 cursor-pointer flex-col justify-between gap-1.5 overflow-hidden border px-2.5 py-2 text-left transition-colors ${
                     fb.isMaxBond
-                      ? 'border-[#b45309] bg-gradient-to-b from-[#fffbeb] via-[#fef08a]/80 to-[#fde68a]/90 shadow-[inset_0_1px_0_#ffffff,0_0_8px_rgba(245,158,11,0.35)] hover:brightness-105'
-                      : 'border-[#c8a26a] bg-[#fffaf0] hover:border-[#92400e] hover:bg-[#fef3c7]/70'
+                      ? 'border-[#c9a259] bg-[#fdf7ea] hover:bg-[#f9efd8]'
+                      : 'border-[#dfd6c5] bg-[#f8f3e8] hover:border-[#b5a78f] hover:bg-[#fffdf8]'
                   }`}
                 >
                   <span
@@ -1172,27 +1175,27 @@ export function TownPassportModal({
                     style={{ backgroundColor: fb.accent }}
                   />
                   <div className="flex items-center justify-between gap-1 pt-0.5">
-                    <span className="truncate text-[11px] font-black text-[#3b210e]">
+                    <span className="truncate text-xs font-bold text-[#1f1b16]">
                       {fb.shortName}
                     </span>
                     <span
-                      className={`shrink-0 border px-1 py-[1px] font-mono text-[9px] font-black tabular-nums ${
+                      className={`shrink-0 px-1 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                         fb.isMaxBond
-                          ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
-                          : 'border-[#c8a26a] bg-[#fef3c7] text-[#754a26]'
+                          ? 'bg-[#f3e3bd] text-[#70470e]'
+                          : 'bg-[#efe8da] text-[#5c5346]'
                       }`}
                     >
                       Lv.{fb.level}
                     </span>
                   </div>
                   <div
-                    className={`truncate text-[9.5px] font-black ${
-                      fb.isMaxBond ? 'text-[#92400e]' : 'text-[#8c5a2b]/85'
+                    className={`truncate text-[11px] font-medium ${
+                      fb.isMaxBond ? 'text-[#8c5a14]' : 'text-[#786c5c]'
                     }`}
                   >
                     {fb.isMaxBond ? (
-                      <span className="inline-flex items-center gap-0.5">
-                        <span className="animate-pulse text-[#d97706]">★</span>
+                      <span className="inline-flex items-center gap-0.5 font-semibold">
+                        <span className="text-[#8c5a14]">★</span>
                         <span>满绊信物</span>
                       </span>
                     ) : (
@@ -1204,76 +1207,67 @@ export function TownPassportModal({
             </div>
           </section>
 
-          <div className="relative grid grid-cols-1 border-2 border-[var(--px-ink)] bg-[#fdf6e3] lg:grid-cols-2">
-            {/* Central Stitched Book Spine (Desktop) */}
-            <div
-              className="pointer-events-none absolute top-0 bottom-0 left-1/2 z-10 hidden w-4 -translate-x-1/2 lg:block"
-              style={{
-                background:
-                  'linear-gradient(90deg, rgba(120,53,15,0) 0%, rgba(120,53,15,0.2) 45%, rgba(42,23,11,0.34) 50%, rgba(120,53,15,0.2) 55%, rgba(120,53,15,0) 100%)',
-              }}
-            />
-
+          <div className="grid grid-cols-1 border border-[#d8cebc] bg-[#fffdf8] lg:grid-cols-2 lg:divide-x lg:divide-[#dfd6c5]">
             {/* ==================== LEFT PAGE: Portrait, Rank Crest, Ribbon & 6-Axis Radar ==================== */}
-            <section className="relative flex flex-col gap-2.5 border-b-2 border-[#c8a26a] p-3 sm:p-4 lg:border-r-2 lg:border-b-0 lg:pr-5">
+            <section className="relative flex flex-col gap-3.5 border-b border-[#dfd6c5] p-4 sm:p-5 lg:border-b-0">
               {/* Page Corner Label */}
-              <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
+              <div className="flex items-center justify-between border-b border-[#dfd6c5] pb-2 text-xs font-semibold text-[#786c5c]">
                 <span className="tracking-wider">PAGE 01 · 冒险者档案</span>
-                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                <span className="font-mono text-[11px] text-[#5c5346] tabular-nums">
                   NO. DD-{String(profile.totalScore).padStart(3, '0')}
                 </span>
               </div>
 
               {/* Portrait Canvas + Identity Card */}
-              <div className="flex flex-col gap-2.5">
-                <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-col items-center gap-3.5 sm:flex-row sm:items-start">
                   {/* Side-by-Side Pixel Character & Pet Canvas Frame */}
-                  <div className="px-card relative shrink-0 p-1.5">
+                  <div className="relative shrink-0 border border-[#cbbda6] bg-[#f8f3e8] p-1.5">
                     <canvas
                       ref={portraitCanvasRef}
                       width={PORTRAIT_LOGICAL_W * PORTRAIT_SCALE}
                       height={PORTRAIT_LOGICAL_H * PORTRAIT_SCALE}
-                      className="block h-[108px] w-[176px] max-w-full border-2 border-[var(--px-ink)]"
+                      className="block h-[108px] w-[176px] max-w-full border border-[#cbbda6]"
                       style={{ imageRendering: 'pixelated' }}
                     />
-                    {/* Official Wax-Ink Passport Stamp */}
-                    <div className="pointer-events-none absolute -right-2 -bottom-2 rotate-[-6deg] border-2 border-[var(--px-ink)] bg-[#b91c1c] px-1.5 py-0.5 text-[9px] font-black tracking-wider text-[#fef2f2]">
+                    {/* Official Vermilion Wax-Ink Passport Stamp */}
+                    <div className="pointer-events-none absolute -right-2 -bottom-2 rotate-[-5deg] border border-[#7c2222] bg-[#b83b3b] px-1.5 py-0.5 text-[11px] font-bold tracking-wider text-[#faf6ee]">
                       {EDITION.isPureGame ? '福瑞认证' : '东东认证'}
                     </div>
                   </div>
 
                   {/* Nickname + Golden Explorer Rank Crest */}
-                  <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-2">
+                  <div className="flex w-full min-w-0 flex-1 flex-col justify-between gap-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-[#92400e]/85">
+                        <div className="text-[11px] font-semibold tracking-wider text-[#786c5c] uppercase">
                           ADVENTURER
                         </div>
-                        <h3 className="mt-0.5 truncate text-base font-black text-[#3b210e] sm:text-lg">
+                        <h3 className="mt-0.5 truncate text-lg font-bold text-[#1f1b16]">
                           {character.nickname}
                         </h3>
                       </div>
 
-                      {/* Explorer Rank Golden Crest */}
+                      {/* Explorer Rank Crest */}
                       <div
-                        className="flex h-12 w-12 shrink-0 flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#f6c953] shadow-[inset_0_3px_0_#fff2b2,inset_0_-3px_0_#9c6211,2px_2px_0_#2a170b]"
+                        className="flex h-12 w-12 shrink-0 flex-col items-center justify-center border border-[#c9a259] bg-[#fdf7ea]"
                         title={`探险等级：${profile.rank} · ${profile.rankMeta.label}`}
                       >
-                        <span className="text-[8px] leading-none font-black tracking-wider text-[#451a03]/85">
+                        <span className="text-[11px] leading-none font-semibold text-[#8c5a14]">
                           RANK
                         </span>
-                        <span className="text-lg leading-tight font-black tracking-tight text-[#3b210e]">
+                        <span className="mt-0.5 text-base leading-none font-bold text-[#1f1b16]">
                           {profile.rank}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-bold text-[#754a26]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-[#5c5346]">
                       <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <PixelUiIcon name="paw" size={12} />
                         <span>{speciesMeta?.label ?? '旅人'}</span>
                       </span>
-                      <span className="text-[#c0955a]">·</span>
+                      <span className="text-[#cbbda6]">·</span>
                       <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <PixelUiIcon name="pet" size={12} />
                         <span>
@@ -1284,24 +1278,21 @@ export function TownPassportModal({
                   </div>
                 </div>
 
-                {/* Rank Title & Score Bar (Full Left-Page Width, Zero Wrapping) */}
-                <div className="px-card px-2.5 py-2">
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-black text-[#5c3010]">
+                {/* Rank Title & Score Bar */}
+                <div className="border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1f1b16]">
                     <span className="flex min-w-0 items-center gap-1.5 truncate">
                       <PixelUiIcon name="crown" size={13} />
                       <span className="truncate">{profile.rankMeta.label}</span>
                     </span>
-                    <span className="shrink-0 whitespace-nowrap font-mono font-black text-[#92400e]">
+                    <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-[#8c5a14] tabular-nums">
                       {profile.totalScore} / {profile.maxScore}
                     </span>
                   </div>
-                  <div className="px-bar mt-1.5 h-2.5 w-full">
+                  <div className="mt-2 h-1.5 w-full overflow-hidden bg-[#dfd6c5]">
                     <div
-                      className="px-bar-fill transition-all duration-500"
-                      style={{
-                        width: `${nextRankProgressPct}%`,
-                        backgroundColor: '#f59e0b',
-                      }}
+                      className="h-full bg-[#8c5a14] transition-all duration-500"
+                      style={{ width: `${nextRankProgressPct}%` }}
                     />
                   </div>
                 </div>
@@ -1309,16 +1300,12 @@ export function TownPassportModal({
 
               {/* Active Equipped Title Ribbon */}
               <div
-                className="relative flex items-center justify-between gap-2 border-2 px-3.5 py-2 shadow-[2px_2px_0_rgba(42,23,11,0.3)]"
-                style={{
-                  backgroundColor: profile.equippedTitle.bg,
-                  borderColor: profile.equippedTitle.color,
-                  color: profile.equippedTitle.color,
-                }}
+                className="relative flex items-center justify-between gap-2 border border-[#dfd6c5] border-l-4 bg-[#f8f3e8] px-3.5 py-2.5"
+                style={{ borderLeftColor: profile.equippedTitle.color }}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center border-2 bg-white/80 shadow-[inset_0_2px_0_rgba(42,23,11,0.16),inset_0_-1px_0_rgba(255,255,255,0.85)]"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center border bg-[#fffdf8]"
                     style={{ borderColor: profile.equippedTitle.color }}
                   >
                     <PixelUiIcon
@@ -1327,21 +1314,18 @@ export function TownPassportModal({
                     />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[10px] leading-none font-bold opacity-80">
+                    <div className="text-[11px] leading-none font-medium text-[#786c5c]">
                       当前佩戴称号
                     </div>
-                    <div className="mt-0.5 truncate text-sm font-black tracking-wide sm:text-base">
+                    <div
+                      className="mt-1 truncate text-sm font-bold tracking-wide sm:text-[15px]"
+                      style={{ color: profile.equippedTitle.color }}
+                    >
                       {profile.equippedTitle.name}
                     </div>
                   </div>
                 </div>
-                <span
-                  className="inline-flex shrink-0 items-center gap-1 border-2 px-2 py-0.5 text-[10px] font-black"
-                  style={{
-                    borderColor: profile.equippedTitle.color,
-                    backgroundColor: 'rgba(255, 255, 255, 0.78)',
-                  }}
-                >
+                <span className="inline-flex shrink-0 items-center gap-1 bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-semibold text-[#175440]">
                   <PixelUiIcon name="sparkle" size={11} />
                   <span>佩戴中</span>
                 </span>
@@ -1349,44 +1333,43 @@ export function TownPassportModal({
 
               {/* Live Honey Coins & Global Achievement Count */}
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="px-card flex items-center gap-2.5 px-3 py-2">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                    <PixelUiIcon name="honey" size={18} />
+                <div className="flex items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
+                    <PixelUiIcon name="honey" size={17} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-[#754a26]">
+                    <div className="text-[11px] font-medium text-[#786c5c]">
                       蜜罐币余额
                     </div>
-                    <div className="text-sm font-black text-[#3b210e] tabular-nums sm:text-base">
+                    <div className="font-mono text-sm font-bold text-[#1f1b16] tabular-nums sm:text-base">
                       {profile.honeyCoins.toLocaleString()}
                     </div>
                   </div>
                 </div>
 
-                <div className="px-card flex items-center gap-2.5 px-3 py-2">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#fef3c7]">
-                    <PixelUiIcon name="trophy" size={18} />
+                <div className="flex items-center gap-2.5 border border-[#e3dac9] bg-[#f8f3e8] px-3 py-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#d8cebc] bg-[#fffdf8]">
+                    <PixelUiIcon name="trophy" size={17} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-[#754a26]">
+                    <div className="text-[11px] font-medium text-[#786c5c]">
                       全站成就进度
                     </div>
-                    <div className="text-sm font-black text-[#3b210e] tabular-nums sm:text-base">
-                      {profile.achievementsUnlocked} /{' '}
-                      {profile.achievementsTotal}
+                    <div className="font-mono text-sm font-bold text-[#1f1b16] tabular-nums sm:text-base">
+                      {profile.achievementsUnlocked} / {profile.achievementsTotal}
                     </div>
                   </div>
                 </div>
               </div>
 
               {/* Crisp 260 x 230 6-Axis Explorer Radar Chart */}
-              <div className="px-card flex flex-col items-center p-3">
+              <div className="flex flex-col items-center border border-[#e3dac9] bg-[#f8f3e8] p-3.5">
                 <div className="mb-1 flex w-full flex-wrap items-center justify-between gap-1">
-                  <span className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
                     <PixelUiIcon name="compass" size={14} />
                     <span>六维探险能力雷达</span>
                   </span>
-                  <span className="text-[10px] font-bold text-[#754a26]">
+                  <span className="text-[11px] font-medium text-[#786c5c]">
                     满分 600 · 点击下方维度查看明细
                   </span>
                 </div>
@@ -1400,7 +1383,7 @@ export function TownPassportModal({
                 />
 
                 {/* Interactive 6-Pillar Compact Strip */}
-                <div className="mt-1 grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3">
+                <div className="mt-1.5 grid w-full grid-cols-2 gap-1.5 sm:grid-cols-3">
                   {profile.axes.map((axis) => {
                     const isSelected = selectedAxisKey === axis.key;
                     return (
@@ -1412,15 +1395,21 @@ export function TownPassportModal({
                           soundEngine.playClick();
                           setSelectedAxisKey(isSelected ? null : axis.key);
                         }}
-                        className={`px-btn justify-between !min-h-[26px] !px-2 text-[10px] ${
-                          isSelected ? 'px-btn-accent' : ''
+                        className={`flex cursor-pointer items-center justify-between border px-2 py-1 text-[11px] transition-colors ${
+                          isSelected
+                            ? 'border-[#1e6b52] bg-[#1e6b52] font-semibold text-[#faf6ee]'
+                            : 'border-[#d8cebc] bg-[#fffdf8] font-medium text-[#2a251f] hover:border-[#1e6b52]'
                         }`}
                       >
                         <span className="inline-flex min-w-0 items-center gap-1 truncate">
                           <PixelUiIcon name={PASSPORT_AXIS_ICON_MAP[axis.key]} size={12} />
                           <span className="truncate">{axis.label}</span>
                         </span>
-                        <span className="ml-1 font-mono font-black text-[#78350f]">
+                        <span
+                          className={`ml-1 font-mono font-semibold tabular-nums ${
+                            isSelected ? 'text-[#faf6ee]' : 'text-[#8c5a14]'
+                          }`}
+                        >
                           {axis.score}
                         </span>
                       </button>
@@ -1429,8 +1418,8 @@ export function TownPassportModal({
                 </div>
 
                 {activeAxisInfo && (
-                  <div className="mt-2 flex w-full items-center justify-between gap-2 border-2 border-[var(--px-ink)] bg-[#fef3c7] px-2.5 py-1.5 text-[11px] font-bold text-[#451a03]">
-                    <span className="inline-flex items-center gap-1.5">
+                  <div className="mt-2.5 flex w-full items-center justify-between gap-2 border border-[#d8cebc] border-l-[3px] border-l-[#1e6b52] bg-[#fffdf8] px-3 py-2 text-xs text-[#1f1b16]">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
                       <PixelUiIcon
                         name={PASSPORT_AXIS_ICON_MAP[activeAxisInfo.key]}
                         size={13}
@@ -1439,7 +1428,7 @@ export function TownPassportModal({
                         {activeAxisInfo.label}：{activeAxisInfo.detail}
                       </span>
                     </span>
-                    <span className="shrink-0 font-mono font-black text-[#b45309]">
+                    <span className="shrink-0 font-mono font-bold text-[#1e6b52] tabular-nums">
                       {activeAxisInfo.score}/100
                     </span>
                   </div>
@@ -1448,29 +1437,29 @@ export function TownPassportModal({
             </section>
 
             {/* ==================== RIGHT PAGE: Unlockable Adventurer Title Cabinet ==================== */}
-            <section className="relative flex flex-col gap-2.5 p-3 sm:p-4 lg:pl-5">
+            <section className="relative flex flex-col gap-3 p-4 sm:p-5">
               {/* Page Corner Label */}
-              <div className="flex items-center justify-between border-b-2 border-dashed border-[#c8a26a] pb-1.5 text-[11px] font-black text-[#754a26]">
+              <div className="flex items-center justify-between border-b border-[#dfd6c5] pb-2 text-xs font-semibold text-[#786c5c]">
                 <span className="tracking-wider">PAGE 02 · 荣耀称号徽章柜</span>
-                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                <span className="font-mono text-[11px] text-[#5c5346] tabular-nums">
                   已解锁 {profile.unlockedTitleCount} / {profile.totalTitleCount}
                 </span>
               </div>
 
               {/* Cabinet Heading */}
               <div>
-                <h3 className="flex items-center gap-1.5 text-sm font-black text-[#3b210e]">
+                <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#1f1b16]">
                   <PixelUiIcon name="crown" size={15} />
                   <span>{profile.totalTitleCount} 款专属称号徽章柜</span>
                 </h3>
-                <p className="mt-0.5 text-[11px] font-semibold text-[#754a26]">
+                <p className="mt-0.5 text-xs text-[#786c5c]">
                   解锁小镇各大玩法点亮限定徽章，点击已解锁徽章立即切换佩戴
                 </p>
               </div>
 
               {/* Equip Confirmation Toast */}
               {equipToast && (
-                <div className="flex items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#fef08a] px-3 py-1.5 text-xs font-black text-[#3b210e]">
+                <div className="flex items-center gap-1.5 border border-[#b7d6c8] bg-[#e6f2ec] px-3 py-2 text-xs font-semibold text-[#175440]">
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>{equipToast}</span>
                 </div>
@@ -1481,25 +1470,20 @@ export function TownPassportModal({
                 {titleStates.map(({ def, unlocked, equipped }) => (
                   <div
                     key={def.id}
-                    className={`relative flex flex-col justify-between gap-2 p-2.5 transition-all ${
-                      unlocked
-                        ? 'px-card'
-                        : 'border-2 border-dashed border-[#b88246] bg-[#efe1c2]/80 opacity-90'
-                    }`}
-                    style={
+                    className={`relative flex flex-col justify-between gap-2.5 border p-2.5 transition-colors ${
                       equipped
-                        ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }
-                        : undefined
-                    }
+                        ? 'border-[#1e6b52] bg-[#f2f8f5]'
+                        : unlocked
+                          ? 'border-[#dfd6c5] bg-[#fffdf8]'
+                          : 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
+                    }`}
                   >
                     {/* Badge Pill + Status */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 p-0.5 ${
-                            unlocked
-                              ? 'shadow-[inset_0_2px_0_rgba(42,23,11,0.18),inset_0_-1px_0_rgba(255,255,255,0.75)]'
-                              : 'opacity-60 grayscale shadow-[inset_0_2px_0_rgba(42,23,11,0.14)]'
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center border p-0.5 ${
+                            unlocked ? '' : 'opacity-55 grayscale'
                           }`}
                           style={
                             unlocked
@@ -1508,8 +1492,8 @@ export function TownPassportModal({
                                   borderColor: def.color,
                                 }
                               : {
-                                  backgroundColor: '#e7dac0',
-                                  borderColor: '#bfa47a',
+                                  backgroundColor: '#ebe3d3',
+                                  borderColor: '#d8cebc',
                                 }
                           }
                         >
@@ -1520,21 +1504,21 @@ export function TownPassportModal({
                         </span>
                         <div className="min-w-0">
                           <div
-                            className="truncate text-xs font-black sm:text-[13px]"
+                            className="truncate text-[13px] font-bold"
                             style={{
-                              color: unlocked ? def.color : '#785a3a',
+                              color: unlocked ? def.color : '#786c5c',
                             }}
                           >
                             {def.name}
                           </div>
-                          <div className="mt-0.5 text-[10px] leading-snug font-semibold text-[#754a26]">
+                          <div className="mt-0.5 text-[11px] leading-snug text-[#5c5346]">
                             {unlocked ? '已点亮荣耀徽章' : def.unlockHint}
                           </div>
                         </div>
                       </div>
 
                       {!unlocked && (
-                        <PixelUiIcon name="lock" size={13} className="mt-0.5 shrink-0 opacity-75" />
+                        <PixelUiIcon name="lock" size={12} className="mt-0.5 shrink-0 opacity-65" />
                       )}
                     </div>
 
@@ -1544,24 +1528,26 @@ export function TownPassportModal({
                         type="button"
                         data-active={equipped ? 'true' : undefined}
                         onClick={() => handleEquipTitle(def, unlocked)}
-                        className={`px-btn w-full !min-h-[26px] text-[11px] ${
-                          equipped ? 'px-btn-accent' : ''
+                        className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 py-1 text-[11px] font-semibold transition-colors ${
+                          equipped
+                            ? 'bg-[#1e6b52] text-[#faf6ee]'
+                            : 'border border-[#d8cebc] bg-[#f8f3e8] text-[#1f1b16] hover:border-[#1e6b52] hover:text-[#1e6b52]'
                         }`}
                       >
                         {equipped ? (
                           <>
-                            <PixelUiIcon name="check" size={12} />
+                            <PixelUiIcon name="check" size={11} />
                             <span>佩戴中</span>
                           </>
                         ) : (
                           <>
-                            <PixelUiIcon name="sparkle" size={12} />
+                            <PixelUiIcon name="sparkle" size={11} />
                             <span>佩戴称号</span>
                           </>
                         )}
                       </button>
                     ) : (
-                      <div className="flex w-full items-center justify-center gap-1 border-2 border-[#b88246]/70 bg-[#e6d5b3] px-2 py-1 text-center text-[10px] font-bold text-[#754a26]">
+                      <div className="flex w-full items-center justify-center gap-1 border border-[#e3dac9] bg-[#efe8da] px-2 py-1 text-center text-[11px] font-medium text-[#786c5c]">
                         <PixelUiIcon name="lock" size={11} />
                         <span>达成条件后自动解锁</span>
                       </div>
@@ -1575,28 +1561,29 @@ export function TownPassportModal({
           {/* ==================== PAGE 03: 7 Core Friends 16-Bit Portrait Bond Gallery ==================== */}
           <section
             data-bond-version={bondVersion}
-            className="border-t-2 border-dashed border-[#c8a26a] bg-[#f8edd4]/65 p-3 sm:p-4"
+            className="border border-[#dfd6c5] bg-[#fffdf8] p-4"
           >
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-1.5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-2">
               <div className="flex items-center gap-2">
-                <PixelUiIcon name="heart" size={16} />
-                <span className="text-[11px] font-black tracking-wider text-[#754a26]">
+                <PixelUiIcon name="heart" size={15} />
+                <span className="text-xs font-bold tracking-wider text-[#1f1b16]">
                   PAGE 03 · 7 位核心亲友羁绊手札
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="px-plate !py-0.5 font-mono text-[10px]">
+              <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] font-medium text-[#5c5346] tabular-nums">
+                <span>
                   满级挚友{' '}
                   {FRIEND_BOND_IDS.filter((id) => getFriendBondInfo(id).isMax).length} /{' '}
                   {FRIEND_BOND_IDS.length}
                 </span>
-                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                <span className="text-[#cbbda6]">·</span>
+                <span>
                   回忆珍藏 {unlockedMemoryCount} / {FRIEND_BOND_IDS.length}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {FRIEND_BOND_IDS.map((fid) => {
                 const bond = getFriendBondInfo(fid);
                 const meta = FRIEND_BOND_PROFILES[fid];
@@ -1618,8 +1605,10 @@ export function TownPassportModal({
                 return (
                   <div
                     key={fid}
-                    className={`px-card flex flex-col gap-2 p-2.5 text-left transition ${
-                      bond.isMax ? 'ring-2 ring-[#f59e0b]/70 ring-inset' : ''
+                    className={`flex flex-col gap-2 border p-3 text-left transition-colors ${
+                      bond.isMax
+                        ? 'border-[#c9a259] bg-[#fdf7ea]'
+                        : 'border-[#dfd6c5] bg-[#fcfaf4]'
                     }`}
                   >
                     <button
@@ -1628,7 +1617,7 @@ export function TownPassportModal({
                         soundEngine.playClick();
                         setSelectedFriendId(isSelected ? null : fid);
                       }}
-                      className="flex w-full flex-col gap-2 text-left hover:brightness-105"
+                      className="flex w-full cursor-pointer flex-col gap-2 text-left"
                     >
                       <div className="flex items-center gap-2.5">
                         <PixelPortrait
@@ -1640,14 +1629,14 @@ export function TownPassportModal({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="truncate text-xs font-black text-[#3b210e]">
+                            <span className="truncate text-[13px] font-bold text-[#1f1b16]">
                               {meta.shortName}
                             </span>
                             <span
-                              className={`shrink-0 border px-1 py-0.5 font-mono text-[9px] font-black ${
+                              className={`shrink-0 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                                 bond.isMax
-                                  ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
-                                  : 'border-[#b88246] bg-[#fef3c7] text-[#754a26]'
+                                  ? 'bg-[#f3e3bd] text-[#70470e]'
+                                  : 'bg-[#f1eadc] text-[#5c5346]'
                               }`}
                             >
                               {bond.isMax ? 'MAX' : `Lv.${bond.level}`}
@@ -1663,28 +1652,28 @@ export function TownPassportModal({
                               </span>
                             ))}
                           </div>
-                          <div className="mt-1 flex items-center gap-1.5">
-                            <div className="px-bar h-2 flex-1">
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <div className="h-1.5 flex-1 overflow-hidden bg-[#dfd6c5]">
                               <div
-                                className={`px-bar-fill ${bond.isMax ? 'bg-[#f59e0b]' : 'bg-[#f43f5e]'}`}
+                                className={`h-full ${bond.isMax ? 'bg-[#8c5a14]' : 'bg-[#b83b3b]'}`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <span className="font-mono text-[9px] font-bold text-[#754a26]">
+                            <span className="font-mono text-[11px] text-[#786c5c] tabular-nums">
                               {bond.isMax ? `${bond.xp}` : `${bond.xp}/${bond.nextLevelXp}`}
                             </span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between border-t border-dashed border-[#d4b078] pt-1 text-[10px] font-bold text-[#754a26]">
+                      <div className="flex items-center justify-between border-t border-[#ebe3d5] pt-1.5 text-[11px] font-medium text-[#5c5346]">
                         <span className="inline-flex min-w-0 items-center gap-1 truncate">
                           <PixelUiIcon name={bond.isMax ? 'crown' : 'sparkle'} size={11} />
                           <span className="truncate">
                             {bond.isMax ? meta.maxBondTitle : bond.title}
                           </span>
                         </span>
-                        <span className="shrink-0 text-[9px] opacity-75">
+                        <span className="shrink-0 text-[11px] text-[#1e6b52]">
                           {isSelected ? '收起' : '手札'}
                         </span>
                       </div>
@@ -1692,12 +1681,12 @@ export function TownPassportModal({
 
                     {/* Lv.5 Memory Keepsake Status & Direct Theater Launch */}
                     <div
-                      className={`flex items-center justify-between gap-1.5 border px-1.5 py-1 text-[10px] font-black ${
+                      className={`flex items-center justify-between gap-1.5 border px-2 py-1.5 text-[11px] ${
                         bond.isMax
                           ? memoryRecord
-                            ? 'border-[#d97706] bg-[#fef9c3] text-[#78350f]'
-                            : 'border-[#b45309] bg-[#fef3c7] text-[#92400e]'
-                          : 'border-dashed border-[#c8a26a] bg-[#f4e8ce]/85 text-[#8c5a2b]'
+                            ? 'border-[#d2b174] bg-[#f9f1de] font-semibold text-[#70470e]'
+                            : 'border-[#d2b174] bg-[#fffdf8] font-semibold text-[#8c5a14]'
+                          : 'border-[#e3dac9] bg-[#f1eadc] text-[#786c5c]'
                       }`}
                     >
                       <span
@@ -1737,10 +1726,10 @@ export function TownPassportModal({
                             soundEngine.playDoorOpen();
                             setMemoryFriendId(fid);
                           }}
-                          className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[9px] font-black transition active:translate-y-[1px] ${
+                          className={`inline-flex shrink-0 cursor-pointer items-center gap-1 px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                             memoryRecord
-                              ? 'border-[#b45309] bg-[#fffbeb] text-[#78350f] hover:bg-[#fde68a]'
-                              : 'border-[#9a3412] bg-[#facc15] text-[#451a03] hover:brightness-105'
+                              ? 'border border-[#c9a259] bg-[#fffdf8] text-[#70470e] hover:bg-[#f3e3bd]'
+                              : 'bg-[#8c5a14] text-[#faf6ee] hover:bg-[#70470e]'
                           }`}
                         >
                           <PixelUiIcon name="book" size={10} />
@@ -1750,7 +1739,7 @@ export function TownPassportModal({
                     </div>
 
                     {isSelected && (
-                      <div className="border border-[#c8a26a] bg-[#fffaf0] px-2 py-1.5 text-[10px] leading-relaxed font-semibold text-[#451a03]">
+                      <div className="border-l-2 border-[#8c5a14] bg-[#f8f3e8] px-2.5 py-2 text-xs leading-relaxed text-[#4a4238]">
                         {bond.isMax
                           ? meta.maxBondQuote
                           : `前往小镇找到「${meta.shortName}」赠送暖茶、拉面或蜂蜜蛋糕，满级解锁专属称号「${meta.maxBondTitle}」与回忆小剧场！`}
@@ -1762,25 +1751,25 @@ export function TownPassportModal({
             </div>
 
             {/* 20 Cross-Scene Friend Cameo Easter Eggs Collection Tracker */}
-            <div className="mt-3.5 border-t-2 border-dashed border-[#c8a26a] pt-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-4 border-t border-[#dfd6c5] pt-3.5">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <PixelUiIcon name="sparkle" size={15} />
                   <div>
-                    <h4 className="text-xs font-black tracking-wide text-[#3b210e] sm:text-sm">
+                    <h4 className="text-[13.5px] font-bold text-[#1f1b16]">
                       小镇奇遇彩蛋收集
                     </h4>
-                    <p className="text-[10px] font-semibold text-[#754a26]">
+                    <p className="text-xs text-[#786c5c]">
                       造访外域城镇、小屋庭院与夜间建筑偶遇亲友彩蛋，首次发现奖励 +35 蜜罐币
                     </p>
                   </div>
                 </div>
-                <span className="px-plate !py-0.5 font-mono text-[10px]">
+                <span className="font-mono text-xs font-semibold text-[#5c5346] tabular-nums">
                   已发现 {cameoSave.discoveredIds.length} / {FRIEND_CAMEO_DEFS.length}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4">
                 {FRIEND_CAMEO_DEFS.map((cameo) => {
                   const discovered = cameoSave.discoveredIds.includes(cameo.id);
                   const hasSecret = cameoSave.secretTriggeredIds.includes(cameo.id);
@@ -1789,18 +1778,18 @@ export function TownPassportModal({
                     return (
                       <div
                         key={cameo.id}
-                        className="flex flex-col justify-between gap-1.5 border-2 border-dashed border-[#b88246] bg-[#efe1c2]/80 p-2.5 text-left opacity-90"
+                        className="flex flex-col justify-between gap-1.5 border border-[#e3dac9] bg-[#f4efe4] p-3 text-left"
                       >
                         <div className="flex items-center justify-between gap-1.5">
-                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-black text-[#785a3a]">
-                            <PixelUiIcon name="lock" size={12} className="shrink-0 opacity-80" />
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[#786c5c]">
+                            <PixelUiIcon name="lock" size={12} className="shrink-0 opacity-70" />
                             <span className="truncate">未发现奇遇</span>
                           </span>
-                          <span className="shrink-0 border border-[#b88246]/70 bg-[#e6d5b3] px-1.5 py-0.5 text-[9px] font-bold text-[#754a26]">
+                          <span className="shrink-0 bg-[#ebe3d3] px-1.5 py-0.5 text-[11px] font-medium text-[#5c5346]">
                             {cameo.zoneLabel}
                           </span>
                         </div>
-                        <p className="text-[10px] leading-snug font-semibold text-[#754a26]">
+                        <p className="text-[11px] leading-relaxed text-[#5c5346]">
                           线索：{cameo.clueHint}
                         </p>
                       </div>
@@ -1810,36 +1799,36 @@ export function TownPassportModal({
                   return (
                     <div
                       key={cameo.id}
-                      className="px-card flex flex-col justify-between gap-2 bg-[#fef9c3]/85 p-2.5 text-left ring-1 ring-[#d97706]/65 ring-inset"
+                      className="flex flex-col justify-between gap-2.5 border border-[#d2b174] bg-[#fdf7ea] p-3 text-left"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex items-start justify-between gap-1.5">
-                          <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#b45309] bg-[#fde047]">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border border-[#c9a259] bg-[#f9f1de]">
                               <PixelUiIcon name={cameo.icon} size={13} />
                             </span>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1">
-                                <span className="truncate text-xs font-black text-[#3b210e]">
+                                <span className="truncate text-xs font-bold text-[#1f1b16]">
                                   {cameo.title}
                                 </span>
                                 <PixelUiIcon name="check" size={11} className="shrink-0" />
                               </div>
-                              <div className="text-[9px] font-bold text-[#8c5a2b]">
+                              <div className="text-[11px] text-[#786c5c]">
                                 {cameo.zoneLabel}
                               </div>
                             </div>
                           </div>
 
                           {hasSecret && (
-                            <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#7c3aed] bg-[#ede9fe] px-1.5 py-0.5 text-[9px] font-black text-[#4c1d95]">
-                              <PixelUiIcon name="sparkle" size={9} />
+                            <span className="inline-flex shrink-0 items-center gap-0.5 bg-[#f3e3bd] px-1.5 py-0.5 text-[11px] font-semibold text-[#70470e]">
+                              <PixelUiIcon name="sparkle" size={10} />
                               <span>限定彩蛋</span>
                             </span>
                           )}
                         </div>
 
-                        <p className="text-[10px] leading-snug font-semibold text-[#5c3518]">
+                        <p className="text-xs leading-relaxed text-[#4a4238]">
                           {cameo.summary}
                         </p>
                       </div>
@@ -1847,7 +1836,7 @@ export function TownPassportModal({
                       <button
                         type="button"
                         onClick={() => handleReplayCameo(cameo, hasSecret)}
-                        className="px-btn w-full !min-h-[24px] !px-2 text-[10px]"
+                        className="inline-flex w-full cursor-pointer items-center justify-center gap-1 border border-[#d8cebc] bg-[#fffdf8] py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                       >
                         <PixelUiIcon name="play" size={10} />
                         <span>重温对话</span>
@@ -1881,18 +1870,18 @@ export function TownPassportModal({
 
                 return (
                   <div className="space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d4b078] pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-3">
                       <div>
-                        <h3 className="text-base font-black text-[#3b210e]">
+                        <h3 className="text-base font-bold text-[#1f1b16]">
                           星穹归航 · 三结局档案墙
                         </h3>
-                        <p className="mt-0.5 text-xs font-medium text-[#754a26]">
+                        <p className="mt-0.5 text-xs text-[#786c5c]">
                           收集全部 3 条终局，可随时切换当前小镇后日谈世界线
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {allThreeEndings && (
-                          <span className="inline-flex items-center gap-1 border border-[#78350f] bg-[#fde047] px-2.5 py-1 text-xs font-black text-[#451a03]">
+                          <span className="inline-flex items-center gap-1 bg-[#f9f1de] px-2.5 py-1 text-xs font-semibold text-[#8c5a14]">
                             <PixelUiIcon name="crown" size={12} />
                             <span>星穹全境见证者 · 3/3</span>
                           </span>
@@ -1905,7 +1894,7 @@ export function TownPassportModal({
                               onClose();
                               openMainStoryNode('q06_6');
                             }}
-                            className="px-btn px-btn-accent !px-3 !py-1 text-xs"
+                            className="inline-flex cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-3 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                           >
                             <PixelUiIcon name="star" size={12} />
                             <span>重赴终章抉择</span>
@@ -1922,41 +1911,48 @@ export function TownPassportModal({
                         return (
                           <div
                             key={endMeta.id}
-                            className={`flex flex-col justify-between border p-3.5 transition ${
+                            className={`flex flex-col justify-between border p-4 transition-colors ${
                               isActiveWorldline
-                                ? 'border-2 border-[#2a170b] bg-[#fffbeb] shadow-[2px_2px_0_rgba(42,23,11,0.22)]'
+                                ? 'border-[#1e6b52] bg-[#f2f8f5]'
                                 : unlocked
-                                  ? 'border-[#c8a26a] bg-[#fff8e7]'
-                                  : 'border-[#d4b078]/80 bg-[#f6ebd3]/80'
+                                  ? 'border-[#dfd6c5] bg-[#fffdf8]'
+                                  : 'border-[#e3dac9] bg-[#f4efe4]'
                             }`}
                           >
                             <div>
                               <div className="flex items-center justify-between gap-2">
                                 <span
-                                  className="px-2 py-0.5 font-mono text-[10px] font-black"
+                                  className="px-2 py-0.5 font-mono text-[11px] font-semibold text-[#faf6ee]"
                                   style={{
-                                    backgroundColor: unlocked ? endMeta.accent : '#78716c',
-                                    color: '#fffbeb',
+                                    backgroundColor: unlocked ? endMeta.accent : '#786c5c',
                                   }}
                                 >
                                   {endMeta.code}
                                 </span>
-                                <span className="text-[11px] font-black text-[#754a26]">
+                                <span
+                                  className={`text-[11px] font-semibold ${
+                                    isActiveWorldline
+                                      ? 'text-[#1e6b52]'
+                                      : unlocked
+                                        ? 'text-[#8c5a14]'
+                                        : 'text-[#786c5c]'
+                                  }`}
+                                >
                                   {isActiveWorldline ? '当前世界线' : unlocked ? '已达成' : '未解锁'}
                                 </span>
                               </div>
-                              <div className="mt-2.5 text-sm font-black text-[#3b210e]">
+                              <div className="mt-2.5 text-sm font-bold text-[#1f1b16]">
                                 {unlocked ? endMeta.title : '待见证的终局'}
                               </div>
-                              <p className="mt-1.5 text-xs leading-relaxed font-medium text-[#5c3416]">
+                              <p className="mt-1.5 text-xs leading-relaxed text-[#4a4238]">
                                 {unlocked ? endMeta.quote : endMeta.unlockHint}
                               </p>
                             </div>
 
                             {unlocked && (
-                              <div className="mt-3 border-t border-[#d4b078]/50 pt-2.5">
+                              <div className="mt-3.5 border-t border-[#dfd6c5] pt-2.5">
                                 {isActiveWorldline ? (
-                                  <div className="inline-flex w-full items-center justify-center gap-1.5 bg-[#fef3c7] px-2 py-1 text-xs font-black text-[#78350f]">
+                                  <div className="inline-flex w-full items-center justify-center gap-1.5 bg-[#e6f2ec] px-2 py-1 text-xs font-semibold text-[#175440]">
                                     <PixelUiIcon name="check" size={12} />
                                     <span>7 位亲友已同步此线后日谈</span>
                                   </div>
@@ -1967,9 +1963,9 @@ export function TownPassportModal({
                                       soundEngine.playClick();
                                       setActiveStoryEnding(endMeta.id);
                                     }}
-                                    className="px-btn w-full !py-1 text-xs"
+                                    className="w-full cursor-pointer border border-[#d8cebc] bg-[#fffdf8] py-1.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                                   >
-                                    <span>切换此世界线后日谈</span>
+                                    切换此世界线后日谈
                                   </button>
                                 )}
                               </div>
@@ -1980,24 +1976,24 @@ export function TownPassportModal({
                     </div>
 
                     {/* Clean Stance Compass */}
-                    <div className="border border-[#d4b078] bg-[#fffaf0] p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#3b210e]">
+                    <div className="border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#1f1b16]">
                         <span className="inline-flex items-center gap-1.5">
                           <PixelUiIcon name="compass" size={14} />
                           <span>调查立场天平</span>
                         </span>
-                        <div className="flex items-center gap-3 font-mono text-xs">
-                          <span className="text-[#991b1b]">直面真实 {truthPts}</span>
-                          <span className="text-[#1e40af]">护住安稳 {shelterPts}</span>
+                        <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
+                          <span className="text-[#b83b3b]">直面真实 {truthPts}</span>
+                          <span className="text-[#2f5d7c]">护住安稳 {shelterPts}</span>
                           {activeEndingMeta && (
-                            <span className="text-[#754a26]">· {activeEndingMeta.worldlineLabel}</span>
+                            <span className="text-[#786c5c]">· {activeEndingMeta.worldlineLabel}</span>
                           )}
                         </div>
                       </div>
                       {(truthPts > 0 || shelterPts > 0) && (
-                        <div className="mt-2 flex h-2.5 w-full overflow-hidden border border-[#2a170b] bg-[#dbeafe]">
+                        <div className="mt-2.5 flex h-2 w-full overflow-hidden bg-[#d6e2eb]">
                           <div
-                            className="h-full bg-[#b91c1c] transition-all"
+                            className="h-full bg-[#b83b3b] transition-all"
                             style={{ width: `${truthPct}%` }}
                           />
                         </div>
@@ -2007,8 +2003,8 @@ export function TownPassportModal({
                     {/* Case-File Clues (only if collected) */}
                     {st.collectedCaseClues.length > 0 && (
                       <div>
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <h4 className="text-xs font-black text-[#5c3416]">
+                        <div className="mb-2.5 flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-[#1f1b16]">
                             已收录关键物证 ({st.collectedCaseClues.length})
                           </h4>
                           {st.collectedCaseClues.length > 6 && (
@@ -2018,7 +2014,7 @@ export function TownPassportModal({
                                 soundEngine.playClick();
                                 setShowAllClues((prev) => !prev);
                               }}
-                              className="cursor-pointer border border-[#b88246] bg-[#fff3d1] px-2 py-0.5 text-[11px] font-black text-[#5c3416] hover:bg-[#fde68a]"
+                              className="cursor-pointer border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                             >
                               {showAllClues
                                 ? '收起'
@@ -2026,17 +2022,17 @@ export function TownPassportModal({
                             </button>
                           )}
                         </div>
-                        <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
+                        <div className="grid gap-2.5 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
                           {(showAllClues
                             ? st.collectedCaseClues
                             : st.collectedCaseClues.slice(0, 6)
                           ).map((clue) => (
                             <div
                               key={clue.id}
-                              className="border border-[#d4b078] bg-[#fffaf0] px-3 py-2 text-xs text-[#4a2810]"
+                              className="border border-[#dfd6c5] border-l-[3px] border-l-[#b83b3b] bg-[#fffdf8] px-3 py-2.5 text-xs text-[#4a4238]"
                             >
-                              <div className="font-black text-[#7f1d1d]">◆ {clue.title}</div>
-                              <div className="mt-0.5 leading-relaxed font-medium text-[#5c3416]">
+                              <div className="font-bold text-[#b83b3b]">◆ {clue.title}</div>
+                              <div className="mt-1 leading-relaxed text-[#5c5346]">
                                 {clue.summary}
                               </div>
                             </div>
@@ -2050,23 +2046,23 @@ export function TownPassportModal({
 
               {/* SUB-TAB 1: 6-Region × 36-Stage Archon Quest Tree */}
               {storySubTab === 'arcs' && (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {/* Compact Narrative Progress Overview Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-1.5">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-black text-[#3b210e]">
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="book" size={12} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[#1f1b16]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <PixelUiIcon name="book" size={13} />
                         <span className="font-mono tabular-nums">
                           主线 {gameplaySnapshot.storyState.completedNodeIds.length}/{ALL_STORY_NODES.length} 幕
                         </span>
                       </span>
-                      <span className="font-mono text-[#754a26] tabular-nums">
+                      <span className="font-mono text-[#5c5346] tabular-nums">
                         支线 {gameplaySnapshot.narrativeSideProgress.sideQuestsDone}/
                         {gameplaySnapshot.narrativeSideProgress.sideQuestsTotal} · 奇闻{' '}
                         {gameplaySnapshot.narrativeSideProgress.loreEggsFound}/
                         {gameplaySnapshot.narrativeSideProgress.loreEggsTotal}
                       </span>
-                      <span className="font-mono text-[#92400e] tabular-nums">
+                      <span className="font-mono text-[#8c5a14] tabular-nums">
                         登场人物 {gameplaySnapshot.metCastCount}/{gameplaySnapshot.castCompendium.length}
                       </span>
                     </div>
@@ -2077,7 +2073,7 @@ export function TownPassportModal({
                         setCastRegionFilter(selectedStoryRegion);
                         setStorySubTab('cast');
                       }}
-                      className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                      className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#f8f3e8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                     >
                       <PixelUiIcon name="paw" size={11} />
                       <span>叙事档案</span>
@@ -2085,7 +2081,7 @@ export function TownPassportModal({
                   </div>
 
                   {/* Region Selector Strip */}
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
                     {STORY_REGION_ARCS.map((arc) => {
                       const unlocked = isStoryRegionUnlocked(
                         arc.regionId,
@@ -2106,16 +2102,16 @@ export function TownPassportModal({
                             soundEngine.playClick();
                             setSelectedStoryRegion(arc.regionId);
                           }}
-                          className={`flex cursor-pointer flex-col items-start gap-0.5 border-2 px-2 py-1.5 text-left transition ${
+                          className={`flex cursor-pointer flex-col items-start gap-1 border px-2.5 py-2 text-left transition-colors ${
                             selected
-                              ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
+                              ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
                               : unlocked
-                                ? 'border-[#b88246] bg-[#fff8e7] text-[#4a2810] hover:bg-[#fef3c7]'
-                                : 'border-[#b88246]/60 bg-[#efe2c4] text-[#7c5a38]'
+                                ? 'border-[#dfd6c5] bg-[#fffdf8] text-[#1f1b16] hover:border-[#b5a78f] hover:bg-[#fcf8ef]'
+                                : 'border-[#e3dac9] bg-[#f4efe4] text-[#786c5c]'
                           }`}
                         >
-                          <div className="flex w-full items-center justify-between gap-1 text-[9.5px] font-black">
-                            <span className="truncate">{arc.chapterCode}</span>
+                          <div className="flex w-full items-center justify-between gap-1 text-[11px] font-semibold">
+                            <span className="truncate font-mono">{arc.chapterCode}</span>
                             <PixelUiIcon
                               name={
                                 doneInArc === totalInArc
@@ -2124,22 +2120,22 @@ export function TownPassportModal({
                                     ? 'star'
                                     : 'lock'
                               }
-                              size={10}
+                              size={11}
                             />
                           </div>
-                          <span className="w-full truncate text-[11px] font-black">
+                          <span className="w-full truncate text-xs font-bold">
                             {arc.regionName}
                           </span>
-                          <span className="font-mono text-[9.5px] font-bold opacity-85 tabular-nums">
+                          <span className="font-mono text-[11px] opacity-80 tabular-nums">
                             {unlocked ? `${doneInArc}/${totalInArc} 幕` : '迷雾封锁'}
                           </span>
-                          <div className="px-bar mt-0.5 h-1.5 w-full">
+                          <div className="mt-0.5 h-1.5 w-full overflow-hidden bg-[#dfd6c5]">
                             <div
-                              className="px-bar-fill transition-all duration-300"
+                              className="h-full transition-all duration-300"
                               style={{
                                 width: `${pctInArc}%`,
                                 backgroundColor:
-                                  pctInArc >= 100 ? '#22c55e' : arc.themeAccent,
+                                  pctInArc >= 100 ? '#1e6b52' : arc.themeAccent,
                               }}
                             />
                           </div>
@@ -2148,7 +2144,7 @@ export function TownPassportModal({
                     })}
                   </div>
 
-                  {/* Active Selected Region Detail & Its 4 Acts */}
+                  {/* Active Selected Region Detail & Its Acts */}
                   {(() => {
                     const arc =
                       STORY_REGION_ARCS.find((a) => a.regionId === selectedStoryRegion) ??
@@ -2160,23 +2156,23 @@ export function TownPassportModal({
 
                     return (
                       <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <span
-                                className="inline-flex items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#faf6ee]"
                                 style={{ backgroundColor: arc.themeAccent }}
                               >
                                 {arc.chapterCode}
                               </span>
-                              <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
+                              <h4 className="text-[13.5px] font-bold text-[#1f1b16] sm:text-sm">
                                 {arc.regionName} · 《{arc.arcTitle}》
                               </h4>
-                              <span className="text-[10px] font-bold text-[#92400e]">
+                              <span className="text-[11px] font-medium text-[#8c5a14]">
                                 星穹锚点：{arc.anchorName}
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[11px] font-semibold text-[#6b3d1e]">
+                            <p className="mt-1 text-xs text-[#5c5346]">
                               {regionUnlocked ? arc.arcSubtitle : arc.unlockHint}
                             </p>
                           </div>
@@ -2188,15 +2184,15 @@ export function TownPassportModal({
                                 onClose();
                                 triggerMainStoryWayfindZone(arc.entryZone);
                               }}
-                              className="px-btn !min-h-[26px] !px-2.5 text-[10.5px]"
+                              className="inline-flex cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-3 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                             >
-                              <PixelUiIcon name="compass" size={11} />
+                              <PixelUiIcon name="compass" size={12} />
                               <span>传送至该地区</span>
                             </button>
                           )}
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-2.5">
+                        <div className="grid grid-cols-1 gap-2.5 lg:[[data-px-fullscreen=true]_&]:grid-cols-2">
                         {arc.nodes.map((node) => {
                           const status = getStoryNodeStatus(
                             node.id,
@@ -2205,25 +2201,25 @@ export function TownPassportModal({
                           return (
                             <div
                               key={node.id}
-                              className={`px-card flex flex-col gap-2 p-2.5 sm:flex-row sm:items-center sm:justify-between ${
+                              className={`flex flex-col gap-2.5 border p-3 sm:flex-row sm:items-center sm:justify-between ${
                                 status === 'completed'
-                                  ? 'bg-[#eefce8]/90'
+                                  ? 'border-[#b7d6c8] bg-[#f2f8f5]'
                                   : status === 'active_ready' || status === 'active_gated'
-                                    ? 'ring-2 ring-[#f59e0b] ring-inset'
-                                    : 'opacity-80'
+                                    ? 'border-[#c9a259] border-l-[3px] border-l-[#8c5a14] bg-[#fdf7ea]'
+                                    : 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
                               }`}
                             >
                               <div className="min-w-0 flex-1 space-y-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black ${
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
                                       status === 'completed'
-                                        ? 'bg-[#3bb873] text-[#052e16]'
+                                        ? 'bg-[#e6f2ec] text-[#175440]'
                                         : status === 'active_ready'
-                                          ? 'bg-[#fde047] text-[#451a03]'
+                                          ? 'bg-[#f3e3bd] text-[#70470e]'
                                           : status === 'active_gated'
-                                            ? 'bg-[#dbeafe] text-[#1e3a8a]'
-                                            : 'bg-[#e7d6b5] text-[#5c3010]'
+                                            ? 'bg-[#eaf1f6] text-[#2f5d7c]'
+                                            : 'bg-[#ebe3d3] text-[#786c5c]'
                                     }`}
                                   >
                                     <PixelUiIcon
@@ -2240,34 +2236,34 @@ export function TownPassportModal({
                                     />
                                     <span>{node.code}</span>
                                   </span>
-                                  <h5 className="text-xs font-black text-[#2e1809]">
+                                  <h5 className="text-[13px] font-bold text-[#1f1b16]">
                                     {node.title}
                                   </h5>
                                   {node.puzzle && (
-                                    <span className="border border-[#7c370f] bg-[#fef3c7] px-1 py-[1px] text-[9px] font-black text-[#7c370f]">
+                                    <span className="bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-medium text-[#8c5a14]">
                                       含机关解谜
                                     </span>
                                   )}
-                                  <span className="text-[10px] font-bold text-[#92400e]">
+                                  <span className="text-[11px] text-[#786c5c]">
                                     · {node.targetNpcLabel}
                                   </span>
                                 </div>
 
-                                <p className="text-[11px] leading-snug font-medium text-[#5c3518]">
+                                <p className="text-xs leading-relaxed text-[#5c5346]">
                                   {status === 'locked'
                                     ? '完成前置主线幕次后展开本段剧情……'
                                     : node.synopsis}
                                 </p>
 
                                 {status === 'active_gated' && node.gate.type !== 'none' && (
-                                  <p className="text-[10.5px] font-black text-[#1d4ed8]">
+                                  <p className="text-xs font-semibold text-[#2f5d7c]">
                                     解锁条件：{node.gate.hintText}
                                   </p>
                                 )}
                               </div>
 
-                              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                                <span className="inline-flex items-center gap-1 border border-[#b45309] bg-[#fef3c7] px-1.5 py-0.5 font-mono text-[10.5px] font-black text-[#78350f]">
+                              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                                <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#8c5a14] tabular-nums">
                                   <span>+{node.rewardCoins}</span>
                                   <PixelUiIcon name="honey" size={11} />
                                 </span>
@@ -2280,7 +2276,7 @@ export function TownPassportModal({
                                         soundEngine.playPageTurn();
                                         openMainStoryNode(node.id);
                                       }}
-                                      className="px-btn !min-h-[26px] !px-2.5 text-[10.5px]"
+                                      className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                                     >
                                       <PixelUiIcon name="play" size={10} />
                                       <span>重温剧场</span>
@@ -2295,7 +2291,7 @@ export function TownPassportModal({
                                         onClose();
                                         triggerMainStoryWayfindZone(node.targetZone);
                                       }}
-                                      className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
+                                      className="inline-flex cursor-pointer items-center gap-1 bg-[#1e6b52] px-2.5 py-1 text-[11px] font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                                     >
                                       <PixelUiIcon name="compass" size={10} />
                                       <span>前往实地触发</span>
@@ -2314,7 +2310,7 @@ export function TownPassportModal({
                                             : node.targetZone
                                         );
                                       }}
-                                      className="px-btn px-btn-accent !min-h-[26px] !px-2.5 text-[10.5px]"
+                                      className="inline-flex cursor-pointer items-center gap-1 bg-[#1e6b52] px-2.5 py-1 text-[11px] font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                                     >
                                       <PixelUiIcon
                                         name={
@@ -2329,7 +2325,7 @@ export function TownPassportModal({
                                   )}
 
                                   {status === 'locked' && (
-                                    <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10px] font-bold text-[#754a26]">
+                                    <span className="inline-flex items-center gap-1 bg-[#efe8da] px-2 py-0.5 text-[11px] font-medium text-[#786c5c]">
                                       <PixelUiIcon name="lock" size={10} />
                                       <span>待解锁</span>
                                     </span>
@@ -2348,7 +2344,7 @@ export function TownPassportModal({
 
               {/* SUB-TAB 2: 12 Regional & Friend Side Quests */}
               {storySubTab === 'sidequests' && (
-                <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
+                <div className="grid gap-2.5 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
                   {SIDE_QUESTS.map((sq) => {
                     const completed = gameplaySnapshot.sideQuestState.completedIds.includes(
                       sq.id
@@ -2373,12 +2369,12 @@ export function TownPassportModal({
                     return (
                       <div
                         key={sq.id}
-                        className={`px-card flex flex-col justify-between gap-2 p-3 ${
+                        className={`flex flex-col justify-between gap-2.5 border p-3.5 ${
                           completed
-                            ? 'bg-[#eefce8]/90'
+                            ? 'border-[#b7d6c8] bg-[#f2f8f5]'
                             : canPlay
-                              ? 'bg-[#fffbeb]/95'
-                              : 'bg-[#f2e6cc]/75 opacity-80'
+                              ? 'border-[#dfd6c5] bg-[#fffdf8]'
+                              : 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
                         }`}
                       >
                         <div className="flex items-start gap-2.5">
@@ -2388,26 +2384,26 @@ export function TownPassportModal({
                             size="sm"
                             tone={sq.category === 'friend' ? 'amber' : 'wood'}
                           />
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="border border-[#7e22ce] bg-[#f3e8ff] px-1.5 py-[1px] text-[9px] font-black text-[#581c87]">
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="bg-[#f1eadc] px-1.5 py-0.5 text-[11px] font-semibold text-[#5c5346]">
                                 {sq.regionName}
                               </span>
                               {sq.puzzle && (
-                                <span className="border border-[#b45309] bg-[#fef3c7] px-1 py-[1px] text-[9px] font-black text-[#78350f]">
+                                <span className="bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
                                   含机关
                                 </span>
                               )}
                               {completed && (
-                                <span className="border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] font-black text-[#14532d]">
+                                <span className="bg-[#e6f2ec] px-1.5 py-0.5 text-[11px] font-semibold text-[#175440]">
                                   已完成
                                 </span>
                               )}
                             </div>
-                            <h5 className="text-xs font-black text-[#2e1809]">
+                            <h5 className="text-[13px] font-bold text-[#1f1b16]">
                               {sq.title}
                             </h5>
-                            <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
+                            <p className="text-xs leading-relaxed text-[#5c5346]">
                               {canPlay
                                 ? sq.synopsis
                                 : sq.requiresFinale && !finaleMet
@@ -2421,16 +2417,16 @@ export function TownPassportModal({
                                       : `解锁【${sq.regionName}】地区后可开启此支线。`}
                             </p>
                             {completed && (
-                              <div className="inline-flex items-center gap-1 text-[10px] font-black text-[#6b21a8]">
-                                <PixelUiIcon name="star" size={10} />
+                              <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8c5a14]">
+                                <PixelUiIcon name="star" size={11} />
                                 <span>纪念信物：{sq.keepsakeName}</span>
                               </div>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2">
-                          <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[#78350f]">
+                        <div className="flex items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#8c5a14] tabular-nums">
                             <PixelUiIcon name="honey" size={11} />
                             <span>+{sq.rewardCoins}</span>
                           </span>
@@ -2441,15 +2437,17 @@ export function TownPassportModal({
                                 soundEngine.playPageTurn();
                                 openSideQuest(sq.id);
                               }}
-                              className={`px-btn !min-h-[26px] !px-2.5 text-[10.5px] ${
-                                completed ? '' : 'px-btn-accent'
+                              className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                                completed
+                                  ? 'border border-[#d8cebc] bg-[#fffdf8] text-[#1f1b16] hover:border-[#1e6b52] hover:text-[#1e6b52]'
+                                  : 'bg-[#1e6b52] text-[#faf6ee] hover:bg-[#175440]'
                               }`}
                             >
                               <PixelUiIcon name="play" size={10} />
                               <span>{completed ? '重温支线' : '开启支线'}</span>
                             </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#786c5c]">
                               <PixelUiIcon name="lock" size={10} />
                               <span>待解锁</span>
                             </span>
@@ -2463,19 +2461,19 @@ export function TownPassportModal({
 
               {/* SUB-TAB 3: 12 Collectible World Lore Tablets & Easter Eggs */}
               {storySubTab === 'lore' && (
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {selectedLoreId &&
                     (() => {
                       const egg = WORLD_LORE_EGGS.find((e) => e.id === selectedLoreId);
                       if (!egg) return null;
                       return (
-                        <div className="border-2 border-[#7c370f] bg-[#fffbeb] p-3.5 shadow-[0_3px_0_rgba(42,23,11,0.3)]">
-                          <div className="mb-2 flex items-center justify-between gap-2 border-b border-dashed border-[#c8a26a] pb-1.5">
+                        <div className="border border-[#cbbda6] border-l-[3px] border-l-[#8c5a14] bg-[#fffdf8] p-4">
+                          <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#dfd6c5] pb-2">
                             <div>
-                              <div className="text-xs font-black text-[#2e1809] sm:text-sm">
+                              <div className="text-sm font-bold text-[#1f1b16]">
                                 {egg.title}
                               </div>
-                              <div className="text-[10px] font-bold text-[#92400e]">
+                              <div className="mt-0.5 text-[11px] font-medium text-[#8c5a14]">
                                 {egg.regionName} · {egg.locationHint}
                               </div>
                             </div>
@@ -2485,12 +2483,12 @@ export function TownPassportModal({
                                 soundEngine.playClick();
                                 setSelectedLoreId(null);
                               }}
-                              className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                              className="cursor-pointer border border-[#d8cebc] bg-[#f8f3e8] px-2.5 py-1 text-[11px] font-semibold text-[#5c5346] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                             >
                               收起卷宗
                             </button>
                           </div>
-                          <div className="space-y-2 text-[11.5px] leading-relaxed font-medium text-[#3b210e]">
+                          <div className="space-y-2.5 text-[13px] leading-relaxed text-[#2a251f]">
                             {egg.fullText.map((para, idx) => (
                               <p key={idx}>{para}</p>
                             ))}
@@ -2499,7 +2497,7 @@ export function TownPassportModal({
                       );
                     })()}
 
-                  <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
                     {WORLD_LORE_EGGS.map((egg) => {
                       const collected =
                         gameplaySnapshot.worldLoreState.collectedIds.includes(egg.id);
@@ -2519,32 +2517,32 @@ export function TownPassportModal({
                       return (
                         <div
                           key={egg.id}
-                          className={`px-card flex flex-col justify-between gap-2 p-2.5 ${
+                          className={`flex flex-col justify-between gap-2.5 border p-3.5 ${
                             collected
-                              ? 'bg-[#eefce8]/85'
+                              ? 'border-[#b7d6c8] bg-[#f2f8f5]'
                               : regionUnlocked
-                                ? 'bg-[#fff8e7]'
-                                : 'bg-[#f2e6cc]/75 opacity-80'
+                                ? 'border-[#dfd6c5] bg-[#fffdf8]'
+                                : 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
                           }`}
                         >
-                          <div className="space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span className="border border-[#b45309] bg-[#fef3c7] px-1.5 py-[1px] text-[9px] font-black text-[#78350f]">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
                                 {egg.regionName}
                               </span>
-                              <span className="border border-[#7c370f] bg-[#fffbeb] px-1 py-[1px] text-[9px] font-black text-[#5c3016]">
+                              <span className="bg-[#f1eadc] px-1.5 py-0.5 text-[11px] font-medium text-[#5c5346]">
                                 {catLabel}
                               </span>
                               {collected && (
-                                <span className="border border-[#15803d] bg-[#dcfce7] px-1 py-[1px] text-[9px] font-black text-[#14532d]">
+                                <span className="bg-[#e6f2ec] px-1.5 py-0.5 text-[11px] font-semibold text-[#175440]">
                                   已收录
                                 </span>
                               )}
                             </div>
-                            <h5 className="text-xs font-black text-[#2e1809]">
+                            <h5 className="text-[13px] font-bold text-[#1f1b16]">
                               {collected ? egg.title : regionUnlocked ? `${egg.regionName} · 未拾取残卷` : '？？？ · 未解封残卷'}
                             </h5>
-                            <p className="text-[10.5px] leading-snug font-medium text-[#5c3518]">
+                            <p className="text-xs leading-relaxed text-[#5c5346]">
                               {collected
                                 ? egg.excerpt
                                 : regionUnlocked
@@ -2553,9 +2551,9 @@ export function TownPassportModal({
                             </p>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-1.5">
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-black text-[#78350f]">
-                              <PixelUiIcon name="honey" size={10} />
+                          <div className="flex items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2">
+                            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#8c5a14] tabular-nums">
+                              <PixelUiIcon name="honey" size={11} />
                               <span>+{egg.rewardCoins}</span>
                             </span>
                             {collected ? (
@@ -2565,9 +2563,9 @@ export function TownPassportModal({
                                   soundEngine.playPageTurn();
                                   setSelectedLoreId(egg.id);
                                 }}
-                                className="px-btn !min-h-[24px] !px-2 text-[10px]"
+                                className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
                               >
-                                <PixelUiIcon name="book" size={10} />
+                                <PixelUiIcon name="book" size={11} />
                                 <span>重读卷宗</span>
                               </button>
                             ) : regionUnlocked ? (
@@ -2581,13 +2579,13 @@ export function TownPassportModal({
                                     triggerMainStoryWayfindZone(spot.zone);
                                   }
                                 }}
-                                className="px-btn px-btn-accent !min-h-[24px] !px-2 text-[10px]"
+                                className="inline-flex cursor-pointer items-center gap-1 bg-[#1e6b52] px-2.5 py-1 text-[11px] font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                               >
-                                <PixelUiIcon name="compass" size={10} />
+                                <PixelUiIcon name="compass" size={11} />
                                 <span>前往实地拾取</span>
                               </button>
                             ) : (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#754a26]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#786c5c]">
                                 <PixelUiIcon name="lock" size={10} />
                                 <span>待解锁</span>
                               </span>
@@ -2600,7 +2598,7 @@ export function TownPassportModal({
                 </div>
               )}
 
-              {/* SUB-TAB 4: 叙事档案 / 登场人物与奇闻 (6-Region Progress + Side/Lore Tracker + Filterable Cast Compendium) */}
+              {/* SUB-TAB 4: 叙事档案 / 登场人物与奇闻 */}
               {storySubTab === 'cast' && (() => {
                 const { regionProgress, castCompendium, narrativeSideProgress, metCastCount } =
                   gameplaySnapshot;
@@ -2613,40 +2611,28 @@ export function TownPassportModal({
                 const totalActsAll = regionProgress.reduce((sum, r) => sum + r.totalActs, 0);
 
                 return (
-                  <div className="space-y-3" aria-label="叙事档案：登场人物与奇闻">
+                  <div className="space-y-3.5" aria-label="叙事档案：登场人物与奇闻">
                     {/* Compact Narrative Dossier Header + Side-Quest & World-Lore Counters */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-2 border-[#b88246] bg-[#fff8e7] px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-xs font-black text-[#2e1809] sm:text-sm">
+                        <div className="flex items-center gap-1.5 text-sm font-bold text-[#1f1b16]">
                           <PixelUiIcon name="book" size={14} />
                           <span>叙事档案 · 登场人物与奇闻</span>
                         </div>
-                        <p className="mt-0.5 text-[10.5px] font-semibold text-[#754a26]">
+                        <p className="mt-0.5 text-xs text-[#786c5c]">
                           六大地区主线完成度、支线与奇闻收录进度及全主线登场人物名录
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
-                          <PixelUiIcon name="star" size={11} />
-                          <span>
-                            主线 {totalActsDone}/{totalActsAll} 幕
-                          </span>
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] font-semibold text-[#5c5346] tabular-nums">
+                        <span className="bg-[#f1eadc] px-2 py-0.5">
+                          主线 {totalActsDone}/{totalActsAll} 幕
                         </span>
-                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
-                          <PixelUiIcon name="sparkle" size={11} />
-                          <span>
-                            支线 {narrativeSideProgress.sideQuestsDone}/
-                            {narrativeSideProgress.sideQuestsTotal} · 奇闻{' '}
-                            {narrativeSideProgress.loreEggsFound}/
-                            {narrativeSideProgress.loreEggsTotal}
-                          </span>
+                        <span className="bg-[#f1eadc] px-2 py-0.5">
+                          支线 {narrativeSideProgress.sideQuestsDone}/{narrativeSideProgress.sideQuestsTotal} · 奇闻 {narrativeSideProgress.loreEggsFound}/{narrativeSideProgress.loreEggsTotal}
                         </span>
-                        <span className="px-plate inline-flex items-center gap-1 !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
-                          <PixelUiIcon name="paw" size={11} />
-                          <span>
-                            已结识 {metCastCount}/{castCompendium.length}
-                          </span>
+                        <span className="bg-[#e6f2ec] px-2 py-0.5 text-[#175440]">
+                          已结识 {metCastCount}/{castCompendium.length}
                         </span>
                       </div>
                     </div>
@@ -2669,46 +2655,46 @@ export function TownPassportModal({
                                 isRegionSelected ? 'all' : reg.regionId
                               );
                             }}
-                            className={`flex cursor-pointer flex-col gap-1 border-2 px-2.5 py-2 text-left transition ${
+                            className={`flex cursor-pointer flex-col gap-1.5 border px-3 py-2 text-left transition-colors ${
                               isRegionSelected
-                                ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809] shadow-[2px_2px_0_rgba(42,23,11,0.22)]'
-                                : 'border-[#b88246] bg-[#fffaf0] text-[#3b210e] hover:border-[#78350f] hover:bg-[#fef3c7]'
+                                ? 'border-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                : 'border-[#dfd6c5] bg-[#fffdf8] text-[#1f1b16] hover:border-[#b5a78f] hover:bg-[#fcf8ef]'
                             }`}
                           >
                             <div className="flex w-full items-center justify-between gap-1.5">
-                              <span className="truncate text-[11px] font-black">
+                              <span className="truncate text-xs font-bold">
                                 {reg.shortRegionName}
                               </span>
-                              <span className="shrink-0 font-mono text-[10.5px] font-black text-[#78350f] tabular-nums">
+                              <span className="shrink-0 font-mono text-[11px] font-semibold text-[#8c5a14] tabular-nums">
                                 {reg.completedActs}/{reg.totalActs} 幕
                               </span>
                             </div>
 
-                            <div className="flex w-full items-center gap-1.5">
-                              <div className="px-bar h-2 flex-1">
+                            <div className="flex w-full items-center gap-2">
+                              <div className="h-1.5 flex-1 overflow-hidden bg-[#dfd6c5]">
                                 <div
-                                  className="px-bar-fill transition-all duration-300"
+                                  className="h-full transition-all duration-300"
                                   style={{
                                     width: `${reg.pct}%`,
                                     backgroundColor: isCleared
-                                      ? '#22c55e'
+                                      ? '#1e6b52'
                                       : reg.themeAccent,
                                   }}
                                 />
                               </div>
-                              <span className="w-8 shrink-0 text-right font-mono text-[9.5px] font-black text-[#754a26] tabular-nums">
+                              <span className="w-8 shrink-0 text-right font-mono text-[11px] font-medium text-[#786c5c] tabular-nums">
                                 {reg.pct}%
                               </span>
                             </div>
 
                             {sideRow && (
-                              <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold text-[#754a26] tabular-nums">
+                              <div className="flex items-center justify-between gap-1 text-[11px] text-[#786c5c] tabular-nums">
                                 <span>
                                   支线 {sideRow.sideQuestsDone}/{sideRow.sideQuestsTotal} · 奇闻{' '}
                                   {sideRow.loreEggsFound}/{sideRow.loreEggsTotal}
                                 </span>
                                 {isCleared && (
-                                  <span className="font-black text-[#15803d]">已通关</span>
+                                  <span className="font-semibold text-[#1e6b52]">已通关</span>
                                 )}
                               </div>
                             )}
@@ -2717,8 +2703,8 @@ export function TownPassportModal({
                       })}
                     </div>
 
-                    {/* Region Filter Pills (全部地区 + 6 Regions) */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-y border-dashed border-[#c8a26a] py-2">
+                    {/* Region Filter Strip (全部地区 + 6 Regions) */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#dfd6c5] py-2">
                       <div
                         className="flex flex-wrap items-center gap-1"
                         role="group"
@@ -2730,10 +2716,10 @@ export function TownPassportModal({
                             soundEngine.playClick();
                             setCastRegionFilter('all');
                           }}
-                          className={`cursor-pointer border-2 px-2 py-0.5 text-[10.5px] font-black transition ${
+                          className={`cursor-pointer px-2.5 py-1 text-[11px] transition-colors ${
                             castRegionFilter === 'all'
-                              ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
-                              : 'border-[#b88246] bg-[#fff8e7] text-[#5c3518] hover:bg-[#fef3c7]'
+                              ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
+                              : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16]'
                           }`}
                         >
                           全部地区{' '}
@@ -2754,10 +2740,10 @@ export function TownPassportModal({
                                 soundEngine.playClick();
                                 setCastRegionFilter(reg.regionId);
                               }}
-                              className={`cursor-pointer border-2 px-2 py-0.5 text-[10.5px] font-black transition ${
+                              className={`cursor-pointer px-2.5 py-1 text-[11px] transition-colors ${
                                 active
-                                  ? 'border-[#2a170b] bg-[#fef08a] text-[#2e1809]'
-                                  : 'border-[#b88246] bg-[#fff8e7] text-[#5c3518] hover:bg-[#fef3c7]'
+                                  ? 'bg-[#1e6b52] font-semibold text-[#faf6ee]'
+                                  : 'text-[#5c5346] hover:bg-[#efe8da] hover:text-[#1f1b16]'
                               }`}
                             >
                               {reg.shortRegionName}{' '}
@@ -2767,18 +2753,20 @@ export function TownPassportModal({
                         })}
                       </div>
 
-                      <span className="font-mono text-[10px] font-bold text-[#754a26] tabular-nums">
+                      <span className="font-mono text-[11px] font-medium text-[#786c5c] tabular-nums">
                         当前显示 {filteredMetCount}/{filteredCast.length} 已结识
                       </span>
                     </div>
 
                     {/* Cast Compendium Grid with Met/Unmet Badges & Multi-Region Tags */}
-                    <div className="grid gap-2 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 xl:[[data-px-fullscreen=true]_&]:grid-cols-4">
                       {filteredCast.map((entry) => (
                         <div
                           key={entry.speakerId}
-                          className={`px-card flex items-start gap-2.5 p-2.5 ${
-                            entry.met ? 'bg-[#fffbeb]/95' : 'bg-[#f2e6cc]/75 opacity-85'
+                          className={`flex items-start gap-2.5 border p-3 ${
+                            entry.met
+                              ? 'border-[#dfd6c5] bg-[#fffdf8]'
+                              : 'border-[#e3dac9] bg-[#f4efe4] opacity-85'
                           }`}
                         >
                           {entry.met ? (
@@ -2789,38 +2777,38 @@ export function TownPassportModal({
                               tone={entry.group === 'core' ? 'amber' : 'wood'}
                             />
                           ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[#7c4a1d] bg-[#3b210e] text-[#fde68a]">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-[#cbbda6] bg-[#e5dccb] text-[#786c5c]">
                               <PixelUiIcon name="lock" size={16} />
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center justify-between gap-1">
-                              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                                <span className="truncate text-xs font-black text-[#2e1809]">
+                              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                <span className="truncate text-[13px] font-bold text-[#1f1b16]">
                                   {entry.met ? entry.name : '？？？'}
                                 </span>
                                 <span
-                                  className={`shrink-0 border px-1 py-[1px] text-[9px] font-black ${
+                                  className={`shrink-0 px-1.5 py-0.5 text-[11px] font-semibold ${
                                     entry.met
-                                      ? 'border-[#15803d] bg-[#dcfce7] text-[#14532d]'
-                                      : 'border-[#b88246] bg-[#e7d6b5] text-[#6b4423]'
+                                      ? 'bg-[#e6f2ec] text-[#175440]'
+                                      : 'bg-[#ebe3d3] text-[#786c5c]'
                                   }`}
                                 >
                                   {entry.met ? '已结识' : '未结识'}
                                 </span>
                                 {entry.met && entry.group === 'core' && (
-                                  <span className="shrink-0 border border-[#d97706] bg-[#fde68a] px-1 py-[1px] text-[9px] font-black text-[#451a03]">
+                                  <span className="shrink-0 bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
                                     核心亲友
                                   </span>
                                 )}
                               </div>
-                              <span className="shrink-0 font-mono text-[9.5px] font-bold text-[#8c5a2b] tabular-nums">
+                              <span className="shrink-0 font-mono text-[11px] text-[#786c5c] tabular-nums">
                                 {entry.lineCount}句
                               </span>
                             </div>
 
-                            <div className="truncate text-[10px] font-bold text-[#754a26]">
+                            <div className="truncate text-[11px] font-medium text-[#786c5c]">
                               {entry.met
                                 ? entry.role
                                 : `推进【${entry.regionNames[0] ?? '主线'}】剧情后结识`}
@@ -2830,14 +2818,14 @@ export function TownPassportModal({
                               {entry.regionNames.map((rName) => (
                                 <span
                                   key={rName}
-                                  className="border border-[#c8a26a] bg-[#fef3c7] px-1 py-[0.5px] text-[9px] font-black text-[#7c370f]"
+                                  className="bg-[#f1eadc] px-1.5 py-0.5 text-[11px] font-medium text-[#5c5346]"
                                 >
                                   {rName}
                                 </span>
                               ))}
                             </div>
 
-                            <p className="line-clamp-2 text-[10px] leading-snug font-medium text-[#4a2810]">
+                            <p className="line-clamp-2 text-xs leading-relaxed text-[#4a4238]">
                               {entry.met
                                 ? gameplaySnapshot.storyState.finaleTitleUnlocked
                                   ? entry.bondNote
@@ -2852,9 +2840,9 @@ export function TownPassportModal({
                 );
               })()}
 
-              {/* SUB-TAB 3: Classic 5-Chapter Coin Milestones (Preserved 100%) */}
+              {/* SUB-TAB 5: Classic 5-Chapter Coin Milestones (Preserved 100%) */}
               {storySubTab === 'milestones' && (
-                <div className="grid grid-cols-1 gap-2.5 lg:[[data-px-fullscreen=true]_&]:grid-cols-2 [[data-px-fullscreen=true]_&]:gap-3">
+                <div className="grid grid-cols-1 gap-3 lg:[[data-px-fullscreen=true]_&]:grid-cols-2">
                   {gameplaySnapshot.chapters.map((ch) => {
                     const pct = Math.max(
                       0,
@@ -2865,23 +2853,23 @@ export function TownPassportModal({
                     return (
                       <div
                         key={ch.chapter}
-                        className={`px-card flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between ${
+                        className={`flex flex-col gap-3 border p-4 sm:flex-row sm:items-center sm:justify-between ${
                           ch.claimed
-                            ? 'bg-[#eefce8]/90'
+                            ? 'border-[#b7d6c8] bg-[#f2f8f5]'
                             : canClaim
-                              ? 'ring-2 ring-[#f59e0b] ring-inset'
-                              : ''
+                              ? 'border-[#c9a259] border-l-[3px] border-l-[#8c5a14] bg-[#fdf7ea]'
+                              : 'border-[#dfd6c5] bg-[#fffdf8]'
                         }`}
                       >
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
-                              className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-2 py-0.5 font-mono text-[10px] font-black ${
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] font-semibold ${
                                 ch.claimed
-                                  ? 'bg-[#3bb873] text-[#052e16]'
+                                  ? 'bg-[#e6f2ec] text-[#175440]'
                                   : canClaim
-                                    ? 'bg-[#fde047] text-[#451a03]'
-                                    : 'bg-[#e7d6b5] text-[#5c3010]'
+                                    ? 'bg-[#f3e3bd] text-[#70470e]'
+                                    : 'bg-[#f1eadc] text-[#5c5346]'
                               }`}
                             >
                               <PixelUiIcon
@@ -2890,46 +2878,44 @@ export function TownPassportModal({
                               />
                               <span>MILE.0{ch.chapter}</span>
                             </span>
-                            <h4 className="text-xs font-black text-[#2e1809] sm:text-sm">
+                            <h4 className="text-[13.5px] font-bold text-[#1f1b16]">
                               {ch.title}
                             </h4>
-                            <span className="text-[10px] font-bold text-[#92400e]">
+                            <span className="text-xs text-[#786c5c]">
                               · {ch.subtitle}
                             </span>
                           </div>
 
-                          <p className="text-[11px] font-bold text-[#4a2810]">
+                          <p className="text-xs text-[#4a4238]">
                             里程碑目标：{ch.objective}
                           </p>
 
-                          <div className="flex items-center gap-2">
-                            <div className="px-bar h-2.5 flex-1">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-1.5 flex-1 overflow-hidden bg-[#dfd6c5]">
                               <div
-                                className="px-bar-fill transition-all duration-300"
+                                className="h-full transition-all duration-300"
                                 style={{
                                   width: `${Math.max(ch.current > 0 ? 6 : 0, pct)}%`,
                                   backgroundColor: ch.claimed
-                                    ? '#22c55e'
-                                    : ch.completed
-                                      ? '#f59e0b'
-                                      : '#d97706',
+                                    ? '#1e6b52'
+                                    : '#8c5a14',
                                 }}
                               />
                             </div>
-                            <span className="shrink-0 font-mono text-[11px] font-black text-[#78350f] tabular-nums">
+                            <span className="shrink-0 font-mono text-xs font-semibold text-[#5c5346] tabular-nums">
                               {ch.current} / {ch.target}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
-                          <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fef3c7] px-2 py-0.5 font-mono text-xs font-black text-[#78350f]">
+                        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-[#8c5a14] tabular-nums">
                             <span>+{ch.rewardCoins}</span>
                             <PixelUiIcon name="honey" size={12} />
                           </span>
 
                           {ch.claimed ? (
-                            <span className="inline-flex items-center gap-1 border-2 border-[#15803d] bg-[#dcfce7] px-2 py-1 text-[11px] font-black text-[#14532d]">
+                            <span className="inline-flex items-center gap-1 bg-[#e6f2ec] px-2.5 py-1 text-[11px] font-semibold text-[#175440]">
                               <PixelUiIcon name="check" size={11} />
                               <span>已领奖</span>
                             </span>
@@ -2937,14 +2923,14 @@ export function TownPassportModal({
                             <button
                               type="button"
                               onClick={() => handleClaimChapter(ch.chapter, ch.title)}
-                              className="px-btn px-btn-accent !min-h-[28px] !px-2.5 text-[11px]"
+                              className="inline-flex cursor-pointer items-center gap-1 bg-[#8c5a14] px-3 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#70470e]"
                             >
                               <PixelUiIcon name="chest" size={12} />
                               <span>领奖</span>
                             </button>
                           ) : (
-                            <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10.5px] font-bold text-[#754a26]">
-                              <PixelUiIcon name="clock" size={10} />
+                            <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2.5 py-1 text-[11px] font-medium text-[#786c5c]">
+                              <PixelUiIcon name="clock" size={11} />
                               <span>进行中</span>
                             </span>
                           )}
@@ -2959,25 +2945,25 @@ export function TownPassportModal({
 
           {/* ==================== PAGE 05: Town Prosperity Coin Sinks & 7 Friend Passive Perks ==================== */}
           {activeTab === 'prosperity' && (
-            <div className="space-y-3.5">
+            <div className="space-y-4">
               {/* TOP: 5 Town Prosperity Coin-Sink Projects */}
-              <section className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-3 sm:p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+              <section className="border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-2.5">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="crown" size={16} />
                     <div>
-                      <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                      <h3 className="text-sm font-bold text-[#1f1b16] sm:text-base">
                         PAGE 05 · 城镇繁荣建设投资
                       </h3>
-                      <p className="text-[11px] font-semibold text-[#754a26]">
+                      <p className="text-xs text-[#786c5c]">
                         投入蜜罐币点亮小镇永久地标景观与全局冒险收益加成
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {gameplaySnapshot.activePerks.prosperityDiscountMult < 1 && (
-                      <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                      <span className="inline-flex items-center gap-1 bg-[#f9f1de] px-2 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
                         <PixelUiIcon name="sparkle" size={11} />
                         <span>
                           崔铭哲贵宾{' '}
@@ -2985,14 +2971,14 @@ export function TownPassportModal({
                         </span>
                       </span>
                     )}
-                    <span className="px-plate !py-0.5 font-mono text-[10px]">
+                    <span className="font-mono text-xs font-semibold text-[#5c5346] tabular-nums">
                       已落成 {gameplaySnapshot.loopState.builtProjects.length} /{' '}
                       {TOWN_PROSPERITY_PROJECTS.length}
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3 [[data-px-fullscreen=true]_&]:gap-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:[[data-px-fullscreen=true]_&]:grid-cols-3">
                   {TOWN_PROSPERITY_PROJECTS.map((proj) => {
                     const isBuilt = gameplaySnapshot.loopState.builtProjects.includes(proj.id);
                     const liveCost = getProsperityProjectCost(proj.id);
@@ -3002,18 +2988,20 @@ export function TownPassportModal({
                     return (
                       <div
                         key={proj.id}
-                        className={`px-card flex flex-col justify-between gap-2.5 p-3 ${
+                        className={`flex flex-col justify-between gap-3 border p-3.5 ${
                           isBuilt
-                            ? 'bg-[#fef9c3]/90 ring-2 ring-[#d97706]/80 ring-inset'
-                            : ''
+                            ? 'border-[#c9a259] bg-[#fdf7ea]'
+                            : 'border-[#dfd6c5] bg-[#fcfaf4]'
                         }`}
                       >
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
                               <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] ${
-                                  isBuilt ? 'bg-[#fde047]' : 'bg-[#fef3c7]'
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center border ${
+                                  isBuilt
+                                    ? 'border-[#c9a259] bg-[#f9f1de]'
+                                    : 'border-[#d8cebc] bg-[#f1eadc]'
                                 }`}
                               >
                                 <PixelUiIcon
@@ -3022,39 +3010,39 @@ export function TownPassportModal({
                                 />
                               </span>
                               <div className="min-w-0">
-                                <h4 className="truncate text-xs font-black text-[#2e1809] sm:text-sm">
+                                <h4 className="truncate text-[13.5px] font-bold text-[#1f1b16]">
                                   {proj.name}
                                 </h4>
-                                <p className="text-[10px] font-semibold text-[#754a26]">
+                                <p className="text-[11px] text-[#786c5c]">
                                   {proj.visualEffect}
                                 </p>
                               </div>
                             </div>
 
                             {isBuilt && (
-                              <span className="inline-flex shrink-0 rotate-[-3deg] items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f] shadow-[1px_1px_0_#78350f]">
+                              <span className="inline-flex shrink-0 items-center gap-1 bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-semibold text-[#175440]">
                                 <PixelUiIcon name="check" size={11} />
                                 <span>已落成</span>
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5 border border-[#c8a26a] bg-[#fffaf0] px-2 py-1 text-[11px] font-bold text-[#78350f]">
+                          <div className="flex items-center gap-1.5 border-l-2 border-[#8c5a14] bg-[#f8f3e8] px-2.5 py-1.5 text-xs font-medium text-[#5e3c0d]">
                             <PixelUiIcon name="sparkle" size={11} />
                             <span>{proj.bonusSummary}</span>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 border-t border-dashed border-[#c8a26a] pt-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                        <div className="flex items-center justify-between gap-2 border-t border-[#ebe3d5] pt-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
                             <PixelUiIcon name="honey" size={13} />
                             <span className="font-mono tabular-nums">{liveCost}</span>
                             {hasDiscount && (
                               <>
-                                <span className="font-mono text-[10px] font-bold text-[#9a7247] line-through tabular-nums">
+                                <span className="font-mono text-[11px] font-medium text-[#786c5c] line-through tabular-nums">
                                   {proj.baseCost}
                                 </span>
-                                <span className="border border-[#d97706] bg-[#fef3c7] px-1 py-0.5 text-[9px] font-black text-[#b45309]">
+                                <span className="bg-[#f9f1de] px-1.5 py-0.5 text-[11px] font-semibold text-[#8c5a14]">
                                   崔铭哲折扣
                                 </span>
                               </>
@@ -3062,7 +3050,7 @@ export function TownPassportModal({
                           </div>
 
                           {isBuilt ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-black text-[#b45309]">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1e6b52]">
                               <PixelUiIcon name="crown" size={12} />
                               <span>永久生效中</span>
                             </span>
@@ -3070,8 +3058,10 @@ export function TownPassportModal({
                             <button
                               type="button"
                               onClick={() => handleBuildProject(proj.id, proj.name)}
-                              className={`px-btn !min-h-[28px] !px-3 text-[11px] ${
-                                canAfford ? 'px-btn-accent' : 'opacity-70'
+                              className={`inline-flex cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                canAfford
+                                  ? 'bg-[#8c5a14] text-[#faf6ee] hover:bg-[#70470e]'
+                                  : 'border border-[#d8cebc] bg-[#efe8da] text-[#786c5c]'
                               }`}
                             >
                               <PixelUiIcon name="coin" size={12} />
@@ -3088,35 +3078,35 @@ export function TownPassportModal({
               {/* BOTTOM: 7 Core Friend Passive Perks Live Status Table */}
               <section
                 data-bond-version={bondVersion}
-                className="border-2 border-[var(--px-ink)] bg-[#fdf6e3] p-3 sm:p-4"
+                className="border border-[#dfd6c5] bg-[#fffdf8] p-4"
               >
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[#c8a26a] pb-2">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#dfd6c5] pb-2.5">
                   <div className="flex items-center gap-2">
                     <PixelUiIcon name="heart" size={16} />
                     <div>
-                      <h3 className="text-sm font-black text-[#3b210e] sm:text-base">
+                      <h3 className="text-sm font-bold text-[#1f1b16] sm:text-base">
                         7 位核心亲友专属被动特权总览
                       </h3>
-                      <p className="text-[11px] font-semibold text-[#754a26]">
+                      <p className="text-xs text-[#786c5c]">
                         羁绊达 Lv.3 激活初阶特权，达 Lv.5 解锁满级终极特权（赠送自制最爱料理冲级最快）
                       </p>
                     </div>
                   </div>
-                  <span className="px-plate !py-0.5 font-mono text-[10px]">
+                  <span className="font-mono text-xs font-semibold text-[#5c5346] tabular-nums">
                     已激活 {gameplaySnapshot.activePerks.unlockedCount} /{' '}
                     {gameplaySnapshot.activePerks.details.length} · 满级{' '}
                     {gameplaySnapshot.activePerks.maxedCount}
                   </span>
                 </div>
 
-                <div className="overflow-x-auto border-2 border-[#b88246] bg-[#fffaf0]">
+                <div className="overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8]">
                   <table className="w-full min-w-[540px] border-collapse text-left text-xs">
                     <thead>
-                      <tr className="border-b-2 border-[#b88246] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
-                        <th className="px-3 py-2">核心亲友</th>
-                        <th className="px-3 py-2">羁绊等级</th>
-                        <th className="px-3 py-2">专属被动特权</th>
-                        <th className="px-3 py-2">当前生效状态</th>
+                      <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-xs font-semibold text-[#5c5346]">
+                        <th className="px-3.5 py-2.5">核心亲友</th>
+                        <th className="px-3.5 py-2.5">羁绊等级</th>
+                        <th className="px-3.5 py-2.5">专属被动特权</th>
+                        <th className="px-3.5 py-2.5">当前生效状态</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -3126,16 +3116,16 @@ export function TownPassportModal({
                         return (
                           <tr
                             key={row.perk.friendId}
-                            className={`border-b border-dashed border-[#d4b078] last:border-b-0 ${
+                            className={`border-b border-[#ebe3d5] last:border-b-0 ${
                               isMax
-                                ? 'bg-[#fef9c3]/75'
+                                ? 'bg-[#fdf7ea]'
                                 : isHalf
-                                  ? 'bg-[#fffbeb]/80'
+                                  ? 'bg-[#fcfaf4]'
                                   : ''
                             }`}
                           >
-                            <td className="px-3 py-2">
-                              <div className="flex items-center gap-2">
+                            <td className="px-3.5 py-2.5">
+                              <div className="flex items-center gap-2.5">
                                 <PixelPortrait
                                   npcId={row.perk.friendId}
                                   speakerName={row.perk.friendName}
@@ -3144,50 +3134,50 @@ export function TownPassportModal({
                                   tone={isMax ? 'amber' : 'wood'}
                                 />
                                 <div className="min-w-0">
-                                  <div className="font-black text-[#2e1809]">
+                                  <div className="font-bold text-[#1f1b16]">
                                     {row.perk.friendName}
                                   </div>
-                                  <div className="text-[10px] font-semibold text-[#754a26]">
+                                  <div className="text-[11px] text-[#786c5c]">
                                     最爱：{row.perk.favoriteDishLabel}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3.5 py-2.5">
                               <span
-                                className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[10px] font-black ${
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                                   isMax
-                                    ? 'border-[#b45309] bg-[#fde047] text-[#78350f]'
+                                    ? 'bg-[#f3e3bd] text-[#70470e]'
                                     : isHalf
-                                      ? 'border-[#d97706] bg-[#fef3c7] text-[#92400e]'
-                                      : 'border-[#c8a26a] bg-[#f4e8ce] text-[#754a26]'
+                                      ? 'bg-[#e6f2ec] text-[#175440]'
+                                      : 'bg-[#f1eadc] text-[#786c5c]'
                                 }`}
                               >
                                 <PixelUiIcon name="heart" size={10} />
                                 <span>Lv.{row.level}</span>
                               </span>
                             </td>
-                            <td className="px-3 py-2">
-                              <div className="font-black text-[#3b210e]">
+                            <td className="px-3.5 py-2.5">
+                              <div className="font-bold text-[#1f1b16]">
                                 {row.perk.perkTitle}
                               </div>
-                              <div className="mt-0.5 text-[10px] font-semibold text-[#754a26]">
+                              <div className="mt-0.5 text-[11px] text-[#5c5346]">
                                 Lv.3: {row.perk.lv3Summary} · Lv.5: {row.perk.lv5Summary}
                               </div>
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3.5 py-2.5">
                               {isMax ? (
-                                <span className="inline-flex items-center gap-1 border-2 border-[#b45309] bg-[#fde047] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+                                <span className="inline-flex items-center gap-1 bg-[#f9f1de] px-2 py-1 text-[11px] font-semibold text-[#8c5a14]">
                                   <PixelUiIcon name="crown" size={11} />
                                   <span>Lv.5 满级生效 · {row.perk.lv5Summary}</span>
                                 </span>
                               ) : isHalf ? (
-                                <span className="inline-flex items-center gap-1 border border-[#d97706] bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#92400e]">
+                                <span className="inline-flex items-center gap-1 bg-[#e6f2ec] px-2 py-1 text-[11px] font-semibold text-[#175440]">
                                   <PixelUiIcon name="star" size={11} />
                                   <span>Lv.3 生效中 · {row.perk.lv3Summary}</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 border border-dashed border-[#b88246] bg-[#f4e8ce] px-2 py-0.5 text-[10px] font-bold text-[#754a26]">
+                                <span className="inline-flex items-center gap-1 bg-[#f1eadc] px-2 py-1 text-[11px] font-medium text-[#786c5c]">
                                   <PixelUiIcon name="lock" size={10} />
                                   <span>{row.activeLabel}</span>
                                 </span>
@@ -3206,7 +3196,7 @@ export function TownPassportModal({
         </div>
 
         {/* ==================== Slim Esc Fullscreen Footer Hint ==================== */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-3.5 py-1 text-[10.5px] font-bold text-[#f6deb4]">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[var(--px-frame-lo)] px-4 py-1 text-[11px] font-bold text-[#f6deb4]">
           <span className="truncate">
             冒险者手账实时同步 · Alt + Enter 弹窗全屏 · Esc 退出全屏 / 关闭
           </span>

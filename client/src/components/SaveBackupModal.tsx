@@ -97,19 +97,19 @@ const CATEGORY_META: Record<
     title: '角色与装修',
     icon: 'decor',
     subtitle: '角色外观 · 宠物羁绊 · 家具布局 · 偏好设置',
-    badgeClass: '!bg-[#fef3c7] !text-[#5c2c0e]',
+    badgeClass: 'border-[#d8be90] bg-[#fdf7ea] text-[#7a4d10]',
   },
   pastoral_collection: {
     title: '田园生活与收藏',
     icon: 'spring',
     subtitle: '小镇经济 · 像素农场 · 料理成就 · 相册八音盒',
-    badgeClass: '!bg-[#dcfce7] !text-[#14532d]',
+    badgeClass: 'border-[#b7d8c9] bg-[#e6f2ec] text-[#175440]',
   },
   arcade_dungeon: {
     title: '游艺厅与地牢战绩',
     icon: 'arcade',
     subtitle: '21+ 街机纪录 · 空洞地牢 · 无尽塔 · 躺平发育',
-    badgeClass: '!bg-[#e0e7ff] !text-[#1e1b4b]',
+    badgeClass: 'border-[#c5d3de] bg-[#eef3f7] text-[#2f5d7c]',
   },
 };
 
@@ -639,7 +639,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       refreshHonorCard();
       downloadHonorCardPng();
       soundEngine.playSecretUnlock();
-      setExportNotice(`已下载高清 960×540 纯像素${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}荣耀名片 PNG！`);
+      setExportNotice(`已下载高清 960×540 纯像素${EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}荣耀名片 PNG。`);
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = window.setTimeout(() => setExportNotice(null), 4500);
     } catch {
@@ -811,7 +811,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
@@ -822,18 +822,24 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         }
       }}
     >
-      {/* 16-Bit Cabin Oak & Parchment Save Vault */}
-      <div ref={modalRef} className="px-modal w-full max-w-3xl max-h-[96dvh]">
-        {/* ==================== Slim Single-Line Oak Vault Header ==================== */}
-        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-3.5 !py-2">
+      {/* Warm Oak Outer Frame + Editorial Cream Paper Save Vault */}
+      <div
+        ref={modalRef}
+        className="px-modal max-h-[94dvh] w-full max-w-3xl !bg-[#f8f3e8] !text-[#1f1b16]"
+      >
+        {/* ==================== Warm Oak Header ==================== */}
+        <div className="px-modal-head flex flex-nowrap items-center justify-between gap-2 !px-4 !py-2 sm:!px-5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelUiIcon name="save" size={18} />
             <h2
               id="save-backup-vault-title"
-              className="truncate text-sm font-black tracking-wide text-[#fef3c7] sm:text-base"
+              className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base"
             >
               存档备份与迁移
             </h2>
+            <span className="hidden shrink-0 text-[11px] font-bold text-[#f6e6c4]/85 tabular-nums sm:inline">
+              · {entries.length} 项档案 · {formatKb(totalBytes)}
+            </span>
           </div>
 
           <div className="px-win-controls shrink-0">
@@ -851,9 +857,14 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           </div>
         </div>
 
-        {/* ==================== Clean Folder Tab Rail ==================== */}
-        <div className="shrink-0 border-b-2 border-[#b88246] bg-[#ebd6ad] px-3.5 py-1.5">
-          <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="存档工具切换">
+        {/* ==================== Editorial Cream Paper Interior ==================== */}
+        <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
+          {/* Clean Underline Tab Rail */}
+          <div
+            className="flex shrink-0 items-center gap-5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 sm:px-5"
+            role="tablist"
+            aria-label="存档工具切换"
+          >
             <button
               type="button"
               role="tab"
@@ -863,8 +874,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('json');
               }}
-              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
-                activeTab === 'json' ? 'px-btn-accent' : ''
+              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
+                activeTab === 'json'
+                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
+                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
               }`}
             >
               <PixelUiIcon name="save" size={14} />
@@ -880,8 +893,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('sync');
               }}
-              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
-                activeTab === 'sync' ? 'px-btn-accent' : ''
+              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
+                activeTab === 'sync'
+                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
+                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
               }`}
             >
               <PixelUiIcon name="backup" size={14} />
@@ -898,843 +913,812 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 setActiveTab('card');
                 refreshHonorCard();
               }}
-              className={`px-btn !min-h-[30px] w-full justify-center text-xs font-black ${
-                activeTab === 'card' ? 'px-btn-accent' : ''
+              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
+                activeTab === 'card'
+                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
+                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
               }`}
             >
               <PixelUiIcon name="passport" size={14} />
               <span className="truncate">荣耀名片 PNG</span>
             </button>
           </div>
-        </div>
 
-        {/* ==================== Parchment Vault Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 space-y-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3">
-          {/* Celebratory Restored Banner */}
-          {restoreResult && (
-            <div className="px-card !bg-[#ecfdf5] !border-[#14532d] p-3.5 text-emerald-950">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-2.5">
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#15803d] text-white">
-                    <PixelUiIcon name="firework" size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-sm font-black text-emerald-950">
-                      存档安全恢复成功！已写入 {restoreResult.restoredCount} 项{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}档案
+          {/* Scrollable Editorial Body */}
+          <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-4">
+            {/* Restored Banner */}
+            {restoreResult && (
+              <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center bg-[#1e6b52] text-[#faf6ee]">
+                      <PixelUiIcon name="check" size={16} />
                     </div>
-                    <p className="mt-0.5 text-[11px] font-medium text-emerald-900">
-                      来源：{restoreResult.sourceName} · 恢复体积 {formatKb(restoreResult.restoredBytes)}
-                      {formatIsoTimestamp(restoreResult.exportedAt)
-                        ? ` · 备份时间 ${formatIsoTimestamp(restoreResult.exportedAt)}`
-                        : ''}
-                      {restoreResult.ignoredCount > 0
-                        ? `（已安全拦截 ${restoreResult.ignoredCount} 项非受管存档键）`
-                        : ''}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#154534]">
+                        存档恢复完成，已写入 {restoreResult.restoredCount} 项{EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}档案
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#255c47]">
+                        来源：{restoreResult.sourceName} · 恢复体积 {formatKb(restoreResult.restoredBytes)}
+                        {formatIsoTimestamp(restoreResult.exportedAt)
+                          ? ` · 备份时间 ${formatIsoTimestamp(restoreResult.exportedAt)}`
+                          : ''}
+                        {restoreResult.ignoredCount > 0
+                          ? `（已安全拦截 ${restoreResult.ignoredCount} 项非受管存档键）`
+                          : ''}
+                      </p>
+                    </div>
                   </div>
-                </div>
 
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playDoorOpen();
+                      window.location.reload();
+                    }}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 bg-[#1e6b52] px-3.5 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>立即刷新生效</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Validation / IO Error Alert */}
+            {importError && (
+              <div className="flex items-start gap-2.5 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-[#8f2626]">
+                <PixelUiIcon name="warning" size={16} className="mt-0.5 shrink-0" />
+                <div className="flex-1 text-xs font-medium leading-relaxed">{importError}</div>
                 <button
                   type="button"
-                  onClick={() => {
-                    soundEngine.playDoorOpen();
-                    window.location.reload();
-                  }}
-                  className="px-btn shrink-0 !bg-[#2fa866] !text-[#f0fff6] !py-2 !px-3.5 text-xs"
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #248f55 56%, #248f55 100%)',
-                  }}
+                  onClick={() => setImportError(null)}
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center text-[#8f2626]/80 hover:text-[#8f2626]"
+                  aria-label="关闭错误提示"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  立即刷新生效
+                  <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Validation / IO Error Alert */}
-          {importError && (
-            <div className="px-card !bg-[#fff1f2] !border-[#9f1239] flex items-start gap-2.5 px-3.5 py-2.5 text-rose-950">
-              <PixelUiIcon name="warning" size={16} className="mt-0.5" />
-              <div className="flex-1 text-xs font-bold leading-relaxed">{importError}</div>
-              <button
-                type="button"
-                onClick={() => setImportError(null)}
-                className="px-close !w-6 !h-6"
-                aria-label="关闭错误提示"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+            {/* Export Notice */}
+            {exportNotice && (
+              <div className="flex items-center gap-2 border border-[#d8be90] bg-[#fdf7ea] px-3.5 py-2.5 text-xs font-medium text-[#6b430d]">
+                <PixelUiIcon name="check" size={15} className="shrink-0" />
+                <span className="truncate">{exportNotice}</span>
+              </div>
+            )}
 
-          {/* Export Notice */}
-          {exportNotice && (
-            <div className="px-card !bg-[#fef9c3] flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-[#451a03]">
-              <PixelUiIcon name="check" size={16} />
-              <span className="truncate">{exportNotice}</span>
-            </div>
-          )}
-
-          {/* ==================== Tab 1: Save Health Checkup + Export/Import + Technical Inventory ==================== */}
-          {activeTab === 'json' && (
-            <>
-              {/* Compact Save Health Checkup Strip */}
-              <section
-                aria-label="存档健康体检"
-                className="border border-[#c79a5b] bg-[#fdf4df] px-3 py-2"
-              >
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <PixelUiIcon name="shield" size={14} />
-                    <h3 className="text-xs font-black tracking-wide text-[#3b210e]">
-                      存档健康体检
-                    </h3>
-                    <span className="font-mono text-[10.5px] font-bold text-[#754a26] tabular-nums">
-                      {entries.length} 项 · {formatKb(totalBytes)}
-                    </span>
-                  </div>
-
-                  {corruptedLocalKeys.length > 0 ? (
-                    <span className="px-badge !bg-[#ffe4e6] !text-[#9f1239] !py-0.5 text-[10.5px] font-black tabular-nums">
-                      ! 异常 {corruptedLocalKeys.length} 项 JSON
-                    </span>
-                  ) : entries.length === 0 ? (
-                    <span className="px-badge !bg-[#fef3c7] !text-[#78350f] !py-0.5 text-[10.5px] font-black">
-                      ! 暂无本地存档
-                    </span>
-                  ) : (
-                    <span className="px-badge !bg-[#dcfce7] !text-[#14532d] !py-0.5 font-mono text-[10.5px] font-black tabular-nums">
-                      ✓ 校验就绪 · #{currentChecksum.toUpperCase()}
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="honey" size={11} />
-                      <span className="truncate">蜜罐币</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.coins}
-                    </div>
-                  </div>
-
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="book" size={11} />
-                      <span className="truncate">主线进度</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.storyActs} 幕
-                    </div>
-                  </div>
-
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="heart" size={11} />
-                      <span className="truncate">亲友信物</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.keepsakes}/7
-                    </div>
-                  </div>
-
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="dungeon" size={11} />
-                      <span className="truncate">地牢通关</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.dungeonClears} 次
-                    </div>
-                  </div>
-
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="crown" size={11} />
-                      <span className="truncate">皇冠鱼获</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.fishCrowns} 尾
-                    </div>
-                  </div>
-
-                  <div className="border border-[#d8b47c] bg-[#fffdf7] px-2 py-1">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-[#784c28]">
-                      <PixelUiIcon name="star" size={11} />
-                      <span className="truncate">街机星数</span>
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs font-black text-[#3b210e] tabular-nums">
-                      {currentSummary.arcadeStars} ★
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Hero Summary & One-Click Export */}
-              <section className="space-y-2 border border-[#d4b078] bg-[#fffaf0] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-black text-[#3b210e]">
-                      备份当前全站进度
-                    </h3>
-                    <p className="mt-0.5 text-xs font-medium text-[#754a26] tabular-nums">
-                      自动打包 {entries.length} 项档案（{formatKb(totalBytes)}）并附加 FNV-1a 校验码，兼容旧版恢复
-                    </p>
-                  </div>
-                  {copiedBadge && (
-                    <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
-                      <PixelUiIcon name="check" size={13} />
-                      ✓ 已复制
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={handleExportDownload}
-                    className="px-btn px-btn-accent w-full justify-center !py-2 text-xs sm:text-sm"
-                  >
-                    <PixelUiIcon name="save" size={16} />
-                    <span>导出 JSON 存档文件</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleCopyJson}
-                    className="px-btn w-full justify-center !py-2 text-xs sm:text-sm"
-                  >
-                    {copiedBadge ? (
-                      <>
-                        <PixelUiIcon name="check" size={16} />
-                        <span className="text-emerald-900">已复制存档代码</span>
-                      </>
-                    ) : (
-                      <>
-                        <PixelUiIcon name="copy" size={16} />
-                        <span>复制存档文本</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </section>
-
-              {/* Default-Collapsed Technical Inventory Drawer (Progressive Disclosure) */}
-              <section className="border border-[#d4b078] bg-[#fdf6e3]">
-                <div className="flex items-center justify-between gap-2 px-3 py-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setShowInventory((v) => !v);
-                    }}
-                    className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-black text-[#5c3518] hover:text-[#3b210e] tabular-nums"
-                  >
-                    {showInventory ? (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[#754a26]" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[#754a26]" />
-                    )}
-                    <span>高级：查看底层档案明细（{entries.length} 项 · {formatKb(totalBytes)}）</span>
-                  </button>
-                  {showInventory && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playClick();
-                        refreshScan();
-                      }}
-                      className="px-btn !min-h-[24px] !px-2 !py-0.5 text-[11px]"
-                      title="重新扫描本地存档"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      刷新
-                    </button>
-                  )}
-                </div>
-
-                {showInventory && (
-                  <div className="border-t border-[#d4b078] p-2.5">
-                    <div className="overflow-hidden border border-[#b88246]">
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-[#b88246] bg-[#ebd1a1] text-[11px] font-black text-[#3b210e]">
-                            <th className="px-3 py-1.5">存档分类</th>
-                            <th className="w-20 px-2 py-1.5 text-right">条目数</th>
-                            <th className="w-24 px-3 py-1.5 text-right">占用空间</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#e0c38e] bg-[#fffdf5]">
-                          {categories.map((cat) => {
-                            const isExpanded = expandedCategory === cat.id;
-                            const meta = CATEGORY_META[cat.id];
-                            return (
-                              <FragmentRow
-                                key={cat.id}
-                                category={cat}
-                                badgeClass={meta.badgeClass}
-                                expanded={isExpanded}
-                                onToggle={() => {
-                                  soundEngine.playClick();
-                                  setExpandedCategory(isExpanded ? null : cat.id);
-                                }}
-                              />
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* ==================== Section 3: Safe Validated Import ==================== */}
-              <section className="border border-[#d4b078] bg-[#fffaf0] p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="unlock" size={16} />
-                    <h3 className="text-sm font-black tracking-wide text-[#3b210e]">
-                      导入与恢复存档
-                    </h3>
-                  </div>
-                  <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
-                    <PixelUiIcon name="shield" size={13} />
-                    导入前自动校验与预览
-                  </span>
-                </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".json,application/json"
-                  onChange={handleFileSelected}
-                  className="hidden"
-                />
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      fileInputRef.current?.click();
-                    }}
-                    className="px-btn flex-1 !py-2 !text-[#f0fff6] text-xs sm:text-sm"
-                    style={{
-                      backgroundColor: '#3bb873',
-                      backgroundImage:
-                        'linear-gradient(180deg, #3bb873 0%, #3bb873 58%, #248f55 58%, #248f55 100%)',
-                    }}
-                  >
-                    <PixelUiIcon name="backup" size={16} />
-                    <span>选择 JSON 备份文件（先校验再确认）</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setShowPasteArea((prev) => !prev);
-                      setImportError(null);
-                    }}
-                    className="px-btn !py-2 !px-3.5 text-xs"
-                  >
-                    <PixelUiIcon name="notes" size={15} />
-                    <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码'}</span>
-                  </button>
-                </div>
-
-                {showPasteArea && (
-                  <div className="mt-2.5 flex flex-col gap-2 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-2.5">
-                    <textarea
-                      value={pasteText}
-                      onChange={(e) => {
-                        setPasteText(e.target.value);
-                        setPendingJsonImport(null);
-                      }}
-                      rows={3}
-                      placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（支持 v2 校验格式与 v1 旧版格式）`}
-                      className="w-full resize-y border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2 font-mono text-[11px] text-[#3b210e] placeholder:text-[#8c5a2b]/65 focus:outline-none"
-                    />
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[10.5px] font-bold text-[var(--px-muted)]">
-                          先验签结构、键位安全与 FNV-1a 校验和，预览内容确认后再写入
-                        </span>
-                        {pasteText.trim() && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setPasteText('');
-                              setPendingJsonImport(null);
-                              setImportError(null);
-                            }}
-                            className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-[var(--px-muted)] underline decoration-dashed underline-offset-2 hover:text-[var(--px-fg)]"
-                          >
-                            <PixelUiIcon name="trash" size={12} />
-                            <span>清空输入</span>
-                          </button>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={!pasteText.trim()}
-                        onClick={handlePasteRestore}
-                        className="px-btn px-btn-accent text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <PixelUiIcon name="shield" size={15} />
-                        校验待恢复存档
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Pre-Import Verification Preview Card */}
-                {pendingJsonImport && (() => {
-                  const status = pendingJsonImport.checksumStatus;
-                  const cardTone =
-                    status === 'verified'
-                      ? 'border-[#15803d] bg-[#ecfdf5] text-emerald-950'
-                      : status === 'legacy'
-                      ? 'border-[#b45309] bg-[#fef3c7] text-[#451a03]'
-                      : 'border-[#be123c] bg-[#fff1f2] text-rose-950';
-                  const badgeTone =
-                    status === 'verified'
-                      ? '!bg-[#dcfce7] !text-[#14532d]'
-                      : status === 'legacy'
-                      ? '!bg-[#fde68a] !text-[#78350f]'
-                      : '!bg-[#ffe4e6] !text-[#9f1239]';
-                  const badgeLabel =
-                    status === 'verified'
-                      ? '✓ 校验通过'
-                      : status === 'legacy'
-                      ? '旧版兼容格式'
-                      : '! 校验和不匹配警告';
-                  const statCellTone =
-                    status === 'verified'
-                      ? 'border-emerald-700/30 bg-white/80 text-emerald-950'
-                      : status === 'legacy'
-                      ? 'border-amber-700/30 bg-white/75 text-[#451a03]'
-                      : 'border-rose-700/30 bg-white/80 text-rose-950';
-
-                  return (
-                    <div className={`mt-2.5 border-2 p-2.5 space-y-2 ${cardTone}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          <span className={`px-badge !py-0.5 text-[11px] font-black ${badgeTone}`}>
-                            {badgeLabel}
-                          </span>
-                          <span className="text-xs font-black tabular-nums">
-                            待恢复 {pendingJsonImport.entryCount} 项档案（{formatKb(pendingJsonImport.bytes)}）
-                          </span>
-                          {pendingJsonImport.version !== undefined && (
-                            <span className="font-mono text-[10.5px] font-bold opacity-80 tabular-nums">
-                              v{pendingJsonImport.version}
-                            </span>
-                          )}
-                          {status === 'verified' && pendingJsonImport.checksum && (
-                            <span className="font-mono text-[10.5px] font-bold opacity-80 tabular-nums">
-                              #{pendingJsonImport.checksum.toUpperCase()}
-                            </span>
-                          )}
-                        </div>
-                        <span className="truncate text-[10.5px] font-bold opacity-85 tabular-nums">
-                          来源：{pendingJsonImport.sourceName}
-                          {formatIsoTimestamp(pendingJsonImport.exportedAt)
-                            ? ` · ${formatIsoTimestamp(pendingJsonImport.exportedAt)}`
-                            : ''}
-                          {pendingJsonImport.ignoredCount > 0
-                            ? ` · 已过滤 ${pendingJsonImport.ignoredCount} 项非受管键`
-                            : ''}
-                        </span>
-                      </div>
-
-                      {/* Incoming Save Content Preview Grid */}
-                      <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">蜜罐币</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.coins}
-                          </div>
-                        </div>
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">主线进度</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.storyActs} 幕
-                          </div>
-                        </div>
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">亲友信物</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.keepsakes}/7
-                          </div>
-                        </div>
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">地牢通关</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.dungeonClears} 次
-                          </div>
-                        </div>
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">皇冠鱼获</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.fishCrowns} 尾
-                          </div>
-                        </div>
-                        <div className={`border px-2 py-1 ${statCellTone}`}>
-                          <div className="text-[10px] font-bold opacity-75">街机星数</div>
-                          <div className="font-mono text-xs font-black tabular-nums">
-                            {pendingJsonImport.summary.arcadeStars} ★
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-[10.5px] font-bold leading-relaxed opacity-90">
-                          {status === 'mismatch'
-                            ? `警告：文件内校验和${
-                                pendingJsonImport.checksum
-                                  ? ` (#${pendingJsonImport.checksum.toUpperCase()})`
-                                  : '缺失'
-                              }与内容实算 (#${(pendingJsonImport.expectedChecksum ?? '').toUpperCase()}) 不一致，该备份可能被手动修改或部分损坏；请核对上方摘要并先备份当前进度。`
-                            : '确认后将覆盖当前浏览器的同名进度；建议先点击上方「导出 JSON 存档文件」留存当前快照。'}
-                        </p>
-
-                        <div className="flex shrink-0 flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleConfirmPendingJsonImport}
-                            className="px-btn !py-1.5 !px-3.5 !text-[#f0fff6] text-xs"
-                            style={
-                              status === 'mismatch'
-                                ? {
-                                    backgroundColor: '#be123c',
-                                    backgroundImage:
-                                      'linear-gradient(180deg, #e11d48 0%, #e11d48 56%, #9f1239 56%, #9f1239 100%)',
-                                  }
-                                : {
-                                    backgroundColor: '#2fa866',
-                                    backgroundImage:
-                                      'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #1f7a47 56%, #1f7a47 100%)',
-                                  }
-                            }
-                          >
-                            <PixelUiIcon name={status === 'mismatch' ? 'warning' : 'check'} size={14} />
-                            <span>{status === 'mismatch' ? '仍要覆盖恢复' : '确认覆盖恢复'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setPendingJsonImport(null);
-                            }}
-                            className="px-btn !py-1.5 !px-3 text-xs"
-                          >
-                            取消
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </section>
-            </>
-          )}
-
-          {/* ==================== Tab 2: 跨设备同步码 ==================== */}
-          {activeTab === 'sync' && (
-            <>
-              {/* Sync Code Generator */}
-              <section className="px-card p-3.5">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[var(--px-card-border)] pb-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="backup" size={16} />
-                    <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                      生成跨设备紧凑同步码（Gzip + CRC32 校验）
-                    </h3>
-                  </div>
-                  <span className="px-badge">
-                    <PixelUiIcon name="shield" size={13} />
-                    {entries.length} 项档案 · {formatKb(totalBytes)}
-                  </span>
-                </div>
-
-                <p className="mb-3 text-[11px] leading-relaxed font-bold text-[var(--px-muted)]">
-                  将当前设备全部 <code className="font-mono font-black text-[var(--px-fg)]">dongdong_* / furry_town_*</code> 进度自动压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发给微信/QQ/备忘录即可在手机或电脑间一键迁移。
-                </p>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={syncGenerating}
-                    onClick={handleGenerateAndCopySyncCode}
-                    className="px-btn px-btn-accent flex-1 !py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
-                  >
-                    {syncCopiedBadge ? (
-                      <>
-                        <PixelUiIcon name="check" size={16} />
-                        <span>已生成并复制同步码！</span>
-                      </>
-                    ) : (
-                      <>
-                        <PixelUiIcon name="copy" size={16} />
-                        <span>{syncGenerating ? '正在压缩打包…' : '一键生成并复制同步码'}</span>
-                      </>
-                    )}
-                  </button>
-
-                  {syncExport && (
-                    <button
-                      type="button"
-                      onClick={handleCopyExistingSyncCode}
-                      className="px-btn !py-2.5 !px-3.5 text-xs"
-                    >
-                      <PixelUiIcon name="copy" size={15} />
-                      再次复制
-                    </button>
-                  )}
-                </div>
-
-                {syncExport && (
-                  <div className="mt-3 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-2.5">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
-                          {formatKb(syncExport.rawBytes)} → {formatKb(syncExport.compactBytes)}
-                          {syncExport.rawBytes > 0 && syncExport.compactBytes < syncExport.rawBytes
-                            ? `（省 ${Math.round((1 - syncExport.compactBytes / syncExport.rawBytes) * 100)}%）`
-                            : ''}
-                        </span>
-                        <span className="px-badge !bg-[#fef3c7] !text-[#5c2c0e]">
-                          {syncExport.format === 'DDC1' ? 'DDC1 · Gzip' : 'DDC0 · Plain'}
-                        </span>
-                        <span className="px-badge !bg-[#e0e7ff] !text-[#1e1b4b]">
-                          CRC32: {syncExport.checksum}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10px] font-black text-[var(--px-muted)] tabular-nums">
-                        {syncExport.keyCount} 项键位 · {syncExport.code.length} 字符
+            {/* ==================== Tab 1: Save Health Checkup + Export/Import + Technical Inventory ==================== */}
+            {activeTab === 'json' && (
+              <>
+                {/* Save Health Checkup Card */}
+                <section
+                  aria-label="存档健康体检"
+                  className="border border-[#dfd6c5] bg-[#fffdf8] p-4"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <PixelUiIcon name="shield" size={15} />
+                      <h3 className="text-[13px] font-semibold text-[#1f1b16]">
+                        存档健康体检
+                      </h3>
+                      <span className="font-mono text-xs text-[#6b6052] tabular-nums">
+                        {entries.length} 项 · {formatKb(totalBytes)}
                       </span>
                     </div>
 
-                    <textarea
-                      readOnly
-                      value={syncExport.code}
-                      rows={3}
-                      onFocus={(e) => e.currentTarget.select()}
-                      className="w-full resize-none border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2 font-mono text-[11px] break-all text-[#3b210e] focus:outline-none"
-                    />
+                    {corruptedLocalKeys.length > 0 ? (
+                      <span className="border border-[#e5b8b3] bg-[#fdf1ef] px-2 py-0.5 text-[11px] font-semibold text-[#9b2c2c] tabular-nums">
+                        异常 {corruptedLocalKeys.length} 项 JSON
+                      </span>
+                    ) : entries.length === 0 ? (
+                      <span className="border border-[#d8be90] bg-[#fdf7ea] px-2 py-0.5 text-[11px] font-semibold text-[#7a4d10]">
+                        暂无本地存档
+                      </span>
+                    ) : (
+                      <span className="border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#175440] tabular-nums">
+                        校验就绪 · #{currentChecksum.toUpperCase()}
+                      </span>
+                    )}
                   </div>
-                )}
-              </section>
 
-              {/* Sync Code Paste, Verify & Restore */}
-              <section className="px-card p-3.5">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <PixelUiIcon name="save" size={16} />
-                    <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                      粘贴同步码校验与一键恢复
-                    </h3>
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="honey" size={11} />
+                        <span className="truncate">蜜罐币</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.coins}
+                      </div>
+                    </div>
+
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="book" size={11} />
+                        <span className="truncate">主线进度</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.storyActs} 幕
+                      </div>
+                    </div>
+
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="heart" size={11} />
+                        <span className="truncate">亲友信物</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.keepsakes}/7
+                      </div>
+                    </div>
+
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="dungeon" size={11} />
+                        <span className="truncate">地牢通关</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.dungeonClears} 次
+                      </div>
+                    </div>
+
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="crown" size={11} />
+                        <span className="truncate">皇冠鱼获</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.fishCrowns} 尾
+                      </div>
+                    </div>
+
+                    <div className="border border-[#e5ddd0] bg-[#f8f3e8] px-2.5 py-2">
+                      <div className="flex items-center gap-1 text-[11px] text-[#6b6052]">
+                        <PixelUiIcon name="star" size={11} />
+                        <span className="truncate">街机星数</span>
+                      </div>
+                      <div className="mt-1 font-mono text-[13px] font-semibold text-[#1f1b16] tabular-nums">
+                        {currentSummary.arcadeStars} ★
+                      </div>
+                    </div>
                   </div>
-                  <span className="px-badge !bg-[#dcfce7] !text-[#14532d]">
-                    <PixelUiIcon name="shield" size={13} />
-                    先验 CRC32 再写入
-                  </span>
-                </div>
+                </section>
 
-                <textarea
-                  value={syncPasteInput}
-                  onChange={(e) => setSyncPasteInput(e.target.value)}
-                  rows={3}
-                  placeholder="在此粘贴来自另一台设备的同步码（以 DDC1- 或 DDC0- 开头，支持含换行/空格自动清理）..."
-                  className="w-full resize-y border-2 border-[var(--px-ink)] bg-[#fffdf5] p-2.5 font-mono text-[11px] break-all text-[#3b210e] placeholder:text-[#8c5a2b]/65 focus:outline-none"
-                />
+                {/* Hero Summary & One-Click Export */}
+                <section className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1f1b16]">
+                        备份当前全站进度
+                      </h3>
+                      <p className="mt-0.5 text-xs text-[#6b6052] tabular-nums">
+                        自动打包 {entries.length} 项档案（{formatKb(totalBytes)}）并附加 FNV-1a 校验码，自动排除本地私密密钥
+                      </p>
+                    </div>
+                    {copiedBadge && (
+                      <span className="inline-flex items-center gap-1 border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-semibold text-[#175440]">
+                        <PixelUiIcon name="check" size={12} />
+                        <span>已复制</span>
+                      </span>
+                    )}
+                  </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    disabled={!syncPasteInput.trim() || syncVerifying}
-                    onClick={handleManualVerifySyncCode}
-                    className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <PixelUiIcon name="shield" size={14} />
-                    <span>{syncVerifying ? '正在校验 CRC32…' : '校验同步码'}</span>
-                  </button>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={handleExportDownload}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:text-[13px]"
+                    >
+                      <PixelUiIcon name="save" size={15} />
+                      <span>导出 JSON 存档文件</span>
+                    </button>
 
-                  {syncPasteInput.trim() && (
+                    <button
+                      type="button"
+                      onClick={handleCopyJson}
+                      className="inline-flex w-full cursor-pointer items-center justify-center gap-2 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:text-[13px]"
+                    >
+                      {copiedBadge ? (
+                        <>
+                          <PixelUiIcon name="check" size={15} />
+                          <span className="text-[#175440]">已复制存档代码</span>
+                        </>
+                      ) : (
+                        <>
+                          <PixelUiIcon name="copy" size={15} />
+                          <span>复制存档文本</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </section>
+
+                {/* Default-Collapsed Technical Inventory Drawer (Progressive Disclosure) */}
+                <section className="border border-[#dfd6c5] bg-[#fffdf8]">
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5">
                     <button
                       type="button"
                       onClick={() => {
                         soundEngine.playClick();
-                        setSyncPasteInput('');
-                        setSyncPreview(null);
-                        setConfirmSyncRestore(false);
+                        setShowInventory((v) => !v);
                       }}
-                      className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-black text-[var(--px-muted)] underline decoration-dashed underline-offset-2 hover:text-[var(--px-fg)]"
+                      className="flex flex-1 cursor-pointer items-center gap-2 text-left text-xs font-semibold text-[#5c5346] transition-colors hover:text-[#1f1b16] tabular-nums"
                     >
-                      <PixelUiIcon name="trash" size={13} />
-                      <span>清空输入</span>
+                      {showInventory ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#786c5c]" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#786c5c]" />
+                      )}
+                      <span>高级：查看底层档案明细（{entries.length} 项 · {formatKb(totalBytes)}）</span>
                     </button>
-                  )}
-                </div>
-
-                {/* Verification Result Box */}
-                {syncPreview && !syncPreview.ok && (
-                  <div className="mt-2.5 flex items-start gap-2 border-2 border-[#9f1239] bg-[#fff1f2] px-3 py-2 text-xs font-bold text-rose-950">
-                    <PixelUiIcon name="warning" size={16} className="mt-0.5" />
-                    <span>{syncPreview.error}</span>
+                    {showInventory && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          refreshScan();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#f8f3e8] px-2.5 py-1 text-[11px] font-medium text-[#1f1b16] hover:border-[#1e6b52] hover:bg-[#f1eadc]"
+                        title="重新扫描本地存档"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>刷新</span>
+                      </button>
+                    )}
                   </div>
-                )}
 
-                {syncPreview && syncPreview.ok && (
-                  <div className="mt-2.5 border-2 border-[#14532d] bg-[#ecfdf5] p-3 text-emerald-950">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5 text-xs font-black text-emerald-950">
-                          <PixelUiIcon name="check" size={16} />
-                          <span>CRC32 校验通过！检测到 {syncPreview.keyCount} 项合法存档</span>
-                        </div>
-                        <div className="text-[11px] font-bold text-emerald-900">
-                          格式：{syncPreview.format === 'DDC1' ? 'DDC1 (Gzip 压缩)' : 'DDC0 (纯文本)'}
-                          {syncPreview.checksum ? ` · 校验码 ${syncPreview.checksum}` : ''}
-                          {syncPreview.exportedAt
-                            ? ` · 导出时间 ${formatIsoTimestamp(new Date(syncPreview.exportedAt).toISOString()) ?? ''}`
-                            : ''}
-                        </div>
+                  {showInventory && (
+                    <div className="border-t border-[#ebe3d5] p-3">
+                      <div className="overflow-hidden border border-[#dfd6c5]">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-xs font-semibold text-[#1f1b16]">
+                              <th className="px-3 py-2">存档分类</th>
+                              <th className="w-20 px-2 py-2 text-right">条目数</th>
+                              <th className="w-24 px-3 py-2 text-right">占用空间</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#ebe3d5] bg-[#fffdf8]">
+                            {categories.map((cat) => {
+                              const isExpanded = expandedCategory === cat.id;
+                              const meta = CATEGORY_META[cat.id];
+                              return (
+                                <FragmentRow
+                                  key={cat.id}
+                                  category={cat}
+                                  badgeClass={meta.badgeClass}
+                                  expanded={isExpanded}
+                                  onToggle={() => {
+                                    soundEngine.playClick();
+                                    setExpandedCategory(isExpanded ? null : cat.id);
+                                  }}
+                                />
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
+                    </div>
+                  )}
+                </section>
 
-                      {!confirmSyncRestore ? (
+                {/* Safe Validated Import */}
+                <section className="border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PixelUiIcon name="unlock" size={15} />
+                      <h3 className="text-sm font-semibold text-[#1f1b16]">
+                        导入与恢复存档
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-medium text-[#175440]">
+                      <PixelUiIcon name="shield" size={12} />
+                      <span>导入前自动校验与预览</span>
+                    </span>
+                  </div>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleFileSelected}
+                    className="hidden"
+                  />
+
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        fileInputRef.current?.click();
+                      }}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 bg-[#8c5a14] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#70470e] sm:text-[13px]"
+                    >
+                      <PixelUiIcon name="backup" size={15} />
+                      <span>选择 JSON 备份文件（先校验再确认）</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setShowPasteArea((prev) => !prev);
+                        setImportError(null);
+                      }}
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc]"
+                    >
+                      <PixelUiIcon name="notes" size={14} />
+                      <span>{showPasteArea ? '收起粘贴框' : '粘贴 JSON 代码'}</span>
+                    </button>
+                  </div>
+
+                  {showPasteArea && (
+                    <div className="mt-3 flex flex-col gap-2.5 border border-[#dfd6c5] bg-[#f8f3e8] p-3">
+                      <textarea
+                        value={pasteText}
+                        onChange={(e) => {
+                          setPasteText(e.target.value);
+                          setPendingJsonImport(null);
+                        }}
+                        rows={3}
+                        placeholder={`在此粘贴完整的${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}存档 JSON（支持 v2 校验格式与 v1 旧版格式）`}
+                        className="w-full resize-y border border-[#d8cebc] bg-[#fffdf8] p-2.5 font-mono text-xs text-[#1f1b16] placeholder:text-[#9b907f] focus:border-[#1e6b52] focus:outline-none"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="text-[11px] text-[#6b6052]">
+                            先验签结构、键位安全与 FNV-1a 校验和，预览内容确认后再写入
+                          </span>
+                          {pasteText.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setPasteText('');
+                                setPendingJsonImport(null);
+                                setImportError(null);
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#6b6052] hover:text-[#1f1b16] hover:underline"
+                            >
+                              <PixelUiIcon name="trash" size={12} />
+                              <span>清空输入</span>
+                            </button>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setConfirmSyncRestore(true);
-                          }}
-                          className="px-btn !py-2 !px-3.5 !text-[#f0fff6] text-xs"
-                          style={{
-                            backgroundColor: '#3bb873',
-                            backgroundImage:
-                              'linear-gradient(180deg, #3bb873 0%, #3bb873 58%, #248f55 58%, #248f55 100%)',
-                          }}
+                          disabled={!pasteText.trim()}
+                          onClick={handlePasteRestore}
+                          className="inline-flex cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-3.5 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          <PixelUiIcon name="backup" size={15} />
-                          一键恢复存档
+                          <PixelUiIcon name="shield" size={14} />
+                          <span>校验待恢复存档</span>
                         </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Pre-Import Verification Preview Card */}
+                  {pendingJsonImport && (() => {
+                    const status = pendingJsonImport.checksumStatus;
+                    const cardTone =
+                      status === 'verified'
+                        ? 'border-[#b7d8c9] bg-[#e6f2ec] text-[#154534]'
+                        : status === 'legacy'
+                        ? 'border-[#d8be90] bg-[#fdf7ea] text-[#6b430d]'
+                        : 'border-[#e5b8b3] bg-[#fdf1ef] text-[#8f2626]';
+                    const badgeTone =
+                      status === 'verified'
+                        ? 'border-[#1e6b52] bg-[#1e6b52] text-[#faf6ee]'
+                        : status === 'legacy'
+                        ? 'border-[#8c5a14] bg-[#8c5a14] text-[#faf6ee]'
+                        : 'border-[#b83b3b] bg-[#b83b3b] text-[#faf6ee]';
+                    const badgeLabel =
+                      status === 'verified'
+                        ? '校验通过'
+                        : status === 'legacy'
+                        ? '旧版兼容格式'
+                        : '校验和不匹配';
+                    const statCellTone =
+                      status === 'verified'
+                        ? 'border-[#b7d8c9] bg-[#fffdf8] text-[#154534]'
+                        : status === 'legacy'
+                        ? 'border-[#dfd6c5] bg-[#fffdf8] text-[#6b430d]'
+                        : 'border-[#e5b8b3] bg-[#fffdf8] text-[#8f2626]';
+
+                    return (
+                      <div className={`mt-3 space-y-3 border p-3.5 ${cardTone}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <span className={`border px-2 py-0.5 text-[11px] font-semibold ${badgeTone}`}>
+                              {badgeLabel}
+                            </span>
+                            <span className="text-xs font-semibold tabular-nums">
+                              待恢复 {pendingJsonImport.entryCount} 项档案（{formatKb(pendingJsonImport.bytes)}）
+                            </span>
+                            {pendingJsonImport.version !== undefined && (
+                              <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                                v{pendingJsonImport.version}
+                              </span>
+                            )}
+                            {status === 'verified' && pendingJsonImport.checksum && (
+                              <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                                #{pendingJsonImport.checksum.toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                          <span className="truncate text-[11px] opacity-85 tabular-nums">
+                            来源：{pendingJsonImport.sourceName}
+                            {formatIsoTimestamp(pendingJsonImport.exportedAt)
+                              ? ` · ${formatIsoTimestamp(pendingJsonImport.exportedAt)}`
+                              : ''}
+                            {pendingJsonImport.ignoredCount > 0
+                              ? ` · 已过滤 ${pendingJsonImport.ignoredCount} 项非受管键`
+                              : ''}
+                          </span>
+                        </div>
+
+                        {/* Incoming Save Content Preview Grid */}
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">蜜罐币</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.coins}
+                            </div>
+                          </div>
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">主线进度</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.storyActs} 幕
+                            </div>
+                          </div>
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">亲友信物</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.keepsakes}/7
+                            </div>
+                          </div>
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">地牢通关</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.dungeonClears} 次
+                            </div>
+                          </div>
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">皇冠鱼获</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.fishCrowns} 尾
+                            </div>
+                          </div>
+                          <div className={`border px-2.5 py-1.5 ${statCellTone}`}>
+                            <div className="text-[11px] opacity-75">街机星数</div>
+                            <div className="font-mono text-xs font-semibold tabular-nums">
+                              {pendingJsonImport.summary.arcadeStars} ★
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="text-xs leading-relaxed opacity-90">
+                            {status === 'mismatch'
+                              ? `文件内校验和${
+                                  pendingJsonImport.checksum
+                                    ? ` (#${pendingJsonImport.checksum.toUpperCase()})`
+                                    : '缺失'
+                                }与内容实算 (#${(pendingJsonImport.expectedChecksum ?? '').toUpperCase()}) 不一致，该备份可能被手动修改或部分损坏；请核对上方摘要并先备份当前进度。`
+                              : '确认后将覆盖当前浏览器的同名进度；建议先点击上方「导出 JSON 存档文件」留存当前快照。'}
+                          </p>
+
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleConfirmPendingJsonImport}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#faf6ee] transition-colors ${
+                                status === 'mismatch'
+                                  ? 'bg-[#b83b3b] hover:bg-[#992f2f]'
+                                  : 'bg-[#1e6b52] hover:bg-[#175440]'
+                              }`}
+                            >
+                              <PixelUiIcon name={status === 'mismatch' ? 'warning' : 'check'} size={13} />
+                              <span>{status === 'mismatch' ? '仍要覆盖恢复' : '确认覆盖恢复'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setPendingJsonImport(null);
+                              }}
+                              className="inline-flex cursor-pointer items-center border border-[#d8cebc] bg-[#fffdf8] px-3 py-1.5 text-xs font-medium text-[#1f1b16] hover:bg-[#f1eadc]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </section>
+              </>
+            )}
+
+            {/* ==================== Tab 2: 跨设备同步码 ==================== */}
+            {activeTab === 'sync' && (
+              <>
+                {/* Sync Code Generator */}
+                <section className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <PixelUiIcon name="backup" size={15} />
+                      <h3 className="text-sm font-semibold text-[#1f1b16]">
+                        生成跨设备紧凑同步码（Gzip + CRC32 校验）
+                      </h3>
+                    </div>
+                    <span className="font-mono text-xs text-[#6b6052] tabular-nums">
+                      {entries.length} 项档案 · {formatKb(totalBytes)}
+                    </span>
+                  </div>
+
+                  <p className="text-xs leading-relaxed text-[#5c5346]">
+                    将当前设备全部 <code className="font-mono font-semibold text-[#1f1b16]">dongdong_* / furry_town_*</code> 进度压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发至聊天工具或备忘录即可在手机或电脑间迁移。
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={syncGenerating}
+                      onClick={handleGenerateAndCopySyncCode}
+                      className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] disabled:cursor-not-allowed disabled:opacity-60 sm:text-[13px]"
+                    >
+                      {syncCopiedBadge ? (
+                        <>
+                          <PixelUiIcon name="check" size={15} />
+                          <span>已生成并复制同步码</span>
+                        </>
                       ) : (
+                        <>
+                          <PixelUiIcon name="copy" size={15} />
+                          <span>{syncGenerating ? '正在压缩打包…' : '一键生成并复制同步码'}</span>
+                        </>
+                      )}
+                    </button>
+
+                    {syncExport && (
+                      <button
+                        type="button"
+                        onClick={handleCopyExistingSyncCode}
+                        className="inline-flex cursor-pointer items-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-3.5 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc]"
+                      >
+                        <PixelUiIcon name="copy" size={14} />
+                        <span>再次复制</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {syncExport && (
+                    <div className="space-y-2 border border-[#dfd6c5] bg-[#f8f3e8] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleApplySyncCodeRestore}
-                            className="px-btn !py-2 !px-3.5 !text-[#f0fff6] text-xs"
-                            style={{
-                              backgroundColor: '#2fa866',
-                              backgroundImage:
-                                'linear-gradient(180deg, #3bb873 0%, #3bb873 56%, #1f7a47 56%, #1f7a47 100%)',
-                            }}
-                          >
-                            <PixelUiIcon name="sparkle" size={15} />
-                            确认覆盖写入（恢复后刷新）
-                          </button>
+                          <span className="border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-semibold text-[#175440] tabular-nums">
+                            {formatKb(syncExport.rawBytes)} → {formatKb(syncExport.compactBytes)}
+                            {syncExport.rawBytes > 0 && syncExport.compactBytes < syncExport.rawBytes
+                              ? `（省 ${Math.round((1 - syncExport.compactBytes / syncExport.rawBytes) * 100)}%）`
+                              : ''}
+                          </span>
+                          <span className="border border-[#dfd6c5] bg-[#fffdf8] px-2 py-0.5 font-mono text-[11px] font-medium text-[#5c5346]">
+                            {syncExport.format === 'DDC1' ? 'DDC1 · Gzip' : 'DDC0 · Plain'}
+                          </span>
+                          <span className="border border-[#dfd6c5] bg-[#fffdf8] px-2 py-0.5 font-mono text-[11px] font-medium text-[#5c5346]">
+                            CRC32: {syncExport.checksum}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-[#6b6052] tabular-nums">
+                          {syncExport.keyCount} 项键位 · {syncExport.code.length} 字符
+                        </span>
+                      </div>
+
+                      <textarea
+                        readOnly
+                        value={syncExport.code}
+                        rows={3}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full resize-none border border-[#d8cebc] bg-[#fffdf8] p-2.5 font-mono text-xs break-all text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                </section>
+
+                {/* Sync Code Paste, Verify & Restore */}
+                <section className="space-y-3 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PixelUiIcon name="save" size={15} />
+                      <h3 className="text-sm font-semibold text-[#1f1b16]">
+                        粘贴同步码校验与恢复
+                      </h3>
+                    </div>
+                    <span className="inline-flex items-center gap-1 border border-[#b7d8c9] bg-[#e6f2ec] px-2 py-0.5 text-[11px] font-medium text-[#175440]">
+                      <PixelUiIcon name="shield" size={12} />
+                      <span>先验 CRC32 再写入</span>
+                    </span>
+                  </div>
+
+                  <textarea
+                    value={syncPasteInput}
+                    onChange={(e) => setSyncPasteInput(e.target.value)}
+                    rows={3}
+                    placeholder="在此粘贴来自另一台设备的同步码（以 DDC1- 或 DDC0- 开头，自动忽略换行与空格）..."
+                    className="w-full resize-y border border-[#d8cebc] bg-[#f8f3e8] p-2.5 font-mono text-xs break-all text-[#1f1b16] placeholder:text-[#9b907f] focus:border-[#1e6b52] focus:bg-[#fffdf8] focus:outline-none"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={!syncPasteInput.trim() || syncVerifying}
+                      onClick={handleManualVerifySyncCode}
+                      className="inline-flex cursor-pointer items-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-3.5 py-1.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <PixelUiIcon name="shield" size={14} />
+                      <span>{syncVerifying ? '正在校验 CRC32…' : '校验同步码'}</span>
+                    </button>
+
+                    {syncPasteInput.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setSyncPasteInput('');
+                          setSyncPreview(null);
+                          setConfirmSyncRestore(false);
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#6b6052] hover:text-[#1f1b16] hover:underline"
+                      >
+                        <PixelUiIcon name="trash" size={12} />
+                        <span>清空输入</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Verification Result Box */}
+                  {syncPreview && !syncPreview.ok && (
+                    <div className="flex items-start gap-2 border border-[#e5b8b3] bg-[#fdf1ef] px-3.5 py-2.5 text-xs font-medium text-[#8f2626]">
+                      <PixelUiIcon name="warning" size={15} className="mt-0.5 shrink-0" />
+                      <span>{syncPreview.error}</span>
+                    </div>
+                  )}
+
+                  {syncPreview && syncPreview.ok && (
+                    <div className="border border-[#b7d8c9] bg-[#e6f2ec] p-3.5 text-[#154534]">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#154534]">
+                            <PixelUiIcon name="check" size={15} />
+                            <span>CRC32 校验通过，检测到 {syncPreview.keyCount} 项合法存档</span>
+                          </div>
+                          <div className="text-xs text-[#255c47]">
+                            格式：{syncPreview.format === 'DDC1' ? 'DDC1 (Gzip 压缩)' : 'DDC0 (纯文本)'}
+                            {syncPreview.checksum ? ` · 校验码 ${syncPreview.checksum}` : ''}
+                            {syncPreview.exportedAt
+                              ? ` · 导出时间 ${formatIsoTimestamp(new Date(syncPreview.exportedAt).toISOString()) ?? ''}`
+                              : ''}
+                          </div>
+                        </div>
+
+                        {!confirmSyncRestore ? (
                           <button
                             type="button"
                             onClick={() => {
                               soundEngine.playClick();
-                              setConfirmSyncRestore(false);
+                              setConfirmSyncRestore(true);
                             }}
-                            className="px-btn !py-2 !px-3 text-xs"
+                            className="inline-flex cursor-pointer items-center gap-1.5 bg-[#1e6b52] px-3.5 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440]"
                           >
-                            取消
+                            <PixelUiIcon name="backup" size={14} />
+                            <span>恢复此存档</span>
                           </button>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={handleApplySyncCodeRestore}
+                              className="inline-flex cursor-pointer items-center gap-1.5 bg-[#8c5a14] px-3.5 py-2 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#70470e]"
+                            >
+                              <PixelUiIcon name="check" size={14} />
+                              <span>确认覆盖写入</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                soundEngine.playClick();
+                                setConfirmSyncRestore(false);
+                              }}
+                              className="inline-flex cursor-pointer items-center border border-[#b7d8c9] bg-[#fffdf8] px-3 py-2 text-xs font-medium text-[#1f1b16] hover:bg-[#f1eadc]"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </section>
-            </>
-          )}
+                  )}
+                </section>
+              </>
+            )}
 
-          {/* ==================== Tab 3: 荣耀名片 PNG ==================== */}
-          {activeTab === 'card' && (
-            <section className="px-card p-3.5">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 border-dashed border-[var(--px-card-border)] pb-2">
-                <div className="flex items-center gap-2">
-                  <PixelUiIcon name="passport" size={16} />
-                  <h3 className="text-xs font-black tracking-wide text-[var(--px-fg)] sm:text-sm">
-                    {EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}纯像素荣耀名片 PNG（960×540）
-                  </h3>
-                </div>
-                <div className="flex items-center gap-1.5">
+            {/* ==================== Tab 3: 荣耀名片 PNG ==================== */}
+            {activeTab === 'card' && (
+              <section className="space-y-3.5 border border-[#dfd6c5] bg-[#fffdf8] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebe3d5] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <PixelUiIcon name="passport" size={15} />
+                    <h3 className="text-sm font-semibold text-[#1f1b16]">
+                      {EDITION.isPureGame ? '《福瑞小镇》' : '《东东的小屋》'}纯像素荣耀名片 PNG（960×540）
+                    </h3>
+                  </div>
                   {honorCardRefreshedAt && (
-                    <span className="px-badge">
+                    <span className="font-mono text-xs text-[#6b6052] tabular-nums">
                       已生成 {honorCardRefreshedAt}
                     </span>
                   )}
                 </div>
-              </div>
 
-              {/* Live Crisp Integer-Pixel Preview */}
-              <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#120e24] p-1.5">
-                {honorCardUrl ? (
-                  <img
-                    src={honorCardUrl}
-                    alt={EDITION.isPureGame ? '《福瑞小镇》深渊与小镇荣耀名片' : '《东东的小屋》深渊与小镇荣耀名片'}
-                    className="mx-auto block h-auto w-full max-w-[460px] [[data-px-fullscreen=true]_&]:max-w-[840px]"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                ) : (
-                  <div className="flex aspect-video w-full items-center justify-center text-xs font-bold text-[#fde68a]">
-                    正在渲染纯像素荣耀名片…
-                  </div>
-                )}
-              </div>
+                {/* Live Crisp Integer-Pixel Preview */}
+                <div className="overflow-hidden border border-[#2b241d] bg-[#161310] p-2">
+                  {honorCardUrl ? (
+                    <img
+                      src={honorCardUrl}
+                      alt={EDITION.isPureGame ? '《福瑞小镇》深渊与小镇荣耀名片' : '《东东的小屋》深渊与小镇荣耀名片'}
+                      className="mx-auto block h-auto w-full max-w-[480px] [[data-px-fullscreen=true]_&]:max-w-[840px]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  ) : (
+                    <div className="flex aspect-video w-full items-center justify-center text-xs font-medium text-[#e5d8c0]">
+                      正在渲染纯像素荣耀名片…
+                    </div>
+                  )}
+                </div>
 
-              {/* Action Bar */}
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    refreshHonorCard();
-                  }}
-                  className="px-btn !py-2.5 text-xs sm:w-40 sm:text-sm"
-                >
-                  <RefreshCw className="h-4 w-4 shrink-0" />
-                  <span>刷新名片</span>
-                </button>
+                {/* Action Bar */}
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      refreshHonorCard();
+                    }}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 border border-[#d8cebc] bg-[#f8f3e8] px-4 py-2.5 text-xs font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:bg-[#f1eadc] sm:w-40 sm:text-[13px]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                    <span>刷新名片</span>
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={handleDownloadHonorCard}
-                  className="px-btn px-btn-accent flex-1 !py-2.5 text-xs sm:text-sm"
-                >
-                  <PixelUiIcon name="camera" size={16} />
-                  <span>下载高清名片 PNG</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadHonorCard}
+                    className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 bg-[#1e6b52] px-4 py-2.5 text-xs font-semibold text-[#faf6ee] transition-colors hover:bg-[#175440] sm:text-[13px]"
+                  >
+                    <PixelUiIcon name="camera" size={15} />
+                    <span>下载高清名片 PNG</span>
+                  </button>
+                </div>
 
-              <p className="mt-2.5 text-[11px] font-bold leading-relaxed text-[var(--px-muted)]">
-                <PixelUiIcon name="sparkle" size={13} className="mr-1 -mt-0.5" />
-                实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜜罐币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊/无尽试炼战绩，纯整数像素离屏绘制，可直接分享给好友！
-              </p>
-            </section>
-          )}
-        </div>
+                <p className="text-xs leading-relaxed text-[#6b6052]">
+                  实时汇总当前角色的像素形象、伙伴宠物、佩戴称号、小镇蜜罐币与成就、空洞地牢通关与深渊束缚印记、众神殿堂 24 雕像进度以及亲友羁绊与无尽试炼战绩，纯整数像素离屏绘制，可直接保存分享。
+                </p>
+              </section>
+            )}
+          </div>
 
-        {/* ==================== Oak Vault Footer ==================== */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-4 py-2 text-[11px] text-[var(--px-head-fg)] sm:px-5">
-          <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-            <PixelUiIcon name="sparkle" size={14} />
-            <span className="truncate">建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」即可载入全部进度</span>
-          </span>
-          <span className="px-badge hidden shrink-0 sm:inline-flex">
-            Esc 退出全屏 / 关闭
-          </span>
+          {/* ==================== Editorial Footer ==================== */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 text-xs text-[#6b6052] sm:px-5">
+            <span className="truncate">
+              建议定期导出 JSON 备份；恢复存档后点击「立即刷新生效」载入全部进度
+            </span>
+            <span className="hidden shrink-0 font-mono text-[11px] text-[#786c5c] sm:inline">
+              Esc 退出全屏 / 关闭
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -1756,13 +1740,13 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
         onClick={hasEntries ? onToggle : undefined}
         className={
           hasEntries
-            ? 'cursor-pointer transition-colors hover:bg-[#fef3c7]'
-            : 'opacity-70'
+            ? 'cursor-pointer transition-colors hover:bg-[#f8f3e8]'
+            : 'opacity-65'
         }
       >
-        <td className="px-3 py-2">
+        <td className="px-3 py-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-[#784c28]">
+            <span className="text-[#786c5c]">
               {hasEntries ? (
                 expanded ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -1773,46 +1757,46 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
                 <span className="inline-block h-3.5 w-3.5" />
               )}
             </span>
-            <PixelUiIcon name={category.icon} size={16} />
+            <PixelUiIcon name={category.icon} size={15} />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="font-black text-[#3b210e]">{category.title}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[#1f1b16]">{category.title}</span>
                 <span
-                  className={`px-badge hidden !py-0 !px-1.5 text-[10px] sm:inline-flex ${badgeClass}`}
+                  className={`hidden border px-1.5 py-0.5 text-[11px] font-medium sm:inline-flex ${badgeClass}`}
                 >
-                  {hasEntries ? '点击展开明细' : '暂无记录'}
+                  {hasEntries ? '展开明细' : '暂无记录'}
                 </span>
               </div>
-              <div className="truncate text-[10px] font-bold text-[#784c28]">
+              <div className="mt-0.5 truncate text-[11px] text-[#6b6052]">
                 {category.subtitle}
               </div>
             </div>
           </div>
         </td>
-        <td className="px-2 py-2 text-right font-mono font-black text-[#5c2c0e] tabular-nums">
+        <td className="px-2 py-2.5 text-right font-mono font-semibold text-[#4a4238] tabular-nums">
           {category.entries.length} 项
         </td>
-        <td className="px-3 py-2 text-right font-mono font-black text-[#5c2c0e] tabular-nums">
+        <td className="px-3 py-2.5 text-right font-mono font-semibold text-[#4a4238] tabular-nums">
           {formatKb(category.totalBytes)}
         </td>
       </tr>
 
       {expanded && hasEntries && (
         <tr>
-          <td colSpan={3} className="bg-[#f6e6c4] px-3 py-2">
-            <div className="max-h-36 overflow-y-auto border-2 border-[var(--px-ink)] bg-[#fffdf7] divide-y divide-[#e6cfa3]">
+          <td colSpan={3} className="bg-[#f8f3e8] px-3 py-2.5">
+            <div className="max-h-40 divide-y divide-[#ebe3d5] overflow-y-auto border border-[#dfd6c5] bg-[#fffdf8]">
               {category.entries.map((entry) => (
                 <div
                   key={entry.key}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1 text-[11px]"
+                  className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs"
                 >
-                  <div className="min-w-0 flex items-center gap-1.5">
-                    <span className="font-black text-[#3b210e] truncate">{entry.label}</span>
-                    <code className="hidden truncate font-mono text-[10px] text-[#784c28] sm:inline">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium text-[#1f1b16]">{entry.label}</span>
+                    <code className="hidden truncate font-mono text-[11px] text-[#786c5c] sm:inline">
                       {entry.key}
                     </code>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] font-bold text-[#5c2c0e] tabular-nums">
+                  <span className="shrink-0 font-mono text-[11px] text-[#5c5346] tabular-nums">
                     {formatKb(entry.bytes)}
                   </span>
                 </div>
