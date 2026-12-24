@@ -238,7 +238,7 @@ const SONGS: readonly SongDefinition[] = [
     desc: '悠扬温柔的五声樱花旋律，舒缓单键节拍，轻松上手拿 S 评价！',
     accentHex: '#f472b6',
     badgeClass: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
-    cardGrad: 'from-pink-950/80 via-fuchsia-950/60 to-slate-900/90',
+    cardGrad: 'from-[#361626] via-[#26121d] to-[#170e14]',
     themeBgTop: '#1c102b',
     themeBgMid: '#2b163c',
     themeBgBot: '#130c22',
@@ -258,7 +258,7 @@ const SONGS: readonly SongDefinition[] = [
     desc: '跃动切分音与漫步贝斯，穿插俏皮双押和弦，点亮灯火夜市！',
     accentHex: '#fbbf24',
     badgeClass: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
-    cardGrad: 'from-amber-950/80 via-orange-950/55 to-slate-900/90',
+    cardGrad: 'from-[#38210f] via-[#28180d] to-[#18100b]',
     themeBgTop: '#161028',
     themeBgMid: '#29172e',
     themeBgBot: '#0f1022',
@@ -278,7 +278,7 @@ const SONGS: readonly SongDefinition[] = [
     desc: '高燃8-bit星穹史诗终曲，疾走楼梯连打与重拍双押瀑流全开！',
     accentHex: '#38bdf8',
     badgeClass: 'border-rose-400/50 bg-rose-500/20 text-rose-200',
-    cardGrad: 'from-indigo-950/90 via-sky-950/65 to-slate-900/90',
+    cardGrad: 'from-[#281d34] via-[#1d1527] to-[#15101c]',
     themeBgTop: '#080e24',
     themeBgMid: '#13183d',
     themeBgBot: '#090b1c',
@@ -2698,9 +2698,9 @@ export function FurryRhythmModal({
 
   const pauseOnVisibilityHide = useCallback(() => {
     const rt = runtimeRef.current;
-    if (rt.phase !== 'playing') return;
     rt.laneDown = [false, false, false, false];
     setActivePadVisual([false, false, false, false]);
+    if (rt.phase !== 'playing') return;
     togglePause();
   }, [togglePause]);
 
@@ -2806,6 +2806,7 @@ export function FurryRhythmModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -2818,7 +2819,7 @@ export function FurryRhythmModal({
         return;
       }
 
-      if (e.code === 'Escape') {
+      if (e.code === 'Escape' || e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -2830,6 +2831,7 @@ export function FurryRhythmModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         if (runtimeRef.current.phase === 'playing') {
           togglePause();
           return;
@@ -3406,7 +3408,7 @@ export function FurryRhythmModal({
                       {selectedSong.title} · {selectedSong.bpm} BPM · 得分 {hud.score.toLocaleString()}
                     </span>
                   </p>
-                  <div className="mt-2.5 flex items-center justify-center gap-1.5 border border-slate-700/80 bg-slate-950/70 px-2.5 py-1 text-[11px]">
+                  <div className="mt-2.5 flex items-center justify-center gap-1.5 border border-[#4a3222] bg-[#1a120d]/90 px-2.5 py-1 text-[11px]">
                     <span className="text-slate-400">音频偏移:</span>
                     <button
                       type="button"

@@ -764,8 +764,17 @@ export function PixelMapleTown({
   const openFoxMikoDialogRef = useRef(openFoxMikoDialog);
   openFoxMikoDialogRef.current = openFoxMikoDialog;
 
+  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+
+  const isSceneClickBlocked = () =>
+    activePanel !== null ||
+    Boolean(cameoResult) ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    hasExternalModalOpen() ||
+    getActiveStoryCutscene().active;
+
   const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
-    if (cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const aliasId =
       spot.id === 'taiyakiStall'
         ? 'taiyaki'
@@ -801,7 +810,7 @@ export function PixelMapleTown({
   };
 
   const handleFoxMikoClick = () => {
-    if (cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const tx = 518;
     const ty = 282;
@@ -823,7 +832,7 @@ export function PixelMapleTown({
   };
 
   const handleCameoClick = (cameo: MapleCameoSpot) => {
-    if (activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
       pathQueueRef.current = [];
@@ -918,10 +927,15 @@ export function PixelMapleTown({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
-  // Clear held movement keys whenever an inline modal or cameo card opens
+  // Clear held movement keys, stale paths & pending actions whenever an inline modal or cameo card opens
   useEffect(() => {
     if (activePanel || cameoResult) {
       keysRef.current.clear();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      pendingCameoRef.current = null;
+      avatarRef.current.moving = false;
     }
   }, [activePanel, cameoResult]);
 
@@ -959,7 +973,9 @@ export function PixelMapleTown({
           keysRef.current.clear();
           return;
         }
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        const fsModal = document.querySelector<HTMLElement>(
+          '[data-maple-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+        );
         if (fsModal) {
           e.preventDefault();
           e.stopPropagation();
@@ -1214,8 +1230,14 @@ export function PixelMapleTown({
         Boolean(cameoResultRef.current) ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"], .px-modal'));
-      if (overlayLocked && keysRef.current.size > 0) {
-        keysRef.current.clear();
+      if (overlayLocked || activeCutscene.active) {
+        if (keysRef.current.size > 0) {
+          keysRef.current.clear();
+        }
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingNpcRef.current = null;
+        pendingCameoRef.current = null;
       }
       // Update player position
       if (activeAction) {
@@ -1226,6 +1248,7 @@ export function PixelMapleTown({
       } else if (activeCutscene.active) {
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
+        pendingNpcRef.current = null;
         pendingCameoRef.current = null;
         av.moving = false;
         if (activeCutscene.zone === 'maple_town' && Math.abs(activeCutscene.triggerX - av.x) > 3) {
@@ -1597,7 +1620,7 @@ export function PixelMapleTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -1690,6 +1713,7 @@ export function PixelMapleTown({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
               }}

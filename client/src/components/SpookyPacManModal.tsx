@@ -1427,6 +1427,7 @@ export function SpookyPacManModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       const key = e.key.toLowerCase();
       if (key === 'escape') {
@@ -1435,6 +1436,7 @@ export function SpookyPacManModal({
           : modalRef.current?.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]') ?? null;
         if (fsModal) {
           e.preventDefault();
+          e.stopPropagation();
           fsModal.removeAttribute('data-px-fullscreen');
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1443,6 +1445,7 @@ export function SpookyPacManModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -2779,7 +2782,7 @@ export function SpookyPacManModal({
             {/* Active Power Orb Golden Radiance Bar */}
             {hud.powerTimer > 0 && hud.phase === 'playing' && (
               <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 border-2 border-amber-400 bg-[#1a1106]/94 px-3 py-1 shadow-[3px_3px_0_0_#070412]">
-                <Sparkles className="h-3.5 w-3.5 text-amber-300 animate-pulse" />
+                <Sparkles className="h-3.5 w-3.5 text-amber-300" />
                 <span className="text-[11px] font-extrabold text-amber-200">
                   星光充能 · 追咬影鬼！
                 </span>

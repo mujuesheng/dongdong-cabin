@@ -2132,7 +2132,7 @@ export function FurryMahjongMatchModal({
                       <span
                         className={`px-1 text-[10px] font-bold ${
                           active
-                            ? 'bg-slate-950/20 text-slate-950'
+                            ? 'bg-[#0c251c]/20 text-[#0c251c]'
                             : 'bg-emerald-950 text-emerald-200'
                         }`}
                       >
@@ -2259,11 +2259,15 @@ export function FurryMahjongMatchModal({
             </div>
           )}
 
-          {/* Floating Toast */}
+          {/* Floating Toast (docked in top-right baize corner so it never covers top tiles) */}
           {toastMsg && !isDeadlockWithShuffle && (
-            <div className="pointer-events-none absolute top-3.5 z-30 flex items-center gap-1.5 border-2 border-amber-300/80 bg-[#0b1712] px-3.5 py-1.5 text-xs font-bold text-amber-100">
-              <PixelUiIcon name="sparkle" size={13} />
-              <span>{toastMsg}</span>
+            <div
+              role="status"
+              aria-live="polite"
+              className="pointer-events-none absolute right-5 top-4 z-30 flex max-w-[300px] items-center gap-1.5 border-2 border-amber-300/80 bg-[#0c251c]/95 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-[2px_2px_0_0_#071510]"
+            >
+              <PixelUiIcon name="sparkle" size={12} />
+              <span className="truncate">{toastMsg}</span>
             </div>
           )}
 
@@ -2364,12 +2368,12 @@ export function FurryMahjongMatchModal({
 
                   {/* Selected / Hinted crisp indicator corners */}
                   {isSelected && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-amber-100 bg-amber-500 text-[9px] font-black text-slate-950">
+                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-amber-100 bg-amber-500 text-[10px] font-black text-slate-950">
                       ✦
                     </span>
                   )}
                   {isHinted && !isSelected && (
-                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-emerald-100 bg-emerald-500 text-[9px] font-black text-slate-950">
+                    <span className="pointer-events-none absolute -right-1.5 -top-1.5 z-20 flex h-4 w-4 items-center justify-center border border-emerald-100 bg-emerald-500 text-[10px] font-black text-slate-950">
                       !
                     </span>
                   )}
@@ -2377,7 +2381,7 @@ export function FurryMahjongMatchModal({
                   {/* Layer height micro pip on upper layers */}
                   {tile.z > 0 && (
                     <span
-                      className="pointer-events-none absolute bottom-0.5 left-1 font-mono text-[8px] font-bold leading-none"
+                      className="pointer-events-none absolute bottom-0.5 left-1 font-mono text-[10px] font-bold leading-none"
                       style={{
                         color: isFree ? 'rgba(6, 95, 70, 0.55)' : 'rgba(51, 65, 85, 0.45)',
                       }}
@@ -2562,7 +2566,7 @@ export function FurryMahjongMatchModal({
             >
               <Lightbulb className="h-3.5 w-3.5 text-amber-300" />
               <span>智能提示</span>
-              <span className="hidden bg-slate-950/50 px-1 font-mono text-[10px] text-emerald-200/80 sm:inline">
+              <span className="hidden bg-[#0c251c]/75 px-1 font-mono text-[10px] text-emerald-200/80 sm:inline">
                 H
               </span>
             </button>
@@ -2578,7 +2582,7 @@ export function FurryMahjongMatchModal({
             >
               <Shuffle className="h-3.5 w-3.5" />
               <span>洗牌重排</span>
-              <span className="bg-slate-950/40 px-1.5 font-mono text-[10px]">
+              <span className="bg-[#0c251c]/65 px-1.5 font-mono text-[10px]">
                 {shufflesLeft}/{MAX_SHUFFLES_PER_GAME}
               </span>
             </button>
@@ -2592,7 +2596,7 @@ export function FurryMahjongMatchModal({
             >
               <Undo2 className="h-3.5 w-3.5" />
               <span>悔棋</span>
-              <span className="hidden bg-slate-950/50 px-1 font-mono text-[10px] text-sky-200/80 sm:inline">
+              <span className="hidden bg-[#0c251c]/75 px-1 font-mono text-[10px] text-sky-200/80 sm:inline">
                 Z
               </span>
             </button>

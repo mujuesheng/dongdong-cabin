@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { type CharacterConfig } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -2107,6 +2108,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [sessionAnswered, setSessionAnswered] = useState<number>(0);
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
   const matchRewardGrantedRef = useRef<boolean>(false);
+  const questionAnsweredRef = useRef<boolean>(false);
   const matchRewardEligibleRef = useRef<boolean>(true);
   const runSlotConsumedRef = useRef<boolean>(false);
   const liveCoinsEarnedRef = useRef<number>(0);
@@ -2122,6 +2124,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   // Refresh saved wallet & stats whenever modal opens
   useEffect(() => {
     if (!open) return;
+    questionAnsweredRef.current = false;
     setSaveData(loadQuizSave());
     setHoneyCoins(getTownHoneyCoins());
     setLobbyFilter('all');
@@ -2138,6 +2141,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     const runsToday = curSave.rewardedDate === todayKey ? curSave.rewardedRunsToday : 0;
     const eligibleForReward = runsToday < DAILY_REWARDED_RUN_CAP;
     matchRewardGrantedRef.current = false;
+    questionAnsweredRef.current = false;
     matchRewardEligibleRef.current = eligibleForReward;
     runSlotConsumedRef.current = false;
     liveCoinsEarnedRef.current = 0;
@@ -2258,8 +2262,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
   const submitAnswer = useCallback(
     (chosenIndex: number | null, timedOut = false) => {
-      if (!currentQuestion || currentAnswer !== null) return;
+      if (!currentQuestion || currentAnswer !== null || questionAnsweredRef.current) return;
       if (chosenIndex !== null && eliminatedIndices.includes(chosenIndex)) return;
+      questionAnsweredRef.current = true;
 
       const isCorrect = !timedOut && chosenIndex === currentQuestion.correctIndex;
       const nextStreak = isCorrect ? streak + 1 : 0;
@@ -2350,6 +2355,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       finalizeMatch(records, score, maxStreak);
       return;
     }
+    questionAnsweredRef.current = false;
     setCurrentIndex((prev) => prev + 1);
     setCurrentAnswer(null);
     setEliminatedIndices([]);
@@ -2534,7 +2540,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         ref={modalRef}
         role="dialog"
         aria-modal="true"
-        aria-label="东东计科·福瑞刷题擂台"
+        aria-label={EDITION.isPureGame ? '福瑞计科·刷题擂台' : '东东计科·福瑞刷题擂台'}
         className="px-modal relative h-[min(95dvh,780px)] max-h-[96dvh] w-full max-w-5xl !bg-[#f8f3e8] !text-[#1f1b16]"
       >
         <KoiParticleOverlay ref={koiRef} />
@@ -2544,10 +2550,10 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="arcade" size={18} />
             <h2 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-wide text-[var(--px-head-fg)]">
-              东东计科 · 福瑞刷题擂台
+              {EDITION.isPureGame ? '福瑞计科' : '东东计科'} · 福瑞刷题擂台
             </h2>
             <span className="hidden sm:inline-flex shrink-0 items-center text-[11px] font-bold text-[#f6e6c4]/90">
-              · {character.nickname}
+              · {EDITION.isPureGame && character.nickname === '东东' ? '福瑞旅人' : character.nickname}
             </span>
           </div>
 
@@ -2569,6 +2575,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                 type="button"
                 onClick={() => {
                   soundEngine.playClick();
+                  questionAnsweredRef.current = false;
                   setPhase('lobby');
                 }}
                 className="px-btn shrink-0 whitespace-nowrap !px-2.5 !py-1 text-xs"
@@ -3214,69 +3221,69 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       );
                     })}
                   </div>
-
-                  {/* Corgi Instructor Editorial Explanation Card */}
-                  {currentAnswer && (() => {
-                    const reaction = getCorgiReaction(
-                      currentAnswer.isCorrect,
-                      currentAnswer.timedOut,
-                      streak
-                    );
-                    return (
-                      <div
-                        className={`border border-l-[3px] p-4 csquiz-pop-in ${
-                          currentAnswer.isCorrect
-                            ? 'border-[#b8d8c8] border-l-[#1e6b52] bg-[#eef6f2]'
-                            : 'border-[#dfb8b8] border-l-[#b83b3b] bg-[#fbf1f0]'
-                        }`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="space-y-1.5 flex-1 min-w-0">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                              <span className="inline-flex items-center gap-1.5 text-[13.5px] font-bold text-[#1f1b16]">
-                                <PixelUiIcon name={reaction.icon} size={15} />
-                                <span>{reaction.headline}</span>
-                              </span>
-                              {currentAnswer.isCorrect ? (
-                                <span className="text-xs font-semibold tabular-nums text-[#175440]">
-                                  +{currentAnswer.earnedPoints} 分（×
-                                  {currentAnswer.multiplierUsed.toFixed(
-                                    currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
-                                  )}
-                                  ）
-                                </span>
-                              ) : (
-                                <span className="text-xs font-semibold text-[#8f2d2d]">
-                                  正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[13px] leading-[1.75] text-[#2a251f]">
-                              <strong className="font-semibold text-[#1f1b16] mr-1">
-                                考点精析：
-                              </strong>
-                              {currentQuestion.explanation}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={handleNextQuestion}
-                            className="shrink-0 inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer self-end sm:self-center"
-                          >
-                            <span>
-                              {currentIndex + 1 >= questions.length ? '查看本轮成绩单' : '下一题 →'}
-                            </span>
-                            <span className="hidden sm:inline text-[11px] font-normal opacity-80">
-                              Enter
-                            </span>
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })()}
                 </div>
               </div>
+
+              {/* Sticky Compact Post-Answer Explanation & Next-Question Footer */}
+              {currentAnswer && (() => {
+                const reaction = getCorgiReaction(
+                  currentAnswer.isCorrect,
+                  currentAnswer.timedOut,
+                  streak
+                );
+                return (
+                  <div
+                    className={`shrink-0 border-t-2 px-4 py-2.5 sm:px-6 csquiz-pop-in ${
+                      currentAnswer.isCorrect
+                        ? 'border-[#1e6b52] bg-[#eef6f2]'
+                        : 'border-[#b83b3b] bg-[#fbf1f0]'
+                    }`}
+                  >
+                    <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-bold text-[#1f1b16]">
+                            <PixelUiIcon name={reaction.icon} size={14} />
+                            <span>{reaction.headline}</span>
+                          </span>
+                          {currentAnswer.isCorrect ? (
+                            <span className="text-xs font-semibold tabular-nums text-[#175440]">
+                              +{currentAnswer.earnedPoints} 分（×
+                              {currentAnswer.multiplierUsed.toFixed(
+                                currentAnswer.multiplierUsed % 1 === 0 ? 1 : 2
+                              )}
+                              ）
+                            </span>
+                          ) : (
+                            <span className="text-xs font-semibold text-[#8f2d2d]">
+                              正确答案：{OPTION_LETTERS[currentQuestion.correctIndex]}
+                            </span>
+                          )}
+                        </div>
+                        <p className="max-h-16 overflow-y-auto text-xs leading-relaxed text-[#2a251f]">
+                          <strong className="font-semibold text-[#1f1b16] mr-1">
+                            考点精析：
+                          </strong>
+                          {currentQuestion.explanation}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleNextQuestion}
+                        className="shrink-0 inline-flex items-center gap-2 bg-[#1e6b52] hover:bg-[#175440] text-[#faf6ee] px-4 py-2 text-xs sm:text-sm font-semibold transition-colors cursor-pointer self-end sm:self-center"
+                      >
+                        <span>
+                          {currentIndex + 1 >= questions.length ? '查看本轮成绩单' : '下一题 →'}
+                        </span>
+                        <span className="hidden sm:inline text-[11px] font-normal opacity-80">
+                          Enter
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           )}
 

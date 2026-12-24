@@ -397,7 +397,7 @@ function FoxDealerAvatar({ mood }: { mood: DealerMood }) {
           </>
         )}
       </svg>
-      <span className="absolute bottom-0.5 right-0.5 text-[9px] font-bold px-1 bg-[#451a03] text-[#fde047] border border-[#f59e0b]/70 leading-tight">
+      <span className="absolute bottom-0.5 right-0.5 text-[10px] font-bold px-1 bg-[#451a03] text-[#fde047] border border-[#f59e0b]/70 leading-tight">
         荷官
       </span>
     </div>
@@ -443,8 +443,8 @@ function PixelPlayingCard({
               <circle cx="22.5" cy="13.5" r="2.3" fill="#fde047" />
             </svg>
           </div>
-          <span className="absolute top-1 left-1.5 text-[9px] text-[#fde047] font-bold">✦</span>
-          <span className="absolute bottom-1 right-1.5 text-[9px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute top-1 left-1.5 text-[10px] text-[#fde047] font-bold">✦</span>
+          <span className="absolute bottom-1 right-1.5 text-[10px] text-[#fde047] font-bold">✦</span>
         </div>
       </div>
     );
@@ -489,7 +489,7 @@ function PixelPlayingCard({
             {card.suit}
           </span>
           {(card.rank === 'J' || card.rank === 'Q' || card.rank === 'K') && (
-            <span className="text-[9px] font-black tracking-wider mt-0.5 opacity-75">
+            <span className="text-[10px] font-black tracking-wider mt-0.5 opacity-75">
               {card.rank === 'K' ? 'KING' : card.rank === 'Q' ? 'QUEEN' : 'JACK'}
             </span>
           )}
@@ -973,7 +973,15 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
   // Deal a new hand
   const handleDeal = useCallback(() => {
-    if ((phase !== 'betting' && phase !== 'settled') || actionLockedRef.current) return;
+    if (
+      (phase !== 'betting' && phase !== 'settled') ||
+      (roundRef.current.phase !== 'betting' && roundRef.current.phase !== 'settled') ||
+      actionLockedRef.current
+    ) {
+      return;
+    }
+    // Synchronously transition phase before deducting stake so rapid double-clicks cannot double-charge
+    roundRef.current.phase = 'player_turn';
     clearScheduledTimers();
 
     const currentBalance = getTownHoneyCoins();
@@ -1205,6 +1213,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat) return;
+        if (showRules) {
+          soundEngine.playClick();
+          setShowRules(false);
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
@@ -1274,6 +1287,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [
     open,
+    showRules,
     phase,
     coins,
     canDoubleDown,
@@ -1316,8 +1330,11 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         <header className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="blackjack" size={24} className="!h-7 !w-7 shrink-0" />
-            <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
-              福瑞幸运 21 点 · 小镇茶馆牌局
+            <h2 className="flex min-w-0 items-baseline gap-1.5 whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
+              <span className="shrink-0">福瑞幸运 21 点</span>
+              <span className="hidden lg:inline shrink-0 text-xs font-bold opacity-85">
+                · 小镇茶馆牌局
+              </span>
             </h2>
           </div>
 

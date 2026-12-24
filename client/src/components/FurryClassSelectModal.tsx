@@ -407,7 +407,7 @@ export function FurryClassSelectModal({
             >
               <PixelUiIcon name="door" size={15} />
               <span>返回小屋</span>
-              <span className="hidden rounded-[2px] bg-black/30 px-1 py-0.5 font-mono text-[9px] opacity-80 sm:inline [@media(max-height:540px)]:hidden">
+              <span className="hidden rounded-[2px] bg-black/30 px-1 py-0.5 font-mono text-[10px] opacity-80 sm:inline [@media(max-height:540px)]:hidden">
                 ESC
               </span>
             </button>
@@ -501,7 +501,7 @@ export function FurryClassSelectModal({
                 {active && (
                   <span
                     style={{ backgroundColor: cls.badgeColor }}
-                    className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-[2px] border border-[var(--px-ink)] px-1 py-0.5 text-[9px] font-black leading-none text-slate-950"
+                    className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 rounded-[2px] border border-[var(--px-ink)] px-1 py-0.5 text-[10px] font-black leading-none text-slate-950"
                   >
                     <PixelUiIcon name="check" size={10} />
                     <span>已选</span>
@@ -522,7 +522,7 @@ export function FurryClassSelectModal({
                     <div className="flex items-center gap-1">
                       <span className="truncate text-sm font-black text-[var(--px-head-fg)]">{cls.name}</span>
                       {cls.maxHpBonus && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-rose-400/50 bg-rose-950/75 px-1 py-0.5 text-[9px] font-black leading-none text-rose-200">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-rose-400/50 bg-rose-950/75 px-1 py-0.5 text-[10px] font-black leading-none text-rose-200">
                           <span>+{cls.maxHpBonus}</span>
                           <PixelUiIcon name="heart" size={10} />
                         </span>
@@ -553,7 +553,7 @@ export function FurryClassSelectModal({
                         </span>
                       )}
                     </span>
-                    <span className="shrink-0 font-mono text-[9.5px] font-bold text-[var(--px-muted)]">
+                    <span className="shrink-0 font-mono text-[10px] font-bold text-[var(--px-muted)]">
                       {getClassWeaponCount(cls.id)}把
                     </span>
                   </div>
@@ -561,18 +561,18 @@ export function FurryClassSelectModal({
                     {cls.highlightWeapons.slice(0, 2).map((wName) => (
                       <span
                         key={wName}
-                        className="truncate rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 text-[9.5px] font-bold leading-none text-amber-200"
+                        className="truncate rounded-[2px] border border-[var(--px-card-border)] bg-[var(--px-card-bg)] px-1 py-0.5 text-[10px] font-bold leading-none text-amber-200"
                       >
                         {wName}
                       </span>
                     ))}
                     {cls.id === 'summoner' && (
-                      <span className="rounded-[2px] border border-emerald-400/45 bg-emerald-950/70 px-1 py-0.5 text-[9.5px] font-black leading-none text-emerald-200">
+                      <span className="rounded-[2px] border border-emerald-400/45 bg-emerald-950/70 px-1 py-0.5 text-[10px] font-black leading-none text-emerald-200">
                         召唤×{MAX_SUMMON_SLOTS}
                       </span>
                     )}
                     {cls.id === 'student' && (
-                      <span className="rounded-[2px] border border-amber-400/45 bg-amber-950/70 px-1 py-0.5 text-[9.5px] font-black leading-none text-amber-200">
+                      <span className="rounded-[2px] border border-amber-400/45 bg-amber-950/70 px-1 py-0.5 text-[10px] font-black leading-none text-amber-200">
                         全学科
                       </span>
                     )}
@@ -584,7 +584,7 @@ export function FurryClassSelectModal({
                   {classStat && classStat.clearCount > 0 ? (
                     <div
                       title={`最高连击 ${classStat.bestCombo} · 累计击败 ${classStat.totalEnemies} 名强敌`}
-                      className="flex items-center gap-1 rounded-[2px] border border-amber-400/35 bg-[#1a1326]/90 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-200 tabular-nums"
+                      className="flex items-center gap-1 rounded-[2px] border border-amber-400/35 bg-[#1a1326]/90 px-1.5 py-0.5 text-[10px] font-bold text-amber-200 tabular-nums"
                     >
                       <PixelUiIcon name="trophy" size={10} className="shrink-0" />
                       <span className="truncate">
@@ -611,7 +611,7 @@ export function FurryClassSelectModal({
                       </span>
                     </div>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--px-card-border)]/70 bg-[var(--px-badge-bg)]/70 px-1.5 py-0.5 text-[9.5px] font-bold text-[var(--px-muted)]">
+                    <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--px-card-border)]/70 bg-[var(--px-badge-bg)]/70 px-1.5 py-0.5 text-[10px] font-bold text-[var(--px-muted)]">
                       <PixelUiIcon name="compass" size={10} />
                       <span>待首通</span>
                     </span>
@@ -685,7 +685,7 @@ export function FurryClassSelectModal({
                     >
                       {preset.isRadiantPreset && <PixelUiIcon name="sparkle" size={10} />}
                       <span>{preset.name}</span>
-                      <span className="font-mono text-[9px] opacity-80">
+                      <span className="font-mono text-[10px] opacity-80">
                         {preset.bindings.length}锁
                       </span>
                     </button>
@@ -699,11 +699,7 @@ export function FurryClassSelectModal({
                     soundEngine.playClick();
                     updateBindings([]);
                   }}
-                  className={`rounded-[2px] border px-1.5 py-0.5 text-[10px] font-bold transition-all ${
-                    bindingRules.count > 0
-                      ? 'border-slate-500/80 bg-slate-900/90 text-slate-200 hover:border-slate-300 hover:text-white'
-                      : 'cursor-not-allowed border-slate-700/60 bg-slate-950/60 text-slate-500'
-                  }`}
+                  className="px-btn !min-h-0 !px-2 !py-0.5 text-[10px] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   清空
                 </button>
@@ -743,7 +739,7 @@ export function FurryClassSelectModal({
                           <span>{b.name}</span>
                         </span>
                         <span
-                          className="rounded-[2px] px-1 text-[9px] font-mono font-black"
+                          className="rounded-[2px] px-1 text-[10px] font-mono font-black"
                           style={{
                             color: active ? '#09080f' : b.accentHex,
                             backgroundColor: active ? b.accentHex : 'rgba(9,8,15,0.6)',
@@ -752,7 +748,7 @@ export function FurryClassSelectModal({
                           +{b.rewardBonusPct}%
                         </span>
                       </div>
-                      <span className="mt-0.5 text-[9.5px] leading-tight text-[var(--px-muted)]">
+                      <span className="mt-0.5 text-[10px] leading-tight text-[var(--px-muted)]">
                         {b.summary}
                       </span>
                     </button>
@@ -790,7 +786,7 @@ export function FurryClassSelectModal({
                     >
                       <PixelUiIcon name="honey" size={10} />
                       <span>{recipe.name}</span>
-                      <span className="font-mono text-[9px] text-amber-200">×{count}</span>
+                      <span className="font-mono text-[10px] text-amber-200">×{count}</span>
                     </button>
                   ))
                 ) : (
@@ -799,7 +795,7 @@ export function FurryClassSelectModal({
                   </span>
                 )}
                 {(townBonuses.dashCdPct > 0 || townBonuses.moveSpeedPct > 0) && (
-                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/60 bg-sky-950/75 px-1.5 py-0.5 text-[9.5px] font-black text-sky-200">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-sky-400/60 bg-sky-950/75 px-1.5 py-0.5 text-[10px] font-black text-sky-200">
                     <PixelUiIcon name="sparkle" size={11} />
                     <span>
                       冲刺-{townBonuses.dashCdPct}%/移速+{townBonuses.moveSpeedPct}%
@@ -807,7 +803,7 @@ export function FurryClassSelectModal({
                   </span>
                 )}
                 {townBonuses.hasMonument && (
-                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[9.5px] font-black text-amber-200">
+                  <span className="inline-flex items-center gap-1 rounded-[2px] border border-amber-400/70 bg-amber-950/80 px-1.5 py-0.5 text-[10px] font-black text-amber-200">
                     <PixelUiIcon name="crown" size={11} />
                     <span>金像+1心/+10%金</span>
                   </span>
@@ -930,7 +926,7 @@ export function FurryClassSelectModal({
                 >
                   <PixelUiIcon name="hall" size={15} />
                   <span>众神殿堂</span>
-                  <span className="rounded-[2px] bg-black/35 px-1 font-mono text-[9px] font-black text-amber-300">
+                  <span className="rounded-[2px] bg-black/35 px-1 font-mono text-[10px] font-black text-amber-300">
                     {hog.attunedCount}/{hog.total}
                   </span>
                 </button>
@@ -948,7 +944,7 @@ export function FurryClassSelectModal({
                 <PixelUiIcon name="skull" size={15} />
                 <span>无尽爬塔</span>
                 {careerStats.endlessBestFloor > 0 && (
-                  <span className="rounded-[2px] bg-black/35 px-1 font-mono text-[9px] font-black text-amber-200">
+                  <span className="rounded-[2px] bg-black/35 px-1 font-mono text-[10px] font-black text-amber-200">
                     F{careerStats.endlessBestFloor}
                   </span>
                 )}

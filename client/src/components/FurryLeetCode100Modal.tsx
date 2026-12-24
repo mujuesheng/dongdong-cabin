@@ -442,12 +442,26 @@ export function FurryLeetCode100Modal({
       setHoneyCoins(getTownHoneyCoins());
       setSessionAttempts(0);
       setSessionAcCount(0);
+      setSidebarOpenMobile(false);
     } else {
       activeSubmissionSeqRef.current += 1;
       setRunning(false);
       setReviewing(false);
+      setSidebarOpenMobile(false);
     }
   }, [open]);
+
+  // Auto-close mobile overlay drawer if viewport widens to desktop lg breakpoint
+  useEffect(() => {
+    if (!sidebarOpenMobile) return;
+    const onResize = () => {
+      if (window.innerWidth >= 1024) {
+        setSidebarOpenMobile(false);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [sidebarOpenMobile]);
 
   // Clean up timers & rAF on unmount
   useEffect(() => {
@@ -624,6 +638,7 @@ export function FurryLeetCode100Modal({
           repeatAcCount: nextRepeatCount,
         };
         saveRef.current = nextSave;
+        persistSave(nextSave);
         setSave(nextSave);
 
         const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
@@ -640,6 +655,7 @@ export function FurryLeetCode100Modal({
             acStreak: 0,
           };
           saveRef.current = nextSave;
+          persistSave(nextSave);
           setSave(nextSave);
         }
       }
@@ -676,6 +692,7 @@ export function FurryLeetCode100Modal({
           reviewedIds: [...prevReviewed, currentProblem.id],
         };
         saveRef.current = nextSave;
+        persistSave(nextSave);
         setSave(nextSave);
         const updatedCoins = addTownHoneyCoins(AI_REVIEW_BONUS_COIN);
         setHoneyCoins(updatedCoins);
@@ -1173,11 +1190,20 @@ export function FurryLeetCode100Modal({
         {/* ==================== EDITORIAL SURFACE (WARM PAPER CODING NOTEBOOK) ==================== */}
         <div className="editorial-surface min-h-0 flex-1 flex flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ==================== MOBILE WORKSPACE TABS (< 1024px) ==================== */}
-          <div className="flex lg:hidden items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5">
+          <div
+            className="flex lg:hidden items-center justify-between gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-3 py-1.5"
+            onClick={() => {
+              if (sidebarOpenMobile) setSidebarOpenMobile(false);
+            }}
+          >
             <div className="inline-flex border border-[#d8cebc] bg-[#fffdf8] text-xs">
               <button
                 type="button"
-                onClick={() => setMobilePane('problem')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMobilePane('problem');
+                  setSidebarOpenMobile(false);
+                }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                   mobilePane === 'problem'
                     ? 'bg-[#1e6b52] text-[#faf6ee]'
@@ -1189,7 +1215,11 @@ export function FurryLeetCode100Modal({
               </button>
               <button
                 type="button"
-                onClick={() => setMobilePane('editor')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMobilePane('editor');
+                  setSidebarOpenMobile(false);
+                }}
                 className={`inline-flex items-center gap-1 border-l border-[#d8cebc] px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                   mobilePane === 'editor'
                     ? 'bg-[#1e6b52] text-[#faf6ee]'
@@ -1214,7 +1244,14 @@ export function FurryLeetCode100Modal({
 
             {/* Mobile Drawer Sidebar */}
             {sidebarOpenMobile && (
-              <div className="absolute inset-0 z-40 flex lg:hidden">
+              <div
+                className="absolute inset-0 z-40 flex lg:hidden"
+                onMouseDown={(e) => {
+                  if (e.target === e.currentTarget) {
+                    setSidebarOpenMobile(false);
+                  }
+                }}
+              >
                 <div className="flex h-full w-72 max-w-[85vw] flex-col border-r border-[#cfc4b0] bg-[#f4eee2] shadow-lg">
                   <div className="flex items-center justify-between border-b border-[#dfd6c5] bg-[#ede5d5] px-3 py-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1f1b16]">
@@ -1232,8 +1269,11 @@ export function FurryLeetCode100Modal({
                   </div>
                   <div className="min-h-0 flex-1">{sidebarContent}</div>
                 </div>
-                <div
-                  className="flex-1 bg-[#18120c]/55"
+                <button
+                  type="button"
+                  aria-label="关闭题单抽屉背景"
+                  className="flex-1 bg-[#18120c]/55 cursor-pointer"
+                  onMouseDown={() => setSidebarOpenMobile(false)}
                   onClick={() => setSidebarOpenMobile(false)}
                 />
               </div>

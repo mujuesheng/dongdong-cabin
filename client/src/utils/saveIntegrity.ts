@@ -140,7 +140,8 @@ export function isManagedSaveKey(key: string): boolean {
     key.startsWith('furry_town_slot_data_') ||
     key.startsWith('furry_town_slot_backup_') ||
     key === 'furry_town_active_slot_v1' ||
-    key === 'furry_town_preview_target_v1'
+    key === 'furry_town_preview_target_v1' ||
+    key === 'furry_town_cloud_synced_at_v1'
   ) {
     return false;
   }

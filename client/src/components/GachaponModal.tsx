@@ -340,6 +340,13 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
           window.dispatchEvent(new Event('resize'));
           return;
         }
+        if (selectedShelfItem) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setSelectedShelfItem(null);
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         handleClose();
@@ -347,7 +354,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, handleClose]);
+  }, [open, selectedShelfItem, handleClose]);
 
   const triggerSpin = useCallback(
     (mode: 'single' | 'multi') => {
@@ -799,12 +806,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                           className="gacha-prize-pop relative flex min-w-0 cursor-pointer flex-col items-center border-2 p-2 text-center transition-transform hover:-translate-y-0.5"
                         >
                           {prize.isNew ? (
-                            <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fde047] px-1 py-0.5 text-[9px] text-[#3b210e]">
+                            <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fde047] px-1 py-0.5 text-[10px] text-[#3b210e]">
                               NEW
                             </span>
                           ) : (
                             prize.duplicateRefundCoins > 0 && (
-                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] px-1 py-0.5 text-[9px] text-[#78350f]">
+                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] px-1 py-0.5 text-[10px] text-[#78350f]">
                                 +{prize.duplicateRefundCoins} 重复返币
                               </span>
                             )
@@ -816,7 +823,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             {prize.item.name}
                           </span>
                           <span
-                            className="mt-1 border px-1.5 py-0.5 text-[9px] font-black"
+                            className="mt-1 border px-1.5 py-0.5 text-[10px] font-black"
                             style={{
                               backgroundColor: rm.bgColor,
                               borderColor: rm.borderColor,
@@ -929,7 +936,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                                 {leg.name}
                               </span>
                               {owned && (
-                                <span className="px-badge shrink-0 border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[9px] text-[#14532d]">
+                                <span className="px-badge shrink-0 border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[10px] text-[#14532d]">
                                   已拥有
                                 </span>
                               )}
@@ -997,7 +1004,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
             {/* Collection Progress Bar */}
             <div className="px-bar mt-2.5 h-3 w-full">
               <div
-                className="px-bar-fill bg-gradient-to-r from-rose-400 via-amber-400 to-purple-500 transition-all duration-300"
+                className="px-bar-fill bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 transition-all duration-300"
                 style={{ width: `${(ownedUniqueCount / GACHA_ITEMS.length) * 100}%` }}
               />
             </div>
@@ -1118,7 +1125,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
 
                       <div className="flex flex-col items-end gap-1">
                         <span
-                          className="border px-1.5 py-0.5 text-[9px] font-black"
+                          className="border px-1.5 py-0.5 text-[10px] font-black"
                           style={
                             owned
                               ? {

@@ -1625,8 +1625,13 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       const overlayLocked =
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"], .px-modal'));
-      if (overlayLocked && s.keys.size > 0) {
-        s.keys.clear();
+      if (overlayLocked || activeCutscene.active) {
+        if (s.keys.size > 0) {
+          s.keys.clear();
+        }
+        s.pathQueue = [];
+        s.pendingEnterZoo = false;
+        s.walking = false;
       }
       let vx = 0;
       let vy = 0;
@@ -1781,7 +1786,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, []);
 
+  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (
+      document.documentElement.dataset.titleScreenOpen === 'true' ||
+      hasExternalModalOpen() ||
+      getActiveStoryCutscene().active
+    ) {
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;

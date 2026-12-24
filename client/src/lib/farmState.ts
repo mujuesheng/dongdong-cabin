@@ -1024,6 +1024,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
   let wateredCount = growthRes.ticked ? 1 : 0;
   let harvestedCount = 0;
   let netCoinsDelta = 0;
+  let walletCommittedDelta = 0;
   let recordedOneHarvest = false;
   const events: AutoFarmEvent[] = [];
 
@@ -1039,17 +1040,21 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     if (useDirectRecord) {
       const res = recordFarmHarvest(crop.id, bonusCoins, { skipArcadeMultiplier: true });
       coinsEarned = res.coinsEarned;
-      simCoins = res.coinsTotal;
+      simCoins += coinsEarned;
       recordedOneHarvest = true;
+      let actualSeedDeduct = 0;
       if (simCoins >= desiredSeed.seedCost) {
         replantedCrop = desiredSeed;
         seedCostSpent = desiredSeed.seedCost;
+        simCoins -= seedCostSpent;
         if (seedCostSpent > 0) {
-          simCoins = addTownHoneyCoins(-seedCostSpent, { skipArcadeMultiplier: true });
+          const afterDeduct = addTownHoneyCoins(-seedCostSpent, { skipArcadeMultiplier: true });
+          actualSeedDeduct = res.coinsTotal - afterDeduct;
         }
       } else {
         replantedCrop = starterCrop;
       }
+      walletCommittedDelta += coinsEarned - actualSeedDeduct;
     } else {
       simCoins += coinsEarned;
       if (simCoins >= desiredSeed.seedCost) {
@@ -1135,7 +1140,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
 
   // Commit any batched wallet delta cleanly in one write
   let finalCoins = getTownHoneyCoins();
-  const walletDelta = simCoins - finalCoins;
+  const walletDelta = netCoinsDelta - walletCommittedDelta;
   if (walletDelta !== 0) {
     finalCoins = addTownHoneyCoins(walletDelta, { skipArcadeMultiplier: true });
   }

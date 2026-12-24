@@ -331,6 +331,15 @@ export function saveCustomMural(grid: string[]): void {
 }
 
 /**
+ * Invalidates the in-memory mural cache so the next read/render reloads from
+ * `localStorage` (e.g. after save-slot switches, JSON backup restore, or cloud sync).
+ */
+export function invalidateCustomMuralCache(): void {
+  cacheInitialized = false;
+  cachedMural = null;
+}
+
+/**
  * Removes the saved mural from `localStorage` and clears the in-memory cache.
  */
 export function clearCustomMural(): void {

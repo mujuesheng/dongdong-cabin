@@ -1417,6 +1417,7 @@ export function FurryBubbleShooterModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1430,6 +1431,7 @@ export function FurryBubbleShooterModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1470,6 +1472,15 @@ export function FurryBubbleShooterModal({
         e.preventDefault();
         s.keys.right = true;
       } else if (e.key === ' ') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (e.repeat) return;
         if (s.phase === 'playing') {
@@ -1478,6 +1489,16 @@ export function FurryBubbleShooterModal({
           startStageRun(0);
         }
       } else if (e.key === 'Enter' || e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        if (
+          e.key === 'Enter' &&
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (s.phase === 'playing') {
           fireBubble();
@@ -2710,7 +2731,7 @@ export function FurryBubbleShooterModal({
                               {st.number}. {st.name}
                             </span>
                           </div>
-                          <div className="text-[9px] text-slate-300">{st.subtitle}</div>
+                          <div className="text-[10px] text-slate-300">{st.subtitle}</div>
                         </button>
                       );
                     })}
@@ -3027,7 +3048,7 @@ export function FurryBubbleShooterModal({
                     <PixelUiIcon name={curBubbleMeta.icon} size={12} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[9px] leading-tight text-[var(--px-muted)]">当前球</div>
+                    <div className="text-[10px] leading-tight text-[var(--px-muted)]">当前球</div>
                     <div className="truncate text-[10px] font-black leading-tight text-white">
                       {curBubbleMeta.name}
                     </div>
@@ -3041,7 +3062,7 @@ export function FurryBubbleShooterModal({
                     <PixelUiIcon name={nextBubbleMeta.icon} size={12} />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[9px] leading-tight text-[var(--px-muted)]">下颗球</div>
+                    <div className="text-[10px] leading-tight text-[var(--px-muted)]">下颗球</div>
                     <div className="truncate text-[10px] font-bold leading-tight text-slate-200">
                       {nextBubbleMeta.name}
                     </div>
@@ -3140,7 +3161,7 @@ export function FurryBubbleShooterModal({
                           {st.number}. {st.name}
                         </span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-amber-300">
                         <span>+{st.baseCoins}</span>
                         <PixelUiIcon name="honey" size={10} />
                       </span>
@@ -3160,7 +3181,7 @@ export function FurryBubbleShooterModal({
                     <InfinityIcon className="h-3 w-3 shrink-0" />
                     <span className="truncate">无尽模式 · 星光海</span>
                   </span>
-                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                  <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-amber-300">
                     <span>每2500分+15</span>
                     <PixelUiIcon name="honey" size={10} />
                   </span>

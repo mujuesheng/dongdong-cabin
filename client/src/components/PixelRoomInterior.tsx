@@ -121,6 +121,7 @@ interface PixelRoomInteriorProps {
   onOpenGuide?: () => void;
   onOpenDailyQuests?: () => void;
   onOpenCSQuiz?: () => void;
+  onOpenGaokaoAcademy?: () => void;
   onOpenPomodoro?: () => void;
   onOpenMuralStudio?: () => void;
   onOpenDailyNews?: () => void;
@@ -616,6 +617,7 @@ export function PixelRoomInterior({
   onOpenGuide,
   onOpenDailyQuests: _onOpenDailyQuests,
   onOpenCSQuiz,
+  onOpenGaokaoAcademy,
   onOpenPomodoro,
   onOpenMuralStudio,
   onOpenDailyNews,
@@ -3360,20 +3362,34 @@ export function PixelRoomInterior({
                     <span>游艺厅</span>
                   </button>
                 )}
-                {(onOpenCSQuiz || onOpenArcade) && (
+                {onOpenGaokaoAcademy && (
                   <button
                     type="button"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       soundEngine.playClick();
-                      if (onOpenCSQuiz) onOpenCSQuiz();
-                      else onOpenArcade?.();
+                      onOpenGaokaoAcademy();
                     }}
-                    title="进入计科竞答与高考六科通关学院"
+                    title="进入高考六科通关学院"
                     className="px-tile-btn"
                   >
                     <PixelUiIcon name="book" size={20} />
-                    <span>计科·高考六科</span>
+                    <span>高考六科</span>
+                  </button>
+                )}
+                {onOpenCSQuiz && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      soundEngine.playClick();
+                      onOpenCSQuiz();
+                    }}
+                    title="进入计科知识竞答擂台"
+                    className="px-tile-btn"
+                  >
+                    <PixelUiIcon name="trophy" size={20} />
+                    <span>计科竞答</span>
                   </button>
                 )}
                 {EDITION.hasStudyFeatures && (

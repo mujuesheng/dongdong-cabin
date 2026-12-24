@@ -263,7 +263,15 @@ export function GlobalModalFullscreenEnhancer() {
       }
       syncFullscreenBackdrop(modal, next);
       const targetBtn = btn ?? modal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-      if (targetBtn) syncButtonState(targetBtn, next);
+      if (targetBtn) {
+        syncButtonState(targetBtn, next);
+        if (document.activeElement === targetBtn) {
+          targetBtn.blur();
+          if (modal.tabIndex >= 0 || modal.hasAttribute('tabindex')) {
+            modal.focus({ preventScroll: true });
+          }
+        }
+      }
       try {
         soundEngine.playClick();
       } catch {

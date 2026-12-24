@@ -338,7 +338,7 @@ function CreamPieRouletteWheel({
             ? 'bg-rose-500/45 scale-125'
             : hit === false
               ? 'bg-emerald-400/35 scale-110'
-              : 'bg-amber-500/30 animate-pulse'
+              : 'bg-amber-500/30'
         }`}
       />
       <svg
@@ -472,8 +472,8 @@ function TavernPlayingCard({
     size === 'sm'
       ? 'w-11 h-16 text-xs'
       : size === 'lg'
-        ? 'w-16 h-[86px] sm:w-[68px] sm:h-[92px] [[data-px-fullscreen=true]_&]:sm:w-20 [[data-px-fullscreen=true]_&]:sm:h-28 text-sm [[data-px-fullscreen=true]_&]:text-base'
-        : 'w-13 h-18 sm:w-14 sm:h-20 [[data-px-fullscreen=true]_&]:sm:w-16 [[data-px-fullscreen=true]_&]:sm:h-24 text-sm';
+        ? 'w-[52px] h-[72px] sm:w-[56px] sm:h-[78px] [[data-px-fullscreen=true]_&]:lg:w-20 [[data-px-fullscreen=true]_&]:lg:h-28 text-xs sm:text-sm [[data-px-fullscreen=true]_&]:lg:text-base'
+        : 'w-14 h-[80px] sm:w-[58px] sm:h-[84px] [[data-px-fullscreen=true]_&]:lg:w-16 [[data-px-fullscreen=true]_&]:lg:h-24 text-xs sm:text-sm';
 
   if (faceDown || !card) {
     return (
@@ -484,7 +484,7 @@ function TavernPlayingCard({
         <div className="flex flex-col items-center justify-center opacity-85">
           <PixelUiIcon name="paw" size={size === 'sm' ? 14 : 18} />
           {size !== 'sm' && (
-            <span className="text-[8px] font-bold tracking-widest text-amber-300/80 uppercase mt-0.5">
+            <span className="text-[10px] font-bold tracking-widest text-amber-300/80 uppercase mt-0.5">
               LIAR
             </span>
           )}
@@ -498,8 +498,8 @@ function TavernPlayingCard({
 
   const rankStyle = isJoker
     ? {
-        bg: 'from-amber-100 via-yellow-50 to-fuchsia-100',
-        text: 'text-fuchsia-800',
+        bg: 'from-amber-100 via-yellow-50 to-amber-200',
+        text: 'text-amber-900',
         icon: 'sparkle' as PixelUiIconName,
         isSpade: false,
         corner: '★',
@@ -568,13 +568,13 @@ function TavernPlayingCard({
       {/* Center emblem */}
       <div className={`flex flex-col items-center justify-center my-auto ${rankStyle.text}`}>
         {rankStyle.icon ? (
-          <PixelUiIcon name={rankStyle.icon} size={size === 'lg' ? 20 : 15} />
+          <PixelUiIcon name={rankStyle.icon} size={size === 'lg' ? 18 : 13} />
         ) : rankStyle.isSpade ? (
-          <PixelSpadeGlyph size={size === 'lg' ? 20 : 15} />
+          <PixelSpadeGlyph size={size === 'lg' ? 18 : 13} />
         ) : null}
         <span
-          className={`font-black tracking-tight mt-0.5 ${rankStyle.text} ${
-            size === 'lg' ? 'text-xs [[data-px-fullscreen=true]_&]:text-sm' : 'text-[10px]'
+          className={`font-black tracking-tight leading-none mt-0.5 ${rankStyle.text} ${
+            size === 'lg' ? 'text-[11px] sm:text-xs [[data-px-fullscreen=true]_&]:text-sm' : 'text-[10px]'
           }`}
         >
           {isJoker ? 'JOKER' : card.rank}
@@ -584,18 +584,18 @@ function TavernPlayingCard({
       {/* Bottom status / corner */}
       <div className="w-full flex items-center justify-center">
         {revealStatus === 'bluff' ? (
-          <span className="px-1 py-0.5 bg-rose-600 text-white text-[9px] font-bold leading-none">
+          <span className="px-1 py-0.5 bg-rose-600 text-white text-[10px] font-bold leading-none">
             × 假牌
           </span>
         ) : revealStatus === 'valid' ? (
-          <span className="px-1 py-0.5 bg-emerald-600 text-white text-[9px] font-bold leading-none">
+          <span className="px-1 py-0.5 bg-emerald-600 text-white text-[10px] font-bold leading-none">
             ✓ 真牌
           </span>
         ) : size === 'lg' && targetRank ? (
           <span
-            className={`px-1.5 py-0.5 text-[9px] font-bold leading-none ${
+            className={`px-1.5 py-0.5 text-[10px] font-bold leading-none ${
               isJoker
-                ? 'bg-fuchsia-600 text-white'
+                ? 'bg-amber-700 text-amber-50'
                 : isValid
                   ? 'bg-emerald-600/90 text-white'
                   : 'bg-stone-700/15 text-stone-600'
@@ -604,7 +604,7 @@ function TavernPlayingCard({
             {isJoker ? '通配' : isValid ? '目标牌' : '虚牌'}
           </span>
         ) : (
-          <span className={`text-[9px] font-bold opacity-60 ${rankStyle.text}`}>
+          <span className={`text-[10px] font-bold opacity-60 ${rankStyle.text}`}>
             {rankStyle.corner}
           </span>
         )}
@@ -626,12 +626,14 @@ function RivalSeatPanel({
   isAccused,
   isRouletteTarget,
   position,
+  compact = false,
 }: {
   seat: SeatState;
   isTurn: boolean;
   isAccused: boolean;
   isRouletteTarget: boolean;
   position: 'left' | 'top' | 'right';
+  compact?: boolean;
 }) {
   const bubbleColor =
     seat.bubbleTone === 'splat'
@@ -646,17 +648,21 @@ function RivalSeatPanel({
 
   return (
     <div
-      className={`relative flex ${
-        position === 'top' ? 'flex-col sm:flex-row-reverse sm:items-center sm:gap-2' : 'flex-col items-center'
-      } items-center transition-all duration-200 ${
+      className={`relative flex min-w-0 ${
+        compact
+          ? 'w-full flex-col items-stretch'
+          : position === 'top'
+            ? 'flex-col sm:flex-row-reverse sm:items-center sm:gap-2 items-center'
+            : 'flex-col items-center'
+      } transition-all duration-200 ${
         seat.eliminated ? 'opacity-55 grayscale-[0.45]' : ''
       }`}
     >
-      {/* Speech / Reaction Bubble */}
-      {seat.bubble && (
+      {/* Speech / Reaction Bubble (wide desktop floats outside card; compact 3-col strip embeds neatly inside card below!) */}
+      {!compact && seat.bubble && (
         <div
-          className={`z-20 max-w-[175px] sm:max-w-[210px] px-2 py-0.5 border-2 text-[11px] font-semibold leading-snug text-center shadow-[3px_3px_0_rgba(0,0,0,0.65)] ${
-            position === 'top' ? 'mb-1 sm:mb-0' : 'mb-1'
+          className={`z-20 max-w-[180px] sm:max-w-[210px] px-2 py-0.5 border-2 text-[11px] font-semibold leading-snug text-center shadow-[3px_3px_0_rgba(0,0,0,0.65)] ${
+            position === 'top' ? 'mb-1 sm:mb-0' : isTurn ? 'mb-2.5' : 'mb-1'
           } liars-pop-in ${bubbleColor}`}
         >
           {seat.bubble}
@@ -665,34 +671,33 @@ function RivalSeatPanel({
 
       {/* Seat Card */}
       <div
-        className={`relative w-[138px] sm:w-[158px] [[data-px-fullscreen=true]_&]:sm:w-[180px] border-2 px-2 py-1 transition-all duration-200 ${
+        className={`relative min-w-0 ${
+          compact
+            ? 'w-full'
+            : position === 'top'
+              ? 'w-full sm:w-auto sm:min-w-[184px] md:min-w-[206px]'
+              : 'w-full lg:w-[178px] [[data-px-fullscreen=true]_&]:lg:w-[196px]'
+        } border-2 px-2 py-1 transition-all duration-200 ${
           isRouletteTarget
-            ? 'border-rose-400 bg-[#3a1219] shadow-[4px_4px_0_rgba(0,0,0,0.75)] scale-[1.03]'
+            ? 'border-rose-400 bg-[#3a1219] shadow-[4px_4px_0_rgba(0,0,0,0.75)]'
             : isTurn
-              ? 'border-amber-300 bg-[#3a2013] shadow-[4px_4px_0_rgba(0,0,0,0.75)] scale-[1.03]'
+              ? 'border-amber-300 bg-[#3a2013] shadow-[4px_4px_0_rgba(0,0,0,0.75)]'
               : isAccused
                 ? 'border-orange-400/90 bg-[#331b12] shadow-[3px_3px_0_rgba(0,0,0,0.7)]'
                 : 'border-amber-900/80 bg-[#23130c] shadow-[3px_3px_0_rgba(0,0,0,0.65)]'
         }`}
       >
-        {/* Active turn pill */}
-        {isTurn && !seat.eliminated && (
-          <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[9px] font-black tracking-wide whitespace-nowrap shadow-[2px_2px_0_#2b150a]">
-            思考中…
-          </div>
-        )}
-
-        {/* Beginner Bluff Tell Sweat Drop */}
+        {/* Beginner Bluff Tell Sweat Drop (contained inside upper-right corner so scroll never clips it) */}
         {seat.showSweatTell && !seat.eliminated && (
           <div
-            className="absolute -top-2 -right-2 w-6 h-6 bg-sky-950 border-2 border-sky-300 flex items-center justify-center shadow-[2px_2px_0_rgba(0,0,0,0.7)] animate-bounce"
+            className="absolute top-0.5 right-0.5 z-20 w-5 h-5 bg-sky-950 border border-sky-300 flex items-center justify-center shadow-[1px_1px_0_rgba(0,0,0,0.7)] animate-bounce"
             title="似乎有点心虚冒冷汗…"
           >
-            <PixelUiIcon name="rain" size={14} />
+            <PixelUiIcon name="rain" size={12} />
           </div>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Avatar */}
           <div className="relative shrink-0">
             <StorySpeakerPortrait
@@ -709,7 +714,7 @@ function RivalSeatPanel({
             />
             {seat.eliminated && (
               <span
-                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[9px] font-black text-white"
+                className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#281308] bg-rose-700 text-[10px] font-black text-white"
                 title="已被奶油派淘汰"
               >
                 ×
@@ -719,22 +724,29 @@ function RivalSeatPanel({
 
           {/* Info */}
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] sm:text-xs font-extrabold text-amber-100 truncate">
-              {seat.shortName}
-            </div>
-            <div className="flex items-center gap-1.5 mt-0.5 text-[10px]">
-              {seat.eliminated ? (
-                <span className="text-rose-300 font-bold">已出局</span>
-              ) : seat.hand.length === 0 ? (
-                <span className="text-emerald-300 font-bold">✦ 已出完</span>
-              ) : (
-                <span className="text-amber-200/90 font-semibold">
-                  ◆ {seat.hand.length} 张
+            <div className="flex items-center justify-between gap-1 min-w-0">
+              <span className="text-[11px] sm:text-xs font-extrabold text-amber-100 truncate">
+                {seat.shortName}
+              </span>
+              {isTurn && !seat.eliminated && (
+                <span className="shrink-0 px-1 py-[1px] border border-[#2b150a] bg-amber-400 text-[#2b150a] text-[10px] font-black leading-none whitespace-nowrap">
+                  思考中…
                 </span>
               )}
-              <span className="text-amber-500/70">·</span>
+            </div>
+            <div className="flex items-center gap-1 mt-0.5 text-[10px] whitespace-nowrap">
+              {seat.eliminated ? (
+                <span className="text-rose-300 font-bold whitespace-nowrap">已出局</span>
+              ) : seat.hand.length === 0 ? (
+                <span className="text-emerald-300 font-bold whitespace-nowrap">✦ 已出完</span>
+              ) : (
+                <span className="text-amber-200/90 font-semibold whitespace-nowrap shrink-0">
+                  ◆ {seat.hand.length}张
+                </span>
+              )}
+              <span className="text-amber-500/70 shrink-0">·</span>
               <span
-                className={`font-bold ${
+                className={`font-bold whitespace-nowrap shrink-0 ${
                   seat.chambersUsed >= 4
                     ? 'text-rose-400'
                     : seat.chambersUsed >= 2
@@ -781,10 +793,22 @@ function RivalSeatPanel({
           </div>
         </div>
 
-        {position === 'top' && isAccused && !seat.eliminated && (
-          <div className="mt-1 text-center text-[9px] font-bold text-orange-300">
-            ▲ 刚刚扣牌出牌
+        {compact && seat.bubble ? (
+          <div
+            title={seat.bubble}
+            className={`mt-1 truncate border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${bubbleColor}`}
+          >
+            {seat.bubble}
           </div>
+        ) : (
+          !compact &&
+          position === 'top' &&
+          isAccused &&
+          !seat.eliminated && (
+            <div className="mt-1 text-center text-[10px] font-bold text-orange-300">
+              ▲ 刚刚扣牌出牌
+            </div>
+          )
         )}
       </div>
     </div>
@@ -1062,12 +1086,18 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const historyIdRef = useRef(1);
   const timersRef = useRef<number[]>([]);
   const matchTokenRef = useRef(0);
+  const phaseRef = useRef<GamePhase>(phase);
   const seatsRef = useRef<SeatState[]>(seats);
   const lastPlayRef = useRef<TablePlay | null>(lastPlay);
   const targetRankRef = useRef<TargetRank>(targetRank);
   const roundNumberRef = useRef<number>(roundNumber);
   const totalPlayedRef = useRef<number>(totalPlayedThisRound);
   const isFreePracticeRef = useRef<boolean>(isFreePractice);
+
+  const setPhaseSync = useCallback((next: GamePhase) => {
+    phaseRef.current = next;
+    setPhase(next);
+  }, []);
 
   seatsRef.current = seats;
   lastPlayRef.current = lastPlay;
@@ -1113,7 +1143,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
-      setPhase('lobby');
+      setPhaseSync('lobby');
       setShowRules(false);
       setChallengeState(null);
       setRouletteState(null);
@@ -1126,7 +1156,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       clearAllTimers();
       matchTokenRef.current += 1;
     }
-  }, [open, clearAllTimers]);
+  }, [open, clearAllTimers, setPhaseSync]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -1257,7 +1287,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       setRouletteState(null);
       setIsAutoResolving(false);
       setCurrentTurn(resolvedStarter);
-      setPhase('round_intro');
+      setPhaseSync('round_intro');
       setStats((prev) => ({ ...prev, roundsPlayed: prev.roundsPlayed + 1 }));
 
       const meta = TARGET_RANK_META[nextTarget];
@@ -1267,7 +1297,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       soundEngine.playDoorOpen();
 
       scheduleTimeout(() => {
-        setPhase('playing');
+        setPhaseSync('playing');
         const starterName = dealtSeats[resolvedStarter]?.shortName ?? '你';
         setTableNotice(
           resolvedStarter === 0
@@ -1276,12 +1306,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         );
       }, 1150);
     },
-    [scheduleTimeout]
+    [scheduleTimeout, setPhaseSync]
   );
 
   /** Enter a selected table from the lobby */
   const handleStartMatch = useCallback(
     (tableId: DifficultyId, freeMode = false) => {
+      // Synchronous guard prevents rapid double-click on lobby table / "再来一局" from deducting entryFee twice
+      if (phaseRef.current !== 'lobby' && phaseRef.current !== 'match_over') return;
+
       const table = TABLES.find((t) => t.id === tableId) ?? TABLES[0];
       const currentCoins = getTownHoneyCoins();
 
@@ -1291,6 +1324,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         return;
       }
 
+      phaseRef.current = 'round_intro';
       clearAllTimers();
       matchTokenRef.current += 1;
 
@@ -1334,7 +1368,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       const hitChance = 1 / remainingChambers;
       const isHit = Math.random() < hitChance;
 
-      setPhase('roulette');
+      setPhaseSync('roulette');
       setRouletteState({
         targetSeatIdx: loserIdx,
         chamberBefore,
@@ -1447,7 +1481,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           if (!playerAlive) {
             setMatchWinnerIdx(alive[0]?.index ?? 1);
             setRewardJustWon(0);
-            setPhase('match_over');
+            setPhaseSync('match_over');
             setTableNotice('× 你糊了一脸甜丝丝的奶油派！擦干净脸再来复仇吧！');
             return;
           }
@@ -1472,7 +1506,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             setSessionWins((w) => w + 1);
             setRewardJustWon(prize);
             setMatchWinnerIdx(0);
-            setPhase('match_over');
+            setPhaseSync('match_over');
             soundEngine.playSecretUnlock();
             triggerBurst('confetti');
             koiRef.current?.victoryShower(0.5, 0.7, 32);
@@ -1494,7 +1528,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         }, 1650);
       }, 900);
     },
-    [pushHistory, scheduleTimeout, startNewRound, triggerBurst]
+    [pushHistory, scheduleTimeout, setPhaseSync, startNewRound, triggerBurst]
   );
 
   /** Challenge resolution: flip the previous face-down play and decide who spins roulette */
@@ -1515,7 +1549,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       soundEngine.playDash();
       koiRef.current?.electricHit(0.5, 0.45, '#f43f5e', 10);
       setIsAutoResolving(false);
-      setPhase('revealing');
+      setPhaseSync('revealing');
       setSelectedCardIds([]);
       setChallengeState({
         challengerIdx,
@@ -1924,7 +1958,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
     clearAllTimers();
     matchTokenRef.current += 1;
     setCoins(getTownHoneyCoins());
-    setPhase('lobby');
+    setPhaseSync('lobby');
     setChallengeState(null);
     setRouletteState(null);
     setIsAutoResolving(false);
@@ -2087,13 +2121,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         )}
 
         {/* Body Content */}
-        <div
-          className={`relative z-10 flex-1 min-h-0 overflow-y-auto ${
-            phase === 'lobby' || showRules || rouletteState
-              ? ''
-              : '[@media(min-height:740px)]:overflow-hidden'
-          }`}
-        >
+        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto">
           {phase === 'lobby' ? (
             /* ========================= TAVERN LOBBY ========================= */
             <div className="p-2.5 sm:p-3 flex flex-col gap-2.5 [[data-px-fullscreen=true]_&]:mx-auto [[data-px-fullscreen=true]_&]:max-w-6xl [[data-px-fullscreen=true]_&]:p-5 [[data-px-fullscreen=true]_&]:gap-4">
@@ -2282,9 +2310,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             </div>
           ) : (
             /* ========================= ACTIVE TAVERN TABLE ========================= */
-            <div className="p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-4 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:gap-3 h-full justify-between">
-              {/* Top Seat: Corgi (seat 2) */}
-              <div className="flex justify-center shrink-0">
+            <div className="p-2 [[data-px-fullscreen=true]_&]:lg:p-3.5 flex flex-col gap-1.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5 min-h-full">
+              {/* Top Seat: Corgi (seat 2) on wide desktop; compact 3-seat rival strip below lg so entire table fits above the fold! */}
+              <div className="hidden lg:flex justify-center shrink-0">
                 {seats[2] && (
                   <RivalSeatPanel
                     seat={seats[2]}
@@ -2296,9 +2324,26 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                 )}
               </div>
 
+              {/* Compact 3-rival single row below lg (bubbles embed cleanly inside each card — zero seat overlap!) */}
+              <div className="grid lg:hidden grid-cols-3 gap-1.5 shrink-0">
+                {[1, 2, 3].map((idx) =>
+                  seats[idx] ? (
+                    <RivalSeatPanel
+                      key={idx}
+                      seat={seats[idx]}
+                      isTurn={phase === 'playing' && currentTurn === idx}
+                      isAccused={lastPlay?.seatIndex === idx}
+                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === idx}
+                      position={idx === 1 ? 'left' : idx === 3 ? 'right' : 'top'}
+                      compact
+                    />
+                  ) : null
+                )}
+              </div>
+
               {/* Middle Row: Left Seat (Fox, seat 1) + Center Felt Table + Right Seat (Wolf, seat 3) */}
-              <div className="grid grid-cols-1 lg:grid-cols-[164px_1fr_164px] [[data-px-fullscreen=true]_&]:lg:grid-cols-[204px_1fr_204px] items-center gap-2 [[data-px-fullscreen=true]_&]:gap-4 flex-1 min-h-0">
-                {/* Left Seat (Desktop left, Mobile side-by-side wrapper handled neatly) */}
+              <div className="grid grid-cols-1 lg:grid-cols-[184px_1fr_184px] [[data-px-fullscreen=true]_&]:lg:grid-cols-[204px_1fr_204px] items-center gap-2 [[data-px-fullscreen=true]_&]:gap-4 flex-1 min-h-0">
+                {/* Left Seat (Desktop left) */}
                 <div className="hidden lg:flex justify-center">
                   {seats[1] && (
                     <RivalSeatPanel
@@ -2311,41 +2356,19 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   )}
                 </div>
 
-                {/* Mobile/Tablet row for seat 1 & seat 3 */}
-                <div className="flex lg:hidden items-center justify-around gap-2">
-                  {seats[1] && (
-                    <RivalSeatPanel
-                      seat={seats[1]}
-                      isTurn={phase === 'playing' && currentTurn === 1}
-                      isAccused={lastPlay?.seatIndex === 1}
-                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 1}
-                      position="left"
-                    />
-                  )}
-                  {seats[3] && (
-                    <RivalSeatPanel
-                      seat={seats[3]}
-                      isTurn={phase === 'playing' && currentTurn === 3}
-                      isAccused={lastPlay?.seatIndex === 3}
-                      isRouletteTarget={phase === 'roulette' && rouletteState?.targetSeatIdx === 3}
-                      position="right"
-                    />
-                  )}
-                </div>
-
                 {/* CENTER CANDLELIT FELT TABLE */}
-                <div className="relative border-[4px] border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-4 h-full min-h-[168px] flex flex-col items-center justify-between shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
+                <div className="relative overflow-hidden border-[4px] border-[#6b3c1e] bg-gradient-to-b from-[#173f2d] via-[#123324] to-[#0d241a] p-1.5 sm:p-2 [[data-px-fullscreen=true]_&]:lg:p-3.5 w-full h-full min-h-[136px] sm:min-h-[144px] flex flex-col items-center justify-between gap-1 shadow-[inset_0_0_0_2px_#2a170b,4px_4px_0_rgba(0,0,0,0.65)]">
                   {/* Decorative Inner Gold Trim */}
-                  <div className="pointer-events-none absolute inset-2 border-2 border-amber-400/25" />
+                  <div className="pointer-events-none absolute inset-1.5 border-2 border-amber-400/25" />
 
                   {/* Corner Candles */}
-                  <PixelCandle className="absolute -top-4 left-3 opacity-90" />
-                  <PixelCandle className="absolute -top-4 right-3 opacity-90" />
+                  <PixelCandle className="pointer-events-none absolute top-1 left-1.5 scale-75 opacity-85" />
+                  <PixelCandle className="pointer-events-none absolute top-1 right-1.5 scale-75 opacity-85" />
 
                   {/* Top Plaque: Round + Remaining Cards Cue + Target Card + Pot */}
-                  <div className="relative z-10 w-full flex flex-wrap items-center justify-between gap-1.5 px-1.5">
+                  <div className="relative z-10 shrink-0 w-full flex flex-wrap items-center justify-between gap-1.5 px-5">
                     <div
-                      className={`px-plate inline-flex items-center gap-1.5 text-[11px] tabular-nums ${
+                      className={`px-plate inline-flex items-center gap-1.5 text-[11px] tabular-nums whitespace-nowrap ${
                         overMaxTruthAlert ? 'text-rose-200 border-rose-400/70' : 'text-amber-200'
                       }`}
                       title="本轮20张牌中含6张目标牌+2张王牌（真牌上限8张）"
@@ -2356,7 +2379,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       <span className="opacity-50">/</span>
                       <span className="text-sky-200 font-extrabold">余牌 {remainingCardsInHands}</span>
                       {overMaxTruthAlert && (
-                        <span className="bg-rose-700/90 px-1 py-0 text-[9px] font-black text-white">
+                        <span className="bg-rose-700/90 px-1 py-0 text-[10px] font-black text-white">
                           超真牌上限!
                         </span>
                       )}
@@ -2364,19 +2387,19 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
                     {/* Prominent Target Rank Banner */}
                     <div
-                      className="flex items-center gap-2 px-3 py-0.5 border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)]"
+                      className="flex items-center gap-1.5 px-2.5 py-0.5 border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)] shrink-0"
                       style={{
                         background: targetMeta.bg,
                         borderColor: targetMeta.border,
                       }}
                     >
-                      <PixelUiIcon name={targetMeta.icon} size={16} />
+                      <PixelUiIcon name={targetMeta.icon} size={15} />
                       <div className="leading-tight">
-                        <div className="text-[9px] uppercase tracking-wider text-amber-200/80 font-bold">
+                        <div className="text-[10px] uppercase tracking-wider text-amber-200/80 font-bold leading-none">
                           本轮目标牌
                         </div>
                         <div
-                          className="text-sm font-black"
+                          className="text-xs sm:text-sm font-black leading-tight"
                           style={{ color: targetMeta.color }}
                         >
                           {targetMeta.title}
@@ -2384,7 +2407,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                       </div>
                     </div>
 
-                    <div className="px-plate inline-flex items-center gap-1 text-[11px] text-emerald-300">
+                    <div className="px-plate inline-flex items-center gap-1 text-[11px] text-emerald-300 whitespace-nowrap">
                       <PixelUiIcon name="trophy" size={12} />
                       <span>奖池 {isFreePractice ? '0' : activeTable.winReward}</span>
                       <PixelUiIcon name="honey" size={11} />
@@ -2392,7 +2415,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Center Stage: Round Intro / Table Pile / Reveal / Roulette / Match Over */}
-                  <div className="relative z-10 my-1.5 w-full flex flex-col items-center justify-center min-h-[96px]">
+                  <div className="relative z-10 min-h-0 flex-1 w-full flex flex-col items-center justify-center py-0.5">
                     {phase === 'round_intro' && (
                       <div className="flex flex-col items-center gap-1.5 liars-pop-in">
                         <div className="flex h-10 w-10 items-center justify-center border-2 border-[#1c1018] bg-[#381c10] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -2440,9 +2463,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     )}
 
                     {phase === 'revealing' && challengeState && (
-                      <div className="flex flex-col items-center gap-2 liars-pop-in">
+                      <div className="flex flex-col items-center gap-2.5 py-1 liars-pop-in">
                         <div
-                          className={`inline-flex items-center gap-1.5 px-3 py-0.5 text-xs sm:text-sm font-black border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)] ${
+                          className={`relative z-10 inline-flex items-center gap-1.5 px-3 py-0.5 text-xs sm:text-sm font-black border-2 shadow-[3px_3px_0_rgba(0,0,0,0.65)] ${
                             challengeState.wasBluff
                               ? 'bg-emerald-700 border-emerald-300 text-white'
                               : 'bg-rose-700 border-rose-300 text-white'
@@ -2490,7 +2513,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           <div
                             className={`mt-1 text-xs sm:text-sm font-black px-2.5 py-0.5 inline-flex items-center gap-1 border-2 ${
                               rouletteState.spinning
-                                ? 'bg-amber-950 border-amber-400 text-amber-200 animate-pulse'
+                                ? 'bg-amber-950 border-amber-400 text-amber-200'
                                 : rouletteState.hit
                                   ? 'bg-rose-700 border-rose-300 text-white'
                                   : 'bg-emerald-700 border-emerald-300 text-emerald-50'
@@ -2597,7 +2620,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Bottom Live Tavern Narration Strip */}
-                  <div className="relative z-10 w-full bg-[#0a1912] border-2 border-amber-500/40 px-3 py-1 text-center text-[11px] font-semibold text-amber-100">
+                  <div className="relative z-10 shrink-0 w-full bg-[#0a1912] border-2 border-amber-500/40 px-2.5 py-1 text-center text-[11px] font-semibold leading-snug text-amber-100">
                     {tableNotice}
                   </div>
                 </div>
@@ -2618,20 +2641,20 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
 
               {/* Compact Recent Table History Strip (Last 5 Actions) + Remaining Cards Cue */}
               <div
-                className="shrink-0 flex items-center justify-between gap-2 border-2 border-amber-900/80 bg-[#180c07] px-2.5 py-1 text-[10px] sm:text-[11px] [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-1.5"
+                className="shrink-0 flex items-center justify-between gap-2 border-2 border-amber-900/80 bg-[#180c07] px-2.5 py-1 text-[10px] sm:text-[11px] [[data-px-fullscreen=true]_&]:lg:px-3.5 [[data-px-fullscreen=true]_&]:lg:py-1.5"
                 aria-label="本局出牌与质疑记录"
               >
-                <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
+                <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                   <span className="inline-flex items-center gap-1 font-extrabold text-amber-300 shrink-0 whitespace-nowrap">
                     <History className="w-3.5 h-3.5 shrink-0" />
-                    <span>本局出牌与质疑记录</span>
+                    <span>出牌记录</span>
                   </span>
                   {tableHistory.length === 0 ? (
                     <span className="text-amber-200/55 italic whitespace-nowrap">
                       等待本局首次扣牌或质疑…
                     </span>
                   ) : (
-                    <div className="flex items-center gap-1 flex-nowrap">
+                    <div className="flex items-center gap-1 flex-nowrap min-w-0 overflow-hidden">
                       {tableHistory.map((item, idx) => {
                         const chipTone =
                           item.kind === 'challenge_win'
@@ -2648,9 +2671,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         return (
                           <span
                             key={item.id}
-                            className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-bold whitespace-nowrap shrink-0 ${chipTone}`}
+                            className={`${idx >= 2 ? 'hidden lg:inline-flex' : 'inline-flex'} items-center gap-1 border px-1.5 py-0.5 font-bold whitespace-nowrap shrink-0 ${chipTone}`}
                           >
-                            <span className="opacity-65 text-[9px]">R{item.round}</span>
+                            <span className="opacity-65 text-[10px]">R{item.round}</span>
                             <span>{item.actorName}</span>
                             <span className="opacity-95">{item.summary}</span>
                           </span>
@@ -2680,14 +2703,14 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
               {/* ========================= PLAYER HAND & CONTROLS ========================= */}
               {playerSeat && (
                 <div
-                  className={`relative shrink-0 border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2.5 transition-all duration-200 ${
+                  className={`relative shrink-0 border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2.5 transition-all duration-200 ${
                     isPlayerTurn
                       ? 'border-amber-400 bg-gradient-to-b from-[#341c10] to-[#221109] shadow-[4px_4px_0_rgba(0,0,0,0.65)]'
                       : 'border-amber-900/80 bg-[#1e100a]'
                   }`}
                 >
                   {/* Player Header Row */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1 [[data-px-fullscreen=true]_&]:mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1 [[data-px-fullscreen=true]_&]:lg:mb-2">
                     <div className="flex items-center gap-2">
                       <StorySpeakerPortrait
                         speakerId={resolvePlayerPortraitSpeakerId(character.species)}
@@ -2701,7 +2724,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                             {playerSeat.shortName}（你）
                           </span>
                           {isPlayerTurn && (
-                            <span className="px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black animate-pulse">
+                            <span className="px-2 py-0.5 border border-[#281308] bg-amber-400 text-[#281308] text-[10px] font-black whitespace-nowrap">
                               轮到你行动！
                             </span>
                           )}
@@ -2721,8 +2744,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                           {playerSeat.bubble}
                         </span>
                       )}
-                      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#120905] border-2 border-amber-700/70">
-                        <span className="text-amber-300 font-bold">
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 bg-[#120905] border-2 border-amber-700/70 whitespace-nowrap shrink-0">
+                        <span className="text-amber-300 font-bold whitespace-nowrap">
                           你的轮盘 {playerSeat.chambersUsed}/6
                         </span>
                         <div className="flex items-center gap-0.5">
@@ -2740,9 +2763,9 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                   </div>
 
                   {/* Player Cards + Action Buttons */}
-                  <div className="flex flex-col md:flex-row items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:gap-3">
-                    {/* Hand Cards */}
-                    <div className="flex items-end justify-center flex-wrap gap-1.5 sm:gap-2 min-h-[88px] [[data-px-fullscreen=true]_&]:min-h-[112px] pt-1">
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:lg:gap-3">
+                    {/* Hand Cards (single horizontal row on 640px+ so 5th card never wraps & clips CTA buttons!) */}
+                    <div className="flex items-end justify-center flex-wrap sm:flex-nowrap gap-1 sm:gap-1.5 min-h-[76px] sm:min-h-[82px] [[data-px-fullscreen=true]_&]:lg:min-h-[112px] pt-1">
                       {playerSeat.hand.length > 0 ? (
                         playerSeat.hand.map((card) => (
                           <TavernPlayingCard
@@ -2766,7 +2789,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                     </div>
 
                     {/* Action Controls */}
-                    <div className="w-full md:w-[290px] flex flex-col gap-1.5 shrink-0">
+                    <div className="w-full sm:w-[244px] md:w-[280px] flex flex-col gap-1 shrink-0">
                       {/* Hint for selected cards */}
                       <div className="text-[11px] text-center min-h-[16px]">
                         {playerMustChallenge ? (
@@ -2800,15 +2823,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         type="button"
                         disabled={!isPlayerTurn || playerMustChallenge || selectedCards.length === 0}
                         onClick={handlePlayerPlay}
-                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:py-2 px-3 font-black text-xs sm:text-sm border-2 transition flex items-center justify-center gap-1.5 ${
+                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                           isPlayerTurn && !playerMustChallenge && selectedCards.length > 0
                             ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#281308] border-[#593318] shadow-[0_3px_0_#593318] active:translate-y-0.5 cursor-pointer'
                             : 'bg-stone-800 text-stone-400 border-stone-700 cursor-not-allowed'
                         }`}
                       >
                         <PixelUiIcon name="play" size={13} />
-                        <span>
-                          扣牌出牌（宣称全是目标牌 {targetRank}）
+                        <span className="truncate">
+                          扣牌出牌（宣称全是『{targetRank}』）
                         </span>
                       </button>
 
@@ -2817,18 +2840,18 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
                         type="button"
                         disabled={!canPlayerChallenge}
                         onClick={handlePlayerChallenge}
-                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:py-2 px-3 font-black text-xs sm:text-sm border-2 transition flex items-center justify-center gap-1.5 ${
+                        className={`w-full py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2 px-2.5 font-black text-xs border-2 transition flex items-center justify-center gap-1.5 whitespace-nowrap ${
                           canPlayerChallenge
                             ? `bg-gradient-to-b from-rose-500 to-red-700 hover:from-rose-400 hover:to-red-600 text-white border-rose-300/80 shadow-[0_3px_0_#4c0519] active:translate-y-0.5 cursor-pointer ${
-                                playerMustChallenge ? 'animate-pulse ring-2 ring-rose-300' : ''
+                                playerMustChallenge ? 'ring-2 ring-rose-300' : ''
                               }`
                             : 'bg-stone-900 text-stone-500 border-stone-800 cursor-not-allowed'
                         }`}
                       >
-                        <ShieldAlert className="w-4 h-4 shrink-0" />
-                        <span>
+                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">
                           抓谎！(LIAR!)
-                          {lastActor && canPlayerChallenge ? ` · 质疑 ${lastActor.shortName}` : ''}
+                          {lastActor && canPlayerChallenge ? ` · ${lastActor.shortName}` : ''}
                         </span>
                       </button>
                     </div>

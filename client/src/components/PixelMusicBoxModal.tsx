@@ -1186,6 +1186,9 @@ export function PixelMusicBoxModal({
       } else if (e.code === 'Space' || e.key === ' ') {
         if (e.repeat) return;
         const target = e.target as HTMLElement | null;
+        if (Boolean(target?.closest('button, a[href], summary, [role="button"], [role="tab"]'))) {
+          return;
+        }
         const isTypingInput =
           target instanceof HTMLTextAreaElement ||
           target instanceof HTMLSelectElement ||

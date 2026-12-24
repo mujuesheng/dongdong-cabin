@@ -1943,6 +1943,7 @@ export function FurryPixelRacerModal({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -1968,6 +1969,7 @@ export function FurryPixelRacerModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1996,7 +1998,13 @@ export function FurryPixelRacerModal({
       }
 
       if ((e.key === 'Enter' || e.key === ' ') && (eng.phase === 'ready' || eng.phase === 'finished')) {
-        if (Boolean((e.target as HTMLElement | null)?.closest?.('button, a, [role="button"]'))) {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
           return;
         }
         e.preventDefault();
@@ -2020,6 +2028,16 @@ export function FurryPixelRacerModal({
         e.preventDefault();
         inputRef.current.down = true;
       } else if (k === ' ' || k === 'Shift') {
+        if (
+          k === ' ' &&
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         inputRef.current.nitro = true;
       }
@@ -2916,12 +2934,12 @@ export function FurryPixelRacerModal({
                 </div>
                 <div className="ml-1.5 flex shrink-0 flex-col items-end">
                   {active && (
-                    <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                    <span className="border border-[var(--px-ink)] bg-cyan-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
                       已选
                     </span>
                   )}
                   {rec && (
-                    <span className="mt-0.5 font-mono text-[9px] font-bold text-amber-300">
+                    <span className="mt-0.5 font-mono text-[10px] font-bold text-amber-300">
                       {rec.bestRank} · {formatRaceTime(rec.bestTimeSec)}
                     </span>
                   )}
@@ -2940,7 +2958,7 @@ export function FurryPixelRacerModal({
               style={{ containerType: 'size', flex: '1 1 0px' }}
             >
               <div
-                className="relative aspect-[640/420] max-h-full max-w-full overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                className="relative aspect-[640/420] max-h-full max-w-full overflow-hidden border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{
                   width: 'min(100cqw, calc(100cqh * 640 / 420))',
                   height: 'min(100cqh, calc(100cqw * 420 / 640))',
@@ -3056,7 +3074,7 @@ export function FurryPixelRacerModal({
                     <div
                       className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${finishRankStyle.badgeClass}`}
                     >
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
                       </span>
                       <span className="font-mono text-3xl font-black leading-none">

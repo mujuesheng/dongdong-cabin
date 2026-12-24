@@ -1386,6 +1386,7 @@ export function FurryNeonBreakoutModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -1398,7 +1399,7 @@ export function FurryNeonBreakoutModal({
         return;
       }
       const s = stateRef.current;
-      if (e.code === 'Escape') {
+      if (e.code === 'Escape' || e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1410,6 +1411,7 @@ export function FurryNeonBreakoutModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1440,6 +1442,15 @@ export function FurryNeonBreakoutModal({
         s.keys.right = true;
         s.mouseActive = false;
       } else if (e.code === 'Space') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (e.repeat) return;
         if (
@@ -3092,7 +3103,8 @@ export function FurryNeonBreakoutModal({
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <PixelArcadeCartridgeIcon id="breakout" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-pink-200">
                     <Sparkles className="h-3.5 w-3.5" />
@@ -3152,13 +3164,14 @@ export function FurryNeonBreakoutModal({
                   <p className="mt-2.5 text-[11px] text-slate-400">
                     鼠标滑动 / A·D / ←·→ 控制毛爪滑板 · Space 发射弹球与双炮
                   </p>
+                  </div>
                 </div>
               )}
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="px-card flex max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-5 shadow-[4px_4px_0_0_#070412]">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                  <div className="px-card my-auto flex max-w-sm flex-col items-center bg-[#120d26]/95 px-6 py-5 shadow-[4px_4px_0_0_#070412]">
                     <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
@@ -3202,7 +3215,8 @@ export function FurryNeonBreakoutModal({
 
               {/* Stage Clear Overlay */}
               {hud.phase === 'stageClear' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/94 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/94 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1.5 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#2c1140] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="sparkle" size={28} />
                   </div>
@@ -3233,17 +3247,19 @@ export function FurryNeonBreakoutModal({
                         : `进入无尽 Loop+${hud.loop + 2}！`}
                     </span>
                   </button>
+                  </div>
                 </div>
               )}
 
               {/* Full 5-Stage Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120922]/94 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#120922]/94 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-2 flex items-center justify-center gap-3">
                     <div
                       className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
                     >
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
                       </span>
                       <span className="font-mono text-3xl font-black leading-none">{runRank}</span>
@@ -3307,17 +3323,19 @@ export function FurryNeonBreakoutModal({
                       <span>返回游艺厅</span>
                     </button>
                   </div>
+                  </div>
                 </div>
               )}
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#180a16]/94 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-2 flex items-center justify-center gap-3">
                     <div
                       className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
                     >
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
                       </span>
                       <span className="font-mono text-3xl font-black leading-none">{runRank}</span>
@@ -3380,6 +3398,7 @@ export function FurryNeonBreakoutModal({
                     >
                       <span>返回游艺厅</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -3531,7 +3550,7 @@ export function FurryNeonBreakoutModal({
                           {st.number}. {st.name}
                         </span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-amber-300">
                         <span>+{st.clearCoins}</span>
                         <PixelUiIcon name="honey" size={10} />
                       </span>

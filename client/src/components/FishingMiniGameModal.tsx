@@ -634,6 +634,13 @@ export function FishingMiniGameModal({
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
+        if (tab === 'codex' && selectedCodexFish) {
+          e.preventDefault();
+          e.stopPropagation();
+          soundEngine.playClick();
+          setSelectedCodexFish(null);
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         handleClose();
@@ -705,7 +712,7 @@ export function FishingMiniGameModal({
       window.removeEventListener('pointerup', releaseHold);
       window.removeEventListener('pointercancel', releaseHold);
     };
-  }, [open, tab, phase, handleClose, hookBiteNow, setHoldState, castLine]);
+  }, [open, tab, phase, selectedCodexFish, handleClose, hookBiteNow, setHoldState, castLine]);
 
   // Draw peaceful idle/waiting tank preview when not actively reeling
   useEffect(() => {
@@ -1451,7 +1458,7 @@ export function FishingMiniGameModal({
   return (
     <div
       data-px-theme="seaside"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -1461,10 +1468,10 @@ export function FishingMiniGameModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[calc(100dvh-16px)] w-full max-w-[820px] sm:max-h-[94dvh]"
+        className="px-modal flex max-h-[min(100%,94dvh)] w-full max-w-[820px] flex-col overflow-hidden"
       >
         {/* Header (strict single-line, zero subtitle) */}
-        <div className="px-modal-head flex-nowrap px-3.5 py-1.5 sm:px-4">
+        <div className="px-modal-head shrink-0 flex-nowrap px-3.5 py-1.5 sm:px-4">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#59a6d4] shadow-[inset_0_2px_0_#bae6fd,inset_0_-2px_0_#153c59]">
               <PixelUiIcon name="compass" size={16} />
@@ -1563,7 +1570,7 @@ export function FishingMiniGameModal({
                     </span>
                   )}
                   {phase === 'waiting' && (
-                    <span className="px-badge animate-pulse border-[#075985] bg-[#bae6fd] text-xs text-[#0c4a6e]">
+                    <span className="px-badge border-[#075985] bg-[#bae6fd] text-xs text-[#0c4a6e]">
                       <PixelUiIcon name="clock" size={12} />
                       <span>浮标轻颤，等待咬钩...</span>
                     </span>
@@ -2338,7 +2345,7 @@ export function FishingMiniGameModal({
 
                       {/* Today's Featured tag when not crowned */}
                       {isTodayFeatured && (!caught || crownCount === 0) && (
-                        <span className="absolute left-1.5 top-1.5 border border-[#0c4a6e] bg-[#0c4a6e] px-1 py-0.5 text-[9px] font-black leading-none text-[#fef08a]">
+                        <span className="absolute left-1.5 top-1.5 border border-[#0c4a6e] bg-[#0c4a6e] px-1 py-0.5 text-[10px] font-black leading-none text-[#fef08a]">
                           今日主推
                         </span>
                       )}

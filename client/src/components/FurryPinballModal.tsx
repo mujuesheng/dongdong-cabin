@@ -1108,6 +1108,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   const rafRef = useRef<number | null>(null);
   const themeRef = useRef<TableThemeId>('cyber');
   const mutedRef = useRef<boolean>(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
   const [themeId, setThemeId] = useState<TableThemeId>('cyber');
   const [muted, setMuted] = useState(false);
@@ -1482,19 +1483,22 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           if (!mutedRef.current) soundEngine.playClick();
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1515,7 +1519,9 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       } else if (e.code === 'Space' || key === ' ') {
         if (
           Boolean(
-            (e.target as HTMLElement | null)?.closest('button, a[href], summary, [role="button"]')
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
           )
         ) {
           return;
@@ -2993,15 +2999,15 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
         ctx.restore();
       }
 
-      // 16. Top-center Event Banner (non-blocking)
+      // 16. Top-center Event Banner (non-blocking, nudged clear of upper lane arch)
       if (s.bannerTimer > 0 && s.phase === 'playing') {
         const alpha = Math.min(1, s.bannerTimer * 1.4);
         ctx.save();
         ctx.globalAlpha = alpha;
-        const bw = 310;
+        const bw = 272;
         const bh = 24;
         const bx = PLAY_CENTER_X - bw / 2;
-        const by = 44;
+        const by = 72;
         ctx.fillStyle = 'rgba(9, 10, 28, 0.86)';
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = s.bannerColor;
@@ -3070,6 +3076,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       }}
     >
       <div
+        ref={modalRef}
         className="px-modal relative h-[min(94dvh,740px)] max-h-[96dvh] w-full max-w-[820px] bg-[#080718] text-slate-100"
       >
         {/* Top Bar: Title, 3 Theme Switchers, Coins & Actions */}
@@ -3188,8 +3195,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
-                  <div className="px-card w-full max-w-[300px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
+                  <div className="px-card my-auto w-full max-w-[300px] bg-[#0e0a24]/96 px-4 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
@@ -3226,7 +3233,8 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
 
               {/* Game Over Summary Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/94 px-3.5 py-3 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/94 px-3.5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="flex items-center justify-center gap-2">
                     {hud.isNewRecord ? (
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -3317,6 +3325,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                     >
                       <span>返回游艺厅</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -3531,7 +3540,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }`}
                 >
                   ◄ 左挡板
-                  <div className="font-mono text-[9px] font-bold opacity-75">
+                  <div className="font-mono text-[10px] font-bold opacity-75">
                     A / Z / ←
                   </div>
                 </button>
@@ -3552,7 +3561,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                   }`}
                 >
                   右挡板 ►
-                  <div className="font-mono text-[9px] font-bold opacity-75">
+                  <div className="font-mono text-[10px] font-bold opacity-75">
                     D / / / →
                   </div>
                 </button>
@@ -3566,7 +3575,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
                 className={`mt-1 flex w-full items-center justify-center gap-1.5 border-2 px-2.5 py-1 text-[11px] font-bold transition ${
                   hud.nudgeCooldown <= 0 && !hud.waitingLaunch && hud.phase === 'playing'
                     ? 'border-sky-400/75 bg-[#0e263b] text-sky-200 hover:brightness-115 cursor-pointer'
-                    : 'cursor-not-allowed border-slate-700 bg-slate-900 text-slate-500'
+                    : 'cursor-not-allowed border-[var(--px-ink)] bg-[#110c24] text-slate-500'
                 }`}
               >
                 <Zap className="h-3.5 w-3.5" />

@@ -1118,6 +1118,7 @@ export function FurrySpaceInvadersModal({
   onClose: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
   const [autoFire, setAutoFire] = useState(true);
@@ -1607,20 +1608,23 @@ export function FurrySpaceInvadersModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       const s = stateRef.current;
       if (e.code === 'Escape' || e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
+        const modalEl = modalRef.current;
+        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          e.stopPropagation();
+          modalEl.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           playSfx('click');
           window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1647,6 +1651,15 @@ export function FurrySpaceInvadersModal({
         return;
       }
       if (e.code === 'Space') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (e.repeat) return;
         if (s.phase === 'paused') {
@@ -2929,6 +2942,7 @@ export function FurrySpaceInvadersModal({
       }}
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl text-slate-100 h-[min(94dvh,720px)]"
       >
         {/* Top Header */}
@@ -3053,7 +3067,8 @@ export function FurrySpaceInvadersModal({
 
               {/* Ready / Title Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <PixelArcadeCartridgeIcon id="galaga" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-cyan-200">
                     <Sparkles className="h-3.5 w-3.5" />
@@ -3111,13 +3126,14 @@ export function FurrySpaceInvadersModal({
                   <p className="mt-2.5 text-[11px] text-slate-400">
                     鼠标跟随 / WASD 闪避 · 默认自动开火 · Space / 右键 释放清屏星爆弹
                   </p>
+                  </div>
                 </div>
               )}
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
-                  <div className="px-card w-full max-w-sm bg-[#0f1024]/96 px-5 py-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                  <div className="px-card my-auto w-full max-w-sm bg-[#0f1024]/96 px-5 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#131d47] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-cyan-200" />
                     </div>
@@ -3160,7 +3176,8 @@ export function FurrySpaceInvadersModal({
 
               {/* Wave 5 Boss Victory Overlay */}
               {hud.phase === 'victory' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#140a26]/94 px-4 py-3 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#140a26]/94 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1 flex items-center justify-center gap-2">
                     <PixelUiIcon name="sparkle" size={18} />
                     <div className="flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
@@ -3235,12 +3252,14 @@ export function FurrySpaceInvadersModal({
                       <span>返回游艺厅</span>
                     </button>
                   </div>
+                  </div>
                 </div>
               )}
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#180a16]/94 px-4 py-3 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#180a16]/94 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#3a1220] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name="skull" size={24} />
                   </div>
@@ -3303,6 +3322,7 @@ export function FurrySpaceInvadersModal({
                     >
                       <span>返回游艺厅</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -3452,7 +3472,7 @@ export function FurrySpaceInvadersModal({
                         <PixelUiIcon name={p.icon} size={11} />
                         <span>{p.label}</span>
                       </div>
-                      <div className="truncate text-[9px] leading-tight text-slate-400">{p.desc}</div>
+                      <div className="truncate text-[10px] leading-tight text-slate-400">{p.desc}</div>
                     </div>
                   );
                 })}
@@ -3490,7 +3510,7 @@ export function FurrySpaceInvadersModal({
                           W{w.number}. {w.name}
                         </span>
                       </span>
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[9px] text-amber-300">
+                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-amber-300">
                         <span>+{w.clearCoins}</span>
                         <PixelUiIcon name="honey" size={10} />
                       </span>

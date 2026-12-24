@@ -1876,7 +1876,12 @@ export function FurrySkyRunner3DModal({
         return;
       }
 
+      const isInteractiveControl = Boolean(
+        target?.closest?.('button, a[href], summary, [role="button"], [role="tab"]')
+      );
+
       if (e.key === 'Enter' && (sim.phase === 'ready' || sim.phase === 'gameover')) {
+        if (isInteractiveControl) return;
         e.preventDefault();
         if (!e.repeat && gameoverGraceReady) {
           resetAndStartRun();
@@ -1900,6 +1905,7 @@ export function FurrySkyRunner3DModal({
         return;
       }
       if (e.key === ' ') {
+        if (isInteractiveControl) return;
         e.preventDefault();
         if (!e.repeat) {
           if (sim.phase === 'gameover') {
@@ -2583,7 +2589,7 @@ export function FurrySkyRunner3DModal({
               <span className="text-[10px] text-amber-200/85">分</span>
               <span className="font-mono font-black text-amber-300">{hud.score}</span>
               {hud.combo >= 2 && (
-                <span className="border border-amber-400/60 bg-amber-400/25 px-1 font-mono text-[9px] font-black text-amber-200">
+                <span className="border border-amber-400/60 bg-amber-400/25 px-1 font-mono text-[10px] font-black text-amber-200">
                   x{hud.combo}
                 </span>
               )}
@@ -2642,7 +2648,7 @@ export function FurrySkyRunner3DModal({
             style={{ containerType: 'size' }}
           >
             <div
-              className="relative aspect-[880/520] w-[min(100cqw,calc(100cqh_*_880_/_520))] overflow-hidden border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412] [[data-px-fullscreen=true]_&]:aspect-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full"
+              className="relative aspect-[880/520] w-[min(100cqw,calc(100cqh_*_880_/_520))] overflow-hidden border-2 border-[var(--px-ink)] bg-[#090814] shadow-[4px_4px_0_0_#070412] [[data-px-fullscreen=true]_&]:aspect-auto [[data-px-fullscreen=true]_&]:h-full [[data-px-fullscreen=true]_&]:w-full"
             >
               {/* Three.js Canvas Mount */}
               <div ref={mountRef} className="h-full w-full" />
@@ -2700,7 +2706,7 @@ export function FurrySkyRunner3DModal({
                         hud.boostActive
                           ? 'bg-gradient-to-r from-amber-300 via-yellow-200 to-cyan-300'
                           : boostReady
-                            ? 'bg-gradient-to-r from-cyan-400 to-amber-300 animate-pulse'
+                            ? 'bg-gradient-to-r from-cyan-400 to-amber-300'
                             : 'bg-gradient-to-r from-sky-500 to-cyan-300'
                       }`}
                       style={{ width: `${Math.min(100, Math.max(0, hud.boostCharge))}%` }}
@@ -2718,7 +2724,7 @@ export function FurrySkyRunner3DModal({
 
             {/* Ready / Title Overlay (Live 3D Pilot hovering behind pixel card) */}
             {hud.phase === 'ready' && !webglError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/75 p-2 sm:p-3">
                 <div className="px-card my-auto w-full max-w-lg bg-[#0e0c1d]/94 px-4 py-2.5 text-center">
                   <div className="mb-1 flex justify-center">
                     <PixelArcadeCartridgeIcon id="skyrunner3d" size={26} />
@@ -2747,7 +2753,7 @@ export function FurrySkyRunner3DModal({
                           <PixelUiIcon name={z.icon} size={14} />
                         </div>
                         <div className="mt-0.5 font-bold text-slate-200 truncate">{z.name}</div>
-                        <div className="font-mono text-[9px] text-slate-400">{z.minDist}m+</div>
+                        <div className="font-mono text-[10px] text-slate-400">{z.minDist}m+</div>
                       </div>
                     ))}
                   </div>
@@ -2788,7 +2794,7 @@ export function FurrySkyRunner3DModal({
 
             {/* Paused Overlay */}
             {hud.phase === 'paused' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/88 p-3 sm:p-4">
                 <div className="px-card my-auto flex w-full max-w-sm flex-col items-center bg-[#0e0c1d]/95 px-6 py-4 text-center shadow-[4px_4px_0_0_#070412]">
                   <div className="mb-1.5 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#11214a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <Pause className="h-5 w-5 text-cyan-200" />
@@ -2826,13 +2832,13 @@ export function FurrySkyRunner3DModal({
 
             {/* Game Over Overlay */}
             {hud.phase === 'gameover' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
+              <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#090814]/90 p-2.5 sm:p-3.5">
                 <div className="px-card my-auto w-full max-w-md bg-[#0e0c1d]/95 px-4 py-3 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-3">
                     <div
                       className={`flex h-16 w-16 shrink-0 flex-col items-center justify-center border-2 bg-gradient-to-br shadow-[3px_3px_0_0_#070412] ${runRankStyle.badgeClass}`}
                     >
-                      <span className="text-[9px] font-extrabold uppercase tracking-wider opacity-80">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
                         RANK
                       </span>
                       <span className="font-mono text-3xl font-black leading-none">

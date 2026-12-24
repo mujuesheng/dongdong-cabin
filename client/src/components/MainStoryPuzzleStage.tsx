@@ -988,6 +988,8 @@ const RhythmChimePuzzle: React.FC<{
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
     timersRef.current = [];
+    setLitBell(null);
+    setBellFeedback(null);
   }, []);
 
   const playDemo = useCallback(() => {

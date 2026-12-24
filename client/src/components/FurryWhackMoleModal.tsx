@@ -1889,6 +1889,7 @@ export function FurryWhackMoleModal({
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1902,6 +1903,7 @@ export function FurryWhackMoleModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1935,6 +1937,15 @@ export function FurryWhackMoleModal({
 
       if (eng.phase !== 'playing') {
         if (!e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+          if (
+            Boolean(
+              (e.target as HTMLElement | null)?.closest(
+                'button, a[href], summary, [role="button"], [role="tab"]'
+              )
+            )
+          ) {
+            return;
+          }
           if (eng.phase === 'finished' && performance.now() - eng.phaseEnteredAt < 550) {
             e.preventDefault();
             return;
@@ -2416,7 +2427,7 @@ export function FurryWhackMoleModal({
                   <div className="truncate text-[10px] text-slate-300/90">{m.subtitle}</div>
                 </div>
                 {active && (
-                  <span className="ml-1.5 shrink-0 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-slate-950">
+                  <span className="ml-1.5 shrink-0 border border-[var(--px-ink)] bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-slate-950">
                     已选
                   </span>
                 )}
@@ -2431,7 +2442,7 @@ export function FurryWhackMoleModal({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
-                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
@@ -2761,7 +2772,7 @@ export function FurryWhackMoleModal({
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>键盘九宫格直敲</span>
               </div>
-              <div className="mt-1 grid grid-cols-3 gap-0.5 text-center font-mono text-[9px] leading-tight">
+              <div className="mt-1 grid grid-cols-3 gap-0.5 text-center font-mono text-[10px] leading-tight">
                 {BURROW_LAYOUT.map((b) => (
                   <span
                     key={b.keyLabel}

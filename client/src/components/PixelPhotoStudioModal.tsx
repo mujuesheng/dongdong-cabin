@@ -1789,10 +1789,11 @@ export function PixelPhotoStudioModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
       const modalEl = modalRef.current;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
+        e.stopPropagation();
         modalEl.removeAttribute('data-px-fullscreen');
         const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -2552,7 +2553,7 @@ export function PixelPhotoStudioModal({
                             <span className="truncate">{FRAME_NAME_MAP[item.frame]}</span>
                           </span>
                           {item.season && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#2a170b] bg-[#fef3c7] text-[#3b210e] text-[9px] font-black shrink-0">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-[#2a170b] bg-[#fef3c7] text-[#3b210e] text-[10px] font-black shrink-0">
                               <PixelUiIcon name={item.season} size={10} />
                               <span>{getTownSeasonMeta(item.season).label}</span>
                             </span>

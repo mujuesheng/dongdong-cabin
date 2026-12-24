@@ -41,6 +41,7 @@ import {
   loadGameSettings,
   type GameSettings,
 } from '../lib/gameSettings';
+import { invalidateCustomMuralCache } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
@@ -203,6 +204,9 @@ const DailyQuestsModal = lazyWithRetry(() =>
 );
 const FurryCSQuizModal = lazyWithRetry(() =>
   import('../components/FurryCSQuizModal').then((m) => ({ default: m.FurryCSQuizModal })),
+);
+const FurryGaokaoAcademyModal = lazyWithRetry(() =>
+  import('../components/FurryGaokaoAcademyModal').then((m) => ({ default: m.FurryGaokaoAcademyModal })),
 );
 const PomodoroStudyModal = lazyWithRetry(() =>
   import('../components/PomodoroStudyModal').then((m) => ({ default: m.PomodoroStudyModal })),
@@ -616,6 +620,7 @@ export function CabinPage() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
   const [csQuizOpen, setCsQuizOpen] = useState(false);
+  const [gaokaoAcademyOpen, setGaokaoAcademyOpen] = useState(false);
   const [pomodoroOpen, setPomodoroOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [muralOpen, setMuralOpen] = useState(false);
@@ -637,6 +642,8 @@ export function CabinPage() {
     zoneLabel: '小屋庭院',
   });
   const [showTitleScreen, setShowTitleScreen] = useState<boolean>(() => EDITION.showTitleScreen);
+  const showTitleScreenRef = useRef<boolean>(showTitleScreen);
+  showTitleScreenRef.current = showTitleScreen;
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
 
   // Broadcast title screen open state so nested HUD overlays (e.g. MainStoryTrackerHud) suppress Welcome Card cleanly
@@ -858,6 +865,7 @@ export function CabinPage() {
       guideOpen ||
       questsOpen ||
       csQuizOpen ||
+      gaokaoAcademyOpen ||
       pomodoroOpen ||
       paletteOpen ||
       muralOpen ||
@@ -940,6 +948,7 @@ export function CabinPage() {
           guideOpen ||
           questsOpen ||
           csQuizOpen ||
+          gaokaoAcademyOpen ||
           pomodoroOpen ||
           paletteOpen ||
           muralOpen ||
@@ -1033,6 +1042,7 @@ export function CabinPage() {
     guideOpen,
     questsOpen,
     csQuizOpen,
+    gaokaoAcademyOpen,
     pomodoroOpen,
     paletteOpen,
     muralOpen,
@@ -1123,6 +1133,7 @@ export function CabinPage() {
 
   const handleSaveSlotChanged = () => {
     invalidateGameSettingsCache();
+    invalidateCustomMuralCache();
     setCharacter(loadOrCreateCharacter());
     setPet(loadOrCreatePet());
     setDecor(loadRoomDecor());
@@ -1171,7 +1182,7 @@ export function CabinPage() {
       : ZONE_PRESENCE_LABELS[zone] ?? '探索福瑞小镇';
     updateSteamRichPresence(label);
     if (!showTitleScreen) {
-      saveActiveSlotSnapshot();
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
       pulseAutoSave();
     }
   }, [zone, showTitleScreen]);
@@ -1186,11 +1197,11 @@ export function CabinPage() {
 
   useEffect(() => {
     const onBeforeUnload = () => {
-      saveActiveSlotSnapshot();
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
-      saveActiveSlotSnapshot();
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
       await pushSteamCloudBackup();
     });
     return () => {
@@ -1198,6 +1209,13 @@ export function CabinPage() {
       unsubPrepareQuit();
     };
   }, []);
+
+  const handleReturnToTitle = () => {
+    saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
+    setPauseOpen(false);
+    setPaletteOpen(false);
+    setShowTitleScreen(true);
+  };
 
   const handleDismissMenuBadge = () => {
     saveMenuBadgeDismissedToday(unclaimedAch);
@@ -1218,20 +1236,20 @@ export function CabinPage() {
     setCharacter(next);
     saveCharacter(next);
     setExplored(markExplorationDone('dressup'));
-    saveActiveSlotSnapshot();
+    saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
   };
 
   const handleUpdatePet = (next: PetConfig) => {
     setPet(next);
     savePet(next);
     setExplored(markExplorationDone('pet'));
-    saveActiveSlotSnapshot();
+    saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
   };
 
   const handleUpdateDecor = (next: RoomDecorConfig) => {
     setDecor(next);
     saveRoomDecor(next);
-    saveActiveSlotSnapshot();
+    saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
   };
 
   const handleMarkExplored = (key: string) => {
@@ -1658,11 +1676,11 @@ export function CabinPage() {
         </ErrorBoundary>
       ) : zone === 'arcade' ? (
         <ErrorBoundary
-          label="东东像素游艺厅"
+          label={EDITION.isPureGame ? '福瑞像素游艺厅' : '东东像素游艺厅'}
           resetKey={zone}
           onReset={() => setZone('loft')}
         >
-          <Suspense fallback={<LazyModalFallback label="加载东东像素游艺厅中..." />}>
+          <Suspense fallback={<LazyModalFallback label={EDITION.isPureGame ? '加载福瑞像素游艺厅中...' : '加载东东像素游艺厅中...'} />}>
             <PixelArcadeHall
               key={`arcade-${saveSlotEpoch}`}
               skyMode={skyMode}
@@ -1783,6 +1801,7 @@ export function CabinPage() {
               onOpenGuide={() => setGuideOpen(true)}
               onOpenDailyQuests={() => setQuestsOpen(true)}
               onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
+              onOpenGaokaoAcademy={() => setGaokaoAcademyOpen(true)}
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenMuralStudio={() => setMuralOpen(true)}
               onOpenDailyNews={() => setDailyNewsOpen(true)}
@@ -1824,6 +1843,7 @@ export function CabinPage() {
           studioOpen ||
           decoratorOpen ||
           kitchenOpen ||
+          gaokaoAcademyOpen ||
           pauseOpen ||
           showGameSettings ||
           zone === 'dungeon' ||
@@ -1942,11 +1962,7 @@ export function CabinPage() {
           open={pauseOpen}
           zoneLabel={ZONE_PRESENCE_LABELS[zone] ?? '福瑞小镇'}
           onResume={() => setPauseOpen(false)}
-          onReturnToTitle={() => {
-            saveActiveSlotSnapshot();
-            setPauseOpen(false);
-            setShowTitleScreen(true);
-          }}
+          onReturnToTitle={handleReturnToTitle}
           onOpenSaveBackup={() => {
             setPauseOpen(false);
             setBackupOpen(true);
@@ -2425,6 +2441,26 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
 
+      {gaokaoAcademyOpen && (
+        <ErrorBoundary
+          label="高考六科通关学院"
+          overlay
+          resetKey={gaokaoAcademyOpen}
+          onClose={() => setGaokaoAcademyOpen(false)}
+        >
+          <Suspense fallback={<LazyModalFallback label="加载高考六科通关学院中..." />}>
+            <FurryGaokaoAcademyModal
+              open={gaokaoAcademyOpen}
+              character={character}
+              onClose={() => {
+                setGaokaoAcademyOpen(false);
+                refreshAchievements();
+              }}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+
       {pomodoroOpen && (
         <ErrorBoundary
           label="星穹番茄自习室"
@@ -2459,6 +2495,7 @@ export function CabinPage() {
               onClose={() => setPaletteOpen(false)}
               onJumpZone={(z) => navigateToZone(z)}
               onExecuteAction={handleExecuteCommand}
+              onReturnToTitle={handleReturnToTitle}
             />
           </Suspense>
         </ErrorBoundary>

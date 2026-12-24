@@ -1518,10 +1518,32 @@ export function AquariumModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+        if (ownDialog) {
+          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+            (el) => el.isConnected && window.getComputedStyle(el).display !== 'none'
+          );
+          if (dialogs.length > 1) {
+            let topDialog = dialogs[0];
+            let topZ = Number.parseInt(window.getComputedStyle(topDialog).zIndex, 10) || 0;
+            for (let i = 1; i < dialogs.length; i++) {
+              const z = Number.parseInt(window.getComputedStyle(dialogs[i]).zIndex, 10) || 0;
+              if (z >= topZ) {
+                topZ = z;
+                topDialog = dialogs[i];
+              }
+            }
+            if (topDialog !== ownDialog) return;
+          }
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
+        if (inspectorVisible) {
+          setInspectorVisible(false);
+          return;
+        }
         onClose();
         return;
       }
@@ -1541,7 +1563,7 @@ export function AquariumModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleSprinkleButton]);
+  }, [open, inspectorVisible, onClose, handleSprinkleButton]);
 
   const handlePelletEaten = useCallback(() => {
     const nextCount = pelletsEatenRef.current + 1;
@@ -2582,7 +2604,7 @@ export function AquariumModal({
                 >
                   <PixelUiIcon name="sparkle" size={14} />
                   <span>撒一把鱼食</span>
-                  <span className="border border-current/35 bg-black/15 px-1 py-0.5 text-[9px] leading-none">
+                  <span className="border border-current/35 bg-black/15 px-1 py-0.5 text-[10px] leading-none">
                     Space
                   </span>
                 </button>
@@ -2663,7 +2685,7 @@ export function AquariumModal({
                     {milestoneStatus.nextMilestone.milestone.rewardCoins})
                   </span>
                 ) : (
-                  <span className="shrink-0 border border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[9px] font-black leading-none text-[#14532d]">
+                  <span className="shrink-0 border border-[#166534] bg-[#dcfce7] px-1 py-0.5 text-[10px] font-black leading-none text-[#14532d]">
                     全里程碑 ✓
                   </span>
                 )}
@@ -2680,7 +2702,7 @@ export function AquariumModal({
                         if (claimable) handleClaimFishingMilestone(milestone.id);
                       }}
                       title={`${milestone.badgeTitle}：${milestone.desc}（+${milestone.rewardCoins} 蜜罐币）`}
-                      className={`flex items-center justify-center gap-0.5 border px-1 py-0.5 text-[9px] font-black leading-none tabular-nums transition ${
+                      className={`flex items-center justify-center gap-0.5 border px-1 py-0.5 text-[10px] font-black leading-none tabular-nums transition ${
                         claimable
                           ? 'cursor-pointer border-[#92400e] bg-[#fef08a] text-[#451a03] hover:brightness-105'
                           : claimed
@@ -2887,7 +2909,7 @@ export function AquariumModal({
                         )}
                       </span>
                       <span
-                        className="border border-[#0a1f30] text-[9px] font-black px-1 leading-tight tabular-nums"
+                        className="border border-[#0a1f30] text-[10px] font-black px-1 leading-tight tabular-nums"
                         style={{
                           backgroundColor: owned ? rarityMeta.bgColor : '#173e5c',
                           color: owned ? rarityMeta.textColor : '#cfe6f2',
@@ -2913,23 +2935,23 @@ export function AquariumModal({
                     <div className="mt-0.5 flex items-center justify-center gap-1 min-h-[15px]">
                       {owned ? (
                         hasCrown ? (
-                          <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#fae094] px-1 py-0.5 text-[9px] font-black leading-none text-[#2b1806] truncate">
+                          <span className="inline-flex items-center gap-0.5 border border-[#0a1f30] bg-[#fae094] px-1 py-0.5 text-[10px] font-black leading-none text-[#2b1806] truncate">
                             <span>★ 皇冠巨物</span>
                             {bestCm > 0 && (
                               <span className="tabular-nums">{bestCm.toFixed(1)}cm</span>
                             )}
                           </span>
                         ) : bestCm > 0 ? (
-                          <span className="border border-[#4e8ab0] bg-[#e8f4fa] px-1 py-0.5 text-[9px] font-black leading-none text-[#102a40] tabular-nums">
+                          <span className="border border-[#4e8ab0] bg-[#e8f4fa] px-1 py-0.5 text-[10px] font-black leading-none text-[#102a40] tabular-nums">
                             {bestCm.toFixed(1)} cm
                           </span>
                         ) : (
-                          <span className="text-[9px] font-bold text-[#3c6582] leading-none">
+                          <span className="text-[10px] font-bold text-[#3c6582] leading-none">
                             待刷新体长
                           </span>
                         )
                       ) : (
-                        <span className="text-[9px] font-bold text-[#527a96] leading-none">
+                        <span className="text-[10px] font-bold text-[#527a96] leading-none">
                           垂钓解锁
                         </span>
                       )}

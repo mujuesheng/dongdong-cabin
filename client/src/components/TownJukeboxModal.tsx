@@ -476,6 +476,15 @@ export function TownJukeboxModal({
       if (isEditableTarget(e.target)) return;
 
       if (e.code === 'Space' || e.key === ' ') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         if (e.repeat) return;
         e.preventDefault();
         handleTogglePlayPause();
@@ -1451,7 +1460,7 @@ export function TownJukeboxModal({
                       <span>{opt.label}</span>
                       {isWorldSky && (
                         <span
-                          className={`px-1 text-[9px] font-black border border-[var(--px-ink)] ${
+                          className={`px-1 text-[10px] font-black border border-[var(--px-ink)] ${
                             active
                               ? 'bg-[#462410] text-[#fde59c]'
                               : 'bg-[#fae094] text-[#381e0c]'

@@ -468,7 +468,7 @@ export function GamePauseModal({
 
   const handleQuickSaveSnapshot = () => {
     soundEngine.playSecretUnlock();
-    saveActiveSlotSnapshot();
+    saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     refreshSlots();
     showToast(`已将当前进度保存至 存档 ${activeSlotId}`);
   };
@@ -584,7 +584,7 @@ export function GamePauseModal({
     soundEngine.playClick();
     setCloudSyncing(true);
     try {
-      saveActiveSlotSnapshot();
+      saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
       const ok = await pushSteamCloudBackup();
       setSteamStatus(getSteamBridgeStatus());
       if (ok) {
@@ -721,7 +721,7 @@ export function GamePauseModal({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3.5 pb-5">
           {toast && (
             <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#fef3c7] px-3 py-1.5 text-xs font-black text-[#3b210e]">
               <PixelUiIcon name="check" size={14} />
@@ -772,7 +772,7 @@ export function GamePauseModal({
 
           {/* VIEW 2: 3-SLOT SAVE SWITCHER */}
           {view === 'slots' && (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5 pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
@@ -786,7 +786,7 @@ export function GamePauseModal({
                   type="button"
                   onClick={() => {
                     soundEngine.playClick();
-                    saveActiveSlotSnapshot();
+                    saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
                     onOpenSaveBackup();
                   }}
                   className="px-btn !min-h-[30px] !px-2.5 text-xs"
@@ -796,7 +796,7 @@ export function GamePauseModal({
                 </button>
               </div>
 
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-2">
                 {slots.map((slot) => {
                   const isActive = slot.slotId === activeSlotId;
                   const isConfirmingDelete = confirmDeleteSlot === slot.slotId;
@@ -805,7 +805,7 @@ export function GamePauseModal({
                     <div
                       key={slot.slotId}
                       data-testid={`pause-slot-card-${slot.slotId}`}
-                      className="px-card p-3"
+                      className="px-card px-3 py-2.5"
                       style={
                         isActive
                           ? { outline: '2px solid #e7a93b', outlineOffset: '-4px' }

@@ -154,6 +154,7 @@ export function PixelBuildingInterior({
       return {};
     }
   });
+  const claimingCommissionIdsRef = useRef<Set<string>>(new Set());
 
   const playerClonePatronId = TAVERN_PLAYER_CLONE_PATRON_ID[character.species];
   const playerCloneStaticNpcId = getInteriorPlayerCloneNpcId(character.species);
@@ -2520,18 +2521,36 @@ export function PixelBuildingInterior({
                           type="button"
                           disabled={done}
                           onClick={() => {
-                            if (done) return;
-                            soundEngine.playBountyStamp();
-                            const nextCoins = addTownHoneyCoins(c.reward);
-                            setCoins(nextCoins);
-                            const nextMap = { ...claimedCommissions, [c.id]: true };
-                            setClaimedCommissions(nextMap);
+                            if (done || claimingCommissionIdsRef.current.has(c.id)) return;
+                            const todayKey = getLocalDateKey();
+                            const storageKey = `dongdong_tavern_comm_${todayKey}`;
+                            let freshMap: Record<string, boolean> = {};
                             try {
-                              const todayKey = getLocalDateKey();
-                              localStorage.setItem(`dongdong_tavern_comm_${todayKey}`, JSON.stringify(nextMap));
+                              const raw = localStorage.getItem(storageKey);
+                              if (raw) {
+                                const parsed: unknown = JSON.parse(raw);
+                                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                                  freshMap = parsed as Record<string, boolean>;
+                                }
+                              }
+                            } catch {
+                              freshMap = {};
+                            }
+                            if (freshMap[c.id]) {
+                              setClaimedCommissions((prev) => ({ ...prev, ...freshMap }));
+                              return;
+                            }
+                            claimingCommissionIdsRef.current.add(c.id);
+                            const nextMap = { ...freshMap, [c.id]: true };
+                            try {
+                              localStorage.setItem(storageKey, JSON.stringify(nextMap));
                             } catch {
                               // ignore storage quota
                             }
+                            soundEngine.playBountyStamp();
+                            const nextCoins = addTownHoneyCoins(c.reward);
+                            setCoins(nextCoins);
+                            setClaimedCommissions(nextMap);
                             vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${c.reward} 蜜罐币！`);
                           }}
                           className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black tabular-nums ${

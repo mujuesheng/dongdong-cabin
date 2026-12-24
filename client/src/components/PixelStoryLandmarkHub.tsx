@@ -61,6 +61,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus, type WorldBgmZone } from '../lib/worldBgm';
+import { getActiveStoryCutscene } from '../lib/storyArcs/worldOverlayHelper';
 
 const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
   school: GAOKAO_STORY_BOOK,
@@ -69,10 +70,24 @@ const LANDMARK_STORY_BOOKS: Record<StoryLandmarkZone, StoryBookDef> = {
 };
 
 const LANDMARK_BGM_ZONE: Record<StoryLandmarkZone, WorldBgmZone> = {
-  school: 'living',
+  school: 'yard',
   zhaosheng: 'market',
   fortress: 'station',
 };
+
+function getLandmarkInitialSpawn(zone: StoryLandmarkZone): {
+  x: number;
+  y: number;
+  petX: number;
+  petY: number;
+} {
+  const m = STORY_LANDMARK_META[zone];
+  // Nudge school spawn slightly right/up away from the bottom-left 「系统设置」 HUD button
+  if (zone === 'school') {
+    return { x: 186, y: 286, petX: 158, petY: 290 };
+  }
+  return { x: m.spawnX, y: m.spawnY, petX: m.petSpawnX, petY: m.petSpawnY };
+}
 
 const HUB_EXPLORE_KEY = 'dongdong_outer_explore_hub_v1';
 
@@ -290,15 +305,16 @@ export function PixelStoryLandmarkHub({
   const [fountainWishPrompt, setFountainWishPrompt] = useState(false);
 
   // Mutable animation refs for 60fps loop
+  const initialSpawn = getLandmarkInitialSpawn(landmark);
   const avatarRef = useRef({
-    x: meta.spawnX,
-    y: meta.spawnY,
+    x: initialSpawn.x,
+    y: initialSpawn.y,
     facing: 'right' as 'left' | 'right',
     moving: false,
   });
   const petRef = useRef({
-    x: meta.petSpawnX,
-    y: meta.petSpawnY,
+    x: initialSpawn.petX,
+    y: initialSpawn.petY,
     facing: 'right' as 'left' | 'right',
     state: 'idle' as 'idle' | 'walking' | 'sleeping' | 'happy',
   });
@@ -320,6 +336,7 @@ export function PixelStoryLandmarkHub({
   const moreMenuOpenRef = useRef<boolean>(false);
   const emoteBarOpenRef = useRef<boolean>(false);
   const theaterOpenRef = useRef<boolean>(false);
+  const prevTheaterOpenRef = useRef<boolean>(false);
   const landmarkRef = useRef<StoryLandmarkZone>(landmark);
   const skyModeRef = useRef<SkyMode>(skyMode);
   const seasonRef = useRef<TownSeason>(season);
@@ -447,15 +464,16 @@ export function PixelStoryLandmarkHub({
   // Reset spawn & modals when switching between school / zhaosheng / fortress
   useEffect(() => {
     const nextMeta = STORY_LANDMARK_META[landmark];
+    const nextSpawn = getLandmarkInitialSpawn(landmark);
     avatarRef.current = {
-      x: nextMeta.spawnX,
-      y: nextMeta.spawnY,
+      x: nextSpawn.x,
+      y: nextSpawn.y,
       facing: 'right',
       moving: false,
     };
     petRef.current = {
-      x: nextMeta.petSpawnX,
-      y: nextMeta.petSpawnY,
+      x: nextSpawn.petX,
+      y: nextSpawn.petY,
       facing: 'right',
       state: 'idle',
     };
@@ -496,12 +514,14 @@ export function PixelStoryLandmarkHub({
   }, [landmark, showToast, clearPendingModalTimer]);
 
   // Pause overworld BGM while full-screen StoryTheaterGame plays its own dramatic soundtrack (zero BGM overlap!)
+  // Only resume BGM when closing theaterOpen so CabinPage owns initial mount & sky-toggle BGM without crossfade tug-of-war.
   useEffect(() => {
     if (theaterOpen) {
       worldBgmEngine.stop(0.25);
-    } else {
-      worldBgmEngine.playZone(LANDMARK_BGM_ZONE[landmark]);
+    } else if (prevTheaterOpenRef.current) {
+      worldBgmEngine.playZone(LANDMARK_BGM_ZONE[landmark], skyModeRef.current);
     }
+    prevTheaterOpenRef.current = theaterOpen;
   }, [theaterOpen, landmark]);
 
   // Sync coins, season, BGM & story theater save
@@ -864,8 +884,17 @@ export function PixelStoryLandmarkHub({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
+  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+
+  const isSceneClickBlocked = () =>
+    activeModal !== null ||
+    theaterOpen ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    hasExternalModalOpen() ||
+    getActiveStoryCutscene().active;
+
   const handleHotspotClick = (spot: LandmarkHotspotDef, immediate = false) => {
-    if (theaterOpen) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 58) {
@@ -920,12 +949,16 @@ export function PixelStoryLandmarkHub({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
-  // Clear held movement keys whenever an inline modal, drawer, emote picker, or fullscreen theater opens
+  // Clear held movement keys, stale paths & pending actions/timers whenever an inline modal, drawer, emote picker, or fullscreen theater opens
   useEffect(() => {
     if (activeModal || theaterOpen || moreMenuOpen || emoteBarOpen) {
       keysRef.current.clear();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      avatarRef.current.moving = false;
+      clearPendingModalTimer();
     }
-  }, [activeModal, theaterOpen, moreMenuOpen, emoteBarOpen]);
+  }, [activeModal, theaterOpen, moreMenuOpen, emoteBarOpen, clearPendingModalTimer]);
 
   // Keyboard WASD/Arrows + E/Enter/Space interact + M/T/Q quick navigation + external-modal-isolated Escape
   useEffect(() => {
@@ -1178,6 +1211,11 @@ export function PixelStoryLandmarkHub({
         return;
       }
 
+      if (getActiveStoryCutscene().active) {
+        clearGamepadDirs();
+        return;
+      }
+
       if (snap.justPressed.cancel && playerActionRef.current) {
         soundEngine.playClick();
         clearPlayerActionRef.current();
@@ -1278,6 +1316,7 @@ export function PixelStoryLandmarkHub({
       }
       const activeAction = playerActionRef.current;
 
+      const activeCutscene = getActiveStoryCutscene();
       const overlayLocked =
         Boolean(activeModalRef.current) ||
         moreMenuOpenRef.current ||
@@ -1285,14 +1324,24 @@ export function PixelStoryLandmarkHub({
         theaterOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"], .px-modal'));
-      if (overlayLocked && keysRef.current.size > 0) {
-        keysRef.current.clear();
+      if (overlayLocked || activeCutscene.active) {
+        if (keysRef.current.size > 0) {
+          keysRef.current.clear();
+        }
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        if (pendingModalTimerRef.current !== null) {
+          window.clearTimeout(pendingModalTimerRef.current);
+          pendingModalTimerRef.current = null;
+        }
       }
-      // Update player movement when no modal, theater overlay, or physical action locks pose
+      // Update player movement when no modal, theater overlay, cutscene, or physical action locks pose
       if (activeAction) {
         av.x = activeAction.x;
         av.y = activeAction.y;
         av.facing = activeAction.facing;
+        av.moving = false;
+      } else if (activeCutscene.active) {
         av.moving = false;
       } else if (!overlayLocked) {
         let vx = 0;
@@ -1489,7 +1538,7 @@ export function PixelStoryLandmarkHub({
 
   // Ground click-to-walk & pet pat handler
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activeModal || theaterOpen) return;
+    if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -1656,6 +1705,7 @@ export function PixelStoryLandmarkHub({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
               }}

@@ -1328,87 +1328,89 @@ export function PixelCanvasStudioModal({
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Actions */}
-            <div className="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-3">
-              {/* Live Miniature Living Room Wall Preview */}
-              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
-                <div className="mb-1 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                    <PixelUiIcon name="decor" size={14} />
-                    <span>客厅墙面挂画实时预览</span>
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
-                      justAppliedToCabin
-                        ? 'bg-[#248f55] text-[#fffbeb]'
-                        : hasSavedOnWall && !hasUnsavedChanges
-                        ? 'bg-[#dcfce7] text-[#14532d]'
-                        : hasSavedOnWall && hasUnsavedChanges
-                        ? 'bg-[#fae094] text-[#381e0c]'
-                        : 'bg-[#fef3c7] text-[#78350f]'
-                    }`}
-                  >
-                    {justAppliedToCabin && <PixelUiIcon name="check" size={10} />}
-                    <span>
-                      {justAppliedToCabin
-                        ? '刚刚已同步上墙'
-                        : hasSavedOnWall && !hasUnsavedChanges
-                        ? '已挂墙展示'
-                        : hasSavedOnWall && hasUnsavedChanges
-                        ? '待同步更新'
-                        : '待挂墙'}
-                    </span>
-                  </span>
-                </div>
-                <div className="flex justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
-                  <canvas
-                    ref={previewCanvasRef}
-                    width={224}
-                    height={148}
-                    className="block h-auto max-h-[120px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[210px]"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                </div>
-                <p className="mt-1 text-[10.5px] leading-snug font-semibold text-[#6b4222]">
-                  保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
-                </p>
-              </div>
-
-              {/* 4 Built-in Starter Templates */}
-              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
-                <div className="mb-1 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
-                    <PixelUiIcon name="sparkle" size={14} />
-                    <span>4 款像素入门模板</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-[#754a26]">点击载入</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {MURAL_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => handleApplyTemplate(tpl)}
-                      className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1.5 text-left transition-all hover:bg-[#fae094]"
+            {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Pinned Save Footer */}
+            <div className="flex flex-col gap-1.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:gap-2.5">
+              <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-2.5">
+                {/* Live Miniature Living Room Wall Preview */}
+                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+                  <div className="mb-1 flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                      <PixelUiIcon name="decor" size={14} />
+                      <span>客厅墙面挂画实时预览</span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 border-2 border-[var(--px-ink)] px-1.5 py-0.5 text-[10px] font-black ${
+                        justAppliedToCabin
+                          ? 'bg-[#248f55] text-[#fffbeb]'
+                          : hasSavedOnWall && !hasUnsavedChanges
+                          ? 'bg-[#dcfce7] text-[#14532d]'
+                          : hasSavedOnWall && hasUnsavedChanges
+                          ? 'bg-[#fae094] text-[#381e0c]'
+                          : 'bg-[#fef3c7] text-[#78350f]'
+                      }`}
                     >
-                      <TemplateThumb template={tpl} />
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-black text-[#3b210e]">
-                          {tpl.name}
+                      {justAppliedToCabin && <PixelUiIcon name="check" size={10} />}
+                      <span>
+                        {justAppliedToCabin
+                          ? '刚刚已同步上墙'
+                          : hasSavedOnWall && !hasUnsavedChanges
+                          ? '已挂墙展示'
+                          : hasSavedOnWall && hasUnsavedChanges
+                          ? '待同步更新'
+                          : '待挂墙'}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex justify-center overflow-hidden border-2 border-[var(--px-ink)] bg-[#f3dfc0]">
+                    <canvas
+                      ref={previewCanvasRef}
+                      width={224}
+                      height={148}
+                      className="block h-auto max-h-[104px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[200px]"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] leading-tight font-semibold text-[#6b4222]">
+                    保存后将自动装裱在金边橡木画框中，挂在一楼客厅大床上方墙面！
+                  </p>
+                </div>
+
+                {/* 4 Built-in Starter Templates */}
+                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
+                      <PixelUiIcon name="sparkle" size={14} />
+                      <span>4 款像素入门模板</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-[#754a26]">点击载入</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {MURAL_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl)}
+                        className="flex cursor-pointer items-center gap-1.5 border-2 border-[var(--px-ink)] bg-[#f6e6c4] p-1 text-left transition-all hover:bg-[#fae094]"
+                      >
+                        <TemplateThumb template={tpl} />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-black text-[#3b210e]">
+                            {tpl.name}
+                          </div>
+                          <div className="text-[10px] font-semibold tabular-nums text-[#754a26]">16×16 像素</div>
                         </div>
-                        <div className="text-[10px] font-semibold tabular-nums text-[#754a26]">16×16 像素</div>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Primary Action Buttons */}
-              <div className="mt-auto flex shrink-0 flex-col gap-1.5">
+              {/* Pinned Compact Action Footer (always visible without offscreen fold) */}
+              <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-1 border-t-2 border-[#b88246]/55 bg-[#ebd1a1] pt-1.5">
                 <button
                   type="button"
                   onClick={handleSaveToWall}
-                  className={`px-btn w-full py-2 text-sm ${
+                  className={`px-btn w-full py-1.5 text-sm ${
                     justAppliedToCabin
                       ? '!bg-[#248f55] !bg-none !text-[#fffbeb]'
                       : 'px-btn-accent'
@@ -1427,7 +1429,7 @@ export function PixelCanvasStudioModal({
                 <button
                   type="button"
                   onClick={handleExportPng}
-                  className="px-btn w-full py-1.5 text-xs"
+                  className="px-btn w-full py-1 text-xs"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>导出高清 256×256 PNG</span>

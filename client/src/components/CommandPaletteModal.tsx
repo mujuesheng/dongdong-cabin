@@ -3,6 +3,7 @@ import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
+import { getWorldZoneLockInfo, loadMainStoryState } from '../lib/mainStoryScript';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export type CommandActionId =
@@ -39,6 +40,7 @@ export interface CommandPaletteModalProps {
   onClose: () => void;
   onJumpZone: (zone: WorldZone) => void;
   onExecuteAction: (actionId: CommandActionId) => void;
+  onReturnToTitle?: () => void;
 }
 
 type CommandCategory = '地区传送' | '特色玩法' | '学习与资料' | '系统工具';
@@ -55,7 +57,19 @@ interface BaseCommandEntry {
 
 type CommandEntry =
   | (BaseCommandEntry & { kind: 'zone'; zone: WorldZone })
-  | (BaseCommandEntry & { kind: 'action'; actionId: CommandActionId });
+  | (BaseCommandEntry & { kind: 'action'; actionId: CommandActionId })
+  | (BaseCommandEntry & { kind: 'return_title' });
+
+const RETURN_TO_TITLE_ENTRY: CommandEntry = {
+  id: 'action:return_title',
+  kind: 'return_title',
+  title: '返回标题界面',
+  subtitle: '保存当前进度并返回小镇主标题封面（可切换存档槽位或重新开始）',
+  category: '系统工具',
+  badge: '主标题',
+  primaryAliases: ['标题', '主标题', '标题界面', '返回标题', 'title', 'home'],
+  keywords: 'title screen main menu return back exit biaoti zhucaidan fanhuibiaoti 返回 标题 标题界面 主菜单 封面 存档 退出',
+};
 
 const CATEGORY_ORDER: readonly CommandCategory[] = EDITION.hasStudyFeatures
   ? ['地区传送', '特色玩法', '学习与资料', '系统工具']
@@ -249,6 +263,9 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({
 }));
 
 function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
+  if (entry.kind === 'return_title') {
+    return 'door';
+  }
   if (entry.kind === 'zone') {
     switch (entry.zone) {
       case 'dungeon': return 'dungeon';
@@ -753,6 +770,7 @@ export function CommandPaletteModal({
   onClose,
   onJumpZone,
   onExecuteAction,
+  onReturnToTitle,
 }: CommandPaletteModalProps) {
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommandCategory>('all');
@@ -762,6 +780,24 @@ export function CommandPaletteModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const backdropDownRef = useRef(false);
+
+  const hasReturnToTitle = Boolean(onReturnToTitle);
+
+  const availableEntries = useMemo<CommandEntry[]>(
+    () => (hasReturnToTitle ? [...ALL_ENTRIES, RETURN_TO_TITLE_ENTRY] : ALL_ENTRIES),
+    [hasReturnToTitle]
+  );
+
+  const availableEntriesById = useMemo<ReadonlyMap<string, CommandEntry>>(
+    () => new Map(availableEntries.map((entry) => [entry.id, entry])),
+    [availableEntries]
+  );
+
+  // Refresh story unlock state whenever the palette opens so locked Outer Towns & Mystery Instances show accurate lock badges
+  const storyState = useMemo(() => {
+    void open;
+    return loadMainStoryState();
+  }, [open]);
 
   // Reset state, refresh recent history & autofocus input whenever the palette opens
   useEffect(() => {
@@ -782,8 +818,8 @@ export function CommandPaletteModal({
     const trimmed = query.trim().toLowerCase();
     const base =
       categoryFilter === 'all'
-        ? ALL_ENTRIES
-        : ALL_ENTRIES.filter((entry) => entry.category === categoryFilter);
+        ? availableEntries
+        : availableEntries.filter((entry) => entry.category === categoryFilter);
 
     if (!trimmed) {
       return base;
@@ -802,7 +838,7 @@ export function CommandPaletteModal({
 
     scored.sort((a, b) => b.score - a.score || a.order - b.order);
     return scored.map((item) => item.entry);
-  }, [query, categoryFilter]);
+  }, [query, categoryFilter, availableEntries]);
 
   const isQueryEmpty = query.trim() === '';
 
@@ -815,7 +851,7 @@ export function CommandPaletteModal({
     }
 
     const recentEntries = recentIds
-      .map((id) => ALL_ENTRIES_BY_ID.get(id))
+      .map((id) => availableEntriesById.get(id))
       .filter(
         (entry): entry is CommandEntry =>
           entry !== undefined && (categoryFilter === 'all' || entry.category === categoryFilter)
@@ -879,7 +915,7 @@ export function CommandPaletteModal({
       groupedSections: sections.length > 0 ? sections : null,
       visualEntries: ordered,
     };
-  }, [isQueryEmpty, categoryFilter, filteredEntries, recentIds]);
+  }, [isQueryEmpty, categoryFilter, filteredEntries, recentIds, availableEntriesById]);
 
   // Keep itemRefs array trimmed to current visual list length
   itemRefs.current.length = visualEntries.length;
@@ -904,11 +940,25 @@ export function CommandPaletteModal({
 
   const executeEntry = useCallback(
     (entry: CommandEntry) => {
-      setRecentIds(recordRecentCommandId(entry.id));
+      if (entry.kind === 'return_title') {
+        soundEngine.playClick();
+        onClose();
+        onReturnToTitle?.();
+        return;
+      }
       if (entry.kind === 'zone') {
+        const lockInfo = getWorldZoneLockInfo(entry.zone, storyState);
+        if (!lockInfo.unlocked) {
+          soundEngine.playClick();
+          onJumpZone(entry.zone);
+          onClose();
+          return;
+        }
+        setRecentIds(recordRecentCommandId(entry.id));
         soundEngine.playDoorOpen();
         onJumpZone(entry.zone);
       } else {
+        setRecentIds(recordRecentCommandId(entry.id));
         if (entry.actionId.startsWith('route_')) {
           soundEngine.playDoorOpen();
         } else {
@@ -918,7 +968,7 @@ export function CommandPaletteModal({
       }
       onClose();
     },
-    [onJumpZone, onExecuteAction, onClose]
+    [onJumpZone, onExecuteAction, onReturnToTitle, onClose, storyState]
   );
 
   // Keyboard navigation while modal is open (↑/↓/Enter/Esc; Ctrl+K bubbles cleanly to host toggle)
@@ -986,6 +1036,8 @@ export function CommandPaletteModal({
   ) => {
     const isSelected = index === selectedIndex;
     const catStyle = CATEGORY_STYLE[entry.category];
+    const zoneLockInfo = entry.kind === 'zone' ? getWorldZoneLockInfo(entry.zone, storyState) : null;
+    const isLocked = Boolean(zoneLockInfo && !zoneLockInfo.unlocked);
 
     return (
       <button
@@ -996,6 +1048,7 @@ export function CommandPaletteModal({
         type="button"
         role="option"
         aria-selected={isSelected}
+        title={isLocked ? zoneLockInfo?.lockReason || '推进主线剧情解锁该区域' : undefined}
         onMouseEnter={() => setSelectedIndex(index)}
         onFocus={() => setSelectedIndex(index)}
         onClick={() => executeEntry(entry)}
@@ -1003,7 +1056,7 @@ export function CommandPaletteModal({
           isSelected
             ? 'border-[var(--px-ink)] bg-[#fae094] text-[#2a170b] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#d49b38,2px_2px_0_0_var(--px-ink)]'
             : 'border-transparent bg-transparent text-[var(--px-fg)] hover:border-[var(--px-card-border)] hover:bg-[var(--px-card-bg)]'
-        }`}
+        } ${isLocked ? 'opacity-80' : ''}`}
       >
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center border-2 ${
@@ -1012,7 +1065,7 @@ export function CommandPaletteModal({
               : 'border-[var(--px-card-border)] bg-[var(--px-card-bg)]'
           }`}
         >
-          <PixelUiIcon name={resolveCommandIcon(entry)} size={17} />
+          <PixelUiIcon name={isLocked ? 'lock' : resolveCommandIcon(entry)} size={17} />
         </span>
 
         <div className="min-w-0 flex-1">
@@ -1021,7 +1074,7 @@ export function CommandPaletteModal({
               {entry.title}
             </span>
             {isRecentRow && (
-              <span className="shrink-0 border border-[#b45309] bg-[#fef3c7] px-1 text-[9px] font-black text-[#92400e]">
+              <span className="shrink-0 border border-[#b45309] bg-[#fef3c7] px-1 text-[10px] font-black text-[#92400e]">
                 最近
               </span>
             )}
@@ -1036,7 +1089,9 @@ export function CommandPaletteModal({
               isSelected ? 'text-[#593318]' : 'text-[var(--px-muted)]'
             }`}
           >
-            {entry.subtitle}
+            {isLocked && zoneLockInfo?.lockReason
+              ? `${zoneLockInfo.lockReason} · ${entry.subtitle}`
+              : entry.subtitle}
           </p>
         </div>
 
@@ -1046,11 +1101,18 @@ export function CommandPaletteModal({
           >
             {entry.category}
           </span>
-          {isSelected && (
-            <span className="px-plate text-[10px]">
-              <PixelUiIcon name="play" size={10} />
-              <span>直达</span>
+          {isLocked ? (
+            <span className="inline-flex shrink-0 items-center gap-1 border-2 border-[#475569] bg-[#334155] px-1.5 py-0.5 text-[10px] font-black text-[#f1f5f9]">
+              <PixelUiIcon name="lock" size={10} />
+              <span>未解锁</span>
             </span>
+          ) : (
+            isSelected && (
+              <span className="px-plate text-[10px]">
+                <PixelUiIcon name="play" size={10} />
+                <span>直达</span>
+              </span>
+            )
           )}
         </div>
       </button>
@@ -1092,7 +1154,7 @@ export function CommandPaletteModal({
 
           <div className="flex shrink-0 items-center gap-2">
             <span className="px-plate text-[11px]">
-              {filteredEntries.length} / {ALL_ENTRIES.length}
+              {filteredEntries.length} / {availableEntries.length}
             </span>
             <button
               type="button"
@@ -1163,7 +1225,7 @@ export function CommandPaletteModal({
               className="px-tab px-2.5 py-1 text-[11px]"
             >
               <PixelUiIcon name="menu" size={12} />
-              <span>全部 ({ALL_ENTRIES.length})</span>
+              <span>全部 ({availableEntries.length})</span>
             </button>
             {CATEGORY_ORDER.map((cat) => {
               const active = categoryFilter === cat;
@@ -1286,7 +1348,7 @@ export function CommandPaletteModal({
             <span>随时唤起</span>
           </div>
           <span className="px-plate font-mono text-[10px]">
-            {filteredEntries.length} / {ALL_ENTRIES.length} 项
+            {filteredEntries.length} / {availableEntries.length} 项
           </span>
         </div>
       </div>

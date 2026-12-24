@@ -219,6 +219,7 @@ export interface StoryBookDef {
 export interface StoryTheaterSaveState {
   clearedBooks: StoryBookId[];
   rewardClaimedBooks: StoryBookId[];
+  climaxRewardBookIds?: string[];
   unlockedTrophies: string[];
   discoveredDeaths: Record<StoryBookId, string[]>;
   checkpointAct: Record<StoryBookId, number>;
@@ -229,6 +230,7 @@ const STORY_SAVE_KEY = 'dongdong_story_theater_save_v1';
 export const DEFAULT_STORY_SAVE: StoryTheaterSaveState = {
   clearedBooks: [],
   rewardClaimedBooks: [],
+  climaxRewardBookIds: [],
   unlockedTrophies: [],
   discoveredDeaths: {
     gaokao: [],
@@ -252,6 +254,9 @@ export function loadStoryTheaterSave(): StoryTheaterSaveState {
       clearedBooks: Array.isArray(parsed.clearedBooks) ? (parsed.clearedBooks as StoryBookId[]) : [],
       rewardClaimedBooks: Array.isArray(parsed.rewardClaimedBooks)
         ? (parsed.rewardClaimedBooks as StoryBookId[])
+        : [],
+      climaxRewardBookIds: Array.isArray(parsed.climaxRewardBookIds)
+        ? parsed.climaxRewardBookIds.filter((id): id is string => typeof id === 'string')
         : [],
       unlockedTrophies: Array.isArray(parsed.unlockedTrophies) ? parsed.unlockedTrophies : [],
       discoveredDeaths: {
@@ -313,6 +318,23 @@ export function saveStoryCheckpoint(bookId: StoryBookId, actIndex: number): Stor
     },
   };
   return saveStoryTheaterSave(next);
+}
+
+export function recordStoryClimaxReward(bookId: StoryBookId): {
+  save: StoryTheaterSaveState;
+  newlyClaimed: boolean;
+} {
+  const cur = loadStoryTheaterSave();
+  const claimed = Array.isArray(cur.climaxRewardBookIds) ? cur.climaxRewardBookIds : [];
+  if (claimed.includes(bookId)) {
+    return { save: cur, newlyClaimed: false };
+  }
+  const next: StoryTheaterSaveState = {
+    ...cur,
+    climaxRewardBookIds: [...claimed, bookId],
+  };
+  saveStoryTheaterSave(next);
+  return { save: next, newlyClaimed: true };
 }
 
 export function recordStoryClear(book: StoryBookDef): {

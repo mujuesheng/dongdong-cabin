@@ -1643,11 +1643,13 @@ export function PixelOutdoorWorld({
     };
   }, []);
 
-  // Track external story/modal dialogs cleanly so farm seed bar hides whenever any top story dialogue overlay is open
+  // Track external story/modal dialogs cleanly (excluding outdoor inline dialogs) so hint bar & 小镇菜单 never overlap them
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const syncExternalDialog = () => {
-      const hasDialog = Boolean(document.querySelector('[role="dialog"]'));
+      const hasDialog = Array.from(document.querySelectorAll('[role="dialog"]')).some(
+        (el) => !el.hasAttribute('data-outdoor-inline-dialog')
+      );
       setExternalDialogOpen((prev) => (prev === hasDialog ? prev : hasDialog));
     };
     syncExternalDialog();
@@ -1655,6 +1657,13 @@ export function PixelOutdoorWorld({
     obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role'] });
     return () => obs.disconnect();
   }, []);
+
+  // Auto-dismiss 小镇菜单 whenever an external modal (e.g. TreasureHuntModal, CommandPaletteModal) opens
+  useEffect(() => {
+    if (externalDialogOpen) {
+      setMobileMenuOpen(false);
+    }
+  }, [externalDialogOpen]);
 
   // Live animation refs in 640x360 world coordinates
   const avatarRef = useRef({ x: 272, y: 300, facing: 'right' as 'left' | 'right', moving: false });
@@ -2241,6 +2250,10 @@ export function PixelOutdoorWorld({
             targetEl.isContentEditable)
       );
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        setMobileMenuOpen(false);
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || isTextInput) return;
 
       // When inline dialogue is open, Space / Enter advances typewriter or dismisses dialogue first!
@@ -6857,7 +6870,19 @@ export function PixelOutdoorWorld({
       )}
 
       {/* Subtle Dismissible 1-Line Courtyard Keyboard Control Hint Pill */}
-      {zone === 'yard' && !controlHintDismissed && !dialogue && !activeAction && (
+      {zone === 'yard' &&
+        !controlHintDismissed &&
+        !dialogue &&
+        !activeAction &&
+        !activeCameo &&
+        !storyCutsceneActive &&
+        !fishingModalOpen &&
+        !gachaModalOpen &&
+        !stationBoardOpen &&
+        !k404LoungeOpen &&
+        !mobileMenuOpen &&
+        !emotePickerOpen &&
+        !externalDialogOpen && (
         <div
           role="status"
           className="fixed bottom-[max(0.875rem,var(--safe-bottom))] left-1/2 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 border border-[#c9a36a]/55 bg-[#1b120b]/82 px-3 py-1 text-[11px] font-bold tracking-wide text-[#f6e6c4] shadow-lg backdrop-blur-[2px] sm:flex"
@@ -7113,7 +7138,7 @@ export function PixelOutdoorWorld({
               setDialogue(null);
             }
           }}
-          className="stardew-wood fixed top-[max(3.25rem,calc(var(--safe-top)+2.9rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:top-[max(3rem,calc(var(--safe-top)+2.65rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-4 sm:py-3 [@media(max-height:460px)]:top-[max(2.5rem,calc(var(--safe-top)+2.15rem))] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
+          className="stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.85rem,var(--safe-bottom))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-xl cursor-pointer px-3 py-2.5 sm:right-[max(1rem,var(--safe-right))] sm:bottom-[max(1.1rem,var(--safe-bottom))] sm:left-[max(1rem,var(--safe-left))] sm:px-4 sm:py-3 [@media(max-height:460px)]:bottom-[max(0.5rem,var(--safe-bottom))] [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1.5"
         >
           <div className="flex items-start gap-3">
             <PixelPortrait

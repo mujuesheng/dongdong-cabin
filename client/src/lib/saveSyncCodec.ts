@@ -11,6 +11,7 @@
  */
 
 import { EDITION } from './editionConfig';
+import { invalidateCustomMuralCache } from './pixelMural';
 import { isManagedSaveKey } from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
 
@@ -23,6 +24,7 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
   'furry_town_settings_v1',
+  'furry_town_tracker_collapsed_v1',
   'lying_flat_bgm_muted',
   'lying_flat_bgm_volume',
 ]);
@@ -395,6 +397,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
     } catch {
       // Best-effort active slot sync after live restore
     }
+    invalidateCustomMuralCache();
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {

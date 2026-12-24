@@ -870,8 +870,17 @@ export function PixelAuroraTown({
   const interactWithXiaoYuRef = useRef(interactWithXiaoYu);
   interactWithXiaoYuRef.current = interactWithXiaoYu;
 
+  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+
+  const isSceneClickBlocked = () =>
+    activePanel !== null ||
+    Boolean(cameoResult) ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    hasExternalModalOpen() ||
+    getActiveStoryCutscene().active;
+
   const handleHotspotClick = (spot: AuroraHotspotDef, immediate = false) => {
-    if (cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const aliasId =
       spot.id === 'cocoaStall'
         ? 'cocoa'
@@ -905,7 +914,7 @@ export function PixelAuroraTown({
   };
 
   const handleRangerClick = () => {
-    if (cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const tx = 482;
     const ty = 278;
@@ -925,7 +934,7 @@ export function PixelAuroraTown({
   };
 
   const handleRamianClick = () => {
-    if (activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 62) {
       pathQueueRef.current = [];
@@ -951,7 +960,7 @@ export function PixelAuroraTown({
   };
 
   const handleStargazeTrioClick = () => {
-    if (activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - AURORA_STARGAZE_TRIO_SPOT.x, av.y - AURORA_STARGAZE_TRIO_SPOT.y) < 62) {
       pathQueueRef.current = [];
@@ -1061,10 +1070,14 @@ export function PixelAuroraTown({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
-  // Clear held movement keys whenever an inline modal or cameo card opens
+  // Clear held movement keys, stale paths & pending actions whenever an inline modal or cameo card opens
   useEffect(() => {
     if (activePanel || cameoResult) {
       keysRef.current.clear();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingNpcRef.current = null;
+      avatarRef.current.moving = false;
     }
   }, [activePanel, cameoResult]);
 
@@ -1102,7 +1115,9 @@ export function PixelAuroraTown({
           keysRef.current.clear();
           return;
         }
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+        const fsModal = document.querySelector<HTMLElement>(
+          '[data-aurora-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+        );
         if (fsModal) {
           e.preventDefault();
           e.stopPropagation();
@@ -1355,8 +1370,13 @@ export function PixelAuroraTown({
         Boolean(cameoResultRef.current) ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"], .px-modal'));
-      if (overlayLocked && keysRef.current.size > 0) {
-        keysRef.current.clear();
+      if (overlayLocked || activeCutscene.active) {
+        if (keysRef.current.size > 0) {
+          keysRef.current.clear();
+        }
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingNpcRef.current = null;
       }
       // Update player position
       if (activeAction) {
@@ -1936,7 +1956,7 @@ export function PixelAuroraTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -2037,6 +2057,7 @@ export function PixelAuroraTown({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
               }}

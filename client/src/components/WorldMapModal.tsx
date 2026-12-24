@@ -753,6 +753,7 @@ export function WorldMapModal({
   onClose,
 }: WorldMapModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const backdropDownRef = useRef(false);
   const [mapLevel, setMapLevel] = useState<MapLevel>('town_interior');
   const [selectedTown, setSelectedTown] = useState<TownId>('dongdong');
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
@@ -916,12 +917,30 @@ export function WorldMapModal({
   const auroraRegionOpen = isStoryRegionUnlocked('aurora', mainStoryState);
   const zooRegionOpen = isStoryRegionUnlocked('zoo_finale', mainStoryState);
 
-  // Fullscreen-first ESC key dismissal
+  // Fullscreen-first ESC key dismissal (only when WorldMapModal is the topmost open dialog)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+        if (ownDialog) {
+          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+            (el) => el.isConnected && window.getComputedStyle(el).display !== 'none'
+          );
+          if (dialogs.length > 1) {
+            let topDialog = dialogs[0];
+            let topZ = Number.parseInt(window.getComputedStyle(topDialog).zIndex, 10) || 0;
+            for (let i = 1; i < dialogs.length; i++) {
+              const z = Number.parseInt(window.getComputedStyle(dialogs[i]).zIndex, 10) || 0;
+              if (z >= topZ) {
+                topZ = z;
+                topDialog = dialogs[i];
+              }
+            }
+            if (topDialog !== ownDialog) return;
+          }
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1006,7 +1025,8 @@ export function WorldMapModal({
   };
 
   const handleGo = (zone: WorldZone) => {
-    const lockInfo = getWorldZoneLockInfo(zone, mainStoryState);
+    const latestStoryState = loadMainStoryState();
+    const lockInfo = getWorldZoneLockInfo(zone, latestStoryState);
     if (!lockInfo.unlocked) {
       soundEngine.playClick();
       const zoneLabel =
@@ -1924,7 +1944,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={mapleRegionOpen ? '赤枫高原省' : '赤枫高原省（迷雾封锁）'}
-          onClick={() => handleGo('maple_town')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('maple_town');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_maple');
@@ -2012,7 +2035,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={coralRegionOpen ? '珊瑚群岛省' : '珊瑚群岛省（迷雾封锁）'}
-          onClick={() => handleGo('coral_island')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('coral_island');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={() => {
             setHoveredNodeId('prov_coral');
@@ -2507,7 +2533,10 @@ export function WorldMapModal({
           tabIndex={0}
           aria-label={mapleRegionOpen ? '乘赤枫干线前往赤枫古镇' : '赤枫古镇（迷雾封锁）'}
           transform="translate(806, 44)"
-          onClick={() => handleGo('maple_town')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('maple_town');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('maple_town'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_maple');
@@ -2573,7 +2602,10 @@ export function WorldMapModal({
           tabIndex={0}
           aria-label={coralRegionOpen ? '乘珊瑚海铁联运前往珊瑚珍珠岛' : '珊瑚珍珠岛（迷雾封锁）'}
           transform="translate(806, 312)"
-          onClick={() => handleGo('coral_island')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('coral_island');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('coral_island'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_coral');
@@ -2639,7 +2671,10 @@ export function WorldMapModal({
           tabIndex={0}
           aria-label={zooRegionOpen ? '404 动物园' : '404 动物园（迷雾封锁）'}
           transform="translate(744, 392)"
-          onClick={() => handleGo('zoo_plaza')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('zoo_plaza');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
           onMouseEnter={() => {
             setHoveredNodeId('sign_zoo');
@@ -2778,7 +2813,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={TOWN_DISPLAY_NAME}
-          onClick={() => goLevel('town_interior', 'dongdong')}
+          onClick={(e) => {
+            e.stopPropagation();
+            goLevel('town_interior', 'dongdong');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => goLevel('town_interior', 'dongdong'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_dongdong');
@@ -2799,6 +2837,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_dongdong')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_dongdong' ? null : prev))}
         >
+          <rect x={182} y={156} width={160} height={138} fill="transparent" pointerEvents="all" />
           {playerInDongdong && <CurrentLocationBeacon x={262} y={214} color="#ef4444" ringRadius={38} />}
           <TownDongdongIcon x={262} y={214} scale={1.12} />
           <g transform="translate(262, 168)">
@@ -2827,7 +2866,14 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={seasideRegionOpen ? '潮汐灯塔海滨镇' : '潮汐灯塔海滨镇（迷雾封锁）'}
-          onClick={() => (seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside'))}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (seasideRegionOpen) {
+              goLevel('town_interior', 'seaside');
+            } else {
+              handleGo('seaside');
+            }
+          }}
           onKeyDown={(e) =>
             handleSvgNodeKeyDown(e, () =>
               seasideRegionOpen ? goLevel('town_interior', 'seaside') : handleGo('seaside')
@@ -2862,6 +2908,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_seaside')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_seaside' ? null : prev))}
         >
+          <rect x={628} y={136} width={168} height={140} fill="transparent" pointerEvents="all" />
           {playerInSeaside && seasideRegionOpen && (
             <CurrentLocationBeacon x={712} y={194} color="#ef4444" ringRadius={38} />
           )}
@@ -2923,7 +2970,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label="K404 午夜迷雾铁道"
-          onClick={() => handleGo('train')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('train');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_k404');
@@ -2944,6 +2994,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_k404')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_k404' ? null : prev))}
         >
+          <rect x={390} y={292} width={172} height={134} fill="transparent" pointerEvents="all" />
           {playerInTrain && <CurrentLocationBeacon x={476} y={346} color="#c084fc" ringRadius={36} />}
           <TownK404TrainIcon x={476} y={346} scale={1.08} purified={railwayPurified} />
           <g transform="translate(476, 304)">
@@ -2986,7 +3037,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label="雾岭三层老宅堡垒"
-          onClick={() => handleGo('fortress')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('fortress');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('fortress'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_spruce');
@@ -3005,6 +3059,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_spruce')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_spruce' ? null : prev))}
         >
+          <rect x={60} y={46} width={144} height={124} fill="transparent" pointerEvents="all" />
           {playerInFortress && <CurrentLocationBeacon x={132} y={100} color="#f59e0b" ringRadius={34} />}
           <TownSpruceOnsenIcon x={132} y={100} scale={1.02} />
           <g transform="translate(132, 58)">
@@ -3042,7 +3097,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label="绒谷第一学园"
-          onClick={() => handleGo('school')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('school');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('school'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_maple');
@@ -3058,9 +3116,22 @@ export function WorldMapModal({
             });
           }}
           onMouseLeave={() => setHoveredNodeId(null)}
-          onFocus={() => setHoveredNodeId('town_maple')}
+          onFocus={() => {
+            setHoveredNodeId('town_maple');
+            inspectTownNode({
+              id: 'town_maple',
+              emoji: '◆',
+              title: '枫影古巷 · 绒谷第一学园',
+              desc: '《重启高三》剧情副本已开放！重返考前十四天，找银耳雪狐苏晴揭开离奇失分之谜。',
+              badgeText: gaokaoCleared ? '已通关 · 可重温选幕' : '可玩剧情副本',
+              badgeTone: playerInSchool ? 'current' : 'mystery',
+              actionLabel: '前往绒谷第一学园',
+              onAction: () => handleGo('school'),
+            });
+          }}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_maple' ? null : prev))}
         >
+          <rect x={82} y={305} width={156} height={128} fill="transparent" pointerEvents="all" />
           {playerInSchool && <CurrentLocationBeacon x={160} y={360} color="#ef4444" ringRadius={36} />}
           <TownMapleAcademyIcon x={160} y={360} scale={1.04} />
           <g transform="translate(160, 316)">
@@ -3098,7 +3169,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label="昭盛绒光集团大楼"
-          onClick={() => handleGo('zhaosheng')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('zhaosheng');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zhaosheng'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_zhaosheng');
@@ -3117,6 +3191,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_zhaosheng')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_zhaosheng' ? null : prev))}
         >
+          <rect x={480} y={42} width={144} height={124} fill="transparent" pointerEvents="all" />
           {playerInZhaosheng && <CurrentLocationBeacon x={552} y={96} color="#f59e0b" ringRadius={34} />}
           <TownZhaoshengTowerIcon x={552} y={96} scale={1.04} />
           <g transform="translate(552, 54)">
@@ -3154,7 +3229,10 @@ export function WorldMapModal({
           role="button"
           tabIndex={0}
           aria-label={auroraRegionOpen ? '极光雪松镇与暴风雪山庄' : '极光雪松镇（迷雾封锁）'}
-          onClick={() => handleGo('aurora')}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleGo('aurora');
+          }}
           onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('aurora'))}
           onMouseEnter={() => {
             setHoveredNodeId('town_aurora');
@@ -3183,6 +3261,7 @@ export function WorldMapModal({
           onFocus={() => setHoveredNodeId('town_aurora')}
           onBlur={() => setHoveredNodeId((prev) => (prev === 'town_aurora' ? null : prev))}
         >
+          <rect x={273} y={26} width={150} height={120} fill="transparent" pointerEvents="all" />
           {playerInAurora && auroraRegionOpen && (
             <CurrentLocationBeacon x={348} y={78} color="#38bdf8" ringRadius={32} />
           )}
@@ -3847,7 +3926,12 @@ export function WorldMapModal({
       data-px-theme="atlas"
       className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/72 p-2 sm:p-3 [@media(max-height:500px)]:p-1"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) handleClose();
       }}
       role="dialog"
       aria-modal="true"
@@ -3855,8 +3939,10 @@ export function WorldMapModal({
     >
       <div
         ref={modalRef}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         onKeyDown={handleModalKeyDown}
-        className="px-modal group flex max-h-[94dvh] flex-col [@media(max-height:720px)]:overflow-y-auto"
+        className="px-modal group flex max-h-[min(100%,94dvh)] flex-col [@media(max-height:720px)]:overflow-y-auto"
         style={{
           width: `min(96vw, 1120px, calc((94dvh - 140px) * ${mapAspect.toFixed(4)} + 8px))`,
         }}

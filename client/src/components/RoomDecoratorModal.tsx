@@ -278,12 +278,14 @@ export function RoomDecoratorModal({
       if (e.key === 'Escape') {
         if (isPeekPreview) {
           e.preventDefault();
+          e.stopPropagation();
           setIsPeekPreview(false);
           soundEngine.playClick();
           return;
         }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           if (fsBtn) {
@@ -293,6 +295,7 @@ export function RoomDecoratorModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
         return;
@@ -617,7 +620,7 @@ export function RoomDecoratorModal({
                 <span className="text-[11px] font-black text-[#3b210e] [[data-px-fullscreen=true]_&]:text-xs">
                   精选一键温馨预设
                 </span>
-                <span className="hidden items-center gap-1 border border-[#2a170b] bg-[#f6e6c4] px-1.5 py-0 text-[9px] font-black text-[#593318] sm:inline-flex [[data-px-fullscreen=true]_&]:text-[10px]">
+                <span className="hidden items-center gap-1 border border-[#2a170b] bg-[#f6e6c4] px-1.5 py-0 text-[10px] font-black text-[#593318] sm:inline-flex">
                   <PixelUiIcon
                     name={unlockedStyleCount === THEME_SETS.length ? 'unlock' : 'lock'}
                     size={10}
@@ -688,17 +691,17 @@ export function RoomDecoratorModal({
                         <span className="truncate">{preset.name}</span>
                       </div>
                       {isActive ? (
-                        <span className="px-plate shrink-0 !px-1.5 !py-0 text-[9px] leading-tight">
+                        <span className="px-plate shrink-0 !px-1.5 !py-0 text-[10px] leading-tight">
                           <PixelUiIcon name="check" size={9} />
                           <span>生效</span>
                         </span>
                       ) : lockedCount > 0 ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                        <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[10px] font-black text-[#593318]">
                           <PixelUiIcon name="lock" size={9} />
                           <span>{appliedCount}/{totalCount}</span>
                         </span>
                       ) : (
-                        <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                        <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[10px] font-black text-[#593318]">
                           {preset.badge}
                         </span>
                       )}
@@ -719,7 +722,7 @@ export function RoomDecoratorModal({
 
                     <div className="flex items-center justify-between gap-1 text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:text-[11px]">
                       <span className="truncate">{preset.subtitle}</span>
-                      <span className="shrink-0 text-[9px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
+                      <span className="shrink-0 text-[10px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
                         套用 →
                       </span>
                     </div>
@@ -738,7 +741,7 @@ export function RoomDecoratorModal({
                   <PixelUiIcon name="sparkle" size={13} />
                   <span>一键替换整套主题</span>
                 </div>
-                <span className="px-plate !py-0 text-[9px] [[data-px-fullscreen=true]_&]:!py-0.5 [[data-px-fullscreen=true]_&]:text-[10px]">
+                <span className="px-plate !py-0 text-[10px] [[data-px-fullscreen=true]_&]:!py-0.5">
                   共 {THEME_SETS.length} 套色板
                 </span>
               </div>
@@ -773,17 +776,17 @@ export function RoomDecoratorModal({
                           <span className="truncate">{theme.name}</span>
                         </div>
                         {!unlocked ? (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[10px] font-black text-[#593318]">
                             <PixelUiIcon name="lock" size={9} />
                             <span>未解锁</span>
                           </span>
                         ) : isFullMatch ? (
-                          <span className="px-plate shrink-0 !px-1.5 !py-0 text-[9px] leading-tight">
+                          <span className="px-plate shrink-0 !px-1.5 !py-0 text-[10px] leading-tight">
                             <PixelUiIcon name="check" size={9} />
                             <span>生效</span>
                           </span>
                         ) : matchedSlots > 0 ? (
-                          <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[9px] font-black text-[#593318]">
+                          <span className="shrink-0 border border-[#2a170b] bg-[#f6e6c4] px-1 py-0 text-[10px] font-black text-[#593318]">
                             {matchedSlots}/8
                           </span>
                         ) : null}
@@ -815,22 +818,22 @@ export function RoomDecoratorModal({
                             borderColor: meta.tagBorder,
                             color: meta.tagText,
                           }}
-                          className="inline-flex items-center gap-0.5 border px-1 py-0 text-[9px] leading-tight font-black"
+                          className="inline-flex items-center gap-0.5 border px-1 py-0 text-[10px] leading-tight font-black"
                         >
                           <PixelUiIcon name={meta.icon} size={9} />
                           <span>{meta.tag}</span>
                         </span>
-                        <span className="text-[9px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
+                        <span className="text-[10px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
                           整套换装 →
                         </span>
                       </div>
 
-                      <div className="truncate text-[9px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
+                      <div className="truncate text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
                         {theme.desc}
                       </div>
 
                       <div
-                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0 text-[9px] leading-tight font-bold [[data-px-fullscreen=true]_&]:py-0.5 [[data-px-fullscreen=true]_&]:text-[10px] ${
+                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0 text-[10px] leading-tight font-bold [[data-px-fullscreen=true]_&]:py-0.5 ${
                           isFullMatch
                             ? 'bg-[#fff7d6] text-[#2a170b]'
                             : 'bg-[#f6e6c4] text-[#593318]'
@@ -929,11 +932,11 @@ export function RoomDecoratorModal({
             <PixelUiIcon name="guide" size={12} />
             <span>
               变动实时保存 · 单件与预设变动均支持撤销（
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[9px] font-black text-[#3b210e]">
+              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
                 Ctrl+Z
               </kbd>
               ），按{' '}
-              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[9px] font-black text-[#3b210e]">
+              <kbd className="border-2 border-[#2a170b] bg-[#fff6e0] px-1 py-0 font-mono text-[10px] font-black text-[#3b210e]">
                 Esc
               </kbd>{' '}
               退出全屏/关闭

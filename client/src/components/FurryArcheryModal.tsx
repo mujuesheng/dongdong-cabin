@@ -1849,6 +1849,7 @@ export function FurryArcheryModal({
     if (!open) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -1862,6 +1863,7 @@ export function FurryArcheryModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1900,6 +1902,15 @@ export function FurryArcheryModal({
         e.preventDefault();
         keysRef.current.down = true;
       } else if (e.code === 'Space') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (st.phase === 'ready') {
           if (!e.repeat) startFreshMatch();
@@ -1919,6 +1930,15 @@ export function FurryArcheryModal({
           playSfx(() => soundEngine.playClick());
         }
       } else if (e.key === 'Enter') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         if (e.repeat) return;
         if (st.phase === 'ready') {
           e.preventDefault();
@@ -2807,7 +2827,7 @@ export function FurryArcheryModal({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">
               <div
-                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-slate-950 shadow-[4px_4px_0_0_#070412]"
+                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#080d1a] shadow-[4px_4px_0_0_#070412]"
                 style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
               >
                 <canvas
@@ -3055,17 +3075,17 @@ export function FurryArcheryModal({
               </div>
               <div className="mt-1.5 grid grid-cols-2 gap-1 border-t-2 border-[var(--px-ink)] pt-1.5 text-[10px]">
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
-                  <div className="text-[9px] text-[var(--px-muted)]">十环 Bullseye</div>
+                  <div className="text-[10px] text-[var(--px-muted)]">十环 Bullseye</div>
                   <div className="inline-flex items-center gap-0.5 font-mono font-black text-amber-300">
                     <PixelUiIcon name="bow" size={11} />
                     <span>{hud.bullseyes}</span>
-                    <span className="text-[9px] font-normal text-slate-400">
+                    <span className="text-[10px] font-normal text-slate-400">
                       (最{best.bestBullseyes})
                     </span>
                   </div>
                 </div>
                 <div className="border-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-1.5 py-0.5">
-                  <div className="text-[9px] text-[var(--px-muted)]">十环连击</div>
+                  <div className="text-[10px] text-[var(--px-muted)]">十环连击</div>
                   <div className="inline-flex items-center gap-0.5 font-mono font-black text-orange-300">
                     <PixelUiIcon name="firework" size={11} />
                     <span>
@@ -3148,7 +3168,7 @@ export function FurryArcheryModal({
                         <PixelUiIcon name={r.icon} size={11} />
                         <span className="truncate">{r.number}. {r.name}</span>
                       </span>
-                      <span className="shrink-0 text-[9px]">
+                      <span className="shrink-0 text-[10px]">
                         {isDone ? <PixelUiIcon name="check" size={11} /> : isCurrent ? '进行中' : '待解锁'}
                       </span>
                     </div>

@@ -849,6 +849,8 @@ export function FurryTetrisModal({
   }, []);
 
   const stateRef = useRef<EngineState>(createInitialEngineState(1));
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [frameSize, setFrameSize] = useState<{ w: number; h: number } | null>(null);
 
   const buildHudSnapshot = useCallback((st: EngineState): HudSnapshot => {
     return {
@@ -892,7 +894,43 @@ export function FurryTetrisModal({
     setBestRecord(loaded);
     stateRef.current = createInitialEngineState(stateRef.current.startLevel);
     syncHud();
+    window.requestAnimationFrame(() => {
+      modalRef.current?.focus({ preventScroll: true });
+    });
   }, [open, createInitialEngineState, syncHud]);
+
+  // Explicitly measure stage container so the 10x20 playfield canvas ALWAYS has positive visible size
+  useEffect(() => {
+    if (!open) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+
+    const aspect = CANVAS_W / CANVAS_H;
+    const updateFrame = () => {
+      const rect = stage.getBoundingClientRect();
+      const availW = Math.floor(rect.width);
+      const availH = Math.floor(rect.height);
+      if (availW <= 0 && availH <= 0) return;
+      const targetH = Math.max(360, availH > 0 ? availH : 544);
+      const maxW = availW > 0 ? availW : Math.round(targetH * aspect);
+      let h = targetH;
+      let w = Math.floor(h * aspect);
+      if (w > maxW) {
+        w = Math.max(180, maxW);
+        h = Math.floor(w / aspect);
+      }
+      setFrameSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+    };
+
+    updateFrame();
+    const ro = new ResizeObserver(() => updateFrame());
+    ro.observe(stage);
+    window.addEventListener('resize', updateFrame);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateFrame);
+    };
+  }, [open]);
 
   // -------------------------------------------------------------------------
   // Audio & VFX Helpers
@@ -1698,8 +1736,8 @@ export function FurryTetrisModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.code === 'Escape') {
-        if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -1711,13 +1749,20 @@ export function FurryTetrisModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
 
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
+      if (e.altKey || e.ctrlKey || e.metaKey || isTypingTarget(e.target)) {
         return;
       }
+
+      const isInteractiveControl = Boolean(
+        (e.target as HTMLElement | null)?.closest(
+          'button, a[href], summary, [role="button"], [role="tab"]'
+        )
+      );
 
       const st = stateRef.current;
 
@@ -1744,6 +1789,7 @@ export function FurryTetrisModal({
 
       if (st.phase === 'ready' || st.phase === 'gameover') {
         if (e.code === 'Enter' || e.code === 'Space') {
+          if (isInteractiveControl) return;
           e.preventDefault();
           if (!e.repeat && gameoverGraceReady) {
             startGame();
@@ -1802,6 +1848,7 @@ export function FurryTetrisModal({
           }
           break;
         case 'Space':
+          if (isInteractiveControl) return;
           e.preventDefault();
           if (!e.repeat) {
             performHardDrop();
@@ -2293,7 +2340,8 @@ export function FurryTetrisModal({
     >
       <div
         ref={modalRef}
-        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100"
+        tabIndex={-1}
+        className="px-modal max-h-[96dvh] h-[min(94dvh,720px)] w-full max-w-4xl text-slate-100 focus:outline-none"
       >
         {/* Top Header Bar */}
         <div className="px-modal-head flex-nowrap gap-2 px-4 py-2">
@@ -2355,9 +2403,9 @@ export function FurryTetrisModal({
         </div>
 
         {/* Main 3-Column Arcade Cabinet Body */}
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto p-2 md:flex-row md:items-stretch md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto p-2 sm:flex-row sm:items-stretch sm:justify-center sm:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* LEFT PANEL: Hold Piece + Scoreboard + Speed Presets */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[220px] md:overflow-y-auto md:pr-0.5 [[data-px-fullscreen=true]_&]:md:w-[248px]">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:min-h-0 sm:w-[178px] sm:overflow-y-auto sm:pr-0.5 md:w-[214px] [[data-px-fullscreen=true]_&]:lg:w-[244px]">
             {/* Hold Slot */}
             <div className="px-card p-2">
               <div className="mb-1 flex items-center justify-between text-[11px] font-black">
@@ -2365,7 +2413,7 @@ export function FurryTetrisModal({
                   <Repeat className="h-3.5 w-3.5" />
                   HOLD 暂存
                 </span>
-                <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[9px] text-slate-300">
+                <span className="border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                   C / Shift
                 </span>
               </div>
@@ -2470,7 +2518,7 @@ export function FurryTetrisModal({
                   <PixelUiIcon name="play" size={12} />
                   <span>起始速度档位</span>
                 </span>
-                <span className="text-[9px] text-cyan-300">最高 Lv.15</span>
+                <span className="text-[10px] text-cyan-300">最高 Lv.15</span>
               </div>
               <div className="grid grid-cols-3 gap-1">
                 {START_PRESETS.map((preset) => {
@@ -2489,7 +2537,7 @@ export function FurryTetrisModal({
                       <div className="flex justify-center">
                         <PixelUiIcon name={preset.icon} size={13} />
                       </div>
-                      <div className="mt-0.5 text-[9px] font-bold leading-tight">
+                      <div className="mt-0.5 text-[10px] font-bold leading-tight">
                         {preset.shortLabel}
                       </div>
                     </button>
@@ -2500,11 +2548,18 @@ export function FurryTetrisModal({
           </div>
 
           {/* CENTER PANEL: 10×20 Neon Playfield Canvas */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
-            <div className="px-arcade-stage min-h-[280px] w-full md:min-h-0">
+          <div className="flex min-h-[380px] min-w-0 flex-1 flex-col items-center justify-center sm:min-h-0">
+            <div
+              ref={stageRef}
+              className="relative flex h-full min-h-[380px] w-full flex-1 items-center justify-center sm:min-h-0"
+            >
               <div
-                className="px-arcade-frame border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
-                style={{ '--px-aspect': String(CANVAS_W / CANVAS_H) } as CSSProperties}
+                className="relative aspect-[284/544] h-[min(560px,calc(100dvh-160px))] min-h-[360px] w-auto shrink-0 overflow-hidden border-2 border-[var(--px-ink)] bg-[#070b18] shadow-[4px_4px_0_0_#070412]"
+                style={
+                  frameSize
+                    ? ({ width: `${frameSize.w}px`, height: `${frameSize.h}px` } as CSSProperties)
+                    : undefined
+                }
               >
                 <canvas
                   ref={canvasRef}
@@ -2688,7 +2743,7 @@ export function FurryTetrisModal({
           </div>
 
           {/* RIGHT PANEL: Next 3 Pieces + Rewards + Touch/Click Controls */}
-          <div className="flex w-full shrink-0 flex-col gap-1.5 md:min-h-0 md:w-[224px] md:overflow-y-auto md:pr-0.5 [[data-px-fullscreen=true]_&]:md:w-[252px]">
+          <div className="flex w-full shrink-0 flex-col gap-1.5 sm:min-h-0 sm:w-[180px] sm:overflow-y-auto sm:pr-0.5 md:w-[218px] [[data-px-fullscreen=true]_&]:lg:w-[248px]">
             {/* Next 3 Preview */}
             <div className="px-card p-2">
               <div className="mb-1 flex items-center justify-between text-[11px] font-black">
@@ -2696,7 +2751,7 @@ export function FurryTetrisModal({
                   <PixelUiIcon name="fortune" size={13} />
                   <span>NEXT 下3块预览</span>
                 </span>
-                <span className="text-[9px] text-[var(--px-muted)]">7-Bag 队列</span>
+                <span className="text-[10px] text-[var(--px-muted)]">7-Bag 队列</span>
               </div>
               <div className="flex flex-col gap-1">
                 {hud.nextPieces.slice(0, 3).map((pieceType, idx) => (
@@ -2766,17 +2821,17 @@ export function FurryTetrisModal({
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>AD移 · W转 · C存</span>
               </span>
-              <span className="font-mono text-[9px] font-bold text-amber-300">Space 硬降</span>
+              <span className="font-mono text-[10px] font-bold text-amber-300">Space 硬降</span>
             </div>
 
             {/* Compact Touch / Mouse Arcade Pad (Mobile / Touch Only) */}
             <div className="px-card p-2 md:hidden">
-              <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold text-[var(--px-muted)]">
-                <span className="inline-flex items-center gap-1">
+              <div className="mb-1.5 flex items-center justify-between gap-1 text-[10px] font-bold text-[var(--px-muted)]">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
                   <PixelUiIcon name="gamepad" size={12} />
-                  <span>触控 / 点击操作台</span>
+                  <span>触控操作</span>
                 </span>
-                <span>支持长按移动</span>
+                <span className="whitespace-nowrap">长按连移</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 <button

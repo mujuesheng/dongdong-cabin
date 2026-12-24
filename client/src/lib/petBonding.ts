@@ -558,9 +558,6 @@ export function performPetCareAction(
     for (let lv = prevLevel + 1; lv <= nextLevelInfo.level; lv++) {
       levelUpGiftCoins += getLevelGiftCoins(lv);
     }
-    if (levelUpGiftCoins > 0) {
-      addTownHoneyCoins(levelUpGiftCoins);
-    }
   }
 
   const nextMood: PetMood =
@@ -596,6 +593,10 @@ export function performPetCareAction(
     lastBrushDate: nextLastBrushDate,
     mood: nextMood,
   });
+
+  if (levelUpGiftCoins > 0) {
+    addTownHoneyCoins(levelUpGiftCoins);
+  }
 
   const baseReaction = pickRandom(action.reactions);
   const reactionLine = brushXpCapReached
@@ -992,9 +993,6 @@ export function performPetTrick(
     for (let lv = prevLevel + 1; lv <= nextLevelInfo.level; lv++) {
       levelUpGiftCoins += getLevelGiftCoins(lv);
     }
-    if (levelUpGiftCoins > 0) {
-      addTownHoneyCoins(levelUpGiftCoins);
-    }
   }
 
   const nextMood: PetMood = leveledUp
@@ -1017,6 +1015,10 @@ export function performPetTrick(
     },
     totalPerformances: tricksState.totalPerformances + 1,
   });
+
+  if (levelUpGiftCoins > 0) {
+    addTownHoneyCoins(levelUpGiftCoins);
+  }
 
   return {
     ok: true,

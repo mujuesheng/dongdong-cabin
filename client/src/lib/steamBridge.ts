@@ -7,6 +7,8 @@
  */
 
 import { EDITION, requestDesktopAppQuit } from './editionConfig';
+import { invalidateGameSettingsCache } from './gameSettings';
+import { invalidateCustomMuralCache } from './pixelMural';
 import {
   applyCompactSyncData,
   exportCompactSyncCode,
@@ -377,6 +379,8 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
     }
 
     const keyCount = applyCompactSyncData(preview.data);
+    invalidateGameSettingsCache();
+    invalidateCustomMuralCache();
     writeStoredCloudSyncedAt(Date.now());
     return {
       ok: true,

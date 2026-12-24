@@ -1052,8 +1052,9 @@ export function FurryNeonSnakeModal({
     if (!open) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       const code = e.code;
-      if (code === 'Escape') {
+      if (code === 'Escape' || e.key === 'Escape') {
         if (e.defaultPrevented) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1066,6 +1067,7 @@ export function FurryNeonSnakeModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
@@ -1119,6 +1121,16 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
+        if (
+          code === 'Space' &&
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         if (s.phase === 'ready' && code === 'Space') {
           if (!e.repeat) prepareArena(s.arenaId, true);
@@ -1153,6 +1165,15 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'Enter') {
+        if (
+          Boolean(
+            (e.target as HTMLElement | null)?.closest(
+              'button, a[href], summary, [role="button"], [role="tab"]'
+            )
+          )
+        ) {
+          return;
+        }
         if (e.repeat) return;
         if (s.phase === 'ready') {
           e.preventDefault();
@@ -2658,7 +2679,8 @@ export function FurryNeonSnakeModal({
 
               {/* Ready / Arena Select Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <PixelArcadeCartridgeIcon id="neonsnake" size={32} className="mb-1.5" />
                   <div className="px-plate mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 text-[11px] text-emerald-200">
                     <Sparkles className="h-3.5 w-3.5" />
@@ -2693,7 +2715,7 @@ export function FurryNeonSnakeModal({
                               <PixelUiIcon name={ar.icon} size={13} />
                               <span>{ar.shortName}</span>
                             </span>
-                            <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[9px] text-amber-300">
+                            <span className="inline-flex items-center gap-0.5 border border-[var(--px-ink)] bg-[var(--px-badge-bg)] px-1.5 py-0.5 text-[10px] text-amber-300">
                               <span>×{ar.coinMult}</span>
                               <PixelUiIcon name="honey" size={10} />
                             </span>
@@ -2722,13 +2744,14 @@ export function FurryNeonSnakeModal({
                   <p className="mt-2 text-[10px] text-slate-400">
                     WASD / 方向键转向 · 按住 Shift / Space 极速冲刺（×2高风险积分！）
                   </p>
+                  </div>
                 </div>
               )}
 
               {/* Pause Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
-                  <div className="px-card w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
+                  <div className="px-card my-auto w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#0e302a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-emerald-200" />
                     </div>
@@ -2771,7 +2794,8 @@ export function FurryNeonSnakeModal({
 
               {/* Game Over Overlay */}
               {hud.phase === 'gameover' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#160a1c]/94 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#160a1c]/94 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div
                     className={`mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018] ${
                       hud.isNewBestScore || hud.isNewMaxLength ? 'bg-[#36200b]' : 'bg-[#3a1220]'
@@ -2859,6 +2883,7 @@ export function FurryNeonSnakeModal({
                     >
                       <span>返回游艺厅</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               )}
@@ -2962,7 +2987,7 @@ export function FurryNeonSnakeModal({
                         <PixelUiIcon name={ar.icon} size={12} />
                         <span className="truncate">{ar.shortName}</span>
                       </div>
-                      <div className="text-[9px] text-slate-400">
+                      <div className="text-[10px] text-slate-400">
                         高{bestStore[ar.id].bestScore} · {bestStore[ar.id].maxLength}节
                       </div>
                     </button>
@@ -3012,7 +3037,7 @@ export function FurryNeonSnakeModal({
                 <PixelUiIcon name="keyboard" size={12} />
                 <span>WASD / 方向键转向</span>
               </span>
-              <span className="font-mono text-[9px] font-bold text-amber-300">Shift/Space 冲刺</span>
+              <span className="font-mono text-[10px] font-bold text-amber-300">Shift/Space 冲刺</span>
             </div>
 
             {/* Compact Touch / Click D-Pad + Turbo (Mobile / Touch Only) */}
@@ -3088,7 +3113,7 @@ export function FurryNeonSnakeModal({
                 >
                   <Zap className="h-5 w-5" />
                   <span className="mt-0.5">按住冲刺</span>
-                  <span className="text-[9px] font-semibold opacity-80">Shift/Space</span>
+                  <span className="text-[10px] font-semibold opacity-80">Shift/Space</span>
                 </button>
               </div>
             </div>

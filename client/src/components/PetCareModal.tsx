@@ -986,9 +986,6 @@ export function PetCareModal({
       for (let lv = prevLevelInfo.level + 1; lv <= nextLevelInfo.level; lv++) {
         levelUpGiftCoins += getLevelGiftCoins(lv);
       }
-      if (levelUpGiftCoins > 0) {
-        addTownHoneyCoins(levelUpGiftCoins);
-      }
     }
 
     const saved = savePetBondState({
@@ -998,6 +995,10 @@ export function PetCareModal({
       feedsCount: current.feedsCount + 1,
       mood: 'ecstatic',
     });
+
+    if (levelUpGiftCoins > 0) {
+      addTownHoneyCoins(levelUpGiftCoins);
+    }
 
     setBondState(saved);
     setCoins(getTownHoneyCoins());
@@ -1169,8 +1170,8 @@ export function PetCareModal({
           </div>
         </div>
 
-        {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage (Zero Vertical Scroll at 1280x610) */}
-        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-3 py-1.5 text-[#3b210e] md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
+        {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage */}
+        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-2.5 py-1.5 text-[#3b210e] sm:overflow-hidden sm:px-3 [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
@@ -1254,11 +1255,11 @@ export function PetCareModal({
             </div>
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [[data-px-fullscreen=true]_&]:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
+          <div className="flex flex-col gap-2 sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[260px_1fr] md:grid-cols-[324px_1fr] lg:grid-cols-[356px_1fr] [[data-px-fullscreen=true]_&]:lg:gap-3.5 [[data-px-fullscreen=true]_&]:lg:grid-cols-[412px_1fr]">
             {/* Left Column: Live Pet Stage + Affection & Next-Bond-Level Reward Preview */}
-            <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-col gap-2 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5">
               {/* Interactive Pet Preview & Dialogue Card */}
-              <div className="px-card flex flex-col gap-1.5 p-2 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:p-3">
+              <div className="px-card flex shrink-0 flex-col gap-1.5 p-2 [[data-px-fullscreen=true]_&]:lg:gap-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 {/* Name + Mood + Passive Bonus */}
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-black text-[#2a170b]">
@@ -1280,14 +1281,14 @@ export function PetCareModal({
                 </div>
 
                 {/* Interactive Cabin Canvas */}
-                <div className="relative mx-auto">
+                <div className="relative mx-auto max-w-full">
                   <canvas
                     ref={canvasRef}
                     width={220}
                     height={160}
                     onClick={handleCanvasPat}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[130px] w-[180px] cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 [[data-px-fullscreen=true]_&]:h-[192px] [[data-px-fullscreen=true]_&]:w-[264px]"
+                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
                   />
                   <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] tabular-nums">
                     Lv.{levelInfo.level}
@@ -1315,7 +1316,7 @@ export function PetCareModal({
               </div>
 
               {/* Affection Bar & Clear Next-Bond-Level Reward Preview */}
-              <div className="px-card flex flex-1 flex-col justify-between gap-1.5 p-2 [[data-px-fullscreen=true]_&]:p-3">
+              <div className="px-card flex shrink-0 flex-col justify-between gap-1.5 p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div>
                   <div className="flex items-center justify-between text-xs font-black tabular-nums text-[#3b210e]">
                     <span className="inline-flex items-center gap-1">
@@ -1399,7 +1400,7 @@ export function PetCareModal({
             </div>
 
             {/* Right Column: Care Actions + Unlockable Tricks + Homemade Dishes + Title Roadmap */}
-            <div className="flex min-w-0 flex-col justify-between gap-1.5 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:min-h-0 sm:overflow-y-auto sm:pr-0.5 [[data-px-fullscreen=true]_&]:gap-2.5">
               {/* 4 Interactive Care & Treat Cards */}
               <div className="px-card px-2 py-1.5 [[data-px-fullscreen=true]_&]:p-3">
                 <div className="mb-1 flex items-center justify-between gap-2 [[data-px-fullscreen=true]_&]:mb-1.5">
@@ -1434,42 +1435,42 @@ export function PetCareModal({
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="flex min-w-0 items-center gap-1.5">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 [[data-px-fullscreen=true]_&]:h-7 [[data-px-fullscreen=true]_&]:w-7">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6,inset_0_-2px_0_#b47822] transition-transform group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100 [[data-px-fullscreen=true]_&]:lg:h-7 [[data-px-fullscreen=true]_&]:lg:w-7">
                               <PixelUiIcon name={CARE_ACTION_ICON[action.id]} size={13} />
                             </span>
-                            <span className="truncate text-xs font-black text-[#2a170b]">
+                            <span className="text-xs font-black whitespace-nowrap text-[#2a170b]">
                               {action.name}
                             </span>
                             {isBrush && dailyBrushFree && (
-                              <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[9px] font-black leading-none text-[#fff6f6]">
+                              <span className="shrink-0 border border-[#2a170b] bg-[#dc3b3b] px-1 py-0.5 text-[10px] font-black leading-none text-[#fff6f6]">
                                 首梳
                               </span>
                             )}
                           </div>
+                        </div>
 
-                          <div className="flex shrink-0 items-center gap-1">
-                            <span className="border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[9.5px] font-black leading-none tabular-nums text-[#9f1239]">
-                              +{effectiveXp} XP
-                            </span>
-                            <span
-                              className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1 py-0.5 text-[9.5px] font-black leading-none tabular-nums ${
-                                action.cost === 0
-                                  ? 'bg-[#dcfce7] text-[#166534]'
-                                  : canAfford
-                                    ? 'bg-[#fae094] text-[#381e0c]'
-                                    : 'bg-[#ffe4e6] text-[#9f1239]'
-                              }`}
-                            >
-                              {action.cost === 0 ? (
-                                '免费'
-                              ) : (
-                                <>
-                                  <span>{action.cost}</span>
-                                  <PixelUiIcon name="honey" size={10} />
-                                </>
-                              )}
-                            </span>
-                          </div>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#9f1239]">
+                            +{effectiveXp} XP
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-0.5 border border-[#2a170b] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums ${
+                              action.cost === 0
+                                ? 'bg-[#dcfce7] text-[#166534]'
+                                : canAfford
+                                  ? 'bg-[#fae094] text-[#381e0c]'
+                                  : 'bg-[#ffe4e6] text-[#9f1239]'
+                            }`}
+                          >
+                            {action.cost === 0 ? (
+                              '免费'
+                            ) : (
+                              <>
+                                <span>{action.cost}</span>
+                                <PixelUiIcon name="honey" size={10} />
+                              </>
+                            )}
+                          </span>
                         </div>
 
                         <div className="text-[10px] leading-tight font-bold text-[#754a26]">
@@ -1498,7 +1499,7 @@ export function PetCareModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2">
+                <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4 [[data-px-fullscreen=true]_&]:lg:gap-2">
                   {trickStatus.tricks.map((entry) => {
                     const { trick, unlocked, practicedToday } = entry;
                     const isPerforming = activeTrickCue?.name === trick.name;
@@ -1546,21 +1547,21 @@ export function PetCareModal({
 
                         <div className="flex items-center justify-between gap-1">
                           {!unlocked ? (
-                            <span className="inline-flex items-center gap-0.5 border border-[#6b3d1e]/70 bg-[#f6e6c4] px-1 py-0.5 text-[9px] font-black leading-none tabular-nums text-[#754a26]">
+                            <span className="inline-flex items-center gap-0.5 border border-[#6b3d1e]/70 bg-[#f6e6c4] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#754a26]">
                               <PixelUiIcon name="lock" size={9} />
                               <span>Lv.{trick.unlockLevel} 解锁</span>
                             </span>
                           ) : practicedToday ? (
-                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1 py-0.5 text-[9px] font-black leading-none text-[#166534]">
+                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#dcfce7] px-1 py-0.5 text-[10px] font-black leading-none text-[#166534]">
                               <PixelUiIcon name="check" size={9} />
                               <span>今日已练</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[9px] font-black leading-none tabular-nums text-[#9f1239]">
+                            <span className="inline-flex items-center gap-0.5 border border-[#2a170b] bg-[#ffe4e6] px-1 py-0.5 text-[10px] font-black leading-none tabular-nums text-[#9f1239]">
                               <span>+{trick.dailyXp} XP</span>
                             </span>
                           )}
-                          <span className="shrink-0 text-[9px] font-bold text-[#754a26]">
+                          <span className="shrink-0 text-[10px] font-bold text-[#754a26]">
                             {unlocked ? (practicedToday ? '可重演' : '表演') : '未解锁'}
                           </span>
                         </div>
@@ -1623,7 +1624,7 @@ export function PetCareModal({
                               {dish.name}
                             </span>
                             <span
-                              className="shrink-0 border px-1 py-0.5 text-[9px] font-black leading-none"
+                              className="shrink-0 border px-1 py-0.5 text-[10px] font-black leading-none"
                               style={{
                                 backgroundColor: rarityMeta.bgColor,
                                 borderColor: '#2a170b',

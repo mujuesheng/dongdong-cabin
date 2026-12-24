@@ -1053,8 +1053,19 @@ export function PixelSeasideTown({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
+  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+
+  const isSceneClickBlocked = () =>
+    Boolean(trainCutscene) ||
+    activePanel !== null ||
+    Boolean(cameoResult) ||
+    k404LoungeOpen ||
+    document.documentElement.dataset.titleScreenOpen === 'true' ||
+    hasExternalModalOpen() ||
+    getActiveStoryCutscene().active;
+
   const handleHotspotClick = (spot: SeasideHotspotDef, immediate = false) => {
-    if (trainCutscene || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1073,7 +1084,7 @@ export function PixelSeasideTown({
   };
 
   const handleCameoClick = (cameo: SeasideCameoSpot) => {
-    if (trainCutscene || activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
       pathQueueRef.current = [];
@@ -1151,16 +1162,21 @@ export function PixelSeasideTown({
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
 
-  // Clear held movement keys whenever a modal/cutscene/drawer opens, and cancel pending fishing bite timer if leaving fishing panel
+  // Clear held movement keys, stale paths & pending actions/timers whenever a modal/cutscene/drawer opens
   useEffect(() => {
     if (activePanel || cameoResult || k404LoungeOpen || trainCutscene || moreMenuOpen || emoteBarOpen) {
       keysRef.current.clear();
+      pathQueueRef.current = [];
+      pendingHotspotRef.current = null;
+      pendingCameoRef.current = null;
+      avatarRef.current.moving = false;
+      clearPendingPanelTimer();
     }
     if (activePanel !== 'fishing' && biteTimerRef.current !== null) {
       window.clearTimeout(biteTimerRef.current);
       biteTimerRef.current = null;
     }
-  }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen]);
+  }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer]);
 
   // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
@@ -1516,8 +1532,17 @@ export function PixelSeasideTown({
         moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
         Boolean(document.querySelector('[role="dialog"], .px-modal'));
-      if (overlayLocked && keysRef.current.size > 0) {
-        keysRef.current.clear();
+      if (overlayLocked || activeCutscene.active) {
+        if (keysRef.current.size > 0) {
+          keysRef.current.clear();
+        }
+        pathQueueRef.current = [];
+        pendingHotspotRef.current = null;
+        pendingCameoRef.current = null;
+        if (pendingPanelTimerRef.current !== null) {
+          window.clearTimeout(pendingPanelTimerRef.current);
+          pendingPanelTimerRef.current = null;
+        }
       }
       // Update player movement when no modal/cutscene/action locks pose
       if (activeAction) {
@@ -1961,7 +1986,7 @@ export function PixelSeasideTown({
 
   // Handle clicking walkable ground or pet on SVG
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (trainCutscene || activePanel || cameoResult) return;
+    if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -2147,6 +2172,7 @@ export function PixelSeasideTown({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
               }}

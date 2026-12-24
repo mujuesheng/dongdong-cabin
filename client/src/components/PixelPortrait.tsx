@@ -223,6 +223,7 @@ export function resolveCastPortraitId(
     combined.includes('baiyu_owl') ||
     combined.includes('白羽先生') ||
     combined.includes('白羽医生') ||
+    combined.includes('猫头鹰老师') ||
     (npcId ?? '').toLowerCase() === 'baiyu'
   ) {
     return 'baiyu_owl';
@@ -243,6 +244,38 @@ export function resolveCastPortraitId(
   ) {
     return 'laoshu';
   }
+  // Story Theater recurring cast across 《重启高三》《真假千金》《末世重生》
+  if (combined.includes('su_qing') || combined.includes('苏晴')) return 'shuangtang';
+  if (combined.includes('tang_xin') || combined.includes('唐心')) return 'linxi';
+  if (
+    combined.includes('su_mom') ||
+    combined.includes('su_ma') ||
+    combined.includes('苏母') ||
+    combined.includes('林母')
+  ) {
+    return 'xueyin';
+  }
+  if (combined.includes('xiao_xia') || combined.includes('小夏')) return 'zhouming';
+  if (
+    combined.includes('ayu_courier') ||
+    combined.includes('ayu_owl') ||
+    combined.includes('阿羽快递员') ||
+    combined.includes('阿羽')
+  ) {
+    return 'xingyu';
+  }
+  if (combined.includes('shen_zhaoning') || combined.includes('沈昭宁')) return 'mofei';
+  if (combined.includes('shen_man') || combined.includes('沈蔓')) return 'baitu';
+  if (combined.includes('shen_jianguo') || combined.includes('沈建国')) return 'baizong';
+  if (combined.includes('zhou_dong') || combined.includes('周董') || combined.includes('boss_zhou') || combined.includes('老周')) {
+    return 'hupo';
+  }
+  if (combined.includes('lu_tingzhou') || combined.includes('陆霆舟')) return 'luchen';
+  if (combined.includes('chen_jing') || combined.includes('陈静')) return 'boen';
+  if (combined.includes('gu_jingchuan') || combined.includes('顾景川')) return 'caiyu';
+  if (combined.includes('wang_daqiang') || combined.includes('王大强')) return 'chenrui';
+  if (combined.includes('azhou_bunny') || combined.includes('阿舟')) return 'xueqiu';
+  if (combined.includes('chen_ge') || combined.includes('陈哥')) return 'tiedun';
   return null;
 }
 
@@ -927,7 +960,7 @@ function resolveStoryRoleEmblem(
   if (/列车长|船长|灯塔|守望|导游|管家|掌柜|站长|教授|老师/.test(key)) {
     return { icon: 'compass', bg: '#172554', border: '#38bdf8' };
   }
-  if (/幽灵|黑影|死神|诡|怪|鬼|亡灵|影|诅咒|血/.test(key)) {
+  if (/幽灵|黑影|死神|诡|怪|鬼|亡灵|影|诅咒|血|丧尸|变异/.test(key)) {
     return { icon: 'skull', bg: '#3b0764', border: '#fb7185' };
   }
   if (/保安|警卫|守卫|检票|巡逻|乘警|队长/.test(key)) {

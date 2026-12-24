@@ -17,6 +17,7 @@ import {
 } from '../lib/saveSyncCodec';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from '../lib/saveSlotManager';
 import { invalidateGameSettingsCache } from '../lib/gameSettings';
+import { invalidateCustomMuralCache } from '../lib/pixelMural';
 import {
   downloadHonorCardPng,
   renderHonorCardDataUrl,
@@ -250,6 +251,7 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
   'furry_town_settings_v1',
+  'furry_town_tracker_collapsed_v1',
   'lying_flat_bgm_muted',
   'lying_flat_bgm_volume',
 ]);
@@ -612,6 +614,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         restoredBytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
       }
       invalidateGameSettingsCache();
+      invalidateCustomMuralCache();
       refreshScan();
       refreshHonorCard();
       onRestored?.();
@@ -724,6 +727,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       }
 
       invalidateGameSettingsCache();
+      invalidateCustomMuralCache();
       refreshScan();
       refreshHonorCard();
       onRestored?.();

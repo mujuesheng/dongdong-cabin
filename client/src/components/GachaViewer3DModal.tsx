@@ -2134,12 +2134,13 @@ export function GachaViewer3DModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         // Fullscreen-first Esc: let GlobalModalFullscreenEnhancer exit fullscreen before closing modal
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onCloseRef.current();
         return;
@@ -3001,7 +3002,7 @@ export function GachaViewer3DModal({
                           <span>+{set.rewardCoins} 蜜罐币</span>
                         </button>
                       ) : (
-                        <div className="flex items-center justify-between text-[9px] font-bold leading-none tabular-nums">
+                        <div className="flex items-center justify-between text-[10px] font-bold leading-none tabular-nums">
                           <span className={claimed ? 'text-emerald-300' : 'text-stone-400'}>
                             {claimed ? '已领 ✓' : '集齐奖励'}
                           </span>
@@ -3219,7 +3220,7 @@ export function GachaViewer3DModal({
                 </div>
 
                 {/* Duplicate Auto-Refund Indicator */}
-                <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#3b2f5c] pt-1 text-[9px] font-bold tabular-nums">
+                <div className="mt-1.5 flex items-center justify-between gap-1 border-t border-[#3b2f5c] pt-1 text-[10px] font-bold tabular-nums">
                   <span className="inline-flex shrink-0 items-center gap-1 text-amber-200">
                     <PixelUiIcon name="honey" size={10} />
                     <span>重复自动返还</span>

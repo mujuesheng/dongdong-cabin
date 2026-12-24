@@ -219,7 +219,7 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
     accentBorder: 'border-fuchsia-400/50',
     accentBadge: 'bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/40',
     accentGlow: 'from-fuchsia-950/60 via-[#131122] to-[#0b0a15]',
-    helperTip: '点击三面镜子依次调为「╲ 45° / ╱ 135° / ╲ 45°」（镜面法线对齐发光虚线路径）即可接通光路。',
+    helperTip: '点击三面镜子依次调为「╲ 45° / ╲ 45° / ╱ 135°」（镜面反射对齐发光虚线路径）即可接通光路。',
   },
   ship_morse_lamp: {
     title: '船首信号灯 · 冥海摩斯应答',
@@ -686,14 +686,24 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
   const inZone = Math.abs(delta) <= 18;
 
   const applyDelta = useCallback((dAngle: number) => {
-    setWheelAngle((prev) => {
-      const next = prev + dAngle;
-      if (Math.abs(next - lastTickAngleRef.current) >= 16) {
-        lastTickAngleRef.current = next;
-        minigameAudio.playRatchet(0.95 + (Math.abs(next) % 60) * 0.004);
-      }
-      return next;
-    });
+    const next = wheelAngleRef.current + dAngle;
+    wheelAngleRef.current = next;
+    setWheelAngle(next);
+    if (Math.abs(next - lastTickAngleRef.current) >= 16) {
+      lastTickAngleRef.current = next;
+      minigameAudio.playRatchet(0.95 + (Math.abs(next) % 60) * 0.004);
+    }
+  }, []);
+
+  useEffect(() => {
+    const resetHold = () => {
+      holdDirRef.current = 0;
+    };
+    window.addEventListener('blur', resetHold);
+    return () => {
+      window.removeEventListener('blur', resetHold);
+      holdDirRef.current = 0;
+    };
   }, []);
 
   // Smooth lock timer & button-hold rotation via rAF
@@ -996,6 +1006,22 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           onPointerCancel={() => {
             holdDirRef.current = 0;
           }}
+          onBlur={() => {
+            if (holdDirRef.current === -1) holdDirRef.current = 0;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              holdDirRef.current = -1;
+              if (!e.repeat) applyDelta(-14);
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              if (holdDirRef.current === -1) holdDirRef.current = 0;
+            }
+          }}
           className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -1018,6 +1044,22 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
           }}
           onPointerCancel={() => {
             holdDirRef.current = 0;
+          }}
+          onBlur={() => {
+            if (holdDirRef.current === 1) holdDirRef.current = 0;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              holdDirRef.current = 1;
+              if (!e.repeat) applyDelta(14);
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              if (holdDirRef.current === 1) holdDirRef.current = 0;
+            }
           }}
           className="px-3.5 py-2 rounded-none bg-amber-950/60 hover:bg-amber-900/70 active:scale-95 border border-amber-400/40 text-amber-100 text-xs font-medium flex items-center gap-1.5 select-none touch-none"
         >
@@ -1047,34 +1089,38 @@ export const GhostAstrolabeDialGame: React.FC<MinigameInnerProps> = ({ onSuccess
   const svgRef = useRef<SVGSVGElement | null>(null);
   const lastAngRef = useRef<number | null>(null);
   const anglesRef = useRef<number[]>(angles);
+  const lockedRef = useRef<boolean[]>(locked);
   const completedRef = useRef<boolean>(false);
   const { scheduleTimeout } = useSafeTimeouts();
   anglesRef.current = angles;
+  lockedRef.current = locked;
 
   const updateRingAngle = useCallback(
     (ringIdx: number, nextAngle: number) => {
       if (completedRef.current) return;
-      setLocked((prevLocked) => {
-        if (prevLocked[ringIdx]) return prevLocked;
-        const norm = normalizeDeg(nextAngle);
-        const distFromZenith = Math.abs(shortestSignedAngle(norm, 0));
+      const prevLocked = lockedRef.current;
+      if (prevLocked[ringIdx]) return;
+      const norm = normalizeDeg(nextAngle);
+      const distFromZenith = Math.abs(shortestSignedAngle(norm, 0));
 
-        if (distFromZenith <= 15) {
-          anglesRef.current = anglesRef.current.map((a, i) => (i === ringIdx ? 0 : a));
-          setAngles(anglesRef.current);
-          const updated = prevLocked.map((l, i) => (i === ringIdx ? true : l));
-          soundEngine.playSecretUnlock();
-          if (updated.every(Boolean) && !completedRef.current) {
-            completedRef.current = true;
-            scheduleTimeout(() => onSuccess(), 320);
-          }
-          return updated;
+      if (distFromZenith <= 15) {
+        const nextAngles = anglesRef.current.map((a, i) => (i === ringIdx ? 0 : a));
+        anglesRef.current = nextAngles;
+        setAngles(nextAngles);
+        const updatedLocked = prevLocked.map((l, i) => (i === ringIdx ? true : l));
+        lockedRef.current = updatedLocked;
+        setLocked(updatedLocked);
+        soundEngine.playSecretUnlock();
+        if (updatedLocked.every(Boolean) && !completedRef.current) {
+          completedRef.current = true;
+          scheduleTimeout(() => onSuccess(), 320);
         }
+        return;
+      }
 
-        anglesRef.current = anglesRef.current.map((a, i) => (i === ringIdx ? norm : a));
-        setAngles(anglesRef.current);
-        return prevLocked;
-      });
+      const nextAngles = anglesRef.current.map((a, i) => (i === ringIdx ? norm : a));
+      anglesRef.current = nextAngles;
+      setAngles(nextAngles);
     },
     [onSuccess, scheduleTimeout]
   );
@@ -1271,8 +1317,10 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
 
   const railRef = useRef<SVGSVGElement | null>(null);
   const pendulumRef = useRef<number>(0);
+  const hitsRef = useRef<number>(hits);
   const completedRef = useRef<boolean>(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  hitsRef.current = hits;
 
   // Stage 2 pendulum swing loop
   useEffect(() => {
@@ -1324,17 +1372,16 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     const curDeg = Math.abs(pendulumRef.current);
     if (curDeg <= 24) {
       soundEngine.playSecretUnlock();
-      setHits((prev) => {
-        const next = prev + 1;
-        if (next >= 3) {
-          completedRef.current = true;
-          setFeedback('铜齿 60-BPM 稳频恢复！灯塔主轴开始平稳旋转');
-          scheduleTimeout(() => onSuccess(), 320);
-        } else {
-          setFeedback(`精准咬合！已完成 ${next}/3 组铜齿稳频`);
-        }
-        return next;
-      });
+      const next = hitsRef.current + 1;
+      hitsRef.current = next;
+      setHits(next);
+      if (next >= 3) {
+        completedRef.current = true;
+        setFeedback('铜齿 60-BPM 稳频恢复！灯塔主轴开始平稳旋转');
+        scheduleTimeout(() => onSuccess(), 320);
+      } else {
+        setFeedback(`精准咬合！已完成 ${next}/3 组铜齿稳频`);
+      }
     } else {
       soundEngine.playClick();
       setFeedback('稍早或稍晚了些——待钟摆摆入绿色中心区再点击！');
@@ -1646,9 +1693,19 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
     return () => window.cancelAnimationFrame(rafId);
   }, [holdingHorn, hornStep, onSuccess, scheduleTimeout]);
 
-  const handleHornDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (completedRef.current || hornStep >= HORN_PATTERN.length) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+  const cancelHornHold = useCallback(() => {
+    setHoldingHorn(false);
+    setHoldProgress(0);
+    holdStartRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('blur', cancelHornHold);
+    return () => window.removeEventListener('blur', cancelHornHold);
+  }, [cancelHornHold]);
+
+  const startHornPress = () => {
+    if (completedRef.current || hornStep >= HORN_PATTERN.length || holdStartRef.current !== null) return;
     holdStartRef.current = performance.now();
     holdTriggeredRef.current = false;
     setHoldingHorn(true);
@@ -1656,12 +1713,11 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
     minigameAudio.playFoghorn(HORN_PATTERN[hornStep] === 'long');
   };
 
-  const handleHornUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
+  const endHornPress = () => {
     if (!holdingHorn || holdTriggeredRef.current || holdStartRef.current === null) {
       setHoldingHorn(false);
+      setHoldProgress(0);
+      holdStartRef.current = null;
       return;
     }
     const elapsed = performance.now() - holdStartRef.current;
@@ -1692,6 +1748,19 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
         setHornMessage('第三步是长鸣，请按住按钮约 0.5 秒直至金色气柱蓄满！');
       }
     }
+  };
+
+  const handleHornDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (completedRef.current || hornStep >= HORN_PATTERN.length) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    startHornPress();
+  };
+
+  const handleHornUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    endHornPress();
   };
 
   return (
@@ -1845,6 +1914,19 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
             onPointerDown={handleHornDown}
             onPointerUp={handleHornUp}
             onPointerCancel={handleHornUp}
+            onBlur={cancelHornHold}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                if (!e.repeat) startHornPress();
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                endHornPress();
+              }
+            }}
             className="relative overflow-hidden px-7 py-3.5 rounded-none bg-gradient-to-b from-amber-500/35 to-amber-700/40 hover:from-amber-500/45 hover:to-amber-700/50 border-2 border-amber-300/70 text-amber-50 font-bold text-sm flex items-center gap-2 active:scale-95 select-none touch-none"
           >
             <div
@@ -2138,25 +2220,35 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
 
   const parchmentRef = useRef<SVGSVGElement | null>(null);
   const swipeStartYRef = useRef<Record<number, number>>({});
+  const revealedRef = useRef<boolean[]>(revealed);
+  const digitsRef = useRef<number[]>(digits);
   const completedRef = useRef(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  revealedRef.current = revealed;
+  digitsRef.current = digits;
 
   const checkUvReveal = useCallback((x: number, y: number) => {
-    setRevealed((prev) => {
-      let changed = false;
-      const next = prev.map((was, idx) => {
-        if (was) return true;
-        const r = UV_REDACTIONS[idx];
-        const hit = x >= r.x - 16 && x <= r.x + r.w + 16 && y >= r.y - 16 && y <= r.y + r.h + 16;
-        if (hit) {
-          changed = true;
-          minigameAudio.playBrushNode(idx + 2);
-          return true;
-        }
-        return false;
-      });
-      return changed ? next : prev;
+    const prev = revealedRef.current;
+    let changed = false;
+    const newlyRevealed: number[] = [];
+    const next = prev.map((was, idx) => {
+      if (was) return true;
+      const r = UV_REDACTIONS[idx];
+      const hit = x >= r.x - 16 && x <= r.x + r.w + 16 && y >= r.y - 16 && y <= r.y + r.h + 16;
+      if (hit) {
+        changed = true;
+        newlyRevealed.push(idx);
+        return true;
+      }
+      return false;
     });
+    if (changed) {
+      revealedRef.current = next;
+      setRevealed(next);
+      for (const idx of newlyRevealed) {
+        minigameAudio.playBrushNode(idx + 2);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -2181,15 +2273,14 @@ export const ZooUvKeypadGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => 
     (idx: number, delta: number) => {
       if (completedRef.current) return;
       minigameAudio.playRatchet(0.9 + idx * 0.1);
-      setDigits((prev) => {
-        const next = prev.map((d, i) => (i === idx ? (d + delta + 10) % 10 : d));
-        if (next.every((d, i) => d === TARGET_ZOO_CODE[i]) && !completedRef.current) {
-          completedRef.current = true;
-          soundEngine.playSecretUnlock();
-          scheduleTimeout(() => onSuccess(), 320);
-        }
-        return next;
-      });
+      const next = digitsRef.current.map((d, i) => (i === idx ? (d + delta + 10) % 10 : d));
+      digitsRef.current = next;
+      setDigits(next);
+      if (next.every((d, i) => d === TARGET_ZOO_CODE[i]) && !completedRef.current) {
+        completedRef.current = true;
+        soundEngine.playSecretUnlock();
+        scheduleTimeout(() => onSuccess(), 320);
+      }
     },
     [onSuccess, scheduleTimeout]
   );
@@ -3155,8 +3246,10 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
 
   const clockRef = useRef<SVGSVGElement | null>(null);
   const lastHandDegRef = useRef<number | null>(null);
+  const minutesAddedRef = useRef<number>(minutesAdded);
   const completedRef = useRef(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  minutesAddedRef.current = minutesAdded;
 
   const totalMinutes = 17 + minutesAdded; // 17 .. 60
   const isMidnight = totalMinutes >= 60;
@@ -3164,18 +3257,25 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
   const minuteHandDeg = (totalMinutes % 60) * 6; // 17 min = 102°
   const hourHandDeg = 330 + (totalMinutes / 60) * 30; // 23:00 = 330°, 00:00 = 360°
 
+  const extractHairpin = useCallback(() => {
+    if (hairpinRemoved) return;
+    soundEngine.playDoorOpen();
+    setHairpinRemoved(true);
+  }, [hairpinRemoved]);
+
   const advanceMinutes = useCallback((deltaMin: number) => {
-    setMinutesAdded((prev) => {
-      const next = clamp(prev + deltaMin, 0, 43);
-      if (Math.floor(next / 3) !== Math.floor(prev / 3)) {
-        minigameAudio.playRatchet(0.9 + next * 0.008);
-      }
-      if (next >= 43 && prev < 43) {
-        minigameAudio.playClockChime();
-        scheduleTimeout(() => setStage(2), 680);
-      }
-      return next;
-    });
+    const prev = minutesAddedRef.current;
+    const next = clamp(prev + deltaMin, 0, 43);
+    if (next === prev) return;
+    minutesAddedRef.current = next;
+    setMinutesAdded(next);
+    if (Math.floor(next / 3) !== Math.floor(prev / 3)) {
+      minigameAudio.playRatchet(0.9 + next * 0.008);
+    }
+    if (next >= 43 && prev < 43) {
+      minigameAudio.playClockChime();
+      scheduleTimeout(() => setStage(2), 680);
+    }
   }, [scheduleTimeout]);
 
   const getClockAngle = (e: React.PointerEvent<SVGSVGElement>): number => {
@@ -3345,14 +3445,23 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
             </g>
             <circle cx="120" cy="120" r="6" fill="#d97706" stroke="#1e1b18" strokeWidth="1.5" />
 
-            {/* Jammed Golden Hairpin (Click to extract!) */}
+            {/* Jammed Golden Hairpin (Click or press Enter/Space to extract!) */}
             {!hairpinRemoved && (
               <g
-                className="cursor-pointer"
+                role="button"
+                tabIndex={0}
+                aria-label="拔出鎏金发簪"
+                className="cursor-pointer outline-none"
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  soundEngine.playDoorOpen();
-                  setHairpinRemoved(true);
+                  extractHairpin();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    extractHairpin();
+                  }
                 }}
               >
                 <circle cx="164" cy="148" r="24" fill="#fbbf24" opacity="0.28" className="animate-pulse" />
@@ -3370,6 +3479,15 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
               <Clock className="w-3.5 h-3.5" />
               {displayTime}
             </div>
+            {!hairpinRemoved && (
+              <button
+                type="button"
+                onClick={extractHairpin}
+                className="px-3.5 py-1.5 rounded-none bg-amber-600/30 hover:bg-amber-600/45 border border-amber-400/50 text-amber-100 text-xs font-medium active:scale-95"
+              >
+                拔出鎏金发簪
+              </button>
+            )}
             {hairpinRemoved && !isMidnight && (
               <button
                 type="button"
@@ -3393,8 +3511,11 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
               const placedId = assigned[slot.slotId];
               const placedCard = EVIDENCE_CARDS.find((c) => c.id === placedId);
               return (
-                <div
+                <button
                   key={slot.slotId}
+                  type="button"
+                  disabled={Boolean(placedId)}
+                  aria-label={`${slot.time} ${slot.label}${placedCard ? `，已放入${placedCard.title}` : selectedCard ? '，点击或回车放入已选物证' : '，待填入物证'}`}
                   onClick={() => {
                     if (selectedCard && !placedId) {
                       tryPlaceEvidence(slot.slotId, selectedCard);
@@ -3406,7 +3527,7 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                     const cardId = e.dataTransfer.getData('text/plain') as EvidenceItem['id'];
                     if (cardId) tryPlaceEvidence(slot.slotId, cardId);
                   }}
-                  className={`rounded-none border-2 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all ${
+                  className={`w-full text-left rounded-none border-2 px-3.5 py-2.5 flex items-center justify-between gap-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                     placedCard
                       ? 'bg-emerald-950/45 border-emerald-400/60'
                       : selectedCard
@@ -3414,11 +3535,11 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                       : 'bg-[#140f24]/70 border-slate-700/80'
                   }`}
                 >
-                  <div>
-                    <div className="text-xs font-mono text-amber-300 font-bold tabular-nums">{slot.time}</div>
-                    <div className="text-xs text-slate-200 mt-0.5">{slot.label}</div>
-                  </div>
-                  <div className="shrink-0">
+                  <span className="block">
+                    <span className="block text-xs font-mono text-amber-300 font-bold tabular-nums">{slot.time}</span>
+                    <span className="block text-xs text-slate-200 mt-0.5">{slot.label}</span>
+                  </span>
+                  <span className="shrink-0">
                     {placedCard ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/25 border border-emerald-300/60 text-emerald-100 text-xs font-semibold">
                         <PixelUiIcon name="check" size={11} />
@@ -3429,8 +3550,8 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
                         {selectedCard ? '点此放入物证' : '待填入物证'}
                       </span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               );
             })}
           </div>
@@ -3510,13 +3631,20 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (holdTimerRef.current !== null) {
-        window.clearInterval(holdTimerRef.current);
-      }
-    };
+  const stopHoldRewind = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearInterval(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(() => {
+    window.addEventListener('blur', stopHoldRewind);
+    return () => {
+      window.removeEventListener('blur', stopHoldRewind);
+      stopHoldRewind();
+    };
+  }, [stopHoldRewind]);
 
   const applyRewindDelta = useCallback(
     (deltaMin: number) => {
@@ -3598,13 +3726,6 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
     holdTimerRef.current = window.setInterval(() => {
       applyRewindDelta(0.32);
     }, 75);
-  };
-
-  const stopHoldRewind = () => {
-    if (holdTimerRef.current !== null) {
-      window.clearInterval(holdTimerRef.current);
-      holdTimerRef.current = null;
-    }
   };
 
   const minFromMidnight = 4 - rewindProgress; // +4 .. -5
@@ -3820,6 +3941,19 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
             onPointerUp={stopHoldRewind}
             onPointerLeave={stopHoldRewind}
             onPointerCancel={stopHoldRewind}
+            onBlur={stopHoldRewind}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                if (!e.repeat) startHoldRewind();
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                stopHoldRewind();
+              }
+            }}
             className="px-4 py-1.5 rounded-none bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/55 text-amber-100 text-xs font-semibold flex items-center gap-1.5 active:scale-95 select-none touch-none"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -5726,12 +5860,14 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
 // 17. zoo_mirror_maze — 404动物园：检票镜廊紫外折射光路
 // ============================================================================
 
-const MIRROR_TARGETS = [1, 3, 1] as const; // 0=0°, 1=45°(\), 2=90°, 3=135°(/)
+const MIRROR_TARGETS = [1, 1, 3] as const; // 0=0°, 1=45°(╲), 2=90°, 3=135°(╱)
 
 export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [angles, setAngles] = useState<[number, number, number]>([0, 2, 0]);
+  const anglesRef = useRef<[number, number, number]>(angles);
   const doneRef = useRef(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  anglesRef.current = angles;
 
   const m1Ok = angles[0] === MIRROR_TARGETS[0];
   const m2Ok = m1Ok && angles[1] === MIRROR_TARGETS[1];
@@ -5741,20 +5877,19 @@ export const ZooMirrorMazeGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
   const rotateMirror = (idx: 0 | 1 | 2) => {
     if (doneRef.current) return;
     minigameAudio.playRatchet(1.0 + idx * 0.14);
-    setAngles((prev) => {
-      const next: [number, number, number] = [...prev] as [number, number, number];
-      next[idx] = (next[idx] + 1) % 4;
-      if (
-        next[0] === MIRROR_TARGETS[0] &&
-        next[1] === MIRROR_TARGETS[1] &&
-        next[2] === MIRROR_TARGETS[2]
-      ) {
-        doneRef.current = true;
-        soundEngine.playSecretUnlock();
-        scheduleTimeout(() => onSuccess(), 380);
-      }
-      return next;
-    });
+    const next: [number, number, number] = [...anglesRef.current] as [number, number, number];
+    next[idx] = (next[idx] + 1) % 4;
+    anglesRef.current = next;
+    setAngles(next);
+    if (
+      next[0] === MIRROR_TARGETS[0] &&
+      next[1] === MIRROR_TARGETS[1] &&
+      next[2] === MIRROR_TARGETS[2]
+    ) {
+      doneRef.current = true;
+      soundEngine.playSecretUnlock();
+      scheduleTimeout(() => onSuccess(), 380);
+    }
   };
 
   const mirrorPos: Array<{ x: number; y: number; label: string }> = [
@@ -5948,25 +6083,26 @@ const DIR_ARROWS = ['▲ 北', '► 东', '▼ 南', '◄ 西'] as const;
 
 export const MapleTalismanSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }) => {
   const [dirs, setDirs] = useState<[number, number, number, number]>([0, 1, 2, 3]);
+  const dirsRef = useRef<[number, number, number, number]>(dirs);
   const doneRef = useRef(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  dirsRef.current = dirs;
 
   const alignedCount = TALISMAN_STONES.filter((st, i) => dirs[i] === st.targetDir).length;
 
   const rotateStone = (idx: 0 | 1 | 2 | 3) => {
     if (doneRef.current) return;
     minigameAudio.playNote(520 + idx * 65, 0.14, 'triangle');
-    setDirs((prev) => {
-      const next = [...prev] as [number, number, number, number];
-      next[idx] = (next[idx] + 1) % 4;
-      const allAligned = TALISMAN_STONES.every((st, i) => next[i] === st.targetDir);
-      if (allAligned) {
-        doneRef.current = true;
-        soundEngine.playSecretUnlock();
-        scheduleTimeout(() => onSuccess(), 360);
-      }
-      return next;
-    });
+    const next = [...dirsRef.current] as [number, number, number, number];
+    next[idx] = (next[idx] + 1) % 4;
+    dirsRef.current = next;
+    setDirs(next);
+    const allAligned = TALISMAN_STONES.every((st, i) => next[i] === st.targetDir);
+    if (allAligned) {
+      doneRef.current = true;
+      soundEngine.playSecretUnlock();
+      scheduleTimeout(() => onSuccess(), 360);
+    }
   };
 
   return (
