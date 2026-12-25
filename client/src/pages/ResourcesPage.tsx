@@ -70,10 +70,21 @@ export function ResourcesPage() {
   }, [query]);
 
   useEffect(() => {
-    api.getCategories().then(setCategories).catch(() => {});
+    let cancelled = false;
+    api
+      .getCategories()
+      .then((cats) => {
+        if (cancelled) return;
+        setCategories(cats);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     api
       .getResources({
@@ -81,9 +92,21 @@ export function ResourcesPage() {
         category: selectedCategory,
         type: selectedType,
       })
-      .then(setResources)
-      .catch(() => setResources([]))
-      .finally(() => setLoading(false));
+      .then((list) => {
+        if (cancelled) return;
+        setResources(list);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setResources([]);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [debouncedQuery, selectedCategory, selectedType]);
 
   const gradeCounts = useMemo(() => {

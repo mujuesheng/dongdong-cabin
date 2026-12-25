@@ -116,12 +116,32 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
     const fxMgrRef = useRef<PixelFxManager | null>(null);
     const rafRef = useRef<number | null>(null);
     const lastTsRef = useRef<number>(0);
+    const reducedMotionRef = useRef<boolean>(
+      typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
     const sizeRef = useRef<{ w: number; h: number; dpr: number; initialized: boolean }>({
       w: 640,
       h: 480,
       dpr: 1,
       initialized: false,
     });
+
+    const clearParticlesAndStop = useCallback(() => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      lastTsRef.current = 0;
+      poolRef.current.length = 0;
+      fxMgrRef.current?.clear();
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }, []);
 
     const getFxMgr = useCallback(() => {
       if (!fxMgrRef.current) {
@@ -156,6 +176,10 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
 
     const tick = useCallback(
       (ts: number) => {
+        if (reducedMotionRef.current) {
+          clearParticlesAndStop();
+          return;
+        }
         const canvas = canvasRef.current;
         const pool = poolRef.current;
         const fxMgr = fxMgrRef.current;
@@ -200,10 +224,11 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           lastTsRef.current = 0;
         }
       },
-      []
+      [clearParticlesAndStop]
     );
 
     const wakeLoop = useCallback(() => {
+      if (reducedMotionRef.current) return;
       const hasWork = poolRef.current.length > 0 || (fxMgrRef.current?.count ?? 0) > 0;
       if (rafRef.current === null && hasWork) {
         if (!sizeRef.current.initialized || sizeRef.current.w <= 1 || sizeRef.current.h <= 1) {
@@ -232,6 +257,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       ref,
       () => ({
         burst(nx, ny, color, opts) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(nx, ny, opts?.normalized ?? true);
           const count = opts?.count ?? 14;
           emitKoiBurst(poolRef.current, x, y, color, {
@@ -262,26 +288,31 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           wakeLoop();
         },
         explosion(nx, ny, color = '#f97316', scale = 1, normalized = true) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiExplosion(poolRef.current, x, y, color, scale);
           wakeLoop();
         },
         splash(nx, ny, color = '#38bdf8', count = 14, normalized = true) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiSplash(poolRef.current, x, y, color, count);
           wakeLoop();
         },
         electricHit(nx, ny, color = '#38bdf8', count = 8, normalized = true) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiElectricHit(poolRef.current, x, y, color, count);
           wakeLoop();
         },
         victoryShower(nx = 0.5, ny = 0.72, count = 30, normalized = true) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(nx, ny, normalized);
           emitKoiVictoryShower(poolRef.current, x, y, count);
           wakeLoop();
         },
         burstAtClientPoint(clientX, clientY, color, opts) {
+          if (reducedMotionRef.current) return;
           const canvas = canvasRef.current;
           if (!canvas) return;
           const rect = canvas.getBoundingClientRect();
@@ -297,6 +328,7 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           wakeLoop();
         },
         triggerPixelFx(id, normX, normY, opts) {
+          if (reducedMotionRef.current) return;
           const { x, y } = resolveCoords(normX, normY, true);
           getFxMgr().spawn(id, x, y, opts);
           wakeLoop();
@@ -304,6 +336,27 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
       }),
       [applyCanvasDimensions, getFxMgr, resolveCoords, wakeLoop]
     );
+
+    useEffect(() => {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const handleMotionChange = (e: MediaQueryListEvent) => {
+        reducedMotionRef.current = e.matches;
+        if (e.matches) {
+          clearParticlesAndStop();
+        }
+      };
+      reducedMotionRef.current = mq.matches;
+      if (mq.matches) {
+        clearParticlesAndStop();
+      }
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', handleMotionChange);
+        return () => mq.removeEventListener('change', handleMotionChange);
+      }
+      mq.addListener(handleMotionChange);
+      return () => mq.removeListener(handleMotionChange);
+    }, [clearParticlesAndStop]);
 
     useEffect(() => {
       const canvas = canvasRef.current;

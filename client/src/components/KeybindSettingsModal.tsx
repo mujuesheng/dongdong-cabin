@@ -63,6 +63,57 @@ function getReservedKeyReason(e: KeyboardEvent): string | null {
   return null;
 }
 
+function getEffectiveZIndex(el: HTMLElement): number {
+  let maxZ = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isDialogElementVisible(el: HTMLElement): boolean {
+  if (!el.isConnected) return false;
+  if (el.closest('[aria-hidden="true"], [inert], [hidden]')) return false;
+  const style = window.getComputedStyle(el);
+  if (
+    style.display === 'none' ||
+    style.visibility === 'hidden' ||
+    style.visibility === 'collapse' ||
+    Number.parseFloat(style.opacity || '1') <= 0.01
+  ) {
+    return false;
+  }
+  const rect = el.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+function hasHigherVisibleDialog(selfEl: HTMLElement | null): boolean {
+  if (!selfEl || typeof document === 'undefined') return false;
+  const selfZ = getEffectiveZIndex(selfEl);
+  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
+  for (const el of dialogs) {
+    if (el === selfEl || selfEl.contains(el) || el.contains(selfEl)) continue;
+    if (!isDialogElementVisible(el)) continue;
+    const otherZ = getEffectiveZIndex(el);
+    if (otherZ > selfZ) return true;
+    if (
+      otherZ === selfZ &&
+      Boolean(selfEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 type NoticeTone = 'success' | 'warning' | 'info';
 
 export interface KeybindSettingsModalProps {
@@ -114,6 +165,7 @@ export function KeybindSettingsModal({
       const handleEscClose = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
         const modalEl = modalRef.current;
+        if (hasHigherVisibleDialog(modalEl)) return;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -136,8 +188,8 @@ export function KeybindSettingsModal({
         playTactileClick();
         onClose();
       };
-      window.addEventListener('keydown', handleEscClose, true);
-      return () => window.removeEventListener('keydown', handleEscClose, true);
+      window.addEventListener('keydown', handleEscClose, false);
+      return () => window.removeEventListener('keydown', handleEscClose, false);
     }
 
     let armed = false;
@@ -174,12 +226,23 @@ export function KeybindSettingsModal({
     };
 
     const applyBind = (code: string) => {
-      const { next, conflictLabel } = rebindAction(
+      const { next, conflictLabel, blockedBy } = rebindAction(
         keybinds,
         listening.actionId,
         listening.slotIndex,
         code
       );
+      if (blockedBy) {
+        const blockerMeta = DUNGEON_ACTIONS.find((a) => a.id === blockedBy);
+        const blockerName = blockerMeta?.label ?? conflictLabel ?? blockedBy;
+        setListening(null);
+        playTactileSwitch(false);
+        setNotice({
+          tone: 'warning',
+          text: `「${blockerName}」仅剩 1 个按键（${formatInputCode(code)}），每个动作至少需要保留 1 个按键；请先为其绑定备用键位，或点击主键位进行互换`,
+        });
+        return;
+      }
       const targetMeta = DUNGEON_ACTIONS.find((a) => a.id === listening.actionId);
       onChange(next);
       setListening(null);

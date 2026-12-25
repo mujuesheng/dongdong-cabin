@@ -337,6 +337,23 @@ export function TownAtmosphereOverlay({
   const [weatherParticlesEnabled, setWeatherParticlesEnabled] = useState<boolean>(
     () => loadGameSettings().weatherParticlesEnabled
   );
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    setReducedMotion(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   useEffect(() => {
     const onSeasonChange = (ev: Event) => {
@@ -371,11 +388,6 @@ export function TownAtmosphereOverlay({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-
-    const reducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const renderLighting = (tSec: number) => {
       if (skyMode === 'day') {
@@ -515,7 +527,7 @@ export function TownAtmosphereOverlay({
     return () => {
       window.cancelAnimationFrame(rafId);
     };
-  }, [isOutdoor, weatherParticlesEnabled, kind, skyMode]);
+  }, [isOutdoor, weatherParticlesEnabled, reducedMotion, kind, skyMode]);
 
   if (!isOutdoor) return null;
 

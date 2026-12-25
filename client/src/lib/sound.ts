@@ -326,7 +326,7 @@ class PixelSoundEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       try {
         const res = this.ctx.resume();
         if (res && typeof res.catch === 'function') {

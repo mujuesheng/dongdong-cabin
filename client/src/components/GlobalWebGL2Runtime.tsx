@@ -37,10 +37,15 @@ interface SurfaceGeometryCache {
   t: number;
   w: number;
   h: number;
+  srcW: number;
+  srcH: number;
   br: string;
   z: string;
   tf: string;
   tfo: string;
+  objectFit: string;
+  objectPosition: string;
+  uvRect: [number, number, number, number];
 }
 
 interface AttachedSurface {
@@ -91,8 +96,12 @@ function inferSceneProfile(canvas: HTMLCanvasElement): WebGL2SceneProfileId {
   return 'vivid_outdoor';
 }
 
-function isEligibleSceneCanvas(canvas: HTMLCanvasElement): boolean {
+function isEligibleSceneCanvas(
+  canvas: HTMLCanvasElement,
+  failedSources?: WeakSet<HTMLCanvasElement>
+): boolean {
   if (!canvas.isConnected) return false;
+  if (failedSources?.has(canvas)) return false;
   if (canvas.getAttribute('data-webgl2-output') === 'true') return false;
   if (canvas.getAttribute('data-webgl2-ignore') === 'true') return false;
   if (canvas.getAttribute('data-engine')?.includes('three')) return false;
@@ -120,13 +129,86 @@ function isEligibleSceneCanvas(canvas: HTMLCanvasElement): boolean {
   return true;
 }
 
+function parseObjectPositionOffset(
+  token: string | undefined,
+  containerSpan: number,
+  renderedSpan: number
+): number {
+  const t = (token ?? '50%').trim().toLowerCase();
+  if (t === 'left' || t === 'top') return 0;
+  if (t === 'center') return (containerSpan - renderedSpan) * 0.5;
+  if (t === 'right' || t === 'bottom') return containerSpan - renderedSpan;
+  if (t.endsWith('%')) {
+    const pct = Number.parseFloat(t);
+    if (Number.isFinite(pct)) {
+      return (containerSpan - renderedSpan) * (pct / 100);
+    }
+  }
+  if (t.endsWith('px')) {
+    const px = Number.parseFloat(t);
+    if (Number.isFinite(px)) {
+      return px;
+    }
+  }
+  return (containerSpan - renderedSpan) * 0.5;
+}
+
+function computeObjectFitUvRect(
+  objectFit: string,
+  objectPosition: string,
+  srcW: number,
+  srcH: number,
+  boxW: number,
+  boxH: number
+): [number, number, number, number] {
+  if (srcW <= 0 || srcH <= 0 || boxW <= 0 || boxH <= 0) {
+    return [0, 0, 1, 1];
+  }
+  const fit = (objectFit || 'fill').trim().toLowerCase();
+  if (fit !== 'cover' && fit !== 'contain' && fit !== 'scale-down') {
+    return [0, 0, 1, 1];
+  }
+
+  let scale: number;
+  if (fit === 'cover') {
+    scale = Math.max(boxW / srcW, boxH / srcH);
+  } else if (fit === 'contain') {
+    scale = Math.min(boxW / srcW, boxH / srcH);
+  } else {
+    scale = Math.min(1, Math.min(boxW / srcW, boxH / srcH));
+  }
+
+  const renderedW = srcW * scale;
+  const renderedH = srcH * scale;
+  if (renderedW <= 0 || renderedH <= 0) {
+    return [0, 0, 1, 1];
+  }
+
+  const parts = (objectPosition || '50% 50%').trim().split(/\s+/);
+  const posX = parts[0] ?? '50%';
+  const posY = parts[1] ?? '50%';
+
+  const offsetX = parseObjectPositionOffset(posX, boxW, renderedW);
+  const offsetY = parseObjectPositionOffset(posY, boxH, renderedH);
+
+  return [
+    -offsetX / renderedW,
+    -offsetY / renderedH,
+    boxW / renderedW,
+    boxH / renderedH,
+  ];
+}
+
 function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
   const { source, output, geom } = s;
   const w = source.offsetWidth;
   const h = source.offsetHeight;
   const l = source.offsetLeft;
   const t = source.offsetTop;
+  const srcW = source.width;
+  const srcH = source.height;
   const resized = geom.w !== w || geom.h !== h;
+  const srcResized = geom.srcW !== srcW || geom.srcH !== srcH;
 
   // Fast path: only read computed style & mutate DOM when box geometry actually changed!
   if (geom.l !== l) {
@@ -146,13 +228,16 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
     geom.h = h;
   }
 
-  // Only re-sync borderRadius/zIndex/transform when needed (initially empty or on resize)
-  if (!geom.z || resized) {
+  // Re-sync visual styles & CSS object-fit / object-position when needed (init, resize, or dirty)
+  let fitChanged = false;
+  if (!geom.z || resized || s.geomDirty) {
     const cs = window.getComputedStyle(source);
     const br = cs.borderRadius;
     const z = cs.zIndex === 'auto' ? '0' : cs.zIndex;
     const tf = cs.transform === 'none' ? '' : cs.transform;
     const tfo = cs.transformOrigin;
+    const objectFit = cs.objectFit || 'fill';
+    const objectPosition = cs.objectPosition || '50% 50%';
     if (geom.br !== br) {
       output.style.borderRadius = br;
       geom.br = br;
@@ -169,6 +254,27 @@ function syncOutputGeometry(s: AttachedSurface): { w: number; h: number } {
       output.style.transformOrigin = tfo;
       geom.tfo = tfo;
     }
+    if (geom.objectFit !== objectFit) {
+      geom.objectFit = objectFit;
+      fitChanged = true;
+    }
+    if (geom.objectPosition !== objectPosition) {
+      geom.objectPosition = objectPosition;
+      fitChanged = true;
+    }
+  }
+
+  if (resized || srcResized || fitChanged || !geom.srcW || !geom.srcH) {
+    geom.srcW = srcW;
+    geom.srcH = srcH;
+    geom.uvRect = computeObjectFitUvRect(
+      geom.objectFit,
+      geom.objectPosition,
+      srcW,
+      srcH,
+      w,
+      h
+    );
   }
 
   s.geomDirty = false;
@@ -304,7 +410,22 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     if (!supported) return;
 
     const surfaces = surfacesRef.current;
+    const failedSources = new WeakSet<HTMLCanvasElement>();
     let unmounted = false;
+    let rafId = 0;
+
+    const shouldRunLoop = () =>
+      !unmounted &&
+      prefsRef.current.enabled &&
+      surfaces.size > 0 &&
+      !document.hidden;
+
+    const stopRenderLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const detachSurface = (source: HTMLCanvasElement) => {
       const s = surfaces.get(source);
@@ -324,7 +445,16 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       s.output.remove();
       source.style.opacity = s.prevOpacity;
       if (s.parentEl && s.prevParentPosition !== null) {
-        s.parentEl.style.position = s.prevParentPosition;
+        const siblingSharingParent = Array.from(surfaces.values()).find(
+          (other) => other !== s && other.parentEl === s.parentEl
+        );
+        if (siblingSharingParent) {
+          if (siblingSharingParent.prevParentPosition === null) {
+            siblingSharingParent.prevParentPosition = s.prevParentPosition;
+          }
+        } else {
+          s.parentEl.style.position = s.prevParentPosition;
+        }
       }
     };
 
@@ -336,7 +466,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const attachSurface = (source: HTMLCanvasElement) => {
-      if (unmounted || surfaces.has(source)) return;
+      if (unmounted || surfaces.has(source) || failedSources.has(source)) return;
       if (surfaces.size >= 2) {
         const oldest = surfaces.keys().next().value;
         if (oldest) detachSurface(oldest);
@@ -360,17 +490,28 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       output.style.boxSizing = 'border-box';
 
       source.insertAdjacentElement('afterend', output);
-      const engine = new WebGL2PixelEngine(output);
-      if (!engine.isReady) {
+      let engine: WebGL2PixelEngine | null = null;
+      try {
+        engine = new WebGL2PixelEngine(output);
+      } catch {
+        engine = null;
+      }
+      if (!engine || !engine.isReady) {
+        failedSources.add(source);
         try {
-          engine.dispose();
+          engine?.dispose();
         } catch {
           // Ignore partial init cleanup errors
         }
         output.width = 0;
         output.height = 0;
         output.remove();
-        if (prevParentPosition !== null) parentEl.style.position = prevParentPosition;
+        if (
+          prevParentPosition !== null &&
+          !Array.from(surfaces.values()).some((other) => other.parentEl === parentEl)
+        ) {
+          parentEl.style.position = prevParentPosition;
+        }
         return;
       }
 
@@ -385,7 +526,21 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         prevOpacity,
         prevParentPosition,
         parentEl,
-        geom: { l: -1, t: -1, w: -1, h: -1, br: '', z: '', tf: '', tfo: '' },
+        geom: {
+          l: -1,
+          t: -1,
+          w: -1,
+          h: -1,
+          srcW: 0,
+          srcH: 0,
+          br: '',
+          z: '',
+          tf: '',
+          tfo: '',
+          objectFit: 'fill',
+          objectPosition: '50% 50%',
+          uvRect: [0, 0, 1, 1],
+        },
         resizeObserver: null,
         geomDirty: true,
         contextLost: false,
@@ -411,10 +566,11 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           // Re-initialize cleanly with a fresh output canvas so loseContext() in dispose()
           // cannot taint the newly restored context.
           detachSurface(source);
-          if (prefsRef.current.enabled && isEligibleSceneCanvas(source)) {
+          if (prefsRef.current.enabled && isEligibleSceneCanvas(source, failedSources)) {
             attachSurface(source);
             setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
           }
+          ensureRenderLoop();
           return;
         }
         surface.geomDirty = true;
@@ -426,6 +582,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
           surface.output.style.display = 'block';
           surface.contextLostFallback = false;
         }
+        ensureRenderLoop();
       };
 
       surface.onContextLost = onContextLost;
@@ -458,16 +615,111 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       });
     };
 
+    const renderLoop = (nowMs: number) => {
+      rafId = 0;
+      if (!shouldRunLoop()) return;
+      try {
+        const isReducedMotion = reducedMotionRef.current;
+        // Freeze decorative shader oscillation when reduced-motion is enabled
+        const tSec = isReducedMotion ? 0 : nowMs * 0.001;
+        const mode = prefsRef.current.mode;
+        const rawCrtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
+        // Calm decorative CRT scanline/phosphor jitter smoothly under reduced-motion
+        const crtStrength = isReducedMotion
+          ? rawCrtStrength > 0
+            ? Math.min(0.2, rawCrtStrength * 0.25)
+            : 0
+          : rawCrtStrength;
+        for (const s of surfaces.values()) {
+          if (!s.source.isConnected) continue;
+          if (
+            s.geomDirty ||
+            s.geom.w <= 0 ||
+            s.geom.h <= 0 ||
+            s.geom.srcW !== s.source.width ||
+            s.geom.srcH !== s.source.height
+          ) {
+            syncOutputGeometry(s);
+          }
+          const w = s.geom.w;
+          const h = s.geom.h;
+          if (w <= 0 || h <= 0) continue;
+
+          if (s.contextLost || !s.engine.isReady) {
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+              s.output.style.display = 'none';
+              s.contextLostFallback = true;
+            }
+            continue;
+          }
+
+          const baseParams = resolveModeParams(s.profile, mode);
+          const params = isReducedMotion
+            ? {
+                ...baseParams,
+                chromaticAberration: 0,
+                waterBand: [
+                  baseParams.waterBand[0],
+                  baseParams.waterBand[1],
+                  0,
+                ] as [number, number, number],
+                godRayStrength: baseParams.godRayStrength * 0.45,
+              }
+            : baseParams;
+          const lut = resolveWebGL2Lut(s.source);
+          const transition = resolveWebGL2Transition(s.source, nowMs);
+          let rendered = false;
+          try {
+            rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
+              lut,
+              crtStrength,
+              transition,
+              uvRect: s.geom.uvRect,
+            });
+          } catch {
+            rendered = false;
+          }
+          if (!rendered) {
+            if (!s.contextLostFallback) {
+              s.source.style.opacity = s.prevOpacity;
+              s.output.style.display = 'none';
+              s.contextLostFallback = true;
+            }
+          } else if (s.contextLostFallback) {
+            s.source.style.opacity = '0';
+            s.output.style.display = 'block';
+            s.contextLostFallback = false;
+          }
+        }
+      } finally {
+        if (shouldRunLoop()) {
+          rafId = window.requestAnimationFrame(renderLoop);
+        }
+      }
+    };
+
+    const ensureRenderLoop = () => {
+      if (shouldRunLoop()) {
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(renderLoop);
+        }
+      } else {
+        stopRenderLoop();
+      }
+    };
+
     const scanDom = () => {
       syncOverlayVisibility();
 
       if (!prefsRef.current.enabled) {
         if (surfaces.size > 0) detachAll();
+        ensureRenderLoop();
         return;
       }
 
       for (const [src, s] of Array.from(surfaces.entries())) {
-        if (!isEligibleSceneCanvas(src)) {
+        if (!isEligibleSceneCanvas(src, failedSources)) {
           detachSurface(src);
         } else {
           s.profile = inferSceneProfile(src);
@@ -475,7 +727,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
 
       const allCanvases = Array.from(document.querySelectorAll('canvas'));
-      const candidates = allCanvases.filter((c) => isEligibleSceneCanvas(c));
+      const candidates = allCanvases.filter((c) => isEligibleSceneCanvas(c, failedSources));
       candidates.sort((a, b) => {
         const aExp = a.hasAttribute('data-webgl2-scene') ? 1 : 0;
         const bExp = b.hasAttribute('data-webgl2-scene') ? 1 : 0;
@@ -496,6 +748,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       }
 
       setActiveCount((prev) => (prev === surfaces.size ? prev : surfaces.size));
+      ensureRenderLoop();
     };
 
     // Debounced MutationObserver (avoids synchronous 60fps layout scans on every UI tick!)
@@ -517,6 +770,25 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     const onWindowResize = () => {
       markAllGeomDirty();
       scheduleScan();
+    };
+
+    const onPrefsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<WebGL2UserPrefs>).detail;
+      if (detail) {
+        prefsRef.current = detail;
+      }
+      scanDom();
+      ensureRenderLoop();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopRenderLoop();
+      } else {
+        markAllGeomDirty();
+        scanDom();
+        ensureRenderLoop();
+      }
     };
 
     const mo = new MutationObserver((records) => {
@@ -553,103 +825,21 @@ export const GlobalWebGL2Runtime: React.FC = () => {
 
     const scanTimer = window.setInterval(scanDom, 900);
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener(WEBGL2_PREFS_EVENT, onPrefsChanged);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     scanDom();
-
-    let rafId = 0;
-    const renderLoop = (nowMs: number) => {
-      if (unmounted) return;
-      try {
-        if (document.hidden) {
-          return;
-        }
-        if (prefsRef.current.enabled && surfaces.size > 0) {
-          const isReducedMotion = reducedMotionRef.current;
-          // Freeze decorative shader oscillation when reduced-motion is enabled
-          const tSec = isReducedMotion ? 0 : nowMs * 0.001;
-          const mode = prefsRef.current.mode;
-          const rawCrtStrength = resolveCrtStrength(prefsRef.current.crtLevel);
-          // Calm decorative CRT scanline/phosphor jitter smoothly under reduced-motion
-          const crtStrength = isReducedMotion
-            ? rawCrtStrength > 0
-              ? Math.min(0.2, rawCrtStrength * 0.25)
-              : 0
-            : rawCrtStrength;
-          for (const s of surfaces.values()) {
-            if (!s.source.isConnected) continue;
-            if (s.geomDirty || s.geom.w <= 0 || s.geom.h <= 0) {
-              syncOutputGeometry(s);
-            }
-            const w = s.geom.w;
-            const h = s.geom.h;
-            if (w <= 0 || h <= 0) continue;
-
-            if (s.contextLost || !s.engine.isReady) {
-              if (!s.contextLostFallback) {
-                s.source.style.opacity = s.prevOpacity;
-                s.output.style.display = 'none';
-                s.contextLostFallback = true;
-              }
-              continue;
-            }
-
-            const baseParams = resolveModeParams(s.profile, mode);
-            const params = isReducedMotion
-              ? {
-                  ...baseParams,
-                  chromaticAberration: 0,
-                  waterBand: [
-                    baseParams.waterBand[0],
-                    baseParams.waterBand[1],
-                    0,
-                  ] as [number, number, number],
-                  godRayStrength: baseParams.godRayStrength * 0.45,
-                }
-              : baseParams;
-            const lut = resolveWebGL2Lut(s.source);
-            const transition = resolveWebGL2Transition(s.source, nowMs);
-            let rendered = false;
-            try {
-              rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
-                lut,
-                crtStrength,
-                transition,
-              });
-            } catch {
-              rendered = false;
-            }
-            if (!rendered) {
-              if (!s.contextLostFallback) {
-                s.source.style.opacity = s.prevOpacity;
-                s.output.style.display = 'none';
-                s.contextLostFallback = true;
-              }
-            } else if (s.contextLostFallback) {
-              s.source.style.opacity = '0';
-              s.output.style.display = 'block';
-              s.contextLostFallback = false;
-            }
-          }
-        }
-      } finally {
-        if (!unmounted) {
-          rafId = window.requestAnimationFrame(renderLoop);
-        }
-      }
-    };
-    rafId = window.requestAnimationFrame(renderLoop);
 
     return () => {
       unmounted = true;
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopRenderLoop();
       window.clearInterval(scanTimer);
       if (scanTimeout !== null) {
         window.clearTimeout(scanTimeout);
         scanTimeout = null;
       }
       window.removeEventListener('resize', onWindowResize);
+      window.removeEventListener(WEBGL2_PREFS_EVENT, onPrefsChanged);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       mo.disconnect();
       rootMo.disconnect();
       detachAll();
@@ -673,6 +863,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       {panelOpen && (
         <div
           data-webgl2-panel="true"
+          data-no-fullscreen="true"
           className="px-modal absolute right-full top-1/2 mr-1.5 w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2"
         >
           <div className="px-modal-head flex-nowrap py-1.5 px-2.5">

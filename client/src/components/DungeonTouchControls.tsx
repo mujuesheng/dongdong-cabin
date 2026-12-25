@@ -198,6 +198,49 @@ function usePrefersReducedMotion(): boolean {
 const PIXEL_STEP_PRESS_TRANSITION =
   'transform 40ms steps(2), border-color 40ms steps(2), box-shadow 40ms steps(2), filter 60ms steps(2)';
 
+function getElementEffectiveZIndex(el: HTMLElement): number {
+  let maxZ = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function hasHigherOverlayDialogAbove(thresholdZ: number, selfRoot: HTMLElement | null): boolean {
+  if (typeof document === 'undefined') return false;
+  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
+  for (const el of dialogs) {
+    if (selfRoot && (el === selfRoot || selfRoot.contains(el) || el.contains(selfRoot))) {
+      continue;
+    }
+    if (!el.isConnected) continue;
+    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity || '1') <= 0.01
+    ) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    if (getElementEffectiveZIndex(el) > thresholdZ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const ZERO_DIRS: TouchDirectionState = {
   left: false,
   right: false,
@@ -230,6 +273,7 @@ function HoldActionButton({
   children,
 }: HoldActionButtonProps) {
   const [pressed, setPressed] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const pointerIdsRef = useRef<Set<number>>(new Set());
   const pressedRef = useRef(false);
   const onActionChangeRef = useRef(onActionChange);
@@ -258,6 +302,9 @@ function HoldActionButton({
       setPressedState(false);
     };
     const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (buttonRef.current && e.target instanceof Node && buttonRef.current.contains(e.target)) {
+        return;
+      }
       if (!pointerIdsRef.current.has(e.pointerId)) return;
       pointerIdsRef.current.delete(e.pointerId);
       if (pointerIdsRef.current.size === 0) {
@@ -270,13 +317,13 @@ function HoldActionButton({
       }
     };
     window.addEventListener('blur', releaseAll);
-    window.addEventListener('pointerup', handleWindowPointerEnd);
-    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    window.addEventListener('pointerup', handleWindowPointerEnd, { capture: true });
+    window.addEventListener('pointercancel', handleWindowPointerEnd, { capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', releaseAll);
-      window.removeEventListener('pointerup', handleWindowPointerEnd);
-      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      window.removeEventListener('pointerup', handleWindowPointerEnd, true);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       document.removeEventListener('visibilitychange', handleVisibility);
       pointerIdsRef.current.clear();
       if (pressedRef.current) {
@@ -301,6 +348,7 @@ function HoldActionButton({
 
   const handlePointerRelease = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabledInteraction) return;
+    if (!pointerIdsRef.current.has(e.pointerId)) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -320,6 +368,7 @@ function HoldActionButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={ariaLabel}
       aria-pressed={isPressed}
@@ -358,6 +407,7 @@ function TapActionButton({
   minButtonHeightPx,
 }: TapActionButtonProps) {
   const [pressed, setPressed] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const pointerIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
@@ -373,6 +423,9 @@ function TapActionButton({
       setPressed(false);
     };
     const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (buttonRef.current && e.target instanceof Node && buttonRef.current.contains(e.target)) {
+        return;
+      }
       if (!pointerIdsRef.current.has(e.pointerId)) return;
       pointerIdsRef.current.delete(e.pointerId);
       if (pointerIdsRef.current.size === 0) {
@@ -385,13 +438,13 @@ function TapActionButton({
       }
     };
     window.addEventListener('blur', releaseAll);
-    window.addEventListener('pointerup', handleWindowPointerEnd);
-    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    window.addEventListener('pointerup', handleWindowPointerEnd, { capture: true });
+    window.addEventListener('pointercancel', handleWindowPointerEnd, { capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', releaseAll);
-      window.removeEventListener('pointerup', handleWindowPointerEnd);
-      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      window.removeEventListener('pointerup', handleWindowPointerEnd, true);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       document.removeEventListener('visibilitychange', handleVisibility);
       pointerIdsRef.current.clear();
     };
@@ -415,6 +468,7 @@ function TapActionButton({
 
   const handlePointerRelease = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (disabledInteraction) return;
+    if (!pointerIdsRef.current.has(e.pointerId)) return;
     e.preventDefault();
     e.stopPropagation();
     try {
@@ -432,6 +486,7 @@ function TapActionButton({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       disabled={action.disabled}
       aria-pressed={isPressed}
@@ -491,6 +546,7 @@ function DraggableControlWrapper({
   children,
 }: DraggableControlWrapperProps) {
   const [dragging, setDragging] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
     pointerId: number;
     startLocalX: number;
@@ -513,6 +569,9 @@ function DraggableControlWrapper({
       setDragging(false);
     };
     const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (wrapperRef.current && e.target instanceof Node && wrapperRef.current.contains(e.target)) {
+        return;
+      }
       if (!dragStateRef.current || dragStateRef.current.pointerId !== e.pointerId) return;
       cancelDrag();
     };
@@ -522,13 +581,13 @@ function DraggableControlWrapper({
       }
     };
     window.addEventListener('blur', cancelDrag);
-    window.addEventListener('pointerup', handleWindowPointerEnd);
-    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    window.addEventListener('pointerup', handleWindowPointerEnd, { capture: true });
+    window.addEventListener('pointercancel', handleWindowPointerEnd, { capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', cancelDrag);
-      window.removeEventListener('pointerup', handleWindowPointerEnd);
-      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      window.removeEventListener('pointerup', handleWindowPointerEnd, true);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       document.removeEventListener('visibilitychange', handleVisibility);
       dragStateRef.current = null;
     };
@@ -605,6 +664,7 @@ function DraggableControlWrapper({
 
   return (
     <div
+      ref={wrapperRef}
       data-touch-control-id={id}
       onPointerDown={editMode ? handleEditPointerDown : undefined}
       onPointerMove={editMode ? handleEditPointerMove : undefined}
@@ -827,12 +887,13 @@ export function DungeonTouchControls({
     onCloseEdit?.(false);
   }, [onCloseEdit]);
 
-  // ESC cancels edit mode cleanly (with IME guard, stopImmediatePropagation, and savedLayout restore)
+  // ESC cancels edit mode cleanly (with IME guard, higher-dialog yield, stopImmediatePropagation, and savedLayout restore)
   useEffect(() => {
     if (!editMode) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (hasHigherOverlayDialogAbove(84, rootRef.current)) return;
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -926,6 +987,9 @@ export function DungeonTouchControls({
   useEffect(() => {
     const handleBlur = () => resetStick();
     const handleWindowPointerEnd = (e: PointerEvent) => {
+      if (stickBaseRef.current && e.target instanceof Node && stickBaseRef.current.contains(e.target)) {
+        return;
+      }
       if (stickPointerIdRef.current !== e.pointerId) return;
       resetStick();
     };
@@ -935,13 +999,13 @@ export function DungeonTouchControls({
       }
     };
     window.addEventListener('blur', handleBlur);
-    window.addEventListener('pointerup', handleWindowPointerEnd);
-    window.addEventListener('pointercancel', handleWindowPointerEnd);
+    window.addEventListener('pointerup', handleWindowPointerEnd, { capture: true });
+    window.addEventListener('pointercancel', handleWindowPointerEnd, { capture: true });
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('blur', handleBlur);
-      window.removeEventListener('pointerup', handleWindowPointerEnd);
-      window.removeEventListener('pointercancel', handleWindowPointerEnd);
+      window.removeEventListener('pointerup', handleWindowPointerEnd, true);
+      window.removeEventListener('pointercancel', handleWindowPointerEnd, true);
       document.removeEventListener('visibilitychange', handleVisibility);
       stickPointerIdRef.current = null;
       const prev = lastDirsRef.current;

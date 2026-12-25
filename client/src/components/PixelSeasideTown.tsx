@@ -3927,26 +3927,22 @@ export function PixelSeasideTown({
       {/* ========================================================================
           EXTRA INTERIOR SCENE: K404 星穹豪华观景车厢 (VIP Starlight Lounge)
          ======================================================================== */}
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <K404LuxuryLoungeModal
-            open={k404LoungeOpen}
-            character={character}
-            pet={pet}
-            currentZone="seaside"
-            onClose={() => {
-              setK404LoungeOpen(false);
-              setCoins(getTownHoneyCoins());
-            }}
-            onTravelTo={(zone) => {
-              setK404LoungeOpen(false);
-              if (zone === 'station') {
-                handleReturnToStation(true);
-              }
-            }}
-          />,
-          document.body
-        )}
+      <K404LuxuryLoungeModal
+        open={k404LoungeOpen}
+        character={character}
+        pet={pet}
+        currentZone="seaside"
+        onClose={() => {
+          setK404LoungeOpen(false);
+          setCoins(getTownHoneyCoins());
+        }}
+        onTravelTo={(zone) => {
+          setK404LoungeOpen(false);
+          if (zone === 'station') {
+            handleReturnToStation(true);
+          }
+        }}
+      />
 
       {typeof document !== 'undefined' &&
         createPortal(

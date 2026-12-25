@@ -275,7 +275,7 @@ export function PixelCanvasStudioModal({
   const [firstRewardClaimed, setFirstRewardClaimed] = useState<boolean>(false);
   const [statusToast, setStatusToast] = useState<{
     text: string;
-    tone: 'gold' | 'green' | 'info';
+    tone: 'gold' | 'green' | 'info' | 'red';
     icon: PixelUiIconName;
   } | null>(null);
 
@@ -299,7 +299,7 @@ export function PixelCanvasStudioModal({
   const showToast = useCallback(
     (
       text: string,
-      tone: 'gold' | 'green' | 'info' = 'info',
+      tone: 'gold' | 'green' | 'info' | 'red' = 'info',
       icon: PixelUiIconName = 'sparkle'
     ) => {
       setStatusToast({ text, tone, icon });
@@ -872,7 +872,16 @@ export function PixelCanvasStudioModal({
       return;
     }
 
-    saveCustomMural(grid);
+    const saved = saveCustomMural(grid);
+    if (!saved) {
+      soundEngine.playClick();
+      showToast(
+        '保存失败：浏览器本地存储空间已满，未能同步到客厅墙面，请清理部分相册或备份后重试。',
+        'red',
+        'warning'
+      );
+      return;
+    }
     setHasSavedOnWall(true);
     setHasUnsavedChanges(false);
     setJustAppliedToCabin(true);
@@ -1049,6 +1058,8 @@ export function PixelCanvasStudioModal({
                 ? 'bg-[#fef08a] text-[#451a03]'
                 : statusToast.tone === 'green'
                 ? 'bg-[#dcfce7] text-[#14532d]'
+                : statusToast.tone === 'red'
+                ? 'bg-[#fee2e2] text-[#7f1d1d]'
                 : 'bg-[#fff5d6] text-[#3b210e]'
             }`}
           >

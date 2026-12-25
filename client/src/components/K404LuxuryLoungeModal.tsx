@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Sparkles, TrainFront, Volume2, VolumeX, X } from 'lucide-react';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import { StudioAudioPlayer } from '../lib/studioAudioPlayer';
@@ -1044,6 +1045,7 @@ export function K404LuxuryLoungeModal({
   onTravelTo,
   currentZone,
 }: K404LuxuryLoungeModalProps) {
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1314,14 +1316,49 @@ export function K404LuxuryLoungeModal({
       keysRef.current.clear();
     };
 
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter(
+        (el) =>
+          !el.hidden &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         const fsModal =
           modalRef.current?.getAttribute('data-px-fullscreen') === 'true'
             ? modalRef.current
-            : document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
+            : null;
         if (fsModal) {
           e.preventDefault();
           e.stopPropagation();
@@ -1595,10 +1632,11 @@ export function K404LuxuryLoungeModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRootRef}
       data-px-theme="lantern"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 [@media(max-height:660px)]:p-1.5"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/75 p-2 [@media(max-height:660px)]:p-1.5"
       role="dialog"
       aria-modal="true"
       aria-label="K404 星穹豪华观景车厢"
@@ -2035,4 +2073,8 @@ export function K404LuxuryLoungeModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

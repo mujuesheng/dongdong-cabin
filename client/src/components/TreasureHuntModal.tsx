@@ -78,6 +78,7 @@ export function TreasureHuntModal({
   } | null>(null);
   const [justSolvedCoins, setJustSolvedCoins] = useState<number | null>(null);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
   const shakeRafRef = useRef<number | null>(null);
@@ -126,14 +127,49 @@ export function TreasureHuntModal({
 
   useEffect(() => {
     if (!open) return;
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter(
+        (el) =>
+          !el.hidden &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
+      if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
-          e.stopImmediatePropagation?.();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -142,13 +178,12 @@ export function TreasureHuntModal({
         }
         e.preventDefault();
         e.stopPropagation();
-        e.stopImmediatePropagation?.();
         soundEngine.playClick();
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, false);
+    return () => window.removeEventListener('keydown', onKeyDown, false);
   }, [open, onClose]);
 
   useEffect(() => {
@@ -235,6 +270,7 @@ export function TreasureHuntModal({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-1.5 sm:p-2.5"
       onMouseDown={(e) => {

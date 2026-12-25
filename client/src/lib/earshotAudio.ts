@@ -11,6 +11,8 @@
  * and Offline Android Capacitor APK.
  */
 
+import { soundEngine } from './sound';
+
 export type EarshotSfxId =
   | 'ui_click'
   | 'door_open'
@@ -59,7 +61,6 @@ export type EarshotSfxId =
   | 'break_pottery'
   | 'break_crystal';
 
-const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const EARSHOT_VER = '20261216es4_boss24';
 
 const SFX_MIX: Record<EarshotSfxId, { gain: number; cooldownMs: number; detune?: number }> = {
@@ -132,22 +133,6 @@ const CORE_PRELOAD: readonly EarshotSfxId[] = [
   'break_crystal',
 ];
 
-function readUserSfxVolume(): number {
-  if (typeof window === 'undefined') return 0.8;
-  try {
-    const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
-    if (!raw) return 0.8;
-    const parsed = JSON.parse(raw) as { sfxVolume?: unknown; sfxMuted?: unknown };
-    if (parsed.sfxMuted === true) return 0;
-    if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
-      return Math.max(0, Math.min(1, parsed.sfxVolume));
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  return 0.8;
-}
-
 class EarshotAudioEngine {
   private ctx: AudioContext | null = null;
   private buffers = new Map<EarshotSfxId, AudioBuffer>();
@@ -157,6 +142,45 @@ class EarshotAudioEngine {
   private activeVoices = 0;
   private preloaded = false;
   private readonly maxVoices = 8;
+  private cachedSfxVolume: number | null = null;
+  private volumeListenerBound = false;
+
+  constructor() {
+    this.bindVolumeListener();
+  }
+
+  private bindVolumeListener(): void {
+    if (typeof window === 'undefined' || this.volumeListenerBound) return;
+    this.volumeListenerBound = true;
+    window.addEventListener('dongdong:sfx-volume-changed', (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      if (typeof detail === 'number' && Number.isFinite(detail)) {
+        this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
+        return;
+      }
+      try {
+        const v = soundEngine.getEffectiveSfxVolume();
+        if (Number.isFinite(v)) {
+          this.cachedSfxVolume = Math.max(0, Math.min(1, v));
+        }
+      } catch {
+        // Ignore if soundEngine is unavailable
+      }
+    });
+  }
+
+  private getEffectiveSfxVolume(): number {
+    this.bindVolumeListener();
+    if (this.cachedSfxVolume === null) {
+      try {
+        const v = soundEngine.getEffectiveSfxVolume();
+        this.cachedSfxVolume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8;
+      } catch {
+        return 0.8;
+      }
+    }
+    return this.cachedSfxVolume;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -175,7 +199,7 @@ class EarshotAudioEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -220,7 +244,8 @@ class EarshotAudioEngine {
   }
 
   public play(id: EarshotSfxId, volumeMultiplier = 1): boolean {
-    const userVol = readUserSfxVolume();
+    if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
+    const userVol = this.getEffectiveSfxVolume();
     if (userVol <= 0.001) return false;
     this.preloadCore();
 
@@ -237,36 +262,40 @@ class EarshotAudioEngine {
     if (this.activeVoices >= this.maxVoices) return true;
 
     const ctx = this.ensureContext();
-    if (!ctx) return false;
+    if (!ctx || ctx.state !== 'running') return false;
 
     const finalGain = Math.min(1, mix.gain * volumeMultiplier * userVol);
-    if (finalGain <= 0.001) return false;
+    if (!Number.isFinite(finalGain) || finalGain <= 0.001) return false;
 
-    this.lastPlayedAt.set(id, nowMs);
-
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    if (mix.detune && mix.detune > 0) {
-      src.playbackRate.value = 1 + (Math.random() * 2 - 1) * mix.detune;
-    }
-
-    const gainNode = ctx.createGain();
-    gainNode.gain.setValueAtTime(finalGain, ctx.currentTime);
-    src.connect(gainNode);
-    gainNode.connect(ctx.destination);
-
-    this.activeVoices++;
-    src.onended = () => {
-      this.activeVoices = Math.max(0, this.activeVoices - 1);
-      try {
-        src.disconnect();
-        gainNode.disconnect();
-      } catch {
-        // Ignore cleanup errors
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      if (mix.detune && mix.detune > 0) {
+        src.playbackRate.value = 1 + (Math.random() * 2 - 1) * mix.detune;
       }
-    };
-    src.start(0);
-    return true;
+
+      const gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(finalGain, ctx.currentTime);
+      src.connect(gainNode);
+      gainNode.connect(ctx.destination);
+
+      src.onended = () => {
+        this.activeVoices = Math.max(0, this.activeVoices - 1);
+        try {
+          src.disconnect();
+          gainNode.disconnect();
+        } catch {
+          // Ignore cleanup errors
+        }
+      };
+
+      src.start(0);
+      this.activeVoices++;
+      this.lastPlayedAt.set(id, nowMs);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

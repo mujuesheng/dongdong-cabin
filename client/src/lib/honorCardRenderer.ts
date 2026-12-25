@@ -9,6 +9,7 @@
  *   - Safe, race-free `localStorage` reads with try/catch defaults
  */
 
+import { EDITION } from './editionConfig';
 import {
   getSpeciesOutfitMeta,
   loadOrCreateCharacter,
@@ -755,7 +756,7 @@ function drawHeaderBanner(ctx: CanvasRenderingContext2D, snap: HonorCardSnapshot
   // Main Title
   drawPixelText(
     ctx,
-    '《东东的小屋》深渊与小镇荣耀名片',
+    EDITION.isPureGame ? '《福瑞小镇》深渊与小镇荣耀名片' : '《东东的小屋》深渊与小镇荣耀名片',
     90,
     34,
     '#fef3c7',
@@ -763,7 +764,9 @@ function drawHeaderBanner(ctx: CanvasRenderingContext2D, snap: HonorCardSnapshot
   );
   drawPixelText(
     ctx,
-    "DONGDONG'S CABIN · RETRO PIXEL HONOR CARD",
+    EDITION.isPureGame
+      ? 'FURRY TOWN · RETRO PIXEL HONOR CARD'
+      : "DONGDONG'S CABIN · RETRO PIXEL HONOR CARD",
     92,
     62,
     '#d8b4fe',
@@ -1322,7 +1325,7 @@ function drawBindingSealsFooter(ctx: CanvasRenderingContext2D, snap: HonorCardSn
   fillPx(ctx, fx + 754, fy + 10, 2, fh - 20, '#3b2e5e');
   drawPixelText(
     ctx,
-    'DONGDONG.CABIN',
+    EDITION.isPureGame ? 'FURRY.TOWN' : 'DONGDONG.CABIN',
     fx + fw - 14,
     fy + 13,
     '#fbbf24',
@@ -1381,7 +1384,7 @@ export function downloadHonorCardPng(): void {
   const dataUrl = renderHonorCardDataUrl();
   if (!dataUrl) return;
 
-  const filename = `dongdong-honor-card-${formatDateFileStamp(new Date())}.png`;
+  const filename = `${EDITION.isPureGame ? 'furry-town' : 'dongdong'}-honor-card-${formatDateFileStamp(new Date())}.png`;
   const anchor = document.createElement('a');
   anchor.href = dataUrl;
   anchor.download = filename;

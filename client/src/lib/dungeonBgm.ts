@@ -31,6 +31,8 @@ import { playBossPhaseShiftSfx } from './weaponSfx';
 
 export type DungeonBossPhase = 1 | 2 | 3;
 
+const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
+const SUB_BGM_PREFS_EVENT = 'dongdong:sub-bgm-prefs';
 const BOSS_PHASE_EVENT_NAME = 'furry-dungeon-boss-phase';
 const BOSS_PHASE_TEMPO_MULTIPLIERS: Record<DungeonBossPhase, number> = {
   1: 1.0,
@@ -80,6 +82,7 @@ class DungeonBgmEngine {
   private muted = false;
   private volume = 0.5;
   private isRunning = false;
+  private syncingPrefs = false;
   private gestureHooked = false;
   private gestureHandler: (() => void) | null = null;
   private bossPhase: DungeonBossPhase = 1;
@@ -93,13 +96,41 @@ class DungeonBgmEngine {
   constructor() {
     if (typeof window !== 'undefined') {
       try {
-        const savedMute = window.localStorage.getItem('dongdong_dungeon_bgm_muted');
-        if (savedMute === '1') this.muted = true;
-        const rawVol = window.localStorage.getItem('dongdong_dungeon_bgm_vol');
-        if (rawVol !== null && rawVol.trim() !== '') {
-          const savedVol = Number(rawVol);
-          if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
-            this.volume = savedVol;
+        let loadedMuted = false;
+        let loadedVolume = false;
+        const prefsRaw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+        if (prefsRaw) {
+          const prefs = JSON.parse(prefsRaw) as {
+            bgmMuted?: unknown;
+            bgmVolume?: unknown;
+          } | null;
+          if (prefs && typeof prefs === 'object') {
+            if (typeof prefs.bgmMuted === 'boolean') {
+              this.muted = prefs.bgmMuted;
+              loadedMuted = true;
+            }
+            if (
+              typeof prefs.bgmVolume === 'number' &&
+              Number.isFinite(prefs.bgmVolume) &&
+              prefs.bgmVolume >= 0 &&
+              prefs.bgmVolume <= 1
+            ) {
+              this.volume = prefs.bgmVolume;
+              loadedVolume = true;
+            }
+          }
+        }
+        if (!loadedMuted) {
+          const savedMute = window.localStorage.getItem('dongdong_dungeon_bgm_muted');
+          if (savedMute === '1') this.muted = true;
+        }
+        if (!loadedVolume) {
+          const rawVol = window.localStorage.getItem('dongdong_dungeon_bgm_vol');
+          if (rawVol !== null && rawVol.trim() !== '') {
+            const savedVol = Number(rawVol);
+            if (Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1) {
+              this.volume = savedVol;
+            }
           }
         }
       } catch {
@@ -425,7 +456,46 @@ class DungeonBgmEngine {
     }
   }
 
-  public setMuted(mute: boolean): void {
+  private persistAndNotifyGlobalPrefs(patch: { muted?: boolean; volume?: number }): void {
+    if (typeof window === 'undefined') return;
+    try {
+      let existing: Record<string, unknown> = {};
+      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          existing = parsed as Record<string, unknown>;
+        }
+      }
+      if (patch.muted !== undefined) {
+        existing.bgmMuted = patch.muted;
+      }
+      if (patch.volume !== undefined) {
+        existing.bgmVolume = Number(patch.volume.toFixed(3));
+      }
+      window.localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(existing));
+    } catch {
+      // Ignore restricted storage
+    }
+    try {
+      window.dispatchEvent(
+        new CustomEvent<{ source: 'dungeon'; muted?: boolean; volume?: number }>(
+          SUB_BGM_PREFS_EVENT,
+          {
+            detail: {
+              source: 'dungeon',
+              ...(patch.muted !== undefined ? { muted: patch.muted } : {}),
+              ...(patch.volume !== undefined ? { volume: patch.volume } : {}),
+            },
+          }
+        )
+      );
+    } catch {
+      // Ignore environments without CustomEvent/dispatchEvent
+    }
+  }
+
+  public setMuted(mute: boolean, fromSync = false): void {
     this.muted = Boolean(mute);
     if (typeof window !== 'undefined') {
       try {
@@ -437,17 +507,29 @@ class DungeonBgmEngine {
     if (!this.muted) {
       try {
         this.player.unlock();
-        unlockInstanceAmbient();
+        if (this.isRunning) {
+          unlockInstanceAmbient();
+        }
       } catch {
         // Ignore autoplay lock errors
       }
     }
     this.player.setMuted(this.muted, 0.14);
-    setInstanceAmbientMuted(this.muted);
+    if (this.isRunning) {
+      setInstanceAmbientMuted(this.muted);
+    }
     if (!this.muted && this.desiredBiome && !this.isRunning) {
       this.setTrack(this.desiredBiome, this.desiredMood);
     } else if (!this.muted && this.desiredBiome && this.isRunning) {
       startInstanceAmbient(resolveDungeonBiomeAmbient(this.desiredBiome), this.getAmbientScale());
+    }
+    if (!fromSync && !this.syncingPrefs) {
+      this.syncingPrefs = true;
+      try {
+        this.persistAndNotifyGlobalPrefs({ muted: this.muted });
+      } finally {
+        this.syncingPrefs = false;
+      }
     }
     this.emit();
   }
@@ -457,7 +539,7 @@ class DungeonBgmEngine {
     return !this.muted;
   }
 
-  public setVolume(vol: number): void {
+  public setVolume(vol: number, fromSync = false): void {
     if (!Number.isFinite(vol)) return;
     this.volume = Math.max(0, Math.min(1, vol));
     if (typeof window !== 'undefined') {
@@ -468,7 +550,17 @@ class DungeonBgmEngine {
       }
     }
     this.player.setVolume(this.volume, 0.08);
-    syncInstanceAmbientVolume(this.getAmbientScale());
+    if (this.isRunning) {
+      syncInstanceAmbientVolume(this.getAmbientScale());
+    }
+    if (!fromSync && !this.syncingPrefs) {
+      this.syncingPrefs = true;
+      try {
+        this.persistAndNotifyGlobalPrefs({ volume: this.volume });
+      } finally {
+        this.syncingPrefs = false;
+      }
+    }
     this.emit();
   }
 

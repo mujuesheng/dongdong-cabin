@@ -1122,7 +1122,7 @@ export function PetCareModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
+      className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82 p-2 sm:p-3"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -1131,7 +1131,7 @@ export function PetCareModal({
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
-        className="px-modal max-h-[96dvh] w-full max-w-5xl"
+        className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Crisp Single-Line Header */}
@@ -1171,7 +1171,7 @@ export function PetCareModal({
         </div>
 
         {/* Viewport-Fit Body: Daily Mood & Friend Remark Strip + 2-Column Stage */}
-        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] px-2.5 py-1.5 text-[#3b210e] sm:overflow-hidden sm:px-3 [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
+        <div className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden !bg-[#f6e6c4] px-2.5 py-1.5 text-[#3b210e] sm:overflow-hidden sm:px-3 [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Non-Layout-Shifting Floating Feedback Toast */}
           {toast && (
             <div
@@ -1345,7 +1345,7 @@ export function PetCareModal({
 
                 {/* Next-Bond-Level Reward Preview Box */}
                 {nextLevelPreview ? (
-                  <div className="border-2 border-[#2a170b] bg-[#fae094]/65 px-2.5 py-1.5 text-[11px]">
+                  <div className="border-2 border-[#2a170b] bg-[#fae094] px-2.5 py-1.5 text-[11px]">
                     <div className="flex items-center justify-between gap-1 font-black text-[#351b09]">
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="chest" size={13} />
@@ -1429,8 +1429,8 @@ export function PetCareModal({
                         onClick={() => handleCareAction(action.id)}
                         className={`px-card group flex cursor-pointer flex-col justify-between gap-1 px-2 py-1 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:p-2 ${
                           canAfford
-                            ? 'hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
-                            : '!bg-[#e9ce9c] opacity-80 hover:opacity-95'
+                            ? '!bg-[#fff9eb] hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                            : '!bg-[#e8d2a6] hover:!bg-[#efddb8]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
@@ -1517,10 +1517,10 @@ export function PetCareModal({
                         }
                         className={`px-card group flex flex-col justify-between gap-1 px-2 py-1 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:py-1.5 ${
                           !unlocked
-                            ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
+                            ? 'cursor-not-allowed !bg-[#e8d2a6] !opacity-100'
                             : isPerforming
                               ? 'cursor-pointer !bg-[#fae094] shadow-[inset_0_2px_0_#fff7d6]'
-                              : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                              : 'cursor-pointer !bg-[#fff9eb] hover:-translate-y-0.5 hover:!bg-[#fff0c2] active:translate-y-0.5'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-1">
@@ -1615,8 +1615,8 @@ export function PetCareModal({
                           onClick={() => handleFeedHomemadeDish(dish)}
                           className={`px-card group flex flex-col justify-between px-2 py-1.5 text-left transition-transform motion-reduce:transition-none motion-reduce:transform-none [[data-px-fullscreen=true]_&]:p-2 ${
                             coolingDown
-                              ? 'cursor-not-allowed !bg-[#e9ce9c] opacity-75'
-                              : 'cursor-pointer hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
+                              ? 'cursor-not-allowed !bg-[#e8d2a6] !opacity-100'
+                              : 'cursor-pointer !bg-[#fff9eb] hover:-translate-y-0.5 hover:!bg-[#fff2cc] active:translate-y-0.5'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">

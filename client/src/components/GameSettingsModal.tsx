@@ -104,6 +104,50 @@ function formatGamepadName(raw: string): string {
   return label.length > 26 ? `${label.slice(0, 25)}…` : label;
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+    )
+  );
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (dlg.getAttribute('aria-hidden') === 'true') continue;
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 const UNIVERSAL_SHORTCUTS: ReadonlyArray<{
   keys: string;
   label: string;
@@ -477,12 +521,13 @@ export function GameSettingsModal({
     };
   }, [open]);
 
-  // ESC key respects fullscreen-first exit before closing the Settings Center cleanly
+  // ESC key respects topmost-dialog z-order and fullscreen-first exit before closing cleanly
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
       const modalEl = modalRef.current;
+      if (!isTopmostDialog(modalEl)) return;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -505,8 +550,8 @@ export function GameSettingsModal({
       playTactileClick();
       onClose();
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, false);
+    return () => window.removeEventListener('keydown', onKeyDown, false);
   }, [open, onClose, playTactileClick]);
 
   const handleBgmVolumeChange = useCallback(

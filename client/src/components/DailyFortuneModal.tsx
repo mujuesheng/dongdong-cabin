@@ -680,12 +680,14 @@ function loadDailyFortuneState(): DailyFortuneStorageState {
   }
 }
 
-function saveDailyFortuneState(state: DailyFortuneStorageState): void {
+function saveDailyFortuneState(state: DailyFortuneStorageState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(DAILY_FORTUNE_STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
     // Ignore storage quota or private-browsing errors cleanly
+    return false;
   }
 }
 
@@ -1729,24 +1731,28 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         STREAK_BONUS_PER_DAY * Math.min(nextStreak, MAX_STREAK_BONUS_DAYS);
       const totalReward = BASE_CHECKIN_REWARD + streakBonus;
 
-      const updatedCoins = addTownHoneyCoins(totalReward);
       const nextState: DailyFortuneStorageState = {
         ...current,
         lastFreeDate: today,
         streakDays: nextStreak,
         todayLot: slip,
       };
-      saveDailyFortuneState(nextState);
+      const persisted = saveDailyFortuneState(nextState);
+      const updatedCoins = persisted
+        ? addTownHoneyCoins(totalReward)
+        : getTownHoneyCoins();
       const blessing = activateDailyFortuneBlessing(slip.tier, today);
 
       setFortuneState(nextState);
       setActiveBlessing(blessing);
       setHoneyCoins(updatedCoins);
-      setCheckInRewardFlash({
-        base: BASE_CHECKIN_REWARD,
-        bonus: streakBonus,
-        total: totalReward,
-      });
+      if (persisted) {
+        setCheckInRewardFlash({
+          base: BASE_CHECKIN_REWARD,
+          bonus: streakBonus,
+          total: totalReward,
+        });
+      }
       setIsShaking(false);
       soundEngine.playSecretUnlock();
       shakeTimerRef.current = null;

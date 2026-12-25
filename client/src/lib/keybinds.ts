@@ -277,21 +277,54 @@ export function isActionInSet(
 
 /**
  * Rebinds a single slot of an action. If another action already uses `newCode`,
- * removes `newCode` from that conflicting action (or swaps oldCode in if it would become empty).
+ * removes `newCode` from that conflicting action (or swaps `oldCode` in if it would become empty).
+ * Never leaves any action with `[null, null]` — returns `blockedBy` instead if a conflict
+ * would wipe another action's only remaining key and cannot be swapped cleanly.
  */
 export function rebindAction(
   map: KeybindMap,
   actionId: DungeonActionId,
   slotIndex: 0 | 1,
   newCode: InputCode | null
-): { next: KeybindMap; conflictLabel: string | null } {
+): {
+  next: KeybindMap;
+  conflictLabel: string | null;
+  blockedBy?: DungeonActionId;
+} {
   const next = cloneKeybinds(map);
   const oldCode = next[actionId][slotIndex];
+  const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
   let conflictLabel: string | null = null;
 
-  if (newCode !== null) {
+  if (newCode === null) {
+    // Prevent clearing the only remaining binding on this action
+    if (next[actionId][otherSlot] === null) {
+      return {
+        next: cloneKeybinds(map),
+        conflictLabel: null,
+        blockedBy: actionId,
+      };
+    }
+  } else {
+    // Check conflicts with other actions before mutating so we never leave any action [null, null]
+    for (const meta of DUNGEON_ACTIONS) {
+      if (meta.id === actionId) continue;
+      const slots = next[meta.id];
+      for (let i = 0; i < 2; i++) {
+        if (slots[i] === newCode) {
+          const remaining = slots[i === 0 ? 1 : 0];
+          if (remaining === null && oldCode === null) {
+            return {
+              next: cloneKeybinds(map),
+              conflictLabel: meta.label,
+              blockedBy: meta.id,
+            };
+          }
+        }
+      }
+    }
+
     // Prevent duplicate within the same action's other slot
-    const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
     if (next[actionId][otherSlot] === newCode) {
       next[actionId][otherSlot] = oldCode;
     }
@@ -309,7 +342,7 @@ export function rebindAction(
             slots[0] = remaining;
             slots[1] = null;
           } else {
-            // Swap our old code into that action so it isn't left unplayable
+            // Swap our non-null oldCode into that action so it isn't left unplayable
             slots[i] = oldCode;
           }
         }

@@ -428,6 +428,50 @@ function getTempoLabel(bpm: number): string {
   return '活力芯片';
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+    )
+  );
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (dlg.getAttribute('aria-hidden') === 'true') continue;
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 // ============================================================================
 // Pure Web Audio API Multi-Instrument Studio Synthesizer
 // ============================================================================
@@ -442,6 +486,52 @@ class MusicBoxSynthEngine {
   private echoFeedback: GainNode | null = null;
   private echoLowpass: BiquadFilterNode | null = null;
   private activeNodes = new Set<AudioScheduledSourceNode>();
+  private sfxVolumeListenerCleanup: (() => void) | null = null;
+
+  constructor() {
+    this.bindSfxVolumeListener();
+  }
+
+  private computeMasterGain(): number {
+    const sfxVol = soundEngine.getEffectiveSfxVolume();
+    if (!Number.isFinite(sfxVol) || sfxVol <= 0.001) return 0;
+    return Math.max(0, Math.min(1, sfxVol)) * 0.78;
+  }
+
+  private bindSfxVolumeListener(): void {
+    if (typeof window === 'undefined' || this.sfxVolumeListenerCleanup) return;
+    const onSfxVolumeChanged = () => {
+      this.syncMasterGain();
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+    this.sfxVolumeListenerCleanup = () => {
+      window.removeEventListener('dongdong:sfx-volume-changed', onSfxVolumeChanged);
+    };
+  }
+
+  public syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const target = this.computeMasterGain();
+    const now = this.ctx.currentTime;
+    try {
+      const holdable = this.masterGain.gain as AudioParam & {
+        cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+      };
+      if (typeof holdable.cancelAndHoldAtTime === 'function') {
+        holdable.cancelAndHoldAtTime(now);
+      } else {
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+      }
+      this.masterGain.gain.linearRampToValueAtTime(target, now + 0.035);
+    } catch {
+      try {
+        this.masterGain.gain.setValueAtTime(target, now);
+      } catch {
+        // Ignore closed AudioContext races
+      }
+    }
+  }
 
   public ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -456,7 +546,7 @@ class MusicBoxSynthEngine {
       try {
         const ctx = new AudioCtx();
         const master = ctx.createGain();
-        master.gain.value = 0.78;
+        master.gain.value = this.computeMasterGain();
 
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -14;
@@ -510,7 +600,7 @@ class MusicBoxSynthEngine {
       }
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -546,6 +636,10 @@ class MusicBoxSynthEngine {
   }
 
   public dispose(): void {
+    if (this.sfxVolumeListenerCleanup) {
+      this.sfxVolumeListenerCleanup();
+      this.sfxVolumeListenerCleanup = null;
+    }
     this.stopAllNotes();
     const nodesToDisconnect: Array<AudioNode | null> = [
       this.echoFeedback,
@@ -591,6 +685,7 @@ class MusicBoxSynthEngine {
     when?: number,
     polyphonyCount = 1
   ): void {
+    if (this.computeMasterGain() <= 0.0001) return;
     const ctx = this.ensureContext();
     if (!ctx || !this.dryGain || !this.echoInput) return;
 
@@ -1161,11 +1256,12 @@ export function PixelMusicBoxModal({
     };
   }, [open]);
 
-  // Fullscreen-first ESC exit & Spacebar play/pause toggle (when not typing in a text input)
+  // Fullscreen-first ESC exit & Spacebar play/pause toggle (guarded by topmost-dialog check)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {

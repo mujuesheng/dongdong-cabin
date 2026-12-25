@@ -89,6 +89,7 @@ uniform sampler2D uScene;
 uniform sampler2D uBloom;
 uniform vec2 uSrcSize;
 uniform vec2 uOutSize;
+uniform vec4 uUvRect;         // xy = top-down UV origin, zw = top-down UV span (object-fit / object-position)
 uniform float uTime;
 
 uniform float uBloomStrength;
@@ -144,8 +145,14 @@ float lumaOf(vec3 c) {
 }
 
 void main() {
-  // Top-down UV matching Canvas2D coordinate space
-  vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+  // Top-down UV matching Canvas2D coordinate space, mapped through CSS object-fit / object-position
+  vec2 outUv = vec2(vUv.x, 1.0 - vUv.y);
+  vec2 uv = uUvRect.xy + outUv * uUvRect.zw;
+  // Clip out-of-bounds pixels to transparent black for object-fit: contain / scale-down
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+    fragColor = vec4(0.0);
+    return;
+  }
   vec2 texel = 1.0 / max(uSrcSize, vec2(1.0));
   // Pixel-grid coordinate on logical source pixel art
   vec2 gridPx = floor(uv * uSrcSize);
@@ -227,7 +234,8 @@ void main() {
   }
 
   // 5. Pixelcore Quantized GPU Bloom (separable FBO bloom + Bayer stepped levels!)
-  vec3 bloom = texture(uBloom, vUv).rgb;
+  vec2 bloomUv = vec2(uv.x, 1.0 - uv.y);
+  vec3 bloom = texture(uBloom, bloomUv).rgb;
   float bDith = bayer4(gridPx);
   if (uBloomSteps > 1.5) {
     float bLuma = max(0.0001, lumaOf(bloom));
@@ -443,6 +451,7 @@ export class WebGL2PixelEngine {
   private uCompBloom: WebGLUniformLocation | null = null;
   private uCompSrcSize: WebGLUniformLocation | null = null;
   private uCompOutSize: WebGLUniformLocation | null = null;
+  private uCompUvRect: WebGLUniformLocation | null = null;
   private uCompTime: WebGLUniformLocation | null = null;
   private uCompBloomStrength: WebGLUniformLocation | null = null;
   private uCompBloomSteps: WebGLUniformLocation | null = null;
@@ -509,7 +518,7 @@ export class WebGL2PixelEngine {
     this.srcH = 0;
 
     const gl = this.canvas.getContext('webgl2', {
-      alpha: false,
+      alpha: true,
       antialias: false,
       depth: false,
       stencil: false,
@@ -558,6 +567,7 @@ export class WebGL2PixelEngine {
       this.uCompBloom = gl.getUniformLocation(this.compositeProg, 'uBloom');
       this.uCompSrcSize = gl.getUniformLocation(this.compositeProg, 'uSrcSize');
       this.uCompOutSize = gl.getUniformLocation(this.compositeProg, 'uOutSize');
+      this.uCompUvRect = gl.getUniformLocation(this.compositeProg, 'uUvRect');
       this.uCompTime = gl.getUniformLocation(this.compositeProg, 'uTime');
       this.uCompBloomStrength = gl.getUniformLocation(this.compositeProg, 'uBloomStrength');
       this.uCompBloomSteps = gl.getUniformLocation(this.compositeProg, 'uBloomSteps');
@@ -608,20 +618,42 @@ export class WebGL2PixelEngine {
     }
   }
 
-  private ensureBloomTargets(gl: WebGL2RenderingContext, bw: number, bh: number): void {
-    if (this.bloomA && this.bloomA.w === bw && this.bloomA.h === bh) return;
+  private destroyBloomTargets(gl: WebGL2RenderingContext): void {
+    const contextAlive = !gl.isContextLost();
     if (this.bloomA) {
-      gl.deleteFramebuffer(this.bloomA.fbo);
-      gl.deleteTexture(this.bloomA.tex);
+      if (contextAlive) {
+        try {
+          gl.deleteFramebuffer(this.bloomA.fbo);
+          gl.deleteTexture(this.bloomA.tex);
+        } catch {
+          // Ignore cleanup errors on lost or invalid context
+        }
+      }
       this.bloomA = null;
     }
     if (this.bloomB) {
-      gl.deleteFramebuffer(this.bloomB.fbo);
-      gl.deleteTexture(this.bloomB.tex);
+      if (contextAlive) {
+        try {
+          gl.deleteFramebuffer(this.bloomB.fbo);
+          gl.deleteTexture(this.bloomB.tex);
+        } catch {
+          // Ignore cleanup errors on lost or invalid context
+        }
+      }
       this.bloomB = null;
     }
-    this.bloomA = createBloomTarget(gl, bw, bh);
-    this.bloomB = createBloomTarget(gl, bw, bh);
+  }
+
+  private ensureBloomTargets(gl: WebGL2RenderingContext, bw: number, bh: number): void {
+    if (this.bloomA && this.bloomB && this.bloomA.w === bw && this.bloomA.h === bh) return;
+    this.destroyBloomTargets(gl);
+    try {
+      this.bloomA = createBloomTarget(gl, bw, bh);
+      this.bloomB = createBloomTarget(gl, bw, bh);
+    } catch (err) {
+      this.destroyBloomTargets(gl);
+      throw err;
+    }
   }
 
   public renderFromSource(
@@ -634,6 +666,7 @@ export class WebGL2PixelEngine {
       lut?: WebGL2LutRamp;
       crtStrength?: number;
       transition?: WebGL2TransitionUniforms;
+      uvRect?: [number, number, number, number];
     }
   ): boolean {
     if (!this.isReady) return false;
@@ -719,6 +752,8 @@ export class WebGL2PixelEngine {
 
       gl.uniform2f(this.uCompSrcSize, sw, sh);
       gl.uniform2f(this.uCompOutSize, this.canvas.width, this.canvas.height);
+      const uvRect = extras?.uvRect ?? [0, 0, 1, 1];
+      gl.uniform4f(this.uCompUvRect, uvRect[0], uvRect[1], uvRect[2], uvRect[3]);
       gl.uniform1f(this.uCompTime, timeSec);
       gl.uniform1f(this.uCompBloomStrength, params.bloomStrength);
       gl.uniform1f(this.uCompBloomSteps, params.bloomSteps);
@@ -756,8 +791,7 @@ export class WebGL2PixelEngine {
       if (gl.isContextLost()) {
         this.contextLost = true;
       }
-      this.bloomA = null;
-      this.bloomB = null;
+      this.destroyBloomTargets(gl);
       return false;
     }
   }
@@ -768,16 +802,7 @@ export class WebGL2PixelEngine {
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     const gl = this.gl;
     if (!gl) return;
-    if (this.bloomA) {
-      gl.deleteFramebuffer(this.bloomA.fbo);
-      gl.deleteTexture(this.bloomA.tex);
-      this.bloomA = null;
-    }
-    if (this.bloomB) {
-      gl.deleteFramebuffer(this.bloomB.fbo);
-      gl.deleteTexture(this.bloomB.tex);
-      this.bloomB = null;
-    }
+    this.destroyBloomTargets(gl);
     if (this.sceneTex) {
       gl.deleteTexture(this.sceneTex);
       this.sceneTex = null;

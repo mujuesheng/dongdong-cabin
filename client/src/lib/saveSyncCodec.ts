@@ -327,7 +327,9 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
   if (keyCount === 0) {
     return {
       ok: false,
-      error: '该同步码中不包含任何合法的 dongdong_* / furry_town_* 存档条目。',
+      error: EDITION.isPureGame
+        ? '未检测到有效的福瑞小镇存档键，请确认同步码内容完整。'
+        : '该同步码中不包含任何合法的 dongdong_* / furry_town_* 存档条目。',
     };
   }
 

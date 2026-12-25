@@ -858,7 +858,13 @@ function drawPostcardPostmark(
 ) {
   const townName = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
   const topLine = `POSTMARK · ${dates.display}`;
-  const bottomLine = `${townName} · ${zoneBadge}`;
+  const normalizedZone = zoneBadge.trim();
+  const bottomLine =
+    !normalizedZone || normalizedZone === townName
+      ? townName
+      : normalizedZone.startsWith(`${townName} ·`) || normalizedZone.startsWith(`${townName}·`)
+        ? normalizedZone
+        : `${townName} · ${normalizedZone}`;
 
   ctx.save();
   ctx.beginPath();
@@ -1785,22 +1791,11 @@ export function PixelPhotoStudioModal({
     animTimeMs,
   ]);
 
-  // Fullscreen-first ESC dismissal: exit fullscreen first, then blur focused input, then close lightbox, then modal
+  // Input-first ESC dismissal: blur focused input first, then exit fullscreen, then close lightbox, then modal
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-      const modalEl = modalRef.current;
-      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
-        e.preventDefault();
-        e.stopPropagation();
-        modalEl.removeAttribute('data-px-fullscreen');
-        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-        fsBtn?.setAttribute('aria-pressed', 'false');
-        soundEngine.playClick();
-        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-        return;
-      }
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLInputElement ||
@@ -1810,6 +1805,17 @@ export function PixelPhotoStudioModal({
         e.preventDefault();
         e.stopPropagation();
         activeEl.blur();
+        return;
+      }
+      const modalEl = modalRef.current;
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalEl.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       e.preventDefault();

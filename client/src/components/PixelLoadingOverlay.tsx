@@ -45,7 +45,24 @@ export function PixelLoadingOverlay({
   fullscreen = true,
 }: PixelLoadingOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [stepIndex, setStepIndex] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  const [stepIndex, setStepIndex] = useState(() => (reducedMotion ? 5 : 0));
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    setReducedMotion(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
 
   const isDungeon = tone === 'dungeon' || /地牢|首领|神居|肉鸽/.test(label);
 
@@ -54,84 +71,133 @@ export function PixelLoadingOverlay({
     return pool[Math.floor(Math.random() * pool.length)];
   }, [isDungeon]);
 
-  // Stepped 8-block pixel progress tick
+  // Stepped 8-block pixel progress tick (static bar when reduced-motion is enabled)
   useEffect(() => {
+    if (reducedMotion) {
+      setStepIndex(5);
+      return;
+    }
     const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setStepIndex((prev) => (prev + 1) % 9);
     }, 180);
     return () => window.clearInterval(id);
-  }, []);
+  }, [reducedMotion]);
 
-  // Live 60fps crisp pixel runner strip (protagonist + companion running on cobblestone path)
+  // Live 60fps crisp pixel runner strip (single static frame under reduced motion; paused when hidden)
   useEffect(() => {
     const character = loadOrCreateCharacter();
     const pet = loadOrCreatePet();
     let raf = 0;
 
-    const draw = (now: number) => {
+    const drawFrame = (now: number, animated: boolean) => {
       const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.setTransform(2, 0, 0, 2, 0, 0);
-          ctx.imageSmoothingEnabled = false;
-          const w = 136;
-          const h = 56;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-          // Sky / Cavern strip backdrop
-          ctx.fillStyle = isDungeon ? '#181524' : '#7dd3fc';
-          ctx.fillRect(0, 0, w, h);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      const w = 136;
+      const h = 56;
 
-          if (isDungeon) {
-            // Subtle stone brick stripes + glowing embers
-            ctx.fillStyle = '#231e33';
-            const brickShift = Math.floor((now * 0.04) % 16);
-            for (let x = -16; x < w + 16; x += 16) {
-              ctx.fillRect(x - brickShift, 8, 14, 7);
-              ctx.fillRect(x - brickShift + 8, 18, 14, 7);
-            }
-            ctx.fillStyle = '#f59e0b';
-            for (let i = 0; i < 4; i++) {
-              const ex = Math.floor((w - ((now * 0.05 + i * 38) % (w + 10))));
-              const ey = 10 + ((i * 9) % 18);
-              ctx.fillRect(ex, ey, 2, 2);
-            }
-          } else {
-            // Drifting pixel clouds & grassy horizon
-            ctx.fillStyle = '#e0f2fe';
-            const cloudShift = Math.floor((now * 0.018) % (w + 30));
-            ctx.fillRect(w - cloudShift, 8, 22, 6);
-            ctx.fillRect(w - cloudShift + 4, 5, 14, 3);
-            ctx.fillStyle = '#4ade80';
-            ctx.fillRect(0, 34, w, 10);
-          }
+      // Sky / Cavern strip backdrop
+      ctx.fillStyle = isDungeon ? '#181524' : '#7dd3fc';
+      ctx.fillRect(0, 0, w, h);
 
-          // Scrolling pixel ground path
-          ctx.fillStyle = isDungeon ? '#38304d' : '#c99352';
-          ctx.fillRect(0, 42, w, 14);
-          ctx.fillStyle = isDungeon ? '#241f30' : '#9c6228';
-          const tileShift = Math.floor((now * 0.085) % 12);
-          for (let x = -12; x < w + 12; x += 12) {
-            ctx.fillRect(x - tileShift, 44, 6, 3);
-            ctx.fillRect(x - tileShift + 5, 49, 5, 2);
-          }
-
-          // Crisp dust puffs trailing behind running paws
-          const dustPhase = Math.floor((now / 120) % 4);
-          ctx.fillStyle = isDungeon ? '#9486b3' : '#fef3c7';
-          ctx.fillRect(36 - dustPhase * 4, 41 - (dustPhase % 2), 3, 2);
-          ctx.fillRect(72 - dustPhase * 4, 41 - ((dustPhase + 1) % 2), 3, 2);
-
-          // Companion pet & protagonist running right!
-          drawWorldPetSprite(ctx, 44, 43, pet, 'right', 'walking', now);
-          drawWorldCharSprite(ctx, 84, 43, character, 'right', true, now, false);
+      if (isDungeon) {
+        // Subtle stone brick stripes + glowing embers
+        ctx.fillStyle = '#231e33';
+        const brickShift = animated ? Math.floor((now * 0.04) % 16) : 0;
+        for (let x = -16; x < w + 16; x += 16) {
+          ctx.fillRect(x - brickShift, 8, 14, 7);
+          ctx.fillRect(x - brickShift + 8, 18, 14, 7);
         }
+        ctx.fillStyle = '#f59e0b';
+        for (let i = 0; i < 4; i++) {
+          const ex = Math.floor(w - ((animated ? now * 0.05 : 0) + i * 38) % (w + 10));
+          const ey = 10 + ((i * 9) % 18);
+          ctx.fillRect(ex, ey, 2, 2);
+        }
+      } else {
+        // Drifting pixel clouds & grassy horizon
+        ctx.fillStyle = '#e0f2fe';
+        const cloudShift = animated ? Math.floor((now * 0.018) % (w + 30)) : 48;
+        ctx.fillRect(w - cloudShift, 8, 22, 6);
+        ctx.fillRect(w - cloudShift + 4, 5, 14, 3);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(0, 34, w, 10);
       }
+
+      // Scrolling pixel ground path
+      ctx.fillStyle = isDungeon ? '#38304d' : '#c99352';
+      ctx.fillRect(0, 42, w, 14);
+      ctx.fillStyle = isDungeon ? '#241f30' : '#9c6228';
+      const tileShift = animated ? Math.floor((now * 0.085) % 12) : 0;
+      for (let x = -12; x < w + 12; x += 12) {
+        ctx.fillRect(x - tileShift, 44, 6, 3);
+        ctx.fillRect(x - tileShift + 5, 49, 5, 2);
+      }
+
+      if (animated) {
+        // Crisp dust puffs trailing behind running paws
+        const dustPhase = Math.floor((now / 120) % 4);
+        ctx.fillStyle = isDungeon ? '#9486b3' : '#fef3c7';
+        ctx.fillRect(36 - dustPhase * 4, 41 - (dustPhase % 2), 3, 2);
+        ctx.fillRect(72 - dustPhase * 4, 41 - ((dustPhase + 1) % 2), 3, 2);
+      }
+
+      // Companion pet & protagonist
+      drawWorldPetSprite(ctx, 44, 43, pet, 'right', animated ? 'walking' : 'idle', animated ? now : 0);
+      drawWorldCharSprite(ctx, 84, 43, character, 'right', animated, animated ? now : 0, false);
+    };
+
+    if (reducedMotion) {
+      drawFrame(0, false);
+      return;
+    }
+
+    const draw = (now: number) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        raf = 0;
+        return;
+      }
+      drawFrame(now, true);
       raf = window.requestAnimationFrame(draw);
     };
-    raf = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(raf);
-  }, [isDungeon]);
+
+    const handleVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        if (raf) {
+          window.cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        raf = window.requestAnimationFrame(draw);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    if (typeof document === 'undefined' || !document.hidden) {
+      raf = window.requestAnimationFrame(draw);
+    } else {
+      drawFrame(0, false);
+    }
+
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (raf) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+  }, [isDungeon, reducedMotion]);
 
   const card = (
     <div

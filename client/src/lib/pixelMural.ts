@@ -311,22 +311,29 @@ export function getCachedCustomMural(): string[] | null {
 /**
  * Persists a 16×16 mural grid to `localStorage` and immediately updates the
  * in-memory cache so the Living Room wall updates on the very next frame.
+ * Returns `true` when persisted successfully, or `false` on storage failure
+ * (e.g. `QuotaExceededError` or restricted private storage).
  */
-export function saveCustomMural(grid: string[]): void {
+export function saveCustomMural(grid: string[]): boolean {
   const sanitized = sanitizeGrid(grid);
-  cacheInitialized = true;
-  cachedMural = sanitized;
 
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') {
+    cacheInitialized = true;
+    cachedMural = sanitized;
+    return true;
+  }
   try {
     if (sanitized) {
       window.localStorage.setItem(MURAL_STORAGE_KEY, JSON.stringify(sanitized));
     } else {
       window.localStorage.removeItem(MURAL_STORAGE_KEY);
     }
+    cacheInitialized = true;
+    cachedMural = sanitized;
     window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    return true;
   } catch {
-    // Ignore storage quota or private browsing restrictions gracefully
+    return false;
   }
 }
 

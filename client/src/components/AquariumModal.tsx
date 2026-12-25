@@ -2340,7 +2340,7 @@ export function AquariumModal({
       }}
     >
       {/* Nautical Wood & Brass Seaside Pixel RPG Frame (Fullscreenable .px-modal) */}
-      <div ref={modalRef} className="px-modal w-full max-w-5xl h-[min(94dvh,740px)] max-h-[96dvh]">
+      <div ref={modalRef} className="px-modal w-full max-w-5xl max-h-[96dvh]">
         {/* ==================== Top Single-Line Header Bar ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 py-1.5">
           {/* Title & Progress */}
@@ -2427,7 +2427,7 @@ export function AquariumModal({
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}
-              className="relative flex min-h-[220px] min-w-0 flex-1 items-center justify-center overflow-hidden lg:min-h-0"
+              className="relative flex min-h-[220px] min-w-0 flex-1 items-start justify-center overflow-hidden lg:min-h-0 [[data-px-fullscreen=true]_&]:items-center"
             >
               <div
                 className="relative overflow-hidden border-[3px] border-[#0a1f30] shadow-[inset_0_0_0_2px_#e0b153,4px_4px_0_0_rgba(10,31,48,0.45)]"
@@ -2633,18 +2633,27 @@ export function AquariumModal({
               </button>
 
               {/* Cozy Viewing Reward Progress */}
-              <div className="border-2 border-[#0a1f30] bg-[#173e5c] px-2.5 py-1.5 text-[11px] text-[#fff4d2]">
+              <div
+                className="border-2 border-[#0a1f30] bg-[#0f2c42] px-2.5 py-1.5 text-[11px] !text-[#fff9e6]"
+                style={{ color: '#fff9e6' }}
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-black">
+                  <div
+                    className="flex items-center gap-1.5 font-black !text-[#fff9e6]"
+                    style={{ color: '#fff9e6' }}
+                  >
                     <PixelUiIcon name="heart" size={13} />
-                    <span>
+                    <span className="!text-[#fff9e6]" style={{ color: '#fff9e6' }}>
                       {rewardsExhausted
                         ? '今日投喂好感已满'
                         : `投喂奖励 +${REWARD_COINS}`}
                     </span>
                     {!rewardsExhausted && <PixelUiIcon name="honey" size={11} />}
                   </div>
-                  <span className="font-black text-[#fde047] tabular-nums">
+                  <span
+                    className="font-black !text-[#fde047] tabular-nums"
+                    style={{ color: '#fde047' }}
+                  >
                     {rewardsExhausted
                       ? `${MAX_DAILY_REWARDS}/${MAX_DAILY_REWARDS}`
                       : `${rewardProgressInCycle}/${PELLETS_PER_REWARD} (${dailyRewardsClaimed}/${MAX_DAILY_REWARDS})`}
@@ -2680,7 +2689,7 @@ export function AquariumModal({
                     <span>领取 +{milestoneStatus.nextClaimable.milestone.rewardCoins}</span>
                   </button>
                 ) : milestoneStatus.nextMilestone && !milestoneStatus.nextMilestone.claimed ? (
-                  <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#3c6582]">
+                  <span className="shrink-0 text-[10px] font-black tabular-nums text-[#1e4966]">
                     下档 {milestoneStatus.nextMilestone.targetCount}种 (+
                     {milestoneStatus.nextMilestone.milestone.rewardCoins})
                   </span>
@@ -2707,7 +2716,7 @@ export function AquariumModal({
                           ? 'cursor-pointer border-[#92400e] bg-[#fef08a] text-[#451a03] hover:brightness-105'
                           : claimed
                             ? 'cursor-default border-[#166534] bg-[#dcfce7] text-[#14532d]'
-                            : 'cursor-default border-[#4e8ab0]/60 bg-[#e8f4fa] text-[#3c6582]'
+                            : 'cursor-default border-[#4e8ab0] bg-[#e8f4fa] text-[#1e4966]'
                       }`}
                     >
                       <span>{milestone.targetCount}</span>

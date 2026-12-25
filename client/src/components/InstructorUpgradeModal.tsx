@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, type JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { FURRY_CLASSES, type FurryClassId } from '../lib/furryWeapons';
 import { resolveBindingRules, type DungeonBindingId } from '../lib/dungeonBindings';
@@ -321,6 +322,7 @@ export function InstructorUpgradeModal({
   onUpgrade: (key: TalentKey, cost: number) => void;
   onClose: () => void;
 }): JSX.Element {
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -387,8 +389,44 @@ export function InstructorUpgradeModal({
 
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter(
+        (el) =>
+          !el.hidden &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
       e.preventDefault();
       e.stopPropagation();
@@ -653,13 +691,14 @@ export function InstructorUpgradeModal({
     );
   };
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRootRef}
       role="dialog"
       aria-modal="true"
       aria-label="柯基教官 天赋特训营"
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-2 sm:p-3"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#0c0806]/78 p-2 sm:p-3"
       onClick={() => {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
         handleClose();
@@ -808,4 +847,8 @@ export function InstructorUpgradeModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

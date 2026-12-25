@@ -830,7 +830,10 @@ export function CabinPage() {
     if (ambientId) {
       townAmbientOwnedRef.current = true;
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
-      startInstanceAmbient(ambientId, 0.42);
+      startInstanceAmbient(
+        ambientId,
+        Math.max(0, Math.min(1, worldBgmEngine.getAmbienceVolume() * 0.72))
+      );
     } else if (townAmbientOwnedRef.current) {
       townAmbientOwnedRef.current = false;
       stopInstanceAmbient(0.3);
@@ -2420,7 +2423,7 @@ export function CabinPage() {
                 else if (action === 'gacha') navigateToZone('market');
                 else if (action === 'fishing') navigateToZone('pond');
                 else if (action === 'arcade') openArcadeHub();
-                else if (action === 'photo') openPhotoStudio(null, '东东小镇');
+                else if (action === 'photo') openPhotoStudio(null, EDITION.isPureGame ? '福瑞小镇' : '东东小镇');
               }}
             />
           </Suspense>
@@ -2550,7 +2553,13 @@ export function CabinPage() {
           resetKey={dailyNewsOpen}
           onClose={() => setDailyNewsOpen(false)}
         >
-          <Suspense fallback={<LazyModalFallback label="加载东东小镇日报中..." />}>
+          <Suspense
+            fallback={
+              <LazyModalFallback
+                label={EDITION.isPureGame ? '加载福瑞小镇日报中...' : '加载东东小镇日报中...'}
+              />
+            }
+          >
             <TownDailyNewsModal
               open={dailyNewsOpen}
               onClose={() => {

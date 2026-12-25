@@ -536,54 +536,58 @@ export function GlobalGamepadFocusNavigator() {
         applyFocus(current, scope);
       }
 
-      if (snap.justPressed.lb) {
-        if (cycleModalTab(scope, -1)) return;
-      }
-      if (snap.justPressed.rb) {
-        if (cycleModalTab(scope, 1)) return;
-      }
+      const isCapturingKeybind =
+        scope.getAttribute('data-keybind-capturing') === 'true' ||
+        Boolean(scope.closest('[data-keybind-capturing="true"]')) ||
+        Boolean(document.querySelector('[data-keybind-capturing="true"]'));
 
-      const dir: 'up' | 'down' | 'left' | 'right' | null = snap.navUp
-        ? 'up'
-        : snap.navDown
-          ? 'down'
-          : snap.navLeft
-            ? 'left'
-            : snap.navRight
-              ? 'right'
-              : null;
+      if (!isCapturingKeybind) {
+        if (snap.justPressed.lb) {
+          if (cycleModalTab(scope, -1)) return;
+        }
+        if (snap.justPressed.rb) {
+          if (cycleModalTab(scope, 1)) return;
+        }
 
-      if (dir && current) {
-        if (
-          (dir === 'left' || dir === 'right') &&
-          current instanceof HTMLInputElement &&
-          current.type === 'range'
-        ) {
-          if (stepRangeInput(current, dir)) {
+        const dir: 'up' | 'down' | 'left' | 'right' | null = snap.navUp
+          ? 'up'
+          : snap.navDown
+            ? 'down'
+            : snap.navLeft
+              ? 'left'
+              : snap.navRight
+                ? 'right'
+                : null;
+
+        if (dir && current) {
+          if (
+            (dir === 'left' || dir === 'right') &&
+            current instanceof HTMLInputElement &&
+            current.type === 'range'
+          ) {
+            if (stepRangeInput(current, dir)) {
+              soundEngine.playClick();
+            }
+            return;
+          }
+          const next = pickSpatialNext(current, focusables, dir);
+          if (next !== current) {
             soundEngine.playClick();
+            applyFocus(next, scope);
           }
           return;
         }
-        const next = pickSpatialNext(current, focusables, dir);
-        if (next !== current) {
-          soundEngine.playClick();
-          applyFocus(next, scope);
-        }
-        return;
-      }
 
-      if (snap.justPressed.confirm && current) {
-        soundEngine.playClick();
-        current.click();
-        return;
+        if (snap.justPressed.confirm && current) {
+          soundEngine.playClick();
+          current.click();
+          return;
+        }
       }
 
       if (snap.justPressed.cancel) {
         // Match Escape ergonomics: exit fullscreen first before closing the modal,
         // unless keybind capture is active (let Escape cancel keybind recording).
-        const isCapturingKeybind =
-          scope.getAttribute('data-keybind-capturing') === 'true' ||
-          Boolean(scope.closest('[data-keybind-capturing="true"]'));
         if (scope.getAttribute('data-px-fullscreen') === 'true' && !isCapturingKeybind) {
           const fsBtn = scope.querySelector<HTMLElement>('.px-fullscreen-btn');
           if (fsBtn && isElementVisible(fsBtn, scope)) {
@@ -600,7 +604,7 @@ export function GlobalGamepadFocusNavigator() {
           cancelable: true,
         });
         (document.activeElement || window).dispatchEvent(ev);
-        if (!ev.defaultPrevented) {
+        if (!ev.defaultPrevented && !isCapturingKeybind) {
           const closeBtn = scope.querySelector<HTMLElement>('.px-close, [aria-label*="关闭"]');
           if (closeBtn && isElementVisible(closeBtn, scope)) {
             closeBtn.click();

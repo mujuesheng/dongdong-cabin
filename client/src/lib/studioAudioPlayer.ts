@@ -85,6 +85,8 @@ export class StudioAudioPlayer {
   private usingFallback = false;
   private pendingUnlock = false;
   private gestureHooked = false;
+  private pausedByVisibility = false;
+  private visibilityCleanup: (() => void) | null = null;
   private callbacks: StudioPlayerCallbacks;
 
   constructor(options?: {
@@ -103,6 +105,74 @@ export class StudioAudioPlayer {
       this.muted = options.muted;
     }
     this.callbacks = options?.callbacks ?? {};
+    this.bindVisibilityListener();
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.isPlaying && this.decks) {
+          let pausedAny = false;
+          for (const deck of this.decks) {
+            if (deck.trackId && !deck.audio.paused) {
+              try {
+                deck.audio.pause();
+                pausedAny = true;
+              } catch {
+                // Ignore media pause errors
+              }
+            }
+          }
+          if (pausedAny) {
+            this.pausedByVisibility = true;
+          }
+        }
+        return;
+      }
+
+      if (!this.pausedByVisibility) return;
+      this.pausedByVisibility = false;
+      if (!this.isPlaying || this.muted || this.volume <= 0.001 || !this.decks) return;
+      const active = this.decks[this.activeIdx];
+      if (!active.trackId || !active.audio.paused) return;
+      const token = active.loadToken;
+      const p = active.audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== active ||
+            active.loadToken !== token
+          ) {
+            return;
+          }
+          this.pendingUnlock = false;
+          this.fadeDeck(active, this.getTargetVolume(), 0.25, false);
+          this.notify();
+        }).catch((err: unknown) => {
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== active ||
+            active.loadToken !== token
+          ) {
+            return;
+          }
+          const name = (err as { name?: string } | null)?.name ?? '';
+          if (name === 'NotAllowedError') {
+            this.pendingUnlock = true;
+            this.hookFirstUserGesture();
+            this.notify();
+          }
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }
 
   private ensureDecks(): [AudioDeck, AudioDeck] | null {
@@ -282,9 +352,22 @@ export class StudioAudioPlayer {
     ) {
       // Already playing this exact track; ensure audio is unpaused & at target gain
       if (!this.muted && activeDeck.audio.paused) {
-        activeDeck.audio.play().catch(() => {
-          this.pendingUnlock = true;
-          this.hookFirstUserGesture();
+        const token = activeDeck.loadToken;
+        activeDeck.audio.play().catch((err: unknown) => {
+          if (
+            !this.isPlaying ||
+            !this.decks ||
+            this.decks[this.activeIdx] !== activeDeck ||
+            activeDeck.loadToken !== token
+          ) {
+            return;
+          }
+          const name = (err as { name?: string } | null)?.name ?? '';
+          if (name === 'NotAllowedError') {
+            this.pendingUnlock = true;
+            this.hookFirstUserGesture();
+            this.notify();
+          }
         });
       }
       this.fadeDeck(activeDeck, this.getTargetVolume(), 0.25, false);
@@ -459,7 +542,7 @@ export class StudioAudioPlayer {
           this.pendingUnlock = false;
           this.fadeDeck(active, this.getTargetVolume(), 0.35, false);
           this.notify();
-        }).catch(() => {
+        }).catch((err: unknown) => {
           if (
             !this.isPlaying ||
             !this.decks ||
@@ -471,8 +554,12 @@ export class StudioAudioPlayer {
             }
             return;
           }
-          this.pendingUnlock = true;
-          this.hookFirstUserGesture();
+          const name = (err as { name?: string } | null)?.name ?? '';
+          if (name === 'NotAllowedError') {
+            this.pendingUnlock = true;
+            this.hookFirstUserGesture();
+            this.notify();
+          }
         });
       }
       return;
@@ -487,6 +574,7 @@ export class StudioAudioPlayer {
   public stop(fadeSec = 0.55): void {
     this.isPlaying = false;
     this.pendingUnlock = false;
+    this.pausedByVisibility = false;
     this.desiredSource = null;
     this.usingFallback = false;
 
@@ -511,9 +599,22 @@ export class StudioAudioPlayer {
       const active = decks[this.activeIdx];
       if (active.trackId) {
         if (!this.muted && active.audio.paused) {
-          active.audio.play().catch(() => {
-            this.pendingUnlock = true;
-            this.hookFirstUserGesture();
+          const token = active.loadToken;
+          active.audio.play().catch((err: unknown) => {
+            if (
+              !this.isPlaying ||
+              !this.decks ||
+              this.decks[this.activeIdx] !== active ||
+              active.loadToken !== token
+            ) {
+              return;
+            }
+            const name = (err as { name?: string } | null)?.name ?? '';
+            if (name === 'NotAllowedError') {
+              this.pendingUnlock = true;
+              this.hookFirstUserGesture();
+              this.notify();
+            }
           });
         }
         this.fadeDeck(active, this.getTargetVolume(), rampSec, false);

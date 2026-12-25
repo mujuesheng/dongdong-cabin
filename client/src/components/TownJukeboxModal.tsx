@@ -219,6 +219,66 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function isEscapeEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target instanceof HTMLInputElement) {
+    return (
+      target.type !== 'range' &&
+      target.type !== 'checkbox' &&
+      target.type !== 'radio' &&
+      target.type !== 'button'
+    );
+  }
+  return false;
+}
+
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+    )
+  );
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (dlg.getAttribute('aria-hidden') === 'true') continue;
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 const CANVAS_W = 560;
 const CANVAS_H = 156;
 const BAR_COUNT = 16;
@@ -363,11 +423,21 @@ export function TownJukeboxModal({
       setBgmVolume(next.volume);
       setAmbienceVolume(next.ambienceVolume);
     });
+    const onSfxChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      setSfxVolume(
+        typeof detail === 'number' && Number.isFinite(detail)
+          ? detail
+          : soundEngine.getEffectiveSfxVolume()
+      );
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     const progressTimer = window.setInterval(() => {
       setProgress(worldBgmEngine.getPlaybackProgress());
     }, 500);
     return () => {
       unsub();
+      window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.clearInterval(progressTimer);
     };
   }, [open]);
@@ -439,14 +509,15 @@ export function TownJukeboxModal({
     worldBgmEngine.setPlaybackMode(mode);
   }, []);
 
-  // Keyboard shortcuts: IME-safe, input-blur-first & Fullscreen-first Escape, Space play/pause, ArrowLeft/ArrowRight prev/next
+  // Keyboard shortcuts: topmost-dialog & IME-safe, text-input-blur-first & Fullscreen-first Escape, Space play/pause, ArrowLeft/ArrowRight prev/next
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
 
       if (e.key === 'Escape') {
-        if (isEditableTarget(e.target) || isEditableTarget(document.activeElement)) {
+        if (isEscapeEditableTarget(e.target) || isEscapeEditableTarget(document.activeElement)) {
           e.preventDefault();
           e.stopPropagation();
           if (document.activeElement instanceof HTMLElement) {
@@ -923,10 +994,15 @@ export function TownJukeboxModal({
 
   const handleBgmVolumeChange = (nextVal: number) => {
     const clamped = Math.max(0, Math.min(1, nextVal));
-    setBgmVolume(clamped);
     worldBgmEngine.unlock();
+    if (clamped <= 0.001) {
+      // Mute cleanly without wiping previous non-zero volume so unmuting restores it
+      worldBgmEngine.setMuted(true);
+      return;
+    }
+    setBgmVolume(clamped);
     worldBgmEngine.setVolume(clamped);
-    if (clamped > 0 && bgmStatus.muted) {
+    if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
     }
   };
@@ -1266,7 +1342,7 @@ export function TownJukeboxModal({
                   min={0}
                   max={100}
                   step={1}
-                  value={Math.round(bgmVolume * 100)}
+                  value={bgmStatus.muted ? 0 : Math.round(bgmVolume * 100)}
                   onChange={(e) => handleBgmVolumeChange(Number(e.target.value) / 100)}
                   className="px-range flex-1 min-w-0"
                   aria-label="场景 BGM 音量滑块"

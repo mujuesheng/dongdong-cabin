@@ -66,7 +66,9 @@ import {
   InstructorUpgradeModal,
   SUMMON_SLOT_STEPS,
   UNIVERSAL_TALENT_KEYS,
+  getTalentCost,
   getTalentDisplayMeta,
+  getTalentMaxLevel,
   type RunTalents,
   type TalentKey,
 } from './InstructorUpgradeModal';
@@ -3524,11 +3526,16 @@ export function HollowDungeonGame({
     persistRunFnRef.current(false);
   };
 
-  const handleInstructorUpgrade = (key: TalentKey, cost: number) => {
+  const handleInstructorUpgrade = (key: TalentKey, _cost: number) => {
     const sim = simRef.current;
-    if (sim.gold < cost) return;
-    sim.gold -= cost;
-    const next: RunTalents = { ...talentsRef.current, [key]: talentsRef.current[key] + 1 };
+    const curLv = talentsRef.current[key];
+    if (curLv >= getTalentMaxLevel(key)) return;
+    const bRules = getBindingRules();
+    if (key === 'vitality' && bRules.maxHpCap !== null && bRules.noHeal) return;
+    const actualCost = getTalentCost(key, curLv);
+    if (sim.gold < actualCost) return;
+    sim.gold -= actualCost;
+    const next: RunTalents = { ...talentsRef.current, [key]: curLv + 1 };
     setTalents(next);
     talentsRef.current = next;
 

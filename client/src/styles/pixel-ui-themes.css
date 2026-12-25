@@ -2277,12 +2277,11 @@
   box-shadow: none !important;
   filter: none !important;
   transform: none !important;
-  z-index: 80 !important;
+  z-index: 72 !important;
 }
 
-:has(> .px-modal[data-px-fullscreen='true']),
 [data-px-fullscreen-backdrop='true'] {
-  z-index: 80 !important;
+  z-index: 72 !important;
 }
 
 .px-modal[data-px-fullscreen='true']::before {

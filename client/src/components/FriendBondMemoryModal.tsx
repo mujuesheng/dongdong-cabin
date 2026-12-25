@@ -489,7 +489,11 @@ export function loadUnlockedFriendMemories(): Partial<Record<FriendBondId, Frien
 function saveUnlockedFriendMemory(
   friendId: FriendBondId,
   chosenBranch: 0 | 1
-): { firstTime: boolean; records: Partial<Record<FriendBondId, FriendMemoryRecord>> } {
+): {
+  firstTime: boolean;
+  persisted: boolean;
+  records: Partial<Record<FriendBondId, FriendMemoryRecord>>;
+} {
   const existing = loadUnlockedFriendMemories();
   const prev = existing[friendId];
   const firstTime = !prev;
@@ -502,15 +506,17 @@ function saveUnlockedFriendMemory(
       keepsakeTitle,
     },
   };
+  let persisted = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(FRIEND_MEMORY_STORAGE_KEY, JSON.stringify(next));
+      persisted = true;
       window.dispatchEvent(new CustomEvent(FRIEND_MEMORY_CHANGED_EVENT, { detail: next }));
     }
   } catch {
     // Ignore storage quota or private-browsing errors gracefully.
   }
-  return { firstTime, records: next };
+  return { firstTime, persisted, records: next };
 }
 
 export function isFriendMemoryUnlocked(friendId: FriendBondId): boolean {
@@ -1074,8 +1080,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     if (!open || !friendId || !isFinaleCard || completionSavedRef.current) return;
     completionSavedRef.current = true;
     const branch: 0 | 1 = chosenBranch ?? 0;
-    const { firstTime } = saveUnlockedFriendMemory(friendId, branch);
-    if (firstTime) {
+    const { firstTime, persisted } = saveUnlockedFriendMemory(friendId, branch);
+    if (firstTime && persisted) {
       addTownHoneyCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS);
       setAwardedCoins(MEMORY_FIRST_UNLOCK_REWARD_COINS);
       soundEngine.playLevelUp();
@@ -1232,7 +1238,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${profile.shortName} Lv.5 羁绊回忆小剧场`}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
+      className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => {
         e.stopPropagation();

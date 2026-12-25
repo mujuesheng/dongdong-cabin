@@ -422,6 +422,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [save, setSave] = useState<RfMagicShopSave>(() => loadMagicShopSave());
   const saveRef = useRef<RfMagicShopSave>(save);
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const [feedback, setFeedback] = useState<string>(
     '欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～'
@@ -445,15 +447,49 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   }, []);
 
   useEffect(() => {
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter(
+        (el) =>
+          !el.hidden &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           window.dispatchEvent(new Event('resize'));
           return;
@@ -463,9 +499,9 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, false);
     // Notice: closing the modal intentionally KEEPS RF's chosen bard BGM playing in the Magic Shop!
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, false);
   }, [onClose]);
 
   const handleBuyOrUse = (item: RfMagicTrinket) => {
@@ -534,12 +570,13 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
   return (
     <div
+      ref={dialogRootRef}
       role="dialog"
       aria-modal="true"
       aria-label="星弦魔法铺"
       data-px-theme="magic"
       style={MAGIC_THEME_VARS}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
+      className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.target === e.currentTarget;
       }}
@@ -550,6 +587,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       }}
     >
       <div
+        ref={modalRef}
         className="px-modal flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >

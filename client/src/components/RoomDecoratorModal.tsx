@@ -433,8 +433,9 @@ export function RoomDecoratorModal({
   return (
     <div
       data-px-theme="cabin"
+      data-no-scrim={isPeekPreview ? 'true' : undefined}
       className={`fixed inset-0 z-50 flex items-center justify-center p-1 transition-colors duration-200 sm:p-1.5 ${
-        isPeekPreview ? 'bg-black/10' : 'bg-black/60'
+        isPeekPreview ? '!bg-transparent' : 'bg-black/60'
       }`}
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -471,8 +472,13 @@ export function RoomDecoratorModal({
 
       <div
         ref={modalRef}
+        style={
+          isPeekPreview
+            ? { animation: 'none', opacity: 0.12, filter: 'none' }
+            : undefined
+        }
         className={`px-modal max-h-[97dvh] w-full max-w-6xl transition-opacity duration-200 ${
-          isPeekPreview ? 'pointer-events-none opacity-15' : 'opacity-100'
+          isPeekPreview ? 'pointer-events-none !opacity-[0.12]' : 'opacity-100'
         }`}
       >
         {/* Strictly Single-Line Header (zero <p> subtitle) */}

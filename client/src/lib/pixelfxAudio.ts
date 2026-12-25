@@ -10,6 +10,8 @@
  * and Offline Android Capacitor APK.
  */
 
+import { soundEngine } from './sound';
+
 export type PixelFxSfxId =
   | 'sword_slash'
   | 'double_slash'
@@ -59,8 +61,6 @@ export type PixelFxSfxId =
   | 'chest_open'
   | 'coin_collect'
   | 'achievement';
-
-const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 
 /** Default base gain & anti-spam cooldown (ms) per 8-bit SFX */
 const SFX_MIX: Partial<Record<PixelFxSfxId, { gain: number; cooldownMs: number; detune?: number }>> = {
@@ -128,22 +128,6 @@ const CORE_PRELOAD_IDS: readonly PixelFxSfxId[] = [
   'achievement',
 ];
 
-function readUserSfxVolume(): number {
-  if (typeof window === 'undefined') return 0.8;
-  try {
-    const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
-    if (!raw) return 0.8;
-    const parsed = JSON.parse(raw) as { sfxVolume?: unknown; sfxMuted?: unknown };
-    if (parsed.sfxMuted === true) return 0;
-    if (typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)) {
-      return Math.max(0, Math.min(1, parsed.sfxVolume));
-    }
-  } catch {
-    // Ignore storage access failures
-  }
-  return 0.8;
-}
-
 class PixelFxAudioEngine {
   private ctx: AudioContext | null = null;
   private warmFilter: BiquadFilterNode | null = null;
@@ -155,6 +139,45 @@ class PixelFxAudioEngine {
   private activeVoices = 0;
   private preloadedCore = false;
   private readonly maxVoices = 8;
+  private cachedSfxVolume: number | null = null;
+  private volumeListenerBound = false;
+
+  constructor() {
+    this.bindVolumeListener();
+  }
+
+  private bindVolumeListener(): void {
+    if (typeof window === 'undefined' || this.volumeListenerBound) return;
+    this.volumeListenerBound = true;
+    window.addEventListener('dongdong:sfx-volume-changed', (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      if (typeof detail === 'number' && Number.isFinite(detail)) {
+        this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
+        return;
+      }
+      try {
+        const v = soundEngine.getEffectiveSfxVolume();
+        if (Number.isFinite(v)) {
+          this.cachedSfxVolume = Math.max(0, Math.min(1, v));
+        }
+      } catch {
+        // Ignore if soundEngine is unavailable
+      }
+    });
+  }
+
+  private getEffectiveSfxVolume(): number {
+    this.bindVolumeListener();
+    if (this.cachedSfxVolume === null) {
+      try {
+        const v = soundEngine.getEffectiveSfxVolume();
+        this.cachedSfxVolume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8;
+      } catch {
+        return 0.8;
+      }
+    }
+    return this.cachedSfxVolume;
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -192,7 +215,7 @@ class PixelFxAudioEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -278,7 +301,8 @@ class PixelFxAudioEngine {
    */
   public play(id: PixelFxSfxId, volumeMultiplier = 1): boolean {
     if (typeof window === 'undefined') return false;
-    const master = readUserSfxVolume();
+    if (!Number.isFinite(volumeMultiplier) || volumeMultiplier <= 0) return false;
+    const master = this.getEffectiveSfxVolume();
     if (master <= 0.001) return false;
 
     const mix = SFX_MIX[id] ?? { gain: 0.34, cooldownMs: 80, detune: 0.05 };
@@ -325,9 +349,6 @@ class PixelFxAudioEngine {
       src.connect(gainNode);
       gainNode.connect(this.warmFilter ?? ctx.destination);
 
-      this.activeVoices++;
-      this.lastPlayedAt.set(id, nowMs);
-
       src.onended = () => {
         this.activeVoices = Math.max(0, this.activeVoices - 1);
         try {
@@ -339,6 +360,8 @@ class PixelFxAudioEngine {
       };
 
       src.start(now, trimOffset);
+      this.activeVoices++;
+      this.lastPlayedAt.set(id, nowMs);
       return true;
     } catch {
       return false;

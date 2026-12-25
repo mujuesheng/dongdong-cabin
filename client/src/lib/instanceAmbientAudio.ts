@@ -12,8 +12,6 @@
 //   ever overpowering dialogue or combat
 // ============================================================================
 
-import { soundEngine } from './sound';
-
 export type InstanceAmbientId =
   | 'midnight_train'
   | 'snowstorm'
@@ -241,39 +239,56 @@ class InstanceAmbientAudioEngine {
   private ducked = false;
   private userGestureSeen = false;
   private gestureListenersBound = false;
-  private volumeListenerBound = false;
-  private volumeChangedHandlerRef: (() => void) | null = null;
+  private suspendedByVisibility = false;
+  private visibilityCleanup: (() => void) | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.muted = readPersistedGlobalMuted();
       this.userGestureSeen = hasBrowserUserActivation();
       this.bindGestureListeners();
-      this.bindVolumeListener();
+      this.bindVisibilityListener();
     }
   }
 
-  private bindVolumeListener(): void {
-    if (typeof window === 'undefined' || this.volumeListenerBound) return;
-    this.volumeListenerBound = true;
-    const onVolumeChanged = () => {
-      this.syncVolume();
+  private isResumableState(ctx: AudioContext): boolean {
+    const state = ctx.state as string;
+    return state === 'suspended' || state === 'interrupted';
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.ctx && this.ctx.state === 'running') {
+          this.suspendedByVisibility = true;
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (
+        this.ctx &&
+        this.isResumableState(this.ctx) &&
+        (this.suspendedByVisibility || this.activeGraph !== null)
+      ) {
+        this.suspendedByVisibility = false;
+        this.ctx.resume().catch(() => {});
+      } else {
+        this.suspendedByVisibility = false;
+      }
     };
-    this.volumeChangedHandlerRef = onVolumeChanged;
-    window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }
 
-  private unbindVolumeListener(): void {
-    if (
-      typeof window === 'undefined' ||
-      !this.volumeListenerBound ||
-      !this.volumeChangedHandlerRef
-    ) {
-      return;
+  private unbindVisibilityListener(): void {
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
     }
-    window.removeEventListener('dongdong:sfx-volume-changed', this.volumeChangedHandlerRef);
-    this.volumeListenerBound = false;
-    this.volumeChangedHandlerRef = null;
+    this.suspendedByVisibility = false;
   }
 
   private bindGestureListeners(): void {
@@ -325,24 +340,54 @@ class InstanceAmbientAudioEngine {
       return null;
     }
 
+    if (this.ctx && this.ctx.state === 'closed') {
+      if (this.activeGraph) {
+        this.clearGraphTimers(this.activeGraph);
+        this.activeGraph.disposed = true;
+        this.activeGraph = null;
+      }
+      this.ctx = null;
+      this.masterGain = null;
+      this.pinkBuffer = null;
+      this.brownBuffer = null;
+    }
+
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let ctx: AudioContext;
       try {
-        this.ctx = new AudioCtx();
+        ctx = new AudioCtx();
       } catch {
         return null;
       }
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(this.computeTargetMasterGain(), this.ctx.currentTime);
-      this.masterGain.connect(this.ctx.destination);
-      this.pinkBuffer = createSeamlessNoiseBuffer(this.ctx, 'pink');
-      this.brownBuffer = createSeamlessNoiseBuffer(this.ctx, 'brown');
+      try {
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(this.computeTargetMasterGain(), ctx.currentTime);
+        masterGain.connect(ctx.destination);
+        const pinkBuffer = createSeamlessNoiseBuffer(ctx, 'pink');
+        const brownBuffer = createSeamlessNoiseBuffer(ctx, 'brown');
+        this.ctx = ctx;
+        this.masterGain = masterGain;
+        this.pinkBuffer = pinkBuffer;
+        this.brownBuffer = brownBuffer;
+      } catch {
+        this.ctx = null;
+        this.masterGain = null;
+        this.pinkBuffer = null;
+        this.brownBuffer = null;
+        try {
+          ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
+        return null;
+      }
     }
 
-    if (this.ctx.state === 'suspended' && (this.userGestureSeen || allowCreateWithoutGesture)) {
+    if (this.isResumableState(this.ctx) && (this.userGestureSeen || allowCreateWithoutGesture)) {
       this.ctx.resume().catch(() => {});
     }
 
@@ -350,11 +395,9 @@ class InstanceAmbientAudioEngine {
   }
 
   private computeTargetMasterGain(): number {
-    if (this.muted) return 0.0001;
-    const sfxVol = soundEngine.getEffectiveSfxVolume();
-    if (sfxVol <= 0.001) return 0.0001;
+    if (this.muted || this.volumeScale <= 0.001) return 0.0001;
     const baseScaled = clamp(
-      BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5) * (0.45 + 0.55 * sfxVol),
+      BASE_AMBIENT_GAIN * clamp(this.volumeScale, 0, 1.5),
       0.0001,
       MAX_MASTER_GAIN
     );
@@ -408,7 +451,7 @@ class InstanceAmbientAudioEngine {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 
-    if (ctx.state === 'suspended') {
+    if (this.isResumableState(ctx)) {
       ctx.resume().catch(() => {});
     }
 
@@ -464,10 +507,7 @@ class InstanceAmbientAudioEngine {
   }
 
   public start(id: InstanceAmbientId, volumeScale?: number): void {
-    this.bindVolumeListener();
-    if (readPersistedGlobalMuted()) {
-      this.muted = true;
-    }
+    this.bindVisibilityListener();
     if (typeof volumeScale === 'number' && Number.isFinite(volumeScale)) {
       this.volumeScale = clamp(volumeScale, 0, 1.5);
     }
@@ -507,7 +547,7 @@ class InstanceAmbientAudioEngine {
     this.desiredId = null;
     this.ducked = false;
     this.unbindGestureListeners();
-    this.unbindVolumeListener();
+    this.unbindVisibilityListener();
 
     if (this.activeGraph) {
       const active = this.activeGraph;
@@ -590,26 +630,34 @@ class InstanceAmbientAudioEngine {
       this.activeGraph = null;
     }
 
-    const now = ctx.currentTime;
-    const busGain = ctx.createGain();
-    busGain.gain.setValueAtTime(0.0001, now);
-    busGain.gain.linearRampToValueAtTime(1.0, now + Math.max(0.05, fadeInSec));
-    busGain.connect(this.masterGain);
+    let graph: AmbientVoiceGraph | null = null;
+    try {
+      const now = ctx.currentTime;
+      const busGain = ctx.createGain();
+      busGain.gain.setValueAtTime(0.0001, now);
+      busGain.gain.linearRampToValueAtTime(1.0, now + Math.max(0.05, fadeInSec));
+      busGain.connect(this.masterGain);
 
-    const graph: AmbientVoiceGraph = {
-      id,
-      busGain,
-      nodes: [busGain],
-      sources: [],
-      transients: new Set(),
-      timers: [],
-      disposed: false,
-      cleanupTimer: null,
-    };
+      graph = {
+        id,
+        busGain,
+        nodes: [busGain],
+        sources: [],
+        transients: new Set(),
+        timers: [],
+        disposed: false,
+        cleanupTimer: null,
+      };
 
-    this.buildProfile(ctx, graph, id);
-    this.activeGraph = graph;
-    this.applyMasterGain(0.18);
+      this.buildProfile(ctx, graph, id);
+      this.activeGraph = graph;
+      this.applyMasterGain(0.18);
+    } catch {
+      if (graph) {
+        graph.disposed = true;
+        this.finalizeGraphCleanup(graph);
+      }
+    }
   }
 
   private retireGraph(graph: AmbientVoiceGraph, fadeOutSec: number): void {

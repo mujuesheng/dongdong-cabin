@@ -1,5 +1,53 @@
-import { Component, Fragment, type ErrorInfo, type ReactNode } from 'react';
+import { Component, Fragment, createRef, type ErrorInfo, type ReactNode } from 'react';
 import { exportCompactSyncCode } from '../lib/saveSyncCodec';
+
+function getEffectiveZIndex(el: HTMLElement): number {
+  let maxZ = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const style = window.getComputedStyle(cur);
+    if (style.zIndex !== 'auto') {
+      const parsed = Number.parseInt(style.zIndex, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function hasHigherVisibleDialogAbove(selfEl: HTMLElement | null, fallbackZ: number): boolean {
+  if (typeof document === 'undefined') return false;
+  const selfZ = selfEl ? Math.max(fallbackZ, getEffectiveZIndex(selfEl)) : fallbackZ;
+  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"], .px-modal');
+  for (const el of dialogs) {
+    if (selfEl && (el === selfEl || selfEl.contains(el) || el.contains(selfEl))) continue;
+    if (!el.isConnected) continue;
+    if (el.closest('[aria-hidden="true"], [inert], [hidden]')) continue;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity || '1') <= 0.01
+    ) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const otherZ = getEffectiveZIndex(el);
+    if (otherZ > selfZ) return true;
+    if (
+      selfEl &&
+      otherZ === selfZ &&
+      Boolean(selfEl.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -106,12 +154,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   private escapeListenerAttached = false;
+  private mounted = false;
+  private rescueGen = 0;
+  private overlayRef = createRef<HTMLDivElement>();
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return { hasError: true, error };
   }
 
   componentDidMount() {
+    this.mounted = true;
     this.syncEscapeListener();
   }
 
@@ -121,12 +173,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.rescueGen += 1;
       this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     }
     this.syncEscapeListener();
   }
 
   componentWillUnmount() {
+    this.mounted = false;
+    this.rescueGen += 1;
     if (typeof window !== 'undefined' && this.escapeListenerAttached) {
       window.removeEventListener('keydown', this.handleEscapeKeyDown);
       this.escapeListenerAttached = false;
@@ -136,16 +191,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   private handleEscapeKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
     if (e.key !== 'Escape') return;
-    if (!this.props.overlay || !this.state.hasError || !this.props.onClose) return;
+    if (!this.props.overlay || !this.state.hasError) return;
+    const dismiss = this.props.onClose || this.props.onReset;
+    if (!dismiss) return;
+    if (hasHigherVisibleDialogAbove(this.overlayRef.current, 50)) return;
     e.preventDefault();
     e.stopPropagation();
+    this.rescueGen += 1;
     this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
-    this.props.onClose();
+    dismiss();
   };
 
   private syncEscapeListener() {
     if (typeof window === 'undefined') return;
-    const shouldListen = Boolean(this.props.overlay && this.state.hasError && this.props.onClose);
+    const shouldListen = Boolean(
+      this.props.overlay && this.state.hasError && (this.props.onClose || this.props.onReset)
+    );
     if (shouldListen && !this.escapeListenerAttached) {
       window.addEventListener('keydown', this.handleEscapeKeyDown);
       this.escapeListenerAttached = true;
@@ -156,6 +217,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   private handleRetry = () => {
+    this.rescueGen += 1;
     this.setState((prev) => ({
       hasError: false,
       error: null,
@@ -167,6 +229,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   private handleReturnCabin = () => {
+    this.rescueGen += 1;
     this.setState({ hasError: false, error: null, rescueBusy: false, rescueStatus: null });
     if (this.props.onClose) {
       this.props.onClose();
@@ -188,11 +251,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   };
 
   private handleExportEmergencySave = async () => {
-    if (this.state.rescueBusy) return;
+    if (this.state.rescueBusy || !this.mounted) return;
+    const gen = ++this.rescueGen;
+    const isStale = () => !this.mounted || this.rescueGen !== gen;
     this.setState({ rescueBusy: true, rescueStatus: '正在打包应急存档码...' });
     try {
       const result = await exportCompactSyncCode();
+      if (isStale()) return;
       const copied = await copyTextSafe(result.code);
+      if (isStale()) return;
       if (copied) {
         this.setState({
           rescueBusy: false,
@@ -202,6 +269,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
       const { jsonText, keyCount } = collectEmergencyBackupJson();
       const downloaded = downloadEmergencyJsonFile(jsonText);
+      if (isStale()) return;
       this.setState({
         rescueBusy: false,
         rescueStatus: downloaded
@@ -209,8 +277,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           : '剪贴板与文件下载均被拦截，请刷新后进入存档备份舱导出。',
       });
     } catch {
+      if (isStale()) return;
       const { jsonText, keyCount } = collectEmergencyBackupJson();
       const downloaded = downloadEmergencyJsonFile(jsonText);
+      if (isStale()) return;
       this.setState({
         rescueBusy: false,
         rescueStatus: downloaded
@@ -248,6 +318,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div
+        ref={overlay ? this.overlayRef : undefined}
         className={containerClass}
         role={overlay ? 'dialog' : 'alert'}
         aria-modal={overlay ? 'true' : undefined}

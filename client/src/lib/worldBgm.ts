@@ -119,6 +119,7 @@ const AUDIO_PREFS_KEY = 'dongdong_audio_prefs_v1';
 const LEGACY_STORAGE_KEY = 'dongdong_world_bgm_v1';
 const LEGACY_BGM_STATE_EVENT = 'dongdong:legacy-bgm-state';
 const WORLD_BGM_PREFS_EVENT = 'dongdong:world-bgm-prefs';
+const SUB_BGM_PREFS_EVENT = 'dongdong:sub-bgm-prefs';
 const CROSSFADE_SEC = 0.85;
 const DEFAULT_VOLUME = 0.75;
 const DEFAULT_AMBIENCE: TownAmbienceId = 'off';
@@ -252,6 +253,10 @@ class WorldBgmEngine {
   private externalMuted = false;
   private legacyBgmActive = false;
   private legacyBgmCleanup: (() => void) | null = null;
+  private subBgmPrefsCleanup: (() => void) | null = null;
+  private visibilityCleanup: (() => void) | null = null;
+  private syncingSubEngines = false;
+  private ambienceSuspendedByVisibility = false;
   private ducked = false;
   private volume = DEFAULT_VOLUME;
   private isPlaying = false;
@@ -279,6 +284,143 @@ class WorldBgmEngine {
       },
     });
     this.bindLegacyBgmSync();
+    this.bindSubBgmPrefsSync();
+    this.bindVisibilityListener();
+  }
+
+  private bindSubBgmPrefsSync(): void {
+    if (typeof window === 'undefined' || this.subBgmPrefsCleanup) return;
+    const onSubBgmPrefs = (e: Event) => {
+      if (this.syncingSubEngines) return;
+      const detail = (
+        e as CustomEvent<{
+          source?: 'dungeon' | 'lyingFlat';
+          muted?: unknown;
+          volume?: unknown;
+        }>
+      ).detail;
+      if (!detail || typeof detail !== 'object') return;
+      const patch: { muted?: boolean; volume?: number } = {};
+      if (typeof detail.muted === 'boolean') patch.muted = detail.muted;
+      if (typeof detail.volume === 'number' && Number.isFinite(detail.volume)) {
+        patch.volume = clamp(detail.volume, 0, 1);
+      }
+      if (patch.muted === undefined && patch.volume === undefined) return;
+      this.syncExternalBgmPrefs(patch, detail.source);
+    };
+    window.addEventListener(SUB_BGM_PREFS_EVENT, onSubBgmPrefs);
+    this.subBgmPrefsCleanup = () => {
+      window.removeEventListener(SUB_BGM_PREFS_EVENT, onSubBgmPrefs);
+    };
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ambienceSuspendedByVisibility = true;
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (!this.ambienceSuspendedByVisibility) return;
+      this.ambienceSuspendedByVisibility = false;
+      if (this.isPlaying && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience(0.18);
+          this.syncAmbienceLayer(0.18);
+        });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  private isAmbienceContextResumable(): boolean {
+    const state = this.ctx?.state as string | undefined;
+    return state === 'suspended' || state === 'interrupted';
+  }
+
+  private syncSubBgmEngines(
+    patch: { muted?: boolean; volume?: number },
+    excludeSource?: 'dungeon' | 'lyingFlat'
+  ): void {
+    if (this.syncingSubEngines) return;
+    this.syncingSubEngines = true;
+    try {
+      if (excludeSource !== 'dungeon') {
+        try {
+          if (
+            patch.volume !== undefined &&
+            Math.abs(dungeonBgmEngine.getStatus().volume - patch.volume) > 0.001
+          ) {
+            dungeonBgmEngine.setVolume(patch.volume, true);
+          }
+          if (patch.muted !== undefined && dungeonBgmEngine.getStatus().muted !== patch.muted) {
+            dungeonBgmEngine.setMuted(patch.muted, true);
+          }
+        } catch {
+          // Guard dungeon BGM sync errors
+        }
+      }
+      if (excludeSource !== 'lyingFlat') {
+        try {
+          if (
+            patch.volume !== undefined &&
+            Math.abs(lyingFlatBgm.getStatus().volume - patch.volume) > 0.001
+          ) {
+            lyingFlatBgm.setVolume(patch.volume, true);
+          }
+          if (patch.muted !== undefined && lyingFlatBgm.getStatus().muted !== patch.muted) {
+            lyingFlatBgm.setMuted(patch.muted, true);
+          }
+        } catch {
+          // Guard dorm BGM sync errors
+        }
+      }
+    } finally {
+      this.syncingSubEngines = false;
+    }
+  }
+
+  public syncExternalBgmPrefs(
+    patch: { muted?: boolean; volume?: number },
+    source?: 'dungeon' | 'lyingFlat'
+  ): void {
+    if (this.syncingSubEngines) return;
+    let changed = false;
+    if (patch.muted !== undefined && this.muted !== patch.muted) {
+      this.muted = patch.muted;
+      changed = true;
+    }
+    if (patch.volume !== undefined && Number.isFinite(patch.volume)) {
+      const clampedVol = clamp(patch.volume, 0, 1);
+      if (Math.abs(this.volume - clampedVol) > 0.0005) {
+        this.volume = clampedVol;
+        changed = true;
+      }
+    }
+    this.savePersistence();
+    this.dispatchBgmPrefsSync();
+    if (patch.volume !== undefined) {
+      try {
+        this.player.setVolume(this.getEffectivePlayerVolume(), 0.08);
+      } catch {
+        // Guard HTML5 audio volume errors
+      }
+      this.applyNightGain(0.08);
+      this.syncNightAmbience(0.08);
+    }
+    if (patch.muted !== undefined) {
+      this.applyEffectiveMuteState(0.14);
+    } else if (changed) {
+      this.syncAutoAdvanceTimer();
+      this.emit();
+    }
+    this.syncSubBgmEngines(patch, source);
   }
 
   private bindLegacyBgmSync(): void {
@@ -743,7 +885,7 @@ class WorldBgmEngine {
       onRunning?.();
       return;
     }
-    if (ctx.state === 'suspended') {
+    if (this.isAmbienceContextResumable()) {
       this.hookFirstUserGesture();
       try {
         const promise = ctx.resume();
@@ -1178,7 +1320,7 @@ class WorldBgmEngine {
 
     if (this.ambience !== 'off' || this.currentSky === 'night') {
       this.ensureAmbienceAudio();
-      if (this.ctx?.state === 'suspended') {
+      if (this.isAmbienceContextResumable()) {
         this.hookFirstUserGesture();
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
@@ -1203,7 +1345,7 @@ class WorldBgmEngine {
     }
     if (sky === 'night' && this.isPlaying) {
       this.ensureAmbienceAudio();
-      if (this.ctx?.state === 'suspended') {
+      if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
         });
@@ -1237,6 +1379,15 @@ class WorldBgmEngine {
       this.legacyBgmCleanup();
       this.legacyBgmCleanup = null;
     }
+    if (this.subBgmPrefsCleanup) {
+      this.subBgmPrefsCleanup();
+      this.subBgmPrefsCleanup = null;
+    }
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.ambienceSuspendedByVisibility = false;
     this.clearAutoAdvanceTimer();
     this.clearGestureHook();
     this.flushPendingCleanupTimers();
@@ -1282,7 +1433,7 @@ class WorldBgmEngine {
     }
     if (!effectiveMuted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
       this.ensureAmbienceAudio();
-      if (this.ctx?.state === 'suspended') {
+      if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience(rampSec);
           this.syncAmbienceLayer(rampSec);
@@ -1301,20 +1452,7 @@ class WorldBgmEngine {
     this.savePersistence();
     this.dispatchBgmPrefsSync();
     this.applyEffectiveMuteState(0.14);
-    try {
-      if (dungeonBgmEngine.getStatus().muted !== next) {
-        dungeonBgmEngine.setMuted(next);
-      }
-    } catch {
-      // Guard dungeon BGM mute sync errors
-    }
-    try {
-      if (lyingFlatBgm.getStatus().muted !== next) {
-        lyingFlatBgm.setMuted(next);
-      }
-    } catch {
-      // Guard dorm BGM mute sync errors
-    }
+    this.syncSubBgmEngines({ muted: next });
   }
 
   /**
@@ -1338,20 +1476,7 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio volume errors
     }
-    try {
-      if (Math.abs(dungeonBgmEngine.getStatus().volume - this.volume) > 0.001) {
-        dungeonBgmEngine.setVolume(this.volume);
-      }
-    } catch {
-      // Guard dungeon BGM volume sync errors
-    }
-    try {
-      if (Math.abs(lyingFlatBgm.getStatus().volume - this.volume) > 0.001) {
-        lyingFlatBgm.setVolume(this.volume);
-      }
-    } catch {
-      // Guard dorm BGM volume sync errors
-    }
+    this.syncSubBgmEngines({ volume: this.volume });
     this.applyNightGain(0.08);
     this.syncNightAmbience(0.08);
     this.syncAutoAdvanceTimer();
@@ -1365,7 +1490,7 @@ class WorldBgmEngine {
 
     if (id !== 'off') {
       this.ensureAmbienceAudio();
-      if (this.ctx && this.ctx.state === 'suspended') {
+      if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncAmbienceLayer();
         });

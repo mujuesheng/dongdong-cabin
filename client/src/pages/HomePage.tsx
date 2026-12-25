@@ -104,15 +104,21 @@ export function HomePage() {
   }, [query]);
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([api.getCategories(), api.getTags()])
       .then(([cats, tagList]) => {
+        if (cancelled) return;
         setCategories(cats);
         setTags(tagList);
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     api
       .getNotes({
@@ -121,9 +127,21 @@ export function HomePage() {
         tag: selectedTag,
         status: 'published',
       })
-      .then((list) => setNotes(list))
-      .catch(() => setNotes([]))
-      .finally(() => setLoading(false));
+      .then((list) => {
+        if (cancelled) return;
+        setNotes(list);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setNotes([]);
+      })
+      .finally(() => {
+        if (cancelled) return;
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [debouncedQuery, selectedCategory, selectedTag]);
 
   const gradeCounts = useMemo(() => {

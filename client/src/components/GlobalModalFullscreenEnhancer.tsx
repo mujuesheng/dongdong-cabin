@@ -67,8 +67,13 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-function getEffectiveRootZIndex(el: HTMLElement): number {
-  let rootZ = 0;
+interface StackingLayer {
+  el: HTMLElement;
+  z: number;
+}
+
+function getStackingChain(el: HTMLElement): StackingLayer[] {
+  const chain: StackingLayer[] = [];
   let cur: HTMLElement | null = el;
   while (
     cur &&
@@ -80,12 +85,36 @@ function getEffectiveRootZIndex(el: HTMLElement): number {
     if (style.zIndex !== 'auto') {
       const parsed = Number.parseInt(style.zIndex, 10);
       if (Number.isFinite(parsed)) {
-        rootZ = parsed;
+        chain.push({ el: cur, z: parsed });
       }
     }
     cur = cur.parentElement;
   }
-  return rootZ;
+  chain.reverse();
+  if (chain.length === 0 && el.matches('.px-modal[data-px-fullscreen="true"]')) {
+    chain.push({ el, z: 72 });
+  }
+  return chain;
+}
+
+function compareOverlayStackingOrder(a: HTMLElement, b: HTMLElement): number {
+  if (a === b) return 0;
+  const chainA = getStackingChain(a);
+  const chainB = getStackingChain(b);
+  const len = Math.max(chainA.length, chainB.length);
+  for (let i = 0; i < len; i++) {
+    const layerA = chainA[i];
+    const layerB = chainB[i];
+    if (layerA && layerB && layerA.el === layerB.el) continue;
+    const zA = layerA?.z ?? 0;
+    const zB = layerB?.z ?? 0;
+    if (zA !== zB) return zA - zB;
+    break;
+  }
+  const pos = a.compareDocumentPosition(b);
+  if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+  if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+  return 0;
 }
 
 function getTopmostActiveOverlay(): HTMLElement | null {
@@ -103,13 +132,8 @@ function getTopmostActiveOverlay(): HTMLElement | null {
   });
   if (active.length === 0) return null;
 
-  const ranked = active.map((el, domIndex) => ({
-    el,
-    zIndex: getEffectiveRootZIndex(el),
-    domIndex,
-  }));
-  ranked.sort((a, b) => a.zIndex - b.zIndex || a.domIndex - b.domIndex);
-  return ranked[ranked.length - 1].el;
+  const sorted = [...active].sort(compareOverlayStackingOrder);
+  return sorted[sorted.length - 1];
 }
 
 interface FocusStackEntry {
@@ -222,7 +246,14 @@ export function GlobalModalFullscreenEnhancer() {
         return;
       }
       if (isFs) {
-        parent.setAttribute('data-px-fullscreen-backdrop', 'true');
+        if (parent.getAttribute('data-px-fullscreen-backdrop') !== 'true') {
+          const parentZ = Number.parseInt(window.getComputedStyle(parent).zIndex, 10);
+          // Never demote overlays already stacked at or above fullscreen z-72 (e.g. z-[75]/[76]/[80]/[90])
+          if (Number.isFinite(parentZ) && parentZ >= 72) {
+            return;
+          }
+          parent.setAttribute('data-px-fullscreen-backdrop', 'true');
+        }
       } else {
         const hasOtherFsChild = Array.from(parent.children).some(
           (child) =>
@@ -564,6 +595,13 @@ export function GlobalModalFullscreenEnhancer() {
         !e.repeat &&
         e.key === 'Enter'
       ) {
+        const isCurrentlyFs = topOverlay.getAttribute('data-px-fullscreen') === 'true';
+        if (!isCurrentlyFs) {
+          const rect = topOverlay.getBoundingClientRect();
+          if (rect.width < 340 && rect.height < 260) {
+            return;
+          }
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
         toggleModalFullscreen(topOverlay);
