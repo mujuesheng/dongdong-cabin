@@ -750,7 +750,7 @@ export function PixelCoralIsland({
         return;
       }
       soundEngine.playClick();
-      setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.turtle_shipwright.quotes.length);
+      setNpcQuoteIdx(0);
       vfxRef.current.spawnSparkBurst(472, 238, '#34d399', 12, '青壳：慢工出细活，海潮正佳～');
       setActivePanel('npc_turtle');
     } finally {
@@ -767,7 +767,7 @@ export function PixelCoralIsland({
         return;
       }
       soundEngine.playSecretUnlock();
-      setNpcQuoteIdx((n) => (n + 1) % CORAL_NPCS.dolphin_guide.quotes.length);
+      setNpcQuoteIdx(0);
       vfxRef.current.spawnTideSplash(318, 224, '泡泡跃起溅起晶莹浪花！');
       koiRef.current?.burst(0.5, 0.6, '#38bdf8', { count: 18 });
       setActivePanel('npc_dolphin');
@@ -925,11 +925,24 @@ export function PixelCoralIsland({
     }
     if (closest) {
       lastInteractAtRef.current = now;
+      const aliasId =
+        closest.id === 'coconutBar'
+          ? 'bar'
+          : closest.id === 'ghostShipPier' || closest.id.toLowerCase().includes('ship')
+            ? 'ship'
+            : closest.id;
+      const storyHit = matchActiveMainStoryNpc('coral_island', aliasId);
+      if (storyHit && storyHit.gateSatisfied) {
+        markCoralSpotDiscovered(closest.id);
+        soundEngine.playPageTurn();
+        openMainStoryNode(storyHit.node.id);
+        return true;
+      }
       activateHotspotRef.current(closest);
       return true;
     }
     return false;
-  }, []);
+  }, [markCoralSpotDiscovered]);
 
   const interactNearestRef = useRef(interactNearest);
   interactNearestRef.current = interactNearest;
@@ -948,61 +961,63 @@ export function PixelCoralIsland({
 
   // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
-    const hasExternalDialog = () =>
+    const hasOtherExternalDialog = () =>
       Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-coral-inline-dialog="true"]')
+        (el) => !el.closest('[data-coral-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+    const isEditableElement = (el: HTMLElement | null): boolean =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
       );
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      const targetEl = e.target as HTMLElement | null;
-      if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
-      ) {
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (isEditableElement(e.target as HTMLElement | null)) return;
+      if (document.documentElement.dataset.titleScreenOpen === 'true' || hasOtherExternalDialog()) {
+        keysRef.current.clear();
         return;
       }
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        if (document.documentElement.dataset.titleScreenOpen === 'true') {
-          keysRef.current.clear();
-          return;
-        }
-        if (!cameoResultRef.current && hasExternalDialog()) {
-          keysRef.current.clear();
-          return;
-        }
-        const fsModal = document.querySelector<HTMLElement>(
-          '[data-coral-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-        );
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        if (cameoResultRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          setCameoResult(null);
-        } else if (activePanelRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setActivePanel(null);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
-        }
+      const fsModal = document.querySelector<HTMLElement>(
+        '[data-coral-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        e.preventDefault();
+        e.stopPropagation();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      if (cameoResultRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setCameoResult(null);
+      } else if (activePanelRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setActivePanel(null);
+      } else if (playerActionRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') return;
+      const targetEl = e.target as HTMLElement | null;
+      if (isEditableElement(targetEl)) {
         return;
       }
 
@@ -1053,12 +1068,14 @@ export function PixelCoralIsland({
       if (document.hidden) keysRef.current.clear();
     };
 
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -1122,20 +1139,22 @@ export function PixelCoralIsland({
         return;
       }
 
+      const hasOtherExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some(
+        (el) => !el.closest('[data-coral-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+      if (hasOtherExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
       if (cameoResultRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
           soundEngine.playClick();
           setCameoResult(null);
         }
-        return;
-      }
-
-      const hasExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some((el) => !el.closest('[data-coral-inline-dialog="true"]'));
-      if (hasExternalDialog) {
-        clearGamepadDirs();
         return;
       }
 

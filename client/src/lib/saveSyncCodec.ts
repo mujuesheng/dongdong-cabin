@@ -11,6 +11,7 @@
  */
 
 import { EDITION } from './editionConfig';
+import { invalidateGameSettingsCache } from './gameSettings';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { isManagedSaveKey } from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
@@ -398,6 +399,7 @@ export function applyCompactSyncData(data: Record<string, string>): number {
       // Best-effort active slot sync after live restore
     }
     invalidateCustomMuralCache();
+    invalidateGameSettingsCache();
     return writtenKeys.length;
   } catch (err) {
     for (const key of writtenKeys) {

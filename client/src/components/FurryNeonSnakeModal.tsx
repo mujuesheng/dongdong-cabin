@@ -2662,7 +2662,7 @@ export function FurryNeonSnakeModal({
         </div>
 
         {/* Main Body: 600x440 Canvas + Compact Side HUD */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:p-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 md:flex-row md:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:p-3">
           {/* Playfield Canvas Container */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
             <div className="px-arcade-stage min-h-[220px] w-full md:min-h-0">

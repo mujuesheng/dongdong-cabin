@@ -2421,9 +2421,9 @@ export function AquariumModal({
         </div>
 
         {/* ==================== Viewport-Fit Main Content ==================== */}
-        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-3">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 px-3 py-2 overflow-y-auto lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Top Row: Live Pixel Tank (left, scales cleanly) + Controls & Fish Inspector (right) */}
-          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden items-stretch [[data-px-fullscreen=true]_&]:gap-3.5">
+          <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 overflow-hidden items-stretch [[data-px-fullscreen=true]_&]:lg:gap-3.5">
             {/* (1) Live 720x380 Pixel Aquarium Tank */}
             <div
               ref={stageRef}

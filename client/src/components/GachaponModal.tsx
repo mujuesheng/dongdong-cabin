@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   GACHA_ITEMS,
   GACHA_PITY_EPIC_THRESHOLD,
@@ -270,6 +271,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   const [filter, setFilter] = useState<ShelfFilter>('all');
   const [lowCoinNotice, setLowCoinNotice] = useState<string | null>(null);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
   const openRef = useRef(open);
   openRef.current = open;
@@ -324,20 +327,53 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     return () => clearAllTimers();
   }, [clearAllTimers]);
 
-  // Escape key closes modal (fullscreen-first, capture phase)
+  // Escape key closes modal (fullscreen-first, effective-z topmost check, bubble phase)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
+        const ownDialog =
+          dialogRootRef.current ??
+          modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+          null;
+        if (ownDialog) {
+          const getEffectiveZ = (el: HTMLElement): number => {
+            let cur: HTMLElement | null = el;
+            let maxZ = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+              if (Number.isFinite(z) && z > maxZ) maxZ = z;
+              cur = cur.parentElement;
+            }
+            return maxZ;
+          };
+          const allDialogs = Array.from(
+            document.querySelectorAll<HTMLElement>('[role="dialog"]')
+          ).filter(
+            (el) =>
+              !el.hidden &&
+              el.getAttribute('aria-hidden') !== 'true' &&
+              el.getClientRects().length > 0
+          );
+          const ownIdx = allDialogs.indexOf(ownDialog);
+          if (ownIdx >= 0) {
+            const ownZ = getEffectiveZ(ownDialog);
+            const hasHigherOrLater = allDialogs.some((other, idx) => {
+              if (other === ownDialog) return false;
+              const otherZ = getEffectiveZ(other);
+              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+            });
+            if (hasHigherOrLater) return;
+          }
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
-          window.dispatchEvent(new Event('resize'));
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         if (selectedShelfItem) {
@@ -352,8 +388,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
         handleClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, selectedShelfItem, handleClose]);
 
   const triggerSpin = useCallback(
@@ -500,10 +536,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
     0
   );
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-3 sm:p-5"
       onPointerDown={(e) => {
         backdropPointerDownRef.current = e.target === e.currentTarget;
       }}
@@ -556,6 +593,7 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       `}</style>
 
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-4xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1177,4 +1215,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

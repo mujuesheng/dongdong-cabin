@@ -30,6 +30,7 @@ import {
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
+import { EDITION } from './editionConfig';
 
 export const MAPLE_W = 640;
 export const MAPLE_H = 360;
@@ -72,7 +73,7 @@ export const MAPLE_HOTSPOTS: readonly MapleHotspotDef[] = [
     emoji: '►',
     label: '赤枫古巷车站',
     shortLabel: '古巷车站',
-    subLabel: '乘秋枫列车回东东镇',
+    subLabel: EDITION.isPureGame ? '乘秋枫列车回福瑞镇' : '乘秋枫列车回东东镇',
     accent: '#fb923c',
     x: 8,
     y: 156,

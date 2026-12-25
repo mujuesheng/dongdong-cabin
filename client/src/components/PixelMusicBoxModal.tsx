@@ -1420,9 +1420,9 @@ export function PixelMusicBoxModal({
         </div>
 
         {/* ==================== Viewport-Fit Studio Body ==================== */}
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[var(--px-fg)] sm:px-4 lg:overflow-hidden [[data-px-fullscreen=true]_&]:gap-3 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden px-3 py-2 text-[var(--px-fg)] sm:px-4 lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:gap-3 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
           {/* Row 1: Play/Stop + 4 Instruments + BPM Control */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 p-2 [[data-px-fullscreen=true]_&]:lg:p-2.5">
             {/* Transport Button + Crisp Beat Indicator */}
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -1518,7 +1518,7 @@ export function PixelMusicBoxModal({
           </div>
 
           {/* Row 2: 5 Cozy Presets + Randomize + Clear */}
-          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="px-card flex shrink-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:lg:py-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[var(--px-muted)]">
                 <PixelUiIcon name="music" size={13} />
@@ -1566,7 +1566,7 @@ export function PixelMusicBoxModal({
           {/* ==================== 16-Step x 8-Pitch Visual Sequencer ==================== */}
           <div
             onContextMenu={(e) => e.preventDefault()}
-            className="flex min-h-[296px] flex-1 flex-col touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:p-3.5"
+            className="flex min-h-[296px] flex-1 flex-col touch-none border-[3px] border-[var(--px-ink)] p-2 sm:p-2.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:p-3.5"
             style={{
               background:
                 'linear-gradient(180deg, #3c2112 0%, #2c170b 100%)',
@@ -1574,17 +1574,17 @@ export function PixelMusicBoxModal({
             }}
           >
             {/* Beat Ruler & Glowing Playhead Strip */}
-            <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:mb-2">
-              <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:sm:w-[88px]">
+            <div className="mb-1.5 flex shrink-0 items-center [[data-px-fullscreen=true]_&]:lg:mb-2">
+              <div className="w-16 shrink-0 pr-2 text-right sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px]">
                 <span className="text-[10px] font-bold tracking-wider text-[#d6b383]/85">
                   音高 \ 步
                 </span>
               </div>
-              <div className="grid min-w-0 flex-1 grid-cols-4 gap-2 [[data-px-fullscreen=true]_&]:gap-3">
+              <div className="grid min-w-0 flex-1 grid-cols-4 gap-2 [[data-px-fullscreen=true]_&]:lg:gap-3">
                 {[0, 1, 2, 3].map((beatGroup) => (
                   <div
                     key={beatGroup}
-                    className="grid grid-cols-4 gap-1 [[data-px-fullscreen=true]_&]:gap-1.5"
+                    className="grid grid-cols-4 gap-1 [[data-px-fullscreen=true]_&]:lg:gap-1.5"
                   >
                     {[0, 1, 2, 3].map((offset) => {
                       const col = beatGroup * 4 + offset;
@@ -1593,7 +1593,7 @@ export function PixelMusicBoxModal({
                       return (
                         <div
                           key={col}
-                          className={`flex h-5 flex-col items-center justify-center border transition-colors [[data-px-fullscreen=true]_&]:h-6 ${
+                          className={`flex h-5 flex-col items-center justify-center border transition-colors [[data-px-fullscreen=true]_&]:lg:h-6 ${
                             isCurrent
                               ? 'border-[#2a170b] bg-[#facc15] font-black text-[#451a03]'
                               : isBeatHead
@@ -1603,7 +1603,7 @@ export function PixelMusicBoxModal({
                               : 'border-[#2a170b]/60 bg-[#361c0e]/85 font-semibold text-[#a88459]'
                           }`}
                         >
-                          <span className="text-[10px] leading-none tabular-nums [[data-px-fullscreen=true]_&]:text-xs">
+                          <span className="text-[10px] leading-none tabular-nums [[data-px-fullscreen=true]_&]:lg:text-xs">
                             {col + 1}
                           </span>
                         </div>
@@ -1615,7 +1615,7 @@ export function PixelMusicBoxModal({
             </div>
 
             {/* 8 Pitch Rows (flex-1 responsive for crisp 1280x610 fit & fullscreen expansion) */}
-            <div className="flex min-h-0 flex-1 flex-col gap-1 [[data-px-fullscreen=true]_&]:gap-1.5">
+            <div className="flex min-h-0 flex-1 flex-col gap-1 [[data-px-fullscreen=true]_&]:lg:gap-1.5">
               {PITCHES.map((pitch) => {
                 const isRowTriggered =
                   flashingPitch === pitch.index ||
@@ -1627,7 +1627,7 @@ export function PixelMusicBoxModal({
                     <button
                       type="button"
                       onClick={() => auditionPitch(pitch.index)}
-                      className={`mr-2 flex h-full min-h-[28px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:w-[74px] [[data-px-fullscreen=true]_&]:sm:w-[88px] [[data-px-fullscreen=true]_&]:text-sm ${
+                      className={`mr-2 flex h-full min-h-[28px] w-16 shrink-0 cursor-pointer items-center justify-between border-2 px-2 text-xs font-black transition-transform sm:w-[74px] [[data-px-fullscreen=true]_&]:lg:w-[88px] [[data-px-fullscreen=true]_&]:lg:text-sm ${
                         isRowTriggered ? 'scale-105 brightness-110' : 'hover:brightness-105'
                       }`}
                       style={{
@@ -1641,19 +1641,19 @@ export function PixelMusicBoxModal({
                       title={`点击试听 ${pitch.label} (${Math.round(pitch.freq)} Hz)`}
                     >
                       <span className="tracking-tight">{pitch.label}</span>
-                      <span className="text-[10px] font-bold opacity-80 [[data-px-fullscreen=true]_&]:text-xs">
+                      <span className="text-[10px] font-bold opacity-80 [[data-px-fullscreen=true]_&]:lg:text-xs">
                         {pitch.solfege}
                       </span>
                     </button>
 
                     {/* 16 Step Cells (4-beat grouped equal columns) */}
-                    <div className="grid h-full min-w-0 flex-1 grid-cols-4 gap-2 [[data-px-fullscreen=true]_&]:gap-3">
+                    <div className="grid h-full min-w-0 flex-1 grid-cols-4 gap-2 [[data-px-fullscreen=true]_&]:lg:gap-3">
                       {[0, 1, 2, 3].map((beatGroup) => {
                         const isAltGroup = beatGroup % 2 === 1;
                         return (
                           <div
                             key={beatGroup}
-                            className="grid h-full grid-cols-4 gap-1 [[data-px-fullscreen=true]_&]:gap-1.5"
+                            className="grid h-full grid-cols-4 gap-1 [[data-px-fullscreen=true]_&]:lg:gap-1.5"
                           >
                             {[0, 1, 2, 3].map((offset) => {
                               const col = beatGroup * 4 + offset;
@@ -1709,7 +1709,7 @@ export function PixelMusicBoxModal({
                                   {/* Square pixel music-box pin inside active cells */}
                                   {active ? (
                                     <span
-                                      className={`h-2 w-2 [[data-px-fullscreen=true]_&]:h-3 [[data-px-fullscreen=true]_&]:w-3 ${
+                                      className={`h-2 w-2 [[data-px-fullscreen=true]_&]:lg:h-3 [[data-px-fullscreen=true]_&]:lg:w-3 ${
                                         isPlayhead
                                           ? 'scale-125 bg-[#fffbeb]'
                                           : 'bg-white/85'

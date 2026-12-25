@@ -849,6 +849,22 @@ function computeDailyLoopSummaryFromState(
   };
 }
 
+function sanitizeCountMap(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v)) {
+      const count = Math.floor(v);
+      if (count > 0) {
+        out[k] = count;
+      }
+    }
+  }
+  return out;
+}
+
 export function loadGameplayLoopState(): GameplayLoopState {
   if (typeof window === 'undefined' || !window.localStorage) {
     return {
@@ -865,7 +881,7 @@ export function loadGameplayLoopState(): GameplayLoopState {
     const parsed = raw ? (JSON.parse(raw) as Partial<GameplayLoopState>) : null;
     const cleanBlessing = sanitizeDailyFortuneBlessing(parsed?.dailyFortuneBlessing);
     const state: GameplayLoopState = {
-      dishPantry: parsed?.dishPantry && typeof parsed.dishPantry === 'object' ? { ...parsed.dishPantry } : {},
+      dishPantry: sanitizeCountMap(parsed?.dishPantry),
       freshFishStock:
         typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
           ? Math.max(0, Math.floor(parsed.freshFishStock))

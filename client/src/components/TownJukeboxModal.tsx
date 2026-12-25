@@ -1142,7 +1142,7 @@ export function TownJukeboxModal({
         </div>
 
         {/* ==================== Scrollable Body ==================== */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-4 [[data-px-fullscreen=true]_&]:space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-4 py-2 space-y-2 [[data-px-fullscreen=true]_&]:lg:px-6 [[data-px-fullscreen=true]_&]:lg:py-4 [[data-px-fullscreen=true]_&]:lg:space-y-3.5">
           {/* 1. Spinning Pixel Vinyl Record + Integrated Transport & Playback Mode Deck */}
           <div className="overflow-hidden border-[3px] border-[var(--px-ink)] bg-[#241108] p-1.5 sm:p-2 shadow-[3px_3px_0_rgba(10,6,4,0.36)]">
             <canvas

@@ -734,6 +734,7 @@ function handleSvgNodeKeyDown(
   e: ReactKeyboardEvent<SVGGElement>,
   onActivate: () => void
 ) {
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space') {
     e.preventDefault();

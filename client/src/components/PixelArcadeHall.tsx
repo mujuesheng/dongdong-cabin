@@ -93,6 +93,12 @@ function getDepthLayerForY(y: number): ArcadeDepthLayer {
   return 'lower';
 }
 
+const BASE_ARCADE_STATIONS = EDITION.hasStudyFeatures
+  ? ARCADE_STATIONS
+  : ARCADE_STATIONS.filter(
+      (s) => s.id !== 'demidovich' && s.id !== 'leetcode100' && s.id !== 'csquiz'
+    );
+
 // Canonical left-to-right index for back-wall stations so alternating stagger rows never shift when focused
 const BACK_WALL_INDEX_MAP: ReadonlyMap<string, number> = (() => {
   const m = new Map<string, number>();
@@ -563,7 +569,7 @@ export function PixelArcadeHall({
         pendingStationRef.current = null;
         if (ui.pickerStation) setPickerStation(null);
         keysRef.current.add(k);
-      } else if ((k === 'e' || k === ' ' || k === 'enter') && ui.nearbyId && !ui.pickerStation) {
+      } else if (!e.repeat && (k === 'e' || k === ' ' || k === 'enter') && ui.nearbyId && !ui.pickerStation) {
         if (
           (k === ' ' || k === 'enter') &&
           targetEl &&
@@ -573,8 +579,8 @@ export function PixelArcadeHall({
         }
         e.preventDefault();
         const st = (ui.hasTrophyKiosk
-          ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
-          : ARCADE_STATIONS
+          ? [...BASE_ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+          : BASE_ARCADE_STATIONS
         ).find((item) => item.id === ui.nearbyId);
         if (st) handleStationClickRef.current(st, true);
       } else if (!e.repeat && ui.pickerStation?.pickerOptions && /^[1-9]$/.test(e.key)) {
@@ -790,8 +796,8 @@ export function PixelArcadeHall({
         let bestId: string | null = null;
         let bestDist = 112;
         const stationsPool = s.hasTrophyKiosk
-          ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
-          : ARCADE_STATIONS;
+          ? [...BASE_ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+          : BASE_ARCADE_STATIONS;
         for (const st of stationsPool) {
           const d = Math.hypot(av.x - st.walkX, av.y - st.walkY);
           if (d < bestDist) {
@@ -933,8 +939,8 @@ export function PixelArcadeHall({
 
   // Render compact tags: on hover show hovered tag cleanly on top; avoid cluttering two adjacent tags!
   const activeStations = hasTrophyKiosk
-    ? [...ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
-    : ARCADE_STATIONS;
+    ? [...BASE_ARCADE_STATIONS, ARCADE_TROPHY_KIOSK_STATION]
+    : BASE_ARCADE_STATIONS;
 
   const visibleTags = activeStations.filter((st) => {
     if (showAllTags) return true;
@@ -1261,6 +1267,9 @@ export function PixelArcadeHall({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={pickerStation.label}
             data-px-theme="arcade"
             data-arcade-inline-dialog="picker"
             className="safe-modal-pad fixed inset-0 z-[70] flex items-center justify-center bg-black/60 md:hidden [@media(max-height:520px)]:flex"

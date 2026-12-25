@@ -412,6 +412,8 @@ export function FurryGaokaoAcademyModal({
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
 
   const saveRef = useRef<GaokaoAcademySave>(save);
+  const battleSettledRef = useRef<boolean>(false);
+  const blitzSettledRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropPointerDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -462,6 +464,7 @@ export function FurryGaokaoAcademyModal({
       const mSet = masteredIds ?? new Set(saveRef.current.masteredQuestionIds);
       const deck = buildChapterBattleDeck(subjectId, chapterId, mSet, diffFilter, deckMode);
       const hp = Math.min(8, Math.max(4, deck.length));
+      battleSettledRef.current = false;
       setBattleDeck(deck);
       setBattleIdx(0);
       setBossHp(hp);
@@ -789,7 +792,8 @@ export function FurryGaokaoAcademyModal({
           };
         });
 
-        if (nextHp <= 0) {
+        if (nextHp <= 0 && !battleSettledRef.current) {
+          battleSettledRef.current = true;
           const canEarnRunReward =
             nextCorrect > 0 && getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP;
           const reward = canEarnRunReward
@@ -846,11 +850,12 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleBattleNext = useCallback(() => {
-    if (isBattleFinished) return;
+    if (isBattleFinished || battleSettledRef.current) return;
     soundEngine.playClick();
     const nextIdx = battleIdx + 1;
     if (nextIdx >= battleDeck.length) {
       if (bossHp > 0) {
+        battleSettledRef.current = true;
         const total = Math.max(1, battleDeck.length);
         const accuracy = battleCorrect / total;
         const defeated = accuracy >= 0.5;
@@ -921,6 +926,7 @@ export function FurryGaokaoAcademyModal({
 
   const startBlitz = useCallback(() => {
     soundEngine.playDoorOpen();
+    blitzSettledRef.current = false;
     const deck = buildBlitzDeck(masteredSet);
     setBlitzDeck(deck);
     setBlitzIdx(0);
@@ -1007,8 +1013,10 @@ export function FurryGaokaoAcademyModal({
   );
 
   const handleBlitzNext = useCallback(() => {
+    if (blitzSettledRef.current) return;
     soundEngine.playClick();
     if (blitzIdx + 1 >= blitzDeck.length) {
+      blitzSettledRef.current = true;
       const elapsed = Math.max(1, Math.floor((Date.now() - blitzStartTs) / 1000));
       setBlitzElapsedSec(elapsed);
       const total = Math.max(1, blitzDeck.length);
@@ -1187,7 +1195,7 @@ export function FurryGaokaoAcademyModal({
     showToast(`今日打卡宝箱已领取：+${DAILY_CHEST_COINS} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
   }, [showToast, updateSave]);
 
-  // Capture-phase Keyboard Shortcuts
+  // Keyboard Shortcuts (bubble phase so higher-z global overlays win Escape cleanly)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1256,6 +1264,7 @@ export function FurryGaokaoAcademyModal({
           e.preventDefault();
           handleBattleAnswer(optIdx);
         } else if (e.key === 'Enter' && battleSelectedOpt !== null) {
+          if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
           handleBattleNext();
         }
@@ -1264,6 +1273,7 @@ export function FurryGaokaoAcademyModal({
           e.preventDefault();
           handleBlitzAnswer(optIdx);
         } else if (e.key === 'Enter' && blitzSelectedOpt !== null) {
+          if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
           handleBlitzNext();
         }
@@ -1272,13 +1282,14 @@ export function FurryGaokaoAcademyModal({
           e.preventDefault();
           handleWrongBattleAnswer(optIdx);
         } else if (e.key === 'Enter' && wrongBattleSelected !== null) {
+          if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
           e.preventDefault();
           handleWrongBattleNext();
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeTab,
     battleEliminated,

@@ -14,6 +14,7 @@ import { loadExplorationProgress } from './character';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadFarmSave } from './farmState';
 import { loadFriendBondState } from './friendBonding';
+import { loadLyingFlatSave } from './lyingFlatTypes';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
 import { loadCookingState } from './townCooking';
 import {
@@ -57,7 +58,6 @@ const ARCADE_PROGRESS_KEYS = [
   'dongdong_monopoly_best_v1',
   'dongdong_mahjong_best_v1',
   'dongdong_minesweeper_best_v1',
-  'dongdong_lying_flat_v1',
   'dongdong_anomaly_train_v1',
 ] as const;
 
@@ -466,6 +466,12 @@ function readArcadeRecordSignature(): number {
         total = (total + raw.charCodeAt(i)) % 1_000_000_000;
       }
     }
+    // Fold only dorm gameplay counters (wins & bestWave), ignoring honeyCoins so wallet changes
+    // never falsely trigger arcade bounty completion.
+    const dormSave = loadLyingFlatSave();
+    const dormWins = toSafeNonNegInt(dormSave.wins, 0);
+    const dormBestWave = toSafeNonNegInt(dormSave.bestWave, 0);
+    total = (total + dormWins * 97 + dormBestWave * 31) % 1_000_000_000;
     return total;
   } catch {
     return 0;

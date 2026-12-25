@@ -35,6 +35,7 @@ import {
   drawGnarledBranch,
   type FoliagePalette,
 } from './pixelFoliageEngine';
+import { EDITION } from './editionConfig';
 
 export const SEASIDE_W = 640;
 export const SEASIDE_H = 360;
@@ -632,7 +633,7 @@ export const SEASIDE_HOTSPOTS: readonly SeasideHotspotDef[] = [
     id: 'station',
     action: 'station',
     emoji: '►',
-    label: '东东观海车站',
+    label: EDITION.isPureGame ? '福瑞观海车站' : '东东观海车站',
     shortLabel: '观海车站',
     subLabel: '乘专列回森林车站',
     accent: '#38bdf8',

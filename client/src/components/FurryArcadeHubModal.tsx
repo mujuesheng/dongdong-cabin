@@ -420,7 +420,7 @@ const ARCADE_GAMES: Array<{
   {
     id: 'csquiz',
     category: 'puzzle',
-    title: '东东计科·刷题像素擂台',
+    title: `${EDITION.isPureGame ? '福瑞计科' : '东东计科'}·刷题像素擂台`,
     tag: '100道期末真题',
     difficulty: '10大科目：OS / 计网 / C++ / 数逻 / 离散 / 高数线代等',
     desc: '100道精选计科与数理硬核真题 + 柯基教官逐题精析 + 50/50排除 + 无时限刷题赢奖学金！',

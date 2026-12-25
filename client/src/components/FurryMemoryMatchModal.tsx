@@ -1053,8 +1053,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, peekCharges, isPeeking, isBusy, status, handleActivatePeek, startBoard, difficultyId]);
 
   const handleCardClick = useCallback(

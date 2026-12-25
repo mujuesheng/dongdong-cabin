@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
@@ -471,6 +472,7 @@ export function FishingMiniGameModal({
   const dailyForecastRef = useRef(dailyForecast);
   dailyForecastRef.current = dailyForecast;
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiParticlesRef = useRef<KoiParticle[]>([]);
@@ -612,8 +614,43 @@ export function FishingMiniGameModal({
   useEffect(() => {
     if (!open) return;
 
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter(
+        (el) =>
+          !el.hidden &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1455,10 +1492,11 @@ export function FishingMiniGameModal({
   const rarePct = Math.round(dailyForecast.rareBiteBoost * 100);
   const giantPct = Math.round(dailyForecast.giantSizeBoost * 100);
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRootRef}
       data-px-theme="seaside"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -2441,4 +2479,8 @@ export function FishingMiniGameModal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 }

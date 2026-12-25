@@ -7,6 +7,7 @@
  * Night Market Gachapon, and Lying Flat all share ONE unified coin balance.
  */
 
+import { EDITION } from './editionConfig';
 import { loadLyingFlatSave, saveLyingFlatSave } from './lyingFlatTypes';
 
 // ---------------------------------------------------------------------------
@@ -342,8 +343,8 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
     name: '东东小狐狸手办',
     emoji: '◆',
     rarity: 'rare',
-    desc: '东东小屋限定涂装手办，毛绒大尾巴自带底座防滑垫。',
-    flavor: '“欢迎常来东东的小屋做客呀！”',
+    desc: `${EDITION.isPureGame ? '绒谷小屋' : '东东小屋'}限定涂装手办，毛绒大尾巴自带底座防滑垫。`,
+    flavor: `“欢迎常来${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}做客呀！”`,
   },
   {
     id: 'dream_hunter_chibi_charm',
@@ -419,7 +420,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
     emoji: '◆',
     rarity: 'legendary',
     desc: '镶嵌七彩像素宝石的迷你镇长皇冠，扭蛋机里的头号隐藏款！',
-    flavor: '“恭喜！你已成为东东小镇认证的闪耀荣誉镇长！”',
+    flavor: `“恭喜！你已成为${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}认证的闪耀荣誉镇长！”`,
   },
 ] as const;
 
@@ -1332,15 +1333,19 @@ function addFreshFishStockDirect(qty: number): number {
   if (safeQty <= 0 || typeof window === 'undefined' || !window.localStorage) return 0;
   try {
     const raw = window.localStorage.getItem('furry_town_gameplay_loop_v1');
-    const parsed = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    const base =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, unknown>)
+        : {};
     const cur =
-      typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
-        ? Math.max(0, Math.floor(parsed.freshFishStock))
+      typeof base.freshFishStock === 'number' && Number.isFinite(base.freshFishStock)
+        ? Math.max(0, Math.floor(base.freshFishStock))
         : 0;
     const next = Math.min(999, cur + safeQty);
     window.localStorage.setItem(
       'furry_town_gameplay_loop_v1',
-      JSON.stringify({ ...parsed, freshFishStock: next })
+      JSON.stringify({ ...base, freshFishStock: next })
     );
     window.dispatchEvent(new CustomEvent('furrytown:gameplay-loop-changed'));
     return safeQty;
@@ -1454,7 +1459,7 @@ export interface GachaSpinResult {
  * and automatic duplicate Honey Coin refunds, updates the collection codex, and returns the outcome.
  */
 export function spinGachapon(cost = 15): GachaSpinResult {
-  const safeCost = Math.max(0, Math.floor(cost));
+  const safeCost = typeof cost === 'number' && Number.isFinite(cost) ? Math.max(0, Math.floor(cost)) : 15;
   const currentCoins = getTownHoneyCoins();
   const meta = loadTownMeta();
   if (currentCoins < safeCost) {
@@ -1515,9 +1520,6 @@ export function spinGachapon(cost = 15): GachaSpinResult {
   const prevCount = meta.gachaOwned[item.id] ?? 0;
   const isNew = prevCount === 0;
   const duplicateRefundCoins = isNew ? 0 : GACHA_DUPLICATE_REFUND_COINS[item.rarity];
-  if (duplicateRefundCoins > 0) {
-    coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
-  }
 
   meta.gachaOwned = {
     ...meta.gachaOwned,
@@ -1527,6 +1529,13 @@ export function spinGachapon(cost = 15): GachaSpinResult {
   meta.gachaPityEpic = nextPityEpic;
   meta.gachaPityLegendary = nextPityLegendary;
   saveTownMeta(meta);
+
+  if (duplicateRefundCoins > 0) {
+    coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
+  }
 
   return {
     ok: true,
@@ -1624,7 +1633,12 @@ export function claimDailyActivityReward(
       const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { date?: string; counts?: Record<string, number> };
-        if (parsed?.date === today && parsed.counts && typeof parsed.counts === 'object') {
+        if (
+          parsed?.date === today &&
+          parsed.counts &&
+          typeof parsed.counts === 'object' &&
+          !Array.isArray(parsed.counts)
+        ) {
           counts = { ...parsed.counts };
         }
       }
@@ -1633,7 +1647,7 @@ export function claimDailyActivityReward(
     counts = {};
   }
 
-  const prevCount = Math.max(0, Math.floor(counts[activityId] ?? 0));
+  const prevCount = toSafeNonNegInt(counts[activityId], 0);
   if (prevCount >= safeLimit) {
     return {
       granted: false,

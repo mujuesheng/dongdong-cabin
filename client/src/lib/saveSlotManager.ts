@@ -18,6 +18,7 @@ import {
   type PetConfig,
 } from './character';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { invalidateCustomMuralCache } from './pixelMural';
 import { getAchievementSummary, TOWN_ACHIEVEMENTS } from './townAchievements';
 import { getTownHoneyCoins } from './townEconomy';
 
@@ -192,6 +193,8 @@ function clearLiveDongdongData(): void {
     }
   } catch {
     // Ignore storage errors
+  } finally {
+    invalidateCustomMuralCache();
   }
 }
 
@@ -206,6 +209,8 @@ function applyDongdongDataToLive(data: Record<string, string>): void {
     }
   } catch {
     // Ignore quota errors
+  } finally {
+    invalidateCustomMuralCache();
   }
 }
 

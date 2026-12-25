@@ -2015,8 +2015,8 @@ export function FurryMahjongMatchModal({
         startNewGame(layoutId);
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, handleHint, handleShuffle, handleUndo, startNewGame, layoutId]);
 
   if (!open) return null;
@@ -2074,7 +2074,7 @@ export function FurryMahjongMatchModal({
       >
         <KoiParticleOverlay ref={koiRef} />
         {/* Strictly Single-Line Top Header Bar */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="mahjong" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black tracking-wide text-[var(--px-head-fg)]">
@@ -2108,7 +2108,7 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Layout Selector + Live HUD Strip */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[#0d1d17] px-3 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           {/* 3 Progressive Layouts */}
           <div className="flex flex-wrap items-center gap-1.5">
             {LAYOUTS.map((layout) => {
@@ -2215,7 +2215,7 @@ export function FurryMahjongMatchModal({
         {/* Main Green-Baize Mahjong Table */}
         <div
           ref={boardWrapRef}
-          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 [[data-px-fullscreen=true]_&]:p-4 select-none"
+          className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-2 lg:[[data-px-fullscreen=true]_&]:p-4 select-none"
           style={{
             backgroundColor: '#133a2c',
             backgroundImage:
@@ -2555,7 +2555,7 @@ export function FurryMahjongMatchModal({
         </div>
 
         {/* Bottom Action & Rule Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--px-ink)] bg-[#0f211a] px-3 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

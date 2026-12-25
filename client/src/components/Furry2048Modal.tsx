@@ -860,6 +860,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         moves: cur.moves,
         highestTileInRun: cur.highestTileInRun,
       };
+      const nextHistory = [...cur.history.slice(-7), snapshot];
       setHistory((prev) => [...prev.slice(-7), snapshot]);
 
       // Spawn 1 new tile in a random empty slot
@@ -968,6 +969,31 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         }
       }
 
+      const nextClaimedMilestones =
+        newlyClaimedMilestones.length > 0
+          ? [...cur.claimedMilestones, ...newlyClaimedMilestones]
+          : cur.claimedMilestones;
+      const newlyWon2048 = !cur.reached2048InRun && uniqueMerged.includes(2048);
+      const newlyWon4096 = !cur.reached4096InRun && uniqueMerged.some((v) => v >= 4096);
+      const isNowGameOver = !hasAnyMoves(nextTiles);
+      const willClaimGameOverReward = isNowGameOver && !cur.gameOverRewardClaimed;
+
+      // Synchronously update stateRef BEFORE awarding coins so same-tick moves cannot double-pay
+      stateRef.current = {
+        ...cur,
+        tiles: nextTiles,
+        score: nextScore,
+        moves: nextMoves,
+        highestTileInRun: nextHighestInRun,
+        history: nextHistory,
+        claimedMilestones: nextClaimedMilestones,
+        gameOver: isNowGameOver,
+        gameOverRewardClaimed: cur.gameOverRewardClaimed || willClaimGameOverReward,
+        showVictoryOverlay: cur.showVictoryOverlay || newlyWon2048,
+        reached2048InRun: cur.reached2048InRun || newlyWon2048,
+        reached4096InRun: cur.reached4096InRun || newlyWon4096,
+      };
+
       if (newlyClaimedMilestones.length > 0) {
         const updatedBalance = addTownHoneyCoins(milestoneCoinsTotal);
         setHoneyCoins(updatedBalance);
@@ -985,16 +1011,14 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       }
 
       // Victory 2048 & Endless 4096 celebrations
-      let newlyWon2048 = false;
-      if (!cur.reached2048InRun && uniqueMerged.includes(2048)) {
-        newlyWon2048 = true;
+      if (newlyWon2048) {
         setReached2048InRun(true);
         setShowVictoryOverlay(true);
         koiRef.current?.victoryShower(0.5, 0.72, 34);
         koiRef.current?.victoryShower(0.28, 0.75, 22);
         koiRef.current?.victoryShower(0.72, 0.75, 22);
       }
-      if (!cur.reached4096InRun && uniqueMerged.some((v) => v >= 4096)) {
+      if (newlyWon4096) {
         setReached4096InRun(true);
         soundEngine.playSecretUnlock();
         pushToast('crown', '无尽巅峰 · 万兽之王诞生！', 0, 'violet');
@@ -1029,9 +1053,9 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       });
 
       // Check Game Over
-      if (!hasAnyMoves(nextTiles)) {
+      if (isNowGameOver) {
         setGameOver(true);
-        if (!cur.gameOverRewardClaimed) {
+        if (willClaimGameOverReward) {
           const perfCoins = nextScore >= 400 ? Math.min(30, Math.floor(nextScore / 400)) : 0;
           setGameOverRewardClaimed(true);
           setGameOverPerfCoins(perfCoins);
@@ -1097,8 +1121,8 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
       }
     };
 
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, handleMove]);
 
   const discoveredSet = useMemo(() => new Set<number>(saveData.discoveredTiers), [saveData.discoveredTiers]);

@@ -1437,7 +1437,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||

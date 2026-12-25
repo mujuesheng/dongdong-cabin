@@ -8,6 +8,7 @@
  * tracking (automatically covered by Steam Cloud & JSON sync via `furry_town_`).
  */
 
+import { EDITION } from './editionConfig';
 import { awardFriendBondXp, type FriendBondId } from './friendBonding';
 import { addTownHoneyCoins } from './townEconomy';
 import type { PortraitExpression } from '../components/PixelPortrait';
@@ -515,7 +516,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
         speakerId: 'rf_cui',
         speakerName: '崔铭哲',
         expression: 'surprised',
-        text: '你来得正好！第九十九盏红灯方才闪了一下，我的罗盘指针竟不指向神社正殿，而是牢牢锁向了东东小屋的烟囱方向。',
+        text: `你来得正好！第九十九盏红灯方才闪了一下，我的罗盘指针竟不指向神社正殿，而是牢牢锁向了${EDITION.isPureGame ? '绒谷小屋' : '东东小屋'}的烟囱方向。`,
       },
       {
         speakerId: 'xiaoyu',
@@ -586,7 +587,7 @@ export const FRIEND_CAMEO_DEFS: readonly FriendCameoDef[] = Object.freeze([
         speakerId: 'dongdong',
         speakerName: '东东',
         expression: 'happy',
-        text: '嘿嘿，那咱们拉钩——等雪化了，把极光镇的大家都请回东东小屋办一场通宵听歌茶话会！',
+        text: `嘿嘿，那咱们拉钩——等雪化了，把极光镇的大家都请回${EDITION.isPureGame ? '绒谷小屋' : '东东小屋'}办一场通宵听歌茶话会！`,
       },
     ],
   },
@@ -952,6 +953,22 @@ export function triggerFriendCameo(
   const isFirstDiscovery = !prev.discoveredIds.includes(id);
   const isSecretVariant = Boolean(options?.secretConditionMet && cameo.secretLines && cameo.secretLines.length > 0);
 
+  const nextDiscovered = isFirstDiscovery
+    ? [...prev.discoveredIds, id]
+    : prev.discoveredIds;
+  const nextSecrets =
+    isSecretVariant && !prev.secretTriggeredIds.includes(id)
+      ? [...prev.secretTriggeredIds, id]
+      : prev.secretTriggeredIds;
+
+  if (isFirstDiscovery || nextSecrets.length !== prev.secretTriggeredIds.length) {
+    saveFriendCameoSave({
+      discoveredIds: nextDiscovered,
+      secretTriggeredIds: nextSecrets,
+      updatedAt: Date.now(),
+    });
+  }
+
   let rewardCoins = 0;
   let rewardBondXp = 0;
   const bondedFriendIds: FriendBondId[] = [];
@@ -976,22 +993,6 @@ export function triggerFriendCameo(
     if (bondedFriendIds.length > 0) {
       rewardBondXp = xpEach;
     }
-  }
-
-  const nextDiscovered = isFirstDiscovery
-    ? [...prev.discoveredIds, id]
-    : prev.discoveredIds;
-  const nextSecrets =
-    isSecretVariant && !prev.secretTriggeredIds.includes(id)
-      ? [...prev.secretTriggeredIds, id]
-      : prev.secretTriggeredIds;
-
-  if (isFirstDiscovery || nextSecrets.length !== prev.secretTriggeredIds.length) {
-    saveFriendCameoSave({
-      discoveredIds: nextDiscovered,
-      secretTriggeredIds: nextSecrets,
-      updatedAt: Date.now(),
-    });
   }
 
   return {

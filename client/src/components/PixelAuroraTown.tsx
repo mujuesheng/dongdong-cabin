@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelUiIcon } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
 import { PixelPortrait, PixelTypewriterText, StorySpeakerPortrait } from './PixelPortrait';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { SkyMode } from './PixelCabinExterior';
@@ -662,7 +663,7 @@ export function PixelAuroraTown({
         soundEngine.playClick();
         vfxRef.current.spawnSparkBurst(356, 246,'#2dd4bf', 14,'圆滚滚：哔——冰面状态超棒！');
         koiRef.current?.burst(0.55, 0.68, '#2dd4bf', { count: 18 });
-        setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.penguin_coach.quotes.length);
+        setNpcQuoteIdx(0);
         setActivePanel('npc_penguin');
         return;
       }
@@ -770,7 +771,7 @@ export function PixelAuroraTown({
       return;
     }
     soundEngine.playClick();
-    setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.polar_ranger.quotes.length);
+    setNpcQuoteIdx(0);
     vfxRef.current.spawnSparkBurst(492, 240,'#fde047', 10,'冰岩：雪夜路滑，提灯照亮！');
     setActivePanel('npc_ranger');
   }, [recordAuroraExploreSpot]);
@@ -863,7 +864,7 @@ export function PixelAuroraTown({
     soundEngine.playHeal();
     vfxRef.current.spawnHeartBurst(xy.x, xy.y - 18, 7);
     koiRef.current?.burst(xy.x / AURORA_W, xy.y / AURORA_H, '#7dd3fc', { count: 14, withPaw: true });
-    setNpcQuoteIdx((n) => (n + 1) % AURORA_NPCS.xiaoyu.quotes.length);
+    setNpcQuoteIdx(0);
     setActivePanel('npc_xiaoyu');
   }, [triggerXiaoYuStarlightCameo]);
 
@@ -1083,8 +1084,61 @@ export function PixelAuroraTown({
 
   // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
+    const hasOtherExternalDialog = () =>
+      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+        (el) => !el.closest('[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+    const isEditableElement = (el: HTMLElement | null): boolean =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
+      );
+
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (isEditableElement(e.target as HTMLElement | null)) return;
+      if (document.documentElement.dataset.titleScreenOpen === 'true' || hasOtherExternalDialog()) {
+        keysRef.current.clear();
+        return;
+      }
+      const fsModal = document.querySelector<HTMLElement>(
+        '[data-aurora-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        e.preventDefault();
+        e.stopPropagation();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      if (cameoResultRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setCameoResult(null);
+      } else if (activePanelRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setActivePanel(null);
+      } else if (playerActionRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+      }
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') return;
       if (
         !activePanelRef.current &&
         !cameoResultRef.current &&
@@ -1095,54 +1149,7 @@ export function PixelAuroraTown({
         return;
       }
       const targetEl = e.target as HTMLElement | null;
-      if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        if (
-          !cameoResultRef.current &&
-          Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-            (el) => !el.closest('[data-aurora-inline-dialog="true"]')
-          )
-        ) {
-          keysRef.current.clear();
-          return;
-        }
-        const fsModal = document.querySelector<HTMLElement>(
-          '[data-aurora-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-        );
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        if (cameoResultRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          setCameoResult(null);
-        } else if (activePanelRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setActivePanel(null);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
-        }
+      if (isEditableElement(targetEl)) {
         return;
       }
 
@@ -1195,12 +1202,14 @@ export function PixelAuroraTown({
       if (document.hidden) keysRef.current.clear();
     };
 
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -1264,20 +1273,22 @@ export function PixelAuroraTown({
         return;
       }
 
+      const hasOtherExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some(
+        (el) => !el.closest('[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+      if (hasOtherExternalDialog) {
+        clearGamepadDirs();
+        return;
+      }
+
       if (cameoResultRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
           soundEngine.playClick();
           setCameoResult(null);
         }
-        return;
-      }
-
-      const hasExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some((el) => !el.closest('[data-aurora-inline-dialog="true"]'));
-      if (hasExternalDialog) {
-        clearGamepadDirs();
         return;
       }
 
@@ -2398,7 +2409,7 @@ export function PixelAuroraTown({
               soundEngine.playDoorOpen();
               onReturnStation();
             }}
-            title="乘车返回东东森林车站"
+            title={EDITION.isPureGame ? '乘车返回森林车站' : '乘车返回东东森林车站'}
             className="px-btn"
           >
             <PixelUiIcon name="door" size={14} />
@@ -2714,7 +2725,7 @@ export function PixelAuroraTown({
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-xs leading-relaxed font-bold text-[var(--px-fg)]">
               <p className="px-card p-3">
-                雪国蒸汽专列已在站台鸣笛候发，准备搭乘列车返回温暖的「东东森林车站」吗？
+                雪国蒸汽专列已在站台鸣笛候发，准备搭乘列车返回温暖的「{EDITION.isPureGame ? '森林车站' : '东东森林车站'}」吗？
               </p>
               <div className="flex justify-end gap-2">
                 <button

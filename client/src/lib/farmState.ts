@@ -375,12 +375,15 @@ export function buyAutoSprinkler(): BuySprinklerResult {
     };
   }
 
-  const coinsLeft = addTownHoneyCoins(-SPRINKLER_COST);
   const nextState = saveFarmSave({
     ...current,
     hasSprinkler: true,
     lastSprinklerTickAt: Date.now(),
   });
+  const coinsLeft = addTownHoneyCoins(-SPRINKLER_COST);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('dongdong:achievement-check'));
+  }
 
   return {
     ok: true,
@@ -800,15 +803,15 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     };
   }
 
-  if (netCostDelta !== 0) {
-    addTownHoneyCoins(-netCostDelta);
-  }
-
   const nextState = saveFarmSave({
     ...current,
     selectedSeedId: targetCrop.id,
     plots: nextPlots,
   });
+
+  if (netCostDelta !== 0) {
+    addTownHoneyCoins(-netCostDelta);
+  }
 
   const totalCost = Math.max(0, netCostDelta);
   const partial = plantedCount < eligibleIndices.length;

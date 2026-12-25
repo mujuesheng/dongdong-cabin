@@ -18,6 +18,7 @@ import {
   shadeHex,
 } from '../lib/pixelRenderer';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -1736,7 +1737,7 @@ export function PomodoroStudyModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="东东计科·像素自习室与专注番茄钟"
+      aria-label={`${EDITION.isPureGame ? '福瑞计科' : '东东计科'}·像素自习室与专注番茄钟`}
     >
       <div
         ref={modalRef}
@@ -1749,7 +1750,7 @@ export function PomodoroStudyModal({
               <PixelUiIcon name="clock" size={16} />
             </div>
             <h2 className="min-w-0 truncate text-sm font-black tracking-wide text-[var(--px-head-fg)]">
-              东东计科 · 像素自习室
+              {`${EDITION.isPureGame ? '福瑞计科' : '东东计科'} · 像素自习室`}
             </h2>
             <span
               className="hidden shrink-0 items-center gap-1 whitespace-nowrap border-2 px-1.5 py-0.5 text-[10px] font-black sm:inline-flex"

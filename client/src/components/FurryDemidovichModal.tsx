@@ -935,7 +935,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         />
 
         {/* ============================ HANDCRAFTED OAK HEADER ============================ */}
-        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-4 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-4 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -1181,9 +1181,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         <div className="editorial-surface flex flex-1 min-h-0 overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* ---------------- LEFT SIDEBAR: PRINTED PROBLEM INDEX ---------------- */}
           {sidebarOpen && (
-            <aside className="flex w-[268px] xl:w-[296px] [[data-px-fullscreen=true]_&]:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc]">
+            <aside className="flex w-[268px] xl:w-[296px] [[data-px-fullscreen=true]_&]:lg:w-[316px] [[data-px-fullscreen=true]_&]:xl:w-[344px] shrink-0 flex-col border-r border-[#dfd6c5] bg-[#f1eadc]">
               {/* Search + Filters */}
-              <div className="space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:space-y-2.5 [[data-px-fullscreen=true]_&]:p-3">
+              <div className="space-y-2 border-b border-[#dfd6c5] p-2.5 [[data-px-fullscreen=true]_&]:lg:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:p-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#786c5c]" />
                   <input
@@ -1305,7 +1305,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                         key={p.id}
                         type="button"
                         onClick={() => selectProblem(p.id)}
-                        className={`w-full border-l-[3px] px-3 py-2.5 text-left transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-3 ${
+                        className={`w-full border-l-[3px] px-3 py-2.5 text-left transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:lg:px-3.5 [[data-px-fullscreen=true]_&]:lg:py-3 ${
                           active
                             ? 'border-l-[#1e6b52] bg-[#fffdf8]'
                             : 'border-l-transparent bg-[#f1eadc] hover:bg-[#f8f3e8]'
@@ -1361,7 +1361,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
           )}
 
           {/* ---------------- RIGHT WORKSPACE: PRINTED MATH ANALYSIS WORKBOOK ---------------- */}
-          <main className="flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 space-y-3 [@media(max-height:540px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:px-8 [[data-px-fullscreen=true]_&]:py-5 [[data-px-fullscreen=true]_&]:space-y-5">
+          <main className="flex-1 overflow-y-auto bg-[#f8f3e8] px-4 py-2.5 sm:px-5 sm:py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 space-y-3 [@media(max-height:540px)]:space-y-2.5 [[data-px-fullscreen=true]_&]:lg:px-8 [[data-px-fullscreen=true]_&]:lg:py-5 [[data-px-fullscreen=true]_&]:lg:space-y-5">
             {/* 0. Compact Chapter Challenge Progress Strip + Study Note */}
             <section className="border-b border-[#dfd6c5] pb-2.5 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -1400,7 +1400,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
 
                 {/* Boss HP / Resistance Gauge */}
-                <div className="flex items-center gap-2.5 w-full sm:w-auto sm:min-w-[210px] [[data-px-fullscreen=true]_&]:sm:min-w-[250px]">
+                <div className="flex items-center gap-2.5 w-full sm:w-auto sm:min-w-[210px] [[data-px-fullscreen=true]_&]:lg:min-w-[250px]">
                   <span className="text-[11px] font-semibold tracking-wide text-[#5c5346] shrink-0">
                     BOSS HP
                   </span>
@@ -1476,7 +1476,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
               </div>
 
-              <h3 className="demi-katex-inline flex items-center gap-2.5 flex-wrap text-base sm:text-[17px] [[data-px-fullscreen=true]_&]:text-xl font-bold tracking-tight text-[#1f1b16]">
+              <h3 className="demi-katex-inline flex items-center gap-2.5 flex-wrap text-base sm:text-[17px] [[data-px-fullscreen=true]_&]:lg:text-xl font-bold tracking-tight text-[#1f1b16]">
                 {currentTitleHtml ? (
                   <span dangerouslySetInnerHTML={{ __html: currentTitleHtml }} />
                 ) : (
@@ -1491,7 +1491,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* KaTeX Rendered Problem Statement */}
               <div
-                className="demi-katex-sheet border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 text-[14.5px] leading-[1.75] text-[#1f1b16] [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-4"
+                className="demi-katex-sheet border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 text-[14.5px] leading-[1.75] text-[#1f1b16] [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-4"
                 dangerouslySetInnerHTML={{ __html: statementRendered.html }}
               />
 
@@ -1639,14 +1639,14 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {/* 24-Key Tactile Cream LaTeX Formula Keypad */}
-              <div className="flex flex-wrap gap-1 border border-[#dfd6c5] bg-[#f1eadc] p-1.5 [[data-px-fullscreen=true]_&]:gap-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="flex flex-wrap gap-1 border border-[#dfd6c5] bg-[#f1eadc] p-1.5 [[data-px-fullscreen=true]_&]:lg:gap-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                 {LATEX_SNIPPETS.map((sn) => (
                   <button
                     key={sn.label}
                     type="button"
                     onClick={() => insertSnippet(sn)}
                     title={sn.title}
-                    className="demi-mono border border-[#d8cebc] border-b-2 border-b-[#c5b69d] bg-[#fffdf8] px-1.5 py-0.5 text-xs font-semibold text-[#1f1b16] hover:border-[#1e6b52] hover:bg-[#e6f2ec] hover:text-[#175440] active:translate-y-[1px] transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:px-2.5 [[data-px-fullscreen=true]_&]:py-1"
+                    className="demi-mono border border-[#d8cebc] border-b-2 border-b-[#c5b69d] bg-[#fffdf8] px-1.5 py-0.5 text-xs font-semibold text-[#1f1b16] hover:border-[#1e6b52] hover:bg-[#e6f2ec] hover:text-[#175440] active:translate-y-[1px] transition-colors cursor-pointer [[data-px-fullscreen=true]_&]:lg:px-2.5 [[data-px-fullscreen=true]_&]:lg:py-1"
                   >
                     {sn.label}
                   </button>
@@ -1655,7 +1655,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* Split Editor + Live KaTeX Preview Paper Panes */}
               <div
-                className={`grid gap-2.5 [[data-px-fullscreen=true]_&]:gap-4 ${
+                className={`grid gap-2.5 [[data-px-fullscreen=true]_&]:lg:gap-4 ${
                   editorMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
                 }`}
               >
@@ -1676,13 +1676,13 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                           ? '在此输入你的证明步骤与 LaTeX 公式（例如：设 $g(x)=...$，由罗尔定理得...）'
                           : '在此输入你的推导步骤与最终结论（建议用 \\boxed{...} 框出最终结果，例如：$$\\lim_{x\\to 0}... = \\boxed{\\frac{1}{2}}$$）'
                       }
-                      className="demi-mono min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:min-h-[260px] [[data-px-fullscreen=true]_&]:text-sm w-full flex-1 resize-y bg-[#fffdf8] p-2.5 sm:p-3 text-[13px] leading-[1.7] text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none"
+                      className="demi-mono min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] [[data-px-fullscreen=true]_&]:lg:text-sm w-full flex-1 resize-y bg-[#fffdf8] p-2.5 sm:p-3 text-[13px] leading-[1.7] text-[#1f1b16] placeholder:text-[#8a7f6f] outline-none"
                     />
                   </div>
                 )}
 
                 {editorMode !== 'edit' && (
-                  <div className="flex flex-col min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:min-h-[260px] border border-[#d8cebc] bg-[#fffdf8]">
+                  <div className="flex flex-col min-h-[112px] [@media(max-height:540px)]:min-h-[96px] [[data-px-fullscreen=true]_&]:lg:min-h-[260px] border border-[#d8cebc] bg-[#fffdf8]">
                     <div className="flex items-center justify-between border-b border-[#ebe3d4] bg-[#faf6ee] px-3 py-1 text-[11px] font-medium text-[#786c5c]">
                       <span>实时 KaTeX 渲染预览</span>
                       <span

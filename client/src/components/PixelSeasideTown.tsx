@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { PixelPortrait } from './PixelPortrait';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
+import { EDITION } from '../lib/editionConfig';
 import type { CharacterConfig, PetConfig } from '../lib/character';
 import type { WorldZone } from '../lib/world';
 import type { SkyMode } from './PixelCabinExterior';
@@ -1180,80 +1181,86 @@ export function PixelSeasideTown({
 
   // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
-    const hasExternalDialog = () =>
+    const hasOtherExternalDialog = () =>
       Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-seaside-inline-dialog="true"]')
+        (el) => !el.closest('[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+    const isEditableElement = (el: HTMLElement | null): boolean =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
       );
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
-      const targetEl = e.target as HTMLElement | null;
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (isEditableElement(e.target as HTMLElement | null)) return;
       if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
+        document.documentElement.dataset.titleScreenOpen === 'true' ||
+        hasOtherExternalDialog() ||
+        k404LoungeOpenRef.current
       ) {
+        keysRef.current.clear();
         return;
       }
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        if (document.documentElement.dataset.titleScreenOpen === 'true') {
-          keysRef.current.clear();
-          return;
+      const fsModal = document.querySelector<HTMLElement>(
+        '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        e.preventDefault();
+        e.stopPropagation();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      if (cameoResultRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setCameoResult(null);
+      } else if (trainCutsceneRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        const mode = trainCutsceneRef.current;
+        setTrainCutscene(null);
+        if (mode === 'departure') {
+          onChangeZoneRef.current('station');
         }
-        if (!cameoResultRef.current && hasExternalDialog()) {
-          keysRef.current.clear();
-          return;
-        }
-        const fsModal = document.querySelector<HTMLElement>(
-          '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-        );
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        if (cameoResultRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          setCameoResult(null);
-        } else if (trainCutsceneRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          const mode = trainCutsceneRef.current;
-          setTrainCutscene(null);
-          if (mode === 'departure') {
-            onChangeZoneRef.current('station');
-          }
-        } else if (activePanelRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setActivePanel(null);
-        } else if (emoteBarOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setEmoteBarOpen(false);
-        } else if (moreMenuOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setMoreMenuOpen(false);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
-        }
+      } else if (activePanelRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setActivePanel(null);
+      } else if (emoteBarOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setEmoteBarOpen(false);
+      } else if (moreMenuOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setMoreMenuOpen(false);
+      } else if (playerActionRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') return;
+      const targetEl = e.target as HTMLElement | null;
+      if (isEditableElement(targetEl)) {
         return;
       }
 
@@ -1307,12 +1314,14 @@ export function PixelSeasideTown({
       if (document.hidden) keysRef.current.clear();
     };
 
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -1376,20 +1385,22 @@ export function PixelSeasideTown({
         return;
       }
 
+      const hasOtherExternalDialog = Array.from(
+        document.querySelectorAll('[role="dialog"], .px-modal')
+      ).some(
+        (el) => !el.closest('[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]')
+      );
+      if (hasOtherExternalDialog || k404LoungeOpenRef.current) {
+        clearGamepadDirs();
+        return;
+      }
+
       if (cameoResultRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
           soundEngine.playClick();
           setCameoResult(null);
         }
-        return;
-      }
-
-      const hasExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some((el) => !el.closest('[data-seaside-inline-dialog="true"]'));
-      if (hasExternalDialog || k404LoungeOpenRef.current) {
-        clearGamepadDirs();
         return;
       }
 
@@ -1954,7 +1965,7 @@ export function PixelSeasideTown({
   useEffect(() => {
     if (activePanel !== 'fishing' || fishTab !== 'play') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.isComposing || e.keyCode === 229 || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true') return;
       const hasExternal = Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
         (el) => !el.closest('[data-seaside-inline-dialog="true"]')
@@ -2384,7 +2395,7 @@ export function PixelSeasideTown({
               onMouseLeave={() => setHoveredId((prev) => (prev === 'door_cafe' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
-                if (trainCutscene || activePanel || cameoResult || k404LoungeOpen) return;
+                if (isSceneClickBlocked()) return;
                 markSeasideSpotDiscovered('cafe');
                 soundEngine.playDoorOpen();
                 onChangeZone('seaside_cafe');
@@ -2430,7 +2441,7 @@ export function PixelSeasideTown({
               onMouseLeave={() => setHoveredId((prev) => (prev === 'door_lighthouse' ? null : prev))}
               onClick={(e) => {
                 e.stopPropagation();
-                if (trainCutscene || activePanel || cameoResult || k404LoungeOpen) return;
+                if (isSceneClickBlocked()) return;
                 markSeasideSpotDiscovered('lighthouse');
                 soundEngine.playDoorOpen();
                 onChangeZone('lighthouse_interior');
@@ -2539,8 +2550,8 @@ export function PixelSeasideTown({
                       ? 'K404 星穹幻影专列巡航中 · 正在穿越星海极光驶向潮汐灯塔海滨镇…'
                       : 'K404 星穹幻影专列返程中 · 正在沿着星辉海岸线驶回森林车站…'
                     : trainCutscene === 'arrival'
-                      ? '东东观海专列行驶中 · 正在穿越松林驶向潮汐灯塔海滨镇…'
-                      : '东东观海专列返程中 · 正在沿着海岸线驶回森林车站…'}
+                      ? `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}行驶中 · 正在穿越松林驶向潮汐灯塔海滨镇…`
+                      : `${EDITION.isPureGame ? '福瑞观海专列' : '东东观海专列'}返程中 · 正在沿着海岸线驶回森林车站…`}
                 </div>
                 <button
                   type="button"
@@ -3538,7 +3549,7 @@ export function PixelSeasideTown({
                     ? '灯塔光束正缓缓扫过静谧潮汐海面，流星偶尔从北侧天际划过。'
                     : skyMode === 'sunset'
                       ? '橘金海面与温柔暖光交织，灯塔菲涅耳透镜刚刚点亮今晚的第一束光。'
-                      : '海面闪烁细碎银光，从观景栏杆可以一眼望见东东观海车站与赶海潮池。'}
+                      : `海面闪烁细碎银光，从观景栏杆可以一眼望见${EDITION.isPureGame ? '福瑞观海车站' : '东东观海车站'}与赶海潮池。`}
                 </p>
 
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -3742,7 +3753,7 @@ export function PixelSeasideTown({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="东东观海车站专列时刻表"
+          aria-label={EDITION.isPureGame ? '福瑞观海车站专列时刻表' : '东东观海车站专列时刻表'}
           data-seaside-inline-dialog="true"
           className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={(e) => {
@@ -3757,7 +3768,7 @@ export function PixelSeasideTown({
             <div className="px-modal-head flex-nowrap gap-2">
               <div className="flex min-w-0 items-center gap-2 text-sm font-black">
                 <PixelUiIcon name="compass" size={15} className="shrink-0" />
-                <span className="truncate">东东观海车站 · 专列时刻表</span>
+                <span className="truncate">{EDITION.isPureGame ? '福瑞观海车站' : '东东观海车站'} · 专列时刻表</span>
               </div>
               <button
                 type="button"

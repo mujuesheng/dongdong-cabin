@@ -662,8 +662,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         resetGame();
       }
     };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, resetGame]);
 
   // High-precision game timer while playing & modal is open; pauses cleanly when closed mid-game
@@ -1276,7 +1276,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         )}
 
         {/* Strictly Single-Line Header */}
-        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 lg:[[data-px-fullscreen=true]_&]:px-5 lg:[[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <PixelArcadeCartridgeIcon id="minesweeper" size={24} className="!h-7 !w-7 shrink-0" />
             <h2 className="truncate whitespace-nowrap text-sm sm:text-base font-black text-[var(--px-head-fg)]">
@@ -1309,9 +1309,9 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         </div>
 
         {/* Main Body (Zero-scroll flex layout across 1280x610 & fullscreen) */}
-        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:gap-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+        <div className="flex flex-1 min-h-0 flex-col gap-1.5 overflow-hidden bg-[#fbf3df] p-2 sm:p-2.5 lg:[[data-px-fullscreen=true]_&]:gap-2.5 lg:[[data-px-fullscreen=true]_&]:p-3.5">
           {/* Difficulty Selector Row */}
-          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 [[data-px-fullscreen=true]_&]:gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:[[data-px-fullscreen=true]_&]:gap-2">
             {DIFFICULTIES.map((diff) => {
               const active = diff.id === difficultyId;
               const best = bestTimes[diff.id];
@@ -1323,7 +1323,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
                     soundEngine.playClick();
                     resetGame(diff.id);
                   }}
-                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3 [[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
+                  className={`group relative flex flex-col items-start border-2 px-2.5 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-3 lg:[[data-px-fullscreen=true]_&]:py-2 text-left transition-all cursor-pointer ${
                     active
                       ? `${diff.activeTabClass} shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2px_0_0_#3d2210]`
                       : 'border-[#c89454] bg-[#fff7e2] text-[#4c2c14] shadow-[0_2px_0_0_#b98344] hover:bg-[#fff2ce]'
@@ -1366,7 +1366,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           </div>
 
           {/* Arcade HUD Bar: Mine Counter | Mascot Instant-Restart | Timer + Best */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-2 border-[#8c5a2b] bg-gradient-to-b from-[#eed4a1] to-[#e0bc7a] px-2.5 py-1.5 lg:[[data-px-fullscreen=true]_&]:px-3.5 lg:[[data-px-fullscreen=true]_&]:py-2 shadow-[inset_0_2px_0_rgba(255,250,230,0.7),0_2px_0_0_rgba(61,34,16,0.35)]">
             {/* Left LED: Remaining Mines */}
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 border-2 border-[#3d2210] bg-[#1c1310] px-2.5 py-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.8)]">
@@ -1524,7 +1524,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
           >
             <div
               key={boardShakeTick}
-              className={`flex h-full w-full items-center justify-center overflow-hidden border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 [[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
+              className={`flex h-full w-full items-center justify-center overflow-hidden border-3 border-[#472711] bg-gradient-to-b ${config.boardFrameBg} p-2 lg:[[data-px-fullscreen=true]_&]:p-3 shadow-[inset_0_4px_14px_rgba(0,0,0,0.55),0_3px_0_0_rgba(40,20,8,0.4)] ${
                 status === 'lost' ? 'ms-board-shake' : ''
               }`}
               onContextMenu={(e) => e.preventDefault()}

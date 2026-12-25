@@ -2757,7 +2757,7 @@ export function GachaViewer3DModal({
         className="px-modal flex h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden text-stone-100"
       >
         {/* Top Header: strictly single-line flex-nowrap, zero subtitle */}
-        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head shrink-0 flex-nowrap items-center justify-between gap-2 px-3.5 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[#362859] shadow-[inset_0_2px_0_#7d67b8,inset_0_-2px_0_#19112b]">
               <PixelUiIcon name="cube3d" size={16} />
@@ -2926,7 +2926,7 @@ export function GachaViewer3DModal({
 
             {/* Curated Themed Figurine Collection Sets Compact Strip */}
             <div
-              className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#141020] px-3 py-1.5 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-2"
+              className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#141020] px-3 py-1.5 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-2"
               aria-label="手办主题图鉴套装"
             >
               <div className="flex items-center justify-between gap-2 text-[10px] font-black">
@@ -3019,7 +3019,7 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Bottom Info Bar */}
-            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [[data-px-fullscreen=true]_&]:px-5 [[data-px-fullscreen=true]_&]:py-3">
+            <div className="shrink-0 border-t-2 border-[var(--px-ink)] bg-[#191524] px-3.5 py-2 [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-3">
               {selectedId === 'avatar' || !activeItem ? (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -3124,7 +3124,7 @@ export function GachaViewer3DModal({
           {/* Right Column: Compact Figurine Shelf */}
           <div className="flex min-h-[240px] flex-col bg-[#161320] md:min-h-0 md:overflow-hidden">
             {/* Top Controls: Pinned Avatar + Pity Gauge + Rarity Filter Pills */}
-            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:p-3">
+            <div className="shrink-0 border-b-2 border-[var(--px-ink)] p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
               <button
                 type="button"
                 onClick={() => {
@@ -3306,7 +3306,7 @@ export function GachaViewer3DModal({
             </div>
 
             {/* Scrollable Figurine Shelf */}
-            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2 [[data-px-fullscreen=true]_&]:p-3">
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2 [[data-px-fullscreen=true]_&]:lg:p-3">
               {filteredItems.length === 0 ? (
                 <div className="border-2 border-dashed border-[#4d3f70] bg-[#1c172b] px-3 py-8 text-center text-xs text-stone-300">
                   还没有扭到该分类的手办哦，快去风语酒馆的幸运扭蛋机试试手气吧！

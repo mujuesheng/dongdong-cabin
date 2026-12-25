@@ -1272,7 +1272,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
       for (let i = 0; i < dialogs.length; i += 1) {
         const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
+        if (root && (root.contains(dialog) || dialog.contains(root))) continue;
         if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
         const style = window.getComputedStyle(dialog);
         if (style.display !== 'none' && style.visibility !== 'hidden') {

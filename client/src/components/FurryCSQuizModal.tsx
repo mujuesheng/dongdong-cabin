@@ -2470,6 +2470,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           return;
         }
       } else if (e.key === 'Enter' || e.key === ' ') {
+        if (target?.closest('button, a[href], summary, [role="button"], [role="tab"]')) return;
         e.preventDefault();
         handleNextQuestion();
       }
@@ -2645,7 +2646,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Scrollable Lobby Content */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-5 [[data-px-fullscreen=true]_&]:px-6 [[data-px-fullscreen=true]_&]:py-5 csquiz-pop-in">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5 space-y-5 lg:[[data-px-fullscreen=true]_&]:px-6 lg:[[data-px-fullscreen=true]_&]:py-5 csquiz-pop-in">
                 {/* Featured All-Subjects Comprehensive Challenge */}
                 <button
                   type="button"
@@ -3026,7 +3027,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
               </div>
 
               {/* Scrollable Playing Workbook Area */}
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 [[data-px-fullscreen=true]_&]:px-8">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 lg:[[data-px-fullscreen=true]_&]:px-8">
                 <div className="mx-auto max-w-4xl space-y-4 csquiz-pop-in">
                   {/* Compact Boss Progress & Companion Strip */}
                   <div className="border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 space-y-1.5">
@@ -3159,7 +3160,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                   </div>
 
                   {/* 4 Clean Tactile Paper Options */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 [[data-px-fullscreen=true]_&]:gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:[[data-px-fullscreen=true]_&]:gap-3">
                     {currentQuestion.options.map((optText, idx) => {
                       const isEliminated = eliminatedIndices.includes(idx);
                       const isCorrectOpt = idx === currentQuestion.correctIndex;

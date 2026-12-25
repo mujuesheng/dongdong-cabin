@@ -483,6 +483,7 @@ export function PixelStoryLandmarkHub({
     petBubbleRef.current = null;
     clearPendingModalTimer();
     playerActionRef.current = null;
+    preActionSafePosRef.current = null;
     setPlayerAction(null);
     setFountainWishPrompt(false);
     if (fountainPromptTimerRef.current !== null) {
@@ -973,64 +974,73 @@ export function PixelStoryLandmarkHub({
         (el) => !el.closest('[data-landmark-inline-dialog="true"]')
       );
 
-    const onKeyDown = (e: KeyboardEvent) => {
+    const isEditableElement = (el: HTMLElement | null): boolean =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.tagName === 'SELECT' ||
+            el.isContentEditable)
+      );
+
+    const onEscapeCapture = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      const targetEl = e.target as HTMLElement | null;
-      if (
-        targetEl &&
-        (targetEl.tagName === 'INPUT' ||
-          targetEl.tagName === 'TEXTAREA' ||
-          targetEl.tagName === 'SELECT' ||
-          targetEl.isContentEditable)
-      ) {
-        return;
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (isEditableElement(e.target as HTMLElement | null)) return;
       if (theaterOpenRef.current) {
         keysRef.current.clear();
         return;
       }
+      if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
+        keysRef.current.clear();
+        return;
+      }
+      const fsModal = document.querySelector<HTMLElement>(
+        '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+      );
+      if (fsModal) {
+        e.preventDefault();
+        e.stopPropagation();
+        fsModal.removeAttribute('data-px-fullscreen');
+        const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        return;
+      }
+      if (activeModalRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setActiveModal(null);
+      } else if (emoteBarOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setEmoteBarOpen(false);
+      } else if (moreMenuOpenRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setMoreMenuOpen(false);
+      } else if (playerActionRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        clearPlayerActionRef.current();
+      } else {
+        setFountainWishPrompt(false);
+      }
+    };
 
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
-        if (document.documentElement.dataset.titleScreenOpen === 'true' || hasExternalDialog()) {
-          keysRef.current.clear();
-          return;
-        }
-        const fsModal = document.querySelector<HTMLElement>(
-          '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
-        );
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          return;
-        }
-        if (activeModalRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setActiveModal(null);
-        } else if (emoteBarOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setEmoteBarOpen(false);
-        } else if (moreMenuOpenRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          setMoreMenuOpen(false);
-        } else if (playerActionRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          soundEngine.playClick();
-          clearPlayerActionRef.current();
-        } else {
-          setFountainWishPrompt(false);
-        }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') return;
+      const targetEl = e.target as HTMLElement | null;
+      if (isEditableElement(targetEl)) {
+        return;
+      }
+      if (theaterOpenRef.current) {
+        keysRef.current.clear();
         return;
       }
 
@@ -1070,12 +1080,14 @@ export function PixelStoryLandmarkHub({
       }
 
       if (k === 'm') {
+        if (e.defaultPrevented || e.repeat) return;
         e.preventDefault();
         soundEngine.playClick();
         onOpenMapRef.current();
         return;
       }
       if (k === 't') {
+        if (e.defaultPrevented || e.repeat) return;
         e.preventDefault();
         soundEngine.playClick();
         setShowAllTags((v) => !v);
@@ -1104,12 +1116,14 @@ export function PixelStoryLandmarkHub({
       keysRef.current.delete(e.key.toLowerCase());
     };
 
+    window.addEventListener('keydown', onEscapeCapture, true);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       keysRef.current.clear();
+      window.removeEventListener('keydown', onEscapeCapture, true);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearHeldKeys);
@@ -1852,6 +1866,7 @@ export function PixelStoryLandmarkHub({
                 className="cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (isSceneClickBlocked()) return;
                   soundEngine.playDoorOpen();
                   onChangeZone('school_interior');
                 }}
@@ -1873,6 +1888,7 @@ export function PixelStoryLandmarkHub({
                 className="cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (isSceneClickBlocked()) return;
                   soundEngine.playDoorOpen();
                   onChangeZone('zhaosheng_interior');
                 }}
@@ -1894,6 +1910,7 @@ export function PixelStoryLandmarkHub({
                 className="cursor-pointer"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (isSceneClickBlocked()) return;
                   soundEngine.playDoorOpen();
                   onChangeZone('fortress_interior');
                 }}
@@ -3479,7 +3496,13 @@ export function PixelStoryLandmarkHub({
       {theaterOpen &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[70] bg-black">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={LANDMARK_STORY_BOOKS[landmark].title}
+            data-gamepad-scope="modal"
+            className="fixed inset-0 z-[70] bg-black"
+          >
             <StoryTheaterGame
               book={LANDMARK_STORY_BOOKS[landmark]}
               onExit={() => {

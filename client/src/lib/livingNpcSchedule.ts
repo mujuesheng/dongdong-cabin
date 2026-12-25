@@ -16,6 +16,7 @@
 //       4. `pond` / `farm` / `hotspring` — enjoying outdoor scenery in the wilds!
 // ============================================================================
 
+import { EDITION } from './editionConfig';
 import type { TownNpcId, TownNpcZone } from './townNpcs';
 import type { Nb3ActionPose } from './nb3SpriteEngine';
 import { loadTownSeason, type TownSeason } from './townSeason';
@@ -737,18 +738,18 @@ export const XIAOYU_PROFILE = {
   name: '霜翼旅者·萧羽',
   shortName: '萧羽',
   emoji: '◆',
-  title: '极光雪镇 & 东东小镇漫游旅客',
+  title: `极光雪镇 & ${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}漫游旅客`,
   accent: '#7dd3fc',
   dailyGiftCoins: 10,
   auroraGreeting:
     '你好呀～极光雪镇的冰风吹在羽毛上特别清爽。我正沿着雪松湖边慢慢散步看极光呢，你也来这儿躲避喧嚣、喝杯热可可吗？',
   outdoorGreeting:
-    '嗨～又在东东的小镇偶遇啦！我平时就在极光雪镇和东东小镇之间随心逛逛，这边烟火气暖烘烘的，和雪镇的静谧刚好互补',
+    `嗨～又在${EDITION.isPureGame ? '福瑞小镇' : '东东的小镇'}偶遇啦！我平时就在极光雪镇和${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}之间随心逛逛，这边烟火气暖烘烘的，和雪镇的静谧刚好互补`,
   tavernGreeting:
     '旅途中最舒服的事，就是在风语酒馆歇歇翅膀、点一杯冰薄荷温热可可～你也刚逛完夜市进来坐坐吗？',
   lines: [
-    '我叫萧羽，是一只四处游历的霜翼旅客～没有固定落脚点，喜欢在极光雪镇看翡翠极光，也常飞来东东的小镇晒太阳逛市集',
-    '背后这对冰蓝渐变的羽毛翅膀最喜欢微凉的晚风，不过东东小镇的樱花温泉和暖黄灯笼也让我舍不得离开呢～',
+    `我叫萧羽，是一只四处游历的霜翼旅客～没有固定落脚点，喜欢在极光雪镇看翡翠极光，也常飞来${EDITION.isPureGame ? '福瑞小镇' : '东东的小镇'}晒太阳逛市集`,
+    `背后这对冰蓝渐变的羽毛翅膀最喜欢微凉的晚风，不过${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的樱花温泉和暖黄灯笼也让我舍不得离开呢～`,
     '在魔法穿衣镜里切换成「霜翼幻兽·萧羽」，就能换上我的 7 套霜蓝羽翼装束（连帽卫衣、丹宁工装、星霜披风、格纹衬衫、雪花毛衣、星轨战甲和霜翼泳裤）一起去探险哦！',
     '旅途不必赶路，在极光雪镇听风雪、在绒溪鱼塘看水波、在夜市尝一口热腾腾的拉面，每一处都是好风景',
   ],
@@ -768,7 +769,7 @@ export const MINGSU_PROFILE = {
   outdoorGreeting:
     '嗨！我刚在小镇里慢悠悠晃荡吹风呢～走累了准备一会儿再去夜市拉面馆嗦一碗热汤面，要不要一块儿？',
   lines: [
-    '喊我溟溯就好！平时最喜欢在东东的小镇四处闲逛看风景，逛饿了就直奔福瑞夜市的拉面馆加餐',
+    `喊我溟溯就好！平时最喜欢在${EDITION.isPureGame ? '福瑞小镇' : '东东的小镇'}四处闲逛看风景，逛饿了就直奔福瑞夜市的拉面馆加餐`,
     '拉面馆的招牌豚骨浓汤配上黑糖波霸珍珠奶茶，是我每次来夜市的必点套餐，店长拉面和主厨阿焰手艺一绝！',
     '头上这顶红色 M 字遮阳帽几乎是我出门标配——只有去樱花温泉换泳装泡汤时才会摘下来，露出额头正中的金白流云弯月纹',
     '在穿衣镜里选「流云狼·溟溯」，我的灰蓝樱花羽织、米杏冲锋金铃夹克、墨青流云魔导羽织、赛博战衣和温泉泳装等 7 套衣服全都能试穿哦！',
@@ -782,7 +783,7 @@ export const DONGDONG_PROFILE = {
   name: '橙色小狐狸·东东',
   shortName: '东东',
   emoji: '◆',
-  title: '东东的小屋主人 · 与脆脆鲨形影不离',
+  title: `${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}主人 · 与脆脆鲨形影不离`,
   accent: '#f59e0b',
   dailyGiftCoins: 15,
   livingGreeting:
@@ -800,7 +801,7 @@ export const DONGDONG_PROFILE = {
     '不管脆脆鲨是在小屋客厅、二楼阁楼、星穹展馆，还是去鱼塘、樱花温泉、夜市或风语酒馆，我都会乖乖跟在他身边形影不离～',
     '穿衣镜里选「橙色小狐狸·东东」就可以亲自操控我，米杏连帽卫衣、暖橙格纹、音符背带裤、星月乐谱斗篷、赛博音律战衣等 7 套皮肤全都能换！',
     '要是你自己切成了「东东」来玩，我就把舞台完完全全交给你，让你自己去跟脆脆鲨贴贴（绝对不出现两个东东分身哦）',
-    '听完歌、泡完温泉、刷完地牢，随时回东东的小屋歇歇脚，这里永远亮着暖灯等你！',
+    `听完歌、泡完温泉、刷完地牢，随时回${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}歇歇脚，这里永远亮着暖灯等你！`,
   ],
 } as const;
 
@@ -810,7 +811,7 @@ export const CUICUISHA_PROFILE = {
   name: '深蓝狐狸·脆脆鲨',
   shortName: '脆脆鲨',
   emoji: '◆',
-  title: '东东的专属对象 · 东东小屋常驻居民',
+  title: `东东的专属对象 · ${EDITION.isPureGame ? '绒谷小屋' : '东东小屋'}常驻居民`,
   accent: '#38bdf8',
   dailyGiftCoins: 15,
   livingGreeting:
@@ -824,7 +825,7 @@ export const CUICUISHA_PROFILE = {
   tavernGreeting:
     '东东！我溜来风语酒馆点了一杯海盐星蓝气泡特调，听大家聊天超热闹～喝完这杯就跟你一起回我们的小屋！',
   lines: [
-    '住在东东的小屋每天都超安心～没事就在一楼客厅、二楼阁楼和星穹观星展馆来回串门，顺便等你回家贴贴',
+    `住在${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}每天都超安心～没事就在一楼客厅、二楼阁楼和星穹观星展馆来回串门，顺便等你回家贴贴`,
     '你看我左耳挂的反光护目镜、右耳的蓝白麻花绳和小蓝铃铛，还有鼻梁上的小创可贴，今天状态是不是满分呀～',
     '只要你切到穿衣镜里的「深蓝狐狸·脆脆鲨」，我 7 套衣服（复古格纹、鲨鲨背带、星海披风、冲浪卫衣、毛衣围巾、赛博战甲和浪花泳裤）都可以随时换着穿哦！',
     '白天我有时候在家等你，有时候会去庭院、鱼塘、樱花温泉或者夜市逛逛——要是逛夜市顺路，我还会偷偷给东东带份好吃的宵夜',
@@ -992,7 +993,7 @@ function buildDynamicPatronDialogue(
       } else if (timePhase === 'sunset') {
         greeting = '夕阳刚落山肚子就准时抗议了～趁夜市晚高峰前抢占吧台头号座位，招牌豚骨加双份叉烧安排上！';
       } else if (timePhase === 'dawn') {
-        greeting = '早呀！别笑我一大早就来拉面馆报道——早汤鲜得很，吃饱了才有力气绕东东小镇慢悠悠晃一天！';
+        greeting = `早呀！别笑我一大早就来拉面馆报道——早汤鲜得很，吃饱了才有力气绕${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}慢悠悠晃一天！`;
       }
       if (ach.outerExploreCompletedCount > 0) {
         extra.push(
@@ -1115,7 +1116,7 @@ function buildDynamicPatronDialogue(
         );
       }
       if (ach.dungeonClears > 0) {
-        extra.push('听说你把像素地牢打通了！冒险回来随时回东东的小屋听唱片歇脚，英雄归来值得放一首最燃的胜利主题曲！');
+        extra.push(`听说你把像素地牢打通了！冒险回来随时回${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}听唱片歇脚，英雄归来值得放一首最燃的胜利主题曲！`);
       }
       if (ach.k404Cleared || ach.lighthouseCleared) {
         extra.push('又是午夜列车又是海滨灯塔的，小镇的奇闻怪谈全被你一步步解开了——回头真该给你写进小屋纪念册里！');
@@ -1223,7 +1224,7 @@ function buildDynamicPatronDialogue(
         extra.push('海滨灯塔重燃的消息早就传回夜市啦！过路商旅都说现在夜航踏实多了，阿东替大伙儿敬你一杯柑橘果酒！');
       }
       if (ach.ghostShipCleared) {
-        extra.push('珊瑚环礁岛的幽灵船传说也让你给画上句号了？好家伙，咱们东东小镇现在名副其实出了位传奇探案家！');
+        extra.push(`珊瑚环礁岛的幽灵船传说也让你给画上句号了？好家伙，咱们${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}现在名副其实出了位传奇探案家！`);
       }
       break;
     }
@@ -1487,7 +1488,7 @@ function resolveCabinRoomGreeting(
     return '隔着星穹展馆的玻璃听雨好治愈，我和脆脆鲨一步都不想挪窝啦，要不要一起喝杯暖茶？';
   }
   if (weather === 'snow') {
-    if (room === 'living') return '外面飘雪啦！东东的小屋暖气和黑胶唱片都开好了，快进来烤烤手，我和脆脆鲨给你留了热饮～';
+    if (room === 'living') return `外面飘雪啦！${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}暖气和黑胶唱片都开好了，快进来烤烤手，我和脆脆鲨给你留了热饮～`;
     if (room === 'loft') return '雪夜的二楼阁楼像秘密基地一样安心～我和脆脆鲨在整理唱片和游戏卡带，快一起上来玩！';
     return '雪花落在星穹展馆玻璃顶上亮晶晶的！配着屋里的暖光，感觉随时都能写出一段冬日旋律呢～';
   }
@@ -1584,11 +1585,12 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
     else cuicuishaLocation = 'market';
   }
 
+  const cabinBrand = EDITION.isPureGame ? '绒谷小屋' : '东东小屋';
   const cuicuishaStatusMap: Record<CuiCuiShaLocation, string> = {
-    cabin_living: '脆脆鲨正在东东小屋·一楼客厅等你回家',
-    cabin_loft: '脆脆鲨正在东东小屋·二楼阁楼闲逛',
-    cabin_sunroom: '脆脆鲨正在东东小屋·星穹观星展馆发呆',
-    yard: '脆脆鲨正在东东小屋门前庭院散步',
+    cabin_living: `脆脆鲨正在${cabinBrand}·一楼客厅等你回家`,
+    cabin_loft: `脆脆鲨正在${cabinBrand}·二楼阁楼闲逛`,
+    cabin_sunroom: `脆脆鲨正在${cabinBrand}·星穹观星展馆发呆`,
+    yard: `脆脆鲨正在${cabinBrand}门前庭院散步`,
     pond: '脆脆鲨正在绒溪鱼塘边吹风看涟漪',
     farm: '脆脆鲨正在像素农场闲逛看风车',
     station: '脆脆鲨正在森林车站广场散步',
@@ -1643,7 +1645,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
 
   const xiaoyuStatusMap: Record<XiaoYuLocation, string> = {
     aurora_town: '萧羽正在极光雪镇漫步赏雪看极光',
-    yard: '萧羽正途经东东小屋门前庭院散步',
+    yard: `萧羽正途经${cabinBrand}门前庭院散步`,
     pond: '萧羽正在绒溪鱼塘边吹风休息',
     farm: '萧羽正在像素农场看风车云影',
     station: '萧羽正在森林车站准备下一段旅程',
@@ -1682,7 +1684,7 @@ export function getLivingWorldSnapshot(skyMode: LivingSkyMode, nowMs: number = D
 
   const mingsuStatusMap: Record<MingSuLocation, string> = {
     ramen_shop: '溟溯正在福瑞夜市拉面馆吧台嗦豚骨拉面',
-    yard: '溟溯正在东东小屋庭院附近悠闲散步',
+    yard: `溟溯正在${cabinBrand}庭院附近悠闲散步`,
     pond: '溟溯正在绒溪鱼塘边吹风看涟漪',
     farm: '溟溯正在像素农场闲逛溜达',
     station: '溟溯正在森林车站广场散步看风景',

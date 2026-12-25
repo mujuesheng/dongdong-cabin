@@ -6,6 +6,7 @@
  * costs from the unified Town Honey Coin wallet via `townEconomy.ts`.
  */
 
+import { EDITION } from './editionConfig';
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
 import type { PixelUiIconName } from '../components/PixelUiIcons';
 
@@ -170,7 +171,7 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     emoji: '✦',
     accent: '#38bdf8',
     maxBondTitle: '星海贴贴挚爱',
-    maxBondQuote: '「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍东东的小屋和小镇！」',
+    maxBondQuote: `「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}和小镇！」`,
     giftReplies: {
       warm_tea: [
         '嘿嘿，暖呼呼的茶捧在爪心里好舒服呀～右耳的小蓝铃铛都在轻轻晃呢',
@@ -206,7 +207,7 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       2: '「耶！冒险搭档默契值飙升！以后不管是街机打榜还是浅滩拾贝，头号队友位置我都替你锁死啦！」',
       3: '「其实我大大咧咧的时候，最在意的就是你有没有玩得开心——谢谢你总接住我奇奇怪怪的突发奇想！」',
       4: '「耳边的小蓝铃铛一见到你就停不下来！说好啦，以后不管去哪座外域小镇，都不许丢下我一个人偷跑！」',
-      5: '「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍东东的小屋和小镇！」',
+      5: `「耳边的小蓝铃铛每次叮当响，都是因为你在身边呀——以后也要一直牵手逛遍${EDITION.isPureGame ? '绒谷小屋' : '东东的小屋'}和小镇！」`,
     },
     favoriteDishReplies: [
       '天呐居然是我最馋的那道亲手料理！！这香气简直直击灵魂，快把盘子端稳，我要开启狂炫模式啦！',
@@ -270,7 +271,7 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
     emoji: '✦',
     accent: '#7dd3fc',
     maxBondTitle: '极光同行旅伴',
-    maxBondQuote: '「飞越再多风雪与云海，只要想起东东小镇的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」',
+    maxBondQuote: `「飞越再多风雪与云海，只要想起${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」`,
     giftReplies: {
       warm_tea: [
         '谢谢你的暖茶～微烫的茶气散在冰蓝羽毛边，比极光雪镇的热可可还治愈呢',
@@ -279,7 +280,7 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       ],
       ramen_bowl: [
         '哇，热腾腾的招牌拉面！刚从雪镇飞过来正饿着呢，这一口浓汤直接暖到翅膀尖啦',
-        '东东小镇的烟火气果然最迷人～谢谢你请客，吃完这碗面又能轻盈飞跃云端了',
+        `${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的烟火气果然最迷人～谢谢你请客，吃完这碗面又能轻盈飞跃云端了`,
         '滚烫的汤面冒着白雾，像把极光雪夜最温暖的灯火盛进了碗里，真好吃！',
       ],
       honey_cake: [
@@ -306,7 +307,7 @@ export const FRIEND_BOND_PROFILES: Readonly<Record<FriendBondId, FriendBondProfi
       2: '「旅途中能遇到愿意停下来听风声的同伴真好。下次我在海滨或雪镇写生时，也把你画进风景里吧。」',
       3: '「不知从什么时候起，每次展开霜翼起飞，我都会下意识先回头看看小镇那盏暖灯——因为知道你在下面。」',
       4: '「星轨和极光里藏着太多沉重的回声，但只要你的节奏在我身旁响起，我就确信一定能找到不牺牲任何人的答案。」',
-      5: '「飞越再多风雪与云海，只要想起东东小镇的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」',
+      5: `「飞越再多风雪与云海，只要想起${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}的灯火与你递来的暖意，霜蓝羽翼就永远有归处的方向。」`,
     },
     favoriteDishReplies: [
       '居然是你亲手烹制的我最爱的料理！这一口暖意直接驱散了所有风雪疲惫，真的好幸福……',

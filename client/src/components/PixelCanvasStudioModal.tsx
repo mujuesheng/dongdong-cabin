@@ -1068,10 +1068,10 @@ export function PixelCanvasStudioModal({
         )}
 
         {/* Main Easel Studio Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:p-4">
-          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] [[data-px-fullscreen=true]_&]:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[#ebd1a1] p-2 text-[var(--px-fg)] sm:p-2.5 lg:overflow-hidden [[data-px-fullscreen=true]_&]:lg:p-4">
+          <div className="grid grid-cols-1 gap-2.5 lg:h-full lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_304px] [[data-px-fullscreen=true]_&]:lg:gap-4 [[data-px-fullscreen=true]_&]:lg:grid-cols-[minmax(0,1fr)_356px]">
             {/* LEFT COLUMN: Toolbar + Interactive 16×16 Canvas + Curated Palettes */}
-            <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:gap-3">
+            <div className="flex min-h-0 flex-col gap-2 lg:h-full [[data-px-fullscreen=true]_&]:lg:gap-3">
               {/* 5 Tools + Undo / Clear / Grid Toggle */}
               <div className="px-card flex shrink-0 flex-wrap items-center gap-1 p-1.5">
                 <button
@@ -1196,7 +1196,7 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* Wooden Easel Canvas Stage */}
-              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:p-3.5">
+              <div className="px-card flex min-h-0 flex-1 flex-col items-center justify-center !bg-[#e6c996] p-2 sm:p-2.5 [[data-px-fullscreen=true]_&]:lg:p-3.5">
                 <div
                   className="relative flex min-h-[240px] w-full flex-1 items-center justify-center lg:min-h-0"
                   style={{ containerType: 'size' }}
@@ -1243,7 +1243,7 @@ export function PixelCanvasStudioModal({
               </div>
 
               {/* 4 Curated Retro Pixel Palettes Quick-Switcher + 16-Color Swatch Strip */}
-              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:p-2.5">
+              <div className="px-card shrink-0 p-2 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1">
                     <span className="mr-0.5 inline-flex items-center gap-1 text-[11px] font-black text-[#3b210e]">
@@ -1298,7 +1298,7 @@ export function PixelCanvasStudioModal({
                     </span>
                   </div>
                 </div>
-                <div className="grid grid-cols-8 gap-1 sm:grid-cols-[repeat(16,minmax(0,1fr))] [[data-px-fullscreen=true]_&]:gap-1.5">
+                <div className="grid grid-cols-8 gap-1 sm:grid-cols-[repeat(16,minmax(0,1fr))] [[data-px-fullscreen=true]_&]:lg:gap-1.5">
                   {activePalette.colors.map(({ hex, label }) => {
                     const selected = activeColor.toLowerCase() === hex.toLowerCase();
                     return (
@@ -1316,7 +1316,7 @@ export function PixelCanvasStudioModal({
                           soundEngine.playClick();
                         }}
                         style={{ backgroundColor: hex }}
-                        className={`h-6 w-full cursor-pointer border-2 transition-transform sm:h-7 [[data-px-fullscreen=true]_&]:h-8 ${
+                        className={`h-6 w-full cursor-pointer border-2 transition-transform sm:h-7 [[data-px-fullscreen=true]_&]:lg:h-8 ${
                           selected
                             ? 'z-10 scale-110 border-[var(--px-ink)] outline-2 outline-[#facc15]'
                             : 'border-[#593318]/55 hover:scale-105 hover:border-[var(--px-ink)]'
@@ -1329,10 +1329,10 @@ export function PixelCanvasStudioModal({
             </div>
 
             {/* RIGHT COLUMN: Live Living Room Wall Preview + 4 Starter Templates + Pinned Save Footer */}
-            <div className="flex flex-col gap-1.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:gap-2.5">
-              <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:gap-2.5">
+            <div className="flex flex-col gap-1.5 lg:min-h-0 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
+              <div className="flex flex-col gap-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-0.5 [[data-px-fullscreen=true]_&]:lg:gap-2.5">
                 {/* Live Miniature Living Room Wall Preview */}
-                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                       <PixelUiIcon name="decor" size={14} />
@@ -1366,7 +1366,7 @@ export function PixelCanvasStudioModal({
                       ref={previewCanvasRef}
                       width={224}
                       height={148}
-                      className="block h-auto max-h-[104px] w-full object-contain [[data-px-fullscreen=true]_&]:max-h-[200px]"
+                      className="block h-auto max-h-[104px] w-full object-contain [[data-px-fullscreen=true]_&]:lg:max-h-[200px]"
                       style={{ imageRendering: 'pixelated' }}
                     />
                   </div>
@@ -1376,7 +1376,7 @@ export function PixelCanvasStudioModal({
                 </div>
 
                 {/* 4 Built-in Starter Templates */}
-                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:p-2.5">
+                <div className="px-card shrink-0 p-1.5 [[data-px-fullscreen=true]_&]:lg:p-2.5">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#3b210e]">
                       <PixelUiIcon name="sparkle" size={14} />

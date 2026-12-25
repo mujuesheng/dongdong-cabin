@@ -2596,7 +2596,7 @@ export function FurrySkyRunner3DModal({
             </div>
 
             {/* Honey Wallet */}
-            <div className="px-plate hidden lg:inline-flex [[data-px-fullscreen=true]_&]:inline-flex shrink-0 items-center gap-1 py-0.5 font-mono text-xs text-amber-200">
+            <div className="px-plate hidden lg:inline-flex [[data-px-fullscreen=true]_&]:lg:inline-flex shrink-0 items-center gap-1 py-0.5 font-mono text-xs text-amber-200">
               <PixelUiIcon name="honey" size={13} />
               <span>{hud.walletCoins}</span>
               {hud.honeyCrystals > 0 && (

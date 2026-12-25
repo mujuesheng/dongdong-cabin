@@ -1155,10 +1155,6 @@ export function recordCookOutcome(
     }
   }
 
-  const totalBonusCoins = rewards.tastingTipCoins + levelUpGiftCoins;
-  const coinsTotal =
-    totalBonusCoins > 0 ? addTownHoneyCoins(totalBonusCoins) : getTownHoneyCoins();
-
   const nextMood: PetMood =
     grade === 'perfect' || petLeveledUp
       ? 'ecstatic'
@@ -1173,6 +1169,10 @@ export function recordCookOutcome(
     feedsCount: petState.feedsCount + 1,
     mood: nextMood,
   });
+
+  const totalBonusCoins = rewards.tastingTipCoins + levelUpGiftCoins;
+  const coinsTotal =
+    totalBonusCoins > 0 ? addTownHoneyCoins(totalBonusCoins) : getTownHoneyCoins();
 
   const reactions = PET_TASTING_REACTIONS[grade];
   const petReactionLine =

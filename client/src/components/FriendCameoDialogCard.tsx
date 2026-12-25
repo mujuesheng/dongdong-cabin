@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { TriggerCameoResult } from '../lib/friendCameoEvents';
 import { PixelPortrait, useTypewriterText } from './PixelPortrait';
@@ -21,6 +21,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 }) => {
   const [lineIdx, setLineIdx] = useState(0);
   const [revealSignal, setRevealSignal] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setLineIdx(0);
@@ -66,9 +67,35 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       const tag = el.tagName;
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
     };
+    const isTopmostDialog = (): boolean => {
+      const ownDialog = dialogRef.current;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let maxZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          cur = cur.parentElement;
+        }
+        return maxZ;
+      };
+      const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+      );
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (!isTopmostDialog()) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
           e.preventDefault();
@@ -84,6 +111,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
         soundEngine.playClick();
         onClose();
       } else if (e.key === ' ' || e.key === 'Enter') {
+        if (!isTopmostDialog()) return;
         if (
           e.repeat ||
           e.ctrlKey ||
@@ -118,9 +146,11 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       className="pointer-events-none fixed inset-x-0 bottom-3 z-[65] flex justify-center px-3 sm:bottom-5"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="false"
         aria-label={`奇遇彩蛋：${result.cameo.title}`}
+        data-cameo-dialog="true"
         onClick={(e) => {
           e.stopPropagation();
           handleAdvance();

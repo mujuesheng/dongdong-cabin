@@ -656,7 +656,7 @@ export function computePassportProfile(): PassportProfile {
       label: '地牢肉鸽',
       emoji: '★',
       score: dungeonScore,
-      detail: `遗物 ${relicsDiscovered} 件${hollowBossDefeated ? ' · 首领已克' : ''}`,
+      detail: `遗物 ${relicsDiscovered} 件${bossDefeated ? ' · 首领已克' : ''}`,
     },
     {
       key: 'dorm',

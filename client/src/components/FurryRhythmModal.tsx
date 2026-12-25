@@ -1042,6 +1042,7 @@ class RhythmAudioController {
   private masterGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private songStartAudioTime = 0;
+  private needsClockSync = false;
   private muted = false;
 
   public initAndStart(): AudioContext | null {
@@ -1080,6 +1081,7 @@ class RhythmAudioController {
     this.ctx = ctx;
     this.masterGain = master;
     this.noiseBuffer = buffer;
+    this.needsClockSync = ctx.state !== 'running';
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
@@ -1101,26 +1103,46 @@ class RhythmAudioController {
   }
 
   public pause(): void {
+    this.needsClockSync = true;
     if (this.ctx && this.ctx.state === 'running') {
       this.ctx.suspend().catch(() => {});
     }
   }
 
-  public resume(): void {
+  public resume(currentSongTimeMs?: number): void {
+    this.needsClockSync = true;
+    if (
+      this.ctx &&
+      this.ctx.state === 'running' &&
+      currentSongTimeMs !== undefined &&
+      Number.isFinite(currentSongTimeMs)
+    ) {
+      this.songStartAudioTime = this.ctx.currentTime - currentSongTimeMs / 1000;
+      this.needsClockSync = false;
+    }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   }
 
-  public getSongTimeMs(): number | null {
-    if (!this.ctx) return null;
+  public getSongTimeMs(fallbackSongTimeMs?: number): number | null {
+    if (!this.ctx || this.ctx.state !== 'running') {
+      this.needsClockSync = true;
+      return null;
+    }
+    if (this.needsClockSync) {
+      if (fallbackSongTimeMs !== undefined && Number.isFinite(fallbackSongTimeMs)) {
+        this.songStartAudioTime = this.ctx.currentTime - fallbackSongTimeMs / 1000;
+      }
+      this.needsClockSync = false;
+    }
     return (this.ctx.currentTime - this.songStartAudioTime) * 1000;
   }
 
   public scheduleEvent(ev: ScheduledAudioEvent): void {
     const ctx = this.ctx;
     const dest = this.masterGain;
-    if (!ctx || !dest) return;
+    if (!ctx || !dest || ctx.state !== 'running') return;
 
     const at = this.songStartAudioTime + ev.timeMs / 1000;
     if (at < ctx.currentTime - 0.08) return;
@@ -2690,7 +2712,7 @@ export function FurryRhythmModal({
         pausedAtPerfRef.current = 0;
       }
       pausedRenderNowRef.current = 0;
-      audioRef.current?.resume();
+      audioRef.current?.resume(rt.songTimeMs);
       if (!mutedRef.current) soundEngine.playClick();
       syncHudFromRuntime(rt);
     }
@@ -3054,12 +3076,14 @@ export function FurryRhythmModal({
       }
 
       if (rt.phase === 'playing') {
-        // Precise AudioContext-synced song clock (fallback to performance.now if AudioContext unavailable)
-        const audioTimeMs = audioRef.current?.getSongTimeMs();
+        // Precise AudioContext-synced song clock (fallback to performance.now if AudioContext unavailable or suspended)
+        const fallbackSongTimeMs = nowMs - fallbackStartPerfRef.current;
+        const audioTimeMs = audioRef.current?.getSongTimeMs(fallbackSongTimeMs);
         if (audioTimeMs !== null && audioTimeMs !== undefined) {
           rt.songTimeMs = audioTimeMs;
+          fallbackStartPerfRef.current = nowMs - audioTimeMs;
         } else {
-          rt.songTimeMs = nowMs - fallbackStartPerfRef.current;
+          rt.songTimeMs = fallbackSongTimeMs;
         }
 
         // Lookahead Web Audio Scheduler (140ms lookahead for zero jitter!)

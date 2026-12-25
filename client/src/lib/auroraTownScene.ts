@@ -26,6 +26,7 @@ import {
 } from './pixelcoreLighting2D';
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import { drawCachedStylizedConifer } from './pixelFoliageEngine';
+import { EDITION } from './editionConfig';
 
 export const AURORA_W = 640;
 export const AURORA_H = 360;
@@ -69,7 +70,7 @@ export const AURORA_HOTSPOTS: readonly AuroraHotspotDef[] = [
     emoji: '◆',
     label: '极光雪岭车站',
     shortLabel: '雪岭车站',
-    subLabel: '乘雪国列车回东东镇',
+    subLabel: EDITION.isPureGame ? '乘雪国列车回福瑞镇' : '乘雪国列车回东东镇',
     accent: '#38bdf8',
     x: 10,
     y: 158,
@@ -302,13 +303,17 @@ export const AURORA_NPCS: Readonly<Record<AuroraNpcProfile['id'], AuroraNpcProfi
   xiaoyu: {
     id: 'xiaoyu',
     name: '霜翼旅者·萧羽',
-    title: '极光雪镇 & 东东小镇漫游旅客',
+    title: EDITION.isPureGame ? '极光雪镇 & 福瑞小镇漫游旅客' : '极光雪镇 & 东东小镇漫游旅客',
     emoji: '◆',
     accent: '#7dd3fc',
-    intro: '拥有一对冰蓝渐变羽翼与深蓝小龙角的雪白霜翼旅客，喜欢在极光雪镇看雪赏极光，也会经常飞去东东的小镇四处闲逛。',
+    intro: EDITION.isPureGame
+      ? '拥有一对冰蓝渐变羽翼与深蓝小龙角的雪白霜翼旅客，喜欢在极光雪镇看雪赏极光，也会经常飞去福瑞小镇四处闲逛。'
+      : '拥有一对冰蓝渐变羽翼与深蓝小龙角的雪白霜翼旅客，喜欢在极光雪镇看雪赏极光，也会经常飞去东东的小镇四处闲逛。',
     quotes: [
       '你好呀～极光雪镇的冰风吹在羽毛上特别清爽。我正沿着雪松湖边慢慢散步看极光呢，你也来这儿喝杯热可可吗？',
-      '我平时在极光雪镇和东东的小镇之间随心旅行——雪镇安静治愈，东东小镇烟火气暖烘烘的，两边我都超喜欢！',
+      EDITION.isPureGame
+        ? '我平时在极光雪镇和福瑞小镇之间随心旅行——雪镇安静治愈，福瑞小镇烟火气暖烘烘的，两边我都超喜欢！'
+        : '我平时在极光雪镇和东东的小镇之间随心旅行——雪镇安静治愈，东东小镇烟火气暖烘烘的，两边我都超喜欢！',
       '在魔法穿衣镜里选「霜翼幻兽·萧羽」，就能换上我的 7 套霜蓝羽翼装束一起去雪镇和小镇探险哦～',
       '旅途不必赶路，吹吹雪风、听听钟声、去风语酒馆歇歇翅膀，每一站都是好风景。',
     ],
