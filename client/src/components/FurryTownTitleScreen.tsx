@@ -40,7 +40,6 @@ import {
   createNewSaveInSlot,
   deleteSaveSlot,
   duplicateSaveSlot,
-  ensureSlotsInitialized,
   getActiveSlotId,
   listSaveSlots,
   switchToSaveSlot,
@@ -329,11 +328,10 @@ export function FurryTownTitleScreen({
     };
   }, []);
 
-  // Save slots state (3 independent localStorage slots)
-  const [slots, setSlots] = useState<[SaveSlotSummary, SaveSlotSummary, SaveSlotSummary]>(() => {
-    ensureSlotsInitialized();
-    return listSaveSlots();
-  });
+  // Save slots state (3 independent localStorage slots; read-only inspection never creates slots)
+  const [slots, setSlots] = useState<[SaveSlotSummary, SaveSlotSummary, SaveSlotSummary]>(() =>
+    listSaveSlots({ readOnly: true })
+  );
   const [activeSlotId, setActiveSlotId] = useState<SaveSlotId>(() => getActiveSlotId());
   const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<SaveSlotId | null>(null);
   const [newSlotNames, setNewSlotNames] = useState<Record<SaveSlotId, string>>({
@@ -366,8 +364,7 @@ export function FurryTownTitleScreen({
   }, [statusToast]);
 
   const refreshSlots = useCallback(() => {
-    ensureSlotsInitialized();
-    setSlots(listSaveSlots());
+    setSlots(listSaveSlots({ readOnly: true }));
     setActiveSlotId(getActiveSlotId());
     setSaveRevision((prev) => prev + 1);
   }, []);
@@ -431,7 +428,7 @@ export function FurryTownTitleScreen({
   const hasActiveSave = !activeSlot.empty;
   const displayCharName = hasActiveSave
     ? activeSlot.charName
-    : character.nickname?.trim() || '东东';
+    : character.nickname?.trim() || (EDITION.isPureGame ? '阿绒' : '东东');
   const displaySpeciesId = hasActiveSave ? activeSlot.species : character.species;
   const displayIdentity = useMemo(() => {
     const rawSpeciesLabel = getSpeciesLabel(displaySpeciesId);

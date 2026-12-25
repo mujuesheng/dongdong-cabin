@@ -1022,6 +1022,7 @@ export function MidnightZooGame({
   }, [applyBeatChoreography, shiftZooOtherworld]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    if (finaleTimerRef.current !== null) return;
     shiftZooOtherworld(false, {
       epicenterX: 320,
       epicenterY: 180,
@@ -1446,6 +1447,7 @@ export function MidnightZooGame({
     applyBeatChoreography(null);
 
     if (cutsceneOrigin === 'finale') {
+      stageModeRef.current = 'explore';
       setStageMode('explore');
       finalizeVictoryEnding();
       return;
@@ -1682,7 +1684,7 @@ export function MidnightZooGame({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -3334,7 +3336,7 @@ export function MidnightZooGame({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:border-0 [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-[#060b16] shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:border-0 [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
           <canvas
@@ -3358,7 +3360,7 @@ export function MidnightZooGame({
                   ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
                   : toast.tone === 'clue'
                     ? 'border-amber-400/75 bg-amber-950/92 text-amber-100'
-                    : 'border-sky-400/60 bg-slate-950/90 text-sky-100'
+                    : 'border-sky-400/60 bg-[#09101f]/90 text-sky-100'
               }`}
             >
               {toast.text}

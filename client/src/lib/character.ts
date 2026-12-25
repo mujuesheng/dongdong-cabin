@@ -1,3 +1,5 @@
+import { EDITION } from './editionConfig';
+
 export type CharacterSpecies =
   | 'human'
   | 'fox'
@@ -972,6 +974,23 @@ export function loadOrCreateCharacter(): CharacterConfig {
     }
   } catch {
     // ignore storage errors
+  }
+  if (EDITION.isPureGame) {
+    const freshPureGame: CharacterConfig = {
+      nickname: '阿绒',
+      speciesNicknames: { fox: '阿绒' },
+      mode: 'procedural',
+      species: 'fox',
+      hairStyle: 'short',
+      hairColor: '#ea580c',
+      skinColor: '#fff7ed',
+      outfitStyle: 'hoodie',
+      outfitColor: 'native',
+      pantsColor: 'native',
+      accessory: 'none',
+      customSpriteDataUrl: null,
+    };
+    return freshPureGame;
   }
   const fresh: CharacterConfig = {
     nickname: '东东',

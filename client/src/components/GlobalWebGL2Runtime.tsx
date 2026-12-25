@@ -180,7 +180,7 @@ function isBlockingOverlayOpen(): boolean {
   if (document.documentElement.dataset.titleScreenOpen === 'true') return true;
   if (document.querySelector('[data-touch-edit-mode="true"]')) return true;
   if (document.querySelector('[role="dialog"]')) return true;
-  if (document.querySelector('[data-title-screen="true"]')) return true;
+  if (document.querySelector('[data-title-screen]')) return true;
   if (document.querySelector('[data-fullscreen-minigame="true"]')) return true;
   return false;
 }

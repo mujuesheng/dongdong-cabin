@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -111,12 +112,51 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [previewResource, setPreviewResource] = useState<ResourceItem | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape' && !previewResource && !previewImage) {
+        const ownDialog = dialogRootRef.current;
+        if (ownDialog) {
+          const getEffectiveZ = (el: HTMLElement): number => {
+            let cur: HTMLElement | null = el;
+            let maxZ = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+              if (Number.isFinite(z) && z > maxZ) maxZ = z;
+              cur = cur.parentElement;
+            }
+            return maxZ;
+          };
+          const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+            (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+          );
+          const ownIdx = allDialogs.indexOf(ownDialog);
+          if (ownIdx >= 0) {
+            const ownZ = getEffectiveZ(ownDialog);
+            const hasHigherOrLater = allDialogs.some((other, idx) => {
+              if (other === ownDialog) return false;
+              const otherZ = getEffectiveZ(other);
+              return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+            });
+            if (hasHigherOrLater) return;
+          }
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onClose();
@@ -306,18 +346,22 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
 
   const HeaderIcon = modalHeader.icon;
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <>
       <div
+        ref={dialogRootRef}
         role="dialog"
         aria-modal="true"
         aria-label={modalHeader.title}
         data-room-inline-dialog="room-modals"
         data-px-theme="cabin"
-        className="safe-pt safe-pb fixed inset-0 z-50 flex items-center justify-center bg-black/58 p-2 sm:p-4"
+        className="pixel-ui-scope safe-pt safe-pb fixed inset-0 z-[45] flex items-center justify-center bg-black/58 p-2 sm:p-4"
         onClick={onClose}
       >
         <div
+          ref={modalRef}
           className="px-modal max-h-[96dvh] w-full max-w-4xl"
           onClick={(e) => e.stopPropagation()}
         >
@@ -805,14 +849,17 @@ export function RoomModals({ active, onClose, onOpenCSQuiz, onOpenPomodoro }: Ro
         </div>
       </div>
 
-      <PreviewModal
-        resource={previewResource}
-        imageUrl={previewImage}
-        onClose={() => {
-          setPreviewResource(null);
-          setPreviewImage(null);
-        }}
-      />
-    </>
+      <div className="pixel-ui-scope" data-px-theme="cabin">
+        <PreviewModal
+          resource={previewResource}
+          imageUrl={previewImage}
+          onClose={() => {
+            setPreviewResource(null);
+            setPreviewImage(null);
+          }}
+        />
+      </div>
+    </>,
+    document.body
   );
 }

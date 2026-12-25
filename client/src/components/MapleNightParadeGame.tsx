@@ -1071,6 +1071,7 @@ export function MapleNightParadeGame({
   }, [applyBeatChoreography]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    if (finaleTimerRef.current !== null) return;
     resolveMapleOtherworldDawn(320, 162);
     const { save: updated, isFirstClear } = recordMapleParadeClear();
     setSave(updated);
@@ -1466,6 +1467,7 @@ export function MapleNightParadeGame({
     applyBeatChoreography(null);
 
     if (cutsceneOrigin === 'finale') {
+      stageModeRef.current = 'explore';
       setStageMode('explore');
       finalizeVictoryEnding();
       return;
@@ -1623,7 +1625,7 @@ export function MapleNightParadeGame({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&

@@ -86,6 +86,12 @@ type MobilePane = 'problem' | 'editor';
 
 const STORAGE_KEY = 'dongdong_lc100_save_v1';
 
+const LC_MAXIMIZE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
+const LC_MINIMIZE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
 const DIFF_REWARD: Record<LeetCodeDifficulty, number> = {
   easy: 12,
   medium: 22,
@@ -337,6 +343,7 @@ export function FurryLeetCode100Modal({
   const [showHint, setShowHint] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [copiedSolution, setCopiedSolution] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Judge & AI Review state
   const [running, setRunning] = useState(false);
@@ -443,13 +450,41 @@ export function FurryLeetCode100Modal({
       setSessionAttempts(0);
       setSessionAcCount(0);
       setSidebarOpenMobile(false);
+      setIsFullscreen(modalRef.current?.getAttribute('data-px-fullscreen') === 'true');
     } else {
       activeSubmissionSeqRef.current += 1;
       setRunning(false);
       setReviewing(false);
       setSidebarOpenMobile(false);
+      setIsFullscreen(false);
     }
   }, [open]);
+
+  // Keep built-in Fullscreen button state in sync with Alt+Enter / Escape / enhancer toggles
+  useEffect(() => {
+    if (!open) return;
+    const modal = modalRef.current;
+    if (!modal || typeof MutationObserver === 'undefined') return;
+    const sync = () => setIsFullscreen(modal.getAttribute('data-px-fullscreen') === 'true');
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(modal, { attributes: true, attributeFilter: ['data-px-fullscreen'] });
+    return () => mo.disconnect();
+  }, [open]);
+
+  const toggleModalFullscreen = useCallback(() => {
+    const modal = modalRef.current;
+    if (!modal) return;
+    const next = modal.getAttribute('data-px-fullscreen') !== 'true';
+    if (next) {
+      modal.setAttribute('data-px-fullscreen', 'true');
+    } else {
+      modal.removeAttribute('data-px-fullscreen');
+    }
+    setIsFullscreen(next);
+    soundEngine.playClick();
+    window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  }, []);
 
   // Auto-close mobile overlay drawer if viewport widens to desktop lg breakpoint
   useEffect(() => {
@@ -776,6 +811,7 @@ export function FurryLeetCode100Modal({
         e.preventDefault();
         e.stopPropagation();
         modalRef.current.removeAttribute('data-px-fullscreen');
+        setIsFullscreen(false);
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
@@ -1085,11 +1121,12 @@ export function FurryLeetCode100Modal({
         aria-modal="true"
         aria-label="力扣热题 100 · 在线刷题与自动判题工坊"
         className="px-modal relative h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-[1440px] !bg-[#f8f3e8] !text-[#1f1b16]"
+        onClick={(e) => e.stopPropagation()}
       >
         <KoiParticleOverlay ref={koiRef} zIndexClass="z-50" />
 
         {/* ==================== HANDCRAFTED OAK HEADER (Game World Identity) ==================== */}
-        <div className="px-modal-head flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:py-2">
+        <div className="px-modal-head relative z-20 flex shrink-0 flex-nowrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4 [[data-px-fullscreen=true]_&]:py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -1175,6 +1212,25 @@ export function FurryLeetCode100Modal({
               <PixelUiIcon name="honey" size={13} />
               <span>{honeyCoins}</span>
             </span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleModalFullscreen();
+              }}
+              className="px-fullscreen-btn"
+              data-px-fs-icon={isFullscreen ? 'min' : 'max'}
+              aria-label={isFullscreen ? '退出全屏模式' : '切换全屏模式'}
+              aria-pressed={isFullscreen}
+              title={
+                isFullscreen
+                  ? '退出全屏 · 恢复窗口 (Alt+Enter)'
+                  : '全屏游玩 / 放大窗口 (Alt+Enter)'
+              }
+              dangerouslySetInnerHTML={{
+                __html: isFullscreen ? LC_MINIMIZE_SVG : LC_MAXIMIZE_SVG,
+              }}
+            />
             <button
               type="button"
               onClick={onClose}

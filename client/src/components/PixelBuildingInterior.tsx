@@ -156,6 +156,26 @@ export function PixelBuildingInterior({
   });
   const claimingCommissionIdsRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    claimingCommissionIdsRef.current.clear();
+    try {
+      const todayKey = getLocalDateKey();
+      const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
+      if (!raw) {
+        setClaimedCommissions({});
+        return;
+      }
+      const parsed: unknown = JSON.parse(raw);
+      setClaimedCommissions(
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, boolean>)
+          : {}
+      );
+    } catch {
+      setClaimedCommissions({});
+    }
+  }, [buildingId, tavernBoardOpen]);
+
   const playerClonePatronId = TAVERN_PLAYER_CLONE_PATRON_ID[character.species];
   const playerCloneStaticNpcId = getInteriorPlayerCloneNpcId(character.species);
   const effectiveAbsentInteriorNpcs = useMemo<ReadonlySet<string>>(() => {
@@ -450,6 +470,9 @@ export function PixelBuildingInterior({
     setActiveNpcDialog(null);
     setActiveCameo(null);
     setLogbookModalOpen(false);
+    setTavernBoardOpen(false);
+    setTavernGachaOpen(false);
+    setMagicShopModalTab(null);
     setHoveredId(null);
     setNearbyId(null);
     setEmoteBarOpen(false);
@@ -583,7 +606,7 @@ export function PixelBuildingInterior({
             npc,
             text,
             dailyGiftEarned: gift.granted ? gift.coinsEarned : 0,
-            lineIdx: Math.max(0, prevCursor),
+            lineIdx: prevCursor,
           });
         }, 380);
         return;
@@ -1274,6 +1297,7 @@ export function PixelBuildingInterior({
         pathQueueRef.current = [];
         pendingHotspotRef.current = null;
       } else if (k === 'e' || k === 'enter' || k === ' ') {
+        if (e.repeat) return;
         const targetEl = e.target as HTMLElement | null;
         if (
           (k === 'enter' || k === ' ') &&
@@ -2429,37 +2453,39 @@ export function PixelBuildingInterior({
         )}
 
       {/* ========== WINDWHISPER TAVERN COMMISSION BOARD & LIVING WORLD TRACKER ========== */}
-      {tavernBoardOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="风语酒馆委托悬赏板"
-          data-interior-inline-dialog="true"
-          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setTavernBoardOpen(false);
-          }}
-        >
+      {tavernBoardOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="风语酒馆委托悬赏板"
+            data-interior-inline-dialog="true"
             data-px-theme="cabin"
-            className="px-modal w-full max-w-lg max-h-[88%] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
+            className="pixel-ui-scope safe-modal-pad fixed inset-0 z-[45] flex items-center justify-center bg-black/65"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setTavernBoardOpen(false);
+            }}
           >
-            <div className="px-modal-head flex-nowrap gap-2">
-              <div className="flex min-w-0 items-center gap-2 text-sm font-black">
-                <PixelUiIcon name="notes" size={15} className="shrink-0" />
-                <span className="truncate">风语酒馆 · 委托悬赏板 & 活态客簿</span>
+            <div
+              className="px-modal w-full max-w-lg max-h-[88%]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-modal-head shrink-0 flex-nowrap gap-2">
+                <div className="flex min-w-0 items-center gap-2 text-sm font-black">
+                  <PixelUiIcon name="notes" size={15} className="shrink-0" />
+                  <span className="truncate">风语酒馆 · 委托悬赏板 & 活态客簿</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTavernBoardOpen(false)}
+                  aria-label="关闭"
+                  className="px-close shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setTavernBoardOpen(false)}
-                aria-label="关闭"
-                className="px-close shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-3 p-4 text-[var(--px-fg)]">
+              <div className="min-h-0 flex-1 overflow-y-auto space-y-3 p-4 text-[var(--px-fg)]">
               {/* Live Lingxun & Tavern Patrons Status */}
               <div className="px-card space-y-2 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2613,8 +2639,9 @@ export function PixelBuildingInterior({
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Classic 16-item Gachapon Modal preserved inside Windwhisper Tavern corner */}
       {typeof document !== 'undefined' &&

@@ -8,6 +8,8 @@ import {
   loadMainStoryState,
   matchesStoryBeatFlags,
   recordStoryChoiceOutcome,
+  resolveActiveStoryEnding,
+  STORY_ENDINGS_CATALOG,
   STORY_NODE_WORLD_SPOTS,
   triggerMainStoryWayfindZone,
   type CompleteStoryNodeResult,
@@ -158,20 +160,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
   const [speakerPosTick, setSpeakerPosTick] = useState(0);
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
-  const [confirmSkipArmed, setConfirmSkipArmed] = useState(false);
-  const confirmSkipArmedRef = useRef(false);
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
-
-  const disarmConfirmSkip = useCallback(() => {
-    confirmSkipArmedRef.current = false;
-    setConfirmSkipArmed(false);
-  }, []);
-
-  const armConfirmSkip = useCallback(() => {
-    confirmSkipArmedRef.current = true;
-    setConfirmSkipArmed(true);
-  }, []);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -192,7 +182,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   useEffect(() => {
     if (!open) {
       setAutoPlay(false);
-      disarmConfirmSkip();
       return;
     }
     const firstIdx = findNextEligibleBeatIndex(0);
@@ -208,7 +197,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setTitleEquipped(false);
     setBacklogOpen(false);
     setAutoPlay(false);
-    disarmConfirmSkip();
     setAutoSpeed(loadVnAutoSpeed());
     setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
     completedRef.current = false;
@@ -216,7 +204,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     speakerSideMapRef.current.clear();
     backlog.clearEntries();
     soundEngine.playPageTurn();
-  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex, disarmConfirmSkip]);
+  }, [open, nodeId, backlog.clearEntries, findNextEligibleBeatIndex]);
 
   useEffect(() => {
     if (!open) return;
@@ -487,7 +475,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       completedRef.current = true;
       setPuzzleOpen(false);
       setAutoPlay(false);
-      disarmConfirmSkip();
       finishedAtRef.current = Date.now();
       const result = completeStoryNode(node.id, choiceOverride ?? chosenId);
       setCompletionResult(result);
@@ -501,23 +488,17 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       }
       onNodeCompleted?.(result);
     },
-    [node.id, chosenId, onNodeCompleted, disarmConfirmSkip],
+    [node.id, chosenId, onNodeCompleted],
   );
 
   const handleSkipClick = useCallback(() => {
     if (finished || completedRef.current) return;
     soundEngine.playClick();
-    if (!wasNodeCompleted && !confirmSkipArmedRef.current) {
-      armConfirmSkip();
-      return;
-    }
-    disarmConfirmSkip();
     finalizeNode();
-  }, [finished, wasNodeCompleted, armConfirmSkip, disarmConfirmSkip, finalizeNode]);
+  }, [finished, finalizeNode]);
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
-      disarmConfirmSkip();
       if (choice.isContradictionStrike) {
         soundEngine.playStoryBeatCue('strike');
         setBeatPulse('strike');
@@ -567,7 +548,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const handleAdvance = useCallback(() => {
     if (finished || backlogOpen || puzzleOpen) return;
-    disarmConfirmSkip();
     if (isLineTyping) {
       soundEngine.playClick();
       setRevealSignal((n) => n + 1);
@@ -619,7 +599,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     advanceToNextBeatOrFinish,
   ]);
 
-  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, skip-confirm, or typing
+  // Persisted VN Auto-Play dwell timer (1x / 1.5x / 2x), pauses cleanly on choices, puzzles, backlog, or typing
   useEffect(() => {
     if (
       !open ||
@@ -629,7 +609,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       puzzleOpen ||
       waitingForChoice ||
       isLineTyping ||
-      confirmSkipArmed ||
       !currentBeat
     ) {
       return;
@@ -649,7 +628,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     puzzleOpen,
     waitingForChoice,
     isLineTyping,
-    confirmSkipArmed,
     currentBeat,
     beatIndex,
     activeReply,
@@ -809,6 +787,13 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const unlockedRegion = completionResult?.unlockedRegion ?? null;
   const nextNode = completionResult?.nextNode ?? null;
+  const resolvedFinaleEnding =
+    isGrandFinale && completionResult
+      ? (completionResult.state.activeEnding ?? resolveActiveStoryEnding(completionResult.state))
+      : null;
+  const finaleEndingMeta = resolvedFinaleEnding
+    ? (STORY_ENDINGS_CATALOG.find((e) => e.id === resolvedFinaleEnding) ?? null)
+    : null;
 
   return (
     <div
@@ -852,7 +837,8 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[54px] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
+        onPointerDown={(e) => e.stopPropagation()}
+        className="pointer-events-auto fixed top-[54px] left-1/2 z-50 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -948,28 +934,23 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         {!finished && (
           <button
             type="button"
-            data-skip-armed={confirmSkipArmed ? 'true' : 'false'}
+            onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               e.currentTarget.blur();
               handleSkipClick();
             }}
+            aria-label="跳过本幕剧情并结算"
             title={
               wasNodeCompleted
                 ? '跳过本幕重温并结算'
-                : confirmSkipArmed
-                  ? '再次点击确认跳过未读对话、抉择与机关'
-                  : '首次阅读防误触：需再点一次确认跳过'
+                : '跳过本幕剧情并直接结算奖励'
             }
-            className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border px-1.5 py-0.5 text-[10px] font-black transition ${
-              confirmSkipArmed
-                ? 'border-[#fde047] bg-[#991b1b] text-[#fef9c3] hover:bg-[#b91c1c]'
-                : 'border-[#c88e52] bg-[#2a170b] text-[#fde68a] hover:bg-[#462410]'
-            }`}
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] transition-colors hover:bg-[#462410]"
           >
-            <PixelUiIcon name={confirmSkipArmed ? 'warning' : 'play'} size={9} />
-            <span>{confirmSkipArmed ? '确认跳过' : '跳过'}</span>
+            <PixelUiIcon name="play" size={9} />
+            <span>跳过</span>
           </button>
         )}
         <button
@@ -987,42 +968,6 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           <X className="h-3 w-3" />
         </button>
       </div>
-
-      {/* Explicit Inline Skip Confirmation Bar so first-time skip click never feels unresponsive */}
-      {confirmSkipArmed && !finished && !puzzleOpen && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          className="pointer-events-auto fixed top-[94px] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 border-2 border-[#fde047] bg-[#450a0a]/96 px-3 py-1.5 text-[11px] font-black text-[#fef9c3] shadow-[3px_3px_0_rgba(8,5,3,0.82)] [@media(max-height:500px)]:top-12"
-        >
-          <PixelUiIcon name="warning" size={12} />
-          <span>确认跳过本幕未读剧情并直接结算奖励？</span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.currentTarget.blur();
-              disarmConfirmSkip();
-              finalizeNode();
-            }}
-            className="cursor-pointer border border-[#fef08a] bg-[#b91c1c] px-2 py-0.5 text-[11px] font-black text-white hover:bg-[#dc2626]"
-          >
-            确认跳过并结算
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.currentTarget.blur();
-              soundEngine.playClick();
-              disarmConfirmSkip();
-            }}
-            className="cursor-pointer border border-[#c88e52] bg-[#2a170b] px-2 py-0.5 text-[11px] font-black text-[#fde68a] hover:bg-[#462410]"
-          >
-            继续阅读
-          </button>
-        </div>
-      )}
 
       {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
       {consequenceToast && !finished && !puzzleOpen && (
@@ -1086,11 +1031,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 <PixelUiIcon name={isGrandFinale ? 'crown' : 'check'} size={12} />
                 <span>
                   {isGrandFinale
-                    ? completionResult.state.storyFlags.includes('ending_true_404')
+                    ? resolvedFinaleEnding === 'ending_true_404'
                       ? '真结局 · 共担罪与记忆的第四百零四拍'
-                      : completionResult.state.storyFlags.includes('ending_dawn_truth')
+                      : resolvedFinaleEnding === 'ending_dawn_truth'
                         ? '结局 I · 破晓：直面残缺的真实'
-                        : completionResult.state.storyFlags.includes('ending_eternal_shelter')
+                        : resolvedFinaleEnding === 'ending_eternal_shelter'
                           ? '结局 II · 永昼：续签温柔的谎言'
                           : '《第 404 号完美小镇》六大地区 36 幕终审落幕'
                     : `${node.code} · 主线推进（${node.order}/36）`}
@@ -1113,7 +1058,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               )}
               <p className="mt-0.5 text-xs leading-snug font-semibold text-[#6b3d1e]">
                 {isGrandFinale
-                  ? `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
+                  ? resolvedFinaleEnding === 'ending_dawn_truth'
+                    ? `谢谢你，${playerName || '新旅人'}！七年恒温温室结界已撤除，真实的海风与外域航线重返福瑞绒谷——${finaleEndingMeta?.quote ?? '「真相或许带刺，但这座小镇经得起天亮。」'}`
+                    : resolvedFinaleEnding === 'ending_eternal_shelter'
+                      ? `谢谢你，${playerName || '新旅人'}！五座外域节点已共同分担庇护负荷，为所爱之人守住安稳灯火——${finaleEndingMeta?.quote ?? '「东东不再孤军奋战——这是我们用温柔换来的喘息之年。」'}`
+                      : `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
                   : node.synopsis}
               </p>
 
@@ -1252,7 +1201,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               ? {
                   left: '50%',
                   top:
-                    chapterBanner || consequenceToast || confirmSkipArmed
+                    chapterBanner || consequenceToast
                       ? 'max(142px, 22%)'
                       : 'max(106px, 16%)',
                   transform: 'translateX(-50%)',

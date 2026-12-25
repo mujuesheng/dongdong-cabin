@@ -6,6 +6,7 @@
  * system (`./petBonding`).
  */
 
+import { EDITION } from './editionConfig';
 import {
   addTownHoneyCoins,
   getTownHoneyCoins,
@@ -274,7 +275,7 @@ const CHEF_TITLE_TIERS: readonly ChefTitleInfo[] = [
     badgeText: '#5b21b6',
   },
   {
-    title: '东东御膳食神',
+    title: EDITION.isPureGame ? '福瑞御膳食神' : '东东御膳食神',
     emoji: '★',
     minCooked: 28,
     nextThreshold: null,
@@ -288,7 +289,9 @@ const PET_TASTING_REACTIONS: Readonly<Record<CookGrade, readonly string[]>> = {
   perfect: [
     '哇呜！！一口下去眼里冒出金色小星星，开心地围着灶台转圈圈！',
     '太绝了！黄金火候香气四溢，小家伙把盘子舔得亮晶晶还给你塞了零花钱！',
-    '幸福得耳朵都在发抖～直呼这是东东小镇最棒的星级大餐！',
+    EDITION.isPureGame
+      ? '幸福得耳朵都在发抖～直呼这是福瑞小镇最棒的星级大餐！'
+      : '幸福得耳朵都在发抖～直呼这是东东小镇最棒的星级大餐！',
   ],
   good: [
     '唔姆唔姆！热乎乎的超级香，满足地蹭蹭你的围裙表示超爱！',
@@ -490,7 +493,9 @@ export const COOKING_RECIPES: readonly CookingRecipeDef[] = [
     cookSpeed: 2.18,
     goldZoneWidth: 0.085,
     ingredientsLabel: '绒谷珍馐 + 黄金松露 + 秘藏花蜜',
-    desc: '汇集东东小镇四季风物的九宫格传说御膳，掀开漆盒瞬间金辉满室！',
+    desc: EDITION.isPureGame
+      ? '汇集福瑞小镇四季风物的九宫格传说御膳，掀开漆盒瞬间金辉满室！'
+      : '汇集东东小镇四季风物的九宫格传说御膳，掀开漆盒瞬间金辉满室！',
     potFillColor: '#ca8a04',
     potHighlightColor: '#fef08a',
   },

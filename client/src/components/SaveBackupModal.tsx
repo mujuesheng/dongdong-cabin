@@ -504,7 +504,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     const map = toEntryRecord(latest);
     const jsonText = buildSaveBackupEnvelope(map);
     const digest = computeSaveChecksum(map).toUpperCase();
-    const filename = `dongdong-cabin-save-${formatLocalDateStamp(new Date())}.json`;
+    const filename = `${EDITION.isPureGame ? 'furry-town-save' : 'dongdong-cabin-save'}-${formatLocalDateStamp(new Date())}.json`;
 
     try {
       const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
@@ -1465,7 +1465,15 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                   </div>
 
                   <p className="text-xs leading-relaxed text-[#5c5346]">
-                    将当前设备全部 <code className="font-mono font-semibold text-[#1f1b16]">dongdong_* / furry_town_*</code> 进度压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发至聊天工具或备忘录即可在手机或电脑间迁移。
+                    将当前设备全部{' '}
+                    {EDITION.isPureGame ? (
+                      <span className="font-semibold text-[#1f1b16]">完整小镇存档键</span>
+                    ) : (
+                      <code className="font-mono font-semibold text-[#1f1b16]">
+                        dongdong_* / furry_town_*
+                      </code>
+                    )}{' '}
+                    进度压缩为一段短码（<code className="font-mono">DDC1-校验-数据</code>），发至聊天工具或备忘录即可在手机或电脑间迁移。
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2.5">

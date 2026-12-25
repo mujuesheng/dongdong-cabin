@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import { addTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import {
@@ -454,7 +455,8 @@ export function SnowstormManorGame({
 
   const currentRoom = MANOR_ROOMS[roomId];
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
-  const playerDisplayName = character.nickname?.trim() || '东东侦探';
+  const playerDisplayName =
+    character.nickname?.trim() || (EDITION.isPureGame ? '福瑞侦探' : '东东侦探');
 
   const studyDone = sessionClues.includes('clue_study_draft');
   const radioDone =
@@ -1024,6 +1026,7 @@ export function SnowstormManorGame({
   }, [launchCutscene]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    if (finaleTimerRef.current !== null) return;
     const { save: updated, isFirstClear } = recordSnowstormManorClear();
     setSave(updated);
     setSessionClues(updated.discoveredClues);
@@ -1042,9 +1045,6 @@ export function SnowstormManorGame({
     if (!mutedRef.current) soundEngine.playSecretUnlock();
     koiRef.current?.victoryShower(0.5, 0.45, 44);
 
-    if (finaleTimerRef.current !== null) {
-      window.clearTimeout(finaleTimerRef.current);
-    }
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
       setPhase('ending');
@@ -1403,6 +1403,7 @@ export function SnowstormManorGame({
     applyBeatChoreography(null);
 
     if (cutsceneOrigin === 'finale') {
+      stageModeRef.current = 'explore';
       setStageMode('explore');
       finalizeVictoryEnding();
       return;
@@ -1629,7 +1630,7 @@ export function SnowstormManorGame({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput = Boolean(
         target &&
@@ -3441,7 +3442,7 @@ export function SnowstormManorGame({
           style={{ containerType: 'size' }}
         >
           <div
-            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-slate-950 shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:border-0 [@media(max-height:540px)]:border-0"
+            className="relative aspect-video h-[min(100cqh,calc(100cqw*9/16))] max-h-full w-[min(100cqw,calc(100cqh*16/9))] max-w-full overflow-hidden border-2 border-sky-400/45 bg-[#070c17] shadow-[0_0_40px_rgba(0,0,0,0.8)] max-md:border-0 [@media(max-height:540px)]:border-0"
             style={{ containerType: 'size' }}
           >
           <canvas
@@ -3465,7 +3466,7 @@ export function SnowstormManorGame({
                   ? 'border-emerald-400/75 bg-emerald-950/92 text-emerald-100'
                   : toast.tone === 'clue'
                     ? 'border-amber-400/75 bg-amber-950/92 text-amber-100'
-                    : 'border-sky-400/60 bg-slate-950/90 text-sky-100'
+                    : 'border-sky-400/60 bg-[#0a101d]/90 text-sky-100'
               }`}
             >
               {toast.text}

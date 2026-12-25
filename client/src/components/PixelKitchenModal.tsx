@@ -1168,11 +1168,15 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
       if (phaseRef.current === 'idle') {
         if (e.repeat) return;
+        const interactiveControl = target?.closest?.(
+          'button, a[href], summary, [role="button"]'
+        ) as HTMLElement | null;
         if (
-          isEnter &&
-          (tag === 'BUTTON' || tag === 'A') &&
+          Boolean(interactiveControl) &&
           target?.dataset.cookStart !== 'true' &&
-          target?.dataset.recipeSelected !== 'true'
+          interactiveControl?.dataset.cookStart !== 'true' &&
+          target?.dataset.recipeSelected !== 'true' &&
+          interactiveControl?.dataset.recipeSelected !== 'true'
         ) {
           return;
         }

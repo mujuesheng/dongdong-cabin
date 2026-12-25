@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Shuffle } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -276,10 +277,28 @@ export function FurryClassSelectModal({
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const ownDialog = dialogRootRef.current;
       if (ownDialog) {
-        const allDialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
+        const getEffectiveZ = (el: HTMLElement): number => {
+          let cur: HTMLElement | null = el;
+          let maxZ = 0;
+          while (cur && cur !== document.body && cur !== document.documentElement) {
+            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+            if (Number.isFinite(z) && z > maxZ) maxZ = z;
+            cur = cur.parentElement;
+          }
+          return maxZ;
+        };
+        const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+          (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+        );
         const ownIdx = allDialogs.indexOf(ownDialog);
-        if (ownIdx >= 0 && ownIdx < allDialogs.length - 1) {
-          return;
+        if (ownIdx >= 0) {
+          const ownZ = getEffectiveZ(ownDialog);
+          const hasHigherOrLater = allDialogs.some((other, idx) => {
+            if (other === ownDialog) return false;
+            const otherZ = getEffectiveZ(other);
+            return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+          });
+          if (hasHigherOrLater) return;
         }
       }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -325,19 +344,21 @@ export function FurryClassSelectModal({
     setSelected(pick.id);
   };
 
-  return (
+  if (suspended) return null;
+
+  const modalContent = (
     <div
       ref={dialogRootRef}
       role="dialog"
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
       data-px-theme="dungeon"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1.5"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center overflow-y-auto bg-[#07060d]/92 p-2 sm:p-2.5 max-md:items-start [@media(max-height:540px)]:p-1.5"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
+        className="px-modal my-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden outline-none max-md:my-0 max-md:max-h-[94dvh] max-md:overflow-y-auto [@media(max-height:540px)]:max-h-[calc(100dvh-0.5rem)]"
       >
         {/* Dungeon Tavern Stone Header */}
         <div className="px-modal-head flex-nowrap gap-2 px-3.5 py-2 sm:px-4 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5">
@@ -468,7 +489,7 @@ export function FurryClassSelectModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-5 lg:gap-2 lg:px-3.5 lg:py-2.5">
+          <div className="grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-3 lg:grid-cols-5 lg:gap-2 lg:px-3.5 lg:py-2.5">
           {FURRY_CLASSES.map((cls) => {
             const starter = getFurryWeaponDef(cls.starterWeaponId);
             const secondaryStarter = cls.secondaryStarterWeaponId
@@ -492,7 +513,7 @@ export function FurryClassSelectModal({
                       }
                     : undefined
                 }
-                className={`px-card group relative flex flex-col p-2.5 text-left transition-all ${
+                className={`px-card group relative flex flex-col p-2 text-left transition-all sm:p-2.5 ${
                   active
                     ? 'brightness-110'
                     : 'opacity-90 hover:opacity-100 hover:brightness-108'
@@ -508,19 +529,19 @@ export function FurryClassSelectModal({
                   </span>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <div
                     style={{
                       borderColor: cls.badgeColor,
                       backgroundColor: `${cls.badgeColor}22`,
                     }}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border-2 shadow-[inset_0_2px_0_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.16)]"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border-2 shadow-[inset_0_2px_0_rgba(0,0,0,0.55),inset_0_-1px_0_rgba(255,255,255,0.16)] sm:h-8 sm:w-8"
                   >
-                    <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={20} />
+                    <PixelUiIcon name={CLASS_ICON_MAP[cls.id]} size={18} />
                   </div>
-                  <div className="min-w-0 pr-8">
+                  <div className={`min-w-0 ${active ? 'pr-9' : ''}`}>
                     <div className="flex items-center gap-1">
-                      <span className="truncate text-sm font-black text-[var(--px-head-fg)]">{cls.name}</span>
+                      <span className="truncate text-[13px] font-black text-[var(--px-head-fg)] xl:text-sm">{cls.name}</span>
                       {cls.maxHpBonus && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-rose-400/50 bg-rose-950/75 px-1 py-0.5 text-[10px] font-black leading-none text-rose-200">
                           <span>+{cls.maxHpBonus}</span>
@@ -952,7 +973,7 @@ export function FurryClassSelectModal({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {savedRunSummary && onContinueRun && (
               <button
                 type="button"
@@ -985,4 +1006,7 @@ export function FurryClassSelectModal({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }

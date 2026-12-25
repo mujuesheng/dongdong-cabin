@@ -2368,7 +2368,13 @@ export function CabinPage() {
           resetKey={guideOpen}
           onClose={() => setGuideOpen(false)}
         >
-          <Suspense fallback={<LazyModalFallback label="加载东东小镇漫游指南中..." />}>
+          <Suspense
+            fallback={
+              <LazyModalFallback
+                label={EDITION.isPureGame ? '加载福瑞小镇漫游指南中...' : '加载东东小镇漫游指南中...'}
+              />
+            }
+          >
             <TownGuideModal
               open={guideOpen}
               onClose={() => setGuideOpen(false)}
@@ -2564,6 +2570,19 @@ export function CabinPage() {
         </ErrorBoundary>
       )}
       <FpsCounterBadge />
+      {zone === 'farm' && (
+        <style>{`
+          .world-viewport > [role="status"][aria-live="polite"].safe-pt {
+            top: auto !important;
+            bottom: 3.5rem !important;
+            left: auto !important;
+            right: 0.75rem !important;
+            padding-top: 0 !important;
+            transform: none !important;
+            align-items: flex-end !important;
+          }
+        `}</style>
+      )}
       {zoneLockToast && (
         <div
           key={zoneLockToast.id}

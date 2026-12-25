@@ -1388,7 +1388,7 @@ export function CharacterStudioModal({
             /* ========== TAB 2: PET STUDIO ========== */
             <div className="flex flex-col gap-2 md:min-h-0 md:flex-1 md:flex-row md:gap-2.5 [[data-px-fullscreen=true]_&]:md:gap-5">
               <div className="min-w-0 space-y-2 md:min-h-0 md:w-[280px] md:shrink-0 md:overflow-y-auto md:pr-1 lg:w-[300px] [[data-px-fullscreen=true]_&]:md:w-[360px] [[data-px-fullscreen=true]_&]:lg:w-[400px]">
-                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-52">
+                <div className="px-card flex flex-col items-center bg-gradient-to-b from-[#fef3c7] via-[#fde68a] to-[#c98e5b] p-2.5 [[data-px-fullscreen=true]_&]:p-4 [[data-px-fullscreen=true]_&_canvas]:!h-48 [[data-px-fullscreen=true]_&_canvas]:!w-48">
                   <div className="px-plate mb-1.5 max-w-full truncate text-xs">
                     <PixelUiIcon name="paw" size={12} />
                     <span>{pet.name || '小屋宠物'}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
@@ -919,13 +920,40 @@ export function DungeonCodexModal({
     setEndlessBestFloor(readEndlessBestFloor());
   }, [open]);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
 
-  // Fullscreen-first & IME-safe Escape handling (capture phase so parent never closes Codex early)
+  // Fullscreen-first, effective-z topmost & IME-safe Escape handling (capture phase so parent never closes Codex early)
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
+      const ownDialog = dialogRootRef.current;
+      if (ownDialog) {
+        const getEffectiveZ = (el: HTMLElement): number => {
+          let cur: HTMLElement | null = el;
+          let maxZ = 0;
+          while (cur && cur !== document.body && cur !== document.documentElement) {
+            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+            if (Number.isFinite(z) && z > maxZ) maxZ = z;
+            cur = cur.parentElement;
+          }
+          return maxZ;
+        };
+        const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+          (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+        );
+        const ownIdx = allDialogs.indexOf(ownDialog);
+        if (ownIdx >= 0) {
+          const ownZ = getEffectiveZ(ownDialog);
+          const hasHigherOrLater = allDialogs.some((other, idx) => {
+            if (other === ownDialog) return false;
+            const otherZ = getEffectiveZ(other);
+            return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+          });
+          if (hasHigherOrLater) return;
+        }
+      }
       if (e.isComposing || e.keyCode === 229) {
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -1251,13 +1279,14 @@ export function DungeonCodexModal({
 
   if (!open) return null;
 
-  return (
+  const modalContent = (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       role="dialog"
       aria-modal="true"
       aria-label="地牢图鉴"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-4"
+      className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-3"
       onMouseDown={(e) => {
         e.stopPropagation();
         if (e.target === e.currentTarget) onClose();
@@ -1355,8 +1384,8 @@ export function DungeonCodexModal({
             </div>
           </div>
 
-            {/* ======================== 5-Tab Compact Wrapped Switcher ======================== */}
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-[#DFD6C5] bg-[#F8F3E8] px-3 py-1.5 sm:px-5">
+            {/* ======================== 5-Tab Single-Line Compact Switcher ======================== */}
+            <div className="no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-[#DFD6C5] bg-[#F8F3E8] px-2.5 py-1.5 sm:gap-1.5 sm:px-4">
             {(
               [
                 {
@@ -1404,7 +1433,7 @@ export function DungeonCodexModal({
                   type="button"
                   data-active={active ? 'true' : undefined}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2.5 py-1 text-[11px] transition-colors ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border px-2 py-1 text-[11px] transition-colors sm:px-2.5 ${
                     active
                       ? 'border-[#1E6B52] bg-[#1E6B52] font-semibold text-[#FAF6EE]'
                       : 'border-[#D8CEBC] bg-[#FFFDF8] font-medium text-[#5C5346] hover:border-[#1E6B52] hover:text-[#1F1B16]'
@@ -2412,26 +2441,29 @@ export function DungeonCodexModal({
               </div>
             )}
             </div>
+          </div>
 
-            {/* ======================== Footer Hint ======================== */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DFD6C5] bg-[#F1EADC] px-3.5 py-1.5 text-[11px] font-medium text-[#5C5346] sm:px-5">
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                <span>全职业：</span>
-                {FURRY_CLASSES.map((c, idx) => (
-                  <span key={c.id} className="inline-flex items-center gap-1">
-                    {idx > 0 && <span className="opacity-50">·</span>}
-                    <PixelUiIcon name={CLASS_NAME_MAP[c.id].icon} size={12} />
-                    <span>{c.name}</span>
-                  </span>
-                ))}
-              </span>
-              <span className="font-semibold text-[#1F1B16]">《福瑞的地牢冒险》 · 古籍图鉴</span>
-            </div>
+          {/* ======================== Fixed Bottom Legend / Footer Hint ======================== */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#DFD6C5] bg-[#F1EADC] px-3 py-1.5 text-[11px] font-medium text-[#5C5346] sm:px-4">
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>全职业：</span>
+              {FURRY_CLASSES.map((c, idx) => (
+                <span key={c.id} className="inline-flex items-center gap-1 whitespace-nowrap">
+                  {idx > 0 && <span className="opacity-50">·</span>}
+                  <PixelUiIcon name={CLASS_NAME_MAP[c.id].icon} size={12} />
+                  <span>{c.name}</span>
+                </span>
+              ))}
+            </span>
+            <span className="shrink-0 whitespace-nowrap font-semibold text-[#1F1B16]">《福瑞的地牢冒险》 · 古籍图鉴</span>
           </div>
         </div>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modalContent;
+  return createPortal(modalContent, document.body);
 }
 
 // ============================================================================

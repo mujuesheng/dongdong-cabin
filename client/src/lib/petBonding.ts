@@ -6,6 +6,7 @@
  * from `./townEconomy`.
  */
 
+import { EDITION } from './editionConfig';
 import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
 
 // ---------------------------------------------------------------------------
@@ -243,7 +244,7 @@ export const PET_CARE_ACTIONS: readonly PetCareActionDef[] = [
     cost: 24,
     xp: 120,
     subtitle: '24 蜜罐币 · +120 XP',
-    description: '淋满东东小镇特产槐花蜜的松软松饼蛋糕，奢华级羁绊大餐！',
+    description: `淋满${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}特产槐花蜜的松软松饼蛋糕，奢华级羁绊大餐！`,
     category: 'treat',
     moodAfter: 'ecstatic',
     reactions: [

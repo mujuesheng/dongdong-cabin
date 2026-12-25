@@ -1256,7 +1256,7 @@ export function TownPassportModal({
               <div className="flex items-center justify-between border-b border-[#dfd6c5] pb-2 text-xs font-semibold text-[#786c5c]">
                 <span className="tracking-wider">PAGE 01 · 冒险者档案</span>
                 <span className="font-mono text-[11px] text-[#5c5346] tabular-nums">
-                  NO. DD-{String(profile.totalScore).padStart(3, '0')}
+                  {EDITION.isPureGame ? 'NO. FT-' : 'NO. DD-'}{String(profile.totalScore).padStart(3, '0')}
                 </span>
               </div>
 
@@ -2317,6 +2317,7 @@ export function TownPassportModal({
                                       type="button"
                                       onClick={() => {
                                         soundEngine.playPageTurn();
+                                        onClose();
                                         openMainStoryNode(node.id);
                                       }}
                                       className="inline-flex cursor-pointer items-center gap-1 border border-[#d8cebc] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-semibold text-[#1f1b16] transition-colors hover:border-[#1e6b52] hover:text-[#1e6b52]"
@@ -2478,6 +2479,7 @@ export function TownPassportModal({
                               type="button"
                               onClick={() => {
                                 soundEngine.playPageTurn();
+                                onClose();
                                 openSideQuest(sq.id);
                               }}
                               className={`inline-flex cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-semibold transition-colors ${

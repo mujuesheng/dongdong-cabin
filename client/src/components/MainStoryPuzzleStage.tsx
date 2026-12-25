@@ -983,7 +983,12 @@ const RhythmChimePuzzle: React.FC<{
   const [inputSeq, setInputSeq] = useState<number[]>([]);
   const [mistakeMsg, setMistakeMsg] = useState<string | null>(null);
   const [solved, setSolved] = useState(false);
+  const solvedRef = useRef(false);
   const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    solvedRef.current = solved;
+  }, [solved]);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
@@ -993,7 +998,7 @@ const RhythmChimePuzzle: React.FC<{
   }, []);
 
   const playDemo = useCallback(() => {
-    if (solved) return;
+    if (solvedRef.current) return;
     clearTimers();
     setIsDemoing(true);
     setInputSeq([]);
@@ -1013,7 +1018,7 @@ const RhythmChimePuzzle: React.FC<{
       setIsDemoing(false);
     }, spec.sequence.length * 480 + 260);
     timersRef.current.push(tEnd);
-  }, [clearTimers, solved, spec.sequence]);
+  }, [clearTimers, spec.sequence]);
 
   useEffect(() => {
     playDemo();
@@ -1042,6 +1047,7 @@ const RhythmChimePuzzle: React.FC<{
       const next = [...inputSeq, bellIdx];
       setInputSeq(next);
       if (next.length >= spec.sequence.length) {
+        solvedRef.current = true;
         setSolved(true);
         onSolvedStateChange(true);
         soundEngine.playSecretUnlock();

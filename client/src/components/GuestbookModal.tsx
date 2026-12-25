@@ -18,6 +18,7 @@ import {
   type CharacterConfig,
   type CharacterSpecies,
 } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import {
   getEquippedTitle,
@@ -856,7 +857,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       }}
       role="dialog"
       aria-modal="true"
-      aria-label="东东小屋像素明信片访客留言板"
+      aria-label={EDITION.isPureGame ? '福瑞小镇像素明信片访客留言板' : '东东小屋像素明信片访客留言板'}
     >
       {/* Handcrafted 16-bit Pixel RPG Modal Shell */}
       <div

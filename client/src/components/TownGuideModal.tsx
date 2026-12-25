@@ -738,10 +738,12 @@ export function TownGuideModal({
     if (!open) return;
     setLiveRev((v) => v + 1);
     const bumpLive = () => setLiveRev((v) => v + 1);
+    window.addEventListener('storage', bumpLive);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     return () => {
+      window.removeEventListener('storage', bumpLive);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
@@ -752,6 +754,7 @@ export function TownGuideModal({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
@@ -761,6 +764,7 @@ export function TownGuideModal({
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       e.preventDefault();
@@ -774,8 +778,9 @@ export function TownGuideModal({
 
   const treasureState = useMemo(() => {
     if (!open) return { foundClues: [] as string[], solved: false };
+    void liveRev;
     return loadTreasureHuntState();
-  }, [open]);
+  }, [open, liveRev]);
 
   const liveBuffSnapshot = useMemo(() => {
     if (!open) return null;

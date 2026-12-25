@@ -2876,8 +2876,9 @@ export function HollowDungeonGame({
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || hasExternalDialog()) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         e.preventDefault();
         setMenuOpen(false);
       }
@@ -5288,7 +5289,7 @@ export function HollowDungeonGame({
       }
     }
 
-    setBossPostDraft({
+    const nextDraft = {
       source: opts.source,
       bossName: opts.bossName,
       round: opts.round,
@@ -5300,7 +5301,26 @@ export function HollowDungeonGame({
       talentPicked: null,
       weaponPicked: null,
       replaceSlotIdx: defaultReplaceIdx,
-    });
+    };
+    bossPostDraftRef.current = nextDraft;
+    setBossPostDraft(nextDraft);
+  };
+
+  const sealArenaPlatforms = (rawRoom: RoguelikeRoomDef): DungeonPlatform[] => {
+    const arenaW = rawRoom.width;
+    const arenaH = rawRoom.height;
+    const floorY = arenaH - 48;
+    // Keep varied interior platforms from the generated arena and seal all 4 perimeter walls cleanly
+    const interiorPlatforms: DungeonPlatform[] = rawRoom.platforms.filter(
+      (p) => p.y > 4 && p.y < floorY - 2 && p.x > 2 && p.x + p.w < arenaW - 2
+    );
+    return [
+      { x: 0, y: 0, w: arenaW, h: 24 },
+      { x: 0, y: floorY, w: arenaW, h: 48 },
+      { x: 0, y: 0, w: 28, h: arenaH },
+      { x: arenaW - 28, y: 0, w: 28, h: arenaH },
+      ...interiorPlatforms,
+    ];
   };
 
   const loadBossRushRound = (round: number) => {
@@ -5318,6 +5338,7 @@ export function HollowDungeonGame({
 
     const arenaRoom: RoguelikeRoomDef = {
       ...rawBossRoom,
+      platforms: sealArenaPlatforms(rawBossRoom),
       exits: {},
       connections: {},
       portal: undefined,
@@ -5668,6 +5689,7 @@ export function HollowDungeonGame({
       rawMap.rooms[rawMap.startRoomId];
     const arenaRoom: RoguelikeRoomDef = {
       ...rawBossRoom,
+      platforms: sealArenaPlatforms(rawBossRoom),
       exits: {},
       connections: {},
       portal: undefined,
@@ -5861,18 +5883,7 @@ export function HollowDungeonGame({
     const arenaW = rawBossRoom.width;
     const arenaH = rawBossRoom.height;
     const floorY = arenaH - 48;
-
-    // Keep varied interior platforms from the generated arena and seal all 4 perimeter walls cleanly
-    const interiorPlatforms: DungeonPlatform[] = rawBossRoom.platforms.filter(
-      (p) => p.y > 4 && p.y < floorY - 2 && p.x > 2 && p.x + p.w < arenaW - 2
-    );
-    const sealedPlatforms: DungeonPlatform[] = [
-      { x: 0, y: 0, w: arenaW, h: 24 },
-      { x: 0, y: floorY, w: arenaW, h: 48 },
-      { x: 0, y: 0, w: 28, h: arenaH },
-      { x: arenaW - 28, y: 0, w: 28, h: arenaH },
-      ...interiorPlatforms,
-    ];
+    const sealedPlatforms = sealArenaPlatforms(rawBossRoom);
 
     let arenaEnemies: DungeonEnemySpawn[];
     if (isBossFloor) {
@@ -6647,7 +6658,7 @@ export function HollowDungeonGame({
   // Global Keyboard + Mouse Listeners
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -6677,8 +6688,9 @@ export function HollowDungeonGame({
       }
       // Instant 1-Key Restart ([R] / [Space]) right on Endless Tower defeat overlay!
       if (endlessGameOverRef.current !== null) {
+        if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
         const lk = e.key.toLowerCase();
-        if (lk === 'r' || lk === ' ') {
+        if (lk === 'r' || (lk === ' ' && !target?.closest('button, a, [role="button"]'))) {
           e.preventDefault();
           soundEngine.playSecretUnlock();
           startEndlessTower(classRef.current);
@@ -6719,6 +6731,7 @@ export function HollowDungeonGame({
         return;
       }
       if (k === 'escape') {
+        if (e.repeat) return;
         if (inspectedWeaponIdxRef.current !== null) {
           e.preventDefault();
           setInspectedWeaponIdx(null);
@@ -7378,6 +7391,7 @@ export function HollowDungeonGame({
       }
     ) => {
       const sim = simRef.current;
+      if (en.hp <= 0) return;
       const wasAliveBeforeHit = en.hp > 0;
       const isFirstKill = wasAliveBeforeHit && !sim.killedEnemyIds.has(en.id);
       const tal = talentsRef.current;
@@ -7514,7 +7528,7 @@ export function HollowDungeonGame({
         const wImp = (isCrit ? 0.24 : 0.14) * Math.max(0.45, Math.min(1.6, options?.knockScale ?? 1));
         en.dummyWobbleVel = Math.max(-0.55, Math.min(0.55, (en.dummyWobbleVel ?? 0) + knockDir * wImp));
       }
-      if (en.hp <= 0 && !getBindingRules().noHeal && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
+      if (isFirstKill && en.hp <= 0 && !getBindingRules().noHeal && rBonus.lifestealOnKillChance > 0 && sim.hp < sim.maxHp && Math.random() < rBonus.lifestealOnKillChance) {
         sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         pixelFxRef.current.spawn('heal', sim.px, sim.py - 18, { scale: 0.55, palette: 'heal' });
         spawnText(sim.px, sim.py - 48, '+1 HP', '#34d399', true);
@@ -7867,7 +7881,7 @@ export function HollowDungeonGame({
         spawnText(en.x, en.y - en.h - 22, '背刺!', '#f472b6');
       }
 
-      if (en.hp <= 0) {
+      if (isFirstKill && en.hp <= 0) {
         if (activeHeldQuirk.kind === 'sweetSnack') {
           sim.sweetKillCount += 1;
           if (sim.sweetKillCount % 3 === 0) {
@@ -7909,7 +7923,7 @@ export function HollowDungeonGame({
         }
       }
 
-      if (en.hp <= 0 && en.kind === 'boss') {
+      if (isFirstKill && en.hp <= 0 && en.kind === 'boss') {
         sim.bossHazards = [];
         const map = floorMapRef.current;
         const prog = floorProgressRef.current;
@@ -9857,6 +9871,7 @@ export function HollowDungeonGame({
             soundEngine.playLampSwitch(true);
             addShake(sim.cam, 1.4, 55);
             linkedEnemies.forEach((en, idx) => {
+              if (en.hp <= 0) return;
               const tickDmg = Math.round(effDmg * Math.max(0.65, 1 - idx * 0.07) * 10) / 10;
               damageEnemy(en, tickDmg, curWeapon.colorOuter, knockDir, false, {
                 lightHit: true,
@@ -17911,6 +17926,7 @@ export function HollowDungeonGame({
           hallOfGodsOpenRef.current ||
           trainingPickerOpenRef.current ||
           relicDraftRef.current !== null ||
+          bossPostDraftRef.current !== null ||
           bossRushClearedRef.current ||
           victoryCertRef.current !== null ||
           endlessIntermissionRef.current !== null ||
@@ -17963,6 +17979,7 @@ export function HollowDungeonGame({
               hallOfGodsOpenRef.current ||
               trainingPickerOpenRef.current ||
               relicDraftRef.current !== null ||
+              bossPostDraftRef.current !== null ||
               bossRushClearedRef.current ||
               endlessIntermissionRef.current !== null ||
               endlessGameOverRef.current !== null
@@ -17987,6 +18004,7 @@ export function HollowDungeonGame({
             showCodex ||
             trainingPickerOpen ||
             relicDraftChoices ||
+            bossPostDraft ||
             bossRushInfo.cleared ||
             endlessIntermission ||
             endlessGameOver ||
@@ -19757,9 +19775,8 @@ export function HollowDungeonGame({
         </div>
       )}
 
-      {/* 4-Class Roguelike Start Screen (Cleanly scrollable on mobile phones!) */}
+      {/* 5-Class Roguelike Start Screen (Portaled with built-in mobile scroll support) */}
       {selectedClass === null && (
-        <div className="max-md:[&_[role=dialog]]:items-start max-md:[&_[role=dialog]]:overflow-y-auto max-md:[&_[role=dialog]>div]:my-0 max-md:[&_[role=dialog]>div]:max-h-[94%] max-md:[&_[role=dialog]>div]:overflow-y-auto max-md:[&_[role=dialog]>div>div]:flex-none max-md:[&_[role=dialog]>div>div]:overflow-visible">
           <FurryClassSelectModal
             initialClass={savedRunSummary?.classId ?? classRef.current}
             savedRunSummary={savedRunSummary}
@@ -19782,7 +19799,6 @@ export function HollowDungeonGame({
             onExitToCabin={() => handleExitToCabin(false)}
             suspended={hallOfGodsOpen || victoryCertificate !== null}
           />
-        </div>
       )}
 
       {/* Hall of Gods — 24 Biome Boss Statues Solo Duel Selector */}
@@ -20070,7 +20086,8 @@ export function HollowDungeonGame({
                         type="button"
                         disabled={endlessIntermission.claimed}
                         onClick={() => {
-                          if (endlessIntermission.claimed) return;
+                          if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
+                          endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                           soundEngine.playSecretUnlock();
                           markRelicDiscovered(rel.id);
                           const prevOwned = ownedRelicsRef.current;
@@ -20154,7 +20171,8 @@ export function HollowDungeonGame({
                         type="button"
                         disabled={endlessIntermission.claimed}
                         onClick={() => {
-                          if (endlessIntermission.claimed) return;
+                          if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
+                          endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                           soundEngine.playSecretUnlock();
                           const sim = simRef.current;
                           equipOrDropWeapon(w, `无尽深渊 F${endlessIntermission.clearedFloor} 战利品`, sim.px, sim.py);
@@ -20203,7 +20221,8 @@ export function HollowDungeonGame({
                     type="button"
                     disabled={endlessIntermission.claimed}
                     onClick={() => {
-                      if (endlessIntermission.claimed) return;
+                      if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
+                      endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                       if (getBindingRules().lockStarterWeapon) {
                         soundEngine.playClick();
                         simRef.current.gold += 40;
@@ -20254,8 +20273,11 @@ export function HollowDungeonGame({
                 <button
                   type="button"
                   onClick={() => {
+                    if (!endlessIntermissionRef.current) return;
+                    const nextFloor = endlessIntermissionRef.current.nextFloor;
+                    endlessIntermissionRef.current = null;
                     soundEngine.playSecretUnlock();
-                    advanceEndlessNextFloor(endlessIntermission.nextFloor);
+                    advanceEndlessNextFloor(nextFloor);
                   }}
                   className={`px-btn px-btn-accent px-6 py-2 text-sm ${
                     endlessIntermission.claimed ? 'animate-pulse' : ''
@@ -20504,7 +20526,9 @@ export function HollowDungeonGame({
                           type="button"
                           disabled={disabled}
                           onClick={() => {
-                            if (talentDone) return;
+                            const cur = bossPostDraftRef.current;
+                            if (!cur || cur.talentPicked !== null) return;
+                            bossPostDraftRef.current = { ...cur, talentPicked: tKey };
                             soundEngine.playSecretUnlock();
                             handleInstructorUpgrade(tKey, 0);
                             setBossPostDraft((prev) => (prev ? { ...prev, talentPicked: tKey } : prev));
@@ -20595,6 +20619,9 @@ export function HollowDungeonGame({
                         <button
                           type="button"
                           onClick={() => {
+                            const cur = bossPostDraftRef.current;
+                            if (!cur || cur.weaponPicked !== null) return;
+                            bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
                             soundEngine.playClick();
                             setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
                           }}
@@ -20621,6 +20648,9 @@ export function HollowDungeonGame({
                             key={`${wid}_${idx}`}
                             type="button"
                             onClick={() => {
+                              const cur = bossPostDraftRef.current;
+                              if (!cur || cur.weaponPicked !== null) return;
+                              bossPostDraftRef.current = { ...cur, replaceSlotIdx: idx };
                               soundEngine.playClick();
                               setBossPostDraft((prev) => (prev ? { ...prev, replaceSlotIdx: idx } : prev));
                             }}
@@ -20650,7 +20680,9 @@ export function HollowDungeonGame({
                         type="button"
                         disabled={weaponDone}
                         onClick={() => {
-                          if (weaponDone) return;
+                          const cur = bossPostDraftRef.current;
+                          if (!cur || cur.weaponPicked !== null) return;
+                          bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
                           soundEngine.playClick();
                           simRef.current.gold += 35;
                           setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: 'skip' } : prev));
@@ -20680,15 +20712,18 @@ export function HollowDungeonGame({
                             type="button"
                             disabled={disabled}
                             onClick={() => {
-                              if (weaponDone) return;
+                              const cur = bossPostDraftRef.current;
+                              if (!cur || cur.weaponPicked !== null) return;
+                              bossPostDraftRef.current = { ...cur, weaponPicked: w.id };
                               soundEngine.playSecretUnlock();
                               if (inventoryRef.current.length >= 6) {
-                                setActiveSlot(bossPostDraft.replaceSlotIdx);
-                                activeSlotRef.current = bossPostDraft.replaceSlotIdx;
+                                setActiveSlot(cur.replaceSlotIdx);
+                                activeSlotRef.current = cur.replaceSlotIdx;
                               }
                               const sim = simRef.current;
                               equipOrDropWeapon(w, `首领战利品`, sim.px, sim.py);
                               const equippedSlot = activeSlotRef.current;
+                              bossPostDraftRef.current = { ...cur, weaponPicked: w.id, replaceSlotIdx: equippedSlot };
                               setBossPostDraft((prev) => (prev ? { ...prev, weaponPicked: w.id, replaceSlotIdx: equippedSlot } : prev));
                             }}
                             style={{ borderColor: picked ? '#4ade80' : rm.hex }}
@@ -20748,10 +20783,12 @@ export function HollowDungeonGame({
                     type="button"
                     disabled={!bothReady}
                     onClick={() => {
-                      if (!bothReady) return;
+                      const cur = bossPostDraftRef.current;
+                      if (!cur || cur.talentPicked === null || cur.weaponPicked === null) return;
+                      bossPostDraftRef.current = null;
                       soundEngine.playSecretUnlock();
-                      const src = bossPostDraft.source;
-                      const shouldQueueRelic = Boolean(bossPostDraft.queueRelicDraft);
+                      const src = cur.source;
+                      const shouldQueueRelic = Boolean(cur.queueRelicDraft);
                       setBossPostDraft(null);
                       if (src === 'boss_rush') {
                         advanceBossRushNextRound();
@@ -20840,6 +20877,8 @@ export function HollowDungeonGame({
                       key={rel.id}
                       type="button"
                       onClick={() => {
+                        if (!relicDraftRef.current) return;
+                        relicDraftRef.current = null;
                         soundEngine.playSecretUnlock();
                         markRelicDiscovered(rel.id);
                         const prevOwned = ownedRelicsRef.current;

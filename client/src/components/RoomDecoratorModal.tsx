@@ -720,8 +720,8 @@ export function RoomDecoratorModal({
                       ))}
                     </div>
 
-                    <div className="flex items-center justify-between gap-1 text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:text-[11px]">
-                      <span className="truncate">{preset.subtitle}</span>
+                    <div className="flex items-start justify-between gap-1 text-[10px] leading-snug font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:text-[11px]">
+                      <span className="line-clamp-2 whitespace-normal">{preset.subtitle}</span>
                       <span className="shrink-0 text-[10px] font-black text-[#754a26] opacity-85 group-hover:opacity-100">
                         套用 →
                       </span>
@@ -828,20 +828,20 @@ export function RoomDecoratorModal({
                         </span>
                       </div>
 
-                      <div className="truncate text-[10px] leading-tight font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:whitespace-normal [[data-px-fullscreen=true]_&]:line-clamp-2 [[data-px-fullscreen=true]_&]:text-[11px] [[data-px-fullscreen=true]_&]:leading-snug">
+                      <div className="line-clamp-2 whitespace-normal text-[10px] leading-snug font-semibold text-[#593318] [[data-px-fullscreen=true]_&]:text-[11px]">
                         {theme.desc}
                       </div>
 
                       <div
-                        className={`flex items-center gap-1 truncate border border-[#2a170b] px-1.5 py-0 text-[10px] leading-tight font-bold [[data-px-fullscreen=true]_&]:py-0.5 ${
+                        className={`flex items-start gap-1 border border-[#2a170b] px-1.5 py-0.5 text-[10px] leading-snug font-bold ${
                           isFullMatch
                             ? 'bg-[#fff7d6] text-[#2a170b]'
                             : 'bg-[#f6e6c4] text-[#593318]'
                         }`}
                         title={`8件套专属配乐：${themeTrack.title}`}
                       >
-                        <PixelUiIcon name="music" size={10} />
-                        <span className="truncate">
+                        <PixelUiIcon name="music" size={10} className="mt-0.5 shrink-0" />
+                        <span className="line-clamp-2 whitespace-normal break-words">
                           {theme.id === 'stardew' ? '初始曲：' : '专属曲：'}
                           {themeTrack.title}
                         </span>

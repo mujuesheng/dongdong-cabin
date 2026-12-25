@@ -246,21 +246,29 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
 };
 
-const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => ({
-  id: `zone:${z.id}`,
-  kind: 'zone',
-  zone: z.id,
-  title: z.name,
-  subtitle: z.desc,
-  category: '地区传送',
-  badge: ZONE_EXTRA_KEYWORDS[z.id].badge,
-  keywords: `${z.id} ${z.name} ${z.desc} ${z.group} ${ZONE_EXTRA_KEYWORDS[z.id].keywords}`,
-  ...(z.id === 'arcade'
-    ? {
-        primaryAliases: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
-      }
-    : {}),
-}));
+const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
+  const subtitle =
+    z.id === 'yard'
+      ? EDITION.isPureGame
+        ? '温暖小木屋正门与信箱'
+        : '东东的小木屋正门与信箱'
+      : z.desc;
+  return {
+    id: `zone:${z.id}`,
+    kind: 'zone',
+    zone: z.id,
+    title: z.name,
+    subtitle,
+    category: '地区传送',
+    badge: ZONE_EXTRA_KEYWORDS[z.id].badge,
+    keywords: `${z.id} ${z.name} ${subtitle} ${z.group} ${ZONE_EXTRA_KEYWORDS[z.id].keywords}`,
+    ...(z.id === 'arcade'
+      ? {
+          primaryAliases: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
+        }
+      : {}),
+  };
+});
 
 function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
   if (entry.kind === 'return_title') {
@@ -1136,7 +1144,7 @@ export function CommandPaletteModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-3 pt-5 sm:pt-7"
+      className="fixed inset-0 z-[80] flex items-start justify-center bg-black/60 px-3 pt-5 sm:pt-7"
     >
       <div
         data-no-fullscreen="true"

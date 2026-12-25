@@ -820,6 +820,19 @@ export function completeStoryNode(
     rewardedSet.has(id),
   );
 
+  const needsDefaultFinaleEnding =
+    node.id === 'q06_6' && prev.unlockedEndings.length === 0;
+  const nextUnlockedEndings: StoryEndingId[] = needsDefaultFinaleEnding
+    ? ['ending_true_404']
+    : prev.unlockedEndings;
+  const nextActiveEnding: StoryEndingId | null = needsDefaultFinaleEnding
+    ? 'ending_true_404'
+    : prev.activeEnding;
+  const nextStoryFlags =
+    needsDefaultFinaleEnding && !prev.storyFlags.includes('ending_true_404')
+      ? [...prev.storyFlags, 'ending_true_404']
+      : prev.storyFlags;
+
   const nextState = saveMainStoryState({
     ...prev,
     version: 2,
@@ -828,6 +841,9 @@ export function completeStoryNode(
     choices: nextChoices,
     metCharacterIds: Array.from(metSet),
     finaleTitleUnlocked: prev.finaleTitleUnlocked || node.id === 'q06_6',
+    storyFlags: nextStoryFlags,
+    unlockedEndings: nextUnlockedEndings,
+    activeEnding: nextActiveEnding,
     lastUpdatedAt: Date.now(),
   });
 

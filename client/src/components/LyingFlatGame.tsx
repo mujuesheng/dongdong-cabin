@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import type { CharacterConfig } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import type { WorldZone } from '../lib/world';
 import {
   BED_LEVELS,
@@ -558,7 +559,7 @@ function createFreshSimulation(
   const playerId = 'occ_player';
   const playerOcc: DormOccupant = {
     id: playerId,
-    name: character.nickname || '东东',
+    name: EDITION.isPureGame && (!character.nickname || character.nickname === '东东') ? '福瑞旅人' : (character.nickname || '东东'),
     emoji: '◆',
     species: mapCharacterToFurrySpecies(character),
     furColor: character.hairColor || '#f59e0b',
@@ -5159,7 +5160,7 @@ export function LyingFlatGame({
           handleHunterSkillR();
           return;
         }
-        if (e.code === 'Space' && !e.repeat) {
+        if (e.code === 'Space' && !isInteractiveTarget && !e.repeat) {
           e.preventDefault();
           triggerHunterLungeScratch();
           return;
@@ -7423,14 +7424,14 @@ export function LyingFlatGame({
           />
         )}
 
-        {/* Lobby Overlay (compact-adaptive on mobile landscape screens!) */}
+        {/* Lobby Overlay (compact-adaptive on 16:9 stages & mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
-          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#06050c]/80 p-2 sm:p-3 [@media(max-height:540px)]:items-start [@media(max-height:540px)]:p-1.5">
-            <div className="px-modal my-auto flex max-h-[calc(100%-8px)] w-full max-w-4xl flex-col overflow-hidden">
-              <div className="px-modal-head shrink-0 flex-nowrap px-4 py-2 sm:px-5">
+          <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2">
+            <div className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden">
+              <div className="px-modal-head shrink-0 flex-nowrap px-3 py-1.5 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
-                  <PixelUiIcon name="star" size={18} />
-                  <h2 className="truncate text-base font-black tracking-wide text-[var(--px-head-fg)] sm:text-lg">
+                  <PixelUiIcon name="star" size={16} />
+                  <h2 className="truncate text-sm font-black tracking-wide text-[var(--px-head-fg)] sm:text-base">
                     灵夜宿舍防线 · 午夜寝室守卫战
                   </h2>
                 </div>
@@ -7453,36 +7454,36 @@ export function LyingFlatGame({
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 text-center sm:px-4 sm:py-2.5 [@media(max-height:540px)]:p-2">
-                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black sm:gap-2 sm:text-xs">
-                  <span className="px-plate text-amber-200">
-                    <PixelUiIcon name="honey" size={14} />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1.5 text-center sm:px-3.5 sm:py-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black">
+                  <span className="px-plate !py-0.5 text-amber-200">
+                    <PixelUiIcon name="honey" size={13} />
                     {shop.honeyCoins}
                   </span>
-                  <span className="px-plate text-emerald-200">
-                    <PixelUiIcon name="trophy" size={14} />
+                  <span className="px-plate !py-0.5 text-emerald-200">
+                    <PixelUiIcon name="trophy" size={13} />
                     胜场 {shop.wins}
                   </span>
-                  <span className="px-plate text-fuchsia-200">
-                    <PixelUiIcon name="sword" size={14} />
+                  <span className="px-plate !py-0.5 text-fuchsia-200">
+                    <PixelUiIcon name="sword" size={13} />
                     最高 {shop.bestWave} 波
                   </span>
-                  <span className={`px-plate ${equippedSkinSpec.badgeClass}`}>
-                    <PixelUiIcon name="dressup" size={14} />
+                  <span className={`px-plate !py-0.5 ${equippedSkinSpec.badgeClass}`}>
+                    <PixelUiIcon name="dressup" size={13} />
                     {equippedSkinSpec.name}
                   </span>
                 </div>
 
                 {/* Map Selector */}
-                <div className="mt-2 text-left">
-                  <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-black text-violet-200">
-                    <span className="inline-flex items-center gap-1.5">
-                      <PixelUiIcon name="map" size={14} />
+                <div className="mt-1.5 text-left">
+                  <div className="mb-0.5 flex items-center justify-between px-0.5 text-[10.5px] font-black text-violet-200">
+                    <span className="inline-flex items-center gap-1">
+                      <PixelUiIcon name="map" size={13} />
                       <span>选择宿舍地图</span>
                     </span>
-                    <span className="text-[11px] font-semibold text-[var(--px-muted)]">实时预览</span>
+                    <span className="text-[10.5px] font-semibold text-[var(--px-muted)]">实时预览</span>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                     {DORM_MAPS.map((m) => {
                       const active = selectedMapId === m.id;
                       const mastery = mapMastery[m.id];
@@ -7494,16 +7495,16 @@ export function LyingFlatGame({
                           key={m.id}
                           type="button"
                           onClick={() => handleSelectMap(m.id)}
-                          className={`px-card flex flex-col justify-between gap-1.5 px-2.5 py-2 text-left transition ${
+                          className={`px-card flex flex-col justify-between gap-1 px-2 py-1.5 text-left transition ${
                             active
                               ? '!border-emerald-400 brightness-115'
                               : 'opacity-85 hover:opacity-100 hover:brightness-108'
                           }`}
                         >
-                          <div className="space-y-1">
+                          <div className="space-y-0.5">
                             <div className="flex flex-wrap items-center justify-between gap-1">
                               <span
-                                className={`inline-flex shrink-0 items-center rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[11px] font-black leading-none ${
+                                className={`inline-flex shrink-0 items-center rounded-[2px] border border-[var(--px-ink)] px-1.5 py-0.5 text-[10.5px] font-black leading-none ${
                                   active
                                     ? 'bg-emerald-400 text-slate-950'
                                     : 'bg-[var(--px-badge-bg)] text-violet-200'
@@ -7518,21 +7519,21 @@ export function LyingFlatGame({
                                   m.badge
                                 )}
                               </span>
-                              <span className="shrink-0 font-mono text-[11px] font-bold text-slate-300">
+                              <span className="shrink-0 font-mono text-[10.5px] font-bold text-slate-300">
                                 {m.roomCount}间
                               </span>
                             </div>
-                            <div className="flex items-start gap-1.5 text-[13px] leading-snug font-black text-white">
-                              <span className="mt-0.5 shrink-0">
-                                <PixelUiIcon name="map" size={14} />
+                            <div className="flex items-center gap-1 text-xs leading-tight font-black text-white">
+                              <span className="shrink-0">
+                                <PixelUiIcon name="map" size={13} />
                               </span>
-                              <span className="min-w-0 break-words">{m.name}</span>
+                              <span className="min-w-0 truncate">{m.name}</span>
                             </div>
-                            <div className="truncate text-[11px] leading-snug text-[var(--px-muted)]">
+                            <div className="truncate text-[10.5px] leading-tight text-[var(--px-muted)]">
                               {m.subtitle}
                             </div>
                           </div>
-                          <div className="flex items-center justify-between gap-1.5 border-t border-white/10 pt-1 text-[11px] font-bold tabular-nums">
+                          <div className="flex items-center justify-between gap-1 border-t border-white/10 pt-0.5 text-[10.5px] font-bold tabular-nums">
                             <span className="inline-flex items-center gap-1">
                               <span
                                 className="inline-flex items-center gap-0.5 tracking-tight"
@@ -7571,88 +7572,88 @@ export function LyingFlatGame({
                   </div>
                 </div>
 
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                   <button
                     type="button"
                     onClick={() => startGame('classic')}
-                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-emerald-400 !bg-emerald-950/75 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-emerald-200">
-                      <PixelUiIcon name="shield" size={16} />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-200 sm:text-[13px]">
+                      <PixelUiIcon name="shield" size={14} />
                       <span>经典防守</span>
                     </div>
-                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-emerald-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-emerald-100/85">
                       坚守 3 分钟到天亮或反杀猛鬼，与 6 名舍友并肩守夜
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('endless')}
-                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-fuchsia-400 !bg-fuchsia-950/70 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-fuchsia-200">
-                      <PixelUiIcon name="sword" size={16} />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-fuchsia-200 sm:text-[13px]">
+                      <PixelUiIcon name="sword" size={14} />
                       <span>无尽狂潮</span>
                     </div>
-                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-fuchsia-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-fuchsia-100/85">
                       逐波迎战狂潮猛鬼，极限塔防爽刷蜜罐币
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => startGame('hunter')}
-                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-3 py-2 text-left transition hover:-translate-y-0.5 hover:brightness-115"
+                    className="px-card flex flex-col justify-between !border-rose-400 !bg-rose-950/80 px-2.5 py-1.5 text-left transition hover:-translate-y-0.5 hover:brightness-115"
                   >
-                    <div className="inline-flex items-center gap-1.5 text-sm font-black text-rose-200">
-                      <PixelUiIcon name="skull" size={16} />
+                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-rose-200 sm:text-[13px]">
+                      <PixelUiIcon name="skull" size={14} />
                       <span>猎梦者模式</span>
                     </div>
-                    <div className="mt-0.5 text-[11px] leading-snug font-bold text-rose-100/85">
+                    <div className="mt-0.5 line-clamp-2 text-[10.5px] leading-tight font-bold text-rose-100/85">
                       扮演猛鬼释放 Q/E/R 技能，天亮前攻破全部 7 间宿舍
                     </div>
                   </button>
                 </div>
+              </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShopTab('perks');
-                      setShopOpen(true);
-                    }}
-                    className="px-btn px-btn-accent"
-                  >
-                    <PixelUiIcon name="honey" size={14} />
-                    蜜罐商店
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShopTab('skins');
-                      setShopOpen(true);
-                    }}
-                    className="px-btn"
-                  >
-                    <PixelUiIcon name="dressup" size={14} />
-                    <span>皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCodexOpen(true)}
-                    className="px-btn"
-                  >
-                    <PixelUiIcon name="book" size={14} />
-                    建筑百科
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleExitToCabin}
-                    className="px-btn"
-                  >
-                    <PixelUiIcon name="hall" size={14} />
-                    返回
-                  </button>
-                </div>
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-black/25 px-3 py-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShopTab('perks');
+                    setShopOpen(true);
+                  }}
+                  className="px-btn px-btn-accent !min-h-[28px] !py-1 text-xs"
+                >
+                  <PixelUiIcon name="honey" size={13} />
+                  蜜罐商店
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShopTab('skins');
+                    setShopOpen(true);
+                  }}
+                  className="px-btn !min-h-[28px] !py-1 text-xs"
+                >
+                  <PixelUiIcon name="dressup" size={13} />
+                  <span>皮肤 ({shop.ownedSkins.length}/{DORM_SKINS.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCodexOpen(true)}
+                  className="px-btn !min-h-[28px] !py-1 text-xs"
+                >
+                  <PixelUiIcon name="book" size={13} />
+                  建筑百科
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExitToCabin}
+                  className="px-btn !min-h-[28px] !py-1 text-xs"
+                >
+                  <PixelUiIcon name="hall" size={13} />
+                  返回
+                </button>
               </div>
             </div>
           </div>

@@ -93,6 +93,15 @@ export const SLOT_PRESERVED_PREF_KEYS = [
 
 const SLOT_EXTRA_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_EXTRA_KEYS);
 const SLOT_PRESERVED_PREF_KEY_SET: ReadonlySet<string> = new Set<string>(SLOT_PRESERVED_PREF_KEYS);
+const PASSIVE_BOOT_ONLY_KEYS: ReadonlySet<string> = new Set<string>([
+  'dongdong_seen_unlocked_ach_v1',
+  'dongdong_menu_badge_dismissed_v1',
+  'dongdong_town_season_v1',
+]);
+
+function hasMeaningfulLegacySaveData(data: Record<string, string>): boolean {
+  return Object.keys(data).some((key) => !PASSIVE_BOOT_ONLY_KEYS.has(key));
+}
 
 function isSlotManagedKey(key: string): boolean {
   if (SLOT_PRESERVED_PREF_KEY_SET.has(key)) return false;
@@ -451,7 +460,7 @@ export function ensureSlotsInitialized(): void {
   if (anySlotHasData) return;
 
   const liveData = collectLiveDongdongData();
-  if (Object.keys(liveData).length > 0) {
+  if (hasMeaningfulLegacySaveData(liveData)) {
     setActiveSlotPointer(1);
     const updatedAt = Date.now();
     const meta = buildSummaryFromLive(1, liveData, updatedAt);
@@ -496,16 +505,20 @@ export function saveActiveSlotSnapshot(options?: { allowCreateIfEmpty?: boolean 
 }
 
 /**
- * Ensures slots are initialized and the active slot snapshot is fresh,
+ * Ensures slots are initialized and the active slot snapshot is fresh (unless `readOnly: true`),
  * then returns summaries for slots 1, 2, and 3.
  */
-export function listSaveSlots(): [SaveSlotSummary, SaveSlotSummary, SaveSlotSummary] {
-  ensureSlotsInitialized();
-  const activeSlot = getActiveSlotId();
-  if (readSlotEnvelope(activeSlot) !== null) {
-    const liveData = collectLiveDongdongData();
-    if (Object.keys(liveData).length > 0) {
-      saveActiveSlotSnapshot();
+export function listSaveSlots(options?: {
+  readOnly?: boolean;
+}): [SaveSlotSummary, SaveSlotSummary, SaveSlotSummary] {
+  if (!options?.readOnly) {
+    ensureSlotsInitialized();
+    const activeSlot = getActiveSlotId();
+    if (readSlotEnvelope(activeSlot) !== null) {
+      const liveData = collectLiveDongdongData();
+      if (Object.keys(liveData).length > 0) {
+        saveActiveSlotSnapshot();
+      }
     }
   }
 

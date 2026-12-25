@@ -2071,7 +2071,34 @@ export function PixelOutdoorWorld({
     };
     npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
     const id = window.setInterval(() => {
-      npcsRef.current = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
+      const freshNpcs = clampZoneNpcsInBounds(createZoneNpcs(zone, skyMode, opts), zone, skyMode);
+      const prevById = new Map(npcsRef.current.map((npc) => [npc.id, npc]));
+      npcsRef.current = clampZoneNpcsInBounds(
+        freshNpcs.map((fresh) => {
+          const existing = prevById.get(fresh.id);
+          if (!existing) return fresh;
+          return {
+            ...fresh,
+            x: existing.x,
+            y: existing.y,
+            facing: existing.facing,
+            walkPhase: existing.walkPhase,
+            targetX: existing.targetX,
+            targetY: existing.targetY,
+            curSpeed: existing.curSpeed,
+            dir: existing.dir,
+            pauseTimer: existing.pauseTimer,
+            stuckTime: existing.stuckTime,
+            idlePose: existing.idlePose,
+            reactPose: existing.reactPose,
+            reactUntilMs: existing.reactUntilMs,
+            followActive: existing.followActive,
+            followSide: existing.followSide,
+          };
+        }),
+        zone,
+        skyMode
+      );
     }, 55000);
     return () => window.clearInterval(id);
   }, [zone, skyMode, character.species]);
@@ -5626,6 +5653,7 @@ export function PixelOutdoorWorld({
                     const dotY = ty + boxH / 2;
                     return (
                       <g
+                        data-outdoor-tag="true"
                         className="anim-bob cursor-pointer"
                         onMouseEnter={() => setHovered('dockedTrain')}
                         onMouseLeave={() => setHovered(null)}

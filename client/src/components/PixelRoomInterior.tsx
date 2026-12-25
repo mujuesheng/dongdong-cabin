@@ -665,7 +665,10 @@ export function PixelRoomInterior({
   const [chestModalOpen, setChestModalOpen] = useState(false);
   const [journalOpen, setJournalOpen] = useState(false);
   const [chestCode, setChestCode] = useState(['0', '0', '0']);
-  const [chestUnlocked, setChestUnlocked] = useState(false);
+  const [chestUnlocked, setChestUnlocked] = useState(() => explored.includes('chest'));
+  useEffect(() => {
+    setChestUnlocked(explored.includes('chest'));
+  }, [explored]);
   const [chestShake, setChestShake] = useState(false);
   const [flowerBloom] = useState(1);
   const [observatoryOpen, setObservatoryOpen] = useState(false);
@@ -1894,6 +1897,7 @@ export function PixelRoomInterior({
         pathQueueRef.current = [];
         keysRef.current.add(k);
       } else if ((k === 'e' || k === ' ' || k === 'enter') && h.nearbyId) {
+        if (e.repeat) return;
         if (
           (k === ' ' || k === 'enter') &&
           targetEl &&
@@ -2837,21 +2841,12 @@ export function PixelRoomInterior({
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
-    if (resting) setResting(false);
-    clearActiveAction();
-    const svg = e.currentTarget.ownerSVGElement;
-    if (!svg) return;
-    const pt = svg.createSVGPoint();
-    pt.x = e.clientX;
-    pt.y = e.clientY;
-    const ctm = svg.getScreenCTM();
-    if (!ctm) return;
-    const loc = pt.matrixTransform(ctm.inverse());
-
+  const tryInteractIndoorActor = (locX: number, locY: number): boolean => {
     // Check if user clicked on 脆脆鲨 (CuiCuiSha) inside the cabin!
     const cs = cuicuishaRef.current;
-    if (cs.active && Math.hypot(loc.x - cs.x, loc.y - (cs.y - 22)) < 28) {
+    if (cs.active && Math.hypot(locX - cs.x, locY - (cs.y - 22)) < 28) {
+      if (resting) setResting(false);
+      clearActiveAction();
       const av = avatarRef.current;
       cs.facing = av.x < cs.x ? 'left' : 'right';
       cs.moving = false;
@@ -2865,12 +2860,14 @@ export function PixelRoomInterior({
       setCsLineIdx(-1);
       setCsCuddleNote(null);
       setCsDialogOpen(true);
-      return;
+      return true;
     }
 
     // Check if user clicked on 东东 (Dongdong) inside the cabin!
     const dd = dongdongRef.current;
-    if (dd.active && Math.hypot(loc.x - dd.x, loc.y - (dd.y - 22)) < 28) {
+    if (dd.active && Math.hypot(locX - dd.x, locY - (dd.y - 22)) < 28) {
+      if (resting) setResting(false);
+      clearActiveAction();
       const av = avatarRef.current;
       dd.facing = av.x < dd.x ? 'left' : 'right';
       dd.moving = false;
@@ -2883,13 +2880,51 @@ export function PixelRoomInterior({
       setDdLineIdx(-1);
       setDdCuddleNote(null);
       setDdDialogOpen(true);
-      return;
+      return true;
     }
 
     // Check if user clicked on the roaming pet!
     const petPos = petRef.current;
-    if (Math.hypot(loc.x - petPos.x, loc.y - (petPos.y - 12)) < 26) {
+    if (Math.hypot(locX - petPos.x, locY - (petPos.y - 12)) < 26) {
+      if (resting) setResting(false);
+      clearActiveAction();
       triggerHotspot('cat', false);
+      return true;
+    }
+
+    return false;
+  };
+
+  const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
+    const targetEl = e.target as Element | null;
+    // Explicit clickable floating tag pills always keep top priority
+    if (targetEl?.closest?.('[data-indoor-tag="true"]')) return;
+    const ctm = e.currentTarget.getScreenCTM();
+    if (!ctm) return;
+    const pt = e.currentTarget.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const loc = pt.matrixTransform(ctm.inverse());
+    // Roaming 脆脆鲨 / 东东 / pet ALWAYS win over underlying furniture hitboxes!
+    if (tryInteractIndoorActor(loc.x, loc.y)) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+
+  const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (resting) setResting(false);
+    clearActiveAction();
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const loc = pt.matrixTransform(ctm.inverse());
+
+    if (tryInteractIndoorActor(loc.x, loc.y)) {
       return;
     }
 
@@ -2953,7 +2988,12 @@ export function PixelRoomInterior({
           style={{ imageRendering: 'pixelated' }}
         />
 
-        <svg viewBox="0 0 640 360" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        <svg
+          viewBox="0 0 640 360"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+          onClickCapture={handleStageSvgClickCapture}
+        >
           {/* Floor click-to-walk & click-to-pet */}
           <rect x="0" y="192" width="640" height="168" fill="transparent" onClick={handleFloorClick} className="cursor-pointer" />
 
@@ -3012,6 +3052,7 @@ export function PixelRoomInterior({
                 return (
                   <g
                     key={tag.id}
+                    data-indoor-tag="true"
                     className="cursor-pointer"
                     onMouseEnter={() => setHoveredId(tag.id)}
                     onMouseLeave={() => setHoveredId(null)}
@@ -3085,6 +3126,7 @@ export function PixelRoomInterior({
               return (
                 <g
                   key={tag.id}
+                  data-indoor-tag="true"
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredId(tag.id)}
                   onMouseLeave={() => setHoveredId(null)}
@@ -3160,6 +3202,7 @@ export function PixelRoomInterior({
             room === 'living' &&
             !visibleTags.some((t) => t.id === 'mural') && (
               <g
+                data-indoor-tag="true"
                 className="cursor-pointer opacity-90 hover:opacity-100"
                 onMouseEnter={() => setHoveredId('mural')}
                 onMouseLeave={() => setHoveredId(null)}
@@ -3178,7 +3221,11 @@ export function PixelRoomInterior({
             )}
 
           {resting && (
-            <g className="anim-bob cursor-pointer" onClick={() => triggerHotspot('bed', false)}>
+            <g
+              data-indoor-tag="true"
+              className="anim-bob cursor-pointer"
+              onClick={() => triggerHotspot('bed', false)}
+            >
               <rect x="546" y="106" width="54" height="12" rx="0" fill="#fde047" stroke="#593318" strokeWidth="0.9" />
               <polygon points="552,110 554,112 552,114 550,112" fill="#593318" shapeRendering="crispEdges" />
               <rect x="551.35" y="111.35" width="1.3" height="1.3" fill="#fff7dc" shapeRendering="crispEdges" />

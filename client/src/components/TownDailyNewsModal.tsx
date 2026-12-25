@@ -708,7 +708,7 @@ const TOWN_SECRET_ENTRIES: readonly TownSecretEntry[] = [
     icon: 'door',
     title: '阁楼 404 幽灵奇异门',
     tag: '神秘彩蛋',
-    body: '推开小屋二楼阁楼角落那扇若隐若现的「404 奇异门」，仿佛踏入程序员午夜调试时的像素异空间——小心门缝里探出的神秘注视与意想不到的彩蛋页面！',
+    body: '推开小屋二楼阁楼角落那扇若隐若现的「404 奇异门」，仿佛踏入星雾笼罩的午夜像素异空间——小心门缝里探出的神秘注视与意想不到的彩蛋页面！',
     hint: '小贴士：胆子大的冒险者不妨在夜深人静时去二楼阁楼亲自敲门一探究竟。',
     jumpZone: 'loft',
     jumpLabel: '去二楼阁楼',
@@ -1019,6 +1019,7 @@ export function TownDailyNewsModal({
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();

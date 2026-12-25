@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Clock,
@@ -155,7 +156,7 @@ export const MYSTERY_MINIGAME_META: Record<MysteryMinigameId, MinigameMeta> = {
     chapterTag: '暴风雪山庄',
     accentBorder: 'border-amber-400/50',
     accentBadge: 'bg-amber-500/15 text-amber-200 border-amber-400/40',
-    accentGlow: 'from-slate-900/80 via-[#1a1513] to-[#120f0e]',
+    accentGlow: 'from-[#1f1916]/85 via-[#1a1513] to-[#120f0e]',
     helperTip: '点击拔出金簪后顺时针拖动分针到午夜 00:00，再把三张物证卡放入对应时段。',
   },
   k404_pocketwatch_rewind: {
@@ -584,13 +585,30 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function getEffectiveDialogZIndex(el: HTMLElement): number {
+  let cur: HTMLElement | null = el;
+  let maxZ = 0;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z) && z > maxZ) maxZ = z;
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
 function isTopmostDialog(rootEl: HTMLElement | null): boolean {
   if (!rootEl) return true;
   const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
+    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0,
   );
   const ownIdx = dialogs.indexOf(rootEl);
-  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveDialogZIndex(rootEl);
+  return !dialogs.some((other, idx) => {
+    if (other === rootEl) return false;
+    const otherZ = getEffectiveDialogZIndex(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
 }
 
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
@@ -1409,6 +1427,9 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         return;
       }
       if (e.code === 'Space') {
+        if ((e.target as HTMLElement | null)?.closest?.('button, a[href], summary, [role="button"]')) {
+          return;
+        }
         e.preventDefault();
         handleEngageRatchet();
       }
@@ -3926,7 +3947,7 @@ export const K404PocketwatchRewindGame: React.FC<MinigameInnerProps> = ({ onSucc
           className={`px-3.5 py-1.5 rounded-none border-2 font-mono text-sm font-bold flex items-center gap-1.5 tabular-nums ${
             isBroken
               ? 'bg-emerald-950/60 border-emerald-400/60 text-emerald-200'
-              : 'bg-slate-950/80 border-red-500/45 text-red-200'
+              : 'bg-[#130b0f]/85 border-red-500/45 text-red-200'
           }`}
         >
           <Clock className="w-3.5 h-3.5" />
@@ -5653,7 +5674,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
 
                   {/* Interactive Vertical Fader Rail (Pointer-Captured Drag) */}
                   <div
-                    className="relative w-12 h-[min(136px,24vh)] min-h-[104px] rounded-none bg-slate-950 border border-slate-700/90 touch-none select-none cursor-ns-resize overflow-hidden"
+                    className="relative w-12 h-[min(136px,24vh)] min-h-[104px] rounded-none bg-[#09110e] border border-emerald-900/85 touch-none select-none cursor-ns-resize overflow-hidden"
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -5821,7 +5842,7 @@ export const ManorRhymeCipherGame: React.FC<MinigameInnerProps> = ({ onSuccess }
                   ? 'border-red-500 bg-red-950/80 text-red-100 scale-95'
                   : isPicked
                   ? 'border-emerald-400/80 bg-emerald-950/45 text-emerald-100'
-                  : 'border-amber-500/35 bg-slate-950/75 hover:border-amber-300/80 hover:bg-amber-950/30 text-amber-50'
+                  : 'border-amber-500/35 bg-[#120c0f]/80 hover:border-amber-300/80 hover:bg-amber-950/30 text-amber-50'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -6012,10 +6033,10 @@ export const ShipMorseLampGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
       <div
         className={`w-28 h-28 rounded-full border-4 flex flex-col items-center justify-center transition-all duration-100 ${
           lampLit !== 'none'
-            ? 'border-amber-200 bg-amber-300 text-slate-950 scale-105'
+            ? 'border-amber-200 bg-amber-300 text-[#140e06] scale-105'
             : errorFlash
             ? 'border-rose-500 bg-rose-950 text-rose-200'
-            : 'border-sky-400/50 bg-slate-950 text-sky-200'
+            : 'border-sky-400/50 bg-[#08101c] text-sky-200'
         }`}
       >
         <Radio className="w-8 h-8" />
@@ -6340,11 +6361,11 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     }
   };
 
-  return (
+  const modalContent = (
     <div
       ref={dialogRootRef}
       data-px-theme="mystery"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 [@media(min-height:680px)]:p-4"
+      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-[#080612]/85 p-2 [@media(min-height:680px)]:p-4"
       style={
         {
           '--px-ink': '#090714',
@@ -6479,7 +6500,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
 
         {/* Celebratory Completion Stamp Overlay */}
         {completedBanner && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950/88 animate-fadeIn">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#080612]/88 animate-fadeIn">
             <div className="px-7 py-5 border-2 border-amber-300 bg-[#1a132c] text-center shadow-[inset_0_2px_0_rgba(253,224,71,0.28),5px_5px_0_#090714]">
               <CheckCircle2 className="w-11 h-11 text-emerald-300 mx-auto mb-2" />
               <div className="text-lg font-extrabold text-amber-100 tracking-wider">机关校准完成！</div>
@@ -6490,6 +6511,8 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 
 export default MysteryMinigameModal;
