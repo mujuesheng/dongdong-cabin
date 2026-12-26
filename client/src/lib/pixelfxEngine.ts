@@ -344,6 +344,7 @@ export class PixelFxManager {
    * or direct canvas coordinates (drawn via `render(ctx)`).
    */
   spawn(id: PixelFxId, x: number, y: number, opts: PixelFxSpawnOptions = {}): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     const mod = FX_REGISTRY[id];
     if (!mod) return;
 
@@ -355,13 +356,17 @@ export class PixelFxManager {
     const originX = Math.min(w - 1, Math.max(0, Math.round(rawOx)));
     const originY = Math.min(h - 1, Math.max(0, Math.round(rawOy)));
     const placedOriginX = opts.flip ? Math.max(0, Math.min(w - 1, w - originX)) : originX;
+    const safeLight =
+      typeof opts.light === 'number' && Number.isFinite(opts.light)
+        ? Math.max(0, opts.light)
+        : 0.95;
 
     const fxOpts: Record<string, unknown> = {
       ...(opts.extra ?? {}),
       x: placedOriginX,
       y: originY,
       flip: Boolean(opts.flip),
-      light: opts.light ?? 0.95,
+      light: safeLight,
       seed: opts.seed ?? ((seedCounter = (seedCounter * 1664525 + 1013904223) >>> 0) % 99991) + 1,
     };
 
@@ -404,8 +409,28 @@ export class PixelFxManager {
         }
       }
       const naturalDur = Math.max(0.45, Math.min(4.2, (mod.meta?.duration ?? 1.4) + 0.15));
-      const stopAfter = opts.maxDuration ? Math.max(0.2, opts.maxDuration) : Infinity;
-      const maxAge = opts.maxDuration ? Math.min(naturalDur, opts.maxDuration + 0.32) : naturalDur;
+      const hasMaxDur =
+        typeof opts.maxDuration === 'number' &&
+        Number.isFinite(opts.maxDuration) &&
+        opts.maxDuration > 0;
+      const stopAfter = hasMaxDur ? Math.max(0.2, opts.maxDuration!) : Infinity;
+      const maxAge = hasMaxDur ? Math.min(naturalDur, opts.maxDuration! + 0.32) : naturalDur;
+      const safeScale =
+        typeof opts.scale === 'number' && Number.isFinite(opts.scale)
+          ? Math.max(0.05, opts.scale)
+          : 1;
+      const safeRotateRad =
+        typeof opts.rotateRad === 'number' && Number.isFinite(opts.rotateRad)
+          ? opts.rotateRad
+          : 0;
+      const safeSpeed =
+        typeof opts.speed === 'number' && Number.isFinite(opts.speed)
+          ? Math.max(0.35, opts.speed)
+          : 1.15;
+      const safeAlpha =
+        typeof opts.alpha === 'number' && Number.isFinite(opts.alpha)
+          ? Math.max(0, Math.min(1, opts.alpha))
+          : 1;
       this.active.push({
         id,
         instance,
@@ -415,12 +440,12 @@ export class PixelFxManager {
         h,
         originX: placedOriginX,
         originY,
-        scale: opts.scale ?? 1,
+        scale: safeScale,
         flip: Boolean(opts.flip),
-        rotateRad: opts.rotateRad ?? 0,
-        speed: Math.max(0.35, opts.speed ?? 1.15),
-        alpha: opts.alpha ?? 1,
-        lightK: opts.light ?? 0.95,
+        rotateRad: safeRotateRad,
+        speed: safeSpeed,
+        alpha: safeAlpha,
+        lightK: safeLight,
         stopAfter,
         stopped: false,
         maxAge,
@@ -434,11 +459,16 @@ export class PixelFxManager {
   /** Advance all active effects by `dt` seconds. */
   update(dt: number): void {
     if (this.active.length === 0) return;
-    const clampedDt = Math.min(0.05, Math.max(0, dt));
+    const safeDt = Number.isFinite(dt) ? Math.min(0.05, Math.max(0, dt)) : 0;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const item = this.active[i];
-      const step = clampedDt * item.speed;
+      const itemSpeed = Number.isFinite(item.speed) ? Math.max(0.35, item.speed) : 1.15;
+      const step = safeDt * itemSpeed;
       item.age += step;
+      if (!Number.isFinite(item.age)) {
+        this.active.splice(i, 1);
+        continue;
+      }
       if (!item.stopped && item.age >= item.stopAfter) {
         item.stopped = true;
         try {
@@ -471,10 +501,14 @@ export class PixelFxManager {
     zoom = 1
   ): void {
     if (this.active.length === 0) return;
+    const safeCamX = Number.isFinite(camX) ? camX : 0;
+    const safeCamY = Number.isFinite(camY) ? camY : 0;
+    const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
     for (const item of this.active) {
+      if (!Number.isFinite(item.x) || !Number.isFinite(item.y)) continue;
       const buf = this.getBuffer(item.w, item.h);
       if (!buf) continue;
 
@@ -487,9 +521,9 @@ export class PixelFxManager {
       composite(buf.frame, buf.imgData.data, null, item.lightK);
       buf.ctx.putImageData(buf.imgData, 0, 0);
 
-      const sx = (item.x - camX) * zoom;
-      const sy = (item.y - camY) * zoom;
-      const effScale = item.scale * zoom;
+      const sx = (item.x - safeCamX) * safeZoom;
+      const sy = (item.y - safeCamY) * safeZoom;
+      const effScale = item.scale * safeZoom;
       const drawW = item.w * effScale;
       const drawH = item.h * effScale;
       const pivotX = item.originX;

@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { soundEngine } from './sound';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type HorrorDeathId =
   | 'zoo_whale_abyss'
@@ -258,13 +259,48 @@ export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[];
 
 class HorrorAudioEngine {
   private ctx: AudioContext | null = null;
+  private hiddenSuspendedCtx = false;
+  private visibilityCleanup: (() => void) | null = null;
+
+  constructor() {
+    this.bindVisibilityListener();
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.ctx && this.ctx.state === 'running') {
+          this.hiddenSuspendedCtx = true;
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (
+        this.ctx &&
+        this.hiddenSuspendedCtx &&
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+      ) {
+        this.hiddenSuspendedCtx = false;
+        this.ctx.resume().catch(() => {});
+      } else {
+        this.hiddenSuspendedCtx = false;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
 
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+    this.bindVisibilityListener();
     try {
       if (this.ctx && this.ctx.state === 'closed') {
         this.ctx = null;
+        this.hiddenSuspendedCtx = false;
       }
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -283,6 +319,26 @@ class HorrorAudioEngine {
     }
   }
 
+  /** Releases visibility listener and closes the horror theater AudioContext. */
+  public dispose(): void {
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.hiddenSuspendedCtx = false;
+    if (this.ctx) {
+      const ctxToClose = this.ctx;
+      this.ctx = null;
+      if (ctxToClose.state !== 'closed') {
+        try {
+          void ctxToClose.close().catch(() => {});
+        } catch {
+          // Ignore teardown errors
+        }
+      }
+    }
+  }
+
   private vol(): number {
     return Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   }
@@ -292,7 +348,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.34;
@@ -317,7 +373,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const dur = 0.16;
@@ -351,7 +407,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.22;
@@ -380,7 +436,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.28;
@@ -410,7 +466,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.34;
@@ -447,7 +503,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.42;
@@ -495,7 +551,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.44;
@@ -566,7 +622,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.18;
@@ -595,7 +651,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.45;
@@ -626,7 +682,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.22;
@@ -664,7 +720,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.28;
@@ -691,7 +747,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * durationSec));
@@ -723,7 +779,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.24;
@@ -758,7 +814,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.36;
@@ -815,7 +871,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.56;
@@ -873,7 +929,7 @@ class HorrorAudioEngine {
     const baseVol = this.vol();
     if (baseVol <= 0.001) return;
     const ctx = this.getCtx();
-    if (!ctx || ctx.state === 'closed') return;
+    if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
       const v = baseVol * 0.52;
@@ -978,12 +1034,15 @@ export function renderHorrorAtmosphereOverlay(
     tint?: 'crimson' | 'abyss' | 'spectral' | 'frost';
     /** Occasional eerie voltage/lantern flicker */
     enableFlicker?: boolean;
+    /** Optional override for reduced-motion gating (defaults to OS prefers-reduced-motion) */
+    reducedMotion?: boolean;
   } = {}
 ): void {
   const w = options.stageW ?? 640;
   const h = options.stageH ?? 360;
   const dread = Math.max(0, Math.min(1, options.dreadLevel ?? 0.48));
   if (dread <= 0.02) return;
+  const reducedMotion = options.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1032,8 +1091,8 @@ export function renderHorrorAtmosphereOverlay(
     ctx.fillRect(Math.round(drift + 16), Math.round(bandY - 4), 76, 6);
   }
 
-  // 3. Occasional chilling voltage / lantern micro-flicker (1 brief eerie dip every ~7-9s)
-  if (options.enableFlicker !== false) {
+  // 3. Occasional chilling voltage / lantern micro-flicker (gated under reduced motion)
+  if (options.enableFlicker !== false && !reducedMotion) {
     const cycle = timeSec % 8.4;
     const isFlicker =
       (cycle > 3.1 && cycle < 3.19) ||

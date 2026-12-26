@@ -878,6 +878,25 @@ export function DungeonTouchControls({
     }
   }, [editMode, loadLayoutForViewport, measureContainerViewport, presetOverride]);
 
+  const prevEditModeRef = useRef(editMode);
+  const savedInCurrentEditRef = useRef(false);
+
+  // Re-sync default touch visibility when exiting editMode without saving, while preserving visibility after save
+  useEffect(() => {
+    const wasEditing = prevEditModeRef.current;
+    prevEditModeRef.current = editMode;
+    if (!wasEditing && editMode) {
+      savedInCurrentEditRef.current = false;
+    } else if (wasEditing && !editMode && typeof enabled !== 'boolean') {
+      if (savedInCurrentEditRef.current) {
+        savedInCurrentEditRef.current = false;
+        setTouchEnabled(true);
+      } else {
+        setTouchEnabled(resolveDefaultTouchEnabled(mode));
+      }
+    }
+  }, [editMode, enabled, mode]);
+
   const savedLayoutRef = useRef(savedLayout);
   savedLayoutRef.current = savedLayout;
 
@@ -1259,6 +1278,10 @@ export function DungeonTouchControls({
 
   const handleSaveLayout = () => {
     soundEngine.playClick();
+    if (typeof enabled !== 'boolean') {
+      savedInCurrentEditRef.current = true;
+      setTouchEnabled(true);
+    }
     if (!draftLayout.customized) {
       resetTouchLayoutStorage(mode);
       const resetCopy: TouchLayoutConfig<AnyTouchControlId> = {

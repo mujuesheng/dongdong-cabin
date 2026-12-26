@@ -654,7 +654,7 @@
   --px-fg: #361d0b;
   --px-muted: #6e4522;
   --px-accent: #c98626;
-  --px-accent-fg: #fff9e6;
+  --px-accent-fg: #2b1506;
   --px-rivet: #f2ca68;
   --px-btn-bg: #f5d890;
   --px-btn-bg2: #dfb156;
@@ -1959,7 +1959,6 @@
 /* 9. Handcrafted GPT 6.3 Astra HD 9-Slice Pixel Art Frames (Wood & Arcane RPG Borders!) */
 .px-hd-wood-frame,
 [data-px-theme='cabin'] .px-modal,
-[data-px-theme='tavern'] .px-modal,
 [data-px-theme='farm'] .px-modal {
   border-style: solid;
   border-width: 16px;
@@ -1996,7 +1995,6 @@
 
 /* Suppress redundant CSS corner studs on 9-slice framed modals so oak leaves & arcane gems stay crisp */
 [data-px-theme='cabin'] .px-modal::before,
-[data-px-theme='tavern'] .px-modal::before,
 [data-px-theme='farm'] .px-modal::before,
 [data-px-theme='magic'] .px-modal::before,
 [data-px-theme='dungeon'] .px-modal::before,

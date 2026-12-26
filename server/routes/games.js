@@ -26,6 +26,36 @@ function parseOptionalPositiveId(raw) {
   return { valid: true, value: num };
 }
 
+function cleanupOrphanInlineGameScreenshot(resourceId) {
+  if (!resourceId) return;
+  const otherRef = db
+    .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
+    .get(resourceId);
+  if (otherRef) return;
+
+  const resRow = db
+    .prepare('SELECT id, stored_name, is_inline_asset, note_id FROM resources WHERE id = ?')
+    .get(resourceId);
+  if (!resRow || resRow.is_inline_asset !== 1 || resRow.note_id) return;
+
+  db.prepare('DELETE FROM resources WHERE id = ?').run(resRow.id);
+  if (resRow.stored_name) {
+    const sharedFileRef = db
+      .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
+      .get(resRow.stored_name);
+    if (!sharedFileRef) {
+      const filePath = path.join(UPLOADS_DIR, path.basename(resRow.stored_name));
+      try {
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch {
+        // Ignore unlink race
+      }
+    }
+  }
+}
+
 function formatGame(row) {
   if (!row) return null;
   return {
@@ -173,6 +203,13 @@ router.put('/:id', requireAdmin, (req, res) => {
     throw err;
   }
 
+  if (
+    existing.screenshot_resource_id &&
+    existing.screenshot_resource_id !== screenshotParsed.value
+  ) {
+    cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
+  }
+
   const updated = db
     .prepare(`
       SELECT g.*, r.original_name AS screenshot_name
@@ -193,30 +230,7 @@ router.delete('/:id', requireAdmin, (req, res) => {
   }
 
   db.prepare('DELETE FROM games WHERE id = ?').run(id);
-
-  if (existing.screenshot_resource_id) {
-    const otherRef = db
-      .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
-      .get(existing.screenshot_resource_id);
-    if (!otherRef) {
-      const resRow = db
-        .prepare('SELECT id, stored_name, is_inline_asset FROM resources WHERE id = ?')
-        .get(existing.screenshot_resource_id);
-      if (resRow && resRow.is_inline_asset === 1) {
-        db.prepare('DELETE FROM resources WHERE id = ?').run(resRow.id);
-        if (resRow.stored_name) {
-          const filePath = path.join(UPLOADS_DIR, path.basename(resRow.stored_name));
-          try {
-            if (fs.existsSync(filePath)) {
-              fs.unlinkSync(filePath);
-            }
-          } catch {
-            // Ignore unlink race
-          }
-        }
-      }
-    }
-  }
+  cleanupOrphanInlineGameScreenshot(existing.screenshot_resource_id);
 
   res.json({ ok: true });
 });

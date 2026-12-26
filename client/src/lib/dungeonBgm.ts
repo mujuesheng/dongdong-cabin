@@ -79,6 +79,7 @@ class DungeonBgmEngine {
   private desiredBiome: BiomeBackdropStyle | null = null;
   private desiredMood: BgmMood = 'explore';
   private usingOfflineFallback = false;
+  private forcedOfflineFallback = false;
   private muted = false;
   private volume = 0.5;
   private isRunning = false;
@@ -165,7 +166,7 @@ class DungeonBgmEngine {
       muted: this.muted,
       callbacks: {
         onPlaybackChange: (info) => {
-          this.usingOfflineFallback = info.usingFallback;
+          this.usingOfflineFallback = this.forcedOfflineFallback || info.usingFallback;
           this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
           this.emit();
         },
@@ -349,7 +350,7 @@ class DungeonBgmEngine {
   }
 
   private readonly handleBossPhaseEvent = (ev: Event): void => {
-    if (!this.isRunning) return;
+    if (!this.isRunning || this.currentMood !== 'boss') return;
     const detail = (ev as CustomEvent<unknown>).detail;
     const rawPhase =
       typeof detail === 'number'
@@ -587,7 +588,8 @@ class DungeonBgmEngine {
     const prevMood = this.currentMood;
     this.currentBiome = biome;
     this.currentMood = mood;
-    this.usingOfflineFallback = !customUrl && !EDITION.allowExternalAudio;
+    this.forcedOfflineFallback = !customUrl && !EDITION.allowExternalAudio;
+    this.usingOfflineFallback = this.forcedOfflineFallback;
     this.isRunning = true;
 
     if (mood !== 'boss') {
@@ -618,8 +620,10 @@ class DungeonBgmEngine {
     const safeFade = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.4;
     this.isRunning = false;
     this.desiredBiome = null;
+    this.forcedOfflineFallback = false;
     this.usingOfflineFallback = false;
     this.detachBossPhaseListener();
+    this.detachGestureListener();
     this.resetBossPhaseTempo(true);
     this.player.stop(safeFade);
     stopInstanceAmbient(safeFade);
@@ -631,6 +635,7 @@ class DungeonBgmEngine {
     this.detachGestureListener();
     this.clearTempoRamp();
     this.stop(0.05);
+    this.player.dispose(0.05);
     this.listeners.clear();
   }
 }

@@ -807,7 +807,7 @@ export function LyingFlatGame({
     }
     lyingFlatBgm.stop(0.18);
     stopInstanceAmbient(0.25);
-    pixelFxRef.current.clear();
+    pixelFxRef.current?.clear();
     upgradeSparklesRef.current = [];
     clearStaticDormMapCache();
     onExitToWorld(returnZone);
@@ -818,7 +818,13 @@ export function LyingFlatGame({
   const simRef = useRef<SimState>(
     createFreshSimulation(character, shop, 'classic', 'lobby', 'classic_dorm')
   );
-  const pixelFxRef = useRef<PixelFxManager>(new PixelFxManager(12));
+  const pixelFxRef = useRef<PixelFxManager | null>(null);
+  const getPixelFx = (): PixelFxManager => {
+    if (!pixelFxRef.current) {
+      pixelFxRef.current = new PixelFxManager(12);
+    }
+    return pixelFxRef.current;
+  };
   const upgradeSparklesRef = useRef<UpgradeSparklePing[]>([]);
   const fxThrottleRef = useRef({
     turretHit: 0,
@@ -830,7 +836,7 @@ export function LyingFlatGame({
   });
 
   const resetPixelFx = () => {
-    pixelFxRef.current.clear();
+    pixelFxRef.current?.clear();
     upgradeSparklesRef.current = [];
     fxThrottleRef.current = {
       turretHit: 0,
@@ -849,7 +855,7 @@ export function LyingFlatGame({
     thr.turretHit = nowMs;
 
     const flip = pr.vx < 0;
-    const fx = pixelFxRef.current;
+    const fx = getPixelFx();
     switch (pr.style) {
       case 'lightning':
       case 'laser':
@@ -1221,6 +1227,8 @@ export function LyingFlatGame({
       unsub();
       lyingFlatBgm.stop(0.18);
       stopInstanceAmbient(0.3);
+      pixelFxRef.current?.dispose();
+      pixelFxRef.current = null;
       clearStaticDormMapCache();
     };
   }, []);
@@ -1802,7 +1810,7 @@ export function LyingFlatGame({
     lyingFlatBgm.playDoorUpgrade();
     spawnUpgradeFlashRing(room.bedTx, room.bedTy, '#fde047');
     spawnUpgradeSparkle(room.bedTx, room.bedTy, '#facc15');
-    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+    getPixelFx().spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.52,
       palette: 'gold',
       speed: 1.25,
@@ -1850,12 +1858,12 @@ export function LyingFlatGame({
     lyingFlatBgm.playDoorUpgrade();
     spawnUpgradeFlashRing(room.doorTx, room.doorTy, '#fde047');
     spawnUpgradeSparkle(room.doorTx, room.doorTy, '#38bdf8');
-    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+    getPixelFx().spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.54,
       palette: 'gold',
       speed: 1.25,
     });
-    pixelFxRef.current.spawn('heal', pos.x, pos.y + 16, {
+    getPixelFx().spawn('heal', pos.x, pos.y + 16, {
       scale: 0.5,
       palette: 'heal',
       speed: 1.3,
@@ -1885,7 +1893,7 @@ export function LyingFlatGame({
     room.doorHp = Math.min(room.doorMaxHp, room.doorHp + healAmt);
     const pos = tileToWorldCenter(room.doorTx, room.doorTy);
     lyingFlatBgm.playBuild();
-    pixelFxRef.current.spawn('heal', pos.x, pos.y + 16, {
+    getPixelFx().spawn('heal', pos.x, pos.y + 16, {
       scale: 0.6,
       palette: 'heal',
       speed: 1.2,
@@ -2027,7 +2035,7 @@ export function LyingFlatGame({
           ? '#38bdf8'
           : '#a78bfa';
     spawnUpgradeSparkle(tx, ty, buildSparkleHex);
-    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+    getPixelFx().spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.48,
       palette: 'gold',
       speed: 1.3,
@@ -2113,7 +2121,7 @@ export function LyingFlatGame({
           ? '#38bdf8'
           : '#facc15';
     spawnUpgradeSparkle(b.tx, b.ty, upSparkleHex);
-    pixelFxRef.current.spawn('collect_burst', pos.x, pos.y + 14, {
+    getPixelFx().spawn('collect_burst', pos.x, pos.y + 14, {
       scale: 0.52,
       palette: 'gold',
       speed: 1.25,
@@ -2274,7 +2282,7 @@ export function LyingFlatGame({
       room.shieldActiveMs = Math.max(room.shieldActiveMs, durMs);
       const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
       lyingFlatBgm.playDoorUpgrade();
-      pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+      getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
         scale: 0.56,
         palette: 'cyber',
         speed: 1.15,
@@ -2347,12 +2355,12 @@ export function LyingFlatGame({
       sim.hitstopMs = Math.max(sim.hitstopMs, 65);
       lyingFlatBgm.playVictory();
       if (sim.mode === 'hunter') {
-        pixelFxRef.current.spawn('dark_explosion', sim.hunter.x, sim.hunter.y + 16, {
+        getPixelFx().spawn('dark_explosion', sim.hunter.x, sim.hunter.y + 16, {
           scale: 0.42,
           palette: 'blood',
           speed: 1.15,
         });
-        pixelFxRef.current.spawn('firework_burst', sim.hunter.x, sim.hunter.y - 16, {
+        getPixelFx().spawn('firework_burst', sim.hunter.x, sim.hunter.y - 16, {
           scale: 0.5,
           palette: 'blood',
           speed: 1.1,
@@ -2364,17 +2372,17 @@ export function LyingFlatGame({
         const vCenter = pRoom
           ? tileToWorldCenter(pRoom.bedTx, pRoom.bedTy)
           : { x: sim.camX, y: sim.camY };
-        pixelFxRef.current.spawn('holy_pillar', vCenter.x, vCenter.y + 16, {
+        getPixelFx().spawn('holy_pillar', vCenter.x, vCenter.y + 16, {
           scale: 0.58,
           palette: 'holy',
           speed: 1.05,
         });
-        pixelFxRef.current.spawn('firework_burst', vCenter.x - 32, vCenter.y - 18, {
+        getPixelFx().spawn('firework_burst', vCenter.x - 32, vCenter.y - 18, {
           scale: 0.48,
           palette: 'gold',
           speed: 1.05,
         });
-        pixelFxRef.current.spawn('firework_burst', vCenter.x + 32, vCenter.y - 14, {
+        getPixelFx().spawn('firework_burst', vCenter.x + 32, vCenter.y - 14, {
           scale: 0.48,
           palette: 'neon',
           speed: 1.12,
@@ -2405,7 +2413,7 @@ export function LyingFlatGame({
       h.xpToNext = ns.xpToNext;
       if (sim.mode !== 'hunter' && h.level >= 3) {
         h.enragedMs = 5200;
-        pixelFxRef.current.spawn('curse', h.x, h.y + 16, {
+        getPixelFx().spawn('curse', h.x, h.y + 16, {
           scale: 0.52,
           palette: 'shadow',
           speed: 1.4,
@@ -2431,7 +2439,7 @@ export function LyingFlatGame({
     sim.hitstopMs = Math.max(sim.hitstopMs, 58);
     sim.shakeMs = Math.max(sim.shakeMs, 240);
     sim.shakeAmp = Math.max(sim.shakeAmp, 5.5);
-    pixelFxRef.current.spawn('dark_explosion', dPos.x, dPos.y + 16, {
+    getPixelFx().spawn('dark_explosion', dPos.x, dPos.y + 16, {
       scale: 0.34,
       palette: 'shadow',
       speed: 1.45,
@@ -2559,12 +2567,12 @@ export function LyingFlatGame({
     }
 
     if (h.hp <= 0) {
-      pixelFxRef.current.spawn('holy_pillar', h.x, h.y + 16, {
+      getPixelFx().spawn('holy_pillar', h.x, h.y + 16, {
         scale: 0.56,
         palette: 'holy',
         speed: 1.1,
       });
-      pixelFxRef.current.spawn('firework_burst', h.x, h.y - 12, {
+      getPixelFx().spawn('firework_burst', h.x, h.y - 12, {
         scale: 0.48,
         palette: 'gold',
         speed: 1.1,
@@ -2644,7 +2652,7 @@ export function LyingFlatGame({
       const nowMs = performance.now();
       if (nowMs - fxThrottleRef.current.shieldBlock >= 160) {
         fxThrottleRef.current.shieldBlock = nowMs;
-        pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+        getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
           scale: 0.5,
           flip: h.x < dPos.x,
           palette: 'ice',
@@ -2665,7 +2673,7 @@ export function LyingFlatGame({
       const nowMs = performance.now();
       if (nowMs - fxThrottleRef.current.clawSwipe >= 140) {
         fxThrottleRef.current.clawSwipe = nowMs;
-        pixelFxRef.current.spawn('claw_swipe', dPos.x, dPos.y + 14, {
+        getPixelFx().spawn('claw_swipe', dPos.x, dPos.y + 14, {
           scale: 0.54,
           flip: dPos.x < h.x,
           palette: h.enragedMs > 0 ? 'blood' : 'shadow',
@@ -2766,12 +2774,12 @@ export function LyingFlatGame({
     sim.shakeAmp = 4.5;
     sim.hitstopMs = Math.max(sim.hitstopMs, 42);
     lyingFlatBgm.playGhostRoar();
-    pixelFxRef.current.spawn('dark_explosion', h.x, h.y + 16, {
+    getPixelFx().spawn('dark_explosion', h.x, h.y + 16, {
       scale: 0.36,
       palette: 'blood',
       speed: 1.4,
     });
-    pixelFxRef.current.spawn('curse', h.x, h.y + 16, {
+    getPixelFx().spawn('curse', h.x, h.y + 16, {
       scale: 0.56,
       palette: 'blood',
       speed: 1.45,
@@ -2794,7 +2802,7 @@ export function LyingFlatGame({
     sim.shakeAmp = 5;
     sim.hitstopMs = Math.max(sim.hitstopMs, 48);
     lyingFlatBgm.playGhostRoar();
-    pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
+    getPixelFx().spawn('emp_blast', h.x, h.y + 12, {
       scale: 0.65,
       palette: 'arcane',
       speed: 1.35,
@@ -2825,12 +2833,12 @@ export function LyingFlatGame({
     sim.shakeMs = 150;
     sim.shakeAmp = 4;
     lyingFlatBgm.playDoorUpgrade();
-    pixelFxRef.current.spawn('dark_explosion', oldX, oldY + 14, {
+    getPixelFx().spawn('dark_explosion', oldX, oldY + 14, {
       scale: 0.28,
       palette: 'blood',
       speed: 1.6,
     });
-    pixelFxRef.current.spawn('heal', fc.x, fc.y + 16, {
+    getPixelFx().spawn('heal', fc.x, fc.y + 16, {
       scale: 0.64,
       palette: 'blood',
       speed: 1.2,
@@ -3443,7 +3451,7 @@ export function LyingFlatGame({
               if (Math.random() < 1 - Math.pow(1 - 0.16, dtSec * 60)) spawnParticles(h.x, h.y, '#ef4444', 2, 42, 'circle');
               if (now - fxThrottleRef.current.fountainHeal >= 1300) {
                 fxThrottleRef.current.fountainHeal = now;
-                pixelFxRef.current.spawn('heal', h.x, h.y + 16, {
+                getPixelFx().spawn('heal', h.x, h.y + 16, {
                   scale: 0.52,
                   palette: 'blood',
                   speed: 1.25,
@@ -3747,7 +3755,7 @@ export function LyingFlatGame({
                     sim.roomAttackMs[targetRoom.id] = 2200;
                     if (now - fxThrottleRef.current.clawSwipe >= 200) {
                       fxThrottleRef.current.clawSwipe = now;
-                      pixelFxRef.current.spawn('claw_swipe', dPos.x, dPos.y + 14, {
+                      getPixelFx().spawn('claw_swipe', dPos.x, dPos.y + 14, {
                         scale: 0.42,
                         flip: dPos.x < occ.x,
                         palette: 'shadow',
@@ -3764,7 +3772,7 @@ export function LyingFlatGame({
                     }
                   } else if (now - fxThrottleRef.current.shieldBlock >= 200) {
                     fxThrottleRef.current.shieldBlock = now;
-                    pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+                    getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
                       scale: 0.44,
                       flip: occ.x < dPos.x,
                       palette: 'ice',
@@ -3883,7 +3891,7 @@ export function LyingFlatGame({
               ) {
                 fxThrottleRef.current.doorRegen = now;
                 const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
-                pixelFxRef.current.spawn('heal', dPos.x, dPos.y + 16, {
+                getPixelFx().spawn('heal', dPos.x, dPos.y + 16, {
                   scale: 0.46,
                   palette: 'heal',
                   speed: 1.3,
@@ -3907,7 +3915,7 @@ export function LyingFlatGame({
             room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3000;
             room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
             const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
-            pixelFxRef.current.spawn('shield_block', dPos.x, dPos.y + 14, {
+            getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
               scale: 0.54,
               palette: 'cyber',
               speed: 1.15,
@@ -4314,7 +4322,7 @@ export function LyingFlatGame({
                 if (Math.random() < 1 - Math.pow(1 - 0.25, dtSec * 60)) spawnParticles(h.x, h.y, '#ef4444', 2, 45, 'circle');
                 if (now - fxThrottleRef.current.fountainHeal >= 1300) {
                   fxThrottleRef.current.fountainHeal = now;
-                  pixelFxRef.current.spawn('heal', h.x, h.y + 16, {
+                  getPixelFx().spawn('heal', h.x, h.y + 16, {
                     scale: 0.52,
                     palette: 'blood',
                     speed: 1.25,
@@ -4467,7 +4475,7 @@ export function LyingFlatGame({
                   h.shockCdMs = 19000;
                   h.shockAnimMs = 680;
                   sim.turretStunMs = 2000;
-                  pixelFxRef.current.spawn('emp_blast', h.x, h.y + 12, {
+                  getPixelFx().spawn('emp_blast', h.x, h.y + 12, {
                     scale: 0.62,
                     palette: 'arcane',
                     speed: 1.35,
@@ -4552,7 +4560,7 @@ export function LyingFlatGame({
           }
         }
 
-        pixelFxRef.current.update(dtSec);
+        pixelFxRef.current?.update(dtSec);
       }
 
       // ---- 9. Render Canvas ----
@@ -4603,7 +4611,7 @@ export function LyingFlatGame({
             VIEW_H,
             now
           );
-          if (pixelFxRef.current.count > 0) {
+          if (pixelFxRef.current && pixelFxRef.current.count > 0) {
             const fxZoom = Math.max(0.25, sim.zoom);
             ctx.save();
             ctx.imageSmoothingEnabled = false;
@@ -7463,6 +7471,7 @@ export function LyingFlatGame({
         {showDormTouchControls && (
           <DungeonTouchControls
             mode="dorm"
+            enabled={touchControlsEnabled}
             onDirectionChange={handleTouchDirectionChange}
             dormActions={dormTouchActions}
             bottomOffsetPx={isHunterMode ? 104 : hud.inBed ? 96 : 86}

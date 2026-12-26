@@ -145,9 +145,6 @@ export function drawWorldCharacter(
   timeMs: number,
   sleepingHeadOnly = false
 ) {
-  const phase = moving ? Math.floor(timeMs / 130) % 4 : 0;
-  const sprite = getCharacterSpriteCanvas(config, phase, sleepingHeadOnly);
-
   if (!sleepingHeadOnly) {
     // Ground contact shadow (subtly tailored to species build width)
     const shadowHalfW =
@@ -209,6 +206,8 @@ export function drawWorldCharacter(
         })));
 
   if (!drewNb3) {
+    const phase = moving ? Math.floor(timeMs / 130) % 4 : 0;
+    const sprite = getCharacterSpriteCanvas(config, phase, sleepingHeadOnly);
     // Exact 36x48 world footprint preserves hitboxes, emotes & sleeping alignment at 2x native sharpness
     const drawW = 36;
     const drawH = 48;
@@ -238,9 +237,6 @@ export function drawWorldPet(
   state: 'idle' | 'walking' | 'sleeping' | 'happy',
   timeMs: number
 ) {
-  const phase = state === 'walking' ? Math.floor(timeMs / 150) % 4 : Math.floor(timeMs / 450) % 2;
-  const sprite = getPetSpriteCanvas(config, state, phase);
-
   // Subtle species-tailored ground contact shadow
   const shadowHalfW =
     config.species === 'penguin'
@@ -267,6 +263,8 @@ export function drawWorldPet(
     (petSpriteId !== petFallbackId && drawNb3Sprite(ctx, petFallbackId, x, y, petDrawOpts));
 
   if (!drewNb3Pet) {
+    const phase = state === 'walking' ? Math.floor(timeMs / 150) % 4 : Math.floor(timeMs / 450) % 2;
+    const sprite = getPetSpriteCanvas(config, state, phase);
     // Exact 34x26 world footprint preserves natural companion scale at 2x native sharpness
     const drawW = 34;
     const drawH = 26;

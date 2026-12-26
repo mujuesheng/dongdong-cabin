@@ -898,8 +898,10 @@ class LyingFlatBgmEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return false;
+      let createdCtx: AudioContext | null = null;
       try {
         const ctx = new AudioCtx();
+        createdCtx = ctx;
 
         // Master studio dynamics compressor — keeps everything lush & non-clipping
         const compressor = ctx.createDynamicsCompressor();
@@ -1024,6 +1026,13 @@ class LyingFlatBgmEngine {
         this.whiteNoiseBuffer = whiteBuf;
         this.pinkNoiseBuffer = pinkBuf;
       } catch {
+        if (createdCtx) {
+          try {
+            void createdCtx.close().catch(() => {});
+          } catch {
+            // Ignore close errors
+          }
+        }
         this.ctx = null;
         this.compressor = null;
         this.bgmMasterGain = null;
@@ -1243,12 +1252,65 @@ class LyingFlatBgmEngine {
       const fade = Math.max(0.05, fadeOutSec);
       for (const deck of this.decks) {
         this.clearDeckTimers(deck);
+        this.stopWindOnDeck(deck);
         deck.mood = null;
         this.rampParamSmooth(deck.gain.gain, now, 0, fade);
       }
     }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.hiddenSuspendedCtx = false;
+      this.ctx.suspend().catch(() => {});
+    }
 
     this.emit();
+  }
+
+  /** Releases studio player, DOM listeners, timers, wind rigs, and closes the AudioContext. */
+  public dispose(): void {
+    this.isRunning = false;
+    this.desiredMood = null;
+    this.hiddenSuspendedCtx = false;
+    this.studioPlayer.dispose();
+
+    if (this.sfxVolumeListenerCleanup) {
+      this.sfxVolumeListenerCleanup();
+      this.sfxVolumeListenerCleanup = null;
+    }
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+
+    if (this.decks) {
+      for (const deck of this.decks) {
+        this.clearDeckTimers(deck);
+        this.stopWindOnDeck(deck);
+        deck.mood = null;
+      }
+    }
+
+    this.listeners.clear();
+
+    const ctxToClose = this.ctx;
+    this.ctx = null;
+    this.compressor = null;
+    this.bgmMasterGain = null;
+    this.sfxMasterGain = null;
+    this.echoDelay = null;
+    this.echoFilter = null;
+    this.echoFeedback = null;
+    this.echoWet = null;
+    this.decks = null;
+    this.whiteNoiseBuffer = null;
+    this.pinkNoiseBuffer = null;
+
+    if (ctxToClose && ctxToClose.state !== 'closed') {
+      try {
+        void ctxToClose.close().catch(() => {});
+      } catch {
+        // Ignore teardown errors
+      }
+    }
   }
 
   // --------------------------------------------------------------------------

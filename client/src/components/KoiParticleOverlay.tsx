@@ -385,7 +385,10 @@ export const KoiParticleOverlay = forwardRef<KoiOverlayHandle, KoiParticleOverla
           rafRef.current = null;
         }
         poolRef.current.length = 0;
-        fxMgrRef.current?.clear();
+        if (fxMgrRef.current) {
+          fxMgrRef.current.dispose();
+          fxMgrRef.current = null;
+        }
       };
     }, [applyCanvasDimensions, syncCanvasSize]);
 

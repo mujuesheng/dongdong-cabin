@@ -305,7 +305,7 @@ const MOOD_STICKERS: readonly MoodStickerDef[] = [
   {
     id: 'books',
     icon: 'books',
-    label: '翻翻笔记',
+    label: EDITION.hasStudyFeatures ? '翻翻笔记' : '翻翻图鉴',
     glyph: '◆',
     wire: String.fromCodePoint(0x1f4da),
   },
@@ -460,6 +460,70 @@ function saveLikedIds(ids: Set<number>) {
   }
 }
 
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+  if (!ownDialog || !ownDialog.isConnected) return true;
+  const getStackingChain = (el: HTMLElement): Array<{ el: HTMLElement; z: number }> => {
+    const chain: Array<{ el: HTMLElement; z: number }> = [];
+    let cur: HTMLElement | null = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const style = window.getComputedStyle(cur);
+      if (style.zIndex !== 'auto') {
+        const z = Number.parseInt(style.zIndex, 10);
+        if (Number.isFinite(z)) {
+          chain.push({ el: cur, z });
+        }
+      }
+      cur = cur.parentElement;
+    }
+    chain.reverse();
+    return chain;
+  };
+  const compareOrder = (a: HTMLElement, b: HTMLElement): number => {
+    if (a === b) return 0;
+    const chainA = getStackingChain(a);
+    const chainB = getStackingChain(b);
+    const len = Math.max(chainA.length, chainB.length);
+    for (let i = 0; i < len; i += 1) {
+      const layerA = chainA[i];
+      const layerB = chainB[i];
+      if (layerA && layerB && layerA.el === layerB.el) continue;
+      const zA = layerA?.z ?? 0;
+      const zB = layerB?.z ?? 0;
+      if (zA !== zB) return zA - zB;
+      break;
+    }
+    const pos = a.compareDocumentPosition(b);
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return 0;
+  };
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+      if ((el as HTMLElement & { inert?: boolean }).inert === true) return false;
+      if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+      const style = window.getComputedStyle(el);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse'
+      ) {
+        return false;
+      }
+      return el.getClientRects().length > 0;
+    }
+  );
+  if (dialogs.length <= 1 || !dialogs.includes(ownDialog)) return true;
+  let topDialog = dialogs[0];
+  for (let i = 1; i < dialogs.length; i += 1) {
+    if (compareOrder(topDialog, dialogs[i]) <= 0) {
+      topDialog = dialogs[i];
+    }
+  }
+  return topDialog === ownDialog;
+}
+
 export function GuestbookModal({ open, character, onClose }: GuestbookModalProps) {
   const [entries, setEntries] = useState<GuestbookEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -480,6 +544,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
   const [equippedTitle, setEquippedTitle] = useState<PassportTitleDef>(() => getEquippedTitle());
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const messageTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const justPinnedTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
@@ -596,37 +661,44 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
     void fetchEntries();
   }, [open, character.nickname, fetchEntries, clearPinnedTimer]);
 
-  // Fullscreen-first ESC key close (guard IME composition; exit fullscreen -> blur active input -> close)
+  // Fullscreen-first ESC key close (guard IME composition; blur active input inside modal -> exit fullscreen -> close)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
-      if (e.key === 'Escape') {
-        const modalEl = modalRef.current;
-        if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
-          e.preventDefault();
-          modalEl.removeAttribute('data-px-fullscreen');
-          const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
-        const activeEl = document.activeElement as HTMLElement | null;
-        if (
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            activeEl.isContentEditable)
-        ) {
-          e.preventDefault();
-          activeEl.blur();
-          return;
-        }
+      if (e.key !== 'Escape') return;
+      if (e.repeat) return;
+      if (!isTopmostDialog(modalRef.current)) return;
+
+      const modalEl = modalRef.current;
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (
+        activeEl &&
+        modalEl?.contains(activeEl) &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.tagName === 'SELECT' ||
+          activeEl.isContentEditable)
+      ) {
         e.preventDefault();
-        soundEngine.playClick();
-        onClose();
+        e.stopPropagation();
+        activeEl.blur();
+        return;
       }
+      if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
+        e.preventDefault();
+        e.stopPropagation();
+        modalEl.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalEl.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
+        soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -850,7 +922,19 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

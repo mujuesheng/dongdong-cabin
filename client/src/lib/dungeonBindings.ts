@@ -147,7 +147,7 @@ export function normalizeBindings(list: readonly string[] | undefined | null): D
   if (!Array.isArray(list)) return [];
   const validSet = new Set<DungeonBindingId>();
   for (const raw of list) {
-    if (raw in BINDING_MAP) {
+    if (typeof raw === 'string' && Object.prototype.hasOwnProperty.call(BINDING_MAP, raw)) {
       validSet.add(raw as DungeonBindingId);
     }
   }

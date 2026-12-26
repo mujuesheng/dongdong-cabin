@@ -199,15 +199,70 @@
   .no-print {
     display: none !important;
   }
-  body {
+  html,
+  html.dark,
+  body,
+  html.dark body {
     background: #ffffff !important;
     color: #111827 !important;
+    color-scheme: light !important;
   }
-  article {
+  article,
+  html.dark article {
     max-width: 100% !important;
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  html.dark article header,
+  html.dark article header h1,
+  html.dark article header p,
+  html.dark article header span {
+    color: #111827 !important;
+    border-color: #d4d4d8 !important;
+  }
+  .dark .prose {
+    background: #ffffff !important;
+    color: #111827 !important;
+    --tw-prose-body: #111827;
+    --tw-prose-headings: #111827;
+    --tw-prose-lead: #374151;
+    --tw-prose-links: #1d4ed8;
+    --tw-prose-bold: #111827;
+    --tw-prose-counters: #374151;
+    --tw-prose-bullets: #6b7280;
+    --tw-prose-hr: #d1d5db;
+    --tw-prose-quotes: #111827;
+    --tw-prose-quote-borders: #9ca3af;
+    --tw-prose-captions: #4b5563;
+    --tw-prose-kbd: #111827;
+    --tw-prose-code: #111827;
+    --tw-prose-pre-code: #111827;
+    --tw-prose-pre-bg: #f3f4f6;
+    --tw-prose-th-borders: #d1d5db;
+    --tw-prose-td-borders: #e5e7eb;
+    --tw-prose-invert-body: #111827;
+    --tw-prose-invert-headings: #111827;
+    --tw-prose-invert-lead: #374151;
+    --tw-prose-invert-links: #1d4ed8;
+    --tw-prose-invert-bold: #111827;
+    --tw-prose-invert-counters: #374151;
+    --tw-prose-invert-bullets: #6b7280;
+    --tw-prose-invert-hr: #d1d5db;
+    --tw-prose-invert-quotes: #111827;
+    --tw-prose-invert-quote-borders: #9ca3af;
+    --tw-prose-invert-captions: #4b5563;
+    --tw-prose-invert-kbd: #111827;
+    --tw-prose-invert-code: #111827;
+    --tw-prose-invert-pre-code: #111827;
+    --tw-prose-invert-pre-bg: #f3f4f6;
+    --tw-prose-invert-th-borders: #d1d5db;
+    --tw-prose-invert-td-borders: #e5e7eb;
+  }
+  .dark .katex {
+    color: #111827 !important;
   }
 }
 

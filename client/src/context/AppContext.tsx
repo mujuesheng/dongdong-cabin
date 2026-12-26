@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../lib/api';
 import { EDITION } from '../lib/editionConfig';
 import type { AuthState, SiteSettings } from '../types';
@@ -38,6 +38,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const mountedRef = useRef(true);
+  const authSeqRef = useRef(0);
+  const settingsSeqRef = useRef(0);
+  const toastTimersRef = useRef<Map<number, number>>(new Map());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      authSeqRef.current += 1;
+      settingsSeqRef.current += 1;
+      for (const timerId of toastTimersRef.current.values()) {
+        window.clearTimeout(timerId);
+      }
+      toastTimersRef.current.clear();
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -55,8 +72,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSettings = useCallback(async () => {
     if (EDITION.isPureGame) return;
+    const seq = ++settingsSeqRef.current;
     try {
       const data = await api.getSettings();
+      if (!mountedRef.current || seq !== settingsSeqRef.current) return;
       setSettings(data);
       if (EDITION.isWeb) {
         document.title = data.site_title || '个人知识库';
@@ -67,14 +86,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshAuth = useCallback(async () => {
+    const seq = ++authSeqRef.current;
     if (EDITION.isPureGame) {
-      setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
+      if (mountedRef.current) {
+        setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
+      }
       return;
     }
     try {
       const data = await api.getAuth();
+      if (!mountedRef.current || seq !== authSeqRef.current) return;
       setAuth({ ...data, loading: false });
     } catch {
+      if (!mountedRef.current || seq !== authSeqRef.current) return;
       setAuth({ authenticated: false, isDefaultPassword: true, loading: false });
     }
   }, []);
@@ -89,11 +113,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [refreshAuth, refreshSettings]);
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    if (!mountedRef.current) return;
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      if (mountedRef.current) {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }
     }, 3200);
+    toastTimersRef.current.set(id, timerId);
   }, []);
 
   const toggleDarkMode = useCallback(() => setDarkMode((d) => !d), []);
@@ -112,7 +141,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {/* Floating toast container */}
-      <div className="no-print fixed right-4 bottom-5 z-50 flex flex-col gap-2">
+      <div
+        role="status"
+        aria-live="polite"
+        className="no-print pointer-events-none fixed right-[max(1rem,var(--safe-right))] bottom-[max(1.25rem,var(--safe-bottom))] z-[90] flex flex-col gap-2"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}

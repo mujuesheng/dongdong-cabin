@@ -48,6 +48,16 @@ export function AdminPage() {
   const [guestbookLoading, setGuestbookLoading] = useState(false);
   const [guestbookQuery, setGuestbookQuery] = useState('');
   const [deletingGuestbookId, setDeletingGuestbookId] = useState<number | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
+  const [deletingResourceId, setDeletingResourceId] = useState<number | null>(null);
+  const [deletingGameId, setDeletingGameId] = useState<number | null>(null);
+  const [deletingCategoryId, setDeletingCategoryId] = useState<number | null>(null);
+
+  // Lifecycle & request sequencing / in-flight mutation guards
+  const mountedRef = useRef(true);
+  const loadAllSeqRef = useRef(0);
+  const loadGuestbookSeqRef = useRef(0);
+  const busyActionsRef = useRef<Set<string>>(new Set());
 
   // Resource upload form
   const uploadFilesInputRef = useRef<HTMLInputElement | null>(null);
@@ -70,28 +80,48 @@ export function AdminPage() {
   // Category form
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
+  const [creatingCategory, setCreatingCategory] = useState(false);
 
   // Settings form
   const [siteTitle, setSiteTitle] = useState('');
   const [siteSubtitle, setSiteSubtitle] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [footerText, setFooterText] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
   const [curPwd, setCurPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadAllSeqRef.current += 1;
+      loadGuestbookSeqRef.current += 1;
+    };
+  }, []);
 
   const loadGuestbook = async () => {
+    const seq = ++loadGuestbookSeqRef.current;
     setGuestbookLoading(true);
     try {
       const entries = await api.getGuestbook();
+      if (!mountedRef.current || seq !== loadGuestbookSeqRef.current) return;
       setGuestbook(entries);
     } catch (err: unknown) {
+      if (!mountedRef.current || seq !== loadGuestbookSeqRef.current) return;
       notify(err instanceof Error ? err.message : '加载访客留言失败', 'error');
     } finally {
-      setGuestbookLoading(false);
+      if (mountedRef.current && seq === loadGuestbookSeqRef.current) {
+        setGuestbookLoading(false);
+      }
     }
   };
 
   const loadAll = async () => {
+    const seq = ++loadAllSeqRef.current;
+    const gbSeq = ++loadGuestbookSeqRef.current;
     try {
       const [n, r, g, c] = await Promise.all([
         api.getNotes({ status: 'all' }),
@@ -99,6 +129,7 @@ export function AdminPage() {
         api.getGames(),
         api.getCategories(),
       ]);
+      if (!mountedRef.current || seq !== loadAllSeqRef.current) return;
       setNotes(n);
       setResources(r);
       setGames(g);
@@ -106,12 +137,27 @@ export function AdminPage() {
     } catch {
       // ignore
     }
-    api.getGuestbook().then(setGuestbook).catch(() => {});
+    api
+      .getGuestbook()
+      .then((entries) => {
+        if (!mountedRef.current || gbSeq !== loadGuestbookSeqRef.current) return;
+        setGuestbook(entries);
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
     if (auth.authenticated) {
       loadAll();
+    } else {
+      loadAllSeqRef.current += 1;
+      loadGuestbookSeqRef.current += 1;
+      setNotes([]);
+      setResources([]);
+      setGames([]);
+      setCategories([]);
+      setGuestbook([]);
+      setGuestbookLoading(false);
     }
   }, [auth.authenticated]);
 
@@ -148,13 +194,35 @@ export function AdminPage() {
   };
 
   const handleLogout = async () => {
+    if (busyActionsRef.current.has('logout')) return;
+    busyActionsRef.current.add('logout');
+    setLoggingOut(true);
+    loadAllSeqRef.current += 1;
+    loadGuestbookSeqRef.current += 1;
     try {
       await api.logout();
+      if (mountedRef.current) {
+        setNotes([]);
+        setResources([]);
+        setGames([]);
+        setCategories([]);
+        setGuestbook([]);
+        setGuestbookLoading(false);
+      }
       await refreshAuth();
       await refreshSettings();
-      notify('已退出登录', 'info');
+      if (mountedRef.current) {
+        notify('已退出登录', 'info');
+      }
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '操作失败', 'error');
+      if (mountedRef.current) {
+        notify(err instanceof Error ? err.message : '操作失败', 'error');
+      }
+    } finally {
+      busyActionsRef.current.delete('logout');
+      if (mountedRef.current) {
+        setLoggingOut(false);
+      }
     }
   };
 
@@ -234,20 +302,29 @@ export function AdminPage() {
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!catName.trim()) return;
+    if (!catName.trim() || busyActionsRef.current.has('createCategory')) return;
+    busyActionsRef.current.add('createCategory');
+    setCreatingCategory(true);
     try {
       await api.createCategory({ name: catName.trim(), description: catDesc.trim() });
+      if (!mountedRef.current) return;
       setCatName('');
       setCatDesc('');
       await loadAll();
-      notify('分类已创建');
+      if (mountedRef.current) notify('分类已创建');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '创建失败', 'error');
+      if (mountedRef.current) notify(err instanceof Error ? err.message : '创建失败', 'error');
+    } finally {
+      busyActionsRef.current.delete('createCategory');
+      if (mountedRef.current) setCreatingCategory(false);
     }
   };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyActionsRef.current.has('saveSettings')) return;
+    busyActionsRef.current.add('saveSettings');
+    setSavingSettings(true);
     try {
       await api.updateSettings({
         site_title: siteTitle,
@@ -256,36 +333,51 @@ export function AdminPage() {
         footer_text: footerText,
       });
       await refreshSettings();
-      notify('站点设置已保存');
+      if (mountedRef.current) notify('站点设置已保存');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '保存失败', 'error');
+      if (mountedRef.current) notify(err instanceof Error ? err.message : '保存失败', 'error');
+    } finally {
+      busyActionsRef.current.delete('saveSettings');
+      if (mountedRef.current) setSavingSettings(false);
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyActionsRef.current.has('changePassword')) return;
+    busyActionsRef.current.add('changePassword');
+    setChangingPassword(true);
     try {
       await api.changePassword(curPwd, newPwd);
+      if (!mountedRef.current) return;
       setCurPwd('');
       setNewPwd('');
       await refreshAuth();
-      notify('管理员密码修改成功');
+      if (mountedRef.current) notify('管理员密码修改成功');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '修改失败', 'error');
+      if (mountedRef.current) notify(err instanceof Error ? err.message : '修改失败', 'error');
+    } finally {
+      busyActionsRef.current.delete('changePassword');
+      if (mountedRef.current) setChangingPassword(false);
     }
   };
 
   const handleDeleteGuestbook = async (entry: GuestbookEntry) => {
+    const key = `deleteGuestbook:${entry.id}`;
+    if (busyActionsRef.current.has(key)) return;
     if (!confirm(`确定删除来自「${entry.nickname}」的这条访客留言吗？`)) return;
+    busyActionsRef.current.add(key);
     setDeletingGuestbookId(entry.id);
     try {
       await api.deleteGuestbook(entry.id);
+      if (!mountedRef.current) return;
       setGuestbook((prev) => prev.filter((item) => item.id !== entry.id));
       notify('访客留言已删除');
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '删除留言失败', 'error');
+      if (mountedRef.current) notify(err instanceof Error ? err.message : '删除留言失败', 'error');
     } finally {
-      setDeletingGuestbookId(null);
+      busyActionsRef.current.delete(key);
+      if (mountedRef.current) setDeletingGuestbookId(null);
     }
   };
 
@@ -320,7 +412,12 @@ export function AdminPage() {
     if (!staticUnlocked) {
       return (
         <div data-px-theme="zhaosheng" className="mx-auto flex min-h-[75dvh] max-w-md items-center px-4 py-8">
-          <form onSubmit={handleStaticUnlock} className="px-modal w-full">
+          <form
+            onSubmit={handleStaticUnlock}
+            className="px-modal w-full"
+            aria-modal="false"
+            data-no-fullscreen="true"
+          >
             <div className="px-modal-head">
               <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
                 <KeyRound className="h-4 w-4 text-[#f7df99]" />
@@ -476,11 +573,12 @@ export function AdminPage() {
           </Link>
           <button
             type="button"
+            disabled={loggingOut}
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
             <LogOut className="h-4 w-4" />
-            退出
+            {loggingOut ? '退出中...' : '退出'}
           </button>
         </div>
       </div>
@@ -549,18 +647,28 @@ export function AdminPage() {
                       </Link>
                       <button
                         type="button"
+                        disabled={deletingNoteId === n.id}
                         onClick={async () => {
+                          const key = `deleteNote:${n.id}`;
+                          if (busyActionsRef.current.has(key)) return;
                           if (!confirm(`确定删除笔记「${n.title}」吗？`)) return;
+                          busyActionsRef.current.add(key);
+                          setDeletingNoteId(n.id);
                           try {
                             await api.deleteNote(n.id);
                             await loadAll();
                             await refreshSettings();
-                            notify('笔记已删除');
+                            if (mountedRef.current) notify('笔记已删除');
                           } catch (err: unknown) {
-                            notify(err instanceof Error ? err.message : '操作失败', 'error');
+                            if (mountedRef.current) {
+                              notify(err instanceof Error ? err.message : '操作失败', 'error');
+                            }
+                          } finally {
+                            busyActionsRef.current.delete(key);
+                            if (mountedRef.current) setDeletingNoteId(null);
                           }
                         }}
-                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400"
+                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:text-rose-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -648,18 +756,28 @@ export function AdminPage() {
                     </a>
                     <button
                       type="button"
+                      disabled={deletingResourceId === r.id}
                       onClick={async () => {
+                        const key = `deleteResource:${r.id}`;
+                        if (busyActionsRef.current.has(key)) return;
                         if (!confirm(`确定删除资料「${r.title}」吗？`)) return;
+                        busyActionsRef.current.add(key);
+                        setDeletingResourceId(r.id);
                         try {
                           await api.deleteResource(r.id);
                           await loadAll();
                           await refreshSettings();
-                          notify('资料已删除');
+                          if (mountedRef.current) notify('资料已删除');
                         } catch (err: unknown) {
-                          notify(err instanceof Error ? err.message : '操作失败', 'error');
+                          if (mountedRef.current) {
+                            notify(err instanceof Error ? err.message : '操作失败', 'error');
+                          }
+                        } finally {
+                          busyActionsRef.current.delete(key);
+                          if (mountedRef.current) setDeletingResourceId(null);
                         }
                       }}
-                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 dark:border-rose-900"
+                      className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 disabled:opacity-50 dark:border-rose-900"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -762,18 +880,28 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
+                    disabled={deletingGameId === g.id}
                     onClick={async () => {
+                      const key = `deleteGame:${g.id}`;
+                      if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除游戏「${g.name}」吗？`)) return;
+                      busyActionsRef.current.add(key);
+                      setDeletingGameId(g.id);
                       try {
                         await api.deleteGame(g.id);
                         await loadAll();
                         await refreshSettings();
-                        notify('已删除该游戏名片');
+                        if (mountedRef.current) notify('已删除该游戏名片');
                       } catch (err: unknown) {
-                        notify(err instanceof Error ? err.message : '操作失败', 'error');
+                        if (mountedRef.current) {
+                          notify(err instanceof Error ? err.message : '操作失败', 'error');
+                        }
+                      } finally {
+                        busyActionsRef.current.delete(key);
+                        if (mountedRef.current) setDeletingGameId(null);
                       }
                     }}
-                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900"
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -805,9 +933,10 @@ export function AdminPage() {
               />
               <button
                 type="submit"
-                className="pixel-btn rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950"
+                disabled={creatingCategory}
+                className="pixel-btn rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 disabled:opacity-60"
               >
-                新增分类
+                {creatingCategory ? '创建中...' : '新增分类'}
               </button>
             </form>
 
@@ -822,17 +951,27 @@ export function AdminPage() {
                   </div>
                   <button
                     type="button"
+                    disabled={deletingCategoryId === c.id}
                     onClick={async () => {
+                      const key = `deleteCategory:${c.id}`;
+                      if (busyActionsRef.current.has(key)) return;
                       if (!confirm(`确定删除分类「${c.name}」吗？`)) return;
+                      busyActionsRef.current.add(key);
+                      setDeletingCategoryId(c.id);
                       try {
                         await api.deleteCategory(c.id);
                         await loadAll();
-                        notify('分类已删除');
+                        if (mountedRef.current) notify('分类已删除');
                       } catch (err: unknown) {
-                        notify(err instanceof Error ? err.message : '操作失败', 'error');
+                        if (mountedRef.current) {
+                          notify(err instanceof Error ? err.message : '操作失败', 'error');
+                        }
+                      } finally {
+                        busyActionsRef.current.delete(key);
+                        if (mountedRef.current) setDeletingCategoryId(null);
                       }
                     }}
-                    className="rounded-lg border border-rose-200 p-2 text-rose-600 dark:border-rose-900"
+                    className="rounded-lg border border-rose-200 p-2 text-rose-600 disabled:opacity-50 dark:border-rose-900"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -983,9 +1122,10 @@ export function AdminPage() {
               </div>
               <button
                 type="submit"
-                className="pixel-btn rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950"
+                disabled={savingSettings}
+                className="pixel-btn rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-amber-950 disabled:opacity-60"
               >
-                保存设置
+                {savingSettings ? '保存中...' : '保存设置'}
               </button>
             </form>
 
@@ -1014,9 +1154,10 @@ export function AdminPage() {
               </div>
               <button
                 type="submit"
-                className="pixel-btn rounded-xl bg-zinc-900 px-5 py-2 text-xs font-black text-white dark:bg-zinc-100 dark:text-zinc-900"
+                disabled={changingPassword}
+                className="pixel-btn rounded-xl bg-zinc-900 px-5 py-2 text-xs font-black text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
               >
-                更新密码
+                {changingPassword ? '更新中...' : '更新密码'}
               </button>
             </form>
           </div>

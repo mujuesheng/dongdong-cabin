@@ -48,11 +48,19 @@ const loginLimiter = createLoginRateLimiter({
   message: '登录尝试过于频繁，请稍后再试',
 });
 
+const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+function isLoopbackRequest(req) {
+  const ip = req.ip || req.socket?.remoteAddress || '';
+  return LOOPBACK_IPS.has(ip);
+}
+
 router.get('/me', (req, res) => {
   const authenticated = isAdminRequest(req);
+  const canExposeDefaultFlag = authenticated || isLoopbackRequest(req);
   res.json({
     authenticated,
-    isDefaultPassword: getSetting('is_default_password', '1') === '1',
+    isDefaultPassword: canExposeDefaultFlag && getSetting('is_default_password', '1') === '1',
   });
 });
 

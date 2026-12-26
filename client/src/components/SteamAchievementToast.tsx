@@ -145,10 +145,18 @@ export function SteamAchievementToast() {
 
     const handleTrigger = () => scanAchievements();
     const handleSaveSlotChanged = () => {
-      seenRef.current = null;
       setQueue([]);
       setActive(null);
-      scanAchievements();
+      try {
+        const statuses = getAllAchievementStatuses();
+        const baseline = new Set(
+          statuses.filter((s) => s.unlocked).map((s) => s.def.id)
+        );
+        seenRef.current = baseline;
+        writeSeenUnlockedIds(baseline);
+      } catch {
+        seenRef.current = new Set();
+      }
     };
     const handlePreview = (ev: Event) => {
       const detail = (ev as CustomEvent<Partial<TownAchievementDef> | undefined>).detail;

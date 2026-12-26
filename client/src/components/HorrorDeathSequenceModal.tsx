@@ -1481,7 +1481,7 @@ export function HorrorDeathSequenceModal({
     rafId = window.requestAnimationFrame(renderFrame);
     return () => {
       window.cancelAnimationFrame(rafId);
-      fxMgr.clear();
+      fxMgr.dispose();
     };
   }, [deathId]);
 

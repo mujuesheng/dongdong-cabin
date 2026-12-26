@@ -172,7 +172,15 @@ let activeBardAudio: HTMLAudioElement | null = null;
 let activeBardSongIdx = 0;
 let activeBardMuted = false;
 let bardWorldBgmUnsub: (() => void) | null = null;
+let bardAutoplayRetryCleanup: (() => void) | null = null;
 let lastObservedWorldMuted = false;
+
+function clearBardAutoplayRetry(): void {
+  if (bardAutoplayRetryCleanup) {
+    bardAutoplayRetryCleanup();
+    bardAutoplayRetryCleanup = null;
+  }
+}
 
 function computeBardAudioVolume(worldBgmVolume: number): number {
   if (!Number.isFinite(worldBgmVolume) || worldBgmVolume <= 0.001) return 0;
@@ -207,6 +215,7 @@ function broadcastBardStatus(): void {
 }
 
 export function stopMagicShopBardBgm(): void {
+  clearBardAutoplayRetry();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -258,6 +267,7 @@ export function startMagicShopBardBgm(songIdx?: number): void {
   }
 
   // Stop previous track cleanly without restoring worldBgm yet
+  clearBardAutoplayRetry();
   if (bardWorldBgmUnsub) {
     bardWorldBgmUnsub();
     bardWorldBgmUnsub = null;
@@ -305,20 +315,41 @@ export function startMagicShopBardBgm(songIdx?: number): void {
 
     if (!activeBardMuted && initialVol > 0.001) {
       const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          // Browser autoplay policy until user gesture: unlock gently on first pointer/key
-          const retryOnGesture = () => {
-            window.removeEventListener('pointerdown', retryOnGesture);
-            window.removeEventListener('keydown', retryOnGesture);
-            if (activeBardAudio === audio && !activeBardMuted && audio.volume > 0.001) {
-              audio.play().catch(() => playBardHealingMelody(song.notes));
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (activeBardAudio === audio) {
               broadcastBardStatus();
             }
-          };
-          window.addEventListener('pointerdown', retryOnGesture, { once: true });
-          window.addEventListener('keydown', retryOnGesture, { once: true });
-        });
+          })
+          .catch(() => {
+            if (activeBardAudio !== audio) return;
+            clearBardAutoplayRetry();
+            // Browser autoplay policy until user gesture: unlock gently on first pointer/key
+            const retryOnGesture = () => {
+              clearBardAutoplayRetry();
+              if (activeBardAudio === audio && !activeBardMuted && audio.volume > 0.001) {
+                const retryPromise = audio.play();
+                if (retryPromise && typeof retryPromise.then === 'function') {
+                  retryPromise
+                    .then(() => {
+                      if (activeBardAudio === audio) broadcastBardStatus();
+                    })
+                    .catch(() => {
+                      playBardHealingMelody(song.notes);
+                      broadcastBardStatus();
+                    });
+                }
+                broadcastBardStatus();
+              }
+            };
+            bardAutoplayRetryCleanup = () => {
+              window.removeEventListener('pointerdown', retryOnGesture);
+              window.removeEventListener('keydown', retryOnGesture);
+            };
+            window.addEventListener('pointerdown', retryOnGesture, { once: true });
+            window.addEventListener('keydown', retryOnGesture, { once: true });
+          });
       }
     }
   } catch {
@@ -351,11 +382,14 @@ function loadMagicShopSave(): RfMagicShopSave {
   }
 }
 
-function saveMagicShopSave(next: RfMagicShopSave): void {
+function saveMagicShopSave(next: RfMagicShopSave): boolean {
   try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    return true;
   } catch {
     // ignore storage quota errors
+    return false;
   }
 }
 
@@ -431,8 +465,23 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   const [activeSongIdx, setActiveSongIdx] = useState<number>(() => getSavedMagicShopSongIdx());
   const [playingSongIdx, setPlayingSongIdx] = useState<number | null>(() => {
     const st = getMagicShopBardStatus();
-    return st.playing ? st.songIdx : getSavedMagicShopSongIdx();
+    return st.playing ? st.songIdx : null;
   });
+
+  useEffect(() => {
+    const syncBardStatus = () => {
+      const st = getMagicShopBardStatus();
+      setPlayingSongIdx(st.playing ? st.songIdx : null);
+      if (st.playing) {
+        setActiveSongIdx(st.songIdx);
+      }
+    };
+    syncBardStatus();
+    window.addEventListener(BARD_BGM_EVENT, syncBardStatus);
+    return () => {
+      window.removeEventListener(BARD_BGM_EVENT, syncBardStatus);
+    };
+  }, []);
 
   useEffect(() => {
     const syncCoins = () => {
@@ -452,50 +501,86 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         dialogRootRef.current ??
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
         null;
-      if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
+      if (!ownDialog || !ownDialog.isConnected) return true;
+      const getStackingChain = (el: HTMLElement): Array<{ el: HTMLElement; z: number }> => {
+        const chain: Array<{ el: HTMLElement; z: number }> = [];
         let cur: HTMLElement | null = el;
-        let maxZ = 0;
         while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          const style = window.getComputedStyle(cur);
+          if (style.zIndex !== 'auto') {
+            const z = Number.parseInt(style.zIndex, 10);
+            if (Number.isFinite(z)) {
+              chain.push({ el: cur, z });
+            }
+          }
           cur = cur.parentElement;
         }
-        return maxZ;
+        chain.reverse();
+        return chain;
+      };
+      const compareOrder = (a: HTMLElement, b: HTMLElement): number => {
+        if (a === b) return 0;
+        const chainA = getStackingChain(a);
+        const chainB = getStackingChain(b);
+        const len = Math.max(chainA.length, chainB.length);
+        for (let i = 0; i < len; i += 1) {
+          const layerA = chainA[i];
+          const layerB = chainB[i];
+          if (layerA && layerB && layerA.el === layerB.el) continue;
+          const zA = layerA?.z ?? 0;
+          const zB = layerB?.z ?? 0;
+          if (zA !== zB) return zA - zB;
+          break;
+        }
+        const pos = a.compareDocumentPosition(b);
+        if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+        if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+        return 0;
       };
       const allDialogs = Array.from(
         document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter(
-        (el) =>
-          !el.hidden &&
-          el.getAttribute('aria-hidden') !== 'true' &&
-          el.getClientRects().length > 0
-      );
-      const ownIdx = allDialogs.indexOf(ownDialog);
-      if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
-      return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+        if ((el as HTMLElement & { inert?: boolean }).inert === true) return false;
+        if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+        const style = window.getComputedStyle(el);
+        if (
+          style.display === 'none' ||
+          style.visibility === 'hidden' ||
+          style.visibility === 'collapse'
+        ) {
+          return false;
+        }
+        return el.getClientRects().length > 0;
       });
+      if (allDialogs.length <= 1 || !allDialogs.includes(ownDialog)) return true;
+      let topDialog = allDialogs[0];
+      for (let i = 1; i < allDialogs.length; i += 1) {
+        if (compareOrder(topDialog, allDialogs[i]) <= 0) {
+          topDialog = allDialogs[i];
+        }
+      }
+      return topDialog === ownDialog;
     };
 
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
+        if (!isTopmostDialog()) return;
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
-          window.dispatchEvent(new Event('resize'));
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
         e.stopPropagation();
+        soundEngine.playClick();
         onClose();
       }
     };
@@ -526,13 +611,33 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       setFeedback(`蜜罐币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
       return;
     }
-    const nextCoins = addTownHoneyCoins(-item.price);
     const nextSave: RfMagicShopSave = {
       ...latest,
       ownedIds: Array.from(new Set([...latest.ownedIds, item.id])),
     };
+    if (!saveMagicShopSave(nextSave)) {
+      soundEngine.playHurt();
+      setFeedback('本地存档写入失败（空间已满或无痕受限），未扣除蜜罐币，请清理空间后重试。');
+      return;
+    }
+    let nextCoins: number;
+    try {
+      nextCoins = addTownHoneyCoins(-item.price);
+      const persistedCoins = getTownHoneyCoins();
+      if (
+        !Number.isFinite(nextCoins) ||
+        (item.price > 0 && persistedCoins > curCoins - item.price)
+      ) {
+        throw new Error('Coin deduction failed');
+      }
+    } catch {
+      saveMagicShopSave(latest);
+      soundEngine.playHurt();
+      setCoins(getTownHoneyCoins());
+      setFeedback('蜜罐币扣款同步失败，本次购买已取消且未扣除费用，请重试。');
+      return;
+    }
     saveRef.current = nextSave;
-    saveMagicShopSave(nextSave);
     setSave(nextSave);
     setCoins(nextCoins);
     onCoinsChange(nextCoins);
@@ -578,12 +683,17 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       style={MAGIC_THEME_VARS}
       className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#06050e]/82 p-3"
       onPointerDown={(e) => {
-        backdropPointerDownRef.current = e.target === e.currentTarget;
+        backdropPointerDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
         backdropPointerDownRef.current = false;
-        if (shouldClose) onClose();
+        if (shouldClose && modalRef.current?.getAttribute('data-px-fullscreen') !== 'true') {
+          onClose();
+        }
       }}
     >
       <div

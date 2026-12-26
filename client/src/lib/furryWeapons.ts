@@ -3157,7 +3157,7 @@ export function rollClassChestWeapon(
   );
   if (pool.length === 0) return null;
 
-  const depth = Math.max(1, Math.min(15, Math.round(floorDepth)));
+  const depth = Math.max(1, Math.min(15, Math.round(Number.isFinite(floorDepth) ? floorDepth : 1)));
   const stage: 1 | 2 | 3 = depth <= 5 ? 1 : depth <= 10 ? 2 : 3;
   const stageProgress = ((depth - 1) % 5) / 4; // 0.0 at x-1 -> 1.0 at x-5
 

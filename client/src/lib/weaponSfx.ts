@@ -824,11 +824,60 @@ class WeaponSfxEngine {
   private readonly MAX_VOICES = 14;
   private readonly BASE_MASTER_GAIN = 0.42;
 
+  private readonly handleSfxVolumeChanged = (): void => {
+    this.syncMasterGain();
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document === 'undefined' || !this.ctx || this.ctx.state === 'closed') return;
+    if (document.hidden) {
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (
+      this.ctx.state === 'suspended' ||
+      (this.ctx.state as string) === 'interrupted'
+    ) {
+      this.ctx.resume().catch(() => {});
+    }
+  };
+
   constructor() {
     if (typeof window !== 'undefined') {
-      window.addEventListener('dongdong:sfx-volume-changed', () => {
-        this.syncMasterGain();
-      });
+      window.addEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+  }
+
+  public dispose(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+    const voices = this.activeVoices.splice(0, this.activeVoices.length);
+    for (const v of voices) {
+      try {
+        v.source.stop();
+        v.source.disconnect();
+        v.gain.disconnect();
+      } catch {
+        // Already stopped or disconnected
+      }
+    }
+    if (this.ctx) {
+      const ctxToClose = this.ctx;
+      this.ctx = null;
+      this.compressor = null;
+      this.warmLowpass = null;
+      this.masterGain = null;
+      this.noiseBuffer = null;
+      if (ctxToClose.state !== 'closed') {
+        ctxToClose.close().catch(() => {});
+      }
     }
   }
 
@@ -985,6 +1034,17 @@ class WeaponSfxEngine {
           if (!res.ok) return null;
           raw = await res.arrayBuffer();
         }
+        const nav =
+          typeof navigator !== 'undefined'
+            ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
+            : null;
+        const canDecodeNow =
+          (this.ctx !== null && this.ctx.state !== 'closed') ||
+          Boolean(nav?.userActivation?.hasBeenActive);
+        if (!canDecodeNow) {
+          this.rawArrayBuffers.set(clipId, raw);
+          return null;
+        }
         const ctx = this.ensureContext();
         if (!ctx) {
           this.rawArrayBuffers.set(clipId, raw);
@@ -1047,7 +1107,7 @@ class WeaponSfxEngine {
 
   private checkThrottle(key: string, minIntervalMs: number): boolean {
     const now = performance.now();
-    const prev = this.lastPlayedMs.get(key) ?? 0;
+    const prev = this.lastPlayedMs.get(key) ?? -Infinity;
     if (now - prev < minIntervalMs) return false;
     this.lastPlayedMs.set(key, now);
     return true;
@@ -1142,12 +1202,12 @@ class WeaponSfxEngine {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+
     const minMs = Math.max(22, Number.isFinite(opts.minIntervalMs) ? opts.minIntervalMs! : 24);
     const tKey = opts.throttleKey ?? clipId;
     if (!this.checkThrottle(tKey, minMs)) return;
-
-    const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
     const safeRate =
       Number.isFinite(opts.playbackRate) && opts.playbackRate > 0 ? opts.playbackRate : 1.0;
@@ -1870,10 +1930,10 @@ class WeaponSfxEngine {
   public playBossPhaseShiftSfx(phase: 2 | 3): void {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
-    if (!this.checkThrottle(`sfx:boss_phase:${phase}`, 260)) return;
 
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+    if (!this.checkThrottle(`sfx:boss_phase:${phase}`, 260)) return;
 
     const now = ctx.currentTime;
     const isPhase3 = phase === 3;
@@ -2000,10 +2060,10 @@ class WeaponSfxEngine {
   public playBossTelegraphWarnSfx(): void {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
-    if (!this.checkThrottle('sfx:boss_telegraph_warn', 65)) return;
 
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+    if (!this.checkThrottle('sfx:boss_telegraph_warn', 65)) return;
 
     const now = ctx.currentTime;
     const durationSec = 0.08;
@@ -2064,10 +2124,10 @@ class WeaponSfxEngine {
   public playRelicSynergyProcSfx(element: RelicSynergyElement): void {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
-    if (!this.checkThrottle(`sfx:synergy:${element}`, 95)) return;
 
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+    if (!this.checkThrottle(`sfx:synergy:${element}`, 95)) return;
 
     const now = ctx.currentTime;
 

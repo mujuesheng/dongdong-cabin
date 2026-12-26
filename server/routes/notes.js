@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
-import { db } from '../db.js';
+import { db, UPLOADS_DIR } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
 import { buildContentDisposition, sanitizeDownloadFilename } from '../utils.js';
 
@@ -365,10 +367,46 @@ router.put('/:id', requireAdmin, (req, res) => {
 
 router.delete('/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
-  const result = db.prepare('DELETE FROM notes WHERE id = ?').run(id);
-  if (result.changes === 0) {
+  const existing = db.prepare('SELECT id FROM notes WHERE id = ?').get(id);
+  if (!existing) {
     return res.status(404).json({ error: '笔记不存在' });
   }
+
+  const inlineAssets = db
+    .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
+    .all(id);
+
+  db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+
+  for (const asset of inlineAssets) {
+    const gameRef = db
+      .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
+      .get(asset.id);
+    if (gameRef) continue;
+
+    const otherNoteRef = db
+      .prepare('SELECT 1 FROM notes WHERE content LIKE ? LIMIT 1')
+      .get(`%/api/resources/${asset.id}/%`);
+    if (otherNoteRef) continue;
+
+    db.prepare('DELETE FROM resources WHERE id = ?').run(asset.id);
+    if (asset.stored_name) {
+      const otherResourceRef = db
+        .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
+        .get(asset.stored_name);
+      if (!otherResourceRef) {
+        const filePath = path.join(UPLOADS_DIR, path.basename(asset.stored_name));
+        try {
+          if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+          }
+        } catch {
+          // Ignore unlink race
+        }
+      }
+    }
+  }
+
   res.json({ ok: true });
 });
 

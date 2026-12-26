@@ -292,6 +292,73 @@ const STAGES: DungeonStage[] = [1, 2, 3];
 const SUBFLOORS: DungeonSubFloor[] = [1, 2, 3, 4, 5];
 const SPAWN_COUNTS = [1, 3, 5] as const;
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getEffectiveDialogZIndex(el: HTMLElement): number {
+  let maxZ = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(rootEl: HTMLElement | null): boolean {
+  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog = rootEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? rootEl;
+  const rawDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR));
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical = el.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.hidden ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      Boolean(dlg.closest('[aria-hidden="true"], [hidden], [inert]')) ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity || '1') <= 0.01
+    ) {
+      continue;
+    }
+    const rect = dlg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 export function AdminDebugModal({
   unlocked,
   currentStage,
@@ -309,7 +376,9 @@ export function AdminDebugModal({
   onSpawnEventNpc,
 }: AdminDebugModalProps): JSX.Element {
   // Password gate state
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const isMountedRef = useRef(true);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -373,13 +442,17 @@ export function AdminDebugModal({
   }, [unlocked]);
 
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.key !== 'Escape') return;
-      if (e.isComposing || e.keyCode === 229) {
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        return;
-      }
+      if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -418,6 +491,7 @@ export function AdminDebugModal({
     setAuthLoading(true);
     setAuthError(null);
     const unlockNow = () => {
+      if (!isMountedRef.current) return;
       soundEngine.playSecretUnlock();
       setPassword('');
       setAuthError(null);
@@ -430,6 +504,7 @@ export function AdminDebugModal({
         credentials: 'include',
         body: JSON.stringify({ password: entered }),
       });
+      if (!isMountedRef.current) return;
       if (res.ok) {
         unlockNow();
       } else if (res.status === 404 || res.status === 405 || res.status >= 500) {
@@ -446,6 +521,7 @@ export function AdminDebugModal({
         passwordInputRef.current?.select();
       }
     } catch {
+      if (!isMountedRef.current) return;
       // Offline APK / static site without Express backend: validate against default admin password
       if (entered === 'admin123') {
         unlockNow();
@@ -454,7 +530,9 @@ export function AdminDebugModal({
         setAuthError('密码错误，请重试（离线版默认 admin123）');
       }
     } finally {
-      setAuthLoading(false);
+      if (isMountedRef.current) {
+        setAuthLoading(false);
+      }
     }
   };
 
@@ -495,6 +573,7 @@ export function AdminDebugModal({
   if (!unlocked) {
     return (
       <div
+        ref={dialogRootRef}
         role="dialog"
         aria-modal="true"
         aria-label="管理员验证"
@@ -602,6 +681,7 @@ export function AdminDebugModal({
   // ============================================================================
   return (
     <div
+      ref={dialogRootRef}
       role="dialog"
       aria-modal="true"
       aria-label="管理员作弊台"
@@ -1244,7 +1324,10 @@ export function AdminDebugModal({
                       <button
                         type="button"
                         onClick={() => {
-                          const amt = Math.trunc(Number(customGoldInput) || 0);
+                          const parsed = Number(customGoldInput);
+                          if (!Number.isFinite(parsed)) return;
+                          const amt = Math.max(-999_999, Math.min(999_999, Math.trunc(parsed)));
+                          if (amt === 0) return;
                           soundEngine.playSecretUnlock();
                           onAddGold(amt);
                           showToast(`地牢金币 ${amt >= 0 ? '+' : ''}${amt}`);

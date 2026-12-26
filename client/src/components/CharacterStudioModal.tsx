@@ -559,6 +559,70 @@ function renderPixelAvatar256(
   ctx.restore();
 }
 
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  const ownDialog = modalEl?.closest<HTMLElement>('[role="dialog"]') ?? modalEl;
+  if (!ownDialog || !ownDialog.isConnected) return true;
+  const getStackingChain = (el: HTMLElement): Array<{ el: HTMLElement; z: number }> => {
+    const chain: Array<{ el: HTMLElement; z: number }> = [];
+    let cur: HTMLElement | null = el;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const style = window.getComputedStyle(cur);
+      if (style.zIndex !== 'auto') {
+        const z = Number.parseInt(style.zIndex, 10);
+        if (Number.isFinite(z)) {
+          chain.push({ el: cur, z });
+        }
+      }
+      cur = cur.parentElement;
+    }
+    chain.reverse();
+    return chain;
+  };
+  const compareOrder = (a: HTMLElement, b: HTMLElement): number => {
+    if (a === b) return 0;
+    const chainA = getStackingChain(a);
+    const chainB = getStackingChain(b);
+    const len = Math.max(chainA.length, chainB.length);
+    for (let i = 0; i < len; i += 1) {
+      const layerA = chainA[i];
+      const layerB = chainB[i];
+      if (layerA && layerB && layerA.el === layerB.el) continue;
+      const zA = layerA?.z ?? 0;
+      const zB = layerB?.z ?? 0;
+      if (zA !== zB) return zA - zB;
+      break;
+    }
+    const pos = a.compareDocumentPosition(b);
+    if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+    if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+    return 0;
+  };
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+      if ((el as HTMLElement & { inert?: boolean }).inert === true) return false;
+      if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return false;
+      const style = window.getComputedStyle(el);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        style.visibility === 'collapse'
+      ) {
+        return false;
+      }
+      return el.getClientRects().length > 0;
+    }
+  );
+  if (dialogs.length <= 1 || !dialogs.includes(ownDialog)) return true;
+  let topDialog = dialogs[0];
+  for (let i = 1; i < dialogs.length; i += 1) {
+    if (compareOrder(topDialog, dialogs[i]) <= 0) {
+      topDialog = dialogs[i];
+    }
+  }
+  return topDialog === ownDialog;
+}
+
 export function CharacterStudioModal({
   open,
   initialTab = 'character',
@@ -579,6 +643,7 @@ export function CharacterStudioModal({
   );
   const [lastLoadedSlot, setLastLoadedSlot] = useState<number | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const avatarThumbRef = useRef<HTMLCanvasElement | null>(null);
   const exportResetTimerRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
@@ -592,15 +657,18 @@ export function CharacterStudioModal({
     wasOpenRef.current = open;
   }, [open, initialTab]);
 
-  // Fullscreen-first Escape key dismissal (blurs focused inputs first so typing is never interrupted)
+  // Fullscreen-first Escape key dismissal (blurs focused inputs inside modal first so typing is never interrupted)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
+      if (e.repeat) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       const active = document.activeElement as HTMLElement | null;
       if (
         active &&
+        modalRef.current?.contains(active) &&
         (active.tagName === 'INPUT' ||
           active.tagName === 'TEXTAREA' ||
           active.tagName === 'SELECT' ||
@@ -894,7 +962,22 @@ export function CharacterStudioModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       role="dialog"
       aria-modal="true"

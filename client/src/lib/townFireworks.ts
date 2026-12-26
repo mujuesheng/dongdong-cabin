@@ -118,8 +118,11 @@ let audioCtx: AudioContext | null = null;
 let cachedNoiseBuffer: AudioBuffer | null = null;
 let activeVoices = 0;
 let lastAudioTimeMs = 0;
+let hiddenSuspendedCtx = false;
+let visibilityCleanup: (() => void) | null = null;
 
 function clamp(v: number, min: number, max: number): number {
+  if (!Number.isFinite(v)) return v === Infinity ? max : min;
   return v < min ? min : v > max ? max : v;
 }
 
@@ -131,12 +134,43 @@ function pick<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)] as T;
 }
 
+function bindFireworkVisibilityListener(): void {
+  if (typeof document === 'undefined' || visibilityCleanup) return;
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (audioCtx && audioCtx.state === 'running') {
+        hiddenSuspendedCtx = true;
+        audioCtx.suspend().catch(() => {});
+      }
+      return;
+    }
+    if (
+      audioCtx &&
+      hiddenSuspendedCtx &&
+      ((audioCtx.state as string) === 'suspended' ||
+        (audioCtx.state as string) === 'interrupted')
+    ) {
+      hiddenSuspendedCtx = false;
+      audioCtx.resume().catch(() => {});
+    } else {
+      hiddenSuspendedCtx = false;
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  visibilityCleanup = () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}
+
 function ensureAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
+  bindFireworkVisibilityListener();
   try {
     if (audioCtx && audioCtx.state === 'closed') {
       audioCtx = null;
       cachedNoiseBuffer = null;
+      activeVoices = 0;
+      hiddenSuspendedCtx = false;
     }
     if (!audioCtx) {
       const Ctor =
@@ -145,12 +179,38 @@ function ensureAudioContext(): AudioContext | null {
       if (!Ctor) return null;
       audioCtx = new Ctor();
     }
-    if (audioCtx.state === 'suspended') {
+    if (
+      (audioCtx.state as string) === 'suspended' ||
+      (audioCtx.state as string) === 'interrupted'
+    ) {
       audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   } catch {
     return null;
+  }
+}
+
+/** Releases visibility listener, cached noise buffer, and closes the firework AudioContext. */
+export function disposeFireworkAudio(): void {
+  if (visibilityCleanup) {
+    visibilityCleanup();
+    visibilityCleanup = null;
+  }
+  hiddenSuspendedCtx = false;
+  cachedNoiseBuffer = null;
+  activeVoices = 0;
+  lastAudioTimeMs = 0;
+  if (audioCtx) {
+    const ctxToClose = audioCtx;
+    audioCtx = null;
+    if (ctxToClose.state !== 'closed') {
+      try {
+        void ctxToClose.close().catch(() => {});
+      } catch {
+        // Ignore teardown errors
+      }
+    }
   }
 }
 
@@ -768,8 +828,8 @@ function spawnRocketNow(
     rockets.shift();
   }
 
-  const txNorm = clamp(xNorm, 0.08, 0.92);
-  const tyNorm = clamp(yNorm, 0.10, 0.46);
+  const txNorm = clamp(Number.isFinite(xNorm) ? xNorm : 0.5, 0.08, 0.92);
+  const tyNorm = clamp(Number.isFinite(yNorm) ? yNorm : 0.25, 0.10, 0.46);
   const startYNorm = clamp(tyNorm + 0.35, 0.48, 0.88);
   const targetX = txNorm * REF_W;
   const targetY = tyNorm * REF_H;
@@ -817,7 +877,7 @@ export function launchFirework(
  * (default 5 rockets spaced over ~1.4 seconds).
  */
 export function launchFireworkShow(count = 5, withAudio = true): void {
-  const safeCount = Math.max(1, Math.min(14, Math.round(count)));
+  const safeCount = Number.isFinite(count) ? Math.max(1, Math.min(14, Math.round(count))) : 5;
   const totalSpanMs = 1400;
   const stepMs = safeCount > 1 ? totalSpanMs / (safeCount - 1) : 0;
 
@@ -877,9 +937,10 @@ export function updateAndRenderFireworks(
   dtMs: number
 ): void {
   if (!hasActiveFireworks()) return;
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
 
   const clampedDtMs = clamp(Number.isFinite(dtMs) ? dtMs : 16.67, 0, 50);
-  const dt = clampedDtMs / 1000;
+  const dt = Number.isFinite(clampedDtMs) ? clampedDtMs / 1000 : 0;
   const sx = w / REF_W;
   const sy = h / REF_H;
   const unit = Math.max(1, Math.round((sx + sy) * 0.5));

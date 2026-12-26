@@ -3558,7 +3558,8 @@ export function HollowDungeonGame({
     const curLv = talentsRef.current[key];
     if (curLv >= getTalentMaxLevel(key)) return;
     const bRules = getBindingRules();
-    if (key === 'vitality' && bRules.maxHpCap !== null && bRules.noHeal) return;
+    const vitalitySealed = bRules.isRadiant || (bRules.maxHpCap !== null && bRules.noHeal);
+    if (key === 'vitality' && vitalitySealed) return;
     if (!isFreeReward) {
       const actualCost = getTalentCost(key, curLv);
       if (sim.gold < actualCost) return;
@@ -5280,7 +5281,7 @@ export function HollowDungeonGame({
   }) => {
     const clsId = classRef.current;
     const bRules = getBindingRules();
-    const vitalitySealed = bRules.maxHpCap !== null && bRules.noHeal;
+    const vitalitySealed = bRules.isRadiant || (bRules.maxHpCap !== null && bRules.noHeal);
 
     // 1) Talent 3-Choice: Slot 0 is ALWAYS class-exclusive mastery ('summonMastery') when not yet maxed!
     const curTalents = talentsRef.current;
@@ -19570,6 +19571,7 @@ export function HollowDungeonGame({
         return (
           <DungeonTouchControls
             mode="dungeon"
+            enabled={touchControlsEnabled}
             onDirectionChange={handleTouchDirectionChange}
             onActionChange={handleTouchActionChange}
             activeWeaponShape={activeTouchWeapon?.weaponShape}
@@ -21142,9 +21144,18 @@ export function HollowDungeonGame({
             spawnText(simRef.current.px, simRef.current.py - 40, '已清空本房敌人', '#38bdf8');
           }}
           onAddGold={(amt) => {
-            simRef.current.gold += amt;
-            setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
-            spawnText(simRef.current.px, simRef.current.py - 40, `+${amt} 金币`, '#facc15');
+            if (!Number.isFinite(amt)) return;
+            const sim = simRef.current;
+            const prevGold = sim.gold;
+            sim.gold = Math.max(0, Math.min(99_999_999, Math.trunc(sim.gold + amt)));
+            const delta = sim.gold - prevGold;
+            setHud((prev) => ({ ...prev, gold: sim.gold }));
+            spawnText(
+              sim.px,
+              sim.py - 40,
+              `${delta >= 0 ? '+' : ''}${delta} 金币`,
+              delta >= 0 ? '#facc15' : '#fb7185'
+            );
           }}
           onFullHealAndMaxSummon={() => {
             const sim = simRef.current;

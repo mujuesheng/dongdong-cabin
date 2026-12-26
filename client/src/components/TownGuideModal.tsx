@@ -758,6 +758,7 @@ export function TownGuideModal({
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
+      if (e.repeat) return;
       const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (ownDialog) {
         const getEffectiveZ = (el: HTMLElement): number => {
@@ -979,12 +980,21 @@ export function TownGuideModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) handleClose();
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
+          handleClose();
+        }
       }}
       role="dialog"
       aria-modal="true"

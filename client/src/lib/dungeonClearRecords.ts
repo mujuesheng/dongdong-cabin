@@ -1,6 +1,6 @@
 import type { FurryClassId, FurryWeaponId, WeaponRarity } from './furryWeapons';
 import { DUNGEON_RELICS, type DungeonRelicId } from './dungeonRelics';
-import { resolveBindingRules, type DungeonBindingId } from './dungeonBindings';
+import { normalizeBindings, resolveBindingRules, type DungeonBindingId } from './dungeonBindings';
 import type { RunTalents } from '../components/InstructorUpgradeModal';
 
 export interface ClearedWeaponSnapshot {
@@ -35,6 +35,29 @@ export interface DungeonClearRecord {
 const CLEAR_RECORDS_STORAGE_KEY = 'dongdong_dungeon_clear_records_v1';
 const MAX_STORED_RECORDS = 30;
 const VALID_RELIC_IDS = new Set<string>(DUNGEON_RELICS.map((r) => r.id));
+const VALID_CLASS_IDS = new Set<FurryClassId>([
+  'warrior',
+  'ranger',
+  'mage',
+  'summoner',
+  'student',
+]);
+const VALID_WEAPON_RARITIES = new Set<WeaponRarity>([
+  'common',
+  'fine',
+  'epic',
+  'legendary',
+]);
+
+function sanitizeNonNegInt(raw: unknown, fallback = 0): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0
+    ? Math.floor(raw)
+    : fallback;
+}
+
+function sanitizeNonNegNumber(raw: unknown, fallback = 0): number {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : fallback;
+}
 
 function sanitizeRelicIds(raw: unknown): DungeonRelicId[] {
   if (!Array.isArray(raw)) return [];
@@ -44,6 +67,60 @@ function sanitizeRelicIds(raw: unknown): DungeonRelicId[] {
   );
 }
 
+function sanitizeWeapons(raw: unknown): ClearedWeaponSnapshot[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ClearedWeaponSnapshot[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const w = entry as Record<string, unknown>;
+    if (typeof w.id !== 'string' || w.id.trim().length === 0) continue;
+    if (typeof w.name !== 'string' || w.name.trim().length === 0) continue;
+    const rarity: WeaponRarity =
+      typeof w.rarity === 'string' && VALID_WEAPON_RARITIES.has(w.rarity as WeaponRarity)
+        ? (w.rarity as WeaponRarity)
+        : 'common';
+    out.push({
+      id: w.id.trim() as FurryWeaponId,
+      name: w.name.trim(),
+      emoji: typeof w.emoji === 'string' && w.emoji.trim().length > 0 ? w.emoji : '⚔️',
+      rarity,
+      upgradeLv: sanitizeNonNegInt(w.upgradeLv, 0),
+    });
+  }
+  return out;
+}
+
+function sanitizeTalents(raw: unknown): RunTalents {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      summonMastery: 0,
+      weaponPower: 0,
+      critFocus: 0,
+      vitality: 0,
+      agility: 0,
+    };
+  }
+  const t = raw as Record<string, unknown>;
+  return {
+    summonMastery: sanitizeNonNegInt(t.summonMastery, 0),
+    weaponPower: sanitizeNonNegInt(t.weaponPower, 0),
+    critFocus: sanitizeNonNegInt(t.critFocus, 0),
+    vitality: sanitizeNonNegInt(t.vitality, 0),
+    agility: sanitizeNonNegInt(t.agility, 0),
+  };
+}
+
+function sanitizeBiomes(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (typeof entry === 'string' && entry.trim().length > 0) {
+      out.push(entry.trim());
+    }
+  }
+  return out;
+}
+
 export function loadDungeonClearRecords(): DungeonClearRecord[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -51,18 +128,47 @@ export function loadDungeonClearRecords(): DungeonClearRecord[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is DungeonClearRecord =>
-          Boolean(item) &&
-          typeof item === 'object' &&
-          typeof item.id === 'string' &&
-          typeof item.clearedAt === 'number'
-      )
-      .map((item) => ({
-        ...item,
-        relicIds: sanitizeRelicIds(item.relicIds),
-      }));
+    const out: DungeonClearRecord[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.id !== 'string' || rec.id.trim().length === 0) continue;
+      if (typeof rec.clearedAt !== 'number' || !Number.isFinite(rec.clearedAt)) continue;
+
+      const classId: FurryClassId =
+        typeof rec.classId === 'string' && VALID_CLASS_IDS.has(rec.classId as FurryClassId)
+          ? (rec.classId as FurryClassId)
+          : 'warrior';
+      const className =
+        typeof rec.className === 'string' && rec.className.trim().length > 0
+          ? rec.className.trim()
+          : classId;
+      const classEmoji =
+        typeof rec.classEmoji === 'string' && rec.classEmoji.trim().length > 0
+          ? rec.classEmoji
+          : '🐾';
+
+      out.push({
+        id: rec.id.trim(),
+        clearedAt: sanitizeNonNegInt(rec.clearedAt, 0),
+        runNumber: sanitizeNonNegInt(rec.runNumber, 0),
+        classId,
+        className,
+        classEmoji,
+        elapsedMs: sanitizeNonNegNumber(rec.elapsedMs, 0),
+        weapons: sanitizeWeapons(rec.weapons),
+        talents: sanitizeTalents(rec.talents),
+        relicIds: sanitizeRelicIds(rec.relicIds),
+        roomsCleared: sanitizeNonNegInt(rec.roomsCleared, 0),
+        enemiesDefeated: sanitizeNonNegInt(rec.enemiesDefeated, 0),
+        chestsOpened: sanitizeNonNegInt(rec.chestsOpened, 0),
+        goldCollected: sanitizeNonNegInt(rec.goldCollected, 0),
+        maxCombo: sanitizeNonNegInt(rec.maxCombo, 0),
+        biomes: sanitizeBiomes(rec.biomes),
+        bindings: normalizeBindings(rec.bindings as readonly string[] | undefined | null),
+      });
+    }
+    return out;
   } catch {
     return [];
   }
@@ -93,6 +199,9 @@ export function appendDungeonClearRecord(
 }
 
 export function formatRunDuration(ms: number): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) {
+    return '--:--';
+  }
   const totalSec = Math.max(1, Math.floor(ms / 1000));
   const hrs = Math.floor(totalSec / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
@@ -105,8 +214,14 @@ export function formatRunDuration(ms: number): string {
 }
 
 export function formatClearDate(ts: number): string {
+  if (typeof ts !== 'number' || !Number.isFinite(ts)) {
+    return '--';
+  }
   try {
     const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) {
+      return '--';
+    }
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
@@ -114,7 +229,7 @@ export function formatClearDate(ts: number): string {
     const mm = String(d.getMinutes()).padStart(2, '0');
     return `${y}-${m}-${day} ${hh}:${mm}`;
   } catch {
-    return '';
+    return '--';
   }
 }
 

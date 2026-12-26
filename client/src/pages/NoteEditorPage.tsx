@@ -23,6 +23,17 @@ export function NoteEditorPage() {
   const [isPublished, setIsPublished] = useState(true);
   const [isPinned, setIsPinned] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingNote, setLoadingNote] = useState(isEdit);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,12 +52,24 @@ export function NoteEditorPage() {
       setTagsText('');
       setIsPublished(true);
       setIsPinned(false);
+      setLoadingNote(false);
+      setLoadError(null);
       return () => {
         cancelled = true;
       };
     }
 
+    setTitle('');
+    setSummary('');
+    setContent('');
+    setCategoryId('');
+    setTagsText('');
+    setIsPublished(true);
+    setIsPinned(false);
+    setLoadError(null);
+
     if (id && auth.authenticated) {
+      setLoadingNote(true);
       api
         .getNote(id, true)
         .then((n) => {
@@ -58,10 +81,18 @@ export function NoteEditorPage() {
           setTagsText(n.tags.join(', '));
           setIsPublished(n.is_published);
           setIsPinned(n.is_pinned);
+          setLoadError(null);
+          setLoadingNote(false);
         })
-        .catch(() => {
-          if (!cancelled) notify('加载笔记失败', 'error');
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          const message = err instanceof Error ? err.message : '加载笔记失败';
+          setLoadError(message);
+          setLoadingNote(false);
+          notify('加载笔记失败', 'error');
         });
+    } else {
+      setLoadingNote(false);
     }
 
     return () => {
@@ -91,11 +122,12 @@ export function NoteEditorPage() {
   }, [content]);
 
   const performSave = useCallback(async () => {
-    if (saving) return;
+    if (savingRef.current || loadingNote || loadError) return;
     if (!title.trim()) {
       notify('请输入笔记标题', 'error');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -112,15 +144,22 @@ export function NoteEditorPage() {
       };
       const saved = isEdit && id ? await api.updateNote(id, payload) : await api.createNote(payload);
       await refreshSettings();
+      if (!mountedRef.current) return;
       notify(isEdit ? '笔记已保存更新' : '新笔记已发布！');
       navigate(`/notes/${saved.id}`);
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : '保存失败', 'error');
+      if (mountedRef.current) {
+        notify(err instanceof Error ? err.message : '保存失败', 'error');
+      }
     } finally {
-      setSaving(false);
+      savingRef.current = false;
+      if (mountedRef.current) {
+        setSaving(false);
+      }
     }
   }, [
-    saving,
+    loadingNote,
+    loadError,
     title,
     summary,
     content,
@@ -141,6 +180,16 @@ export function NoteEditorPage() {
   useEffect(() => {
     if (!auth.authenticated) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        e.altKey ||
+        e.shiftKey
+      ) {
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         void saveRef.current();
@@ -249,18 +298,38 @@ export function NoteEditorPage() {
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || loadingNote || Boolean(loadError)}
               title="保存笔记（快捷键 Ctrl+S / Cmd+S）"
               className="pixel-btn inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-black text-amber-950 hover:bg-amber-300 disabled:opacity-60 sm:px-5"
             >
               <Save className="h-4 w-4" />
-              <span>{saving ? '保存中...' : isEdit ? '保存修改' : '发布笔记'}</span>
+              <span>
+                {loadingNote
+                  ? '加载中...'
+                  : saving
+                  ? '保存中...'
+                  : isEdit
+                  ? '保存修改'
+                  : '发布笔记'}
+              </span>
               <kbd className="hidden rounded border border-amber-950/25 bg-amber-950/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-950/85 sm:inline-block">
                 Ctrl+S
               </kbd>
             </button>
           </div>
         </div>
+
+        {(loadingNote || loadError) && (
+          <div
+            className={`rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+              loadError
+                ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300'
+                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200'
+            }`}
+          >
+            {loadError ? `加载笔记失败：${loadError}（已禁用保存以防止覆盖）` : '正在加载笔记内容...'}
+          </div>
+        )}
 
         <div className="pixel-panel grid grid-cols-1 gap-3 rounded-2xl bg-white p-3.5 sm:grid-cols-4 sm:p-4 dark:bg-zinc-900">
           <input

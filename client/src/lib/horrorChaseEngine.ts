@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { soundEngine } from './sound';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type ChaseMonsterKind = 'fireplace_wraith' | 'abyss_crawler';
 
@@ -75,6 +76,8 @@ export interface ChaseRenderOpts {
   sprinting?: boolean;
   /** Optional explicit stamina ratio (0..1) override */
   stamina?: number;
+  /** Optional override for reduced-motion gating (defaults to OS prefers-reduced-motion) */
+  reducedMotion?: boolean;
 }
 
 const MAX_BLOOD_DROPS = 36;
@@ -165,13 +168,45 @@ export function createHorrorChaseState(): HorrorChaseState {
 // Zero-Latency Procedural Chase Audio (Roar, Proximity Heartbeat, Door Slam)
 // ----------------------------------------------------------------------------
 let chaseAudioCtx: AudioContext | null = null;
+let chaseHiddenSuspended = false;
+let chaseVisibilityCleanup: (() => void) | null = null;
+
+function bindChaseVisibilityListener(): void {
+  if (typeof document === 'undefined' || chaseVisibilityCleanup) return;
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (chaseAudioCtx && chaseAudioCtx.state === 'running') {
+        chaseHiddenSuspended = true;
+        chaseAudioCtx.suspend().catch(() => {});
+      }
+      return;
+    }
+    if (
+      chaseAudioCtx &&
+      chaseHiddenSuspended &&
+      (chaseAudioCtx.state === 'suspended' ||
+        (chaseAudioCtx.state as string) === 'interrupted')
+    ) {
+      chaseHiddenSuspended = false;
+      chaseAudioCtx.resume().catch(() => {});
+    } else {
+      chaseHiddenSuspended = false;
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  chaseVisibilityCleanup = () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}
 
 function getChaseAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+  bindChaseVisibilityListener();
   try {
     if (chaseAudioCtx && chaseAudioCtx.state === 'closed') {
       chaseAudioCtx = null;
+      chaseHiddenSuspended = false;
     }
     if (!chaseAudioCtx) {
       const AC =
@@ -192,12 +227,34 @@ function getChaseAudioCtx(): AudioContext | null {
   }
 }
 
+/** Releases visibility listener and closes the horror chase AudioContext. */
+export function disposeHorrorChaseAudio(): void {
+  if (chaseVisibilityCleanup) {
+    chaseVisibilityCleanup();
+    chaseVisibilityCleanup = null;
+  }
+  chaseHiddenSuspended = false;
+  if (chaseAudioCtx) {
+    const ctxToClose = chaseAudioCtx;
+    chaseAudioCtx = null;
+    if (ctxToClose.state !== 'closed') {
+      try {
+        void ctxToClose.close().catch(() => {});
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+  }
+}
+
+export const dispose = disposeHorrorChaseAudio;
+
 /** Deep guttural demonic roar + stone crumble when the blood-eyed entity crawls out! */
 export function playMonsterSpawnRoar(): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
   const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state === 'closed') return;
+  if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
 
@@ -276,7 +333,7 @@ function playProximityHeartbeat(proximity: number): void {
   const baseVol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (baseVol <= 0.001) return;
   const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state === 'closed') return;
+  if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
     const vol = baseVol * (0.26 + proximity * 0.36);
@@ -307,7 +364,7 @@ export function playChaseEscapeSlam(): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
   const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state === 'closed') return;
+  if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
 
@@ -436,7 +493,10 @@ export function stepHorrorChase(
     return 'idle';
   }
 
-  const dt = Math.min(0.045, Math.max(0.001, rawDt));
+  if (!Number.isFinite(playerX) || !Number.isFinite(playerY)) {
+    return chase.phase;
+  }
+  const dt = Number.isFinite(rawDt) ? Math.min(0.045, Math.max(0.001, rawDt)) : 0.016;
   chase.elapsed += dt;
   chase.burstShake = Math.max(0, chase.burstShake - dt * 1.6);
 
@@ -950,6 +1010,7 @@ export function renderHorrorChaseOverlay(
   const sprinting = opts?.sprinting !== undefined ? opts.sprinting : chase.isSprinting;
   const staminaRaw = opts?.stamina !== undefined ? opts.stamina : chase.stamina;
   const stamina = staminaRaw < 0 ? 0 : staminaRaw > 1 ? 1 : staminaRaw;
+  const reducedMotion = opts?.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -1009,7 +1070,7 @@ export function renderHorrorChaseOverlay(
     const threatSide: -1 | 1 = chaseX < pxCenter ? -1 : 1;
     const bracketX = pxCenter + threatSide * 24;
     const bracketY = pyCenter - 24;
-    const flash = Math.floor(t * (8 + chase.proximity * 8)) % 2 === 0;
+    const flash = !reducedMotion && Math.floor(t * (8 + chase.proximity * 8)) % 2 === 0;
     drawPixelChevron(
       ctx,
       bracketX - (threatSide > 0 ? 0 : 6),
@@ -1020,7 +1081,8 @@ export function renderHorrorChaseOverlay(
   }
 
   // 5. Classic 16-Bit Indie Pixel Horror Stepped Flashlight Aperture (ZERO RadialGradient allocation)
-  const flicker = Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
+  const flicker =
+    !reducedMotion && Math.sin(t * 31.4) * Math.sin(t * 11.7) > 0.72 ? 1 : 0;
   const innerR = Math.round(Math.max(54, 92 - chase.proximity * 24 - flicker * 16));
   const outerR = Math.round(Math.max(118, 178 - chase.proximity * 38 - flicker * 24));
   const darkLevel = Math.min(
@@ -1040,9 +1102,10 @@ export function renderHorrorChaseOverlay(
   );
 
   // 6. Proximity blood-edge panic pulse (quantized static RGBA LUT, integer edges)
-  const pulseNorm =
-    (0.18 + chase.proximity * 0.82) *
-    (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
+  const pulseNorm = reducedMotion
+    ? (0.18 + chase.proximity * 0.52) * 0.62
+    : (0.18 + chase.proximity * 0.82) *
+      (0.62 + 0.38 * Math.sin(t * (7 + chase.proximity * 10)));
   const pulseIdx = Math.min(15, Math.max(0, Math.round(pulseNorm * 15)));
   const edgeW = 14 + Math.round(chase.proximity * 16);
   ctx.fillStyle = PULSE_RED_STYLES[pulseIdx];
@@ -1052,7 +1115,7 @@ export function renderHorrorChaseOverlay(
   ctx.fillRect(rw - edgeW, edgeW, edgeW, rh - edgeW * 2);
 
   // 7. Pulsing Framed Pixel Escape Door Cues at far left & far right edges
-  const arrowPulse = 0.5 + 0.5 * Math.sin(t * 10);
+  const arrowPulse = reducedMotion ? 0.75 : 0.5 + 0.5 * Math.sin(t * 10);
   const arrowIdx = Math.min(11, Math.max(0, Math.round(arrowPulse * 11)));
   const arrowFg = EMERALD_FG_STYLES[arrowIdx];
   const arrowBg = EMERALD_BG_STYLES[arrowIdx];
@@ -1060,7 +1123,7 @@ export function renderHorrorChaseOverlay(
   const badgeW = 74;
   const badgeH = 22;
   const badgeTop = arrowMidY - 11;
-  const leftShift = Math.floor(t * 6) % 2 === 0 ? 0 : -2;
+  const leftShift = reducedMotion ? 0 : Math.floor(t * 6) % 2 === 0 ? 0 : -2;
   const rightShift = -leftShift;
 
   // Left escape badge
@@ -1104,7 +1167,7 @@ export function renderHorrorChaseOverlay(
   ctx.fillRect(bx, 10, 2, 24);
   ctx.fillRect(bx + bw - 2, 10, 2, 24);
   // Pulsing pixel alarm beacon left of headline
-  const beaconBright = Math.floor(t * 10) % 2 === 0;
+  const beaconBright = !reducedMotion && Math.floor(t * 10) % 2 === 0;
   ctx.fillStyle = beaconBright ? '#fef2f2' : '#dc2626';
   ctx.fillRect(bx + 8, 19, 6, 6);
 
@@ -1140,7 +1203,7 @@ export function renderHorrorChaseOverlay(
 
   // Crisp pixel sprint chevron when actively fleeing
   if (sprinting) {
-    const chColor = Math.floor(t * 12) % 2 === 0 ? '#6ee7b7' : '#10b981';
+    const chColor = !reducedMotion && Math.floor(t * 12) % 2 === 0 ? '#6ee7b7' : '#10b981';
     drawPixelChevron(ctx, bx + 44, hudY + 9, 1, chColor);
   }
 
@@ -1164,7 +1227,7 @@ export function renderHorrorChaseOverlay(
   const dangerCritical = chase.proximity > 0.68;
   const dangerWarn = chase.proximity > 0.38;
   const dangerColor = dangerCritical
-    ? Math.floor(t * 14) % 2 === 0
+    ? !reducedMotion && Math.floor(t * 14) % 2 === 0
       ? '#fef2f2'
       : '#ef4444'
     : dangerWarn

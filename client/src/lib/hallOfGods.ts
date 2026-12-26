@@ -99,17 +99,21 @@ function createEmptyRecord(biomeId: string): HallOfGodsBossRecord {
 
 function sanitizeRecord(biomeId: string, raw: unknown): HallOfGodsBossRecord {
   const base = createEmptyRecord(biomeId);
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   const r = raw as Partial<HallOfGodsBossRecord>;
+  const radiant = Boolean(r.radiant);
+  const ascended = Boolean(r.ascended) || radiant;
+  const attuned = Boolean(r.attuned) || ascended;
+  const bestTimeMs =
+    typeof r.bestTimeMs === 'number' && Number.isFinite(r.bestTimeMs) && r.bestTimeMs > 0
+      ? Math.max(1, Math.round(r.bestTimeMs))
+      : null;
   return {
     biomeId,
-    attuned: Boolean(r.attuned),
-    ascended: Boolean(r.ascended),
-    radiant: Boolean(r.radiant),
-    bestTimeMs:
-      typeof r.bestTimeMs === 'number' && Number.isFinite(r.bestTimeMs) && r.bestTimeMs >= 0
-        ? Math.round(r.bestTimeMs)
-        : null,
+    attuned,
+    ascended,
+    radiant,
+    bestTimeMs,
     bestBindingsCount:
       typeof r.bestBindingsCount === 'number' && Number.isFinite(r.bestBindingsCount)
         ? Math.max(0, Math.floor(r.bestBindingsCount))
@@ -144,7 +148,7 @@ export function loadHallOfGodsRecords(): Record<string, HallOfGodsBossRecord> {
     const raw = window.localStorage.getItem(HALL_OF_GODS_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') return {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const out: Record<string, HallOfGodsBossRecord> = {};
     for (const [key, val] of Object.entries(parsed)) {
       const canonical = canonicalizeBiomeId(key);
@@ -202,7 +206,10 @@ export function recordHallOfGodsClear(
   const rules = resolveBindingRules(bindings);
   const all = loadHallOfGodsRecords();
   const prev = all[canonical] ?? createEmptyRecord(canonical);
-  const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, Math.round(elapsedMs)) : 0;
+  const validElapsed =
+    typeof elapsedMs === 'number' && Number.isFinite(elapsedMs) && elapsedMs > 0
+      ? Math.max(1, Math.round(elapsedMs))
+      : null;
 
   const unlockedRadiant = rules.isRadiant;
   const unlockedAscended = rules.isRadiant || rules.count >= 2;
@@ -219,13 +226,19 @@ export function recordHallOfGodsClear(
     newlyUnlockedTier = 'attuned';
   }
 
+  const nextBestTimeMs =
+    validElapsed !== null
+      ? prev.bestTimeMs === null
+        ? validElapsed
+        : Math.min(prev.bestTimeMs, validElapsed)
+      : prev.bestTimeMs;
+
   const next: HallOfGodsBossRecord = {
     biomeId: canonical,
     attuned: nextAttuned,
     ascended: nextAscended,
     radiant: nextRadiant,
-    bestTimeMs:
-      prev.bestTimeMs === null ? safeElapsed : Math.min(prev.bestTimeMs, safeElapsed),
+    bestTimeMs: nextBestTimeMs,
     bestBindingsCount: Math.max(prev.bestBindingsCount, rules.count),
     clears: prev.clears + 1,
     attempts: Math.max(prev.attempts, prev.clears + 1),

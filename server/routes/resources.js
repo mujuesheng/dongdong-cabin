@@ -381,6 +381,10 @@ router.get('/:id/download', (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Type', resource.mime_type || 'application/octet-stream');
   res.setHeader('Content-Disposition', buildContentDisposition('attachment', resource.original_name));
+  const isPublicDownloadable = canAccessResource(resource, false);
+  if (!isPublicDownloadable) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
   res.sendFile(filePath);
 });
 

@@ -1515,6 +1515,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.repeat) return;
         const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
         if (ownDialog) {
           const getEffectiveZ = (el: HTMLElement): number => {
@@ -1773,26 +1774,29 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         todayLot: slip,
       };
       const persisted = saveDailyFortuneState(nextState);
-      const updatedCoins = persisted
-        ? addTownHoneyCoins(totalReward)
-        : getTownHoneyCoins();
+      if (!persisted) {
+        soundEngine.playHurt();
+        showNotice('本地存档写入失败（空间已满或无痕受限），本次签到未保存，请清理空间后重试。');
+        setIsShaking(false);
+        shakeTimerRef.current = null;
+        return;
+      }
+      const updatedCoins = addTownHoneyCoins(totalReward);
       const blessing = activateDailyFortuneBlessing(slip.tier, today);
 
       setFortuneState(nextState);
       setActiveBlessing(blessing);
       setHoneyCoins(updatedCoins);
-      if (persisted) {
-        setCheckInRewardFlash({
-          base: BASE_CHECKIN_REWARD,
-          bonus: streakBonus,
-          total: totalReward,
-        });
-      }
+      setCheckInRewardFlash({
+        base: BASE_CHECKIN_REWARD,
+        bonus: streakBonus,
+        total: totalReward,
+      });
       setIsShaking(false);
       soundEngine.playSecretUnlock();
       shakeTimerRef.current = null;
     }, 680);
-  }, [hasDrawnToday, isShaking]);
+  }, [hasDrawnToday, isShaking, showNotice]);
 
   // Spin the Lucky Wheel (Free once daily, then 24 honey coins per extra spin, max 3 extra spins/day)
   const handleSpinWheel = useCallback(() => {
@@ -1893,12 +1897,19 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       aria-modal="true"
       aria-label={`${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘`}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) {
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

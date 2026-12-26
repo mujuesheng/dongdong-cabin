@@ -328,7 +328,8 @@ export function InstructorUpgradeModal({
   onCloseRef.current = onClose;
 
   const bindingRules = resolveBindingRules(activeBindings);
-  const vitalitySealed = bindingRules.maxHpCap !== null && bindingRules.noHeal;
+  const vitalitySealed =
+    bindingRules.isRadiant || (bindingRules.maxHpCap !== null && bindingRules.noHeal);
 
   const classMastery = useMemo(() => getClassMasteryMeta(classId), [classId]);
   const allTalents = useMemo(
@@ -605,14 +606,20 @@ export function InstructorUpgradeModal({
               <div className="w-[108px] shrink-0">
                 {sealed ? (
                   <div
-                    title="锁血与禁回血契约生效时，铁血体魄被封印"
+                    title={
+                      bindingRules.isRadiant
+                        ? '辐光一击必杀契约生效时，铁血体魄被封印'
+                        : '锁血与禁回血契约生效时，铁血体魄被封印'
+                    }
                     className="inline-flex w-full flex-col items-center justify-center border-2 border-[var(--px-ink)] bg-[#5e1b22] px-1.5 py-1 text-center text-[10px] font-black text-[#ffe4e6]"
                   >
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="lock" size={11} />
                       <span>契约封印</span>
                     </span>
-                    <span className="text-[9px] font-bold opacity-85">锁血禁回血</span>
+                    <span className="text-[9px] font-bold opacity-85">
+                      {bindingRules.isRadiant ? '一击必杀' : '锁血禁回血'}
+                    </span>
                   </div>
                 ) : isMaxed ? (
                   <div className="inline-flex w-full items-center justify-center gap-1 border-2 border-[var(--px-ink)] bg-[#1f633d] px-2 py-2 text-[11px] font-black text-[#ecfdf5]">

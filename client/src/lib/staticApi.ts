@@ -44,7 +44,15 @@ async function loadStaticIndex(): Promise<StaticIndexPayload> {
     cachedIndexPromise = fetch(url)
       .then(async (res) => {
         if (!res.ok) throw new Error(`静态数据加载失败 (${res.status})`);
-        const raw = (await res.json()) as StaticIndexPayload;
+        let raw: StaticIndexPayload;
+        try {
+          raw = (await res.json()) as StaticIndexPayload;
+        } catch {
+          throw new Error('静态数据格式无效');
+        }
+        if (!raw || typeof raw !== 'object') {
+          throw new Error('静态数据格式无效');
+        }
         raw.resources = (raw.resources || []).map((r) => ({
           ...r,
           view_url: resolveStaticAssetUrl(r.view_url),
@@ -258,7 +266,15 @@ export const staticApi = {
       const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
       const res = await fetch(url);
       if (!res.ok) throw new Error('未找到该篇笔记');
-      const raw = (await res.json()) as NoteDetail;
+      let raw: NoteDetail;
+      try {
+        raw = (await res.json()) as NoteDetail;
+      } catch {
+        throw new Error('未找到该篇笔记');
+      }
+      if (!raw || typeof raw !== 'object') {
+        throw new Error('未找到该篇笔记');
+      }
       detail = {
         ...raw,
         attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({

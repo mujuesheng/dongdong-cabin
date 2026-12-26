@@ -141,6 +141,35 @@ export function getKeybindPreset(presetId: KeybindPresetId): KeybindPreset {
 
 const STORAGE_KEY = 'dongdong_dungeon_keybinds_v1';
 
+const RESERVED_INPUT_CODES = new Set<string>([
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  'escape',
+  'meta',
+  'os',
+  'unidentified',
+  'dead',
+  'process',
+]);
+
+const FALLBACK_INPUT_CODES: readonly InputCode[] = [
+  'a', 'd', 'w', 's', ' ', 'mouse0', 'j', 'shift', 'k', 'mouse2', 'u', 'q', 'h', 'e', 'f',
+  'arrowleft', 'arrowright', 'arrowup', 'arrowdown',
+  'z', 'x', 'c', 'v', 'b', 'n', 'm', 'g', 'r', 't', 'y', 'i', 'o', 'p', 'l',
+  'enter', 'tab', 'control', 'alt', 'mouse1', 'mouse3', 'mouse4',
+];
+
+function sanitizeStoredInputCode(raw: unknown): InputCode | null {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw === ' ' ? ' ' : raw.trim().toLowerCase();
+  if (!normalized || RESERVED_INPUT_CODES.has(normalized)) return null;
+  return normalized;
+}
+
 export function cloneKeybinds(map: KeybindMap): KeybindMap {
   const out = {} as KeybindMap;
   for (const a of DUNGEON_ACTIONS) {
@@ -154,25 +183,79 @@ export function loadKeybinds(): KeybindMap {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<KeybindMap>;
-      const merged = cloneKeybinds(DEFAULT_KEYBINDS);
-      for (const a of DUNGEON_ACTIONS) {
-        const entry = parsed[a.id];
-        if (Array.isArray(entry)) {
-          merged[a.id] = [
-            typeof entry[0] === 'string' ? entry[0] : null,
-            typeof entry[1] === 'string' ? entry[1] : null,
-          ];
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const record = parsed as Record<string, unknown>;
+        const merged = cloneKeybinds(DEFAULT_KEYBINDS);
+
+        for (const a of DUNGEON_ACTIONS) {
+          const entry = record[a.id];
+          if (Array.isArray(entry)) {
+            merged[a.id] = [
+              sanitizeStoredInputCode(entry[0]),
+              sanitizeStoredInputCode(entry[1]),
+            ];
+          }
         }
+
+        // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
+        // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
+        if (!record.up) {
+          merged.up = ['w', 'arrowup'];
+          if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
+          if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
+        }
+
+        // Deduplicate across all actions and within [primary, secondary] slots (first-seen wins),
+        // then promote slot 1 to slot 0 if slot 0 is null.
+        const claimed = new Set<InputCode>();
+        for (const a of DUNGEON_ACTIONS) {
+          const slots = merged[a.id];
+          for (let i = 0; i < 2; i++) {
+            const code = slots[i];
+            if (code !== null) {
+              if (claimed.has(code)) {
+                slots[i] = null;
+              } else {
+                claimed.add(code);
+              }
+            }
+          }
+          if (slots[0] === null && slots[1] !== null) {
+            slots[0] = slots[1];
+            slots[1] = null;
+          }
+        }
+
+        // Ensure no action ends up [null, null] by restoring the first non-colliding
+        // default binding from DEFAULT_KEYBINDS (or a safe unclaimed fallback if all defaults are claimed).
+        for (const a of DUNGEON_ACTIONS) {
+          const slots = merged[a.id];
+          if (slots[0] === null && slots[1] === null) {
+            let restored: InputCode | null = null;
+            for (const candidate of DEFAULT_KEYBINDS[a.id]) {
+              if (candidate !== null && !claimed.has(candidate)) {
+                restored = candidate;
+                break;
+              }
+            }
+            if (restored === null) {
+              for (const candidate of FALLBACK_INPUT_CODES) {
+                if (!claimed.has(candidate)) {
+                  restored = candidate;
+                  break;
+                }
+              }
+            }
+            if (restored !== null) {
+              slots[0] = restored;
+              claimed.add(restored);
+            }
+          }
+        }
+
+        return merged;
       }
-      // Auto-migrate legacy saved keybinds where 'w' was secondary jump:
-      // Space is now strictly Jump, while W / ArrowUp are dedicated to Up (Peek / Uppercut)!
-      if (!parsed.up) {
-        merged.up = ['w', 'arrowup'];
-        if (merged.jump[0] === 'w' || merged.jump[0] === 'arrowup') merged.jump[0] = ' ';
-        if (merged.jump[1] === 'w' || merged.jump[1] === 'arrowup') merged.jump[1] = null;
-      }
-      return merged;
     }
   } catch {
     // ignore storage errors

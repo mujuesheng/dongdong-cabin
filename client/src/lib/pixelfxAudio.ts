@@ -11,6 +11,7 @@
  */
 
 import { soundEngine } from './sound';
+import { resolvePublicAudioUrl } from './studioAudioPlayer';
 
 export type PixelFxSfxId =
   | 'sword_slash'
@@ -134,22 +135,27 @@ class PixelFxAudioEngine {
   private buffers: Map<PixelFxSfxId, AudioBuffer> = new Map();
   private trimOffsets: Map<PixelFxSfxId, number> = new Map();
   private loading: Set<PixelFxSfxId> = new Set();
-  private failed: Set<PixelFxSfxId> = new Set();
+  private failCounts: Map<PixelFxSfxId, number> = new Map();
+  private retryAfterMs: Map<PixelFxSfxId, number> = new Map();
   private lastPlayedAt: Map<PixelFxSfxId, number> = new Map();
   private activeVoices = 0;
   private preloadedCore = false;
   private readonly maxVoices = 8;
   private cachedSfxVolume: number | null = null;
   private volumeListenerBound = false;
+  private volumeListenerCleanup: (() => void) | null = null;
+  private hiddenSuspendedCtx = false;
+  private visibilityCleanup: (() => void) | null = null;
 
   constructor() {
     this.bindVolumeListener();
+    this.bindVisibilityListener();
   }
 
   private bindVolumeListener(): void {
     if (typeof window === 'undefined' || this.volumeListenerBound) return;
     this.volumeListenerBound = true;
-    window.addEventListener('dongdong:sfx-volume-changed', (ev: Event) => {
+    const onVolumeChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       if (typeof detail === 'number' && Number.isFinite(detail)) {
         this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
@@ -163,7 +169,38 @@ class PixelFxAudioEngine {
       } catch {
         // Ignore if soundEngine is unavailable
       }
-    });
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    this.volumeListenerCleanup = () => {
+      window.removeEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    };
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.ctx && this.ctx.state === 'running') {
+          this.hiddenSuspendedCtx = true;
+          this.ctx.suspend().catch(() => {});
+        }
+        return;
+      }
+      if (
+        this.ctx &&
+        this.hiddenSuspendedCtx &&
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+      ) {
+        this.hiddenSuspendedCtx = false;
+        this.ctx.resume().catch(() => {});
+      } else {
+        this.hiddenSuspendedCtx = false;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }
 
   private getEffectiveSfxVolume(): number {
@@ -181,9 +218,12 @@ class PixelFxAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.bindVisibilityListener();
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
       this.warmFilter = null;
+      this.activeVoices = 0;
+      this.hiddenSuspendedCtx = false;
     }
     if (!this.ctx) {
       const AudioCtx =
@@ -210,6 +250,11 @@ class PixelFxAudioEngine {
         this.ctx = ctx;
         this.warmFilter = warmFilter;
       } catch {
+        try {
+          void ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
         this.ctx = null;
         this.warmFilter = null;
         return null;
@@ -251,17 +296,25 @@ class PixelFxAudioEngine {
   }
 
   private getAssetUrl(id: PixelFxSfxId): string {
-    return `./sfx/pixelfx/${id}.ogg`;
+    return resolvePublicAudioUrl(`./sfx/pixelfx/${id}.ogg`);
   }
 
   private loadBuffer(id: PixelFxSfxId): void {
-    if (this.buffers.has(id) || this.loading.has(id) || this.failed.has(id)) return;
+    if (this.buffers.has(id) || this.loading.has(id)) return;
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const retryAfter = this.retryAfterMs.get(id) ?? 0;
+    if (nowMs < retryAfter) return;
 
     this.loading.add(id);
     fetch(this.getAssetUrl(id))
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = (res.headers.get('content-type') ?? '').trim().toLowerCase();
+        if (contentType.startsWith('text/html')) {
+          throw new Error(`SPA HTML fallback (${contentType})`);
+        }
         return res.arrayBuffer();
       })
       .then((arr) => {
@@ -272,9 +325,15 @@ class PixelFxAudioEngine {
       .then((decoded) => {
         this.buffers.set(id, decoded);
         this.trimOffsets.set(id, this.computeTrimOffsetSec(decoded));
+        this.failCounts.delete(id);
+        this.retryAfterMs.delete(id);
       })
       .catch(() => {
-        this.failed.add(id);
+        const nextFails = (this.failCounts.get(id) ?? 0) + 1;
+        this.failCounts.set(id, nextFails);
+        const backoffMs = nextFails >= 3 ? 30000 : 2500 * nextFails;
+        const failNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        this.retryAfterMs.set(id, failNow + backoffMs);
       })
       .finally(() => {
         this.loading.delete(id);
@@ -365,6 +424,47 @@ class PixelFxAudioEngine {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  /** Releases listeners, cached buffers, and closes the AudioContext cleanly. */
+  public dispose(): void {
+    if (this.volumeListenerCleanup) {
+      this.volumeListenerCleanup();
+      this.volumeListenerCleanup = null;
+    }
+    this.volumeListenerBound = false;
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
+    this.hiddenSuspendedCtx = false;
+    this.activeVoices = 0;
+    this.preloadedCore = false;
+    this.buffers.clear();
+    this.trimOffsets.clear();
+    this.loading.clear();
+    this.failCounts.clear();
+    this.retryAfterMs.clear();
+    this.lastPlayedAt.clear();
+    if (this.warmFilter) {
+      try {
+        this.warmFilter.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.warmFilter = null;
+    }
+    if (this.ctx) {
+      const ctxToClose = this.ctx;
+      this.ctx = null;
+      if (ctxToClose.state !== 'closed') {
+        try {
+          void ctxToClose.close().catch(() => {});
+        } catch {
+          // Ignore teardown errors
+        }
+      }
     }
   }
 }

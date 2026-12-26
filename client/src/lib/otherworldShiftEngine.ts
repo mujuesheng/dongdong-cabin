@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { soundEngine } from './sound';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type OtherworldVariant =
   | 'manor'
@@ -96,13 +97,45 @@ export function resetOtherworldState(ow: OtherworldState): void {
 // Zero-Latency Procedural WebAudio: Reality-Tear Siren + Sub-Bass Drop
 // ----------------------------------------------------------------------------
 let owAudioCtx: AudioContext | null = null;
+let owHiddenSuspended = false;
+let owVisibilityCleanup: (() => void) | null = null;
+
+function bindOtherworldVisibilityListener(): void {
+  if (typeof document === 'undefined' || owVisibilityCleanup) return;
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      if (owAudioCtx && owAudioCtx.state === 'running') {
+        owHiddenSuspended = true;
+        owAudioCtx.suspend().catch(() => {});
+      }
+      return;
+    }
+    if (
+      owAudioCtx &&
+      owHiddenSuspended &&
+      (owAudioCtx.state === 'suspended' ||
+        (owAudioCtx.state as string) === 'interrupted')
+    ) {
+      owHiddenSuspended = false;
+      owAudioCtx.resume().catch(() => {});
+    } else {
+      owHiddenSuspended = false;
+    }
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  owVisibilityCleanup = () => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}
 
 function getOtherworldAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+  bindOtherworldVisibilityListener();
   try {
     if (owAudioCtx && owAudioCtx.state === 'closed') {
       owAudioCtx = null;
+      owHiddenSuspended = false;
     }
     if (!owAudioCtx) {
       const AC =
@@ -123,11 +156,33 @@ function getOtherworldAudioCtx(): AudioContext | null {
   }
 }
 
+/** Releases visibility listener and closes the Otherworld shift AudioContext. */
+export function disposeOtherworldAudio(): void {
+  if (owVisibilityCleanup) {
+    owVisibilityCleanup();
+    owVisibilityCleanup = null;
+  }
+  owHiddenSuspended = false;
+  if (owAudioCtx) {
+    const ctxToClose = owAudioCtx;
+    owAudioCtx = null;
+    if (ctxToClose.state !== 'closed') {
+      try {
+        void ctxToClose.close().catch(() => {});
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+  }
+}
+
+export const dispose = disposeOtherworldAudio;
+
 export function playOtherworldShiftSfx(entering: boolean): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
   const ctx = getOtherworldAudioCtx();
-  if (!ctx || ctx.state === 'closed') return;
+  if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
 
@@ -264,7 +319,7 @@ export function triggerOtherworldShift(
 
 /** Advance Otherworld transition & decay timers each animation frame. */
 export function stepOtherworldState(ow: OtherworldState, rawDt: number): void {
-  const dt = Math.min(0.045, Math.max(0.001, rawDt));
+  const dt = Number.isFinite(rawDt) ? Math.min(0.045, Math.max(0.001, rawDt)) : 0.016;
   if (ow.transitionT < ow.transitionDur) {
     ow.transitionT = Math.min(ow.transitionDur, ow.transitionT + dt);
   }
@@ -381,13 +436,15 @@ export function renderOtherworldOverlay(
   w: number,
   h: number,
   t: number,
-  ow: OtherworldState
+  ow: OtherworldState,
+  opts?: { reducedMotion?: boolean }
 ): void {
   const lv = ow.level;
   const inTrans = ow.transitionT < ow.transitionDur;
   if (lv <= 0.004 && !inTrans && ow.bannerTimer <= 0 && ow.flashAlpha <= 0.004) {
     return;
   }
+  const reducedMotion = opts?.reducedMotion ?? isPixelcoreReducedMotion();
 
   ctx.save();
 
@@ -558,11 +615,13 @@ export function renderOtherworldOverlay(
       ctx.fillRect(px, Math.round(py), sz, sz);
     }
 
-    // Subtle dead-bulb strobe flicker every ~5s
-    const flickerWave = Math.sin(t * 27.3) * Math.sin(t * 7.1);
-    if (flickerWave > 0.92) {
-      ctx.fillStyle = `rgba(8, 2, 8, ${(0.34 * lv).toFixed(3)})`;
-      ctx.fillRect(0, 0, w, h);
+    // Subtle dead-bulb strobe flicker every ~5s (gated under reduced motion)
+    if (!reducedMotion) {
+      const flickerWave = Math.sin(t * 27.3) * Math.sin(t * 7.1);
+      if (flickerWave > 0.92) {
+        ctx.fillStyle = `rgba(8, 2, 8, ${(0.34 * lv).toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+      }
     }
 
     // Edge blood-vignette frames (4 dark gradient strips — zero shadowBlur!)
@@ -596,7 +655,7 @@ export function renderOtherworldOverlay(
     }
 
     // Horizontal scanline reality-tear bars during first 55% of transition
-    if (p < 0.55) {
+    if (!reducedMotion && p < 0.55) {
       const tearStrength = (1 - p / 0.55);
       for (let i = 0; i < 9; i++) {
         const ty = Math.round(hash01(i * 11.7 + Math.floor(t * 24)) * h);
@@ -612,8 +671,8 @@ export function renderOtherworldOverlay(
     }
   }
 
-  // Brief impact flash
-  if (ow.flashAlpha > 0.01) {
+  // Brief impact flash (gated under reduced motion)
+  if (!reducedMotion && ow.flashAlpha > 0.01) {
     ctx.fillStyle = ow.active
       ? `rgba(185, 28, 28, ${ow.flashAlpha.toFixed(3)})`
       : `rgba(224, 242, 254, ${ow.flashAlpha.toFixed(3)})`;

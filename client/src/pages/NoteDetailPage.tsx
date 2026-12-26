@@ -262,6 +262,12 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
         return headings[i].id;
       }
     }
+    for (let i = headingCursor; i < headings.length; i++) {
+      if (headings[i].level === level) {
+        headingCursor = i + 1;
+        return headings[i].id;
+      }
+    }
     return normalized || undefined;
   };
 
@@ -364,6 +370,9 @@ export function NoteDetailPage() {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
+    setNote(null);
+    setPreviewResource(null);
+    setPreviewImage(null);
     setLoading(true);
     setError('');
     setRelatedNotes([]);
@@ -481,7 +490,17 @@ export function NoteDetailPage() {
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.keyCode === 229 ||
+        e.repeat ||
+        document.fullscreenElement ||
+        previewResource ||
+        previewImage
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         setMobileDrawerOpen(false);
@@ -489,7 +508,7 @@ export function NoteDetailPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileDrawerOpen]);
+  }, [mobileDrawerOpen, previewResource, previewImage]);
 
   const handleTocClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
