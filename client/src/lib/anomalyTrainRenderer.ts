@@ -2640,11 +2640,13 @@ function drawLightingAndAtmosphere(ctx: CanvasRenderingContext2D, state: TrainRe
         drawLayeredGlow(mCtx, state.playerX, playerCenterY, auraRx, auraRy, 0, 0, 0, 0.88, 4);
         // Gentle visibility halos around performing story actors & unlocked door
         if (state.storyActors) {
+          const floorY = getTrainFloorY(state.carriageIndex);
+          const floorDelta = floorY - TRAIN_FLOOR_Y;
           for (const actor of state.storyActors) {
             drawLayeredGlow(
               mCtx,
               actor.x,
-              actor.y - 24,
+              actor.y + floorDelta - 24,
               actor.isSpeaking ? 62 : 44,
               actor.isSpeaking ? 56 : 42,
               0,

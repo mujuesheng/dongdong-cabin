@@ -26,6 +26,7 @@ import {
   preloadNb3Pose,
   type Nb3ActionPose,
 } from './nb3SpriteEngine';
+import { EDITION } from './editionConfig';
 import { FRIEND_KEEPSAKES } from './friendBonding';
 import {
   CUICUISHA_PROFILE,
@@ -43,6 +44,9 @@ import {
   type LivingDialogueContext,
   type LivingSkyMode,
 } from './livingNpcSchedule';
+
+const CABIN_BRAND = EDITION.isPureGame ? '绒谷小屋' : '东东的小屋';
+const TOWN_BRAND = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
 
 export type TownNpcId =
   // yard (小屋庭院)
@@ -460,7 +464,7 @@ const NPC_PROFILES: Record<TownNpcId, NpcProfile> = {
     emoji: '◆',
     title: '小镇晨报特派报童',
     speed: 23,
-    greeting: '号外！号外！东东小镇今日新鲜头条出炉，站台头班车马上进站啦！',
+    greeting: `号外！号外！${TOWN_BRAND}今日新鲜头条出炉，站台头班车马上进站啦！`,
     shadowHalfW: 10,
     headWorldH: 41,
     blinkCycleMs: 3500,
@@ -4214,26 +4218,6 @@ export function drawTownNpc(
 ): void {
   const profile = NPC_PROFILES[npc.id];
   const isPaused = npc.pauseTimer > 0;
-  let pose: NpcPose;
-  if (isPaused) {
-    pose = Math.floor(timeMs / 560) % 2 === 0 ? 'idle0' : 'idle1';
-  } else {
-    const step = Math.floor(npc.walkPhase) % 4;
-    pose =
-      step === 0
-        ? 'walk0'
-        : step === 1
-          ? 'walk1'
-          : step === 2
-            ? 'walk2'
-            : 'walk3';
-  }
-
-  // Gentle staggered natural eye blink (~every 3.5-4.1s for 160ms, never synchronized)
-  const blink =
-    (timeMs + profile.blinkOffsetMs) % profile.blinkCycleMs > profile.blinkCycleMs - 160;
-
-  const sprite = getNpcSprite(npc.id, pose, blink);
   const drawX = Math.round(npc.x);
   const drawY = Math.round(npc.y);
 
@@ -4299,6 +4283,24 @@ export function drawTownNpc(
   }
 
   if (!drewNb3) {
+    let pose: NpcPose;
+    if (isPaused) {
+      pose = Math.floor(timeMs / 560) % 2 === 0 ? 'idle0' : 'idle1';
+    } else {
+      const step = Math.floor(npc.walkPhase) % 4;
+      pose =
+        step === 0
+          ? 'walk0'
+          : step === 1
+            ? 'walk1'
+            : step === 2
+              ? 'walk2'
+              : 'walk3';
+    }
+    // Gentle staggered natural eye blink (~every 3.5-4.1s for 160ms, never synchronized)
+    const blink =
+      (timeMs + profile.blinkOffsetMs) % profile.blinkCycleMs > profile.blinkCycleMs - 160;
+    const sprite = getNpcSprite(npc.id, pose, blink);
     const gentleIdleBounce = isPaused && Math.floor(timeMs / 560) % 2 === 1 ? -1 : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -4446,7 +4448,7 @@ function resolveDynamicOutdoorGreeting(
       return fallback;
     case 'bunny_newsie':
       if (weather === 'rain') return '油纸伞护着头版晨报！下雨天八卦和奇闻传得反而更快，快来看看今日特刊！';
-      if (timePhase === 'dawn') return '头班车配头版早报！油墨还带着热乎气呢，东东小镇第一手消息都在这儿！';
+      if (timePhase === 'dawn') return `头班车配头版早报！油墨还带着热乎气呢，${TOWN_BRAND}第一手消息都在这儿！`;
       return fallback;
     case 'bear_scrub_master':
       if (weather === 'snow') return '哈哈！下雪天泡露天雪见温泉才是人间头等大事！头顶飘雪身子滚烫，快下池子！';
@@ -4483,8 +4485,8 @@ function resolveDynamicOutdoorGreeting(
       if (timePhase === 'sunset') return '落日余晖洒在小镇屋顶上超有感觉！脑子里已经浮出一段适合黄昏散步的吉他和弦啦～';
       return fallback;
     case 'xiaoyu':
-      if (weather === 'snow') return '飘雪的时候东东小镇和极光雪镇像是连成了一片～冰风拂过羽翼，说不出的惬意';
-      if (weather === 'rain') return '细雨打湿羽毛飞起来会重一些，刚好放慢脚步在地面多逛逛东东小镇的街景';
+      if (weather === 'snow') return `飘雪的时候${TOWN_BRAND}和极光雪镇像是连成了一片～冰风拂过羽翼，说不出的惬意`;
+      if (weather === 'rain') return `细雨打湿羽毛飞起来会重一些，刚好放慢脚步在地面多逛逛${TOWN_BRAND}的街景`;
       if (timePhase === 'sunset') return '趁夕阳还没沉进山脊，在小镇上空盘旋了一圈才落下来，晚风暖得很温柔';
       return fallback;
     case 'mingsu':
@@ -4507,11 +4509,17 @@ function buildAmbientLivingLine(
   switch (id) {
     case 'fox_shopkeeper':
       if (weather === 'rain') {
-        return {
-          text: '一到雨天我就得满院子巡查信箱和木檐，生怕外域寄来的明信片受潮。趁屋里暖和，翻翻书架上的笔记顺便喝口热茶最稳妥～',
-          actionLabel: '翻阅技术笔记 & CS 问答',
-          actionKey: 'study',
-        };
+        return EDITION.hasStudyFeatures
+          ? {
+              text: '一到雨天我就得满院子巡查信箱和木檐，生怕外域寄来的明信片受潮。趁屋里暖和，翻翻书架上的笔记顺便喝口热茶最稳妥～',
+              actionLabel: '翻阅技术笔记 & CS 问答',
+              actionKey: 'study',
+            }
+          : {
+              text: '一到雨天我就得满院子巡查信箱和木檐，生怕外域寄来的明信片受潮。趁屋里暖和，窝在客厅沙发泡口热茶翻翻小镇指南最稳妥～',
+              actionLabel: '查看小镇游玩指南',
+              actionKey: 'guide',
+            };
       }
       if (weather === 'snow') {
         return {
@@ -4682,11 +4690,17 @@ function buildAmbientLivingLine(
         };
       }
       if (weather === 'snow') {
-        return {
-          text: '下雪不耽误农闲盘账汪！雪盖住冬麦能保暖又能冻跑地里虫子，咱们进红谷仓烘着干草香，顺便刷几道题充充电呗！',
-          actionLabel: '刷题充电赚蜜罐币',
-          actionKey: 'study',
-        };
+        return EDITION.hasStudyFeatures
+          ? {
+              text: '下雪不耽误农闲盘账汪！雪盖住冬麦能保暖又能冻跑地里虫子，咱们进红谷仓烘着干草香，顺便刷几道题充充电呗！',
+              actionLabel: '刷题充电赚蜜罐币',
+              actionKey: 'study',
+            }
+          : {
+              text: '下雪不耽误农闲盘账汪！雪盖住冬麦能保暖又能冻跑地里虫子，咱们进红谷仓烘着干草香，再去夜市电玩城赢点蜜罐币呗！',
+              actionLabel: '去电玩城赢蜜罐币',
+              actionKey: 'arcade',
+            };
       }
       if (timePhase === 'sunset') {
         return {
@@ -4799,11 +4813,17 @@ function buildAmbientLivingLine(
         };
       }
       if (timePhase === 'dawn') {
-        return {
-          text: '清晨头版还带着印刷机余温呢！刚送走早班列车，今天小镇风平浪静、适合出门收集新图鉴和刷两道 CS 问答！',
-          actionLabel: '打开技术笔记 & 问答',
-          actionKey: 'study',
-        };
+        return EDITION.hasStudyFeatures
+          ? {
+              text: '清晨头版还带着印刷机余温呢！刚送走早班列车，今天小镇风平浪静、适合出门收集新图鉴和刷两道 CS 问答！',
+              actionLabel: '打开技术笔记 & 问答',
+              actionKey: 'study',
+            }
+          : {
+              text: '清晨头版还带着印刷机余温呢！刚送走早班列车，今天小镇风平浪静、最适合出门收集新图鉴和逛遍各大景区啦！',
+              actionLabel: '翻阅小镇游玩指南',
+              actionKey: 'guide',
+            };
       }
       if (timePhase === 'late_night') {
         return {
@@ -4948,11 +4968,17 @@ function buildAmbientLivingLine(
 
     case 'lingxun':
       if (weather === 'rain') {
-        return {
-          text: '下雨前风向会微微打旋，龙族对气压变化挺敏感的。稍微感受一下雨气就准备撤去风语酒馆坐着——顺便，这种天气写代码很少被打扰',
-          actionLabel: '翻阅笔记 & 刷 CS 题',
-          actionKey: 'study',
-        };
+        return EDITION.hasStudyFeatures
+          ? {
+              text: '下雨前风向会微微打旋，龙族对气压变化挺敏感的。稍微感受一下雨气就准备撤去风语酒馆坐着——顺便，这种天气写代码很少被打扰',
+              actionLabel: '翻阅笔记 & 刷 CS 题',
+              actionKey: 'study',
+            }
+          : {
+              text: '下雨前风向会微微打旋，龙族对气压变化挺敏感的。稍微感受一下雨气就准备撤去风语酒馆坐着——顺便翻翻委托板看看有没有好玩的单子',
+              actionLabel: '打开世界地图逛逛',
+              actionKey: 'map',
+            };
       }
       if (weather === 'snow') {
         return {
@@ -4988,7 +5014,7 @@ function buildAmbientLivingLine(
     case 'cuicuisha':
       if (weather === 'rain') {
         return {
-          text: '小雨滴敲在护目镜镜片上像在弹钢琴一样～不过大尾巴要是淋湿了吹干好麻烦，咱们逛完这儿就快回东东的小屋贴贴避雨吧！',
+          text: `小雨滴敲在护目镜镜片上像在弹钢琴一样～不过大尾巴要是淋湿了吹干好麻烦，咱们逛完这儿就快回${CABIN_BRAND}贴贴避雨吧！`,
           actionLabel: '看看小镇地图去约会',
           actionKey: 'map',
         };
@@ -5024,7 +5050,7 @@ function buildAmbientLivingLine(
       }
       if (weather === 'snow') {
         return {
-          text: '下雪天和脆脆鲨并肩踩出一排并排脚印超幸福！逛冷了就直接回东东的小屋，客厅暖灯和热茶随时准备着！',
+          text: `下雪天和脆脆鲨并肩踩出一排并排脚印超幸福！逛冷了就直接回${CABIN_BRAND}，客厅暖灯和热茶随时准备着！`,
           actionLabel: '看看小镇地图去逛逛',
           actionKey: 'map',
         };
@@ -5053,12 +5079,12 @@ function buildAmbientLivingLine(
       }
       if (weather === 'rain') {
         return {
-          text: '雨丝打在羽尖会增加一点重量，正好趁着细雨收拢翅膀，用双脚慢慢丈量东东小镇的石板路与烟火气',
+          text: `雨丝打在羽尖会增加一点重量，正好趁着细雨收拢翅膀，用双脚慢慢丈量${TOWN_BRAND}的石板路与烟火气`,
         };
       }
       if (timePhase === 'sunset') {
         return {
-          text: '黄昏云海映成金红时，从高空滑翔落进东东小镇是最美的风景。过会儿等星辰升起，说不定还会偶遇极光余晖呢',
+          text: `黄昏云海映成金红时，从高空滑翔落进${TOWN_BRAND}是最美的风景。过会儿等星辰升起，说不定还会偶遇极光余晖呢`,
           actionLabel: '打开大地图去极光雪镇',
           actionKey: 'map',
         };
@@ -5070,7 +5096,7 @@ function buildAmbientLivingLine(
       }
       if (season === 'summer') {
         return {
-          text: '夏夜的萤火虫像微缩版的绿色极光，在东东小镇的林间一明一灭，每次路过都忍不住停下来多看一会儿',
+          text: `夏夜的萤火虫像微缩版的绿色极光，在${TOWN_BRAND}的林间一明一灭，每次路过都忍不住停下来多看一会儿`,
         };
       }
       return null;
@@ -5134,7 +5160,7 @@ function buildAchievementReactiveLine(
       }
       if (ach.ghostShipCleared) {
         return {
-          text: '★ 珊瑚环礁岛的幽灵船传说居然真让你查了个水落石出！商船寄来庭院的信件里全都在夸咱们东东小镇出了位了不得的探案大师呢～',
+          text: `★ 珊瑚环礁岛的幽灵船传说居然真让你查了个水落石出！商船寄来庭院的信件里全都在夸咱们${TOWN_BRAND}出了位了不得的探案大师呢～`,
           actionLabel: '打开小镇全景地图',
           actionKey: 'map',
         };
@@ -5359,11 +5385,17 @@ function buildAchievementReactiveLine(
         };
       }
       if (ach.k404Cleared) {
-        return {
-          text: '★ K404 午夜列车那套怪谈规则居然被你完整拆解了。面对互相冲突的约束还能冷静推导出唯一正解——写起复杂系统肯定也是一把好手',
-          actionLabel: '翻阅笔记 & 刷 CS 题',
-          actionKey: 'study',
-        };
+        return EDITION.hasStudyFeatures
+          ? {
+              text: '★ K404 午夜列车那套怪谈规则居然被你完整拆解了。面对互相冲突的约束还能冷静推导出唯一正解——写起复杂系统肯定也是一把好手',
+              actionLabel: '翻阅笔记 & 刷 CS 题',
+              actionKey: 'study',
+            }
+          : {
+              text: '★ K404 午夜列车那套怪谈规则居然被你完整拆解了。面对互相冲突的约束还能冷静推导出唯一正解——这种判断力放到深渊地牢里也绝对是一把好手',
+              actionLabel: '去地牢切磋全武器',
+              actionKey: 'dungeon',
+            };
       }
       if (ach.lighthouseCleared) {
         return {
@@ -5402,7 +5434,7 @@ function buildAchievementReactiveLine(
     case 'dongdong':
       if (ach.k404Cleared || ach.lighthouseCleared) {
         return {
-          text: '★ 无论是午夜专列还是古老灯塔，小镇的奇闻秘境全都被你温柔地解开了呢！等会儿回东东的小屋，我放一张最欢快的黑胶为你庆功！',
+          text: `★ 无论是午夜专列还是古老灯塔，小镇的奇闻秘境全都被你温柔地解开了呢！等会儿回${CABIN_BRAND}，我放一张最欢快的黑胶为你庆功！`,
           actionLabel: '一起放场庆功烟花',
           actionKey: 'fireworks',
         };
@@ -5786,7 +5818,9 @@ function getNpcDialoguePool(
   ctx?: LivingDialogueContext
 ): DialogueTemplate[] {
   const basePool = getBaseNpcDialoguePool(id, skyMode);
-  if (!ctx) return basePool;
+  const sanitize = (list: DialogueTemplate[]) =>
+    EDITION.hasStudyFeatures ? list : list.filter((item) => item.actionKey !== 'study');
+  if (!ctx) return sanitize(basePool);
 
   const milestoneLines = buildMilestoneReactiveLines(id, ctx);
   const achievementLine = buildAchievementReactiveLine(id, ctx);
@@ -5794,8 +5828,8 @@ function getNpcDialoguePool(
   const prefix: DialogueTemplate[] = [...milestoneLines];
   if (achievementLine) prefix.push(achievementLine);
   if (ambientLine) prefix.push(ambientLine);
-  if (prefix.length === 0) return basePool;
-  return [...prefix, ...basePool];
+  if (prefix.length === 0) return sanitize(basePool);
+  return sanitize([...prefix, ...basePool]);
 }
 
 function getBaseNpcDialoguePool(
@@ -5819,16 +5853,22 @@ function getBaseNpcDialoguePool(
             };
       const base: DialogueTemplate[] = [
         {
-          text: '欢迎回到东东的小屋庭院！推开门就能逛客厅、二楼阁楼和星穹观星展馆，展开世界地图还能直达海滨、极光雪镇、赤枫古镇和珊瑚环礁岛呢～',
+          text: `欢迎回到${CABIN_BRAND}庭院！推开门就能逛客厅、二楼阁楼和星穹观星展馆，展开世界地图还能直达海滨、极光雪镇、赤枫古镇和珊瑚环礁岛呢～`,
           actionLabel: '打开小镇全景地图',
           actionKey: 'map',
         },
         skyTip,
-        {
-          text: '宅在屋里也能收获满满！翻翻小屋书架的编程技术笔记，再去实体电玩城刷几轮 CS 问答与力扣题，一边充电一边把蜜罐币装满口袋吧～',
-          actionLabel: '翻阅技术笔记 & CS 问答',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '宅在屋里也能收获满满！翻翻小屋书架的编程技术笔记，再去实体电玩城刷几轮 CS 问答与力扣题，一边充电一边把蜜罐币装满口袋吧～',
+              actionLabel: '翻阅技术笔记 & CS 问答',
+              actionKey: 'study',
+            }
+          : {
+              text: '宅在小镇也能收获满满！去福瑞夜市的实体像素电玩城畅玩 29 款复古小游戏，一边刷新高分纪录一边把蜜罐币装满口袋吧～',
+              actionLabel: '前往像素电玩城',
+              actionKey: 'arcade',
+            },
         {
           text: '傍晚记得去福瑞夜市的「风语酒馆」坐坐！不少街坊白天在户外闲逛，天黑就会聚到酒馆里小酌聊天，连风系龙凌巽也常在那儿看委托板呢！',
           actionLabel: '查看小镇游玩指南',
@@ -5859,11 +5899,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '点亮庭院樱花烟花',
           actionKey: 'fireworks',
         },
-        {
-          text: '阿东说书架里藏着好多厉害的技术笔记和问答挑战，园艺和写代码一样，都要耐心浇水才能开出漂亮的花朵喵～',
-          actionLabel: '去翻翻笔记充充电',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '阿东说书架里藏着好多厉害的技术笔记和问答挑战，园艺和写代码一样，都要耐心浇水才能开出漂亮的花朵喵～',
+              actionLabel: '去翻翻笔记充充电',
+              actionKey: 'study',
+            }
+          : {
+              text: '阿东说小镇各个角落藏着好多有趣的小彩蛋和图鉴收集，园艺和冒险一样，都要用心观察才能发现最美的惊喜喵～',
+              actionLabel: '查看小镇游玩指南',
+              actionKey: 'guide',
+            },
       ];
 
     // 3. POND — 河狸钓翁·老木
@@ -5915,11 +5961,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '打开世界地图',
           actionKey: 'map',
         },
-        {
-          text: '画画和学编程一样都要勤做笔记呀～回小屋翻翻技术专栏、顺手刷几道 CS 趣味问答，灵感说来就来！',
-          actionLabel: '翻阅技术笔记找灵感',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '画画和学编程一样都要勤做笔记呀～回小屋翻翻技术专栏、顺手刷几道 CS 趣味问答，灵感说来就来！',
+              actionLabel: '翻阅技术笔记找灵感',
+              actionKey: 'study',
+            }
+          : {
+              text: '画画累了就喜欢去夜市电玩城换换脑子～霓虹光影和复古像素配色每次都能给我带来全新的水彩灵感！',
+              actionLabel: '去像素电玩城找灵感',
+              actionKey: 'arcade',
+            },
       ];
 
     // 5. FARM — 柯基农夫·麦兜
@@ -5943,11 +5995,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '燃放农场丰收烟花',
           actionKey: 'fireworks',
         },
-        {
-          text: '种田讲究科学轮作，写代码讲究扎实基础！农闲时去刷两轮 CS 知识问答和算法题，智慧与体魄双丰收汪！',
-          actionLabel: '刷题充电赚蜜罐币',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '种田讲究科学轮作，写代码讲究扎实基础！农闲时去刷两轮 CS 知识问答和算法题，智慧与体魄双丰收汪！',
+              actionLabel: '刷题充电赚蜜罐币',
+              actionKey: 'study',
+            }
+          : {
+              text: '种田讲究科学轮作，逛街机厅讲究手感节奏！农闲时去电玩城搓两把小游戏，轻松赚满蜜罐币汪！',
+              actionLabel: '去电玩城赢蜜罐币',
+              actionKey: 'arcade',
+            },
       ];
 
     // 6. FARM — 牧羊犬小工·麦穗
@@ -6000,11 +6058,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '出发挑战像素地牢',
           actionKey: 'dungeon',
         },
-        {
-          text: '身手和头脑同样重要！闲暇时刷几道「CS 知识问答」或者复习技术笔记，既长本事又赚蜜罐币，教官给你打满分！',
-          actionLabel: '技术笔记 & CS 问答',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '身手和头脑同样重要！闲暇时刷几道「CS 知识问答」或者复习技术笔记，既长本事又赚蜜罐币，教官给你打满分！',
+              actionLabel: '技术笔记 & CS 问答',
+              actionKey: 'study',
+            }
+          : {
+              text: '身手和反应力同样重要！闲暇时去夜市电玩城练练手速，或者翻翻小镇指南规划下一站行程，教官给你打满分！',
+              actionLabel: '前往像素电玩城',
+              actionKey: 'arcade',
+            },
         skyTip,
       ];
       return skyMode === 'night' ? [skyTip, lines[0]!, lines[1]!, lines[2]!] : lines;
@@ -6014,7 +6078,7 @@ function getBaseNpcDialoguePool(
     case 'bunny_newsie':
       return [
         {
-          text: '号外！号外！东东小镇头版头条：福瑞夜市全新「风语酒馆」盛大开业，风系龙凌巽常驻看委托板，流云狼溟溯还被拍到连续三天在拉面馆嗦面！',
+          text: `号外！号外！${TOWN_BRAND}头版头条：福瑞夜市全新「风语酒馆」盛大开业，风系龙凌巽常驻看委托板，流云狼溟溯还被拍到连续三天在拉面馆嗦面！`,
           actionLabel: '打开地图直达各景点',
           actionKey: 'map',
         },
@@ -6023,11 +6087,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '翻阅小镇游玩指南',
           actionKey: 'guide',
         },
-        {
-          text: '头班列车靠站间隙，最适合看看技术专栏、挑战几道 CS 知识问答！刚才还看见戴霜蓝羽翼的萧羽乘极光专列回来逛街呢～',
-          actionLabel: '打开技术笔记 & 问答',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '头班列车靠站间隙，最适合看看技术专栏、挑战几道 CS 知识问答！刚才还看见戴霜蓝羽翼的萧羽乘极光专列回来逛街呢～',
+              actionLabel: '打开技术笔记 & 问答',
+              actionKey: 'study',
+            }
+          : {
+              text: '头班列车靠站间隙，最适合打开大地图挑个风景绝佳的外域去打卡！刚才还看见戴霜蓝羽翼的萧羽乘极光专列回来逛街呢～',
+              actionLabel: '打开世界地图出发',
+              actionKey: 'map',
+            },
         {
           text:
             skyMode === 'night'
@@ -6082,13 +6152,19 @@ function getBaseNpcDialoguePool(
           actionLabel: '绽放温泉樱花烟花',
           actionKey: 'fireworks',
         },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '泡完温泉神清气爽，正适合静心阅读几篇技术笔记，再轻松答上几道 CS 知识问答，正是雅致又充实的假日节奏。',
+              actionLabel: '静心阅读技术笔记',
+              actionKey: 'study',
+            }
+          : {
+              text: '泡完温泉神清气爽，正适合翻阅小镇手账指南规划下一处风景，再去夜市品茶小憩，正是雅致又充实的假日节奏。',
+              actionLabel: '查看小镇游玩指南',
+              actionKey: 'guide',
+            },
         {
-          text: '泡完温泉神清气爽，正适合静心阅读几篇技术笔记，再轻松答上几道 CS 知识问答，正是雅致又充实的假日节奏。',
-          actionLabel: '静心阅读技术笔记',
-          actionKey: 'study',
-        },
-        {
-          text: '若想饱览东东小镇的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、潮汐海滨、极光雪镇还是赤枫古镇都近在咫尺。',
+          text: `若想饱览${TOWN_BRAND}的四季风物，展开全景世界地图即可随时启程——无论是绒溪鱼塘、潮汐海滨、极光雪镇还是赤枫古镇都近在咫尺。`,
           actionLabel: '打开小镇全景地图',
           actionKey: 'map',
         },
@@ -6140,14 +6216,23 @@ function getBaseNpcDialoguePool(
           actionLabel: '速通挑战像素地牢',
           actionKey: 'dungeon',
         },
-        {
-          text:
-            skyMode === 'night'
-              ? '赛博霓虹配夜空烟花才是终极浪漫！来一轮冰蓝与霓虹色的像素烟花秀，把整条夜市街照亮吧！'
-              : '技术宅也要多充电！电玩城里就有力扣 100、吉米多维奇和 CS 问答机台，既涨实力又拿蜜罐币，回头再来开黑！',
-          actionLabel: skyMode === 'night' ? '发射赛博霓虹烟花' : '去刷几道 CS 问答',
-          actionKey: skyMode === 'night' ? 'fireworks' : 'study',
-        },
+        skyMode === 'night'
+          ? {
+              text: '赛博霓虹配夜空烟花才是终极浪漫！来一轮冰蓝与霓虹色的像素烟花秀，把整条夜市街照亮吧！',
+              actionLabel: '发射赛博霓虹烟花',
+              actionKey: 'fireworks',
+            }
+          : EDITION.hasStudyFeatures
+            ? {
+                text: '技术宅也要多充电！电玩城里就有力扣 100、吉米多维奇和 CS 问答机台，既涨实力又拿蜜罐币，回头再来开黑！',
+                actionLabel: '去刷几道 CS 问答',
+                actionKey: 'study',
+              }
+            : {
+                text: '白天也是练手速的黄金档！电玩城里足足有 29 款街机台随时待命，既练微操又赢蜜罐币，回头再来开黑！',
+                actionLabel: '启动像素电玩城',
+                actionKey: 'arcade',
+              },
       ];
     // 13. LIVING TRAVELER — 风系龙·凌巽 (0x)
     case 'lingxun':
@@ -6160,11 +6245,17 @@ function getBaseNpcDialoguePool(
           actionLabel: '去地牢切磋全武器',
           actionKey: 'dungeon',
         },
-        {
-          text: '本体是计算机系在读，平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。对了，有空刷两道 CS 题手感挺不错',
-          actionLabel: '翻阅笔记 & 刷 CS 题',
-          actionKey: 'study',
-        },
+        EDITION.hasStudyFeatures
+          ? {
+              text: '本体是计算机系在读，平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。对了，有空刷两道 CS 题手感挺不错',
+              actionLabel: '翻阅笔记 & 刷 CS 题',
+              actionKey: 'study',
+            }
+          : {
+              text: '平时爱听听音乐、唱唱歌、打打游戏，也喜欢自己捣鼓点有意思的小玩意。有空去电玩城切磋两把或者找家小店探探味挺不错',
+              actionLabel: '前往像素电玩城',
+              actionKey: 'arcade',
+            },
         {
           text: '有假期我最爱到处跑着探店品尝美食～保持舒服的距离感、轻松聊点好玩的或者去风语酒馆小酌一杯就很自在啦',
         },
@@ -6175,8 +6266,8 @@ function getBaseNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '东东！我刚逛完小镇吹晚风，正准备回咱们东东的小屋呢～今晚想先在夜市挑点夜宵，还是直接回家窝沙发？'
-              : '哇，居然在小镇里刚好撞见东东！平时我大多在东东的小屋几个房间里晃悠等你，偶尔也会出来逛逛鱼塘、温泉和夜市',
+              ? `东东！我刚逛完小镇吹晚风，正准备回咱们${CABIN_BRAND}呢～今晚想先在夜市挑点夜宵，还是直接回家窝沙发？`
+              : `哇，居然在小镇里刚好撞见东东！平时我大多在${CABIN_BRAND}几个房间里晃悠等你，偶尔也会出来逛逛鱼塘、温泉和夜市`,
           actionLabel: '看看小镇地图去约会',
           actionKey: 'map',
         },
@@ -6204,7 +6295,7 @@ function getBaseNpcDialoguePool(
           text: '在穿衣镜里选「橙色小狐狸·东东」就可以换上我的全部 7 套服装：米杏连帽卫衣、暖橙格纹、音符牛仔背带、星月乐谱斗篷、赛博音律战衣和温泉泳装！',
         },
         {
-          text: '等会儿逛累了，我就和脆脆鲨一起回东东的小屋听歌泡茶～要不要顺便放一场烟花庆祝一下？',
+          text: `等会儿逛累了，我就和脆脆鲨一起回${CABIN_BRAND}听歌泡茶～要不要顺便放一场烟花庆祝一下？`,
           actionLabel: '一起放场浪漫烟花',
           actionKey: 'fireworks',
         },
@@ -6215,8 +6306,8 @@ function getBaseNpcDialoguePool(
         {
           text:
             skyMode === 'night'
-              ? '晚上的东东小镇灯火暖洋洋的，真治愈～再过一会儿我可能会飞回极光雪镇看今晚的翡翠极光，有空一起来雪镇散步呀'
-              : '嗨！我是来这边四处逛逛的旅客萧羽～平时不是在极光雪镇吹雪风，就是在东东的小镇看水波、逛集市，两边风景我都超喜欢',
+              ? `晚上的${TOWN_BRAND}灯火暖洋洋的，真治愈～再过一会儿我可能会飞回极光雪镇看今晚的翡翠极光，有空一起来雪镇散步呀`
+              : `嗨！我是来这边四处逛逛的旅客萧羽～平时不是在极光雪镇吹雪风，就是在${TOWN_BRAND}看水波、逛集市，两边风景我都超喜欢`,
           actionLabel: '打开大地图去极光雪镇',
           actionKey: 'map',
         },
@@ -6234,7 +6325,7 @@ function getBaseNpcDialoguePool(
           text:
             skyMode === 'night'
               ? '晚上逛小镇吹风最舒服了～我刚溜达完准备再去福瑞夜市拉面馆嗦一碗加叉烧溏心蛋的豚骨面，你要不要一起去？'
-              : '嗨！我是溟溯～平时超爱在东东的小镇四处闲逛，逛饿了就直奔拉面馆喝热汤嗦面，说不定待会儿就能在吧台撞见我！',
+              : `嗨！我是溟溯～平时超爱在${TOWN_BRAND}四处闲逛，逛饿了就直奔拉面馆喝热汤嗦面，说不定待会儿就能在吧台撞见我！`,
           actionLabel: '打开地图去福瑞夜市',
           actionKey: 'map',
         },

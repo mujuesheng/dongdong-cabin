@@ -16,6 +16,7 @@ import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { EDITION } from '../lib/editionConfig';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMemoryMatchModalProps {
@@ -205,7 +206,7 @@ const DIFFICULTY_MAP: Readonly<Record<DifficultyId, DifficultyConfig>> = {
 const CARD_THEMES: readonly CardThemeDef[] = [
   {
     id: 'dongdong_fox',
-    label: '东东赤狐',
+    label: EDITION.isPureGame ? '绒谷赤狐' : '东东赤狐',
     accent: '#fb923c',
     bgFrom: '#fff1e6',
     bgTo: '#fdba74',
@@ -836,6 +837,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const feedbackTimerRef = useRef<number | null>(null);
   const matchPulseTimerRef = useRef<number | null>(null);
   const feedbackSeqRef = useRef(0);
+  const victorySettledRef = useRef(false);
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
   const modalRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const cardElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -909,6 +914,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const startBoard = useCallback(
     (targetDiffId: DifficultyId) => {
       clearPendingTimers();
+      victorySettledRef.current = false;
       const cfg = DIFFICULTY_MAP[targetDiffId];
       setDifficultyId(targetDiffId);
       setCards(buildDeck(cfg));
@@ -958,14 +964,30 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
   useEffect(() => clearPendingTimers, [clearPendingTimers]);
 
-  // Game clock ticking only while playing
+  // Pause elapsed time while tab is hidden
   useEffect(() => {
-    if (!open || status !== 'playing') return;
+    if (!open || status !== 'playing') {
+      setIsTabHidden(typeof document !== 'undefined' ? document.hidden : false);
+      return;
+    }
+    const handleVisibilityChange = () => {
+      setIsTabHidden(document.hidden);
+    };
+    setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [open, status]);
+
+  // Game clock ticking only while playing and tab is visible
+  useEffect(() => {
+    if (!open || status !== 'playing' || isTabHidden) return;
     const timer = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [open, status]);
+  }, [open, status, isTabHidden]);
 
   const handleActivatePeek = useCallback(() => {
     if (status === 'won' || isBusy || isPeeking || peekCharges <= 0) return;
@@ -1033,7 +1055,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const targetEl = e.target as HTMLElement | null;
       const tag = targetEl?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || targetEl?.isContentEditable) {
+        return;
+      }
       if (e.repeat) return;
       const key = e.key.toLowerCase();
       if (key === 'p' || key === ' ') {
@@ -1147,6 +1171,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         }, 700);
 
         if (nextMatchedPairs >= difficulty.pairs) {
+          if (victorySettledRef.current) return;
+          victorySettledRef.current = true;
           // BOARD CLEARED!
           soundEngine.playSecretUnlock();
           setStatus('won');
@@ -1158,10 +1184,8 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           const starBonusCoins = stars === 3 ? 12 : stars === 2 ? 5 : 0;
           const streakBonusCoins = nextMaxStreak >= 2 ? Math.min(20, nextMaxStreak * 2) : 0;
           const totalCoins = baseCoins + starBonusCoins + streakBonusCoins;
-          const nextWallet = addTownHoneyCoins(totalCoins);
-          setHoneyCoins(nextWallet);
 
-          // Persist best record
+          // Persist best record before awarding coins
           const prevSave = loadMemoryBestSave();
           const prevRec = prevSave.records[difficulty.id];
           const isNewBestTime =
@@ -1187,6 +1211,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           };
           saveMemoryBestSave(nextSave);
           setBestSave(nextSave);
+
+          const nextWallet = addTownHoneyCoins(totalCoins);
+          setHoneyCoins(nextWallet);
 
           setVictory({
             difficulty,

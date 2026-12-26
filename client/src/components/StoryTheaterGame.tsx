@@ -3756,13 +3756,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       />
 
       {activeMinigame && (
-        <div className="fixed inset-0 z-[80]">
-          <MysteryMinigameModal
-            gameId={activeMinigame}
-            onComplete={handleMinigameComplete}
-            onClose={handleMinigameClose}
-          />
-        </div>
+        <MysteryMinigameModal
+          gameId={activeMinigame}
+          onComplete={handleMinigameComplete}
+          onClose={handleMinigameClose}
+        />
       )}
     </div>
   );

@@ -289,6 +289,16 @@ function SlotPortraitCanvas({
   );
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.offsetParent !== null && !el.hasAttribute('aria-hidden')
+  );
+}
+
 export function FurryTownTitleScreen({
   character,
   pet,
@@ -309,6 +319,10 @@ export function FurryTownTitleScreen({
   const settingsBackdropDownRef = useRef(false);
   const enteringRef = useRef(false);
   const startTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const cloudBusyRef = useRef(false);
+  const prevModalOpenRef = useRef(false);
+  const safeFocusedIdxRef = useRef(0);
 
   const [season, setSeason] = useState<TownSeason>(() => loadTownSeason());
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -320,7 +334,9 @@ export function FurryTownTitleScreen({
   const [entering, setEntering] = useState(false);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (startTimerRef.current !== null) {
         window.clearTimeout(startTimerRef.current);
         startTimerRef.current = null;
@@ -369,20 +385,23 @@ export function FurryTownTitleScreen({
     setSaveRevision((prev) => prev + 1);
   }, []);
 
-  // Keep live save summary plaque in sync with storage/story/bond updates
+  // Keep live save slots & summary plaque in sync with backup imports, storage/focus, and story/bond updates
   useEffect(() => {
     const bump = () => setSaveRevision((prev) => prev + 1);
-    window.addEventListener('storage', bump);
+    const onSlotsSync = () => refreshSlots();
+    window.addEventListener('furrytown:save-slot-changed', onSlotsSync);
+    window.addEventListener('storage', onSlotsSync);
+    window.addEventListener('focus', onSlotsSync);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bump);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
-    window.addEventListener('focus', bump);
     return () => {
-      window.removeEventListener('storage', bump);
+      window.removeEventListener('furrytown:save-slot-changed', onSlotsSync);
+      window.removeEventListener('storage', onSlotsSync);
+      window.removeEventListener('focus', onSlotsSync);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bump);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, bump);
-      window.removeEventListener('focus', bump);
     };
-  }, []);
+  }, [refreshSlots]);
 
   // Keep fullscreen state in sync if toggled by OS / F11 / Esc / Electron native events
   useEffect(() => {
@@ -736,10 +755,12 @@ export function FurryTownTitleScreen({
 
   const handleBegin = useCallback(
     (openStudioAfter: boolean) => {
-      if (enteringRef.current) return;
+      if (enteringRef.current || cloudBusyRef.current) return;
       enteringRef.current = true;
-      if (activeSlot.empty) {
-        createNewSaveInSlot(activeSlotId);
+      const liveSlotId = getActiveSlotId();
+      const liveSlot = listSaveSlots({ readOnly: true })[liveSlotId - 1];
+      if (!liveSlot || liveSlot.empty) {
+        createNewSaveInSlot(liveSlotId);
         refreshSlots();
         onSaveSlotChanged?.();
       }
@@ -751,12 +772,12 @@ export function FurryTownTitleScreen({
         onStartGame(openStudioAfter);
       }, 220);
     },
-    [activeSlot.empty, activeSlotId, refreshSlots, onSaveSlotChanged, onStartGame]
+    [refreshSlots, onSaveSlotChanged, onStartGame]
   );
 
   const handleEnterSlot = useCallback(
     (slotId: SaveSlotId) => {
-      if (enteringRef.current) return;
+      if (enteringRef.current || cloudBusyRef.current) return;
       enteringRef.current = true;
       soundEngine.playSecretUnlock();
       worldBgmEngine.unlock();
@@ -776,7 +797,7 @@ export function FurryTownTitleScreen({
 
   const handleCreateSlot = useCallback(
     (slotId: SaveSlotId) => {
-      if (enteringRef.current) return;
+      if (enteringRef.current || cloudBusyRef.current) return;
       soundEngine.playSecretUnlock();
       const draft = newSlotNames[slotId]?.trim() || undefined;
       createNewSaveInSlot(slotId, draft);
@@ -791,7 +812,7 @@ export function FurryTownTitleScreen({
 
   const handleDuplicateSlot = useCallback(
     (fromSlot: SaveSlotId) => {
-      if (enteringRef.current || !firstEmptySlotId) return;
+      if (enteringRef.current || cloudBusyRef.current || !firstEmptySlotId) return;
       soundEngine.playClick();
       setConfirmDeleteSlot(null);
       const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
@@ -806,7 +827,7 @@ export function FurryTownTitleScreen({
 
   const handleConfirmDeleteSlot = useCallback(
     (slotId: SaveSlotId) => {
-      if (enteringRef.current) return;
+      if (enteringRef.current || cloudBusyRef.current) return;
       soundEngine.playClick();
       deleteSaveSlot(slotId);
       setConfirmDeleteSlot(null);
@@ -899,6 +920,7 @@ export function FurryTownTitleScreen({
   const anyModalOpen = settingsOpen || saveSlotsOpen;
   const safeFocusedIdx =
     menuActions.length > 0 ? Math.min(focusedIdx, menuActions.length - 1) : 0;
+  safeFocusedIdxRef.current = safeFocusedIdx;
 
   const hasExternalModalOpen = useCallback(() => {
     if (typeof document === 'undefined') return false;
@@ -911,6 +933,38 @@ export function FurryTownTitleScreen({
     }
     return false;
   }, []);
+
+  // Move focus into save-slots / settings modals on open and restore focus to the triggering menu button on close
+  useEffect(() => {
+    const modalEl = settingsOpen
+      ? settingsModalRef.current
+      : saveSlotsOpen
+        ? saveSlotsModalRef.current
+        : null;
+
+    if (modalEl) {
+      prevModalOpenRef.current = true;
+      const rafId = window.requestAnimationFrame(() => {
+        const focusables = getFocusableElements(modalEl);
+        if (focusables.length > 0) {
+          focusables[0]!.focus({ preventScroll: true });
+        } else {
+          modalEl.focus({ preventScroll: true });
+        }
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    if (prevModalOpenRef.current) {
+      prevModalOpenRef.current = false;
+      if (!enteringRef.current && !hasExternalModalOpen()) {
+        const rafId = window.requestAnimationFrame(() => {
+          menuButtonRefs.current[safeFocusedIdxRef.current]?.focus({ preventScroll: true });
+        });
+        return () => window.cancelAnimationFrame(rafId);
+      }
+    }
+  }, [saveSlotsOpen, settingsOpen, hasExternalModalOpen]);
 
   // Full keyboard navigation (ArrowUp/Down/W/S/Home/End + Enter/Space + Escape)
   useEffect(() => {
@@ -944,6 +998,31 @@ export function FurryTownTitleScreen({
 
       if (hasExternalModalOpen()) return;
 
+      if (e.key === 'Tab' && anyModalOpen) {
+        const modalEl = settingsOpen ? settingsModalRef.current : saveSlotsModalRef.current;
+        const focusables = getFocusableElements(modalEl);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          modalEl?.focus({ preventScroll: true });
+          return;
+        }
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || !modalEl?.contains(active) || active === modalEl || active === first) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+          }
+        } else {
+          if (!active || !modalEl?.contains(active) || active === last) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
+        }
+        return;
+      }
+
       if (e.key === 'Escape') {
         if (inInput && target) {
           e.preventDefault();
@@ -957,6 +1036,7 @@ export function FurryTownTitleScreen({
           e.stopPropagation();
           e.stopImmediatePropagation();
           if (exitModalFullscreenIfNeeded(settingsModalRef.current)) return;
+          if (cloudBusyRef.current) return;
           soundEngine.playClick();
           setSettingsOpen(false);
           return;
@@ -1128,16 +1208,19 @@ export function FurryTownTitleScreen({
   const handleToggleFullscreen = async () => {
     soundEngine.playClick();
     const next = await toggleAppFullscreen();
+    if (!mountedRef.current) return;
     setIsFullscreen(next);
     setSteamStatus(getSteamBridgeStatus());
   };
 
   const handleCloudSync = async () => {
-    if (cloudSyncing || cloudPulling) return;
+    if (cloudBusyRef.current || enteringRef.current) return;
+    cloudBusyRef.current = true;
     soundEngine.playClick();
     setCloudSyncing(true);
     try {
       const ok = await pushSteamCloudBackup();
+      if (!mountedRef.current || enteringRef.current) return;
       setSteamStatus(getSteamBridgeStatus());
       if (ok) {
         soundEngine.playSecretUnlock();
@@ -1146,16 +1229,21 @@ export function FurryTownTitleScreen({
         showToast('当前为浏览器预览模式，请使用「跨设备同步码」手动导出备份');
       }
     } finally {
-      setCloudSyncing(false);
+      cloudBusyRef.current = false;
+      if (mountedRef.current) {
+        setCloudSyncing(false);
+      }
     }
   };
 
   const handleCloudPull = async () => {
-    if (cloudSyncing || cloudPulling) return;
+    if (cloudBusyRef.current || enteringRef.current) return;
+    cloudBusyRef.current = true;
     soundEngine.playClick();
     setCloudPulling(true);
     try {
       const res = await pullSteamCloudBackup();
+      if (!mountedRef.current || enteringRef.current) return;
       setSteamStatus(getSteamBridgeStatus());
       if (res.ok) {
         soundEngine.playSecretUnlock();
@@ -1164,7 +1252,10 @@ export function FurryTownTitleScreen({
       }
       showToast(res.message);
     } finally {
-      setCloudPulling(false);
+      cloudBusyRef.current = false;
+      if (mountedRef.current) {
+        setCloudPulling(false);
+      }
     }
   };
 
@@ -1445,6 +1536,7 @@ export function FurryTownTitleScreen({
         >
           <div
             ref={saveSlotsModalRef}
+            tabIndex={-1}
             data-px-theme="cabin"
             data-testid="save-slots-panel"
             role="dialog"
@@ -1724,6 +1816,7 @@ export function FurryTownTitleScreen({
           className="fixed inset-0 z-[48] flex items-center justify-center bg-black/65 p-4"
           onMouseDown={(e) => {
             settingsBackdropDownRef.current =
+              !cloudBusyRef.current &&
               e.target === e.currentTarget &&
               settingsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
           }}
@@ -1731,6 +1824,7 @@ export function FurryTownTitleScreen({
             const shouldClose = settingsBackdropDownRef.current;
             settingsBackdropDownRef.current = false;
             if (
+              !cloudBusyRef.current &&
               shouldClose &&
               e.target === e.currentTarget &&
               settingsModalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
@@ -1742,6 +1836,7 @@ export function FurryTownTitleScreen({
         >
           <div
             ref={settingsModalRef}
+            tabIndex={-1}
             data-px-theme="cabin"
             data-testid="title-settings-modal"
             role="dialog"
@@ -1757,7 +1852,9 @@ export function FurryTownTitleScreen({
               <button
                 type="button"
                 aria-label="关闭设置"
+                disabled={cloudSyncing || cloudPulling}
                 onClick={() => {
+                  if (cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setSettingsOpen(false);
                 }}
@@ -1923,7 +2020,9 @@ export function FurryTownTitleScreen({
               {/* Cross-device sync shortcut */}
               <button
                 type="button"
+                disabled={cloudSyncing || cloudPulling}
                 onClick={() => {
+                  if (cloudBusyRef.current) return;
                   soundEngine.playClick();
                   setSettingsOpen(false);
                   onOpenBackup();

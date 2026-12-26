@@ -3568,13 +3568,15 @@ function drawManorAtmosphere(ctx: CanvasRenderingContext2D, state: ManorRenderSt
       mCtx.fillRect(0, 0, MANOR_W, MANOR_H);
 
       mCtx.globalCompositeOperation = 'destination-out';
-      const py = MANOR_FLOOR_Y - 26 - state.playerHopY;
+      const floorY = getManorFloorY(state.roomId);
+      const floorDelta = floorY - MANOR_FLOOR_Y;
+      const py = floorY - 26 - state.playerHopY;
       drawLayeredGlow(mCtx, state.playerX, py, 88, 76, 0, 0, 0, 0.9, 4);
       for (const actor of state.storyActors) {
         drawLayeredGlow(
           mCtx,
           actor.x,
-          actor.y - 26,
+          actor.y + floorDelta - 26,
           actor.isSpeaking ? 70 : 50,
           actor.isSpeaking ? 60 : 46,
           0,

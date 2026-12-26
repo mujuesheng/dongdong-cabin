@@ -1814,7 +1814,7 @@ export function FurryPixelRacerModal({
 
   const pauseIfPlaying = useCallback(() => {
     const eng = engineRef.current;
-    if (eng.phase !== 'playing') return;
+    if (eng.phase !== 'playing' && eng.phase !== 'countdown') return;
     eng.phase = 'paused';
     inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
     eng.lastCallout = '已暂停比赛，按 P 或点击继续';
@@ -2015,6 +2015,15 @@ export function FurryPixelRacerModal({
       }
 
       const k = e.key;
+      if ((k === ' ' || k === 'Enter') && (eng.phase === 'playing' || eng.phase === 'countdown')) {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        if (k === ' ') {
+          inputRef.current.nitro = true;
+        }
+        return;
+      }
+
       if (k === 'ArrowLeft' || k === 'a' || k === 'A') {
         e.preventDefault();
         inputRef.current.left = true;
@@ -2859,7 +2868,10 @@ export function FurryPixelRacerModal({
             </div>
             <button
               type="button"
-              onClick={toggleAutoCruise}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                toggleAutoCruise();
+              }}
               data-active={autoCruise ? 'true' : undefined}
               className={`px-btn shrink-0 px-2 py-1 text-[11px] ${autoCruise ? 'px-btn-accent' : ''}`}
               title="切换自动油门辅助（开启后自动加速，也可随时用 W/↑ 或 S/↓ 控制）"
@@ -2868,7 +2880,10 @@ export function FurryPixelRacerModal({
             </button>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
               title="暂停 / 继续 (P)"
@@ -2878,7 +2893,10 @@ export function FurryPixelRacerModal({
             </button>
             <button
               type="button"
-              onClick={toggleSfx}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                toggleSfx();
+              }}
               className="px-btn px-btn-icon"
               title={sfxEnabled ? '关闭音效' : '开启音效'}
             >
@@ -2886,7 +2904,10 @@ export function FurryPixelRacerModal({
             </button>
             <button
               type="button"
-              onClick={() => startRace()}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                startRace();
+              }}
               className="px-btn px-btn-icon"
               title="重新发车"
             >
@@ -2913,7 +2934,10 @@ export function FurryPixelRacerModal({
               <button
                 key={tid}
                 type="button"
-                onClick={() => selectTrack(tid)}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  selectTrack(tid);
+                }}
                 className={`flex items-center justify-between border-2 px-2.5 py-1 text-left transition ${
                   active
                     ? 'border-cyan-400 bg-cyan-950/75 text-white'
@@ -3156,7 +3180,10 @@ export function FurryPixelRacerModal({
               <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowTouchPedals((prev) => !prev)}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setShowTouchPedals((prev) => !prev);
+                  }}
                   aria-pressed={showTouchPedals}
                   className="px-btn hidden shrink-0 px-2 py-0.5 text-[10px] [@media(pointer:fine)]:inline-flex"
                   title="显示或隐藏屏幕触控踏板"

@@ -114,10 +114,12 @@ import {
   getWorldZoneLockInfo,
   matchActiveMainStoryNpc,
   openMainStoryNode,
+  triggerMainStoryWayfindZone,
 } from '../lib/mainStoryScript';
 import {
   drawCanvasLorePickup,
   getUncollectedLorePickupsForZone,
+  triggerLorePickupInWorld,
 } from '../lib/storyArcs/worldLoreEggs';
 import {
   getActiveStoryCutscene,
@@ -2001,6 +2003,79 @@ export function PixelOutdoorWorld({
     return () => window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncCutscene);
   }, []);
 
+  const resolveOutdoorStoryBeacon = (
+    currentZone: OutdoorZone,
+    npcs: readonly TownNpcRuntime[]
+  ) => {
+    const activeSpot = getActiveStoryGroundSpotForZone(currentZone);
+    if (!activeSpot) return null;
+    if (currentZone === 'yard' && activeSpot.node.targetNpcIds.includes('dongdong')) {
+      const dongdongNpc = npcs.find((n) => n.id === 'dongdong');
+      if (dongdongNpc) {
+        return {
+          spot: activeSpot,
+          x: dongdongNpc.x,
+          y: dongdongNpc.y,
+          shortLabel: activeSpot.shortLabel,
+          npcNear: true,
+          isCabinDoorProxy: false,
+        };
+      }
+      const cuicuishaNpc = npcs.find((n) => n.id === 'cuicuisha');
+      if (cuicuishaNpc) {
+        return {
+          spot: activeSpot,
+          x: cuicuishaNpc.x,
+          y: cuicuishaNpc.y,
+          shortLabel: activeSpot.shortLabel.includes('东东')
+            ? '小屋庭院 · 脆脆鲨'
+            : activeSpot.shortLabel,
+          npcNear: true,
+          isCabinDoorProxy: false,
+        };
+      }
+      // 东东 & 脆脆鲨 are indoors/absent — anchor cleanly over the cabin front door instead of 阿东 (fox_shopkeeper)
+      return {
+        spot: activeSpot,
+        x: 320,
+        y: 250,
+        shortLabel: activeSpot.shortLabel.includes('东东')
+          ? '进屋找东东'
+          : activeSpot.shortLabel,
+        npcNear: false,
+        isCabinDoorProxy: true,
+      };
+    }
+    const npcNear = npcs.some(
+      (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
+    );
+    return {
+      spot: activeSpot,
+      x: activeSpot.x,
+      y: activeSpot.y,
+      shortLabel: activeSpot.shortLabel,
+      npcNear,
+      isCabinDoorProxy: false,
+    };
+  };
+
+  const resolveLiftedLoreBaseY = (
+    spot: { x: number; y: number },
+    npcs: readonly TownNpcRuntime[]
+  ): number => {
+    let drawBaseY = spot.y;
+    for (const n of npcs) {
+      if (
+        Math.abs(n.x - spot.x) < 50 &&
+        n.y >= spot.y - 14 &&
+        n.y <= spot.y + 72
+      ) {
+        drawBaseY = Math.min(drawBaseY, Math.max(28, Math.round(n.y - 74)));
+      }
+    }
+    return drawBaseY;
+  };
+
   const clampZoneNpcsInBounds = (
     npcs: TownNpcRuntime[],
     currentZone: OutdoorZone,
@@ -2017,16 +2092,44 @@ export function PixelOutdoorWorld({
         }
       }
     }
-    if (currentZone === 'market') {
+    if (currentZone === 'yard') {
+      const yardStorySpot = getActiveStoryGroundSpotForZone('yard');
+      const dongdongAndSharkAbsent =
+        Boolean(yardStorySpot?.node.targetNpcIds.includes('dongdong')) &&
+        !npcs.some((n) => n.id === 'dongdong' || n.id === 'cuicuisha');
+      if (dongdongAndSharkAbsent) {
+        for (const npc of npcs) {
+          if (npc.id === 'fox_shopkeeper') {
+            npc.minX = Math.max(npc.minX, 420);
+            npc.homeX = Math.max(npc.homeX, 478);
+            if (npc.x < 420) {
+              npc.x = 478;
+              npc.y = 294;
+              npc.targetX = 478;
+              npc.targetY = 294;
+              npc.facing = 'left';
+            }
+          }
+        }
+      }
+    } else if (currentZone === 'market') {
+      // Keep 叮当 cleanly west of the Lantern Dance Plaza (cx=268) so [E] 灯笼舞步 never overlaps her nameplate
       for (const npc of npcs) {
         if (npc.id === 'raccoon_gacha') {
           npc.minX = Math.max(npc.minX, 118);
+          npc.maxX = Math.min(npc.maxX, 224);
+          npc.homeX = Math.max(118, Math.min(224, npc.homeX));
           if (npc.x < 118) {
             npc.x = 118;
             npc.facing = 'right';
+          } else if (npc.x > 224) {
+            npc.x = 224;
+            npc.facing = 'left';
           }
           if (npc.targetX < 126) {
             npc.targetX = 148;
+          } else if (npc.targetX > 224) {
+            npc.targetX = 192;
           }
         }
       }
@@ -2587,18 +2690,49 @@ export function PixelOutdoorWorld({
         }
       }
 
-      updateZoneNpcs(npcsRef.current, dtMs / 1000, {
+      const yardStorySpotForNpc = s.zone === 'yard' ? getActiveStoryGroundSpotForZone('yard') : null;
+      const skipButlerStoryPin =
+        s.zone === 'yard' &&
+        !activeCutscene.active &&
+        Boolean(yardStorySpotForNpc?.node.targetNpcIds.includes('dongdong')) &&
+        !npcsRef.current.some((n) => n.id === 'dongdong' || n.id === 'cuicuisha');
+      const npcsToUpdate = skipButlerStoryPin
+        ? npcsRef.current.filter((n) => n.id !== 'fox_shopkeeper')
+        : npcsRef.current;
+      updateZoneNpcs(npcsToUpdate, dtMs / 1000, {
         zone: s.zone,
         playerPos: { x: av.x, y: av.y },
       });
+      if (skipButlerStoryPin) {
+        const butler = npcsRef.current.find((n) => n.id === 'fox_shopkeeper');
+        if (butler) {
+          butler.minX = Math.max(butler.minX, 420);
+          if (butler.x < 420) {
+            butler.x = 478;
+            butler.y = 294;
+            butler.targetX = 478;
+            butler.targetY = 294;
+          }
+          butler.walkPhase = 0;
+          butler.pauseTimer = 0.6;
+          if (Math.hypot(av.x - butler.x, av.y - butler.y) <= 160 && Math.abs(av.x - butler.x) > 4) {
+            butler.facing = av.x < butler.x ? 'left' : 'right';
+          }
+        }
+      }
       if (s.zone === 'market') {
         for (const npc of npcsRef.current) {
           if (npc.id === 'raccoon_gacha') {
             npc.minX = Math.max(npc.minX, 118);
+            npc.maxX = Math.min(npc.maxX, 224);
             if (npc.x < 118) {
               npc.x = 118;
               npc.facing = 'right';
               if (npc.targetX < 126) npc.targetX = 148;
+            } else if (npc.x > 224) {
+              npc.x = 224;
+              npc.facing = 'left';
+              if (npc.targetX > 218) npc.targetX = 186;
             }
           }
         }
@@ -3188,34 +3322,21 @@ export function PixelOutdoorWorld({
           if (shot && ent.actor) ctx = shot.layer();
         }
         if (!shot) {
-          // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 叮当 in Night Market!)
+          // 1. Draw uncollected Lore Scrolls / Book pickups cleanly lifted above any overlapping NPC nametag (e.g. 阿橘 in Yard, 叮当 in Night Market!)
           const lorePickups = getUncollectedLorePickupsForZone(s.zone);
           for (const item of lorePickups) {
-            let drawBaseY = item.spot.y;
-            for (const n of npcsRef.current) {
-              if (
-                Math.abs(n.x - item.spot.x) < 42 &&
-                n.y >= item.spot.y - 12 &&
-                n.y <= item.spot.y + 68
-              ) {
-                drawBaseY = Math.min(drawBaseY, Math.max(24, Math.round(n.y - 60)));
-              }
-            }
+            const drawBaseY = resolveLiftedLoreBaseY(item.spot, npcsRef.current);
             drawCanvasLorePickup(ctx, item.spot.x, drawBaseY, tSec, item.spot.shortLabel, false);
           }
 
-          // 2. Draw active Main Story ground spot (lifting the [!] beacon cleanly above any nearby NPC's nametag)
-          const activeSpot = getActiveStoryGroundSpotForZone(s.zone);
-          const npcNearStorySpot = Boolean(
-            activeSpot &&
-              npcsRef.current.some(
-                (n) => Math.abs(n.x - activeSpot.x) < 42 && Math.abs(n.y - activeSpot.y) < 32
-              )
-          );
-          if (activeSpot && !activeCutscene.active) {
+          // 2. Draw active Main Story ground spot (anchoring strictly on present story target NPC or cabin doorway — never over 阿东!)
+          const resolvedBeacon = resolveOutdoorStoryBeacon(s.zone, npcsRef.current);
+          if (resolvedBeacon && !activeCutscene.active) {
+            const { spot: activeSpot, x: beaconX, y: beaconY, shortLabel: beaconLabel, npcNear: npcNearStorySpot } =
+              resolvedBeacon;
             if (npcNearStorySpot) {
-              const sx = Math.round(activeSpot.x);
-              const sy = Math.round(activeSpot.y);
+              const sx = Math.round(beaconX);
+              const sy = Math.round(beaconY);
               const pulse = 0.55 + 0.45 * Math.sin(tSec * 4.2);
               const gateReady = activeSpot.gateSatisfied;
               ctx.save();
@@ -3240,7 +3361,7 @@ export function PixelOutdoorWorld({
               // Raised 18px above standard y-50 so [!] diamond and pill sit cleanly above NPC nametags (y-56..y-40)
               drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
               ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
-              const tagText = gateReady ? `主线 · ${activeSpot.shortLabel}` : `主线前置 · ${activeSpot.shortLabel}`;
+              const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
               const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
               const bx = Math.round(sx - tw / 2);
               const by = sy - 90;
@@ -3257,10 +3378,10 @@ export function PixelOutdoorWorld({
             } else {
               drawCanvasStorySpot(
                 ctx,
-                activeSpot.x,
-                activeSpot.y,
+                beaconX,
+                beaconY,
                 tSec,
-                activeSpot.shortLabel,
+                beaconLabel,
                 activeSpot.gateSatisfied,
                 false
               );
@@ -3492,7 +3613,12 @@ export function PixelOutdoorWorld({
       () => {
         // Intercept active Main Story quest NPC FIRST so story bubble opens cleanly without flashing an unrelated high-five toast (e.g. 阿东 vs 东东)!
         const activeStoryMarker = matchActiveMainStoryNpc(zone, hitNpc.id);
-        if (activeStoryMarker && activeStoryMarker.gateSatisfied) {
+        const skipButlerProxy =
+          zone === 'yard' &&
+          hitNpc.id === 'fox_shopkeeper' &&
+          Boolean(activeStoryMarker?.node.targetNpcIds.includes('dongdong')) &&
+          !npcsRef.current.some((n) => n.id === 'dongdong' || n.id === 'cuicuisha');
+        if (activeStoryMarker && activeStoryMarker.gateSatisfied && !skipButlerProxy) {
           soundEngine.playPageTurn();
           openMainStoryNode(activeStoryMarker.node.id, {
             xPct: (hitNpc.x / 640) * 100,
@@ -3660,7 +3786,7 @@ export function PixelOutdoorWorld({
 
   const handleStageSvgClickCapture = (e: React.MouseEvent<SVGSVGElement>) => {
     const targetEl = e.target as Element | null;
-    // Explicit clickable floating tag pills (e.g. "开始垂钓") always keep top priority
+    // Explicit clickable floating tag pills (e.g. "推门进红谷仓", "进星弦魔法铺") always keep top priority
     if (targetEl?.closest?.('[data-outdoor-tag="true"]')) return;
     // Direct overworld Lore Scroll pickups & golden [!] Main Story ground spots take top priority
     const ctm = e.currentTarget.getScreenCTM();
@@ -3669,10 +3795,51 @@ export function PixelOutdoorWorld({
       pt.x = e.clientX;
       pt.y = e.clientY;
       const loc = pt.matrixTransform(ctm.inverse());
-      if (tryInteractZoneStoryOrLore(zone, loc.x, loc.y)) {
-        e.stopPropagation();
-        e.preventDefault();
-        return;
+      if (!getActiveStoryCutscene().active) {
+        // Also support clicking lifted Lore Scrolls whose visual was raised above an NPC nameplate
+        const lorePickups = getUncollectedLorePickupsForZone(zone);
+        for (const item of lorePickups) {
+          const liftedY = resolveLiftedLoreBaseY(item.spot, npcsRef.current);
+          if (Math.hypot(loc.x - item.spot.x, loc.y - (liftedY - 10)) <= 24) {
+            soundEngine.playSecretUnlock();
+            triggerLorePickupInWorld(item.egg.id);
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+          }
+        }
+        // Check resolved Main Story beacon (e.g. Yard cabin doorway `主线 · 进屋找东东` or present 东东/脆脆鲨)
+        const beacon = resolveOutdoorStoryBeacon(zone, npcsRef.current);
+        if (beacon) {
+          const hitCircle = Math.hypot(loc.x - beacon.x, loc.y - (beacon.y - 16)) <= 32;
+          const hitBeaconTop =
+            Math.abs(loc.x - beacon.x) <= 46 &&
+            loc.y >= beacon.y - (beacon.npcNear ? 96 : 78) &&
+            loc.y <= beacon.y - (beacon.npcNear ? 48 : 34);
+          if (hitCircle || hitBeaconTop) {
+            if (beacon.spot.gateSatisfied) {
+              soundEngine.playPageTurn();
+              openMainStoryNode(beacon.spot.node.id, {
+                xPct: (beacon.x / 640) * 100,
+                yPct: (beacon.y / 360) * 100,
+              });
+            } else if (beacon.spot.node.gate.type !== 'none') {
+              soundEngine.playClick();
+              triggerMainStoryWayfindZone(beacon.spot.node.gate.targetZone);
+            }
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+          }
+        }
+        const beaconRelocated = Boolean(
+          beacon && (beacon.x !== beacon.spot.x || beacon.y !== beacon.spot.y)
+        );
+        if (!beaconRelocated && tryInteractZoneStoryOrLore(zone, loc.x, loc.y)) {
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
       }
     }
     // Standing or wandering Town NPCs ALWAYS win over underlying dock/bench/prop hitboxes!
@@ -3757,6 +3924,36 @@ export function PixelOutdoorWorld({
       setEntering(false);
       onChangeZone('living');
     }, 440);
+  };
+
+  const handleEnterBarn = () => {
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('barn');
+  };
+
+  const handleEnterWindmill = () => {
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('windmill');
+  };
+
+  const handleEnterTavern = () => {
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('tavern_interior');
+  };
+
+  const handleEnterMagicShop = () => {
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('magic_shop_interior');
+  };
+
+  const handleEnterRamen = () => {
+    clearActiveAction(true);
+    soundEngine.playDoorOpen();
+    onChangeZone('ramen_interior');
   };
 
   // ---- ZONE 1: YARD (小屋庭院) PHYSICAL INTERACTIONS ----
@@ -4633,8 +4830,41 @@ export function PixelOutdoorWorld({
 
     const av = avatarRef.current;
 
-    // Priority 1 (<=64px): Active golden [!] ground story spot or Lore Scroll pickup
-    if (tryInteractZoneStoryOrLore(zone, av.x, av.y, 2.0)) {
+    // Priority 1 (<=64px): Active golden [!] ground story spot (resolved for Yard cabin door / present target) or Lore Scroll pickup
+    const resolvedBeacon = resolveOutdoorStoryBeacon(zone, npcsRef.current);
+    if (
+      resolvedBeacon &&
+      !getActiveStoryCutscene().active &&
+      Math.hypot(av.x - resolvedBeacon.x, av.y - resolvedBeacon.y) <= 64
+    ) {
+      if (resolvedBeacon.spot.gateSatisfied) {
+        soundEngine.playPageTurn();
+        openMainStoryNode(resolvedBeacon.spot.node.id, {
+          xPct: (resolvedBeacon.x / 640) * 100,
+          yPct: (resolvedBeacon.y / 360) * 100,
+        });
+      } else if (resolvedBeacon.spot.node.gate.type !== 'none') {
+        soundEngine.playClick();
+        triggerMainStoryWayfindZone(resolvedBeacon.spot.node.gate.targetZone);
+      }
+      return;
+    }
+    const resolvedBeaconRelocated = Boolean(
+      resolvedBeacon &&
+        (resolvedBeacon.x !== resolvedBeacon.spot.x || resolvedBeacon.y !== resolvedBeacon.spot.y)
+    );
+    if (resolvedBeaconRelocated) {
+      if (!getActiveStoryCutscene().active) {
+        const lorePickups = getUncollectedLorePickupsForZone(zone);
+        for (const item of lorePickups) {
+          if (Math.hypot(av.x - item.spot.x, av.y - item.spot.y) <= 64) {
+            soundEngine.playSecretUnlock();
+            triggerLorePickupInWorld(item.egg.id);
+            return;
+          }
+        }
+      }
+    } else if (tryInteractZoneStoryOrLore(zone, av.x, av.y, 2.0)) {
       return;
     }
 
@@ -4713,28 +4943,8 @@ export function PixelOutdoorWorld({
         });
       }
     } else if (zone === 'farm') {
-      consider(112, 254, () =>
-        walkThenTrigger(
-          112,
-          254,
-          () => {
-            soundEngine.playDoorOpen();
-            onChangeZone('barn');
-          },
-          34
-        )
-      );
-      consider(510, 254, () =>
-        walkThenTrigger(
-          510,
-          254,
-          () => {
-            soundEngine.playDoorOpen();
-            onChangeZone('windmill');
-          },
-          34
-        )
-      );
+      consider(112, 254, handleEnterBarn);
+      consider(510, 254, handleEnterWindmill);
       consider(592, 262, handleSitFarmBench);
       consider(166, 266, handlePetFarmChicken);
       let nearPlotIdx = -1;
@@ -4865,7 +5075,18 @@ export function PixelOutdoorWorld({
     const minCx = Math.max(80, boxW / 2 + 16);
     const maxCx = 640 - Math.max(24, boxW / 2 + 16);
     const clampedX = Math.max(minCx, Math.min(maxCx, opts.cx));
-    const clampedY = Math.max(4, Math.min(344, opts.y));
+    let clampedY = Math.max(4, Math.min(344, opts.y));
+    // Ensure floating interaction pills never obscure a nearby NPC's nameplate (e.g. 叮当 in Night Market or 阿橘 in Yard)
+    for (const npc of npcsRef.current) {
+      const nameTop = npc.y - 58;
+      const nameBottom = npc.y - 38;
+      const horizOverlap = Math.abs(clampedX - npc.x) < boxW / 2 + 24;
+      const vertOverlap = clampedY < nameBottom + 2 && clampedY + boxH + 3 > nameTop - 2;
+      if (horizOverlap && vertOverlap) {
+        const lifted = nameTop - boxH - 4;
+        clampedY = lifted >= 6 ? lifted : Math.min(344, nameBottom + 4);
+      }
+    }
     const fill = opts.fill ?? '#fef3c7';
     const stroke = opts.stroke ?? '#78350f';
     const textColor = opts.textColor ?? '#451a03';
@@ -4876,18 +5097,28 @@ export function PixelOutdoorWorld({
         key={`otag-${opts.id}`}
         data-outdoor-tag="true"
         className={opts.onClick ? 'cursor-pointer' : undefined}
-        pointerEvents={opts.onClick ? undefined : 'none'}
+        pointerEvents={opts.onClick ? 'all' : 'none'}
         onMouseEnter={opts.onClick ? () => setHovered(opts.id) : undefined}
         onMouseLeave={opts.onClick ? () => setHovered(null) : undefined}
         onClick={
           opts.onClick
             ? (e) => {
+                e.preventDefault();
                 e.stopPropagation();
                 opts.onClick!();
               }
             : undefined
         }
       >
+        {opts.onClick && (
+          <rect
+            x={clampedX - boxW / 2 - 6}
+            y={clampedY - 4}
+            width={boxW + 12}
+            height={boxH + 10}
+            fill="transparent"
+          />
+        )}
         <rect
           x={clampedX - boxW / 2 + 1.1}
           y={clampedY + 1.2}
@@ -5033,17 +5264,20 @@ export function PixelOutdoorWorld({
           {/* YARD HITBOXES (1:1 synced with hiResOutdoorProps.ts 1280x720 ÷ 2) */}
           {zone === 'yard' && (
             <>
-              {/* Timber Cabin + Oak Front Door (trimmed cleanly left of Mailbox so Mailbox always wins clicks!) */}
+              {/* Timber Cabin + Oak Front Door (overlaps roof tag y=66 cleanly; trimmed left of Mailbox so Mailbox always wins clicks!) */}
               <rect
                 x="214"
-                y="80"
+                y="64"
                 width="212"
-                height="168"
+                height="186"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('cabin')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={handleEnterCabin}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterCabin();
+                }}
               />
               {renderOutdoorTag({
                 id: 'cabin',
@@ -5249,26 +5483,19 @@ export function PixelOutdoorWorld({
                   pointer: false,
                 });
               })()}
-              {/* Red Barn Enterable Doorway (drawn x=44..178, y=148..246 -> door around cx=111, y=216) */}
+              {/* Red Barn Enterable Doorway (overlaps roof tag y=146 down to doorstep y=250; direct entry matching all other buildings!) */}
               <rect
-                x="66"
-                y="156"
-                width="92"
-                height="84"
+                x="48"
+                y="140"
+                width="124"
+                height="110"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('barnDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  walkThenTrigger(
-                    112,
-                    254,
-                    () => {
-                      soundEngine.playDoorOpen();
-                      onChangeZone('barn');
-                    },
-                    34
-                  );
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterBarn();
                 }}
               />
               {renderOutdoorTag({
@@ -5279,38 +5506,21 @@ export function PixelOutdoorWorld({
                 fill: '#fee2e2',
                 stroke: '#991b1b',
                 textColor: '#7f1d1d',
-                onClick: () => {
-                  walkThenTrigger(
-                    112,
-                    254,
-                    () => {
-                      soundEngine.playDoorOpen();
-                      onChangeZone('barn');
-                    },
-                    34
-                  );
-                },
+                onClick: handleEnterBarn,
               })}
-              {/* Windmill Tower Enterable Doorway (drawn x=478..542, y=126..246 -> door around cx=510, y=216) */}
+              {/* Windmill Tower Enterable Doorway (drawn x=478..542, y=126..252 -> direct entry matching all other buildings!) */}
               <rect
-                x="478"
-                y="162"
-                width="64"
-                height="84"
+                x="476"
+                y="140"
+                width="68"
+                height="112"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('windmillDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  walkThenTrigger(
-                    510,
-                    254,
-                    () => {
-                      soundEngine.playDoorOpen();
-                      onChangeZone('windmill');
-                    },
-                    34
-                  );
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterWindmill();
                 }}
               />
               {renderOutdoorTag({
@@ -5321,17 +5531,7 @@ export function PixelOutdoorWorld({
                 fill: '#fef3c7',
                 stroke: '#92400e',
                 textColor: '#78350f',
-                onClick: () => {
-                  walkThenTrigger(
-                    510,
-                    254,
-                    () => {
-                      soundEngine.playDoorOpen();
-                      onChangeZone('windmill');
-                    },
-                    34
-                  );
-                },
+                onClick: handleEnterWindmill,
               })}
               {/* Koi-Density Farm Bench in Windmill Meadow (drawn cx=592, groundY=252 — clear of barn door, chicks & NPC nameplates) */}
               <rect
@@ -5843,20 +6043,19 @@ export function PixelOutdoorWorld({
                 text:'嗦奶茶·厨房',
                 onClick: handleSipMarketBoba,
               })}
-              {/* Enterable Windwhisper Tavern ( 风语酒馆 — replaced old middle Gacha booth!) */}
+              {/* Enterable Windwhisper Tavern ( 风语酒馆 — overlaps roof tag y=94 down to doorstep y=248!) */}
               <rect
-                x="242"
-                y="104"
-                width="144"
-                height="134"
+                x="240"
+                y="92"
+                width="148"
+                height="156"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketTavernDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('tavern_interior');
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterTavern();
                 }}
               />
               {renderOutdoorTag({
@@ -5867,26 +6066,21 @@ export function PixelOutdoorWorld({
                 fill: '#ccfbf1',
                 stroke: '#0f766e',
                 textColor: '#134e4a',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('tavern_interior');
-                },
+                onClick: handleEnterTavern,
               })}
-              {/* Enterable RF Cui Mingzhe Star-String Magic Shop Building (replaced old Arcade Booth on right lot!) */}
+              {/* Enterable RF Cui Mingzhe Star-String Magic Shop Building (overlaps roof tag y=94 down to doorstep y=248!) */}
               <rect
                 x="416"
-                y="102"
-                width="164"
-                height="138"
+                y="92"
+                width="166"
+                height="156"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketMagicShopDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('magic_shop_interior');
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterMagicShop();
                 }}
               />
               {renderOutdoorTag({
@@ -5897,11 +6091,7 @@ export function PixelOutdoorWorld({
                 fill: '#e0e7ff',
                 stroke: '#3730a3',
                 textColor: '#1e1b4b',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('magic_shop_interior');
-                },
+                onClick: handleEnterMagicShop,
               })}
               {/* Koi-Density Wishing Fountain ( 星愿喷泉, drawn cx=378, groundY=300) */}
               <rect
@@ -5925,12 +6115,12 @@ export function PixelOutdoorWorld({
                 textColor: '#0c4a6e',
                 onClick: handleTossFountainCoin,
               })}
-              {/* Night Market Lantern Dance Plaza Spot (drawn cx=268, y=304) */}
+              {/* Night Market Lantern Dance Plaza Spot (drawn cx=268, y=304; tag tucked cleanly below spot at y=318, clear of all NPC nameplates!) */}
               <rect
                 x="244"
                 y="286"
                 width="48"
-                height="28"
+                height="40"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketDance')}
@@ -5940,11 +6130,12 @@ export function PixelOutdoorWorld({
               {renderOutdoorTag({
                 id: 'marketDance',
                 cx: 268,
-                y: 274,
+                y: 318,
                 text:'灯笼舞步',
                 fill: '#fce7f3',
                 stroke: '#be185d',
                 textColor: '#831843',
+                pointer: false,
                 onClick: handleMarketLanternDance,
               })}
               {/* Midnight 404 Zoo Grand Plaza Portal Archway on far-right of Night Market (story-lock enforced!) */}
@@ -5980,35 +6171,30 @@ export function PixelOutdoorWorld({
                   </>
                 );
               })()}
-              {/* Enterable Ramen & Boba Shop Interior Doorway on left side of Night Market */}
+              {/* Enterable Ramen & Boba Shop Interior Doorway on left side of Night Market (overlaps tag y=174 down to doorstep y=248!) */}
               <rect
-                x="56"
-                y="186"
-                width="44"
-                height="48"
+                x="48"
+                y="172"
+                width="62"
+                height="76"
                 fill="transparent"
                 className="cursor-pointer"
                 onMouseEnter={() => setHovered('marketRamenDoor')}
                 onMouseLeave={() => setHovered(null)}
-                onClick={() => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('ramen_interior');
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnterRamen();
                 }}
               />
               {renderOutdoorTag({
                 id: 'marketRamenDoor',
-                cx: 112,
+                cx: 79,
                 y: 174,
                 text:'进拉面馆内',
                 fill: '#ffedd5',
                 stroke: '#9a3412',
                 textColor: '#7c2d12',
-                onClick: () => {
-                  clearActiveAction(true);
-                  soundEngine.playDoorOpen();
-                  onChangeZone('ramen_interior');
-                },
+                onClick: handleEnterRamen,
               })}
             </>
           )}

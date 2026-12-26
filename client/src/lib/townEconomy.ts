@@ -317,7 +317,7 @@ export const GACHA_ITEMS: readonly GachaItemDef[] = [
     name: '森林站车票书签',
     emoji: '◆',
     rarity: 'common',
-    desc: '印着蒸汽小火车剪影的复刻硬纸票，背面写着东东森林站。',
+    desc: `印着蒸汽小火车剪影的复刻硬纸票，背面写着${EDITION.isPureGame ? '福瑞森林站' : '东东森林站'}。`,
     flavor: '“下一站，永不迷路的童话小镇。”',
   },
   {

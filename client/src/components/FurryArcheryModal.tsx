@@ -1902,6 +1902,18 @@ export function FurryArcheryModal({
         e.preventDefault();
         keysRef.current.down = true;
       } else if (e.code === 'Space') {
+        if (st.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          if (!keysRef.current.space && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
+            keysRef.current.space = true;
+            st.isCharging = true;
+            st.drawPower = 0.08;
+            st.chargeDir = 1;
+            playSfx(() => soundEngine.playClick());
+          }
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -1922,14 +1934,12 @@ export function FurryArcheryModal({
           }
           return;
         }
-        if (st.phase === 'playing' && !keysRef.current.space && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
-          keysRef.current.space = true;
-          st.isCharging = true;
-          st.drawPower = 0.08;
-          st.chargeDir = 1;
-          playSfx(() => soundEngine.playClick());
-        }
       } else if (e.key === 'Enter') {
+        if (st.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -2774,7 +2784,10 @@ export function FurryArcheryModal({
             </div>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
@@ -2792,7 +2805,8 @@ export function FurryArcheryModal({
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 const next = !sfxEnabled;
                 sfxEnabledRef.current = next;
                 setSfxEnabled(next);
@@ -2804,7 +2818,10 @@ export function FurryArcheryModal({
             </button>
             <button
               type="button"
-              onClick={startFreshMatch}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                startFreshMatch();
+              }}
               className="px-btn px-btn-icon shrink-0"
               title="重新开始（暂停/结算时按 R）"
             >
@@ -2843,7 +2860,8 @@ export function FurryArcheryModal({
 
               {/* Ready Overlay */}
               {hud.phase === 'ready' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <PixelArcadeCartridgeIcon id="archery" size={32} className="mb-1" />
                   <h3 className="mt-1.5 text-xl font-black text-amber-200">
                     福瑞星穹箭术标靶大赛
@@ -2886,12 +2904,14 @@ export function FurryArcheryModal({
                     <Play className="h-4 w-4 fill-current" />
                     <span>拉弓开赛！（5轮 × 6箭）</span>
                   </button>
+                  </div>
                 </div>
               )}
 
               {/* Round Clear Overlay */}
               {hud.phase === 'roundClear' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0e0c1d]/92 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#0e0c1d]/92 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1 flex h-12 w-12 items-center justify-center border-2 border-[#1c1018] bg-[#16301a] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon
                       name={currentRound.number >= TOTAL_ROUNDS ? 'crown' : 'sparkle'}
@@ -2928,12 +2948,14 @@ export function FurryArcheryModal({
                     <Sparkles className="h-4 w-4" />
                     <span>进入第 {hud.roundIndex + 2} 轮 (空格 / Enter)</span>
                   </button>
+                  </div>
                 </div>
               )}
 
               {/* Paused Overlay */}
               {hud.phase === 'paused' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#09061a]/90 px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#09061a]/90 px-4 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="px-card w-full max-w-[320px] bg-[#0e0a24]/96 px-4 py-5 text-center">
                     <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#1a1342] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                       <Pause className="h-5 w-5 text-amber-200" />
@@ -2964,12 +2986,14 @@ export function FurryArcheryModal({
                       </button>
                     </div>
                   </div>
+                  </div>
                 </div>
               )}
 
               {/* Finished Match Medal Overlay */}
               {hud.phase === 'finished' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#120d26]/94 px-5 text-center">
+                <div className="absolute inset-0 flex flex-col items-center overflow-y-auto bg-[#120d26]/94 px-5 py-3 text-center">
+                  <div className="my-auto flex w-full flex-col items-center">
                   <div className="mb-1 flex h-11 w-11 items-center justify-center border-2 border-[#1c1018] bg-[#36200b] shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),inset_-2px_-2px_0_rgba(8,4,16,0.72),2px_2px_0_#1c1018]">
                     <PixelUiIcon name={hud.medalIcon} size={26} />
                   </div>
@@ -3041,6 +3065,7 @@ export function FurryArcheryModal({
                     >
                       <span>返回游艺厅</span>
                     </button>
+                  </div>
                   </div>
                 </div>
               )}

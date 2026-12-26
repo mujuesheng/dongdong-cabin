@@ -1171,6 +1171,7 @@ export function FurryNeonBreakoutModal({
 
   const advanceNextStage = useCallback(() => {
     const s = stateRef.current;
+    if (s.phase !== 'stageClear') return;
     if (s.stageIndex < STAGES.length - 1) {
       loadStage(s.stageIndex + 1, s.loop, 'playing');
     } else {
@@ -1181,6 +1182,7 @@ export function FurryNeonBreakoutModal({
 
   const startEndlessLoop = useCallback(() => {
     const s = stateRef.current;
+    if (s.phase !== 'victory') return;
     s.lives = Math.min(MAX_LIVES, s.lives + 1);
     loadStage(0, s.loop + 1, 'playing');
     playSfx('unlock');
@@ -1442,6 +1444,16 @@ export function FurryNeonBreakoutModal({
         s.keys.right = true;
         s.mouseActive = false;
       } else if (e.code === 'Space') {
+        if (s.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          if (e.repeat) return;
+          if (!s.keys.space) {
+            handlePrimaryAction();
+          }
+          s.keys.space = true;
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -1463,6 +1475,9 @@ export function FurryNeonBreakoutModal({
           handlePrimaryAction();
         }
         s.keys.space = true;
+      } else if ((e.code === 'Enter' || e.key === 'Enter') && s.phase === 'playing') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
       }
     };
 
@@ -3042,7 +3057,10 @@ export function FurryNeonBreakoutModal({
             </div>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className="px-btn shrink-0 px-2 py-1 text-[11px] disabled:opacity-40"
               title="暂停 / 继续 (P)"
@@ -3052,7 +3070,10 @@ export function FurryNeonBreakoutModal({
             </button>
             <button
               type="button"
-              onClick={() => startFreshRun(0)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                startFreshRun(0);
+              }}
               className="px-btn px-btn-icon"
               title="重新开始（暂停/结算时按 R）"
             >
@@ -3060,7 +3081,10 @@ export function FurryNeonBreakoutModal({
             </button>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMuted((m) => !m);
+              }}
               className="px-btn px-btn-icon"
               title={muted ? '开启音效' : '静音'}
             >

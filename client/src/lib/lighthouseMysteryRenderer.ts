@@ -3106,6 +3106,19 @@ function drawFloorSceneHiRes(
     dawnProgress: clamp01(state.symphonyProgress),
   });
 
+  if (drewHd && floorBackdropCache.size > 0) {
+    for (const [cachedFloorId, cachedCanvas] of floorBackdropCache.entries()) {
+      if (
+        cachedFloorId === state.floorId ||
+        isHdSceneReady(LIGHTHOUSE_HD_SCENE_IDS[cachedFloorId])
+      ) {
+        cachedCanvas.width = 0;
+        cachedCanvas.height = 0;
+        floorBackdropCache.delete(cachedFloorId);
+      }
+    }
+  }
+
   beginHiRes(ctx);
   if (!drewHd) {
     const cached = getCachedFloorBackdrop(state.floorId);
@@ -4269,7 +4282,7 @@ export function renderLighthouseFloor(
 
   // 6. Crisp unobstructed Actor emotes & non-overlapping Actor + Player nameplates on top
   for (const actor of state.actors) {
-    drawMarineActorEmote(ctx, actor, state.time);
+    drawMarineActorEmote(ctx, { ...actor, y: actor.y + floorDelta }, state.time);
   }
   drawAllNameplatesNonOverlapping(ctx, state);
 

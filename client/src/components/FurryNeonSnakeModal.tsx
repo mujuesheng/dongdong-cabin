@@ -680,24 +680,6 @@ export function FurryNeonSnakeModal({
     mutedRef.current = muted;
   }, [muted]);
 
-  useEffect(() => {
-    if (open) {
-      setWalletCoins(getTownHoneyCoins());
-      const freshBest = loadBestStore();
-      bestStoreRef.current = freshBest;
-      setBestStore(freshBest);
-    } else {
-      // Auto-pause if modal is hidden while playing
-      const s = stateRef.current;
-      if (s.phase === 'playing') {
-        s.phase = 'paused';
-        s.boostInputKey = false;
-        s.boostInputTouch = false;
-        s.boosting = false;
-      }
-    }
-  }, [open]);
-
   const playSfx = useCallback(
     (kind: 'click' | 'eat' | 'honey' | 'star' | 'portal' | 'dash' | 'milestone' | 'hurt') => {
       if (mutedRef.current) return;
@@ -765,6 +747,25 @@ export function FurryNeonSnakeModal({
       bannerText: s.bannerTimer > 0 ? s.bannerText : '',
     });
   }, []);
+
+  useEffect(() => {
+    if (open) {
+      setWalletCoins(getTownHoneyCoins());
+      const freshBest = loadBestStore();
+      bestStoreRef.current = freshBest;
+      setBestStore(freshBest);
+    } else {
+      // Auto-pause if modal is hidden while playing
+      const s = stateRef.current;
+      if (s.phase === 'playing') {
+        s.phase = 'paused';
+        s.boostInputKey = false;
+        s.boostInputTouch = false;
+        s.boosting = false;
+        syncHudNow();
+      }
+    }
+  }, [open, syncHudNow]);
 
   const spawnPixelfx = useCallback(
     (
@@ -1121,6 +1122,28 @@ export function FurryNeonSnakeModal({
       }
 
       if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight') {
+        if (s.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          if (!s.boostInputKey && !s.boostLocked && s.stamina > STAMINA_REENGAGE_MIN) {
+            playSfx('dash');
+            const head = s.snake[0];
+            if (head) {
+              spawnPixelfx(
+                'dashCone',
+                head.x * CELL + CELL / 2,
+                head.y * CELL + CELL / 2,
+                '#22d3ee',
+                '#fef08a',
+                0.85,
+                0.28,
+                dirToAngle(s.dir)
+              );
+            }
+          }
+          s.boostInputKey = true;
+          return;
+        }
         if (
           code === 'Space' &&
           Boolean(
@@ -1142,29 +1165,15 @@ export function FurryNeonSnakeModal({
           }
           return;
         }
-        if (s.phase === 'playing') {
-          if (!s.boostInputKey && !s.boostLocked && s.stamina > STAMINA_REENGAGE_MIN) {
-            playSfx('dash');
-            const head = s.snake[0];
-            if (head) {
-              spawnPixelfx(
-                'dashCone',
-                head.x * CELL + CELL / 2,
-                head.y * CELL + CELL / 2,
-                '#22d3ee',
-                '#fef08a',
-                0.85,
-                0.28,
-                dirToAngle(s.dir)
-              );
-            }
-          }
-          s.boostInputKey = true;
-        }
         return;
       }
 
       if (code === 'Enter') {
+        if (s.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -2624,7 +2633,10 @@ export function FurryNeonSnakeModal({
             </div>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
@@ -2636,7 +2648,10 @@ export function FurryNeonSnakeModal({
             </button>
             <button
               type="button"
-              onClick={() => prepareArena(hud.arenaId, true)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                prepareArena(hud.arenaId, true);
+              }}
               className="px-btn px-btn-icon shrink-0"
               title="重新开始（暂停/结算时按 R）"
             >
@@ -2644,7 +2659,10 @@ export function FurryNeonSnakeModal({
             </button>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMuted((m) => !m);
+              }}
               className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
@@ -2976,7 +2994,10 @@ export function FurryNeonSnakeModal({
                     <button
                       key={ar.id}
                       type="button"
-                      onClick={() => prepareArena(ar.id, hud.phase === 'playing')}
+                      onClick={(e) => {
+                        e.currentTarget.blur();
+                        prepareArena(ar.id, hud.phase === 'playing');
+                      }}
                       className={`border-2 px-1.5 py-1 text-left transition ${
                         active
                           ? 'border-emerald-400 bg-emerald-950/75 text-white'

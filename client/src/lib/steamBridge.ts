@@ -94,6 +94,26 @@ const unlockingInFlight = new Set<string>();
 let lastRichPresenceLabel = '';
 let lastCloudSyncedAtCache: number | null = readStoredCloudSyncedAt();
 
+const prepareQuitCallbacks = new Set<() => Promise<void> | void>();
+let sharedPrepareQuitUnsub: (() => void) | null = null;
+let prepareQuitDispatching = false;
+
+function withIpcTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      timer = null;
+      reject(new Error(`IPC_TIMEOUT_${ms}MS`));
+    }, ms);
+  });
+  return Promise.race([Promise.resolve(promise), timeoutPromise]).finally(() => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  });
+}
+
 function getDesktopApi(): FurryTownDesktopAPI | undefined {
   try {
     if (typeof window === 'undefined') return undefined;
@@ -152,37 +172,41 @@ export function isAppFullscreen(): boolean {
 export function getSteamBridgeStatus(): SteamBridgeStatus {
   const api = getDesktopApi();
   const isElectron = Boolean(api && (api.isElectron ?? true));
-  const fullscreen = isAppFullscreen();
 
   if (isElectron && typeof api?.getStatusSync === 'function') {
     try {
       const raw = api.getStatusSync();
-      const steamConnected = Boolean(raw?.steamConnected);
-      const playerName =
-        typeof raw?.playerName === 'string' && raw.playerName.trim()
-          ? raw.playerName.trim()
-          : steamConnected
-          ? 'Steam 旅人'
-          : '离线旅人';
-      const appId =
-        typeof raw?.appId === 'number' && Number.isFinite(raw.appId) && raw.appId > 0
-          ? Math.floor(raw.appId)
-          : DEFAULT_DEV_APP_ID;
-      const fs = typeof raw?.fullscreen === 'boolean' ? raw.fullscreen : fullscreen;
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const steamConnected = Boolean(raw.steamConnected);
+        const playerName =
+          typeof raw.playerName === 'string' && raw.playerName.trim()
+            ? raw.playerName.trim()
+            : steamConnected
+            ? 'Steam 旅人'
+            : '离线旅人';
+        const appId =
+          typeof raw.appId === 'number' && Number.isFinite(raw.appId) && raw.appId > 0
+            ? Math.floor(raw.appId)
+            : DEFAULT_DEV_APP_ID;
+        const fs =
+          typeof raw.fullscreen === 'boolean' ? raw.fullscreen : isAppFullscreen();
 
-      return {
-        isElectron: true,
-        steamConnected,
-        playerName,
-        appId,
-        cloudSyncedAt: lastCloudSyncedAtCache,
-        fullscreen: fs,
-        modeLabel: steamConnected ? 'Steam 桌面版 · 已连接' : '桌面版 · 离线模式',
-      };
+        return {
+          isElectron: true,
+          steamConnected,
+          playerName,
+          appId,
+          cloudSyncedAt: lastCloudSyncedAtCache,
+          fullscreen: fs,
+          modeLabel: steamConnected ? 'Steam 桌面版 · 已连接' : '桌面版 · 离线模式',
+        };
+      }
     } catch {
       // Fallback to basic Electron offline status
     }
   }
+
+  const fullscreen = isAppFullscreen();
 
   if (isElectron) {
     return {
@@ -246,7 +270,7 @@ export async function syncAchievementsToSteam(): Promise<{
 
     unlockingInFlight.add(steamAchId);
     try {
-      const res = await api.unlockAchievement(steamAchId);
+      const res = await withIpcTimeout(api.unlockAchievement(steamAchId), 3000);
       if (res && typeof res === 'object' && res.steamConnected === false) {
         connected = false;
         break;
@@ -316,7 +340,7 @@ export async function pushSteamCloudBackup(): Promise<boolean> {
   try {
     const { code } = await exportCompactSyncCode();
     if (!code) return false;
-    const res = await api.cloudSave(CLOUD_SAVE_FILENAME, code);
+    const res = await withIpcTimeout(api.cloudSave(CLOUD_SAVE_FILENAME, code), 5000);
     const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
     if (ok) {
       writeStoredCloudSyncedAt(Date.now());
@@ -350,7 +374,7 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
   }
 
   try {
-    const res = await api.cloudLoad(CLOUD_SAVE_FILENAME);
+    const res = await withIpcTimeout(api.cloudLoad(CLOUD_SAVE_FILENAME), 5000);
     let rawContent = '';
     let viaSteamCloud = false;
 
@@ -358,6 +382,12 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
       rawContent = res.trim();
     } else if (res && typeof res === 'object') {
       viaSteamCloud = Boolean(res.viaSteamCloud);
+      if (!res.ok && typeof res.error === 'string' && res.error.trim()) {
+        return {
+          ok: false,
+          message: `读取云端存档失败（${res.error.trim()}），本地原有存档已完整保留`,
+        };
+      }
       if (res.ok && typeof res.content === 'string') {
         rawContent = res.content.trim();
       }
@@ -379,6 +409,12 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
     }
 
     const keyCount = applyCompactSyncData(preview.data);
+    if (keyCount <= 0) {
+      return {
+        ok: false,
+        message: '本地存储不可用，未能恢复云端存档',
+      };
+    }
     invalidateGameSettingsCache();
     invalidateCustomMuralCache();
     writeStoredCloudSyncedAt(Date.now());
@@ -501,6 +537,38 @@ export function subscribeDesktopFullscreenChange(
  * interceptor before shutdown. Automatically signals `notifyQuitReady()` once
  * the async callback settles.
  */
+function ensureSharedPrepareQuitListener(api: FurryTownDesktopAPI): boolean {
+  if (sharedPrepareQuitUnsub) return true;
+  if (typeof api.onPrepareQuit !== 'function') return false;
+  try {
+    const unsub = api.onPrepareQuit(() => {
+      if (prepareQuitDispatching) return;
+      prepareQuitDispatching = true;
+      const hooks = Array.from(prepareQuitCallbacks);
+      Promise.allSettled(
+        hooks.map((fn) =>
+          Promise.resolve().then(() => fn())
+        )
+      )
+        .catch(() => {
+          // Never stall shutdown on flush errors
+        })
+        .finally(() => {
+          prepareQuitDispatching = false;
+          try {
+            getDesktopApi()?.notifyQuitReady?.();
+          } catch {
+            // Ignore IPC errors
+          }
+        });
+    });
+    sharedPrepareQuitUnsub = typeof unsub === 'function' ? unsub : () => {};
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function onDesktopPrepareQuit(
   cb: () => Promise<void> | void
 ): () => void {
@@ -509,26 +577,26 @@ export function onDesktopPrepareQuit(
   if (!api || typeof api.onPrepareQuit !== 'function') {
     return () => {};
   }
-
-  try {
-    const unsub = api.onPrepareQuit(() => {
-      Promise.resolve()
-        .then(() => cb())
-        .catch(() => {
-          // Never stall shutdown on flush errors
-        })
-        .finally(() => {
-          try {
-            api.notifyQuitReady?.();
-          } catch {
-            // Ignore IPC errors
-          }
-        });
-    });
-    return typeof unsub === 'function' ? unsub : () => {};
-  } catch {
+  if (!ensureSharedPrepareQuitListener(api)) {
     return () => {};
   }
+
+  prepareQuitCallbacks.add(cb);
+  let removed = false;
+  return () => {
+    if (removed) return;
+    removed = true;
+    prepareQuitCallbacks.delete(cb);
+    if (prepareQuitCallbacks.size === 0 && sharedPrepareQuitUnsub) {
+      const unsub = sharedPrepareQuitUnsub;
+      sharedPrepareQuitUnsub = null;
+      try {
+        unsub();
+      } catch {
+        // Ignore unsubscribe errors
+      }
+    }
+  };
 }
 
 /**
@@ -539,7 +607,7 @@ export async function toggleAppFullscreen(): Promise<boolean> {
   const api = getDesktopApi();
   if (typeof api?.toggleFullscreen === 'function') {
     try {
-      const next = await api.toggleFullscreen();
+      const next = await withIpcTimeout(api.toggleFullscreen(), 2500);
       return Boolean(next);
     } catch {
       return isAppFullscreen();

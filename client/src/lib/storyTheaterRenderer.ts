@@ -4981,6 +4981,11 @@ function acquireStageBackdropEntry(stage: StoryStageTheme): StageBackdropCacheEn
       }
     }
     if (oldestKey !== null) {
+      const evicted = stageBackdropCache.get(oldestKey);
+      if (evicted) {
+        evicted.canvas.width = 0;
+        evicted.canvas.height = 0;
+      }
       stageBackdropCache.delete(oldestKey);
     }
   }

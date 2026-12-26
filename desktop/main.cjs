@@ -39,15 +39,15 @@ function initSteamworks() {
   try {
     // Optional native dependency — app runs cleanly even if not installed or Steam is closed
     const steamworks = require('steamworks.js');
-    if (typeof steamworks.electronEnableSteamOverlay === 'function') {
+    steamClient = steamworks.init(resolvedAppId);
+    steamConnected = Boolean(steamClient);
+    if (steamConnected && typeof steamworks.electronEnableSteamOverlay === 'function') {
       try {
         steamworks.electronEnableSteamOverlay();
       } catch {
         // Ignore overlay hook errors in headless/dev environments
       }
     }
-    steamClient = steamworks.init(resolvedAppId);
-    steamConnected = Boolean(steamClient);
     if (steamConnected && steamClient.localplayer && typeof steamClient.localplayer.getName === 'function') {
       const name = steamClient.localplayer.getName();
       if (typeof name === 'string' && name.trim()) {
@@ -72,14 +72,118 @@ initSteamworks();
 // 2. Local Cloud-Fallback Storage Helpers (Atomic Write + .bak Recovery)
 // ---------------------------------------------------------------------------
 
+const DEFAULT_CLOUD_SAVE_FILENAME = 'furry_town_cloud_v1.ddc';
+const MAX_CLOUD_SAVE_BYTES = 4 * 1024 * 1024;
+const WINDOWS_RESERVED_FILENAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
+const FORBIDDEN_SAVE_EXT_RE = /\.(tmp|bak)$/i;
+const ACHIEVEMENT_ID_RE = /^[A-Za-z0-9_.-]{1,128}$/;
+
+// IEEE 802.3 CRC32 table matching client/src/lib/saveSyncCodec.ts
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function computeCrc32Hex(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc = CRC32_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0').toUpperCase();
+}
+
+function isValidSyncCodeFormat(text) {
+  if (typeof text !== 'string' || text.includes('\0')) return false;
+  const cleaned = text.replace(/\s+/g, '');
+  const match = /^(DDC[01])-([0-9a-fA-F]{8})-([A-Za-z0-9_-]+)$/.exec(cleaned);
+  if (!match) return false;
+  const expectedChecksum = match[2].toUpperCase();
+  const body = match[3];
+  if (body.length % 4 === 1) return false;
+  try {
+    const normalized = body.replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (normalized.length % 4)) % 4;
+    const payloadBytes = Buffer.from(normalized + '='.repeat(padLen), 'base64');
+    if (!payloadBytes || payloadBytes.length === 0) return false;
+    return computeCrc32Hex(payloadBytes) === expectedChecksum;
+  } catch {
+    return false;
+  }
+}
+
 function sanitizeSaveFilename(filename) {
   const raw = typeof filename === 'string' ? filename.trim() : '';
-  const base = path.basename(raw || 'furry_town_cloud_v1.ddc');
+  const base = path.basename(raw || DEFAULT_CLOUD_SAVE_FILENAME);
   const cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_');
-  if (!cleaned || cleaned === '.' || cleaned === '..' || cleaned.startsWith('.')) {
-    return 'furry_town_cloud_v1.ddc';
+  if (
+    !cleaned ||
+    cleaned.length > 96 ||
+    cleaned === '.' ||
+    cleaned === '..' ||
+    cleaned.startsWith('.') ||
+    WINDOWS_RESERVED_FILENAME_RE.test(cleaned) ||
+    FORBIDDEN_SAVE_EXT_RE.test(cleaned)
+  ) {
+    return DEFAULT_CLOUD_SAVE_FILENAME;
   }
   return cleaned;
+}
+
+function sanitizeRichPresenceLabel(rawLabel) {
+  if (typeof rawLabel !== 'string') return '';
+  const cleaned = rawLabel.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (!cleaned) return '';
+  if (Buffer.byteLength(cleaned, 'utf8') <= 256) return cleaned;
+  let out = '';
+  let usedBytes = 0;
+  for (const ch of cleaned) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    if (usedBytes + chBytes > 256) break;
+    out += ch;
+    usedBytes += chBytes;
+  }
+  return out.trim();
+}
+
+function isTrustedIpcEvent(event) {
+  if (!event || !mainWindow || mainWindow.isDestroyed()) return false;
+  const wc = mainWindow.webContents;
+  if (!wc || wc.isDestroyed()) return false;
+  return event.sender === wc && event.senderFrame === wc.mainFrame;
+}
+
+function openSafeExternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || rawUrl.length === 0 || rawUrl.length > 2048) {
+    return;
+  }
+  if (/[\u0000-\u001f\u007f]/.test(rawUrl)) {
+    return;
+  }
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return;
+  }
+  if (!parsed.hostname) {
+    return;
+  }
+  if (/[\u0000-\u001f\u007f]/.test(parsed.href)) {
+    return;
+  }
+  void shell.openExternal(parsed.href).catch((err) => {
+    console.warn('[FurryTown] shell.openExternal failed:', err);
+  });
 }
 
 function isSteamCloudEnabled() {
@@ -104,6 +208,9 @@ function getFallbackSavePath(filename) {
 function writeCloudSave(filename, content) {
   const safeName = sanitizeSaveFilename(filename);
   const text = typeof content === 'string' ? content : String(content ?? '');
+  if (text.length > MAX_CLOUD_SAVE_BYTES || Buffer.byteLength(text, 'utf8') > MAX_CLOUD_SAVE_BYTES) {
+    return { ok: false, viaSteamCloud: false, error: 'PAYLOAD_TOO_LARGE' };
+  }
   let viaSteamCloud = false;
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.writeFile === 'function') {
@@ -118,21 +225,34 @@ function writeCloudSave(filename, content) {
   }
 
   // Always keep an atomic local backup under userData/saves/ (.bak rotation + .tmp rename)
+  let tmpPath = '';
   try {
     const fallbackPath = getFallbackSavePath(safeName);
     const bakPath = `${fallbackPath}.bak`;
-    const tmpPath = `${fallbackPath}.tmp`;
+    tmpPath = `${fallbackPath}.tmp`;
     if (fs.existsSync(fallbackPath)) {
-      try {
-        fs.copyFileSync(fallbackPath, bakPath);
-      } catch (bakErr) {
-        console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
+      const existingContent = readLocalFileNonEmpty(fallbackPath);
+      if (existingContent !== null && isValidSyncCodeFormat(existingContent)) {
+        try {
+          fs.copyFileSync(fallbackPath, bakPath);
+        } catch (bakErr) {
+          console.warn('[FurryTown] Failed to rotate .bak cloud save:', bakErr);
+        }
       }
     }
     fs.writeFileSync(tmpPath, text, 'utf8');
     fs.renameSync(tmpPath, fallbackPath);
     return { ok: true, viaSteamCloud, path: fallbackPath };
   } catch (err) {
+    if (tmpPath) {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // Ignore orphan .tmp cleanup errors
+      }
+    }
     const error = err && err.message ? err.message : String(err);
     if (viaSteamCloud) {
       return { ok: true, viaSteamCloud: true };
@@ -144,6 +264,10 @@ function writeCloudSave(filename, content) {
 function readLocalFileNonEmpty(filePath) {
   if (!fs.existsSync(filePath)) return null;
   try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_CLOUD_SAVE_BYTES) {
+      return null;
+    }
     const content = fs.readFileSync(filePath, 'utf8');
     return typeof content === 'string' && content.trim().length > 0 ? content : null;
   } catch {
@@ -163,8 +287,11 @@ function readCloudSave(filename) {
             : true;
         if (exists) {
           const content = steamClient.cloud.readFile(safeName);
-          if (typeof content === 'string' && content.length > 0) {
+          if (typeof content === 'string' && isValidSyncCodeFormat(content)) {
             return { ok: true, content, viaSteamCloud: true };
+          }
+          if (typeof content === 'string' && content.length > 0) {
+            console.warn('[FurryTown] Steam Cloud save failed format/CRC32 validation, trying local fallback');
           }
         }
       }
@@ -176,11 +303,14 @@ function readCloudSave(filename) {
   try {
     const fallbackPath = getFallbackSavePath(safeName);
     const primary = readLocalFileNonEmpty(fallbackPath);
-    if (primary !== null) {
+    if (primary !== null && isValidSyncCodeFormat(primary)) {
       return { ok: true, content: primary, viaSteamCloud: false };
     }
+    if (primary !== null) {
+      console.warn('[FurryTown] Local primary cloud save failed format/CRC32 validation, trying .bak fallback');
+    }
     const bakContent = readLocalFileNonEmpty(`${fallbackPath}.bak`);
-    if (bakContent !== null) {
+    if (bakContent !== null && isValidSyncCodeFormat(bakContent)) {
       console.warn('[FurryTown] Recovered local cloud save from .bak fallback');
       return { ok: true, content: bakContent, viaSteamCloud: false };
     }
@@ -313,6 +443,7 @@ function saveWindowState(win) {
     clearTimeout(saveStateTimer);
     saveStateTimer = null;
   }
+  let tmpPath = '';
   try {
     const isFullScreen = win.isFullScreen();
     const isMaximized = win.isMaximized();
@@ -348,10 +479,19 @@ function saveWindowState(win) {
     };
     const statePath = getWindowStatePath();
     fs.mkdirSync(path.dirname(statePath), { recursive: true });
-    const tmpPath = `${statePath}.tmp`;
+    tmpPath = `${statePath}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
     fs.renameSync(tmpPath, statePath);
   } catch {
+    if (tmpPath) {
+      try {
+        if (fs.existsSync(tmpPath)) {
+          fs.unlinkSync(tmpPath);
+        }
+      } catch {
+        // Ignore orphan .tmp cleanup errors
+      }
+    }
     // Ignore persistence failures
   }
 }
@@ -556,11 +696,7 @@ function createMainWindow() {
 
   // Open external links in OS browser instead of spawning new Electron windows
   mainWindow.webContents.setWindowOpenHandler(({ url: externalUrl }) => {
-    if (/^https?:\/\//i.test(externalUrl)) {
-      void shell.openExternal(externalUrl).catch((err) => {
-        console.warn('[FurryTown] shell.openExternal failed:', err);
-      });
-    }
+    openSafeExternalUrl(externalUrl);
     return { action: 'deny' };
   });
 
@@ -615,11 +751,7 @@ function createMainWindow() {
     }
     if (!isAllowed) {
       event.preventDefault();
-      if (/^https?:\/\//i.test(targetUrl)) {
-        void shell.openExternal(targetUrl).catch((err) => {
-          console.warn('[FurryTown] shell.openExternal failed:', err);
-        });
-      }
+      openSafeExternalUrl(targetUrl);
     }
   });
 
@@ -761,40 +893,57 @@ function createMainWindow() {
 // ---------------------------------------------------------------------------
 
 function registerIpcHandlers() {
-  ipcMain.on('desktop:quit', () => {
+  ipcMain.on('desktop:quit', (event) => {
+    if (!isTrustedIpcEvent(event)) return;
     app.quit();
   });
-  ipcMain.handle('desktop:quit', () => {
+  ipcMain.handle('desktop:quit', (event) => {
+    if (!isTrustedIpcEvent(event)) return false;
     app.quit();
     return true;
   });
-  ipcMain.on('desktop:quitReady', () => {
+  ipcMain.on('desktop:quitReady', (event) => {
+    if (!isTrustedIpcEvent(event)) return;
     if (prepareQuitInFlight) {
       finalizeWindowClose();
     }
   });
 
-  ipcMain.handle('desktop:toggleFullscreen', () => {
+  ipcMain.handle('desktop:toggleFullscreen', (event) => {
+    if (!isTrustedIpcEvent(event)) return false;
     return toggleWindowFullscreen();
   });
 
-  ipcMain.handle('desktop:isFullscreen', () => {
+  ipcMain.handle('desktop:isFullscreen', (event) => {
+    if (!isTrustedIpcEvent(event)) return false;
     return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen());
   });
   ipcMain.on('desktop:isFullscreenSync', (event) => {
+    if (!isTrustedIpcEvent(event)) {
+      event.returnValue = false;
+      return;
+    }
     event.returnValue = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen());
   });
 
-  ipcMain.handle('steam:getStatus', () => {
+  ipcMain.handle('steam:getStatus', (event) => {
+    if (!isTrustedIpcEvent(event)) return null;
     return buildSteamStatusPayload();
   });
   ipcMain.on('steam:getStatusSync', (event) => {
+    if (!isTrustedIpcEvent(event)) {
+      event.returnValue = null;
+      return;
+    }
     event.returnValue = buildSteamStatusPayload();
   });
 
-  ipcMain.handle('steam:unlockAchievement', (_event, achievementId) => {
+  ipcMain.handle('steam:unlockAchievement', (event, achievementId) => {
+    if (!isTrustedIpcEvent(event)) {
+      return { ok: false, steamConnected: false, achievementId: '' };
+    }
     const id = typeof achievementId === 'string' ? achievementId.trim() : '';
-    if (!id) {
+    if (!id || !ACHIEVEMENT_ID_RE.test(id)) {
       return { ok: false, steamConnected, achievementId: '' };
     }
     if (!steamConnected || !steamClient || !steamClient.achievement) {
@@ -822,8 +971,9 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('steam:setRichPresence', (_event, zoneLabel) => {
-    const label = typeof zoneLabel === 'string' ? zoneLabel.trim() : '';
+  ipcMain.handle('steam:setRichPresence', (event, zoneLabel) => {
+    if (!isTrustedIpcEvent(event)) return false;
+    const label = sanitizeRichPresenceLabel(zoneLabel);
     if (!label || !steamConnected || !steamClient || !steamClient.localplayer) {
       return false;
     }
@@ -842,11 +992,17 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('steam:cloudSave', (_event, filename, content) => {
+  ipcMain.handle('steam:cloudSave', (event, filename, content) => {
+    if (!isTrustedIpcEvent(event)) {
+      return { ok: false, viaSteamCloud: false, error: 'UNTRUSTED_IPC_SENDER' };
+    }
     return writeCloudSave(filename, content);
   });
 
-  ipcMain.handle('steam:cloudLoad', (_event, filename) => {
+  ipcMain.handle('steam:cloudLoad', (event, filename) => {
+    if (!isTrustedIpcEvent(event)) {
+      return { ok: false, content: null, viaSteamCloud: false, error: 'UNTRUSTED_IPC_SENDER' };
+    }
     return readCloudSave(filename);
   });
 }
@@ -877,16 +1033,37 @@ app.on('second-instance', () => {
   }
 });
 
-app.whenReady().then(() => {
-  registerIpcHandlers();
-  createMainWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
-    }
-  });
+process.on('uncaughtException', (err) => {
+  try {
+    console.error('[FurryTown] Uncaught exception in main process:', err);
+  } catch {
+    // Ignore logging errors
+  }
 });
+
+process.on('unhandledRejection', (reason) => {
+  try {
+    console.error('[FurryTown] Unhandled promise rejection in main process:', reason);
+  } catch {
+    // Ignore logging errors
+  }
+});
+
+app
+  .whenReady()
+  .then(() => {
+    registerIpcHandlers();
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  })
+  .catch((err) => {
+    console.error('[FurryTown] Failed during app.whenReady bootstrap:', err);
+  });
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

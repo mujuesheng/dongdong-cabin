@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Flag, Radar, RotateCcw, Sparkles, Trophy, X } from 'lucide-react';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
@@ -488,6 +489,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const [elapsedMs, setElapsedMs] = useState(0);
   const startTimeRef = useRef<number | null>(null);
   const elapsedBeforePauseRef = useRef<number>(0);
+  const hiddenAtRef = useRef<number | null>(null);
+  const victorySettledRef = useRef(false);
   const revealBatchRef = useRef(0);
 
   const [isPressingCell, setIsPressingCell] = useState(false);
@@ -564,6 +567,8 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
   const resetGame = useCallback(
     (targetDiffId: DifficultyId = difficultyId) => {
       clearAllTimers();
+      victorySettledRef.current = false;
+      hiddenAtRef.current = null;
       const target = DIFFICULTY_MAP[targetDiffId];
       setDifficultyId(targetDiffId);
       setBoard(createEmptyBoard(target.rows, target.cols));
@@ -650,7 +655,16 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       if (e.repeat) return;
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
@@ -666,27 +680,50 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose, resetGame]);
 
-  // High-precision game timer while playing & modal is open; pauses cleanly when closed mid-game
+  // High-precision game timer while playing & modal is open; pauses cleanly when closed or tab hidden
   useEffect(() => {
     if (!open || status !== 'playing') {
       if (startTimeRef.current !== null) {
+        const endRef = hiddenAtRef.current ?? performance.now();
         const accumulated =
-          elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current);
+          elapsedBeforePauseRef.current + Math.max(0, endRef - startTimeRef.current);
         elapsedBeforePauseRef.current = accumulated;
         startTimeRef.current = null;
         setElapsedMs(accumulated);
       }
+      hiddenAtRef.current = null;
       return;
     }
     if (startTimeRef.current === null) {
       startTimeRef.current = performance.now();
     }
+    if (document.hidden && hiddenAtRef.current === null) {
+      hiddenAtRef.current = performance.now();
+    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (hiddenAtRef.current === null) {
+          hiddenAtRef.current = performance.now();
+        }
+      } else if (hiddenAtRef.current !== null) {
+        const hiddenDur = Math.max(0, performance.now() - hiddenAtRef.current);
+        hiddenAtRef.current = null;
+        if (startTimeRef.current !== null) {
+          startTimeRef.current += hiddenDur;
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     const timer = window.setInterval(() => {
+      if (document.hidden || hiddenAtRef.current !== null) return;
       if (startTimeRef.current !== null) {
         setElapsedMs(elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current));
       }
     }, 100);
-    return () => window.clearInterval(timer);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.clearInterval(timer);
+    };
   }, [open, status]);
 
   // Cleanup ephemeral timeouts on close and unmount
@@ -751,23 +788,22 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
 
   const triggerVictory = useCallback(
     (nextBoard: CellState[][]) => {
+      if (victorySettledRef.current) return;
+      victorySettledRef.current = true;
       finalizeWinBoard(nextBoard);
+      const endRef = hiddenAtRef.current ?? performance.now();
       const finalMs =
         startTimeRef.current !== null
-          ? elapsedBeforePauseRef.current + (performance.now() - startTimeRef.current)
+          ? elapsedBeforePauseRef.current + Math.max(0, endRef - startTimeRef.current)
           : elapsedBeforePauseRef.current || elapsedMs;
       elapsedBeforePauseRef.current = finalMs;
       startTimeRef.current = null;
+      hiddenAtRef.current = null;
       const finalSec = Math.max(0.1, Math.round(finalMs / 100) / 10);
       setElapsedMs(finalMs);
       setStatus('won');
 
-      // Award real Honey Coins
-      const updatedCoins = addTownHoneyCoins(config.reward);
-      setCoins(updatedCoins);
-      setLastReward(config.reward);
-
-      // Update persistent best clear time
+      // Persist best clear time BEFORE awarding Honey Coins
       const prevBest = bestTimes[config.id];
       if (prevBest === undefined || finalSec < prevBest) {
         const updatedBest: BestTimesRecord = { ...bestTimes, [config.id]: finalSec };
@@ -777,6 +813,11 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
       } else {
         setIsNewRecord(false);
       }
+
+      // Award real Honey Coins
+      const updatedCoins = addTownHoneyCoins(config.reward);
+      setCoins(updatedCoins);
+      setLastReward(config.reward);
 
       setConfetti(generateConfettiBurst(48));
       soundEngine.playSecretUnlock();
@@ -1413,7 +1454,7 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
             >
               <StorySpeakerPortrait
                 speakerId="dongdong"
-                speakerName="东东"
+                speakerName={EDITION.isPureGame ? '赤狐向导' : '东东'}
                 dialogueText={mascotInfo.dialogue}
                 size="xs"
                 tone="amber"

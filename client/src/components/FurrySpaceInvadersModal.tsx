@@ -1445,6 +1445,7 @@ export function FurrySpaceInvadersModal({
 
   const continueEndless = useCallback(() => {
     const s = stateRef.current;
+    if (s.phase !== 'victory') return;
     s.lives = Math.min(MAX_LIVES, s.lives + 1);
     s.bombs = Math.min(MAX_BOMBS, s.bombs + 1);
     s.invulnTimer = 1.4;
@@ -1609,9 +1610,9 @@ export function FurrySpaceInvadersModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented) return;
       const s = stateRef.current;
       if (e.code === 'Escape' || e.key === 'Escape') {
-        if (e.defaultPrevented) return;
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1651,6 +1652,14 @@ export function FurrySpaceInvadersModal({
         return;
       }
       if (e.code === 'Space') {
+        if (s.phase === 'playing') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur?.();
+          if (!e.repeat) {
+            triggerSmartBomb();
+          }
+          return;
+        }
         if (
           Boolean(
             (e.target as HTMLElement | null)?.closest(
@@ -1674,9 +1683,13 @@ export function FurrySpaceInvadersModal({
           if (performance.now() - s.phaseEnteredAt >= 550) {
             continueEndless();
           }
-        } else if (s.phase === 'playing') {
-          triggerSmartBomb();
         }
+        return;
+      }
+
+      if ((e.code === 'Enter' || e.key === 'Enter') && s.phase === 'playing') {
+        e.preventDefault();
+        (document.activeElement as HTMLElement | null)?.blur?.();
         return;
       }
 
@@ -2967,7 +2980,8 @@ export function FurrySpaceInvadersModal({
             </div>
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 setAutoFire((v) => !v);
                 playSfx('click');
               }}
@@ -2980,7 +2994,10 @@ export function FurrySpaceInvadersModal({
             </button>
             <button
               type="button"
-              onClick={togglePause}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                togglePause();
+              }}
               disabled={hud.phase !== 'playing' && hud.phase !== 'paused'}
               className={`px-btn shrink-0 whitespace-nowrap px-2 py-1 text-[11px] disabled:opacity-40 ${
                 hud.phase === 'paused' ? 'px-btn-accent' : ''
@@ -2998,7 +3015,10 @@ export function FurrySpaceInvadersModal({
             </button>
             <button
               type="button"
-              onClick={() => startFreshRun(1)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                startFreshRun(1);
+              }}
               className="px-btn px-btn-icon shrink-0"
               title="重新开始（暂停/结算时按 R）"
             >
@@ -3006,7 +3026,10 @@ export function FurrySpaceInvadersModal({
             </button>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMuted((m) => !m);
+              }}
               className="px-btn px-btn-icon shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
@@ -3371,7 +3394,10 @@ export function FurrySpaceInvadersModal({
                 <button
                   type="button"
                   disabled={hud.phase !== 'playing' || hud.bombs <= 0}
-                  onClick={triggerSmartBomb}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    triggerSmartBomb();
+                  }}
                   className="px-btn px-btn-accent min-h-[22px] px-2 py-0.5 text-[10px] disabled:opacity-40"
                   title="Space / 右键释放清屏星爆弹"
                 >

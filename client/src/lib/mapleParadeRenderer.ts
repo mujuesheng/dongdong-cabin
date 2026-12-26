@@ -239,6 +239,16 @@ function getMapleMaskCanvas(): HTMLCanvasElement | null {
 }
 
 const cachedSkyMap = new Map<string, HTMLCanvasElement>();
+const CACHED_SKY_MAP_MAX = 4;
+
+function releaseCachedSkyMap(): void {
+  if (cachedSkyMap.size === 0) return;
+  for (const canvas of cachedSkyMap.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  cachedSkyMap.clear();
+}
 
 const BAYER4: readonly (readonly number[])[] = [
   [0, 8, 2, 10],
@@ -299,6 +309,17 @@ function getCachedBayerSky(
     }
   }
 
+  if (cachedSkyMap.size >= CACHED_SKY_MAP_MAX) {
+    const oldestKey = cachedSkyMap.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = cachedSkyMap.get(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+      cachedSkyMap.delete(oldestKey);
+    }
+  }
   cachedSkyMap.set(key, canvas);
   return canvas;
 }
@@ -3651,13 +3672,15 @@ function drawMapleAtmosphere(ctx: CanvasRenderingContext2D, state: MapleRenderSt
       mCtx.fillRect(0, 0, MAPLE_W, MAPLE_H);
 
       mCtx.globalCompositeOperation = 'destination-out';
-      const py = MAPLE_FLOOR_Y - 28 - state.playerHopY;
+      const floorY = getMapleFloorY(state.sceneId);
+      const floorDelta = floorY - MAPLE_FLOOR_Y;
+      const py = floorY - 28 - state.playerHopY;
       drawLayeredMaskHole(mCtx, state.playerX, py, 96, 80, 0.92, 4);
       for (const actor of state.actors) {
         drawLayeredMaskHole(
           mCtx,
           actor.x,
-          actor.y - 30,
+          actor.y + floorDelta - 30,
           actor.isSpeaking ? 76 : 56,
           actor.isSpeaking ? 64 : 50,
           actor.isSpeaking ? 0.9 : 0.68,
@@ -4404,6 +4427,7 @@ export function renderMapleParadeScene(
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
   if (drewHd) {
+    releaseCachedSkyMap();
     drawMapleHdLiveMechanismsHiRes(ctx, state);
   } else {
     switch (state.sceneId) {

@@ -77,6 +77,8 @@ import {
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { EDITION } from '../lib/editionConfig';
+import { getActiveSlotId } from '../lib/saveSlotManager';
 
 export interface PixelBuildingInteriorProps {
   buildingId: BuildingInteriorId;
@@ -109,6 +111,32 @@ function getLocalDateKey(now = new Date()): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+const sessionClaimedCommissions = new Set<string>();
+
+function readClaimedCommissionsForDay(todayKey: string): Record<string, boolean> {
+  const result: Record<string, boolean> = {};
+  try {
+    const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (v) result[k] = true;
+        }
+      }
+    }
+  } catch {
+    // ignore storage read failure
+  }
+  const prefix = `${getActiveSlotId()}:${todayKey}:`;
+  for (const key of sessionClaimedCommissions) {
+    if (key.startsWith(prefix)) {
+      result[key.slice(prefix.length)] = true;
+    }
+  }
+  return result;
 }
 
 const TAVERN_PLAYER_CLONE_PATRON_ID: Readonly<Partial<Record<CharacterConfig['species'], string>>> = {
@@ -145,35 +173,14 @@ export function PixelBuildingInterior({
   );
   const [tavernBoardOpen, setTavernBoardOpen] = useState(false);
   const [tavernGachaOpen, setTavernGachaOpen] = useState(false);
-  const [claimedCommissions, setClaimedCommissions] = useState<Record<string, boolean>>(() => {
-    try {
-      const todayKey = getLocalDateKey();
-      const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
-      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [claimedCommissions, setClaimedCommissions] = useState<Record<string, boolean>>(() =>
+    readClaimedCommissionsForDay(getLocalDateKey())
+  );
   const claimingCommissionIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     claimingCommissionIdsRef.current.clear();
-    try {
-      const todayKey = getLocalDateKey();
-      const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
-      if (!raw) {
-        setClaimedCommissions({});
-        return;
-      }
-      const parsed: unknown = JSON.parse(raw);
-      setClaimedCommissions(
-        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? (parsed as Record<string, boolean>)
-          : {}
-      );
-    } catch {
-      setClaimedCommissions({});
-    }
+    setClaimedCommissions(readClaimedCommissionsForDay(getLocalDateKey()));
   }, [buildingId, tavernBoardOpen]);
 
   const playerClonePatronId = TAVERN_PLAYER_CLONE_PATRON_ID[character.species];
@@ -586,7 +593,8 @@ export function PixelBuildingInterior({
           withPaw: true,
         });
 
-        const gift = claimInteriorNpcDailyGift(npc.id, npc.dailyGiftCoins);
+        const giftNpcId = dynamicPatron?.interiorNpcId ?? npc.id;
+        const gift = claimInteriorNpcDailyGift(giftNpcId, npc.dailyGiftCoins);
         setCoins(gift.coinsTotal);
         if (gift.granted) {
           soundEngine.playSecretUnlock();
@@ -1269,6 +1277,7 @@ export function PixelBuildingInterior({
           soundEngine.playClick();
           clearPlayerActionRef.current();
         } else {
+          if (EDITION.isPureGame) return;
           e.preventDefault();
           e.stopPropagation();
           soundEngine.playDoorOpen();
@@ -1786,7 +1795,9 @@ export function PixelBuildingInterior({
               ? 'school'
               : buildingId === 'zhaosheng_interior'
                 ? 'zhaosheng'
-                : 'fortress';
+                : buildingId === 'tavern_interior'
+                  ? 'tavern'
+                  : 'fortress';
   const residentSummary =
     buildingId === 'tavern_interior'
       ? tavernPatrons.map((n) => n.shortName).join(' · ')
@@ -2002,7 +2013,10 @@ export function PixelBuildingInterior({
 
       {/* ========== BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!activeNpcDialog && !activeCameo && !logbookModalOpen && playerAction && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center">
+        <div
+          data-gamepad-scope="modal"
+          className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center justify-center"
+        >
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <PixelUiIcon name="sparkle" size={12} />
             <span className="text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
@@ -2547,36 +2561,39 @@ export function PixelBuildingInterior({
                           type="button"
                           disabled={done}
                           onClick={() => {
-                            if (done || claimingCommissionIdsRef.current.has(c.id)) return;
                             const todayKey = getLocalDateKey();
-                            const storageKey = `dongdong_tavern_comm_${todayKey}`;
-                            let freshMap: Record<string, boolean> = {};
-                            try {
-                              const raw = localStorage.getItem(storageKey);
-                              if (raw) {
-                                const parsed: unknown = JSON.parse(raw);
-                                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-                                  freshMap = parsed as Record<string, boolean>;
-                                }
-                              }
-                            } catch {
-                              freshMap = {};
+                            const sessionKey = `${getActiveSlotId()}:${todayKey}:${c.id}`;
+                            if (
+                              done ||
+                              claimingCommissionIdsRef.current.has(c.id) ||
+                              sessionClaimedCommissions.has(sessionKey)
+                            ) {
+                              return;
                             }
+                            const storageKey = `dongdong_tavern_comm_${todayKey}`;
+                            const freshMap = readClaimedCommissionsForDay(todayKey);
                             if (freshMap[c.id]) {
                               setClaimedCommissions((prev) => ({ ...prev, ...freshMap }));
                               return;
                             }
                             claimingCommissionIdsRef.current.add(c.id);
                             const nextMap = { ...freshMap, [c.id]: true };
+                            let persisted = false;
                             try {
                               localStorage.setItem(storageKey, JSON.stringify(nextMap));
+                              persisted = true;
                             } catch {
-                              // ignore storage quota
+                              persisted = false;
+                            }
+                            setClaimedCommissions(nextMap);
+                            if (!persisted) {
+                              sessionClaimedCommissions.add(sessionKey);
+                              showToast('本地存储空间已满，今日委托状态未能写入，已阻止重复领赏');
+                              return;
                             }
                             soundEngine.playBountyStamp();
                             const nextCoins = addTownHoneyCoins(c.reward);
                             setCoins(nextCoins);
-                            setClaimedCommissions(nextMap);
                             vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${c.reward} 蜜罐币！`);
                           }}
                           className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black tabular-nums ${

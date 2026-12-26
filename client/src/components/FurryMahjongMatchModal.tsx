@@ -1340,6 +1340,10 @@ export function FurryMahjongMatchModal({
   const toastTimerRef = useRef<number | null>(null);
   const burstTimersRef = useRef<Set<number>>(new Set());
   const burstIdRef = useRef<number>(1);
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+  const hiddenAtRef = useRef<number | null>(null);
 
   const currentLayout = useMemo(
     () => LAYOUTS.find((l) => l.id === layoutId) ?? LAYOUTS[0],
@@ -1410,6 +1414,9 @@ export function FurryMahjongMatchModal({
 
   const startNewGame = useCallback(
     (targetLayoutId: LayoutId, silent = false) => {
+      if (pendingMatchRef.current && pendingMatchRef.current.remainingAfter <= 0) {
+        flushPendingMatch();
+      }
       pendingMatchRef.current = null;
       clearPendingTimers();
       const layout = LAYOUTS.find((l) => l.id === targetLayoutId) ?? LAYOUTS[0];
@@ -1436,7 +1443,7 @@ export function FurryMahjongMatchModal({
         soundEngine.playDoorOpen();
       }
     },
-    [clearPendingTimers]
+    [clearPendingTimers, flushPendingMatch]
   );
 
   // Sync wallet & best records when modal opens
@@ -1511,17 +1518,52 @@ export function FurryMahjongMatchModal({
     return () => window.removeEventListener('resize', measure);
   }, [open]);
 
+  // Pause elapsed time & combo window while tab is hidden
+  useEffect(() => {
+    if (!open || status !== 'playing') {
+      hiddenAtRef.current = null;
+      setIsTabHidden(typeof document !== 'undefined' ? document.hidden : false);
+      return;
+    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (hiddenAtRef.current === null) {
+          hiddenAtRef.current = Date.now();
+        }
+        setIsTabHidden(true);
+      } else {
+        if (hiddenAtRef.current !== null) {
+          const hiddenDur = Math.max(0, Date.now() - hiddenAtRef.current);
+          hiddenAtRef.current = null;
+          if (hiddenDur > 0) {
+            setComboUntilMs((prev) => (prev > 0 ? prev + hiddenDur : prev));
+            setNowMs(Date.now());
+          }
+        }
+        setIsTabHidden(false);
+      }
+    };
+    if (document.hidden && hiddenAtRef.current === null) {
+      hiddenAtRef.current = Date.now();
+    }
+    setIsTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [open, status]);
+
   // Game clock + combo decay ticker
   useEffect(() => {
-    if (!open || status !== 'playing') return;
+    if (!open || status !== 'playing' || isTabHidden) return;
     const secInterval = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(secInterval);
-  }, [open, status]);
+  }, [open, status, isTabHidden]);
 
   useEffect(() => {
-    if (!open || status !== 'playing' || combo <= 0) return;
+    if (!open || status !== 'playing' || isTabHidden || combo <= 0) return;
     const tick = window.setInterval(() => {
       const t = Date.now();
       setNowMs(t);
@@ -1530,7 +1572,7 @@ export function FurryMahjongMatchModal({
       }
     }, 120);
     return () => window.clearInterval(tick);
-  }, [open, status, combo, comboUntilMs]);
+  }, [open, status, isTabHidden, combo, comboUntilMs]);
 
   // Derived free tiles & available pairs
   const freeTileIds = useMemo(() => getFreeTileIds(tiles), [tiles]);
@@ -1996,7 +2038,14 @@ export function FurryMahjongMatchModal({
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
         return;
       }
       if (e.repeat) return;

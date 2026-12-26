@@ -2094,6 +2094,7 @@ export function GachaViewer3DModal({
     orbitRef.current.targetPitch = HERO_CAMERA_PITCH;
     orbitRef.current.distance = HERO_CAMERA_DISTANCE;
     orbitRef.current.targetDistance = HERO_CAMERA_DISTANCE;
+    orbitRef.current.dragging = false;
 
     const onStorage = () => {
       setTownMeta(loadTownMeta());
@@ -2109,17 +2110,6 @@ export function GachaViewer3DModal({
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     };
   }, [open, initialItemId]);
-
-  // Keep honey coin balance synchronized whenever coins change anywhere in town
-  useEffect(() => {
-    const syncCoins = () => setHoneyCoins(getTownHoneyCoins());
-    window.addEventListener('dongdong:coins-changed', syncCoins);
-    window.addEventListener('storage', syncCoins);
-    return () => {
-      window.removeEventListener('dongdong:coins-changed', syncCoins);
-      window.removeEventListener('storage', syncCoins);
-    };
-  }, []);
 
   useEffect(() => {
     return () => {
@@ -2318,6 +2308,7 @@ export function GachaViewer3DModal({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
     container.replaceChildren(renderer.domElement);
 
     // Lights (mutated in-place by applyStudio so atmosphere switching allocates zero WebGL objects)
@@ -2475,16 +2466,25 @@ export function GachaViewer3DModal({
 
     // Pointer drag & wheel zoom handlers
     const dom = renderer.domElement;
+    orbitRef.current.dragging = false;
+    let activePointerId: number | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (activePointerId !== null && activePointerId !== e.pointerId) return;
+      activePointerId = e.pointerId;
       orbitRef.current.dragging = true;
       orbitRef.current.lastX = e.clientX;
       orbitRef.current.lastY = e.clientY;
-      dom.setPointerCapture(e.pointerId);
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture errors
+      }
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!orbitRef.current.dragging) return;
+      if (!orbitRef.current.dragging || activePointerId !== e.pointerId) return;
       const dx = e.clientX - orbitRef.current.lastX;
       const dy = e.clientY - orbitRef.current.lastY;
       orbitRef.current.lastX = e.clientX;
@@ -2498,9 +2498,15 @@ export function GachaViewer3DModal({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      activePointerId = null;
       orbitRef.current.dragging = false;
-      if (dom.hasPointerCapture(e.pointerId)) {
-        dom.releasePointerCapture(e.pointerId);
+      try {
+        if (dom.hasPointerCapture(e.pointerId)) {
+          dom.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore pointer release errors
       }
     };
 
@@ -2517,12 +2523,14 @@ export function GachaViewer3DModal({
     dom.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('pointerup', onPointerUp);
     dom.addEventListener('pointercancel', onPointerUp);
+    dom.addEventListener('lostpointercapture', onPointerUp);
     dom.addEventListener('wheel', onWheel, { passive: false });
 
-    // Animation loop + Graceful WebGL Context Loss Recovery
+    // Animation loop + Graceful WebGL Context Loss & Visibility Pause/Resume
     let rafId = 0;
     let destroyed = false;
     let contextLost = false;
+    let pausedByVisibility = typeof document !== 'undefined' ? document.hidden : false;
     let lastTime = performance.now();
     let elapsed = 0;
 
@@ -2537,7 +2545,7 @@ export function GachaViewer3DModal({
     };
 
     const tick = (now: number) => {
-      if (destroyed || contextLost) {
+      if (destroyed || contextLost || pausedByVisibility) {
         rafId = 0;
         return;
       }
@@ -2591,6 +2599,20 @@ export function GachaViewer3DModal({
       renderer.render(scene, camera);
     };
 
+    const onVisibilityChange = () => {
+      if (destroyed) return;
+      pausedByVisibility = document.hidden;
+      if (pausedByVisibility) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!contextLost && !rafId) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     const onContextLost = (e: Event) => {
       e.preventDefault();
       contextLost = true;
@@ -2598,18 +2620,23 @@ export function GachaViewer3DModal({
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      if (!destroyed) {
+        setWebglError('3D 渲染上下文暂时中断，正在等待 GPU 自动恢复…');
+      }
     };
 
     const onContextRestored = () => {
       if (destroyed) return;
       contextLost = false;
+      setWebglError(null);
       lastTime = performance.now();
       syncViewportSize(container.clientWidth, container.clientHeight);
-      if (!rafId) {
+      if (!pausedByVisibility && !rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
+    document.addEventListener('visibilitychange', onVisibilityChange);
     dom.addEventListener('webglcontextlost', onContextLost, false);
     dom.addEventListener('webglcontextrestored', onContextRestored, false);
 
@@ -2656,10 +2683,14 @@ export function GachaViewer3DModal({
     };
     window.addEventListener('resize', onWindowResize);
 
-    rafId = window.requestAnimationFrame(tick);
+    if (!pausedByVisibility) {
+      rafId = window.requestAnimationFrame(tick);
+    }
 
     return () => {
       destroyed = true;
+      activePointerId = null;
+      orbitRef.current.dragging = false;
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2675,27 +2706,26 @@ export function GachaViewer3DModal({
       fsMutationObserver?.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', onWindowResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       dom.removeEventListener('webglcontextlost', onContextLost);
       dom.removeEventListener('webglcontextrestored', onContextRestored);
       dom.removeEventListener('pointerdown', onPointerDown);
       dom.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('pointerup', onPointerUp);
       dom.removeEventListener('pointercancel', onPointerUp);
+      dom.removeEventListener('lostpointercapture', onPointerUp);
       dom.removeEventListener('wheel', onWheel);
 
-      if (sceneCtxRef.current?.activeFigurine) {
-        disposeObject3D(sceneCtxRef.current.activeFigurine.group);
-      }
       disposeObject3D(scene);
       scene.clear();
-      sparkleGeo.dispose();
-      sparkleMaterials.forEach((m) => m.dispose());
       renderer.dispose();
       try {
         renderer.forceContextLoss();
       } catch {
         // Ignore if WebGL context is already lost
       }
+      renderer.domElement.width = 0;
+      renderer.domElement.height = 0;
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -2804,7 +2834,7 @@ export function GachaViewer3DModal({
               {/* Three.js Canvas Mount */}
               <div
                 ref={stageRef}
-                className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
+                className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
               />
 
               {/* WebGL Fallback Notice */}

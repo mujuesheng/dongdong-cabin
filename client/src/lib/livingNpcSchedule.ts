@@ -624,7 +624,7 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
     dailyGiftCoins: 8,
     greeting: '哟，你也来风语酒馆啦！忙完小屋杂货进货，我就爱溜来这儿喝杯柑橘果酒听听小曲儿',
     lines: [
-      '风语酒馆晚上最热闹了，大熊师傅、老河狸还有雪豹凌霜经常不约而同凑一块儿聊天！',
+      '风语酒馆晚上最热闹了，大熊师傅、老河狸还有雪豹零度经常不约而同凑一块儿聊天！',
       '听说凌巽平时看着随性，其实单刷委托效率高得离谱——法师只是挂名，真动起手来啥武器都能耍得虎虎生风',
       '酒馆右墙那块悬赏委托板每天都有新单子，顺手接一单就能赚蜜罐币喔！',
     ],
@@ -654,8 +654,8 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
     id: 'patron_beaver',
     outdoorNpcId: 'beaver_angler',
     nb3SpriteId: 'town_beaver_angler',
-    name: '木叔',
-    shortName: '木叔',
+    name: '河狸钓翁·老木',
+    shortName: '老木',
     emoji: '◆',
     title: '绒溪老钓客 · 橡木桌讲故事常客',
     accent: '#b45309',
@@ -674,8 +674,8 @@ const TAVERN_PATRON_POOL: readonly PatronCandidate[] = [
     id: 'patron_otter',
     outdoorNpcId: 'otter_painter',
     nb3SpriteId: 'town_otter_painter',
-    name: '墨点画师',
-    shortName: '墨点',
+    name: '水獭画师·团子',
+    shortName: '团子',
     emoji: '◆',
     title: '水彩速写水獭 · 夜间灵感采集者',
     accent: '#0ea5e9',
@@ -1308,7 +1308,7 @@ function buildDynamicPatronDialogue(
       }
       if (ach.outerExploreCompletedCount > 0) {
         extra.push(
-          `你居然把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域全部 100% 探索完啦？回头一定要把沿途最美的取景角度分享给墨点写生呀！`
+          `你居然把「${primaryOuterZone}」等 ${ach.outerExploreCompletedCount} 处外域全部 100% 探索完啦？回头一定要把沿途最美的取景角度分享给团子写生呀！`
         );
       }
       if (ach.lighthouseCleared) {

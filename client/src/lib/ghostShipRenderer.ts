@@ -182,7 +182,10 @@ const BAYER4: readonly (readonly number[])[] = [
   [15, 7, 13, 5],
 ];
 
-const bayerPatternCache = new Map<string, CanvasPattern | null>();
+const bayerPatternCache = new Map<
+  string,
+  { pat: CanvasPattern | null; tile: HTMLCanvasElement }
+>();
 
 function getBayerPattern(
   ctx: CanvasRenderingContext2D,
@@ -192,7 +195,8 @@ function getBayerPattern(
   if (typeof document === 'undefined') return null;
   const lv = Math.max(1, Math.min(15, Math.round(level)));
   const key = `${color}_${lv}`;
-  if (bayerPatternCache.has(key)) return bayerPatternCache.get(key) ?? null;
+  const cached = bayerPatternCache.get(key);
+  if (cached) return cached.pat;
 
   // 8×8 native pixel tile (2×2 super-crisp Koi-density dither grain in 1280×720)
   const tile = document.createElement('canvas');
@@ -209,10 +213,14 @@ function getBayerPattern(
     }
   }
   const pat = ctx.createPattern(tile, 'repeat');
-  if (bayerPatternCache.size > 240) {
+  if (bayerPatternCache.size >= 240) {
+    for (const entry of bayerPatternCache.values()) {
+      entry.tile.width = 0;
+      entry.tile.height = 0;
+    }
     bayerPatternCache.clear();
   }
-  bayerPatternCache.set(key, pat);
+  bayerPatternCache.set(key, { pat, tile });
   return pat;
 }
 
@@ -805,7 +813,8 @@ function drawStarTideSkyHiRes(
     [244, 168, 126],
     [254, 214, 152],
   ];
-  const stops = nightStops.map((c, idx) => lerpHexRgb(c, dawnStops[idx]!, dawn));
+  const qDawn = Math.round(dawn * 16) / 16;
+  const stops = nightStops.map((c, idx) => lerpHexRgb(c, dawnStops[idx]!, qDawn));
   drawBayerGradient(ctx, 0, 0, HIRES_W, skyH, stops);
 
   // Glowing Cyan Bioluminescent Horizon Aurora Ribbons!
@@ -874,6 +883,7 @@ function drawStarTideSkyHiRes(
 function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderState): void {
   const t = state.time;
   const dawn = clamp01(state.dawnProgress);
+  const qDawn = Math.round(dawn * 16) / 16;
 
   beginHiRes(ctx);
 
@@ -882,9 +892,9 @@ function drawQuarterdeck(ctx: CanvasRenderingContext2D, state: GhostShipRenderSt
 
   // 2. Glowing Horizon Sea & Gently Bobbing Bioluminescent Star-Sea Waves (y = 348..424)
   drawBayerGradient(ctx, 0, 348, HIRES_W, 92, [
-    lerpHexRgb([10, 38, 72], [44, 96, 134], dawn),
-    lerpHexRgb([8, 26, 56], [26, 68, 108], dawn),
-    lerpHexRgb([5, 16, 38], [18, 46, 82], dawn),
+    lerpHexRgb([10, 38, 72], [44, 96, 134], qDawn),
+    lerpHexRgb([8, 26, 56], [26, 68, 108], qDawn),
+    lerpHexRgb([5, 16, 38], [18, 46, 82], qDawn),
   ]);
   // Horizon bioluminescent teal glow line
   rect(ctx, 0, 348, HIRES_W, 4, dawn > 0.4 ? 'rgba(254, 215, 170, 0.55)' : 'rgba(103, 232, 249, 0.42)');
@@ -2691,7 +2701,8 @@ function drawCompassVault(ctx: CanvasRenderingContext2D, state: GhostShipRenderS
     [22, 96, 138],
     [16, 64, 108],
   ];
-  const waterStops = waterNight.map((c, i) => lerpHexRgb(c, waterDawn[i]!, dawn));
+  const qDawn = Math.round(dawn * 16) / 16;
+  const waterStops = waterNight.map((c, i) => lerpHexRgb(c, waterDawn[i]!, qDawn));
   drawBayerGradient(ctx, 86, 90, 1108, 362, waterStops);
 
   // Shimmering Underwater Caustic Light Shafts (Strictly Crisp Pixel Cones, Zero Blur!)
@@ -3579,13 +3590,15 @@ function drawShipAtmosphere(ctx: CanvasRenderingContext2D, state: GhostShipRende
       mCtx.fillRect(0, 0, SHIP_W, SHIP_H);
 
       mCtx.globalCompositeOperation = 'destination-out';
-      const py = SHIP_FLOOR_Y - 26 - state.playerHopY;
+      const floorY = getShipFloorY(state.deckId);
+      const floorDelta = floorY - SHIP_FLOOR_Y;
+      const py = floorY - 26 - state.playerHopY;
       drawLayeredGlow(mCtx, state.playerX, py, 94, 78, 0, 0, 0, 0.9, 4);
       for (const actor of state.actors) {
         drawLayeredGlow(
           mCtx,
           actor.x,
-          actor.y - 30,
+          actor.y + floorDelta - 30,
           actor.isSpeaking ? 76 : 56,
           actor.isSpeaking ? 64 : 50,
           0,

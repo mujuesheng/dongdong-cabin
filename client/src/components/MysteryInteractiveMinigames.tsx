@@ -273,6 +273,12 @@ class MinigameAudioSynth {
     return this.ctx;
   }
 
+  public suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
   private vol(base: number): number {
     return Math.max(0.0005, base * soundEngine.getEffectiveSfxVolume());
   }
@@ -1334,10 +1340,12 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
   const [gearSpinAngle, setGearSpinAngle] = useState(0);
 
   const railRef = useRef<SVGSVGElement | null>(null);
+  const weightPctRef = useRef<number>(weightPct);
   const pendulumRef = useRef<number>(0);
   const hitsRef = useRef<number>(hits);
   const completedRef = useRef<boolean>(false);
   const { scheduleTimeout } = useSafeTimeouts();
+  weightPctRef.current = weightPct;
   hitsRef.current = hits;
 
   // Stage 2 pendulum swing loop
@@ -1364,9 +1372,10 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
     const relY = clamp((e.clientY - rect.top) / rect.height, 0, 1);
     // Top = 100%, Bottom = 0%
     const pct = clamp(Math.round((1 - relY) * 115 - 8), 8, 98);
-    if (Math.abs(pct - weightPct) >= 5) {
+    if (Math.abs(pct - weightPctRef.current) >= 5) {
       minigameAudio.playRatchet(0.85 + pct * 0.004);
     }
+    weightPctRef.current = pct;
     setWeightPct(pct);
     if (pct >= 75 && pct <= 95) {
       setFeedback('已抵达琥珀张力区间！松手即可卡紧销钉');
@@ -1427,10 +1436,11 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
         return;
       }
       if (e.code === 'Space') {
-        if ((e.target as HTMLElement | null)?.closest?.('button, a[href], summary, [role="button"]')) {
-          return;
-        }
         e.preventDefault();
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && !isEditableKeyboardTarget(active)) {
+          active.blur();
+        }
         handleEngageRatchet();
       }
     };
@@ -1489,7 +1499,7 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
                 e.currentTarget.releasePointerCapture(e.pointerId);
               }
               setDraggingWeight(false);
-              tryLockWeight(weightPct);
+              tryLockWeight(weightPctRef.current);
             }}
             onPointerCancel={(e) => {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -1560,8 +1570,9 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
             <button
               type="button"
               onClick={() => {
-                const next = clamp(weightPct + 20, 10, 86);
+                const next = clamp(weightPctRef.current + 20, 10, 86);
                 minigameAudio.playRatchet(1.1);
+                weightPctRef.current = next;
                 setWeightPct(next);
                 tryLockWeight(next);
               }}
@@ -1632,7 +1643,10 @@ export const LighthouseClockworkGame: React.FC<MinigameInnerProps> = ({ onSucces
 
           <button
             type="button"
-            onClick={handleEngageRatchet}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              handleEngageRatchet();
+            }}
             className={`inline-flex items-center justify-center gap-1.5 px-7 py-2.5 rounded-none border-2 font-semibold text-sm transition-all active:scale-95 ${
               inPendulumZone
                 ? 'bg-emerald-500/35 border-emerald-300 text-emerald-50'
@@ -1735,7 +1749,7 @@ export const LighthouseFresnelGame: React.FC<MinigameInnerProps> = ({ onSuccess 
   };
 
   const endHornPress = () => {
-    if (!holdingHorn || holdTriggeredRef.current || holdStartRef.current === null) {
+    if (holdTriggeredRef.current || holdStartRef.current === null) {
       setHoldingHorn(false);
       setHoldProgress(0);
       holdStartRef.current = null;
@@ -3274,7 +3288,8 @@ export const ManorClockDeductionGame: React.FC<MinigameInnerProps> = ({ onSucces
 
   const totalMinutes = 17 + minutesAdded; // 17 .. 60
   const isMidnight = totalMinutes >= 60;
-  const displayTime = isMidnight ? '00:00' : `23:${String(totalMinutes).padStart(2, '0')}`;
+  const displayMin = Math.min(59, Math.floor(totalMinutes));
+  const displayTime = isMidnight ? '00:00' : `23:${String(displayMin).padStart(2, '0')}`;
   const minuteHandDeg = (totalMinutes % 60) * 6; // 17 min = 102°
   const hourHandDeg = 330 + (totalMinutes / 60) * 30; // 23:00 = 330°, 00:00 = 360°
 
@@ -6231,6 +6246,10 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const firedRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const onCompleteRef = useRef(onComplete);
+  onCloseRef.current = onClose;
+  onCompleteRef.current = onComplete;
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
 
   // Reset per game open & reveal subtle accessibility assist after 35s
@@ -6241,9 +6260,15 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     setShowAssist(false);
     setShowTip(false);
     setResetNonce(0);
-    if (!gameId) return;
+    if (!gameId) {
+      minigameAudio.suspend();
+      return;
+    }
     const t = window.setTimeout(() => setShowAssist(true), 35000);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      minigameAudio.suspend();
+    };
   }, [gameId, clearAllTimeouts]);
 
   // Fullscreen-first Escape & H hint toggle (guarded against editable inputs, modifiers, IME & external dialogs)
@@ -6274,7 +6299,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
         e.stopPropagation();
         if (!completedBanner) {
           soundEngine.playClick();
-          onClose();
+          onCloseRef.current();
         }
         return;
       }
@@ -6296,16 +6321,16 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [gameId, completedBanner, onClose]);
+  }, [gameId, completedBanner]);
 
   const handleSuccess = useCallback(() => {
     if (!gameId || firedRef.current) return;
     firedRef.current = true;
     setCompletedBanner(true);
     scheduleTimeout(() => {
-      onComplete(gameId);
+      onCompleteRef.current(gameId);
     }, 850);
-  }, [gameId, onComplete, scheduleTimeout]);
+  }, [gameId, scheduleTimeout]);
 
   const handleResetGame = useCallback(() => {
     if (!gameId || completedBanner || firedRef.current) return;
@@ -6365,7 +6390,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
     <div
       ref={dialogRootRef}
       data-px-theme="mystery"
-      className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-[#080612]/85 p-2 [@media(min-height:680px)]:p-4"
+      className="pixel-ui-scope fixed inset-0 z-[85] flex items-center justify-center bg-[#080612]/85 p-2 [@media(min-height:680px)]:p-4"
       style={
         {
           '--px-ink': '#090714',
@@ -6408,10 +6433,11 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
           <button
             type="button"
             disabled={completedBanner}
-            onClick={() => {
+            onClick={(e) => {
+              e.currentTarget.blur();
               if (completedBanner) return;
               soundEngine.playClick();
-              onClose();
+              onCloseRef.current();
             }}
             aria-label="关闭机关"
             className="px-close shrink-0 disabled:opacity-45"
@@ -6443,7 +6469,8 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
               type="button"
               disabled={completedBanner}
               aria-pressed={showTip}
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 soundEngine.playClick();
                 setShowTip((v) => !v);
               }}
@@ -6461,7 +6488,10 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             <button
               type="button"
               disabled={completedBanner}
-              onClick={handleResetGame}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                handleResetGame();
+              }}
               className="px-btn min-h-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] disabled:opacity-45"
               title="重置当前机关至初始状态"
             >
@@ -6473,7 +6503,8 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             {showAssist && !completedBanner && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.blur();
                   soundEngine.playSecretUnlock();
                   handleSuccess();
                 }}
@@ -6486,10 +6517,11 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
             <button
               type="button"
               disabled={completedBanner}
-              onClick={() => {
+              onClick={(e) => {
+                e.currentTarget.blur();
                 if (completedBanner) return;
                 soundEngine.playClick();
-                onClose();
+                onCloseRef.current();
               }}
               className="px-btn min-h-0 px-2.5 py-1 text-[11px] disabled:opacity-45"
             >
