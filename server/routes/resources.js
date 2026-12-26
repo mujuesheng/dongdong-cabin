@@ -359,7 +359,8 @@ router.get('/:id/view', (req, res) => {
     'Content-Disposition',
     buildContentDisposition(forceAttachment ? 'attachment' : 'inline', resource.original_name)
   );
-  res.setHeader('Cache-Control', 'public, max-age=3600');
+  const isPublicViewable = canAccessResource(resource, false);
+  res.setHeader('Cache-Control', isPublicViewable ? 'public, max-age=3600' : 'private, no-store');
   res.sendFile(filePath);
 });
 

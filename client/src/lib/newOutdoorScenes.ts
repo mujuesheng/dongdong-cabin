@@ -49,6 +49,7 @@ export interface NightMarketSceneOptions {
 // Static Offscreen Layer Cache (blazing 60fps with ultra-dense 1280×720 detail)
 // ---------------------------------------------------------------------------
 
+const MAX_STATIC_LAYER_CACHE = 48;
 const staticLayerCache = new Map<string, HTMLCanvasElement>();
 
 function drawCachedStaticLayer(
@@ -63,17 +64,32 @@ function drawCachedStaticLayer(
     return;
   }
   let cached = staticLayerCache.get(key);
-  if (!cached) {
+  if (cached) {
+    staticLayerCache.delete(key);
+    staticLayerCache.set(key, cached);
+  } else {
     cached = document.createElement('canvas');
     cached.width = width;
     cached.height = height;
     const c = cached.getContext('2d');
-    if (c) {
-      c.imageSmoothingEnabled = false;
-      painter(c);
+    if (!c) {
+      cached.width = 0;
+      cached.height = 0;
+      painter(ctx);
+      return;
     }
-    if (staticLayerCache.size > 48) {
-      staticLayerCache.clear();
+    c.imageSmoothingEnabled = false;
+    painter(c);
+    if (staticLayerCache.size >= MAX_STATIC_LAYER_CACHE) {
+      const oldestKey = staticLayerCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const evicted = staticLayerCache.get(oldestKey);
+        staticLayerCache.delete(oldestKey);
+        if (evicted) {
+          evicted.width = 0;
+          evicted.height = 0;
+        }
+      }
     }
     staticLayerCache.set(key, cached);
   }

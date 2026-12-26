@@ -325,7 +325,14 @@ export class PixelFxManager {
     // Cap pool map to 16 distinct sizes to keep memory tightly bounded
     if (this.bufferPool.size >= 16) {
       const oldestKey = this.bufferPool.keys().next().value;
-      if (oldestKey) this.bufferPool.delete(oldestKey);
+      if (oldestKey !== undefined) {
+        const evicted = this.bufferPool.get(oldestKey);
+        this.bufferPool.delete(oldestKey);
+        if (evicted) {
+          evicted.canvas.width = 0;
+          evicted.canvas.height = 0;
+        }
+      }
     }
     this.bufferPool.set(key, buf);
     return buf;
@@ -515,6 +522,15 @@ export class PixelFxManager {
 
   clear(): void {
     this.active = [];
+  }
+
+  dispose(): void {
+    this.active = [];
+    for (const buf of this.bufferPool.values()) {
+      buf.canvas.width = 0;
+      buf.canvas.height = 0;
+    }
+    this.bufferPool.clear();
   }
 }
 

@@ -785,9 +785,12 @@ export function CommandPaletteModal({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentCommandIds());
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const backdropDownRef = useRef(false);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const skipRestoreFocusRef = useRef(false);
 
   const hasReturnToTitle = Boolean(onReturnToTitle);
 
@@ -807,19 +810,47 @@ export function CommandPaletteModal({
     return loadMainStoryState();
   }, [open]);
 
-  // Reset state, refresh recent history & autofocus input whenever the palette opens
+  // Reset state, capture previous opener focus, refresh recent history & autofocus input whenever the palette opens
   useEffect(() => {
     if (!open) return;
+
+    const activeEl = document.activeElement;
+    prevFocusRef.current =
+      activeEl instanceof HTMLElement &&
+      activeEl !== document.body &&
+      activeEl !== document.documentElement &&
+      !dialogRef.current?.contains(activeEl)
+        ? activeEl
+        : null;
+    skipRestoreFocusRef.current = false;
+
     setQuery('');
     setCategoryFilter('all');
     setSelectedIndex(0);
     setRecentIds(loadRecentCommandIds());
 
+    inputRef.current?.focus({ preventScroll: true });
     const timer = window.setTimeout(() => {
-      setQuery('');
-      inputRef.current?.focus();
+      if (
+        inputRef.current &&
+        document.activeElement !== inputRef.current &&
+        !dialogRef.current?.contains(document.activeElement)
+      ) {
+        inputRef.current.focus({ preventScroll: true });
+      }
     }, 20);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      const prev = prevFocusRef.current;
+      prevFocusRef.current = null;
+      if (!skipRestoreFocusRef.current && prev && prev.isConnected) {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch {
+          // ignore focus errors on restricted elements
+        }
+      }
+    };
   }, [open]);
 
   const filteredEntries = useMemo(() => {
@@ -946,8 +977,69 @@ export function CommandPaletteModal({
     }
   }, [open, selectedIndex, visualEntries]);
 
+  const suppressUnderlyingFocusLeak = useCallback((prev: HTMLElement | null) => {
+    if (document.activeElement instanceof HTMLElement) {
+      try {
+        document.activeElement.blur();
+      } catch {
+        // ignore
+      }
+    }
+    if (!prev) return;
+
+    const matchesPrev = (target: EventTarget | null) =>
+      target instanceof Node && (target === prev || prev.contains(target));
+
+    const blockSyntheticClick = (ev: MouseEvent) => {
+      if (ev.detail === 0 && matchesPrev(ev.target)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+      }
+    };
+
+    const blockStrayEnterKey = (ev: KeyboardEvent) => {
+      if ((ev.key === 'Enter' || ev.key === ' ') && matchesPrev(ev.target)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+      }
+    };
+
+    window.addEventListener('click', blockSyntheticClick, true);
+    window.addEventListener('keydown', blockStrayEnterKey, true);
+    window.addEventListener('keypress', blockStrayEnterKey, true);
+    window.addEventListener('keyup', blockStrayEnterKey, true);
+
+    const blurIfBounced = () => {
+      if (document.activeElement === prev) {
+        try {
+          prev.blur();
+        } catch {
+          // ignore
+        }
+      }
+    };
+    queueMicrotask(blurIfBounced);
+    const rafId = window.requestAnimationFrame(blurIfBounced);
+
+    window.setTimeout(() => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('click', blockSyntheticClick, true);
+      window.removeEventListener('keydown', blockStrayEnterKey, true);
+      window.removeEventListener('keypress', blockStrayEnterKey, true);
+      window.removeEventListener('keyup', blockStrayEnterKey, true);
+    }, 180);
+  }, []);
+
   const executeEntry = useCallback(
     (entry: CommandEntry) => {
+      // Never restore focus back to an old HUD button right as a new destination/modal is launching
+      skipRestoreFocusRef.current = true;
+      const prevOpener = prevFocusRef.current;
+      prevFocusRef.current = null;
+      suppressUnderlyingFocusLeak(prevOpener);
+
       if (entry.kind === 'return_title') {
         soundEngine.playClick();
         onClose();
@@ -976,7 +1068,7 @@ export function CommandPaletteModal({
       }
       onClose();
     },
-    [onJumpZone, onExecuteAction, onReturnToTitle, onClose, storyState]
+    [onJumpZone, onExecuteAction, onReturnToTitle, onClose, storyState, suppressUnderlyingFocusLeak]
   );
 
   // Keyboard navigation while modal is open (↑/↓/Enter/Esc; Ctrl+K bubbles cleanly to host toggle)
@@ -1017,7 +1109,8 @@ export function CommandPaletteModal({
 
       if (e.key === 'Enter' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         const target = e.target as HTMLElement | null;
-        if (target?.closest('button:not([role="option"])')) {
+        const insideDialog = Boolean(target && dialogRef.current?.contains(target));
+        if (insideDialog && target?.closest('button:not([role="option"])')) {
           return;
         }
         e.preventDefault();
@@ -1129,6 +1222,7 @@ export function CommandPaletteModal({
 
   return (
     <div
+      ref={dialogRef}
       data-px-theme="cabin"
       role="dialog"
       aria-modal="true"

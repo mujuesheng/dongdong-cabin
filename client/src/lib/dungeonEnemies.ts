@@ -110,6 +110,8 @@ export interface ActiveEnemy {
   prismCrit?: boolean;
   isElite?: boolean;
   shieldFront?: boolean;
+  shieldFrontTimerMs?: number;
+  skillLeapTimerMs?: number;
   specialPhase?: number;
   /** Exact 24×20 biome-native enemy catalog ID (e.g. 'school_03') */
   biomeSpecId?: string;
@@ -1228,6 +1230,55 @@ function updateEnemyAICore(params: {
       playSlash,
       playHit,
     });
+  }
+
+  // Active `leapQuake` airborne hop arc: integrate gravity cleanly back to `homeFloorY`
+  // before flat-ground chassis AIs re-clamp `en.y = homeFloorY; en.vy = 0; en.grounded = true;`
+  if ((en.skillLeapTimerMs ?? 0) > 0 && !isBoss) {
+    if (en.aiState === 'jump' && (en.kind === 'slime' || en.kind === 'yetiCrusher')) {
+      en.skillLeapTimerMs = 0;
+    } else {
+      en.skillLeapTimerMs = Math.max(0, (en.skillLeapTimerMs ?? 0) - rawDt);
+      en.grounded = false;
+      en.vy = (Number.isFinite(en.vy) ? en.vy : 0) + 0.28 * step;
+      en.x += (Number.isFinite(en.vx) ? en.vx : 0) * step;
+      en.y += en.vy * step;
+      const minX = Math.max(28, Number.isFinite(en.patrolMin) ? en.patrolMin : 28);
+      const maxX = Math.min(
+        params.room.width - 28,
+        Number.isFinite(en.patrolMax) ? en.patrolMax : params.room.width - 28
+      );
+      if (en.x < minX) {
+        en.x = minX;
+        en.vx = Math.abs(en.vx) * 0.4;
+        en.facing = 1;
+      } else if (en.x > maxX) {
+        en.x = maxX;
+        en.vx = -Math.abs(en.vx) * 0.4;
+        en.facing = -1;
+      }
+      const minY = 56;
+      if (en.y < minY) {
+        en.y = minY;
+        if (en.vy < 0) en.vy = 0;
+      }
+      const homeY = Math.max(
+        minY,
+        Math.min(
+          params.room.height - 48,
+          Number.isFinite(en.homeFloorY) ? en.homeFloorY : params.room.height - 48
+        )
+      );
+      if ((en.vy >= 0 && en.y >= homeY) || (en.skillLeapTimerMs ?? 0) <= 0) {
+        en.y = homeY;
+        en.vy = 0;
+        en.vx *= 0.25;
+        en.grounded = true;
+        en.skillLeapTimerMs = 0;
+        spawnRing(en.x, homeY - 2, 18, biomeSpec?.skin.accent ?? '#f59e0b', 180);
+      }
+      return;
+    }
   }
 
   // Dispatch the 20 extra enemy chassis AIs

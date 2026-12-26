@@ -886,6 +886,32 @@ export function FurrySkyRunner3DModal({
     }
   }, []);
 
+  // Ensure Escape still closes the modal cleanly when WebGL initialization falls back to error UI
+  useEffect(() => {
+    if (!open || !webglError) return;
+    const onFallbackKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+          fsBtn?.setAttribute('aria-pressed', 'false');
+          playSfx(() => soundEngine.playClick());
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        playSfx(() => soundEngine.playClick());
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onFallbackKeyDown);
+    return () => window.removeEventListener('keydown', onFallbackKeyDown);
+  }, [open, webglError, playSfx]);
+
   // Main Three.js lifecycle (mounts when `open` becomes true, disposes completely on close/unmount)
   useEffect(() => {
     if (!open) return;

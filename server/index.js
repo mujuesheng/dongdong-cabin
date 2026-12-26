@@ -22,7 +22,31 @@ const CLIENT_PUBLIC_BGM = path.resolve(__dirname, '../client/public/bgm');
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
 
-app.use(cors({ origin: true, credentials: true }));
+const DEFAULT_CORS_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:3001',
+  'http://127.0.0.1:3001',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+];
+const EXTRA_CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const ALLOWED_CORS_ORIGINS = new Set([...DEFAULT_CORS_ORIGINS, ...EXTRA_CORS_ORIGINS]);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || ALLOWED_CORS_ORIGINS.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
 app.use(cookieParser());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

@@ -297,14 +297,22 @@ class SpookyAudioSynth {
 
   private ensure(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
+    if (this.ctx && this.ctx.state === 'closed') {
+      this.ctx = null;
+    }
     if (!this.ctx) {
       const Ctx =
         window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
-      this.ctx = new Ctx();
+      try {
+        this.ctx = new Ctx();
+      } catch {
+        this.ctx = null;
+        return null;
+      }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -321,23 +329,27 @@ class SpookyAudioSynth {
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
     const ctx = this.ensure();
-    if (!ctx) return;
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqStart, now);
-    if (freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
+      }
+      const scaledVol = Math.max(0.0002, volume * master);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
     }
-    const scaledVol = Math.max(0.0002, volume * master);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(scaledVol, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   }
 
   public playChomp() {

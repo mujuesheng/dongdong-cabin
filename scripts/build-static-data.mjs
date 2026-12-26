@@ -78,20 +78,23 @@ function serializeFrontmatter(meta) {
   return lines.join('\n');
 }
 
+const FORBIDDEN_FM_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function parseFrontmatter(rawText) {
   const text = String(rawText || '').replace(/^\uFEFF/, '');
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match) {
-    return { meta: {}, body: text };
+    return { meta: Object.create(null), body: text };
   }
   const fmRaw = match[1];
   const body = match[2];
-  const meta = {};
+  const meta = Object.create(null);
 
   for (const line of fmRaw.split(/\r?\n/)) {
     const m = line.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/);
     if (!m) continue;
     const key = m[1].trim();
+    if (FORBIDDEN_FM_KEYS.has(key)) continue;
     const valRaw = m[2].trim();
     if (!valRaw) {
       meta[key] = '';
@@ -151,128 +154,131 @@ async function exportFromSqlite() {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
 
-  fs.mkdirSync(CONTENT_NOTES_DIR, { recursive: true });
+  try {
+    fs.mkdirSync(CONTENT_NOTES_DIR, { recursive: true });
 
-  const settingsRows = db.prepare('SELECT key, value FROM settings').all();
-  const settingsMap = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
-  const settings = {
-    site_title: settingsMap.site_title || '东东的小屋',
-    site_subtitle:
-      settingsMap.site_subtitle ||
-      '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
-    owner_name: settingsMap.owner_name || '东东',
-    footer_text:
-      settingsMap.footer_text ||
-      '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
-  };
+    const settingsRows = db.prepare('SELECT key, value FROM settings').all();
+    const settingsMap = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
+    const settings = {
+      site_title: settingsMap.site_title || '东东的小屋',
+      site_subtitle:
+        settingsMap.site_subtitle ||
+        '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
+      owner_name: settingsMap.owner_name || '东东',
+      footer_text:
+        settingsMap.footer_text ||
+        '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
+    };
 
-  const categories = db
-    .prepare('SELECT id, name, description, sort_order, created_at FROM categories ORDER BY sort_order ASC, id ASC')
-    .all();
-  const catById = new Map(categories.map((c) => [c.id, c]));
+    const categories = db
+      .prepare('SELECT id, name, description, sort_order, created_at FROM categories ORDER BY sort_order ASC, id ASC')
+      .all();
+    const catById = new Map(categories.map((c) => [c.id, c]));
 
-  const notes = db
-    .prepare(
-      `SELECT id, title, summary, content, category_id, tags, is_published, is_pinned, views, downloads, created_at, updated_at
-       FROM notes
-       WHERE is_published = 1
-       ORDER BY id ASC`
-    )
-    .all();
+    const notes = db
+      .prepare(
+        `SELECT id, title, summary, content, category_id, tags, is_published, is_pinned, views, downloads, created_at, updated_at
+         FROM notes
+         WHERE is_published = 1
+         ORDER BY id ASC`
+      )
+      .all();
 
-  // Remove old DB-exported numbered files cleanly while preserving user-created custom filenames
-  const existingFiles = fs.existsSync(CONTENT_NOTES_DIR) ? fs.readdirSync(CONTENT_NOTES_DIR) : [];
-  const exportedIdSet = new Set(notes.map((n) => n.id));
-  for (const f of existingFiles) {
-    const idMatch = f.match(/^(\d+)-.*\.md$/);
-    if (idMatch && exportedIdSet.has(Number(idMatch[1]))) {
-      fs.unlinkSync(path.join(CONTENT_NOTES_DIR, f));
+    // Remove old DB-exported numbered files cleanly while preserving user-created custom filenames
+    const existingFiles = fs.existsSync(CONTENT_NOTES_DIR) ? fs.readdirSync(CONTENT_NOTES_DIR) : [];
+    const exportedIdSet = new Set(notes.map((n) => n.id));
+    for (const f of existingFiles) {
+      const idMatch = f.match(/^(\d+)-.*\.md$/);
+      if (idMatch && exportedIdSet.has(Number(idMatch[1]))) {
+        fs.unlinkSync(path.join(CONTENT_NOTES_DIR, f));
+      }
     }
-  }
 
-  for (const n of notes) {
-    let tags = [];
-    try {
-      const parsed = JSON.parse(n.tags || '[]');
-      if (Array.isArray(parsed)) tags = parsed.map(String);
-    } catch {
-      tags = [];
+    for (const n of notes) {
+      let tags = [];
+      try {
+        const parsed = JSON.parse(n.tags || '[]');
+        if (Array.isArray(parsed)) tags = parsed.map(String);
+      } catch {
+        tags = [];
+      }
+      const cat = n.category_id ? catById.get(n.category_id) : null;
+      const fm = serializeFrontmatter({
+        id: n.id,
+        title: n.title,
+        summary: n.summary || '',
+        category: cat ? cat.name : '',
+        tags,
+        is_pinned: Boolean(n.is_pinned),
+        views: n.views || 0,
+        downloads: n.downloads || 0,
+        created_at: n.created_at || '',
+        updated_at: n.updated_at || '',
+      });
+      const filename = `${String(n.id).padStart(3, '0')}-${safeSlug(n.title)}.md`;
+      fs.writeFileSync(path.join(CONTENT_NOTES_DIR, filename), `${fm}\n\n${(n.content || '').trim()}\n`, 'utf8');
     }
-    const cat = n.category_id ? catById.get(n.category_id) : null;
-    const fm = serializeFrontmatter({
-      id: n.id,
-      title: n.title,
-      summary: n.summary || '',
-      category: cat ? cat.name : '',
-      tags,
-      is_pinned: Boolean(n.is_pinned),
-      views: n.views || 0,
-      downloads: n.downloads || 0,
-      created_at: n.created_at || '',
-      updated_at: n.updated_at || '',
-    });
-    const filename = `${String(n.id).padStart(3, '0')}-${safeSlug(n.title)}.md`;
-    fs.writeFileSync(path.join(CONTENT_NOTES_DIR, filename), `${fm}\n\n${(n.content || '').trim()}\n`, 'utf8');
+
+    const resources = db
+      .prepare(
+        `SELECT id, title, description, original_name, stored_name, mime_type, file_ext, file_size, file_type,
+                note_id, category_id, is_public, is_inline_asset, downloads, created_at
+         FROM resources
+         WHERE is_public = 1
+         ORDER BY id DESC`
+      )
+      .all()
+      .map((r) => ({
+        ...r,
+        is_public: Boolean(r.is_public),
+        is_inline_asset: Boolean(r.is_inline_asset),
+        category_name: r.category_id ? catById.get(r.category_id)?.name ?? null : null,
+      }));
+
+    const resById = new Map(resources.map((r) => [r.id, r]));
+    const games = db
+      .prepare(
+        `SELECT id, name, platform, account_id, server_info, description, screenshot_resource_id, sort_order, is_public, created_at
+         FROM games
+         WHERE is_public = 1
+         ORDER BY sort_order ASC, id ASC`
+      )
+      .all()
+      .map((g) => {
+        const shot = g.screenshot_resource_id ? resById.get(g.screenshot_resource_id) : null;
+        return {
+          ...g,
+          is_public: Boolean(g.is_public),
+          screenshot_name: shot ? shot.original_name : null,
+          screenshot_stored_name: shot ? shot.stored_name : null,
+        };
+      });
+
+    const guestbook = db
+      .prepare(
+        `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
+         FROM guestbook_entries
+         ORDER BY id DESC
+         LIMIT 100`
+      )
+      .all();
+
+    const metaPayload = {
+      exported_at: new Date().toISOString(),
+      settings,
+      categories,
+      resources,
+      games,
+      guestbook,
+    };
+    fs.writeFileSync(CONTENT_META_PATH, JSON.stringify(metaPayload, null, 2), 'utf8');
+
+    console.log(
+      `[export-db] Exported ${notes.length} notes -> content/notes/*.md, ${categories.length} categories, ${resources.length} resources, ${games.length} games -> content/meta.json`
+    );
+  } finally {
+    db.close();
   }
-
-  const resources = db
-    .prepare(
-      `SELECT id, title, description, original_name, stored_name, mime_type, file_ext, file_size, file_type,
-              note_id, category_id, is_public, is_inline_asset, downloads, created_at
-       FROM resources
-       WHERE is_public = 1
-       ORDER BY id DESC`
-    )
-    .all()
-    .map((r) => ({
-      ...r,
-      is_public: Boolean(r.is_public),
-      is_inline_asset: Boolean(r.is_inline_asset),
-      category_name: r.category_id ? catById.get(r.category_id)?.name ?? null : null,
-    }));
-
-  const resById = new Map(resources.map((r) => [r.id, r]));
-  const games = db
-    .prepare(
-      `SELECT id, name, platform, account_id, server_info, description, screenshot_resource_id, sort_order, is_public, created_at
-       FROM games
-       WHERE is_public = 1
-       ORDER BY sort_order ASC, id ASC`
-    )
-    .all()
-    .map((g) => {
-      const shot = g.screenshot_resource_id ? resById.get(g.screenshot_resource_id) : null;
-      return {
-        ...g,
-        is_public: Boolean(g.is_public),
-        screenshot_name: shot ? shot.original_name : null,
-        screenshot_stored_name: shot ? shot.stored_name : null,
-      };
-    });
-
-  const guestbook = db
-    .prepare(
-      `SELECT id, nickname, species_emoji, title_badge, mood_sticker, card_color, message, likes, created_at
-       FROM guestbook_entries
-       ORDER BY id DESC
-       LIMIT 100`
-    )
-    .all();
-
-  const metaPayload = {
-    exported_at: new Date().toISOString(),
-    settings,
-    categories,
-    resources,
-    games,
-    guestbook,
-  };
-  fs.writeFileSync(CONTENT_META_PATH, JSON.stringify(metaPayload, null, 2), 'utf8');
-  db.close();
-
-  console.log(
-    `[export-db] Exported ${notes.length} notes -> content/notes/*.md, ${categories.length} categories, ${resources.length} resources, ${games.length} games -> content/meta.json`
-  );
 }
 
 function buildStaticDataFromContent() {
@@ -280,7 +286,7 @@ function buildStaticDataFromContent() {
     throw new Error(`content/notes directory not found at ${CONTENT_NOTES_DIR}. Run with --export-db first.`);
   }
 
-  let meta = {
+  const defaultMeta = {
     settings: {
       site_title: '东东的小屋',
       site_subtitle: '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
@@ -292,10 +298,25 @@ function buildStaticDataFromContent() {
     games: [],
     guestbook: [],
   };
+  let meta = {
+    ...defaultMeta,
+    settings: { ...defaultMeta.settings },
+  };
 
   if (fs.existsSync(CONTENT_META_PATH)) {
     const parsed = JSON.parse(fs.readFileSync(CONTENT_META_PATH, 'utf8'));
-    meta = { ...meta, ...parsed };
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      meta = {
+        ...defaultMeta,
+        ...parsed,
+        settings: {
+          ...defaultMeta.settings,
+          ...(parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+            ? parsed.settings
+            : {}),
+        },
+      };
+    }
   }
 
   const categories = Array.isArray(meta.categories) ? meta.categories.map((c) => ({ ...c })) : [];
@@ -329,11 +350,14 @@ function buildStaticDataFromContent() {
     const raw = fs.readFileSync(fullPath, 'utf8');
     const { meta: fm, body } = parseFrontmatter(raw);
     const numPrefix = file.match(/^(\d+)-/);
+    const fmId =
+      typeof fm.id === 'number' && Number.isInteger(fm.id) && fm.id > 0 ? fm.id : null;
+    const prefixId = numPrefix ? Number(numPrefix[1]) : null;
     const explicitId =
-      typeof fm.id === 'number' && Number.isFinite(fm.id)
-        ? fm.id
-        : numPrefix
-          ? Number(numPrefix[1])
+      fmId !== null
+        ? fmId
+        : prefixId !== null && Number.isInteger(prefixId) && prefixId > 0
+          ? prefixId
           : null;
     return { file, stat, fm, body: body.trim(), explicitId };
   });
@@ -363,12 +387,15 @@ function buildStaticDataFromContent() {
   const rawResources = Array.isArray(meta.resources) ? meta.resources : [];
   const resources = rawResources.map((r) => {
     const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
+    const storedName =
+      typeof r.stored_name === 'string' && r.stored_name.trim() ? r.stored_name.trim() : null;
+    const assetUrl = storedName ? `uploads/${encodeURIComponent(storedName)}` : null;
     return {
       ...r,
       category_name: r.category_name ?? (cat ? cat.name : null),
       // Relative path resolved with import.meta.env.BASE_URL on the client!
-      view_url: `uploads/${encodeURIComponent(r.stored_name)}`,
-      download_url: `uploads/${encodeURIComponent(r.stored_name)}`,
+      view_url: assetUrl,
+      download_url: assetUrl,
     };
   });
 
@@ -390,7 +417,8 @@ function buildStaticDataFromContent() {
 
   for (const entry of parsedEntries) {
     let id = entry.explicitId;
-    if (!id || usedIds.has(id)) {
+    if (!Number.isInteger(id) || id <= 0 || usedIds.has(id)) {
+      while (usedIds.has(nextNoteId)) nextNoteId += 1;
       id = nextNoteId++;
     }
     usedIds.add(id);

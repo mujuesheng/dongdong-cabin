@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../lib/api';
+import { EDITION } from '../lib/editionConfig';
 import type { AuthState, SiteSettings } from '../types';
 
 interface ToastItem {
@@ -24,12 +25,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [auth, setAuth] = useState<AuthState>({
     authenticated: false,
-    isDefaultPassword: true,
-    loading: true,
+    isDefaultPassword: !EDITION.isPureGame,
+    loading: !EDITION.isPureGame,
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem('pkb_theme');
-    if (saved) return saved === 'dark';
+    try {
+      const saved = localStorage.getItem('pkb_theme');
+      if (saved) return saved === 'dark';
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
   });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -38,24 +43,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement;
     if (darkMode) {
       root.classList.add('dark');
-      localStorage.setItem('pkb_theme', 'dark');
     } else {
       root.classList.remove('dark');
-      localStorage.setItem('pkb_theme', 'light');
+    }
+    try {
+      localStorage.setItem('pkb_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage access errors in restricted contexts
     }
   }, [darkMode]);
 
   const refreshSettings = useCallback(async () => {
+    if (EDITION.isPureGame) return;
     try {
       const data = await api.getSettings();
       setSettings(data);
-      document.title = data.site_title || '个人知识库';
+      if (EDITION.isWeb) {
+        document.title = data.site_title || '个人知识库';
+      }
     } catch {
       // Ignore initial load errors
     }
   }, []);
 
   const refreshAuth = useCallback(async () => {
+    if (EDITION.isPureGame) {
+      setAuth({ authenticated: false, isDefaultPassword: false, loading: false });
+      return;
+    }
     try {
       const data = await api.getAuth();
       setAuth({ ...data, loading: false });
@@ -65,6 +80,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (EDITION.isPureGame) {
+      setAuth((prev) => (prev.loading ? { ...prev, loading: false } : prev));
+      return;
+    }
     refreshAuth();
     refreshSettings();
   }, [refreshAuth, refreshSettings]);

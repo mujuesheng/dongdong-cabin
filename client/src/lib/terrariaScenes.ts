@@ -998,6 +998,8 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
       const mixKey = `${targetSceneId}|${s.skyMode}|${LIVING_MIX_SLOT_RECTS.map(([slot]) => s.decor[slot]).join(',')}`;
       const cachedMix = livingMixPlateCache.get(mixKey);
       if (cachedMix) {
+        livingMixPlateCache.delete(mixKey);
+        livingMixPlateCache.set(mixKey, cachedMix);
         ctx.drawImage(cachedMix, 0, 0, WORLD_W, WORLD_H);
         hdIndoorDrawn = true;
       } else {
@@ -1015,10 +1017,6 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
           }
         }
         if (allSlotsReady) {
-          if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
-            const oldest = livingMixPlateCache.keys().next().value;
-            if (oldest !== undefined) livingMixPlateCache.delete(oldest);
-          }
           const off = document.createElement('canvas');
           off.width = WORLD_W * 2;
           off.height = WORLD_H * 2;
@@ -1042,10 +1040,27 @@ export function renderIndoorScene(ctx: CanvasRenderingContext2D, s: IndoorRender
                 const sh = Math.round((rh / WORLD_H) * slotImg.naturalHeight);
                 octx.drawImage(slotImg, sx, sy, sw, sh, rx, ry, rw, rh);
               }
+              if (livingMixPlateCache.size >= MAX_LIVING_MIX_PLATES) {
+                const oldest = livingMixPlateCache.keys().next().value;
+                if (oldest !== undefined) {
+                  const evicted = livingMixPlateCache.get(oldest);
+                  livingMixPlateCache.delete(oldest);
+                  if (evicted) {
+                    evicted.width = 0;
+                    evicted.height = 0;
+                  }
+                }
+              }
               livingMixPlateCache.set(mixKey, off);
               ctx.drawImage(off, 0, 0, WORLD_W, WORLD_H);
               hdIndoorDrawn = true;
+            } else {
+              off.width = 0;
+              off.height = 0;
             }
+          } else {
+            off.width = 0;
+            off.height = 0;
           }
         }
       }

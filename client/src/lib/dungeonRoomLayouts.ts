@@ -2625,6 +2625,19 @@ export function generateVariedRoomLayout(input: RoomLayoutInput): RoomLayoutOutp
         } else {
           terrainAdjustedTraps.push(t);
         }
+      } else if (t.kind === 'pendulum' && t.pivotY <= 36) {
+        const overlapping = ceilingVaults.filter((cv) =>
+          rangesOverlap(t.pivotX - 12, t.pivotX + 12, cv.x, cv.x + cv.w)
+        );
+        if (overlapping.length > 0) {
+          const botY = Math.max(...overlapping.map((cv) => cv.y + cv.h));
+          const clampedArm = Math.min(t.armLength, input.floorY - botY - 72);
+          if (clampedArm >= 108) {
+            terrainAdjustedTraps.push({ ...t, pivotY: botY, armLength: clampedArm });
+          }
+        } else {
+          terrainAdjustedTraps.push(t);
+        }
       } else if (t.kind === 'crusher') {
         const overlapping = floorTerraces.filter((ft) =>
           rangesOverlap(t.x, t.x + t.w, ft.x - 4, ft.x + ft.w + 4)

@@ -23,8 +23,11 @@ export function hashPassword(password, salt = crypto.randomBytes(16).toString('h
 }
 
 export function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes(':')) return false;
+  if (typeof password !== 'string' || typeof storedHash !== 'string' || !storedHash.includes(':')) {
+    return false;
+  }
   const [salt, key] = storedHash.split(':');
+  if (!salt || !key) return false;
   const derived = crypto.pbkdf2Sync(password, salt, 100000, 64, 'sha512').toString('hex');
   try {
     return crypto.timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(derived, 'hex'));
@@ -201,7 +204,7 @@ function seedDefaults() {
     site_subtitle: '推开门进来坐坐——逛书架下资料、看学习笔记、点游戏机加好友，或者躺床休息一会儿',
     owner_name: '东东',
     footer_text: '东东的小屋 · 记录笔记、分享资料与游戏日常，欢迎常来串门！',
-    is_default_password: '1',
+    is_default_password: process.env.ADMIN_PASSWORD ? '0' : '1',
   };
 
   for (const [k, v] of Object.entries(defaults)) {

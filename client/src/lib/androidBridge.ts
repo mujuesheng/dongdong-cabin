@@ -41,35 +41,59 @@ function isElementVisible(el: HTMLElement): boolean {
   return rect.width > 0 && rect.height > 0;
 }
 
-function hasOpenModalOrOverlay(): boolean {
+function countVisibleModalsOrOverlays(): number {
+  let count = 0;
+
   // 1. Explicit ARIA modal / dialog roles
   const dialogs = document.querySelectorAll<HTMLElement>(
     '[role="dialog"], [aria-modal="true"], [data-modal="true"]',
   );
+  const counted = new Set<HTMLElement>();
   for (const el of dialogs) {
     if (el.id !== TOAST_ELEMENT_ID && isElementVisible(el)) {
-      return true;
+      counted.add(el);
+      count += 1;
     }
   }
 
   // 2. Fullscreen fixed modal backdrops (common Tailwind pattern: `fixed inset-0 ...`)
   const fixedOverlays = document.querySelectorAll<HTMLElement>('.fixed.inset-0');
   for (const el of fixedOverlays) {
+    if (counted.has(el)) continue;
     if (el.id === TOAST_ELEMENT_ID) continue;
+    if (el.hasAttribute('data-title-screen') || el.closest('[data-title-screen]')) continue;
     if (el.classList.contains('pointer-events-none')) continue;
     const style = window.getComputedStyle(el);
     if (style.pointerEvents === 'none') continue;
     if (isElementVisible(el)) {
-      return true;
+      count += 1;
     }
   }
 
+  return count;
+}
+
+function hasOpenModalOrOverlay(): boolean {
+  return countVisibleModalsOrOverlays() > 0;
+}
+
+function hasActiveFullscreenMinigame(): boolean {
+  const candidates = document.querySelectorAll<HTMLElement>(
+    '[data-fullscreen-minigame="true"], [data-handles-escape="true"]',
+  );
+  for (const el of candidates) {
+    if (el.id !== TOAST_ELEMENT_ID && isElementVisible(el)) {
+      return true;
+    }
+  }
   return false;
 }
 
-function dispatchEscapeToCloseModal(): void {
+function dispatchEscapeToCloseModal(): boolean {
   const target =
-    (document.activeElement instanceof HTMLElement ? document.activeElement : null) ||
+    (document.activeElement instanceof HTMLElement && document.activeElement.isConnected
+      ? document.activeElement
+      : null) ||
     document.body ||
     document;
 
@@ -83,6 +107,7 @@ function dispatchEscapeToCloseModal(): void {
   });
 
   target.dispatchEvent(ev);
+  return ev.defaultPrevented;
 }
 
 function hideExitToast(): void {
@@ -166,13 +191,21 @@ export function initAndroidBridge(): void {
     if (isActive) {
       void applyImmersiveStatusBar();
     }
-  });
+  }).catch(() => {});
 
   void CapApp.addListener('backButton', ({ canGoBack }) => {
-    // 1. Close open modal/overlay cleanly via synthetic Escape keydown
-    if (hasOpenModalOrOverlay()) {
-      dispatchEscapeToCloseModal();
-      return;
+    // 1. Close open modal/overlay or notify active fullscreen minigame via synthetic Escape keydown
+    const modalOpen = hasOpenModalOrOverlay();
+    const modalCountBefore = modalOpen ? countVisibleModalsOrOverlays() : 0;
+    const minigameOpen = hasActiveFullscreenMinigame();
+    if (modalOpen || minigameOpen) {
+      const handled = dispatchEscapeToCloseModal();
+      const dialogClosed =
+        (modalOpen && (!hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore)) ||
+        (minigameOpen && !hasActiveFullscreenMinigame());
+      if (handled || dialogClosed) {
+        return;
+      }
     }
 
     // 2. Navigate back if not on home route (#/)
@@ -189,11 +222,11 @@ export function initAndroidBridge(): void {
     const now = Date.now();
     if (now - lastBackPressAt < EXIT_DOUBLE_PRESS_WINDOW_MS) {
       hideExitToast();
-      void CapApp.exitApp();
+      void CapApp.exitApp().catch(() => {});
       return;
     }
 
     lastBackPressAt = now;
     showExitToast(`再按一次返回键退出《${EDITION.appTitle}》`);
-  });
+  }).catch(() => {});
 }

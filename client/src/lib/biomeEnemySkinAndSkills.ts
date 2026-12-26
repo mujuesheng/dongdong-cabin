@@ -1903,6 +1903,17 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
 
   if (en.hp <= 0) return;
 
+  // Tick down temporary frontal guard from `shieldCounter` before any cooldown early returns
+  if (en.shieldFrontTimerMs !== undefined && en.shieldFrontTimerMs > 0) {
+    en.shieldFrontTimerMs = Math.max(0, en.shieldFrontTimerMs - dt);
+    if (en.shieldFrontTimerMs <= 0) {
+      en.shieldFrontTimerMs = 0;
+      if (en.kind !== 'shieldKnight' && en.kind !== 'mortarTurtle') {
+        en.shieldFront = false;
+      }
+    }
+  }
+
   const diff = getFloorDifficultyProfile(floorDepth ?? 1);
   const scaledCooldown = spec.combat.cooldownMs * diff.signatureCooldownMult;
 
@@ -2194,6 +2205,7 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
       case 'shieldCounter': {
         // Brief frontal guard + scaled counter fan (2 on 1-1 -> 5 on Stage 3)
         en.shieldFront = true;
+        en.shieldFrontTimerMs = 900;
         const n = Math.max(2, Math.min(5, count));
         for (let i = 0; i < n; i++) {
           const offset = n === 1 ? 0 : ((i / (n - 1)) - 0.5) * 0.54;
@@ -2373,6 +2385,7 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
           en.vy = -7.0;
           en.grounded = false;
           en.vx = en.facing * Math.min(3.2, Math.max(1.4, Math.abs(dx) / 58)) * diff.moveSpeedMult;
+          en.skillLeapTimerMs = 1600;
         }
         const floorY = en.homeFloorY - 5;
         for (const dir of [-1, 1] as const) {

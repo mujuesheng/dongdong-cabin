@@ -78,10 +78,14 @@ const ARCADE_HALL_COLLISION: ZoneCollisionMap = {
     { x: 568, y: 390, w: 162, h: 98 }, // pinball (x:568..730, y:390..488)
     { x: 790, y: 394, w: 188, h: 92 }, // cards_table + both flanking stools (x:790..978, y:394..486)
     { x: 1018, y: 394, w: 222, h: 90 }, // board_table + stools + seals 22px far-right wall trap (x:1018..1240)
-    // Tier C lower study desks
-    { x: 114, y: 584, w: 276, h: 96 }, // demidovich (x:114..390, y:584..680)
-    { x: 494, y: 584, w: 296, h: 96 }, // leetcode100 (x:494..790, y:584..680)
-    { x: 898, y: 584, w: 256, h: 96 }, // csquiz (x:898..1154, y:584..680)
+    ...(EDITION.hasStudyFeatures
+      ? [
+          // Tier C lower study desks
+          { x: 114, y: 584, w: 276, h: 96 }, // demidovich (x:114..390, y:584..680)
+          { x: 494, y: 584, w: 296, h: 96 }, // leetcode100 (x:494..790, y:584..680)
+          { x: 898, y: 584, w: 256, h: 96 }, // csquiz (x:898..1154, y:584..680)
+        ]
+      : []),
   ],
 };
 

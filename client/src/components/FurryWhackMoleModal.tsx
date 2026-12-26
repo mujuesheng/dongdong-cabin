@@ -37,6 +37,7 @@ import {
   shadeHex,
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
+import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
 
 // ---------------------------------------------------------------------------
@@ -1529,6 +1530,17 @@ export function FurryWhackMoleModal({
       setHud(makeHudSnapshot(eng));
     }
   }, [playSfx]);
+
+  const pauseIfPlaying = useCallback(() => {
+    const eng = engineRef.current;
+    if (eng.phase === 'playing') {
+      eng.phase = 'paused';
+      eng.hoverHole = -1;
+      setHud(makeHudSnapshot(eng));
+    }
+  }, []);
+
+  useVisibilityPause(pauseIfPlaying, open);
 
   const selectMode = useCallback(
     (modeId: WhackModeId) => {

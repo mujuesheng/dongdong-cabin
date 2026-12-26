@@ -6,6 +6,8 @@ import { useApp } from '../context/AppContext';
 import type { Category } from '../types';
 import { MarkdownRenderer } from '../components/MarkdownRenderer';
 
+const DEFAULT_NOTE_CONTENT = '# 新笔记标题\n\n在这里用 Markdown 记录你的想法...';
+
 export function NoteEditorPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -15,7 +17,7 @@ export function NoteEditorPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
-  const [content, setContent] = useState('# 新笔记标题\n\n在这里用 Markdown 记录你的想法...');
+  const [content, setContent] = useState(DEFAULT_NOTE_CONTENT);
   const [categoryId, setCategoryId] = useState('');
   const [tagsText, setTagsText] = useState('');
   const [isPublished, setIsPublished] = useState(true);
@@ -23,11 +25,32 @@ export function NoteEditorPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.getCategories().then(setCategories).catch(() => {});
-    if (isEdit && id) {
+    let cancelled = false;
+    api
+      .getCategories()
+      .then((cats) => {
+        if (!cancelled) setCategories(cats);
+      })
+      .catch(() => {});
+
+    if (!isEdit) {
+      setTitle('');
+      setSummary('');
+      setContent(DEFAULT_NOTE_CONTENT);
+      setCategoryId('');
+      setTagsText('');
+      setIsPublished(true);
+      setIsPinned(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    if (id && auth.authenticated) {
       api
         .getNote(id, true)
         .then((n) => {
+          if (cancelled) return;
           setTitle(n.title);
           setSummary(n.summary);
           setContent(n.content);
@@ -36,9 +59,15 @@ export function NoteEditorPage() {
           setIsPublished(n.is_published);
           setIsPinned(n.is_pinned);
         })
-        .catch(() => notify('加载笔记失败', 'error'));
+        .catch(() => {
+          if (!cancelled) notify('加载笔记失败', 'error');
+        });
     }
-  }, [id, isEdit, notify]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isEdit, auth.authenticated, notify]);
 
   const contentStats = useMemo(() => {
     const trimmed = content.trim();
@@ -121,7 +150,15 @@ export function NoteEditorPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [auth.authenticated]);
 
-  if (!auth.loading && !auth.authenticated) {
+  if (auth.loading) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-zinc-500 dark:text-zinc-400">
+        正在验证管理员权限...
+      </div>
+    );
+  }
+
+  if (!auth.authenticated) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <p className="text-sm text-zinc-600">请先登录管理员后台再编辑笔记。</p>
@@ -199,7 +236,7 @@ export function NoteEditorPage() {
                       await api.uploadResources(files, {
                         note_id: Number(id),
                         category_id: categoryId ? Number(categoryId) : null,
-                        is_public: true,
+                        is_public: isPublished,
                       });
                       notify(`已挂载 ${files.length} 个附件到本篇笔记`);
                     } catch {

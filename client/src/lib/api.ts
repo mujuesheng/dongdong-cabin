@@ -62,9 +62,20 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
     },
   });
 
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
+    const errData = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errData.error || `请求失败 (${res.status})`);
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error('服务器返回了无效的 JSON 响应');
   }
   return data as T;
 }

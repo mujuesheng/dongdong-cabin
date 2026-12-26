@@ -4,6 +4,8 @@
  * directly above the player's head using pure fillRect pixel art for silky 60fps performance.
  */
 
+import { EDITION } from './editionConfig';
+
 export type PlayerEmoteId = 'wave' | 'heart' | 'music' | 'sparkle' | 'tea' | 'sit' | 'sleepy';
 
 export type PlayerEmotePixelIconName =
@@ -55,7 +57,7 @@ export const PLAYER_EMOTES: readonly PlayerEmoteDef[] = [
     key: '1',
     emoji: '◆',
     label: '打招呼',
-    bubbleText: '嗨！欢迎来东东小屋～',
+    bubbleText: EDITION.isPureGame ? '嗨！欢迎来福瑞小镇～' : '嗨！欢迎来东东小屋～',
     borderColor: '#78350f',
     fillColor: '#fffbeb',
     textColor: '#451a03',

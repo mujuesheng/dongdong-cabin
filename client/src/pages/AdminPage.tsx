@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -50,6 +50,7 @@ export function AdminPage() {
   const [deletingGuestbookId, setDeletingGuestbookId] = useState<number | null>(null);
 
   // Resource upload form
+  const uploadFilesInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDesc, setUploadDesc] = useState('');
@@ -57,6 +58,7 @@ export function AdminPage() {
   const [uploading, setUploading] = useState(false);
 
   // Game form
+  const gameScreenshotInputRef = useRef<HTMLInputElement | null>(null);
   const [gameName, setGameName] = useState('');
   const [gamePlatform, setGamePlatform] = useState('PC');
   const [gameAccount, setGameAccount] = useState('');
@@ -146,10 +148,14 @@ export function AdminPage() {
   };
 
   const handleLogout = async () => {
-    await api.logout();
-    await refreshAuth();
-    await refreshSettings();
-    notify('已退出登录', 'info');
+    try {
+      await api.logout();
+      await refreshAuth();
+      await refreshSettings();
+      notify('已退出登录', 'info');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : '操作失败', 'error');
+    }
   };
 
   const handleUploadResources = async (e: React.FormEvent) => {
@@ -167,6 +173,9 @@ export function AdminPage() {
         is_public: true,
       });
       setUploadFiles([]);
+      if (uploadFilesInputRef.current) {
+        uploadFilesInputRef.current.value = '';
+      }
       setUploadTitle('');
       setUploadDesc('');
       await loadAll();
@@ -210,6 +219,9 @@ export function AdminPage() {
       setGameServer('');
       setGameDesc('');
       setGameScreenshot(null);
+      if (gameScreenshotInputRef.current) {
+        gameScreenshotInputRef.current.value = '';
+      }
       await loadAll();
       await refreshSettings();
       notify('已添加游戏名片到游戏机！');
@@ -539,10 +551,14 @@ export function AdminPage() {
                         type="button"
                         onClick={async () => {
                           if (!confirm(`确定删除笔记「${n.title}」吗？`)) return;
-                          await api.deleteNote(n.id);
-                          await loadAll();
-                          await refreshSettings();
-                          notify('笔记已删除');
+                          try {
+                            await api.deleteNote(n.id);
+                            await loadAll();
+                            await refreshSettings();
+                            notify('笔记已删除');
+                          } catch (err: unknown) {
+                            notify(err instanceof Error ? err.message : '操作失败', 'error');
+                          }
                         }}
                         className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400"
                       >
@@ -568,6 +584,7 @@ export function AdminPage() {
               </h2>
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
+                  ref={uploadFilesInputRef}
                   type="file"
                   multiple
                   onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
@@ -633,10 +650,14 @@ export function AdminPage() {
                       type="button"
                       onClick={async () => {
                         if (!confirm(`确定删除资料「${r.title}」吗？`)) return;
-                        await api.deleteResource(r.id);
-                        await loadAll();
-                        await refreshSettings();
-                        notify('资料已删除');
+                        try {
+                          await api.deleteResource(r.id);
+                          await loadAll();
+                          await refreshSettings();
+                          notify('资料已删除');
+                        } catch (err: unknown) {
+                          notify(err instanceof Error ? err.message : '操作失败', 'error');
+                        }
                       }}
                       className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs text-rose-600 dark:border-rose-900"
                     >
@@ -698,6 +719,7 @@ export function AdminPage() {
                   className="rounded-xl border border-zinc-200 px-3 py-2 text-xs outline-none focus:border-indigo-500 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-950"
                 />
                 <input
+                  ref={gameScreenshotInputRef}
                   type="file"
                   accept="image/*"
                   onChange={(e) => setGameScreenshot(e.target.files?.[0] || null)}
@@ -742,10 +764,14 @@ export function AdminPage() {
                     type="button"
                     onClick={async () => {
                       if (!confirm(`确定删除游戏「${g.name}」吗？`)) return;
-                      await api.deleteGame(g.id);
-                      await loadAll();
-                      await refreshSettings();
-                      notify('已删除该游戏名片');
+                      try {
+                        await api.deleteGame(g.id);
+                        await loadAll();
+                        await refreshSettings();
+                        notify('已删除该游戏名片');
+                      } catch (err: unknown) {
+                        notify(err instanceof Error ? err.message : '操作失败', 'error');
+                      }
                     }}
                     className="rounded-lg border border-rose-200 p-2 text-rose-600 hover:bg-rose-50 dark:border-rose-900"
                   >
@@ -798,9 +824,13 @@ export function AdminPage() {
                     type="button"
                     onClick={async () => {
                       if (!confirm(`确定删除分类「${c.name}」吗？`)) return;
-                      await api.deleteCategory(c.id);
-                      await loadAll();
-                      notify('分类已删除');
+                      try {
+                        await api.deleteCategory(c.id);
+                        await loadAll();
+                        notify('分类已删除');
+                      } catch (err: unknown) {
+                        notify(err instanceof Error ? err.message : '操作失败', 'error');
+                      }
                     }}
                     className="rounded-lg border border-rose-200 p-2 text-rose-600 dark:border-rose-900"
                   >

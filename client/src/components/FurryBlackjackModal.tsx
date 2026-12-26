@@ -1283,8 +1283,8 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       }
     };
 
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     open,
     showRules,

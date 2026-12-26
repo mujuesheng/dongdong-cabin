@@ -1590,7 +1590,7 @@ export function FurryLandlordModal({
     () => [
       {
         seat: 0,
-        name: character.nickname || '东东旅人',
+        name: character.nickname || (EDITION.isPureGame ? '小镇旅人' : '东东旅人'),
         title: '牌桌主角',
         avatarBg: 'from-emerald-600 to-teal-800',
       },
@@ -2479,8 +2479,8 @@ export function FurryLandlordModal({
       }
     };
 
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     open,
     onClose,

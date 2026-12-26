@@ -565,17 +565,26 @@ export function mirrorTouchLayoutHorizontally<TId extends AnyTouchControlId>(
   };
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
 function readRawStored(): StoredTouchLayouts {
   if (typeof window === 'undefined') return { version: 1 };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { version: 1 };
-    const parsed = JSON.parse(raw) as Partial<StoredTouchLayouts>;
-    if (!parsed || typeof parsed !== 'object') return { version: 1 };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed)) return { version: 1 };
+    const partial = parsed as Partial<StoredTouchLayouts>;
     return {
       version: 1,
-      dungeon: parsed.dungeon,
-      dorm: parsed.dorm,
+      dungeon: isPlainObject(partial.dungeon)
+        ? (partial.dungeon as TouchLayoutConfig<DungeonTouchControlId>)
+        : undefined,
+      dorm: isPlainObject(partial.dorm)
+        ? (partial.dorm as TouchLayoutConfig<DormTouchControlId>)
+        : undefined,
     };
   } catch {
     return { version: 1 };
@@ -583,28 +592,37 @@ function readRawStored(): StoredTouchLayouts {
 }
 
 function sanitizeSlot(slot: Partial<TouchControlSlot> | undefined, fallback: TouchControlSlot): TouchControlSlot {
-  if (!slot || typeof slot !== 'object') return { ...fallback };
+  if (!isPlainObject(slot)) return { ...fallback };
+  const s = slot as Partial<TouchControlSlot>;
   const base: TouchControlSlot = {
-    x: clampNumber(typeof slot.x === 'number' ? slot.x : fallback.x, 0.04, 0.96),
-    y: clampNumber(typeof slot.y === 'number' ? slot.y : fallback.y, 0.06, 0.94),
+    x: clampNumber(
+      typeof s.x === 'number' && Number.isFinite(s.x) ? s.x : fallback.x,
+      0.04,
+      0.96
+    ),
+    y: clampNumber(
+      typeof s.y === 'number' && Number.isFinite(s.y) ? s.y : fallback.y,
+      0.06,
+      0.94
+    ),
     scale: clampNumber(
-      typeof slot.scale === 'number' ? slot.scale : fallback.scale,
+      typeof s.scale === 'number' && Number.isFinite(s.scale) ? s.scale : fallback.scale,
       TOUCH_CONTROL_SCALE_MIN,
       TOUCH_CONTROL_SCALE_MAX
     ),
   };
   if (
-    (slot.anchorX === 'left' || slot.anchorX === 'right') &&
-    (slot.anchorY === 'top' || slot.anchorY === 'bottom') &&
-    typeof slot.offsetX === 'number' &&
-    Number.isFinite(slot.offsetX) &&
-    typeof slot.offsetY === 'number' &&
-    Number.isFinite(slot.offsetY)
+    (s.anchorX === 'left' || s.anchorX === 'right') &&
+    (s.anchorY === 'top' || s.anchorY === 'bottom') &&
+    typeof s.offsetX === 'number' &&
+    Number.isFinite(s.offsetX) &&
+    typeof s.offsetY === 'number' &&
+    Number.isFinite(s.offsetY)
   ) {
-    base.anchorX = slot.anchorX;
-    base.anchorY = slot.anchorY;
-    base.offsetX = clampNumber(slot.offsetX, 12, 1400);
-    base.offsetY = clampNumber(slot.offsetY, 12, 1200);
+    base.anchorX = s.anchorX;
+    base.anchorY = s.anchorY;
+    base.offsetX = clampNumber(s.offsetX, 12, 1400);
+    base.offsetY = clampNumber(s.offsetY, 12, 1200);
   }
   return base;
 }
@@ -617,7 +635,7 @@ export function loadDungeonTouchLayout(
 ): TouchLayoutConfig<DungeonTouchControlId> {
   const defaults = createDungeonPresetLayout('classic', vw, vh, bottomOffsetPx, safeArea);
   const stored = readRawStored().dungeon;
-  if (!stored || !stored.customized || !stored.items) {
+  if (!isPlainObject(stored) || !stored.customized || !isPlainObject(stored.items)) {
     return defaults;
   }
   const items = {} as Record<DungeonTouchControlId, TouchControlSlot>;
@@ -627,7 +645,9 @@ export function loadDungeonTouchLayout(
   return {
     version: 1,
     opacity: clampNumber(
-      typeof stored.opacity === 'number' ? stored.opacity : defaults.opacity,
+      typeof stored.opacity === 'number' && Number.isFinite(stored.opacity)
+        ? stored.opacity
+        : defaults.opacity,
       TOUCH_CONTROL_OPACITY_MIN,
       TOUCH_CONTROL_OPACITY_MAX
     ),
@@ -644,7 +664,7 @@ export function loadDormTouchLayout(
 ): TouchLayoutConfig<DormTouchControlId> {
   const defaults = createDormPresetLayout('classic', vw, vh, bottomOffsetPx, safeArea);
   const stored = readRawStored().dorm;
-  if (!stored || !stored.customized || !stored.items) {
+  if (!isPlainObject(stored) || !stored.customized || !isPlainObject(stored.items)) {
     return defaults;
   }
   const items = {} as Record<DormTouchControlId, TouchControlSlot>;
@@ -654,7 +674,9 @@ export function loadDormTouchLayout(
   return {
     version: 1,
     opacity: clampNumber(
-      typeof stored.opacity === 'number' ? stored.opacity : defaults.opacity,
+      typeof stored.opacity === 'number' && Number.isFinite(stored.opacity)
+        ? stored.opacity
+        : defaults.opacity,
       TOUCH_CONTROL_OPACITY_MIN,
       TOUCH_CONTROL_OPACITY_MAX
     ),

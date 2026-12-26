@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Gamepad2, Home, Sparkles } from 'lucide-react';
 import { api } from '../lib/api';
@@ -13,23 +13,73 @@ export function GamesPage() {
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [previewImage, setPreviewImage] = useState<{ src: string; alt?: string } | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     api
       .getGames()
-      .then(setGames)
-      .catch(() => setGames([]))
-      .finally(() => setLoading(false));
+      .then((list) => {
+        if (!cancelled) setGames(list);
+      })
+      .catch(() => {
+        if (!cancelled) setGames([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
   }, []);
 
   const handleCopy = async (game: GameItem) => {
     if (!game.account_id) return;
-    try {
-      await navigator.clipboard.writeText(game.account_id);
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(game.account_id);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = game.account_id;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.pointerEvents = 'none';
+        document.body.appendChild(textarea);
+        textarea.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(textarea);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
       setCopiedId(game.id);
       notify(`已复制 ${game.name} 账号：${game.account_id}`);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedId(null);
+        copyTimerRef.current = null;
+      }, 2000);
+    } else {
       notify('复制失败，请手动复制', 'error');
     }
   };

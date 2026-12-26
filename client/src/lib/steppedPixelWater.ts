@@ -85,11 +85,25 @@ function getOrCreateWaterCache(key: string, cw: number, ch: number): WaterCacheE
   if (typeof document === 'undefined') return null;
   const existing = waterCache.get(key);
   if (existing && existing.canvas.width === cw && existing.canvas.height === ch) {
+    waterCache.delete(key);
+    waterCache.set(key, existing);
     return existing;
+  }
+  if (existing) {
+    waterCache.delete(key);
+    existing.canvas.width = 0;
+    existing.canvas.height = 0;
   }
   if (waterCache.size >= MAX_WATER_CACHE) {
     const oldest = waterCache.keys().next().value;
-    if (oldest !== undefined) waterCache.delete(oldest);
+    if (oldest !== undefined) {
+      const evicted = waterCache.get(oldest);
+      waterCache.delete(oldest);
+      if (evicted) {
+        evicted.canvas.width = 0;
+        evicted.canvas.height = 0;
+      }
+    }
   }
   const canvas = document.createElement('canvas');
   canvas.width = cw;

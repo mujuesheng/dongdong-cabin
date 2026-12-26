@@ -80,6 +80,8 @@ export function tryInteractZoneStoryOrLore(
   y360: number,
   radiusScale = 1,
 ): boolean {
+  if (isStoryCutsceneActive()) return false;
+
   // 1. Check shimmering ground Lore Scrolls first
   const lorePickups = getUncollectedLorePickupsForZone(zone);
   for (const item of lorePickups) {

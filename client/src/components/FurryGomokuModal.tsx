@@ -1233,8 +1233,8 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
   const handlePlayerMove = useCallback(

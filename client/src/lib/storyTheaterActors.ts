@@ -2289,26 +2289,7 @@ export function drawKoiActorBody(
     drawFootstepDust(ctx, kin.x, kin.y + 1, kin.dir, time, kin.seed);
   }
 
-  // 5. Select native 72x96 expression state (sleep / shock / defeat / blink / talk / normal)
-  let expr: ExprState = 'normal';
-  if (actor.pose === 'sleep_desk') {
-    expr = 'sleep';
-  } else if (actor.pose === 'shock_jump') {
-    expr = 'shock';
-  } else if (actor.pose === 'kneel_defeat') {
-    expr = 'defeat';
-  } else if (Math.sin(time * 0.95 + kin.seed * 3.1) > 0.972) {
-    expr = 'blink';
-  } else if (actor.isSpeaking && Math.floor(time * 9.5) % 2 === 0) {
-    expr = 'talk';
-  }
-
-  const sprite = getStoryActorSprite72x96(actor.species, actor.outfitColor, kin.walkPhase, expr);
-  const drawW = DRAW_W * kin.scaleMul;
-  const drawH = DRAW_H * kin.scaleMul;
-  const footOff = FOOT_OFFSET_Y * kin.scaleMul;
-
-  // 6. Composite 72x96 Hi-Res Sprite + Held Props at exact 1:1 Protagonist Scale!
+  // 5. Composite NB3 Studio Sprite (or lazily bake 72x96 fallback) + Held Props at exact 1:1 Protagonist Scale!
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(kin.x, Math.round(kin.y - kin.totalLift));
@@ -2329,6 +2310,24 @@ export function drawKoiActorBody(
   });
 
   if (!drewNb3) {
+    // Lazily select native 72x96 expression state & bake fallback canvas only when NB3 sprite is unavailable
+    let expr: ExprState = 'normal';
+    if (actor.pose === 'sleep_desk') {
+      expr = 'sleep';
+    } else if (actor.pose === 'shock_jump') {
+      expr = 'shock';
+    } else if (actor.pose === 'kneel_defeat') {
+      expr = 'defeat';
+    } else if (Math.sin(time * 0.95 + kin.seed * 3.1) > 0.972) {
+      expr = 'blink';
+    } else if (actor.isSpeaking && Math.floor(time * 9.5) % 2 === 0) {
+      expr = 'talk';
+    }
+    const sprite = getStoryActorSprite72x96(actor.species, actor.outfitColor, kin.walkPhase, expr);
+    const drawW = DRAW_W * kin.scaleMul;
+    const drawH = DRAW_H * kin.scaleMul;
+    const footOff = FOOT_OFFSET_Y * kin.scaleMul;
+
     ctx.save();
     if (actor.facing === 'left') {
       ctx.scale(-1, 1);

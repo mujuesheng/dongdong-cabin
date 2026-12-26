@@ -1,3 +1,5 @@
+import { EDITION } from './editionConfig';
+
 export type WorldZone =
   | 'pond'
   | 'farm'
@@ -273,13 +275,23 @@ export function loadRoomDecor(): RoomDecorConfig {
   try {
     const raw = localStorage.getItem(DECOR_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.wallFloor && VALID_FURNITURE_STYLES.includes(parsed.wallFloor)) {
-        const base = makeThemeDecor(parsed.wallFloor);
-        const sanitized: RoomDecorConfig = { ...base };
-        for (const key of Object.keys(base) as (keyof RoomDecorConfig)[]) {
-          if (VALID_FURNITURE_STYLES.includes(parsed[key])) {
-            sanitized[key] = parsed[key];
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const record = parsed as Record<string, unknown>;
+        const rawWallFloor = Object.prototype.hasOwnProperty.call(record, 'wallFloor')
+          ? record.wallFloor
+          : undefined;
+        const fallbackWallFloor: FurnitureStyleId =
+          typeof rawWallFloor === 'string' &&
+          VALID_FURNITURE_STYLES.includes(rawWallFloor as FurnitureStyleId)
+            ? (rawWallFloor as FurnitureStyleId)
+            : 'stardew';
+        const sanitized = makeThemeDecor(fallbackWallFloor);
+        for (const key of ROOM_DECOR_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+          const val = record[key];
+          if (typeof val === 'string' && VALID_FURNITURE_STYLES.includes(val as FurnitureStyleId)) {
+            sanitized[key] = val as FurnitureStyleId;
           }
         }
         return sanitized;
@@ -308,15 +320,35 @@ export const WORLD_ZONES: {
 }[] = [
   { id: 'pond', name: '绒溪鱼塘', emoji: '', group: 'outdoor', desc: '木栈桥垂钓、捞漂流瓶' },
   { id: 'farm', name: '像素农场', emoji: '', group: 'outdoor', desc: '种菜浇水、风车与小鸡' },
-  { id: 'yard', name: '小屋庭院', emoji: '', group: 'outdoor', desc: '东东的小木屋正门与信箱' },
+  {
+    id: 'yard',
+    name: '小屋庭院',
+    emoji: '',
+    group: 'outdoor',
+    desc: EDITION.isPureGame ? '福瑞小镇温馨木屋正门与信箱' : '东东的小木屋正门与信箱',
+  },
   { id: 'station', name: '森林车站', emoji: '', group: 'outdoor', desc: 'K404 午夜怪谈列车发车站与跨地区观光专列站台' },
   { id: 'seaside', name: '潮汐灯塔海滨镇', emoji: '', group: 'outdoor', desc: '通关 K404 列车后从森林车站专列直达：金色沙滩赶海拾贝、灯塔栈桥深海垂钓、观星灯塔与海獭小馆！' },
   { id: 'hotspring', name: '樱花温泉', emoji: '', group: 'outdoor', desc: '露天竹林温泉泡澡、山顶观星台与樱花茶亭品茗' },
   { id: 'market', name: '福瑞夜市', emoji: '', group: 'outdoor', desc: '拉面蓝熊猫拉面馆、凌巽风语酒馆与RF崔铭哲星弦魔法杂货铺' },
-  { id: 'living', name: '一楼客厅', emoji: '', group: 'indoor', desc: '百变家具主题、书架、笔记与宝箱' },
+  {
+    id: 'living',
+    name: '一楼客厅',
+    emoji: '',
+    group: 'indoor',
+    desc: EDITION.isPureGame ? '百变家具主题、暖炉、留声机与宝箱' : '百变家具主题、书架、笔记与宝箱',
+  },
   { id: 'loft', name: '二楼阁楼', emoji: '', group: 'indoor', desc: '游戏机名片墙、像素街机、观星望远镜' },
   { id: 'sunroom', name: '星穹观星展馆', emoji: '', group: 'indoor', desc: '黄铜天文望远镜、传奇奖杯展柜、水族标本柜与抹茶观星茶座' },
-  { id: 'arcade', name: '像素游艺厅', emoji: '', group: 'indoor', desc: '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、弹珠台、酒馆牌桌、桌游雅座与刷题黑板桌，点击即玩全部内置游戏！' },
+  {
+    id: 'arcade',
+    name: '像素游艺厅',
+    emoji: '',
+    group: 'indoor',
+    desc: EDITION.isPureGame
+      ? '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、弹珠台、酒馆牌桌与桌游雅座，点击即玩全部内置游戏！'
+      : '可漫步实体像素游艺厅：18台微缩街机、赛车座舱、弹珠台、酒馆牌桌、桌游雅座与刷题黑板桌，点击即玩全部内置游戏！',
+  },
   { id: 'dungeon', name: '福瑞的地牢冒险', emoji: '', group: 'underground', desc: '5大职业随机肉鸽地牢：宝箱开神器、10上限召唤大军、绒锋跑酷试炼与深渊 Boss 战！' },
   { id: 'dorm', name: '躺平发育·猛鬼宿舍', emoji: '', group: 'underground', desc: '反向塔防生存游戏：抢宿舍关门躺平赚金币，升床升门建炮台游戏机，抵御暗影猎梦者！' },
   { id: 'train', name: 'K404 午夜怪谈列车', emoji: '', group: 'underground', desc: '纯剧情探索与怪谈演绎：6 节可漫步规则车厢、悬浮对话与线索笔记，通关解锁 404 星穹专列皮肤与专属观景车厢！' },

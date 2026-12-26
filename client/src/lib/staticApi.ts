@@ -8,7 +8,7 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
-import type { CreateGuestbookPayload, GuestbookEntry } from './api';
+import type { CreateGuestbookPayload, GuestbookCardColor, GuestbookEntry } from './api';
 
 interface StaticIndexPayload {
   generated_at: string;
@@ -67,13 +67,93 @@ async function loadStaticIndex(): Promise<StaticIndexPayload> {
   return cachedIndexPromise;
 }
 
-function readJsonStorage<T>(key: string, fallback: T): T {
+const VALID_GUESTBOOK_COLORS: ReadonlySet<GuestbookCardColor> = new Set([
+  'cream',
+  'sakura',
+  'sky',
+  'mint',
+]);
+
+function readSafeCountMap(key: string): Record<string, number> {
+  const out: Record<string, number> = Object.create(null);
   try {
     const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    if (!raw) return out;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return out;
+    }
+    const obj = parsed as Record<string, unknown>;
+    for (const k of Object.keys(obj)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      const v = obj[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        out[k] = v;
+      }
+    }
+    return out;
   } catch {
-    return fallback;
+    return out;
+  }
+}
+
+function readGuestbookEntries(): GuestbookEntry[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_GUESTBOOK_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const result: GuestbookEntry[] = [];
+    for (const item of parsed) {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.id !== 'number' || !Number.isFinite(rec.id)) continue;
+      if (typeof rec.message !== 'string') continue;
+      const message = rec.message.trim().slice(0, 240);
+      if (!message) continue;
+      const nickname =
+        typeof rec.nickname === 'string' && rec.nickname.trim()
+          ? rec.nickname.trim().slice(0, 24)
+          : '路过小动物';
+      const species_emoji =
+        typeof rec.species_emoji === 'string' && rec.species_emoji
+          ? rec.species_emoji.slice(0, 8)
+          : '◆';
+      const title_badge =
+        typeof rec.title_badge === 'string' && rec.title_badge
+          ? rec.title_badge.slice(0, 24)
+          : '远道访客';
+      const mood_sticker =
+        typeof rec.mood_sticker === 'string' && rec.mood_sticker
+          ? rec.mood_sticker.slice(0, 8)
+          : '✦';
+      const card_color: GuestbookCardColor =
+        typeof rec.card_color === 'string' &&
+        VALID_GUESTBOOK_COLORS.has(rec.card_color as GuestbookCardColor)
+          ? (rec.card_color as GuestbookCardColor)
+          : 'cream';
+      const likes =
+        typeof rec.likes === 'number' && Number.isFinite(rec.likes) && rec.likes >= 0
+          ? Math.floor(rec.likes)
+          : 0;
+      const created_at =
+        typeof rec.created_at === 'string' ? rec.created_at.slice(0, 32) : '';
+      result.push({
+        id: rec.id,
+        nickname,
+        species_emoji,
+        title_badge,
+        mood_sticker,
+        card_color,
+        message,
+        likes,
+        created_at,
+      });
+      if (result.length >= 50) break;
+    }
+    return result;
+  } catch {
+    return [];
   }
 }
 
@@ -86,7 +166,7 @@ function writeJsonStorage(key: string, value: unknown): void {
 }
 
 function getLocalViewMap(): Record<string, number> {
-  return readJsonStorage<Record<string, number>>(LOCAL_VIEWS_KEY, {});
+  return readSafeCountMap(LOCAL_VIEWS_KEY);
 }
 
 function bumpLocalNoteView(id: number): number {
@@ -170,7 +250,7 @@ export const staticApi = {
   },
   getNote: async (id: number | string, noView = false): Promise<NoteDetail> => {
     const numId = Number(id);
-    if (!Number.isFinite(numId)) {
+    if (!Number.isInteger(numId) || numId <= 0) {
       throw new Error('无效的笔记编号');
     }
     let detail = cachedNoteDetails.get(numId);
@@ -181,7 +261,7 @@ export const staticApi = {
       const raw = (await res.json()) as NoteDetail;
       detail = {
         ...raw,
-        attachments: (raw.attachments || []).map((a) => ({
+        attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).map((a) => ({
           ...a,
           view_url: resolveStaticAssetUrl(a.view_url),
           download_url: resolveStaticAssetUrl(a.download_url),
@@ -235,8 +315,8 @@ export const staticApi = {
   // Guestbook Postcard Wall (seeded entries + localStorage interactive postcards & likes!)
   getGuestbook: async (): Promise<GuestbookEntry[]> => {
     const idx = await loadStaticIndex();
-    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
-    const likeBonus = readJsonStorage<Record<string, number>>(LOCAL_LIKES_KEY, {});
+    const localEntries = readGuestbookEntries();
+    const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
     const merged = [...localEntries, ...(idx.guestbook || [])];
     return merged.map((e) => ({
       ...e,
@@ -244,7 +324,7 @@ export const staticApi = {
     }));
   },
   postGuestbook: async (payload: CreateGuestbookPayload): Promise<GuestbookEntry> => {
-    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
+    const localEntries = readGuestbookEntries();
     const created: GuestbookEntry = {
       id: Date.now(),
       nickname: payload.nickname.trim().slice(0, 24) || '路过小动物',
@@ -260,7 +340,7 @@ export const staticApi = {
     return created;
   },
   likeGuestbook: async (id: number): Promise<GuestbookEntry> => {
-    const likeBonus = readJsonStorage<Record<string, number>>(LOCAL_LIKES_KEY, {});
+    const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
     likeBonus[String(id)] = (likeBonus[String(id)] || 0) + 1;
     writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
     const list = await staticApi.getGuestbook();
@@ -269,7 +349,7 @@ export const staticApi = {
     return found;
   },
   deleteGuestbook: async (id: number): Promise<{ ok: boolean }> => {
-    const localEntries = readJsonStorage<GuestbookEntry[]>(LOCAL_GUESTBOOK_KEY, []);
+    const localEntries = readGuestbookEntries();
     writeJsonStorage(
       LOCAL_GUESTBOOK_KEY,
       localEntries.filter((e) => e.id !== id)

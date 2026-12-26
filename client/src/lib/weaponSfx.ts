@@ -824,9 +824,47 @@ class WeaponSfxEngine {
   private readonly MAX_VOICES = 14;
   private readonly BASE_MASTER_GAIN = 0.42;
 
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('dongdong:sfx-volume-changed', () => {
+        this.syncMasterGain();
+      });
+    }
+  }
+
+  private isGlobalSfxMuted(): boolean {
+    const vol = soundEngine.getEffectiveSfxVolume();
+    return !Number.isFinite(vol) || vol <= 0.001;
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const now = this.ctx.currentTime;
+    const shouldMute = this.muted || this.isGlobalSfxMuted();
+    this.masterGain.gain.cancelScheduledValues(now);
+    this.masterGain.gain.setTargetAtTime(
+      shouldMute ? 0 : this.BASE_MASTER_GAIN,
+      now,
+      0.015
+    );
+    if (shouldMute && this.activeVoices.length > 0) {
+      const voices = this.activeVoices.splice(0, this.activeVoices.length);
+      for (const v of voices) {
+        try {
+          v.gain.gain.cancelScheduledValues(now);
+          v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
+          v.source.stop(now + 0.025);
+        } catch {
+          // Already stopped
+        }
+      }
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
+      this.activeVoices.length = 0;
       this.ctx = null;
       this.compressor = null;
       this.warmLowpass = null;
@@ -866,7 +904,7 @@ class WeaponSfxEngine {
         const masterGain = ctx.createGain();
         // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
         masterGain.gain.setValueAtTime(
-          this.muted ? 0 : this.BASE_MASTER_GAIN,
+          this.muted || this.isGlobalSfxMuted() ? 0 : this.BASE_MASTER_GAIN,
           ctx.currentTime
         );
         masterGain.connect(warmLowpass);
@@ -885,7 +923,7 @@ class WeaponSfxEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -897,27 +935,7 @@ class WeaponSfxEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = Boolean(muted);
-    if (this.ctx && this.masterGain) {
-      const now = this.ctx.currentTime;
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(
-        this.muted ? 0 : this.BASE_MASTER_GAIN,
-        now,
-        0.015
-      );
-      if (this.muted && this.activeVoices.length > 0) {
-        const voices = this.activeVoices.splice(0, this.activeVoices.length);
-        for (const v of voices) {
-          try {
-            v.gain.gain.cancelScheduledValues(now);
-            v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
-            v.source.stop(now + 0.025);
-          } catch {
-            // Already stopped
-          }
-        }
-      }
-    }
+    this.syncMasterGain();
   }
 
   private getVolumeScale(): number {
@@ -1059,7 +1077,17 @@ class WeaponSfxEngine {
     centerFreq: number,
     durationSec: number
   ): void {
-    if (!this.masterGain) return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+    const safeGainLevel = Number.isFinite(gainLevel) && gainLevel > 0 ? gainLevel : 0.2;
+    const safeCenterFreq =
+      Number.isFinite(centerFreq) && centerFreq > 0
+        ? Math.max(40, Math.min(18000, centerFreq))
+        : 1200;
+    const safeDurationSec =
+      Number.isFinite(durationSec) && durationSec > 0
+        ? Math.max(0.01, Math.min(2.0, durationSec))
+        : 0.065;
+
     if (!this.noiseBuffer) {
       const len = Math.floor(ctx.sampleRate * 0.14);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -1075,18 +1103,27 @@ class WeaponSfxEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(centerFreq, now);
+    filter.frequency.setValueAtTime(safeCenterFreq, now);
     filter.Q.setValueAtTime(1.4, now);
 
     const g = ctx.createGain();
-    g.gain.setValueAtTime(Math.max(0.0005, gainLevel * 0.55), now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    g.gain.setValueAtTime(Math.max(0.0005, Math.min(1.2, safeGainLevel * 0.55)), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + safeDurationSec);
 
     src.connect(filter);
     filter.connect(g);
     g.connect(this.masterGain);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        filter.disconnect();
+        g.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    };
     src.start(now);
-    src.stop(now + durationSec + 0.01);
+    src.stop(now + safeDurationSec + 0.01);
   }
 
   private playBufferClip(
@@ -1105,12 +1142,28 @@ class WeaponSfxEngine {
     const volScale = this.getVolumeScale();
     if (volScale <= 0) return;
 
-    const minMs = Math.max(22, opts.minIntervalMs ?? 24);
+    const minMs = Math.max(22, Number.isFinite(opts.minIntervalMs) ? opts.minIntervalMs! : 24);
     const tKey = opts.throttleKey ?? clipId;
     if (!this.checkThrottle(tKey, minMs)) return;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
+
+    const safeRate =
+      Number.isFinite(opts.playbackRate) && opts.playbackRate > 0 ? opts.playbackRate : 1.0;
+    const safeGain = Number.isFinite(opts.gain) && opts.gain > 0 ? opts.gain : 0.45;
+    const safeJitter =
+      opts.pitchJitter !== undefined && Number.isFinite(opts.pitchJitter)
+        ? Math.max(0, Math.min(0.5, opts.pitchJitter))
+        : 0.06;
+    const safeDelay =
+      opts.delaySec !== undefined && Number.isFinite(opts.delaySec) && opts.delaySec > 0
+        ? opts.delaySec
+        : 0;
+    const safeFilterFreq =
+      opts.filterFreq !== undefined && Number.isFinite(opts.filterFreq) && opts.filterFreq > 0
+        ? Math.max(20, Math.min(20000, opts.filterFreq))
+        : undefined;
 
     const buffer = this.buffers.get(clipId);
     if (!buffer) {
@@ -1122,18 +1175,17 @@ class WeaponSfxEngine {
           : clipId.includes('ice') || clipId.includes('dagger')
           ? 2400
           : 1200;
-      this.playFilteredNoiseTransient(ctx, opts.gain * volScale, freq, 0.065);
+      this.playFilteredNoiseTransient(ctx, safeGain * volScale, freq, 0.065);
       return;
     }
 
     this.allocateVoiceSlot(ctx);
 
-    const jitter = opts.pitchJitter ?? 0.06;
-    const randFactor = 1 + (Math.random() * 2 - 1) * jitter;
-    const finalRate = Math.max(0.5, Math.min(2.0, opts.playbackRate * randFactor));
-    const finalGain = Math.max(0.001, Math.min(1.2, opts.gain * volScale));
+    const randFactor = 1 + (Math.random() * 2 - 1) * safeJitter;
+    const finalRate = Math.max(0.5, Math.min(2.0, safeRate * randFactor));
+    const finalGain = Math.max(0.001, Math.min(1.2, safeGain * volScale));
 
-    const now = ctx.currentTime + (opts.delaySec ?? 0);
+    const now = ctx.currentTime + safeDelay;
     const trimOffset = this.trimOffsets.get(clipId) ?? 0;
     const src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -1147,10 +1199,11 @@ class WeaponSfxEngine {
       gainNode.gain.setValueAtTime(finalGain, now);
     }
 
-    if (opts.filterType && opts.filterFreq) {
-      const filter = ctx.createBiquadFilter();
+    let filter: BiquadFilterNode | null = null;
+    if (opts.filterType && safeFilterFreq !== undefined) {
+      filter = ctx.createBiquadFilter();
       filter.type = opts.filterType;
-      filter.frequency.setValueAtTime(opts.filterFreq, now);
+      filter.frequency.setValueAtTime(safeFilterFreq, now);
       src.connect(filter);
       filter.connect(gainNode);
     } else {
@@ -1164,8 +1217,13 @@ class WeaponSfxEngine {
     src.onended = () => {
       const idx = this.activeVoices.indexOf(voice);
       if (idx >= 0) this.activeVoices.splice(idx, 1);
-      src.disconnect();
-      gainNode.disconnect();
+      try {
+        src.disconnect();
+        if (filter) filter.disconnect();
+        gainNode.disconnect();
+      } catch {
+        // Already disconnected
+      }
     };
 
     src.start(now, trimOffset);
@@ -1193,8 +1251,13 @@ class WeaponSfxEngine {
     }
   ): void {
     const profile = resolveWeaponSfxProfile(weapon);
-    const charge = Math.max(0, Math.min(1, options?.chargeRatio ?? 0));
-    const step = ((comboStep % 3) + 3) % 3;
+    const rawCharge = options?.chargeRatio;
+    const charge =
+      typeof rawCharge === 'number' && Number.isFinite(rawCharge)
+        ? Math.max(0, Math.min(1, rawCharge))
+        : 0;
+    const safeComboStep = Number.isFinite(comboStep) ? Math.trunc(comboStep) : 0;
+    const step = ((safeComboStep % 3) + 3) % 3;
     const usesSignatureNonSlashSfx =
       weapon.behavior === 'summonWhip' ||
       weapon.weaponShape === 'whip' ||
@@ -1810,7 +1873,7 @@ class WeaponSfxEngine {
     if (!this.checkThrottle(`sfx:boss_phase:${phase}`, 260)) return;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
     const isPhase3 = phase === 3;
@@ -1940,7 +2003,7 @@ class WeaponSfxEngine {
     if (!this.checkThrottle('sfx:boss_telegraph_warn', 65)) return;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
     const durationSec = 0.08;
@@ -2004,7 +2067,7 @@ class WeaponSfxEngine {
     if (!this.checkThrottle(`sfx:synergy:${element}`, 95)) return;
 
     const ctx = this.ensureContext();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.masterGain || ctx.state !== 'running') return;
 
     const now = ctx.currentTime;
 

@@ -241,6 +241,14 @@ function runJudgePayload(payload) {
   const tStart = performance.now();
   const cases = [];
 
+  const logsRef = { list: [] };
+  const activeConsole = {
+    log: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    warn: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    info: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+    error: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
+  };
+
   let userTarget;
   try {
     const factory = new Function(
@@ -255,14 +263,7 @@ function runJudgePayload(payload) {
       'console',
       code + '\\n;return (typeof ' + funcName + ' !== "undefined" ? ' + funcName + ' : undefined);'
     );
-    const initLogs = [];
-    const initConsole = {
-      log: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
-      warn: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
-      info: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
-      error: (...a) => { if (initLogs.length < 30) initLogs.push(a.map(safeStringify).join(' ')); },
-    };
-    userTarget = factory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, initConsole);
+    userTarget = factory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, activeConsole);
     if (typeof userTarget !== 'function') {
       throw new Error('未找到函数或类 "' + funcName + '"，请保留默认签名。');
     }
@@ -279,6 +280,7 @@ function runJudgePayload(payload) {
           input: '编译/加载阶段',
           expected: '无语法错误并导出 ' + funcName,
           actual: '',
+          stdout: logsRef.list.length ? logsRef.list.join('\\n') : undefined,
           error: err && err.message ? err.message : String(err),
         },
       ],
@@ -289,35 +291,9 @@ function runJudgePayload(payload) {
   let hasRuntimeError = false;
   const tol = typeof judgeMeta.floatTolerance === 'number' ? judgeMeta.floatTolerance : 0;
 
-  // Bind a fresh console capture inside user execution via dynamic wrapper per case
-  const logsRef = { list: [] };
-  const activeConsole = {
-    log: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    warn: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    info: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-    error: (...a) => { if (logsRef.list.length < 40) logsRef.list.push(a.map(safeStringify).join(' ')); },
-  };
-  try {
-    const reboundFactory = new Function(
-      'ListNode',
-      'TreeNode',
-      '_Node',
-      'Node',
-      'buildList',
-      'listToArray',
-      'buildTree',
-      'treeToArray',
-      'console',
-      code + '\\n;return ' + funcName + ';'
-    );
-    userTarget = reboundFactory(ListNode, TreeNode, _Node, Node, buildList, listToArray, buildTree, treeToArray, activeConsole);
-  } catch {
-    // fallback to previously compiled userTarget
-  }
-
   for (let idx = 0; idx < testCases.length; idx++) {
     const tc = testCases[idx];
-    logsRef.list = [];
+    if (idx > 0) logsRef.list = [];
     const inputDisplay = tc.displayInput || tc.args.map(safeStringify).join(', ');
     const expectedDisplay = safeStringify(tc.expected);
 
@@ -493,7 +469,9 @@ function runJudgePayload(payload) {
           const root = buildTree(args[0]);
           userTarget(root);
           let hasLeft = false;
+          let steps = 0;
           for (let cur = root; cur; cur = cur.right) {
+            if (++steps > 10000) throw new Error('展开后的链表疑似存在环');
             if (cur.left !== null) {
               hasLeft = true;
               break;
@@ -614,7 +592,29 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
 
     const blob = new Blob([buildLeetCodeWorkerSource()], { type: 'application/javascript' });
     const workerUrl = URL.createObjectURL(blob);
-    const worker = new Worker(workerUrl);
+    let worker: Worker;
+    try {
+      worker = new Worker(workerUrl);
+    } catch (err) {
+      URL.revokeObjectURL(workerUrl);
+      resolve({
+        status: 'RE',
+        passedCount: 0,
+        totalCount: problem.testCases.length,
+        runtimeMs: 0,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: '沙箱初始化',
+            expected: '成功创建 Web Worker 沙箱',
+            actual: '',
+            error: err instanceof Error ? err.message : '无法创建 Web Worker 沙箱。',
+          },
+        ],
+      });
+      return;
+    }
 
     let settled = false;
     const cleanup = () => {
@@ -679,13 +679,36 @@ export function runLeetCodeJS(problem: LeetCodeProblem, userCode: string): Promi
       });
     };
 
-    worker.postMessage({
-      code: userCode,
-      funcName: problem.funcName,
-      judgeKind: problem.judgeKind,
-      judgeMeta: problem.judgeMeta ?? {},
-      testCases: problem.testCases,
-    });
+    try {
+      worker.postMessage({
+        code: userCode,
+        funcName: problem.funcName,
+        judgeKind: problem.judgeKind,
+        judgeMeta: problem.judgeMeta ?? {},
+        testCases: problem.testCases,
+      });
+    } catch (err) {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve({
+        status: 'RE',
+        passedCount: 0,
+        totalCount: problem.testCases.length,
+        runtimeMs: 0,
+        cases: [
+          {
+            index: 0,
+            passed: false,
+            input: '沙箱通信阶段',
+            expected: '正常向 Worker 投递判题任务',
+            actual: '',
+            error: err instanceof Error ? err.message : '向 Web Worker 投递任务失败。',
+          },
+        ],
+      });
+    }
   });
 }
 
@@ -851,6 +874,9 @@ export async function reviewLeetCodeSolution(
     '你是一位资深算法面试官与力扣导师。请用简洁中文评审用户的代码，严格只输出合法 JSON 对象（不要加 Markdown 代码块）：{"score":0-100整数,"summary":"一句总评","complexity":"时间与空间复杂度分析","strengths":["优点1","优点2"],"suggestions":["改进建议1","改进建议2"]}';
   const userPrompt = `题目：LC ${problem.id} ${problem.title} (${problem.enTitle})\n题意：${problem.statement}\n参考思路：${problem.solution.approach} (${problem.solution.complexity})\n语言：${langLabel}\n${judgeSummary}\n用户代码：\n${code}`;
 
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 22000);
+
   try {
     const provider = cfg?.provider || 'deepseek';
     let rawText = '';
@@ -861,6 +887,7 @@ export async function reviewLeetCodeSolution(
       const resp = await fetch(`${base}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
           generationConfig: { temperature: 0.2 },
@@ -881,6 +908,7 @@ export async function reviewLeetCodeSolution(
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
         },
+        signal: controller.signal,
         body: JSON.stringify({
           model,
           temperature: 0.2,
@@ -915,9 +943,17 @@ export async function reviewLeetCodeSolution(
     };
   } catch (err) {
     const fb = localFallback();
+    const reason =
+      err instanceof Error && err.name === 'AbortError'
+        ? '请求超时'
+        : err instanceof Error
+          ? err.message
+          : '网络受限';
     return {
       ...fb,
-      note: `远程 AI 接口调用失败（${err instanceof Error ? err.message : '网络受限'}），已自动切换为本地智能快评`,
+      note: `远程 AI 接口调用失败（${reason}），已自动切换为本地智能快评`,
     };
+  } finally {
+    window.clearTimeout(timeoutId);
   }
 }

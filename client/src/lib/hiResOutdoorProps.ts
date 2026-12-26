@@ -12,6 +12,7 @@ import {
 } from './pixelFoliageEngine';
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import { drawModularSpriteBottom, drawModularSpriteCentered } from './modularHdSprites';
+import { EDITION } from './editionConfig';
 
 // Offscreen cache for sculpted river-granite pond perimeter ring (0ms per-frame cost)
 const pondRimCache = new Map<string, HTMLCanvasElement>();
@@ -2051,7 +2052,7 @@ export function drawHiResYardScene(
   ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(siteTitle || '东东的小屋', 640, 317);
+  ctx.fillText(siteTitle || EDITION.appTitle, 640, 317);
   ctx.textBaseline = 'alphabetic';
 
   // Carved Arched-Panel Oak Front Door (x=596..684, y=348..492)
@@ -3521,7 +3522,11 @@ export function drawHiResPondScene(
 
   if (typeof document !== 'undefined') {
     let cachedRim = pondRimCache.get(rimCacheKey);
-    if (!cachedRim) {
+    if (cachedRim) {
+      pondRimCache.delete(rimCacheKey);
+      pondRimCache.set(rimCacheKey, cachedRim);
+      ctx.drawImage(cachedRim, 0, 0);
+    } else {
       cachedRim = document.createElement('canvas');
       cachedRim.width = HIRES_W;
       cachedRim.height = HIRES_H;
@@ -3529,14 +3534,25 @@ export function drawHiResPondScene(
       if (rctx) {
         rctx.imageSmoothingEnabled = false;
         paintPondStoneRim(rctx);
+        if (pondRimCache.size >= 16) {
+          const firstKey = pondRimCache.keys().next().value;
+          if (firstKey !== undefined) {
+            const evicted = pondRimCache.get(firstKey);
+            pondRimCache.delete(firstKey);
+            if (evicted) {
+              evicted.width = 0;
+              evicted.height = 0;
+            }
+          }
+        }
+        pondRimCache.set(rimCacheKey, cachedRim);
+        ctx.drawImage(cachedRim, 0, 0);
+      } else {
+        cachedRim.width = 0;
+        cachedRim.height = 0;
+        paintPondStoneRim(ctx);
       }
-      if (pondRimCache.size >= 16) {
-        const firstKey = pondRimCache.keys().next().value;
-        if (firstKey !== undefined) pondRimCache.delete(firstKey);
-      }
-      pondRimCache.set(rimCacheKey, cachedRim);
     }
-    ctx.drawImage(cachedRim, 0, 0);
   } else {
     paintPondStoneRim(ctx);
   }
@@ -4546,7 +4562,7 @@ export function drawHiResStationScene(
   ctx.font = 'bold 24px "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('东东森林站', 544, 301);
+  ctx.fillText(EDITION.isPureGame ? '绒谷森林站' : '东东森林站', 544, 301);
   ctx.textBaseline = 'alphabetic';
 
   // Hanging Antique Station Clock (cx=382, cy=362, r=18)

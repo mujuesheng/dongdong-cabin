@@ -28,33 +28,68 @@ function runStep(cmd, args, cwd, extraEnv = {}) {
     shell: process.platform === 'win32',
     env: { ...process.env, ...extraEnv },
   });
+  if (res.error) {
+    throw res.error;
+  }
   if (res.status !== 0) {
-    process.exit(res.status ?? 1);
+    const err = new Error(`Command failed (${res.status ?? 1}): ${cmd} ${args.join(' ')}`);
+    err.exitCode = res.status ?? 1;
+    throw err;
   }
 }
 
-console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
-const dataArgs = ['scripts/build-static-data.mjs', '--build'];
-if (includeUploads) dataArgs.push('--include-uploads');
-runStep('node', dataArgs, ROOT_DIR);
+try {
+  console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
+  const dataArgs = ['scripts/build-static-data.mjs', '--build'];
+  if (includeUploads) dataArgs.push('--include-uploads');
+  runStep('node', dataArgs, ROOT_DIR);
 
-console.log('=== [2/3] Building pure-static Vite bundle -> client/dist-static/ ===');
-runStep(npmCmd, ['run', 'build'], CLIENT_DIR, { VITE_STATIC_MODE: 'true' });
+  let buildErr = null;
+  try {
+    console.log('=== [2/3] Building pure-static Vite bundle -> client/dist-static/ ===');
+    runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
+      VITE_STATIC_MODE: 'true',
+      VITE_APP_TARGET: 'web',
+    });
 
-console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');
-const indexHtml = path.join(DIST_STATIC_DIR, 'index.html');
-if (fs.existsSync(indexHtml)) {
-  fs.copyFileSync(indexHtml, path.join(DIST_STATIC_DIR, '404.html'));
+    console.log('=== [3/3] Finalizing GitHub Pages SPA fallback, .nojekyll & optional CNAME ===');
+    const indexHtml = path.join(DIST_STATIC_DIR, 'index.html');
+    if (!fs.existsSync(DIST_STATIC_DIR) || !fs.existsSync(indexHtml)) {
+      throw new Error(
+        `[build-github] Expected static Vite output missing: ${indexHtml}`
+      );
+    }
+    fs.copyFileSync(indexHtml, path.join(DIST_STATIC_DIR, '404.html'));
+    fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
+
+    const cnameSrc = path.join(ROOT_DIR, 'CNAME');
+    if (fs.existsSync(cnameSrc)) {
+      fs.copyFileSync(cnameSrc, path.join(DIST_STATIC_DIR, 'CNAME'));
+      console.log('[build-github] Copied custom domain CNAME into client/dist-static/CNAME');
+    }
+  } catch (err) {
+    buildErr = err;
+  } finally {
+    // Clean temporary generated files in client/public so local `npm run build` (Express mode) stays lean
+    try {
+      runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+    } catch (cleanErr) {
+      console.error(
+        '[build-github] Cleanup failed:',
+        cleanErr instanceof Error ? cleanErr.message : cleanErr
+      );
+      if (!buildErr) {
+        buildErr = cleanErr;
+      }
+    }
+  }
+
+  if (buildErr) {
+    throw buildErr;
+  }
+
+  console.log('\n✅ Pure-static GitHub Pages build ready at: client/dist-static/');
+} catch (err) {
+  console.error('[build-github] Build failed:', err instanceof Error ? err.message : err);
+  process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);
 }
-fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
-
-const cnameSrc = path.join(ROOT_DIR, 'CNAME');
-if (fs.existsSync(cnameSrc)) {
-  fs.copyFileSync(cnameSrc, path.join(DIST_STATIC_DIR, 'CNAME'));
-  console.log('[build-github] Copied custom domain CNAME into client/dist-static/CNAME');
-}
-
-// Clean temporary generated files in client/public so local `npm run build` (Express mode) stays lean
-runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
-
-console.log('\n✅ Pure-static GitHub Pages build ready at: client/dist-static/');

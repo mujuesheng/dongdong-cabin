@@ -1,6 +1,7 @@
 import { bevelRect, hash2d, shadeHex } from './pixelRenderer';
 import { drawHdSceneBackdrop } from './hdSceneBackdrop';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { EDITION } from './editionConfig';
 
 export const ARCADE_W = 1280;
 export const ARCADE_H = 720;
@@ -565,7 +566,11 @@ function drawStationHighlight(
 // ============================================================================
 
 const FEATURED_CANDIDATE_STATIONS: readonly ArcadeStationDef[] = ARCADE_STATIONS.filter(
-  (s) => s.id !== 'exit_loft' && s.id !== 'hub_kiosk'
+  (s) =>
+    s.id !== 'exit_loft' &&
+    s.id !== 'hub_kiosk' &&
+    (EDITION.hasStudyFeatures ||
+      (s.id !== 'demidovich' && s.id !== 'leetcode100' && s.id !== 'csquiz'))
 );
 
 let cachedFeaturedDayStamp = -1;
@@ -678,11 +683,16 @@ function drawFeaturedCabinetCrown(
 
 let cachedStaticBackdrop: HTMLCanvasElement | null = null;
 
-function buildStaticArcadeBackdrop(): HTMLCanvasElement {
+function buildStaticArcadeBackdrop(): HTMLCanvasElement | null {
   const c = document.createElement('canvas');
   c.width = ARCADE_W;
   c.height = ARCADE_H;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d');
+  if (!ctx) {
+    c.width = 0;
+    c.height = 0;
+    return null;
+  }
   ctx.imageSmoothingEnabled = false;
 
   // 1. Coffered Dark Walnut Ceiling (y: 0..42)
@@ -1167,19 +1177,25 @@ function drawArcadeMarqueeBanner(ctx: CanvasRenderingContext2D, timeSec: number)
   const shimmer = 0.85 + 0.15 * Math.sin(timeSec * 5);
   const mcx = Math.round(mx + mw / 2);
 
+  const gameCount = EDITION.hasStudyFeatures ? 29 : 25;
+  const marqueeEnTitle = EDITION.isPureGame
+    ? `★  FURRY PIXEL ARCADE  ·  ${gameCount} GAMES  ★`
+    : `★  DONGDONG PIXEL ARCADE  ·  ${gameCount} GAMES  ★`;
+  const marqueeZhTitle = EDITION.isPureGame ? '福 瑞 像 素 游 艺 厅' : '东 东 像 素 游 艺 厅';
+
   ctx.font = '900 11px "Courier New", monospace';
   ctx.fillStyle = '#082f49';
-  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  29 GAMES  ★', mcx + 1, my + 26);
+  ctx.fillText(marqueeEnTitle, mcx + 1, my + 26);
   ctx.globalAlpha = shimmer;
   ctx.fillStyle = '#67e8f9';
-  ctx.fillText('★  DONGDONG PIXEL ARCADE  ·  29 GAMES  ★', mcx, my + 25);
+  ctx.fillText(marqueeEnTitle, mcx, my + 25);
   ctx.globalAlpha = 1;
 
   ctx.font = '900 22px "Microsoft YaHei", "PingFang SC", sans-serif';
   ctx.fillStyle = '#3b0764';
-  ctx.fillText('东 东 像 素 游 艺 厅', mcx + 2, my + 48);
+  ctx.fillText(marqueeZhTitle, mcx + 2, my + 48);
   ctx.fillStyle = '#fde047';
-  ctx.fillText('东 东 像 素 游 艺 厅', mcx, my + 46);
+  ctx.fillText(marqueeZhTitle, mcx, my + 46);
   ctx.restore();
 }
 
@@ -2570,7 +2586,12 @@ export type ArcadeDepthLayer = 'upper' | 'mid' | 'lower';
 
 const BACK_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'back');
 const MID_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'mid');
-const FRONT_STATIONS = ARCADE_STATIONS.filter((s) => s.tier === 'front');
+const FRONT_STATIONS = ARCADE_STATIONS.filter(
+  (s) =>
+    s.tier === 'front' &&
+    (EDITION.hasStudyFeatures ||
+      (s.id !== 'demidovich' && s.id !== 'leetcode100' && s.id !== 'csquiz'))
+);
 
 export const ARCADE_TROPHY_KIOSK_STATION: ArcadeStationDef = {
   id: 'champion_trophy_kiosk',
@@ -2654,7 +2675,9 @@ export function renderArcadeHallScene(
     if (!cachedStaticBackdrop) {
       cachedStaticBackdrop = buildStaticArcadeBackdrop();
     }
-    ctx.drawImage(cachedStaticBackdrop, 0, 0);
+    if (cachedStaticBackdrop) {
+      ctx.drawImage(cachedStaticBackdrop, 0, 0);
+    }
 
     // Animated neon wall molding, marquee banner & hanging starlight lanterns (already painted in HD outer_arcade!)
     drawNeonWallMolding(ctx, timeSec);

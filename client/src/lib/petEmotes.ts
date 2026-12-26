@@ -5,6 +5,7 @@
 
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
+import { EDITION } from './editionConfig';
 
 export type PetEmoteZone =
   | 'pond'
@@ -25,10 +26,10 @@ const ZONE_EMOTES: Record<PetEmoteZone, readonly string[]> = {
   station: ['呜呜~小火车!', '下一站去哪?', '想喝草莓奶!'],
   hotspring: ['温泉暖呼呼~', '樱花飘头上!', '星星在眨眼!'],
   market: ['豚骨拉面好香!', '抽个大隐藏!', '想要三色团子!'],
-  living: ['烤火真暖和~', '一起看笔记!', '跟着音乐摇摆~'],
+  living: ['烤火真暖和~', EDITION.isPureGame ? '一起听音乐!' : '一起看笔记!', '跟着音乐摇摆~'],
   loft: ['带我一起玩!', '奖杯闪闪发光!', '404门好神秘...'],
   sunroom: ['花朵全开啦!', '下午茶时间~', '阳光好舒服!'],
-  arcade: ['我也要投币玩!', '赛车冲鸭冲鸭!', '主人刷题加油~'],
+  arcade: ['我也要投币玩!', '赛车冲鸭冲鸭!', EDITION.isPureGame ? '主人通关加油~' : '主人刷题加油~'],
 };
 
 const SKY_EMOTES: Record<SkyMode, readonly string[]> = {

@@ -299,6 +299,13 @@ function drawPixelStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, si
  * Lightweight, zero-allocation hot path, strictly zero `ctx.shadowBlur`.
  */
 export class WorldInteractionVfxManager {
+  private static readonly MAX_PARTICLES = 160;
+  private static readonly MAX_RINGS = 32;
+  private static readonly MAX_COIN_ARCS = 8;
+  private static readonly MAX_FOUNTAIN_SURGES = 8;
+  private static readonly MAX_SKIPPING_STONES = 8;
+  private static readonly MAX_CAR_FLASHES = 8;
+
   private particles: FloatingParticle[] = [];
   private rings: ExpandingRing[] = [];
   private coinArcs: CoinArcFx[] = [];
@@ -307,6 +314,13 @@ export class WorldInteractionVfxManager {
   private carFlashes: CarFlashFx[] = [];
   private pills: FloatingFeedbackPill[] = [];
   private ambientAccum = 0;
+
+  private pushCapped<T>(arr: T[], item: T, max: number): void {
+    while (arr.length >= max) {
+      arr.shift();
+    }
+    arr.push(item);
+  }
 
   public clear(): void {
     this.particles = [];
@@ -319,53 +333,69 @@ export class WorldInteractionVfxManager {
   }
 
   public spawnCarWelcomeLight(carX: number, carY: number, pillText?: string): void {
-    this.carFlashes.push({ x: carX, y: carY, elapsed: 0, duration: 2.2 });
+    this.pushCapped(
+      this.carFlashes,
+      { x: carX, y: carY, elapsed: 0, duration: 2.2 },
+      WorldInteractionVfxManager.MAX_CAR_FLASHES
+    );
     // Twin musical horn acoustic rings ("哔哔!")
     for (let i = 0; i < 2; i++) {
-      this.rings.push({
-        x: carX - 24,
-        y: carY - 12,
-        rx: 5,
-        ry: 5,
-        maxRx: 36 + i * 12,
-        life: -i * 0.22,
-        maxLife: 0.72,
-        color: '#fde047',
-        lineWidth: 1.5,
-      });
+      this.pushCapped(
+        this.rings,
+        {
+          x: carX - 24,
+          y: carY - 12,
+          rx: 5,
+          ry: 5,
+          maxRx: 36 + i * 12,
+          life: -i * 0.22,
+          maxLife: 0.72,
+          color: '#fde047',
+          lineWidth: 1.5,
+        },
+        WorldInteractionVfxManager.MAX_RINGS
+      );
     }
     // Violet-gold starlight welcome sparkles + tiny tailpipe puffs
     for (let i = 0; i < 16; i++) {
       const ang = -Math.PI * 0.15 - Math.random() * Math.PI * 0.7;
       const spd = 28 + Math.random() * 50;
-      this.particles.push({
-        kind: i % 3 === 0 ? 'note' : 'star',
-        x: carX + (Math.random() - 0.5) * 48,
-        y: carY - 14 + (Math.random() - 0.5) * 10,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 8,
-        gravity: 22,
-        life: 0,
-        maxLife: 0.85 + Math.random() * 0.4,
-        size: 2,
-        color: i % 2 === 0 ? '#fde047' : '#c084fc',
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: i % 3 === 0 ? 'note' : 'star',
+          x: carX + (Math.random() - 0.5) * 48,
+          y: carY - 14 + (Math.random() - 0.5) * 10,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 8,
+          gravity: 22,
+          life: 0,
+          maxLife: 0.85 + Math.random() * 0.4,
+          size: 2,
+          color: i % 2 === 0 ? '#fde047' : '#c084fc',
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     for (let i = 0; i < 4; i++) {
-      this.particles.push({
-        kind: 'steam',
-        x: carX + 34 + i * 2,
-        y: carY - 4,
-        vx: 16 + Math.random() * 14,
-        vy: -8 - Math.random() * 8,
-        gravity: -2,
-        life: 0,
-        maxLife: 0.75,
-        size: 3,
-        color: '#e2e8f0',
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: 'steam',
+          x: carX + 34 + i * 2,
+          y: carY - 4,
+          vx: 16 + Math.random() * 14,
+          vy: -8 - Math.random() * 8,
+          gravity: -2,
+          life: 0,
+          maxLife: 0.75,
+          size: 3,
+          color: '#e2e8f0',
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     if (pillText) {
       this.spawnFeedbackPill(carX, carY - 34, pillText, '#fde047');
@@ -387,117 +417,149 @@ export class WorldInteractionVfxManager {
   }
 
   public spawnCoinToss(fromX: number, fromY: number, basinX: number, basinY: number): void {
-    this.coinArcs.push({
-      startX: fromX,
-      startY: fromY - 24,
-      endX: basinX,
-      endY: basinY,
-      peakH: 48,
-      elapsed: 0,
-      duration: 0.72,
-      splashed: false,
-    });
+    this.pushCapped(
+      this.coinArcs,
+      {
+        startX: fromX,
+        startY: fromY - 24,
+        endX: basinX,
+        endY: basinY,
+        peakH: 48,
+        elapsed: 0,
+        duration: 0.72,
+        splashed: false,
+      },
+      WorldInteractionVfxManager.MAX_COIN_ARCS
+    );
     this.spawnFeedbackPill(basinX, basinY - 38, '✦ 许愿币入池！✦', '#fde047');
   }
 
   public spawnFountainSurge(x: number, y: number): void {
-    this.fountainSurges.push({ x, y, elapsed: 0, duration: 2.6 });
-    this.rings.push({
-      x,
-      y: y + 2,
-      rx: 6,
-      ry: 2,
-      maxRx: 34,
-      life: 0,
-      maxLife: 0.75,
-      color: 'rgba(186, 230, 253, 0.9)',
-      lineWidth: 1.5,
-    });
+    this.pushCapped(
+      this.fountainSurges,
+      { x, y, elapsed: 0, duration: 2.6 },
+      WorldInteractionVfxManager.MAX_FOUNTAIN_SURGES
+    );
+    this.pushCapped(
+      this.rings,
+      {
+        x,
+        y: y + 2,
+        rx: 6,
+        ry: 2,
+        maxRx: 34,
+        life: 0,
+        maxLife: 0.75,
+        color: 'rgba(186, 230, 253, 0.9)',
+        lineWidth: 1.5,
+      },
+      WorldInteractionVfxManager.MAX_RINGS
+    );
     for (let i = 0; i < 14; i++) {
       const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.1;
       const spd = 48 + Math.random() * 58;
-      this.particles.push({
-        kind: i % 3 === 0 ? 'star' : 'droplet',
-        x: x + (Math.random() - 0.5) * 8,
-        y: y - 4,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        gravity: i % 3 === 0 ? 18 : 145,
-        life: 0,
-        maxLife: 0.75 + Math.random() * 0.45,
-        size: i % 3 === 0 ? 2 : 2,
-        color: i % 3 === 0 ? '#fef08a' : '#7dd3fc',
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: i % 3 === 0 ? 'star' : 'droplet',
+          x: x + (Math.random() - 0.5) * 8,
+          y: y - 4,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          gravity: i % 3 === 0 ? 18 : 145,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.45,
+          size: i % 3 === 0 ? 2 : 2,
+          color: i % 3 === 0 ? '#fef08a' : '#7dd3fc',
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
   }
 
   public spawnBellWave(x: number, y: number, label = '♪ 叮当——'): void {
     for (let i = 0; i < 3; i++) {
-      this.rings.push({
-        x,
-        y,
-        rx: 4 + i * 4,
-        ry: 4 + i * 4,
-        maxRx: 44 + i * 12,
-        life: -i * 0.14,
-        maxLife: 0.85,
-        color: 'rgba(253, 224, 71, 0.88)',
-        lineWidth: 1.6,
-      });
+      this.pushCapped(
+        this.rings,
+        {
+          x,
+          y,
+          rx: 4 + i * 4,
+          ry: 4 + i * 4,
+          maxRx: 44 + i * 12,
+          life: -i * 0.14,
+          maxLife: 0.85,
+          color: 'rgba(253, 224, 71, 0.88)',
+          lineWidth: 1.6,
+        },
+        WorldInteractionVfxManager.MAX_RINGS
+      );
     }
     for (let i = 0; i < 6; i++) {
-      this.particles.push({
-        kind: 'note',
-        x: x + (Math.random() - 0.5) * 16,
-        y: y - 4,
-        vx: (Math.random() - 0.5) * 28,
-        vy: -26 - Math.random() * 20,
-        gravity: -4,
-        life: 0,
-        maxLife: 1.2 + Math.random() * 0.5,
-        size: 2,
-        color: NOTE_COLORS[i % NOTE_COLORS.length],
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: 'note',
+          x: x + (Math.random() - 0.5) * 16,
+          y: y - 4,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -26 - Math.random() * 20,
+          gravity: -4,
+          life: 0,
+          maxLife: 1.2 + Math.random() * 0.5,
+          size: 2,
+          color: NOTE_COLORS[i % NOTE_COLORS.length],
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     this.spawnFeedbackPill(x, y - 22, label, '#fde047');
   }
 
   public spawnPetalShower(x: number, y: number, count = 22, label = '✦ 花瓣纷纷落下～'): void {
     for (let i = 0; i < count; i++) {
-      this.particles.push({
-        kind: 'petal',
-        x: x + (Math.random() - 0.5) * 74,
-        y: y - 34 + (Math.random() - 0.5) * 28,
-        vx: -14 + Math.random() * 34,
-        vy: 14 + Math.random() * 18,
-        gravity: 5,
-        life: 0,
-        maxLife: 1.8 + Math.random() * 1.1,
-        size: 2,
-        color: PETAL_COLORS[i % PETAL_COLORS.length],
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: 'petal',
+          x: x + (Math.random() - 0.5) * 74,
+          y: y - 34 + (Math.random() - 0.5) * 28,
+          vx: -14 + Math.random() * 34,
+          vy: 14 + Math.random() * 18,
+          gravity: 5,
+          life: 0,
+          maxLife: 1.8 + Math.random() * 1.1,
+          size: 2,
+          color: PETAL_COLORS[i % PETAL_COLORS.length],
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     this.spawnFeedbackPill(x, y - 46, label, '#fbcfe8');
   }
 
   public spawnHeartBurst(x: number, y: number, count = 6, label?: string): void {
     for (let i = 0; i < count; i++) {
-      this.particles.push({
-        kind: i % 2 === 0 ? 'heart' : 'star',
-        x: x + (Math.random() - 0.5) * 24,
-        y: y - 24 + (Math.random() - 0.5) * 10,
-        vx: (Math.random() - 0.5) * 24,
-        vy: -24 - Math.random() * 24,
-        gravity: -3,
-        life: 0,
-        maxLife: 1.0 + Math.random() * 0.45,
-        size: 2,
-        color: i % 2 === 0 ? '#fb7185' : '#fde047',
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: i % 2 === 0 ? 'heart' : 'star',
+          x: x + (Math.random() - 0.5) * 24,
+          y: y - 24 + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 24,
+          vy: -24 - Math.random() * 24,
+          gravity: -3,
+          life: 0,
+          maxLife: 1.0 + Math.random() * 0.45,
+          size: 2,
+          color: i % 2 === 0 ? '#fb7185' : '#fde047',
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     if (label) {
       this.spawnFeedbackPill(x, y - 44, label, '#fda4af');
@@ -505,64 +567,80 @@ export class WorldInteractionVfxManager {
   }
 
   public spawnSkipStone(startX: number, waterY: number, dir: -1 | 1): void {
-    this.skippingStones.push({
-      startX,
-      y: waterY,
-      dir,
-      elapsed: 0,
-      duration: 1.45,
-      lastBounceIdx: -1,
-    });
+    this.pushCapped(
+      this.skippingStones,
+      {
+        startX,
+        y: waterY,
+        dir,
+        elapsed: 0,
+        duration: 1.45,
+        lastBounceIdx: -1,
+      },
+      WorldInteractionVfxManager.MAX_SKIPPING_STONES
+    );
     this.spawnFeedbackPill(startX + dir * 48, waterY - 24, '◆ 啪嗒×4 漂亮水漂！', '#7dd3fc');
   }
 
   public spawnTideSplash(x: number, y: number, label = '✦ 晶莹浪花溅起！'): void {
-    this.rings.push({
-      x,
-      y: y + 2,
-      rx: 4,
-      ry: 1.8,
-      maxRx: 28,
-      life: 0,
-      maxLife: 0.65,
-      color: 'rgba(125, 211, 252, 0.9)',
-      lineWidth: 1.4,
-    });
+    this.pushCapped(
+      this.rings,
+      {
+        x,
+        y: y + 2,
+        rx: 4,
+        ry: 1.8,
+        maxRx: 28,
+        life: 0,
+        maxLife: 0.65,
+        color: 'rgba(125, 211, 252, 0.9)',
+        lineWidth: 1.4,
+      },
+      WorldInteractionVfxManager.MAX_RINGS
+    );
     for (let i = 0; i < 12; i++) {
       const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
       const spd = 34 + Math.random() * 44;
-      this.particles.push({
-        kind: i === 0 ? 'crab' : 'droplet',
-        x: x + (Math.random() - 0.5) * 10,
-        y: y - 2,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        gravity: 130,
-        life: 0,
-        maxLife: 0.65 + Math.random() * 0.35,
-        size: 2,
-        color: i === 0 ? '#fb7185' : '#38bdf8',
-        phase: 0,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: i === 0 ? 'crab' : 'droplet',
+          x: x + (Math.random() - 0.5) * 10,
+          y: y - 2,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          gravity: 130,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.35,
+          size: 2,
+          color: i === 0 ? '#fb7185' : '#38bdf8',
+          phase: 0,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     this.spawnFeedbackPill(x, y - 30, label, '#7dd3fc');
   }
 
   public spawnWarmEmbers(x: number, y: number, count = 8, label?: string): void {
     for (let i = 0; i < count; i++) {
-      this.particles.push({
-        kind: 'ember',
-        x: x + (Math.random() - 0.5) * 26,
-        y: y - 10,
-        vx: (Math.random() - 0.5) * 16,
-        vy: -22 - Math.random() * 24,
-        gravity: -4,
-        life: 0,
-        maxLife: 0.9 + Math.random() * 0.55,
-        size: 2,
-        color: i % 2 === 0 ? '#fb923c' : '#fde047',
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: 'ember',
+          x: x + (Math.random() - 0.5) * 26,
+          y: y - 10,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -22 - Math.random() * 24,
+          gravity: -4,
+          life: 0,
+          maxLife: 0.9 + Math.random() * 0.55,
+          size: 2,
+          color: i % 2 === 0 ? '#fb923c' : '#fde047',
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     if (label) {
       this.spawnFeedbackPill(x, y - 42, label, '#fdba74');
@@ -573,19 +651,23 @@ export class WorldInteractionVfxManager {
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.3;
       const spd = 28 + Math.random() * 34;
-      this.particles.push({
-        kind: 'star',
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 8,
-        gravity: 20,
-        life: 0,
-        maxLife: 0.65 + Math.random() * 0.35,
-        size: 2,
-        color,
-        phase: Math.random() * 6.28,
-      });
+      this.pushCapped(
+        this.particles,
+        {
+          kind: 'star',
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 8,
+          gravity: 20,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.35,
+          size: 2,
+          color,
+          phase: Math.random() * 6.28,
+        },
+        WorldInteractionVfxManager.MAX_PARTICLES
+      );
     }
     if (label) {
       this.spawnFeedbackPill(x, y - 34, label, color);
@@ -594,85 +676,108 @@ export class WorldInteractionVfxManager {
 
   /** Advance active VFX + emit gentle ambient particles while a persistent pose is active. */
   public update(dt: number, activeAction: WorldPlayerActionState | null): void {
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    const safeDt = Math.min(0.05, dt);
+
     // 1. Emit continuous gentle ambient particles for persistent poses
     if (activeAction) {
-      this.ambientAccum += dt;
+      this.ambientAccum += safeDt;
       if (activeAction.kind === 'sip_tea' && this.ambientAccum >= 0.42) {
         this.ambientAccum = 0;
         const dir = activeAction.facing === 'right' ? 1 : -1;
-        this.particles.push({
-          kind: 'steam',
-          x: activeAction.x + dir * 9 + (Math.random() - 0.5) * 3,
-          y: activeAction.y - 20,
-          vx: (Math.random() - 0.5) * 6,
-          vy: -15 - Math.random() * 8,
-          gravity: -2,
-          life: 0,
-          maxLife: 1.0,
-          size: 2,
-          color: '#ffffff',
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: 'steam',
+            x: activeAction.x + dir * 9 + (Math.random() - 0.5) * 3,
+            y: activeAction.y - 20,
+            vx: (Math.random() - 0.5) * 6,
+            vy: -15 - Math.random() * 8,
+            gravity: -2,
+            life: 0,
+            maxLife: 1.0,
+            size: 2,
+            color: '#ffffff',
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       } else if (activeAction.kind === 'warm_hands' && this.ambientAccum >= 0.28) {
         this.ambientAccum = 0;
-        this.particles.push({
-          kind: 'ember',
-          x: activeAction.x + (Math.random() - 0.5) * 24,
-          y: activeAction.y - 16,
-          vx: (Math.random() - 0.5) * 12,
-          vy: -18 - Math.random() * 14,
-          gravity: -4,
-          life: 0,
-          maxLife: 0.85,
-          size: 1.5,
-          color: Math.random() > 0.4 ? '#fb923c' : '#fde047',
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: 'ember',
+            x: activeAction.x + (Math.random() - 0.5) * 24,
+            y: activeAction.y - 16,
+            vx: (Math.random() - 0.5) * 12,
+            vy: -18 - Math.random() * 14,
+            gravity: -4,
+            life: 0,
+            maxLife: 0.85,
+            size: 1.5,
+            color: Math.random() > 0.4 ? '#fb923c' : '#fde047',
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       } else if (activeAction.kind === 'dance_groove' && this.ambientAccum >= 0.45) {
         this.ambientAccum = 0;
-        this.particles.push({
-          kind: 'note',
-          x: activeAction.x + (Math.random() - 0.5) * 20,
-          y: activeAction.y - 36,
-          vx: (Math.random() - 0.5) * 16,
-          vy: -22 - Math.random() * 12,
-          gravity: -3,
-          life: 0,
-          maxLife: 1.15,
-          size: 2,
-          color: NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)],
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: 'note',
+            x: activeAction.x + (Math.random() - 0.5) * 20,
+            y: activeAction.y - 36,
+            vx: (Math.random() - 0.5) * 16,
+            vy: -22 - Math.random() * 12,
+            gravity: -3,
+            life: 0,
+            maxLife: 1.15,
+            size: 2,
+            color: NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)],
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       } else if (activeAction.kind === 'soak_bath' && this.ambientAccum >= 0.34) {
         this.ambientAccum = 0;
-        this.particles.push({
-          kind: 'steam',
-          x: activeAction.x + (Math.random() - 0.5) * 28,
-          y: activeAction.y - 10,
-          vx: (Math.random() - 0.5) * 8,
-          vy: -14 - Math.random() * 10,
-          gravity: -2,
-          life: 0,
-          maxLife: 1.25,
-          size: 3,
-          color: '#f8fafc',
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: 'steam',
+            x: activeAction.x + (Math.random() - 0.5) * 28,
+            y: activeAction.y - 10,
+            vx: (Math.random() - 0.5) * 8,
+            vy: -14 - Math.random() * 10,
+            gravity: -2,
+            life: 0,
+            maxLife: 1.25,
+            size: 3,
+            color: '#f8fafc',
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       } else if (activeAction.kind === 'telescope_peek' && this.ambientAccum >= 0.48) {
         this.ambientAccum = 0;
-        this.particles.push({
-          kind: 'star',
-          x: activeAction.x + (Math.random() - 0.5) * 26,
-          y: activeAction.y - 38 + (Math.random() - 0.5) * 12,
-          vx: (Math.random() - 0.5) * 10,
-          vy: -12 - Math.random() * 10,
-          gravity: 0,
-          life: 0,
-          maxLife: 0.95,
-          size: 2,
-          color: Math.random() > 0.5 ? '#fde047' : '#7dd3fc',
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: 'star',
+            x: activeAction.x + (Math.random() - 0.5) * 26,
+            y: activeAction.y - 38 + (Math.random() - 0.5) * 12,
+            vx: (Math.random() - 0.5) * 10,
+            vy: -12 - Math.random() * 10,
+            gravity: 0,
+            life: 0,
+            maxLife: 0.95,
+            size: 2,
+            color: Math.random() > 0.5 ? '#fde047' : '#7dd3fc',
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       }
     } else {
       this.ambientAccum = 0;
@@ -681,7 +786,7 @@ export class WorldInteractionVfxManager {
     // 2. Coin arcs -> trigger fountain surge on landing
     for (let i = this.coinArcs.length - 1; i >= 0; i--) {
       const c = this.coinArcs[i];
-      c.elapsed += dt;
+      c.elapsed += safeDt;
       if (c.elapsed >= c.duration) {
         if (!c.splashed) {
           c.splashed = true;
@@ -694,23 +799,27 @@ export class WorldInteractionVfxManager {
     // 3. Fountain surges emit glittering aqua droplets while active
     for (let i = this.fountainSurges.length - 1; i >= 0; i--) {
       const f = this.fountainSurges[i];
-      f.elapsed += dt;
-      if (Math.random() < dt * 16) {
+      f.elapsed += safeDt;
+      if (Math.random() < safeDt * 16) {
         const ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.65;
         const spd = 46 + Math.random() * 40;
-        this.particles.push({
-          kind: Math.random() < 0.25 ? 'star' : 'droplet',
-          x: f.x + (Math.random() - 0.5) * 6,
-          y: f.y - 12,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          gravity: 135,
-          life: 0,
-          maxLife: 0.68,
-          size: 2,
-          color: Math.random() < 0.3 ? '#fef08a' : '#bae6fd',
-          phase: Math.random() * 6.28,
-        });
+        this.pushCapped(
+          this.particles,
+          {
+            kind: Math.random() < 0.25 ? 'star' : 'droplet',
+            x: f.x + (Math.random() - 0.5) * 6,
+            y: f.y - 12,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            gravity: 135,
+            life: 0,
+            maxLife: 0.68,
+            size: 2,
+            color: Math.random() < 0.3 ? '#fef08a' : '#bae6fd',
+            phase: Math.random() * 6.28,
+          },
+          WorldInteractionVfxManager.MAX_PARTICLES
+        );
       }
       if (f.elapsed >= f.duration) {
         this.fountainSurges.splice(i, 1);
@@ -720,23 +829,27 @@ export class WorldInteractionVfxManager {
     // 4. Skipping stones -> 4 bouncing ripples across water
     for (let i = this.skippingStones.length - 1; i >= 0; i--) {
       const s = this.skippingStones[i];
-      s.elapsed += dt;
+      s.elapsed += safeDt;
       const p = Math.min(1, s.elapsed / s.duration);
       const bounceIdx = Math.min(3, Math.floor(p * 4));
       if (bounceIdx > s.lastBounceIdx) {
         s.lastBounceIdx = bounceIdx;
         const bx = s.startX + s.dir * (24 + bounceIdx * 28);
-        this.rings.push({
-          x: bx,
-          y: s.y,
-          rx: 3,
-          ry: 1.4,
-          maxRx: 22 - bounceIdx * 2,
-          life: 0,
-          maxLife: 0.65,
-          color: 'rgba(186, 230, 253, 0.9)',
-          lineWidth: 1.3,
-        });
+        this.pushCapped(
+          this.rings,
+          {
+            x: bx,
+            y: s.y,
+            rx: 3,
+            ry: 1.4,
+            maxRx: 22 - bounceIdx * 2,
+            life: 0,
+            maxLife: 0.65,
+            color: 'rgba(186, 230, 253, 0.9)',
+            lineWidth: 1.3,
+          },
+          WorldInteractionVfxManager.MAX_RINGS
+        );
       }
       if (s.elapsed >= s.duration) {
         this.skippingStones.splice(i, 1);
@@ -746,23 +859,23 @@ export class WorldInteractionVfxManager {
     // 5. Update particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
-      pt.life += dt;
+      pt.life += safeDt;
       if (pt.life >= pt.maxLife) {
         this.particles.splice(i, 1);
         continue;
       }
-      pt.vy += pt.gravity * dt;
-      pt.x += pt.vx * dt;
+      pt.vy += pt.gravity * safeDt;
+      pt.x += pt.vx * safeDt;
       if (pt.kind === 'petal' || pt.kind === 'steam') {
-        pt.x += Math.sin(pt.life * 4.5 + pt.phase) * 14 * dt;
+        pt.x += Math.sin(pt.life * 4.5 + pt.phase) * 14 * safeDt;
       }
-      pt.y += pt.vy * dt;
+      pt.y += pt.vy * safeDt;
     }
 
     // 6. Update rings
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
-      r.life += dt;
+      r.life += safeDt;
       if (r.life >= r.maxLife) {
         this.rings.splice(i, 1);
       }
@@ -771,7 +884,7 @@ export class WorldInteractionVfxManager {
     // 6b. Update car welcome headlight & double-flash hazards
     for (let i = this.carFlashes.length - 1; i >= 0; i--) {
       const cf = this.carFlashes[i];
-      cf.elapsed += dt;
+      cf.elapsed += safeDt;
       if (cf.elapsed >= cf.duration) {
         this.carFlashes.splice(i, 1);
       }
@@ -780,7 +893,7 @@ export class WorldInteractionVfxManager {
     // 7. Update floating pills
     for (let i = this.pills.length - 1; i >= 0; i--) {
       const pl = this.pills[i];
-      pl.elapsed += dt;
+      pl.elapsed += safeDt;
       if (pl.elapsed >= pl.duration) {
         this.pills.splice(i, 1);
       }

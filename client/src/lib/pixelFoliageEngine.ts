@@ -549,11 +549,33 @@ function getCachedEntry(key: string): CachedSpriteEntry | undefined {
   return hit;
 }
 
+function releaseSpriteEntry(entry: CachedSpriteEntry | undefined): void {
+  if (!entry) return;
+  if (entry.layers) {
+    for (let i = 0; i < entry.layers.length; i++) {
+      const layerCanvas = entry.layers[i];
+      if (layerCanvas) {
+        layerCanvas.width = 0;
+        layerCanvas.height = 0;
+      }
+    }
+  }
+  entry.canvas.width = 0;
+  entry.canvas.height = 0;
+}
+
 function setCachedEntry(key: string, entry: CachedSpriteEntry): void {
+  const existing = foliageCache.get(key);
+  if (existing && existing !== entry) {
+    foliageCache.delete(key);
+    releaseSpriteEntry(existing);
+  }
   if (foliageCache.size >= MAX_FOLIAGE_CACHE) {
     const oldestKey = foliageCache.keys().next().value;
     if (oldestKey !== undefined) {
+      const evicted = foliageCache.get(oldestKey);
       foliageCache.delete(oldestKey);
+      releaseSpriteEntry(evicted);
     }
   }
   foliageCache.set(key, entry);

@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Router } from 'express';
-import { db } from '../db.js';
+import { db, UPLOADS_DIR } from '../db.js';
 import { isAdminRequest, requireAdmin } from '../auth.js';
 
 const router = Router();
@@ -185,10 +187,37 @@ router.put('/:id', requireAdmin, (req, res) => {
 
 router.delete('/:id', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
-  const result = db.prepare('DELETE FROM games WHERE id = ?').run(id);
-  if (result.changes === 0) {
+  const existing = db.prepare('SELECT id, screenshot_resource_id FROM games WHERE id = ?').get(id);
+  if (!existing) {
     return res.status(404).json({ error: '游戏记录不存在' });
   }
+
+  db.prepare('DELETE FROM games WHERE id = ?').run(id);
+
+  if (existing.screenshot_resource_id) {
+    const otherRef = db
+      .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
+      .get(existing.screenshot_resource_id);
+    if (!otherRef) {
+      const resRow = db
+        .prepare('SELECT id, stored_name, is_inline_asset FROM resources WHERE id = ?')
+        .get(existing.screenshot_resource_id);
+      if (resRow && resRow.is_inline_asset === 1) {
+        db.prepare('DELETE FROM resources WHERE id = ?').run(resRow.id);
+        if (resRow.stored_name) {
+          const filePath = path.join(UPLOADS_DIR, path.basename(resRow.stored_name));
+          try {
+            if (fs.existsSync(filePath)) {
+              fs.unlinkSync(filePath);
+            }
+          } catch {
+            // Ignore unlink race
+          }
+        }
+      }
+    }
+  }
+
   res.json({ ok: true });
 });
 

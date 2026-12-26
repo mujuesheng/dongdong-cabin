@@ -482,7 +482,7 @@ class PinballSynth {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -496,29 +496,33 @@ class PinballSynth {
     volume: number,
     delay = 0
   ) {
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
     const master = soundEngine.getEffectiveSfxVolume();
     if (master <= 0.001) return;
+    const ctx = this.ensureCtx();
+    if (!ctx || ctx.state !== 'running') return;
 
-    const now = ctx.currentTime + delay;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq !== freq) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    try {
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+      }
+
+      const v = Math.max(0.001, volume * master);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(v, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0003, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // Ignore AudioContext scheduling errors during state transitions
     }
-
-    const v = Math.max(0.001, volume * master);
-    gain.gain.setValueAtTime(0.0005, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0003, now + duration);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   }
 
   public playFlipper(up: boolean) {

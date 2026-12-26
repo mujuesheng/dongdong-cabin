@@ -599,8 +599,11 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
       }
       const nextSpec = cycle[rt.cycleIdx % cycle.length]!;
       rt.cycleIdx = (rt.cycleIdx + 1) % (rt.phase === 3 ? cycle.length + 1 : cycle.length);
-      // Skip duplicate orbit_shield if shield is already active
-      if (nextSpec.kind === 'orbit_shield' && rt.shieldHp > 0) {
+      // Skip duplicate orbit_shield if shield is already active or already cast once in Phase 2
+      if (
+        nextSpec.kind === 'orbit_shield' &&
+        (rt.shieldHp > 0 || (rt.phase === 2 && rt.shieldUsedInP2))
+      ) {
         rt.subTimerMs = 45;
         return;
       }

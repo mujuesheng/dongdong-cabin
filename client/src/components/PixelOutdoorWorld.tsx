@@ -4360,10 +4360,10 @@ export function PixelOutdoorWorld({
           facing: 'right',
           startedAt: performance.now(),
           durationMs: 800,
-          label:'与售票员阿彻打招呼',
+          label:'与售票员阿鸮打招呼',
           propId: 'stationAgent',
         });
-        interactionVfxRef.current.spawnSparkBurst(232, 198,'#fde047', 12,'阿彻咔嚓盖好车票章！');
+        interactionVfxRef.current.spawnSparkBurst(232, 198,'#fde047', 12,'阿鸮咔嚓盖好车票章！');
         setTrainSkin(getEquippedTrainSkin());
         setStationBoardOpen(true);
       },
@@ -5583,7 +5583,7 @@ export function PixelOutdoorWorld({
                 onClick: handleRingStationBell,
               })}
 
-              {/* Ticket Window & Koi-Density Owl Ticket Agent 阿彻 (strictly ABOVE station bench & zone hitboxes!) */}
+              {/* Ticket Window & Koi-Density Owl Ticket Agent 阿鸮 (strictly ABOVE station bench & zone hitboxes!) */}
               <rect
                 x="202"
                 y="164"
@@ -5603,10 +5603,10 @@ export function PixelOutdoorWorld({
                 cx: 232,
                 y: 158,
                 text: isRailwayUnlocked()
-                  ? '站长阿彻 · 专列售票'
+                  ? '站长阿鸮 · 专列售票'
                   : skyMode === 'night'
                     ? '诡异售票员 (K404)'
-                    : '售票员阿彻',
+                    : '售票员阿鸮',
                 onClick: handleVisitStationAgent,
               })}
 
@@ -6886,7 +6886,7 @@ export function PixelOutdoorWorld({
         <div
           role="status"
           aria-live="polite"
-          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 shadow-xl sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
+          className="stardew-wood pointer-events-none fixed top-[max(3.4rem,calc(var(--safe-top)+2.95rem))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 px-3 py-1.5 sm:top-[max(3.5rem,calc(var(--safe-top)+2.95rem))]"
         >
           <PixelUiIcon name="sparkle" size={14} />
           <span className="text-xs font-black text-[#451a03]">{yardCharmToast.text}</span>
@@ -6944,10 +6944,10 @@ export function PixelOutdoorWorld({
           activeAction.kind === 'dance_groove' ||
           activeAction.kind === 'telescope_peek') && (
           <div
-            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]"
+            className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 md:bottom-[max(0.875rem,var(--safe-bottom))]"
           >
             <PixelUiIcon name="sparkle" size={12} />
-            <span className="truncate text-xs font-black text-[#451a03]">
+            <span className="truncate text-xs font-black text-[var(--px-fg)]">
               {stripLeadingEmoji(activeAction.label)}
             </span>
             {zone === 'market' && activeAction.propId === 'marketStall' && (
@@ -7033,7 +7033,7 @@ export function PixelOutdoorWorld({
 
       {/* Hot Spring Free-Wading Action Pill (Onsen Sakura Steam Banter Cameo + Step Out) */}
       {!dialogue && !activeAction && zone === 'hotspring' && soaking && (
-        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 shadow-xl md:bottom-[max(0.875rem,var(--safe-bottom))]">
+        <div className="stardew-wood fixed bottom-[calc(4rem+var(--safe-bottom))] left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 px-3 py-1.5 md:bottom-[max(0.875rem,var(--safe-bottom))]">
           <PixelUiIcon name="spring" size={12} />
           <span className="truncate text-xs font-black text-[#451a03]">
             樱花露天泡汤中
@@ -7073,7 +7073,7 @@ export function PixelOutdoorWorld({
           aria-modal="true"
           aria-label="角色动作与表情"
           data-outdoor-inline-dialog="emote-picker"
-          className={`stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(max(0.75rem,var(--safe-bottom))+3rem)] z-30 flex max-h-[calc(100%-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 shadow-xl [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+2.75rem)] ${soaking || fishingModalOpen ? 'hidden md:flex' : ''}`}
+          className={`stardew-wood fixed right-[max(0.75rem,var(--safe-right))] bottom-[calc(max(0.75rem,var(--safe-bottom))+3rem)] z-30 flex max-h-[calc(100%-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:right-[max(0.5rem,var(--safe-right))] [@media(max-height:460px)]:bottom-[calc(max(0.5rem,var(--safe-bottom))+2.75rem)] ${soaking || fishingModalOpen ? 'hidden md:flex' : ''}`}
         >
           {PLAYER_EMOTES.map((em) => (
             <button
@@ -7179,14 +7179,20 @@ export function PixelOutdoorWorld({
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2 border-b border-[#b07b3c]/45 pb-1">
-                <span className="truncate text-xs font-black tracking-wide text-[#7c370f]">
+                <span
+                  className={`truncate text-xs font-black tracking-wide ${
+                    zone === 'market' || zone === 'station'
+                      ? 'text-[var(--px-accent)]'
+                      : 'text-[#7c370f]'
+                  }`}
+                >
                   {stripLeadingEmoji(dialogue.speaker)}
                 </span>
-                <span className="anim-bob shrink-0 text-[10px] font-black text-[#8c4a18]">
+                <span className="anim-bob shrink-0 text-[10px] font-black text-[var(--px-muted)]">
                   {dialogueTyping ? '▸ 跳过' : '▼ 关闭'}
                 </span>
               </div>
-              <p className="mt-1.5 min-h-[2.25rem] text-xs leading-relaxed font-bold text-[#3b200e] sm:text-[13px]">
+              <p className="mt-1.5 min-h-[2.25rem] text-xs leading-relaxed font-bold text-[var(--px-fg)] sm:text-[13px]">
                 <PixelTypewriterText
                   text={dialogue.text}
                   speakerId={dialogue.npcId ?? dialogue.speaker}
@@ -7454,7 +7460,7 @@ export function PixelOutdoorWorld({
         }}
       />
 
-      {/* ========== FOREST STATION TICKET AGENT 阿彻 & TRAIN DISPATCH BOARD ========== */}
+      {/* ========== FOREST STATION TICKET AGENT 阿鸮 & TRAIN DISPATCH BOARD ========== */}
       {zone === 'station' && stationBoardOpen && (() => {
         const trainSave = loadAnomalyTrainSave();
         const cleared = isRailwayUnlocked();
@@ -7500,7 +7506,7 @@ export function PixelOutdoorWorld({
               <div className="px-modal-head shrink-0 flex-nowrap">
                 <div className="flex min-w-0 items-center gap-2 text-xs font-black sm:text-sm">
                   <PixelUiIcon name="compass" size={16} />
-                  <span className="truncate">{cleared ? '站长阿彻 · 铁路售票处' : '售票员阿彻 · 森林车站'}</span>
+                  <span className="truncate">{cleared ? '站长阿鸮 · 铁路售票处' : '售票员阿鸮 · 森林车站'}</span>
                 </div>
                 <button
                   type="button"

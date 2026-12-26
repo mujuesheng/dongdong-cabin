@@ -1743,19 +1743,33 @@ export function claimInteriorNpcDailyGift(
   coins: number
 ): { granted: boolean; coinsEarned: number; coinsTotal: number } {
   const today = getTodayStr();
-  let claimed: Record<string, boolean> = {};
+  const claimed: Record<string, boolean> = Object.create(null);
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const raw = window.localStorage.getItem(INTERIOR_NPC_GIFT_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as { date?: string; claimed?: Record<string, boolean> };
-        if (parsed?.date === today && parsed.claimed && typeof parsed.claimed === 'object') {
-          claimed = { ...parsed.claimed };
+        const parsed = JSON.parse(raw) as { date?: unknown; claimed?: unknown };
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          parsed.date === today &&
+          parsed.claimed &&
+          typeof parsed.claimed === 'object' &&
+          !Array.isArray(parsed.claimed)
+        ) {
+          const src = parsed.claimed as Record<string, unknown>;
+          for (const key of Object.keys(src)) {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+            if (src[key] === true) {
+              claimed[key] = true;
+            }
+          }
         }
       }
     }
   } catch {
-    claimed = {};
+    // start with clean claimed map on parse error
   }
 
   if (claimed[npcId]) {
@@ -1942,7 +1956,30 @@ function drawExitThresholdMat(
 
 const NPC_SPRITE_W = 72;
 const NPC_SPRITE_H = 96;
+const MAX_INTERIOR_NPC_CACHE = 64;
 const interiorNpcCache = new Map<string, HTMLCanvasElement>();
+
+function setCachedInteriorNpc(key: string, canvas: HTMLCanvasElement): void {
+  if (interiorNpcCache.has(key)) {
+    const prev = interiorNpcCache.get(key);
+    interiorNpcCache.delete(key);
+    if (prev && prev !== canvas) {
+      prev.width = 0;
+      prev.height = 0;
+    }
+  } else if (interiorNpcCache.size >= MAX_INTERIOR_NPC_CACHE) {
+    const oldestKey = interiorNpcCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = interiorNpcCache.get(oldestKey);
+      interiorNpcCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
+  }
+  interiorNpcCache.set(key, canvas);
+}
 
 function hexToRgbTuple(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -1954,12 +1991,23 @@ function hexToRgbTuple(hex: string): [number, number, number] {
 function outlineCanvas(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
+  const sCtx = src.getContext('2d');
+  if (!sCtx) return src;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    return src;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const [or, og, ob] = hexToRgbTuple(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -1997,12 +2045,21 @@ function outlineCanvas(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanv
 function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): HTMLCanvasElement {
   const key = `${npcId}_${wave ? 'w' : 'i'}_${blink ? 'b' : 'o'}`;
   const cached = interiorNpcCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    interiorNpcCache.delete(key);
+    interiorNpcCache.set(key, cached);
+    return cached;
+  }
 
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
   raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return raw;
+  }
   c.imageSmoothingEnabled = false;
 
   const cx = 36;
@@ -2466,7 +2523,11 @@ function buildInteriorNpcSprite(npcId: string, wave: boolean, blink: boolean): H
   }
 
   const finalSprite = outlineCanvas(raw, '#23140e');
-  interiorNpcCache.set(key, finalSprite);
+  if (finalSprite !== raw) {
+    raw.width = 0;
+    raw.height = 0;
+  }
+  setCachedInteriorNpc(key, finalSprite);
   return finalSprite;
 }
 

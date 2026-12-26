@@ -81,8 +81,8 @@ export function stepCompanionPetFollow(
   mem: CompanionFollowMemory,
   opts: CompanionFollowOptions
 ): void {
-  const dt = Math.max(0, Math.min(0.05, opts.dtSec));
-  if (dt <= 0) return;
+  if (!Number.isFinite(opts.dtSec) || opts.dtSec <= 0) return;
+  const dt = Math.min(0.05, opts.dtSec);
 
   const offsetX = opts.offsetX ?? 26;
   const offsetY = opts.offsetY ?? 4;

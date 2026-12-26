@@ -17,8 +17,8 @@ router.get('/', (req, res) => {
   const resourceStats = db
     .prepare(
       isAdmin
-        ? 'SELECT COUNT(*) AS count, COALESCE(SUM(downloads), 0) AS downloads, COALESCE(SUM(file_size), 0) AS total_size FROM resources WHERE is_inline_asset = 0'
-        : 'SELECT COUNT(*) AS count, COALESCE(SUM(downloads), 0) AS downloads, COALESCE(SUM(file_size), 0) AS total_size FROM resources WHERE is_inline_asset = 0 AND is_public = 1'
+        ? 'SELECT COUNT(*) AS count, COALESCE(SUM(r.downloads), 0) AS downloads, COALESCE(SUM(r.file_size), 0) AS total_size FROM resources r WHERE r.is_inline_asset = 0'
+        : 'SELECT COUNT(*) AS count, COALESCE(SUM(r.downloads), 0) AS downloads, COALESCE(SUM(r.file_size), 0) AS total_size FROM resources r WHERE r.is_inline_asset = 0 AND r.is_public = 1 AND (r.note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = r.note_id AND n2.is_published = 1))'
     )
     .get();
 

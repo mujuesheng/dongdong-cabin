@@ -22,7 +22,7 @@ import {
   Share2,
   X,
 } from 'lucide-react';
-import { api, formatDate, getNoteDownloadUrl } from '../lib/api';
+import { api, formatDate, getNoteDownloadUrl, IS_STATIC_MODE } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import type { NoteDetail, NoteSummary, ResourceItem } from '../types';
 import { ResourceCard } from '../components/ResourceCard';
@@ -307,13 +307,30 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
               {...props}
             />
           ),
-          a: ({ href, children, ...props }) => {
+          a: ({ href, children, onClick, ...props }) => {
             const isExternal = href?.startsWith('http://') || href?.startsWith('https://');
+            const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
                 href={href}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noreferrer' : undefined}
+                onClick={(e) => {
+                  onClick?.(e);
+                  if (e.defaultPrevented || !isHashAnchor || !href) return;
+                  e.preventDefault();
+                  const rawId = href.slice(1);
+                  if (!rawId) return;
+                  let decodedId = rawId;
+                  try {
+                    decodedId = decodeURIComponent(rawId);
+                  } catch {
+                    decodedId = rawId;
+                  }
+                  const targetEl =
+                    document.getElementById(decodedId) || document.getElementById(rawId);
+                  targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
                 {...props}
               >
                 {children}
@@ -461,6 +478,19 @@ export function NoteDetailPage() {
     };
   }, [note, headings]);
 
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen]);
+
   const handleTocClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
     const el = document.getElementById(targetId);
@@ -469,7 +499,9 @@ export function NoteDetailPage() {
       setActiveHeadingId(targetId);
       setMobileTocOpen(false);
       setMobileDrawerOpen(false);
-      window.history.replaceState(null, '', `#${targetId}`);
+      if (!IS_STATIC_MODE) {
+        window.history.replaceState(null, '', `#${targetId}`);
+      }
     }
   }, []);
 

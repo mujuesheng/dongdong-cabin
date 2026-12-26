@@ -1,4 +1,5 @@
 import type { CharacterConfig, CharacterSpecies } from './character';
+import { EDITION } from './editionConfig';
 
 // ============================================================================
 //  HI-RES 72x96 FURRY & HUMAN PIXEL CHARACTER ENGINE (2x native 1280x720 density)
@@ -682,7 +683,9 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '星空蓝瞳深蓝狐 · 左耳护目镜+右耳蓝铃铛',
     buildTag: '伴侣限定',
-    detailNote: '东东的专属对象 · 住在东东的小屋 · 浪花尾深蓝小狐狸',
+    detailNote: EDITION.isPureGame
+      ? '东东的专属对象 · 住在绒谷小屋 · 浪花尾深蓝小狐狸'
+      : '东东的专属对象 · 住在东东的小屋 · 浪花尾深蓝小狐狸',
   },
   xiaoyu: {
     id: 'xiaoyu',
@@ -711,7 +714,9 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '霜翼蓝角幻兽 · 双羽翼+冰蓝渐变围巾',
     buildTag: '霜翼旅客',
-    detailNote: '来自极光雪域的霜翼旅客 · 漫游极光雪镇与东东小镇',
+    detailNote: EDITION.isPureGame
+      ? '来自极光雪域的霜翼旅客 · 漫游极光雪镇与福瑞小镇'
+      : '来自极光雪域的霜翼旅客 · 漫游极光雪镇与东东小镇',
   },
   dongdong: {
     id: 'dongdong',
@@ -740,7 +745,9 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '橙色翠瞳音符狐 · 四分休止符+蓝16分音符耳饰',
     buildTag: '小屋主人',
-    detailNote: '《东东的小屋》主人 · 与脆脆鲨形影不离的橙色音符小狐狸',
+    detailNote: EDITION.isPureGame
+      ? '《福瑞小镇》暖心店主 · 与脆脆鲨形影不离的橙色音符小狐狸'
+      : '《东东的小屋》主人 · 与脆脆鲨形影不离的橙色音符小狐狸',
   },
   mingsu: {
     id: 'mingsu',
@@ -769,7 +776,9 @@ export const SPECIES_PROFILES: Record<CharacterSpecies, SpeciesProfile> = {
     mouthY: 44,
     traitBadge: '炭灰金白流云狼 · 红M帽+金白弯月额纹',
     buildTag: '拉面常客',
-    detailNote: '爱逛东东小镇、常去拉面馆嗦豚骨面的流云狼溟溯',
+    detailNote: EDITION.isPureGame
+      ? '爱逛福瑞小镇、常去拉面馆嗦豚骨面的流云狼溟溯'
+      : '爱逛东东小镇、常去拉面馆嗦豚骨面的流云狼溟溯',
   },
 };
 
@@ -958,12 +967,23 @@ function fillSculptedShape(
 function applyHiResOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
+  const sCtx = src.getContext('2d');
+  if (!sCtx) return src;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    return src;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -1002,12 +1022,54 @@ function applyHiResOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTML
 //  CACHE & UPLOADED IMAGE LOADER
 // ============================================================================
 
+const MAX_HIRES_SPRITE_CACHE = 240;
+const MAX_UPLOADED_IMAGE_CACHE = 16;
+
 const hiResSpriteCache = new Map<string, HTMLCanvasElement>();
 const uploadedImageCache = new Map<string, HTMLImageElement>();
 
+function fnv1aHash(str: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function setCachedHiResSprite(key: string, canvas: HTMLCanvasElement): void {
+  if (hiResSpriteCache.has(key)) {
+    const prev = hiResSpriteCache.get(key);
+    hiResSpriteCache.delete(key);
+    if (prev && prev !== canvas) {
+      prev.width = 0;
+      prev.height = 0;
+    }
+  } else if (hiResSpriteCache.size >= MAX_HIRES_SPRITE_CACHE) {
+    const oldestKey = hiResSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      const evicted = hiResSpriteCache.get(oldestKey);
+      hiResSpriteCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
+  }
+  hiResSpriteCache.set(key, canvas);
+}
+
 function getLoadedImage(url: string): HTMLImageElement | null {
   const existing = uploadedImageCache.get(url);
-  if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  if (existing) {
+    uploadedImageCache.delete(url);
+    uploadedImageCache.set(url, existing);
+    return existing.complete && existing.naturalWidth > 0 ? existing : null;
+  }
+  if (uploadedImageCache.size >= MAX_UPLOADED_IMAGE_CACHE) {
+    const oldestKey = uploadedImageCache.keys().next().value;
+    if (oldestKey !== undefined) uploadedImageCache.delete(oldestKey);
+  }
   const img = new Image();
   img.src = url;
   uploadedImageCache.set(url, img);
@@ -2653,15 +2715,27 @@ export function getHiResCharacterSpriteCanvas(
     ac: config.accessory,
     wp: walkPhase,
     sl: sleepingHeadOnly,
-    img: config.mode === 'imageSprite' ? config.customSpriteDataUrl?.slice(0, 64) : '',
+    img:
+      config.mode === 'imageSprite' && config.customSpriteDataUrl
+        ? `${fnv1aHash(config.customSpriteDataUrl)}_${config.customSpriteDataUrl.length}`
+        : '',
   });
   const cached = hiResSpriteCache.get(key);
-  if (cached) return cached;
+  if (cached) {
+    hiResSpriteCache.delete(key);
+    hiResSpriteCache.set(key, cached);
+    return cached;
+  }
 
   const raw = document.createElement('canvas');
   raw.width = HIRES_CHAR_W;
   raw.height = HIRES_CHAR_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return raw;
+  }
   c.imageSmoothingEnabled = false;
 
   const bobY = walkPhase === 1 || walkPhase === 3 ? -2 : 0;
@@ -2675,8 +2749,11 @@ export function getHiResCharacterSpriteCanvas(
       c.imageSmoothingEnabled = false;
       c.drawImage(img, 6, 12 + bobY, 60, 76);
       const outlined = applyHiResOutline(raw, '#21130d');
-      if (hiResSpriteCache.size > 240) hiResSpriteCache.clear();
-      hiResSpriteCache.set(key, outlined);
+      if (outlined !== raw) {
+        raw.width = 0;
+        raw.height = 0;
+      }
+      setCachedHiResSprite(key, outlined);
       return outlined;
     }
   }
@@ -2729,13 +2806,16 @@ export function getHiResCharacterSpriteCanvas(
   drawAccessory(c, config, profile, cx, headY, bobY, walkPhase, sleepingHeadOnly);
 
   const outlined = applyHiResOutline(raw, '#21130d');
+  if (outlined !== raw) {
+    raw.width = 0;
+    raw.height = 0;
+  }
 
   // Only cache when not waiting on an unloaded custom image
   const waitingForCustomImg =
     config.mode === 'imageSprite' && Boolean(config.customSpriteDataUrl);
   if (!waitingForCustomImg) {
-    if (hiResSpriteCache.size > 240) hiResSpriteCache.clear();
-    hiResSpriteCache.set(key, outlined);
+    setCachedHiResSprite(key, outlined);
   }
   return outlined;
 }

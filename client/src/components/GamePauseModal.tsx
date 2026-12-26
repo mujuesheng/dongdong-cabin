@@ -649,20 +649,20 @@ export function GamePauseModal({
       >
         {/* Slim Header Bar */}
         <div
-          className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 !text-[#fef3c7]"
-          style={{ color: '#fef3c7' }}
+          className="px-modal-head flex items-center justify-between gap-2 px-4 py-2.5 !text-[#fff9e6]"
+          style={{ color: '#fff9e6' }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <PixelUiIcon name="menu" size={18} />
             <h2
-              className="truncate text-base font-black !text-[#fef3c7]"
-              style={{ color: '#fef3c7' }}
+              className="truncate text-base font-black !text-[#fff9e6]"
+              style={{ color: '#fff9e6', textShadow: '0 2px 0 #2a170b' }}
             >
               游戏暂停
             </h2>
             <span
-              className="hidden text-xs font-bold !text-[#fef3c7] sm:inline"
-              style={{ color: '#fef3c7' }}
+              className="hidden text-xs font-bold !text-[#fff9e6] sm:inline"
+              style={{ color: '#fff9e6' }}
             >
               {zoneLabel || '福瑞小镇'} · 存档 {activeSlotId}
             </span>
@@ -671,8 +671,8 @@ export function GamePauseModal({
           <div className="flex items-center gap-1.5">
             {gamepadName && (
               <span
-                className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] !text-[#fef3c7] sm:inline-flex"
-                style={{ color: '#fef3c7' }}
+                className="px-plate hidden items-center gap-1 !py-0.5 text-[10px] !text-[#fff9e6] sm:inline-flex"
+                style={{ color: '#fff9e6' }}
                 title={gamepadName}
               >
                 <PixelUiIcon name="gamepad" size={11} />
@@ -686,8 +686,8 @@ export function GamePauseModal({
                 soundEngine.playClick();
                 onResume();
               }}
-              className="px-close text-xs font-black !text-[#fef3c7]"
-              style={{ color: '#fef3c7' }}
+              className="px-close text-xs font-black !text-[#fff9e6]"
+              style={{ color: '#fff9e6' }}
             >
               ×
             </button>

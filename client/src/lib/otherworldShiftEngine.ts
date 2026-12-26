@@ -101,6 +101,9 @@ function getOtherworldAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
   try {
+    if (owAudioCtx && owAudioCtx.state === 'closed') {
+      owAudioCtx = null;
+    }
     if (!owAudioCtx) {
       const AC =
         window.AudioContext ||
@@ -108,7 +111,10 @@ function getOtherworldAudioCtx(): AudioContext | null {
       if (!AC) return null;
       owAudioCtx = new AC();
     }
-    if (owAudioCtx.state === 'suspended') {
+    if (
+      owAudioCtx.state === 'suspended' ||
+      (owAudioCtx.state as string) === 'interrupted'
+    ) {
       owAudioCtx.resume().catch(() => {});
     }
     return owAudioCtx;
@@ -118,92 +124,97 @@ function getOtherworldAudioCtx(): AudioContext | null {
 }
 
 export function playOtherworldShiftSfx(entering: boolean): void {
+  const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
+  if (vol <= 0.001) return;
   const ctx = getOtherworldAudioCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const vol = Math.max(0.18, Math.min(1, soundEngine.getEffectiveSfxVolume()));
+  if (!ctx || ctx.state === 'closed') return;
+  try {
+    const now = ctx.currentTime;
 
-  if (entering) {
-    // 1. Sub-bass reality collapse drop (110Hz -> 32Hz)
-    const sub = ctx.createOscillator();
-    const subGain = ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(118, now);
-    sub.frequency.exponentialRampToValueAtTime(32, now + 0.95);
-    subGain.gain.setValueAtTime(0.001, now);
-    subGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.04);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-    sub.connect(subGain);
-    subGain.connect(ctx.destination);
-    sub.start(now);
-    sub.stop(now + 1.2);
+    if (entering) {
+      // 1. Sub-bass reality collapse drop (110Hz -> 32Hz)
+      const sub = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(118, now);
+      sub.frequency.exponentialRampToValueAtTime(32, now + 0.95);
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.04);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      sub.connect(subGain);
+      subGain.connect(ctx.destination);
+      sub.start(now);
+      sub.stop(now + 1.2);
 
-    // 2. Dissonant iron air-raid siren swell (tritone sawtooth filtered)
-    for (const [fStart, fPeak, fEnd, amp] of [
-      [185, 311, 146, 0.13],
-      [262, 440, 207, 0.09],
-    ] as const) {
-      const osc = ctx.createOscillator();
-      const filt = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(fStart, now);
-      osc.frequency.linearRampToValueAtTime(fPeak, now + 0.35);
-      osc.frequency.exponentialRampToValueAtTime(fEnd, now + 1.35);
-      filt.type = 'bandpass';
-      filt.frequency.setValueAtTime(720, now);
-      filt.Q.setValueAtTime(2.6, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(vol * amp, now + 0.14);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-      osc.connect(filt);
-      filt.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 1.45);
-    }
+      // 2. Dissonant iron air-raid siren swell (tritone sawtooth filtered)
+      for (const [fStart, fPeak, fEnd, amp] of [
+        [185, 311, 146, 0.13],
+        [262, 440, 207, 0.09],
+      ] as const) {
+        const osc = ctx.createOscillator();
+        const filt = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(fStart, now);
+        osc.frequency.linearRampToValueAtTime(fPeak, now + 0.35);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, now + 1.35);
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(720, now);
+        filt.Q.setValueAtTime(2.6, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol * amp, now + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+        osc.connect(filt);
+        filt.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.45);
+      }
 
-    // 3. Reality-tear static crackle burst
-    const dur = 0.42;
-    const count = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < count; i++) {
-      const env = Math.pow(1 - i / count, 1.5);
-      data[i] = (Math.random() * 2 - 1) * env;
+      // 3. Reality-tear static crackle burst
+      const dur = 0.42;
+      const count = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < count; i++) {
+        const env = Math.pow(1 - i / count, 1.5);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(1650, now);
+      hp.Q.setValueAtTime(0.9, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(vol * 0.28, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(hp);
+      hp.connect(ng);
+      ng.connect(ctx.destination);
+      noise.start(now);
+    } else {
+      // Returning to Normal World: crystalline harmonic chime + pressure release
+      for (const [freq, delay, amp] of [
+        [392, 0.0, 0.14],
+        [523.25, 0.09, 0.14],
+        [659.25, 0.18, 0.12],
+      ] as const) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        g.gain.setValueAtTime(0.001, now + delay);
+        g.gain.linearRampToValueAtTime(vol * amp, now + delay + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.6);
+      }
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'bandpass';
-    hp.frequency.setValueAtTime(1650, now);
-    hp.Q.setValueAtTime(0.9, now);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(vol * 0.28, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    noise.connect(hp);
-    hp.connect(ng);
-    ng.connect(ctx.destination);
-    noise.start(now);
-  } else {
-    // Returning to Normal World: crystalline harmonic chime + pressure release
-    for (const [freq, delay, amp] of [
-      [392, 0.0, 0.14],
-      [523.25, 0.09, 0.14],
-      [659.25, 0.18, 0.12],
-    ] as const) {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + delay);
-      g.gain.setValueAtTime(0.001, now + delay);
-      g.gain.linearRampToValueAtTime(vol * amp, now + delay + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.55);
-      osc.connect(g);
-      g.connect(ctx.destination);
-      osc.start(now + delay);
-      osc.stop(now + delay + 0.6);
-    }
+  } catch {
+    // Guard against WebAudio InvalidStateError in suspended/closed contexts
   }
 }
 

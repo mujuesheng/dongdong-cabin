@@ -79,7 +79,7 @@ router.post('/logout', (_req, res) => {
 
 router.post('/change-password', requireAdmin, (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
-  if (!currentPassword || !newPassword) {
+  if (!currentPassword || typeof currentPassword !== 'string' || !newPassword) {
     return res.status(400).json({ error: '请填写当前密码和新密码' });
   }
   if (typeof newPassword !== 'string' || newPassword.length < 6) {

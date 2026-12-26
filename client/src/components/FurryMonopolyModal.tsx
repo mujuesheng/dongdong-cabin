@@ -510,8 +510,8 @@ const BOARD_TILES: readonly BoardTileDef[] = [
     index: 19,
     row: 1,
     col: 0,
-    name: '东东黄金城堡',
-    shortName: '东东黄金城堡',
+    name: EDITION.isPureGame ? '福瑞黄金城堡' : '东东黄金城堡',
+    shortName: EDITION.isPureGame ? '福瑞黄金城堡' : '东东黄金城堡',
     icon: 'crown',
     kind: 'property',
     district: 'royal',
@@ -546,7 +546,7 @@ const FATE_CARDS: readonly FateChanceCard[] = [
     id: 'fate_mayor',
     deck: 'fate',
     icon: 'chest',
-    title: '东东镇长分红',
+    title: EDITION.isPureGame ? '小镇镇长分红' : '东东镇长分红',
     desc: '小镇年度盈余普发福利，领取 +150 金币！',
     effect: { kind: 'cash', delta: 150 },
   },
@@ -654,7 +654,7 @@ const CHANCE_CARDS: readonly FateChanceCard[] = [
     deck: 'chance',
     icon: 'crown',
     title: '星穹快线·黄金城堡',
-    desc: '获得贵宾邀请函，立刻瞬移至 东东黄金城堡 并触发地块！',
+    desc: `获得贵宾邀请函，立刻瞬移至 ${EDITION.isPureGame ? '福瑞黄金城堡' : '东东黄金城堡'} 并触发地块！`,
     effect: { kind: 'teleport', targetTile: 19, bonus: 0 },
   },
 ];
@@ -1161,8 +1161,8 @@ export function FurryMonopolyModal({
         onClose();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
   // Helper: settle cash deduction with automatic property liquidation if needed
@@ -2413,8 +2413,8 @@ export function FurryMonopolyModal({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     open,
     executeRoll,

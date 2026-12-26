@@ -1086,6 +1086,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const historyIdRef = useRef(1);
   const timersRef = useRef<number[]>([]);
   const matchTokenRef = useRef(0);
+  const winSettledRef = useRef(false);
   const phaseRef = useRef<GamePhase>(phase);
   const seatsRef = useRef<SeatState[]>(seats);
   const lastPlayRef = useRef<TablePlay | null>(lastPlay);
@@ -1152,6 +1153,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       setTableHistory([]);
       clearAllTimers();
       matchTokenRef.current += 1;
+      winSettledRef.current = false;
     } else {
       clearAllTimers();
       matchTokenRef.current += 1;
@@ -1195,8 +1197,8 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         onClose();
       }
     };
-    window.addEventListener('keydown', handleKey, true);
-    return () => window.removeEventListener('keydown', handleKey, true);
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose, showRules]);
 
   const buildInitialSeats = useCallback((): SeatState[] => {
@@ -1327,6 +1329,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       phaseRef.current = 'round_intro';
       clearAllTimers();
       matchTokenRef.current += 1;
+      winSettledRef.current = false;
 
       if (!freeMode) {
         const updated = addTownHoneyCoins(-table.entryFee);
@@ -1473,6 +1476,30 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           }
         }
 
+        // Settle player victory payout synchronously on final AI elimination so closing during
+        // the 1650ms celebration delay never forfeits earned Honey Coins.
+        const aliveNow = updatedSeats.filter((s) => !s.eliminated);
+        if (!updatedSeats[0].eliminated && aliveNow.length <= 1 && !winSettledRef.current) {
+          winSettledRef.current = true;
+          const table = activeTableRef.current;
+          const prize = isFreePracticeRef.current ? 0 : table.winReward;
+          if (prize > 0) {
+            const principal = Math.min(prize, table.entryFee);
+            const profit = Math.max(0, prize - principal);
+            let nextBalance = getTownHoneyCoins();
+            if (principal > 0) {
+              nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
+            }
+            if (profit > 0) {
+              nextBalance = addTownHoneyCoins(profit);
+            }
+            setCoins(nextBalance);
+            setSessionProfit((p) => p + prize);
+          }
+          setSessionWins((w) => w + 1);
+          setRewardJustWon(prize);
+        }
+
         // Wait 1.65s then check victory/defeat or deal next round
         scheduleTimeout(() => {
           const alive = updatedSeats.filter((s) => !s.eliminated);
@@ -1490,21 +1517,24 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
             // Player is the Last Furry Standing!
             const table = activeTableRef.current;
             const prize = isFreePracticeRef.current ? 0 : table.winReward;
-            if (prize > 0) {
-              const principal = Math.min(prize, table.entryFee);
-              const profit = Math.max(0, prize - principal);
-              let nextBalance = getTownHoneyCoins();
-              if (principal > 0) {
-                nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
+            if (!winSettledRef.current) {
+              winSettledRef.current = true;
+              if (prize > 0) {
+                const principal = Math.min(prize, table.entryFee);
+                const profit = Math.max(0, prize - principal);
+                let nextBalance = getTownHoneyCoins();
+                if (principal > 0) {
+                  nextBalance = addTownHoneyCoins(principal, { skipArcadeMultiplier: true });
+                }
+                if (profit > 0) {
+                  nextBalance = addTownHoneyCoins(profit);
+                }
+                setCoins(nextBalance);
+                setSessionProfit((p) => p + prize);
               }
-              if (profit > 0) {
-                nextBalance = addTownHoneyCoins(profit);
-              }
-              setCoins(nextBalance);
-              setSessionProfit((p) => p + prize);
+              setSessionWins((w) => w + 1);
+              setRewardJustWon(prize);
             }
-            setSessionWins((w) => w + 1);
-            setRewardJustWon(prize);
             setMatchWinnerIdx(0);
             setPhaseSync('match_over');
             soundEngine.playSecretUnlock();

@@ -156,13 +156,30 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
               {...props}
             />
           ),
-          a: ({ href, children, ...props }) => {
+          a: ({ href, children, onClick, ...props }) => {
             const isExternal = href?.startsWith('http://') || href?.startsWith('https://');
+            const isHashAnchor = Boolean(href && href.startsWith('#'));
             return (
               <a
                 href={href}
                 target={isExternal ? '_blank' : undefined}
                 rel={isExternal ? 'noreferrer' : undefined}
+                onClick={(e) => {
+                  onClick?.(e);
+                  if (e.defaultPrevented || !isHashAnchor || !href) return;
+                  e.preventDefault();
+                  const rawId = href.slice(1);
+                  if (!rawId) return;
+                  let decodedId = rawId;
+                  try {
+                    decodedId = decodeURIComponent(rawId);
+                  } catch {
+                    decodedId = rawId;
+                  }
+                  const targetEl =
+                    document.getElementById(decodedId) || document.getElementById(rawId);
+                  targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
                 {...props}
               >
                 {children}

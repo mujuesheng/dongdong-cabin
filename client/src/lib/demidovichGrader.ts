@@ -377,6 +377,8 @@ function normalizeLatexInput(raw: string): string {
     .replace(/\\mathrm\{([a-zA-Z]+)\}/g, '$1')
     .replace(/\\left\s*\|/g, ' «ABS_L» ')
     .replace(/\\right\s*\|/g, ' «ABS_R» ')
+    .replace(/(?:\\left\s*)?\\lvert/g, ' «ABS_L» ')
+    .replace(/(?:\\right\s*)?\\rvert/g, ' «ABS_R» ')
     .replace(/\\left\s*\(/g, '(')
     .replace(/\\right\s*\)/g, ')')
     .replace(/\\left\s*\[/g, '(')
@@ -747,8 +749,8 @@ class LatexMathParser {
       this.barDepth--;
       return { type: 'func', name: 'abs', arg: inner };
     }
-    // Unparenthesized argument e.g. \sin 2x, \ln\frac{a}{b}, \arctan e^x, \cos\frac{t}{2}
-    let arg = this.parsePower();
+    // Unparenthesized argument e.g. \sin 2x, \sin -x, \ln\frac{a}{b}, \arctan e^x, \cos\frac{t}{2}
+    let arg = this.parseUnary();
     while (true) {
       const next = this.peek();
       if (
@@ -1021,17 +1023,25 @@ function stripConstantC(expr: string, allowVars: readonly string[]): { cleaned: 
   const hasLowerC = allowVars.includes('c') || allowVars.includes('C');
   if (hasLowerC) return { cleaned: expr, hasC: false };
 
-  const cRegex = /([+-])\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\s*$/;
-  const match = expr.match(cRegex);
-  if (match) {
-    return { cleaned: expr.slice(0, match.index).trim(), hasC: true };
+  let cleaned = expr.trim();
+  let hasC = false;
+
+  // Strip leading C (e.g. "C + \sin x" or "C - \cos x"), keeping unary '-' and stripping leading '+'
+  const leadRegex = /^\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?\s*(?=[+-])/;
+  if (leadRegex.test(cleaned)) {
+    cleaned = cleaned.replace(leadRegex, '').replace(/^\+\s*/, '').trim();
+    hasC = true;
   }
-  // Also detect C + expr at start
-  const leadRegex = /^\\?(?:mathrm\{)?[Cc]\}?\s*\+\s*/;
-  if (leadRegex.test(expr)) {
-    return { cleaned: expr.replace(leadRegex, '').trim(), hasC: true };
+
+  // Strip standalone mid-expression or trailing additive ±C (e.g. "-\cos x + C + 1", "\sin x + C_1")
+  const additiveCRegex = /[+-]\s*\\?(?:mathrm\{)?[Cc](?:_\{?[0-9]+\}?)?\}?(?=\s*[+-]|\s*$)/g;
+  const afterAdditive = cleaned.replace(additiveCRegex, '').replace(/^\+\s*/, '').trim();
+  if (afterAdditive !== cleaned) {
+    cleaned = afterAdditive;
+    hasC = true;
   }
-  return { cleaned: expr, hasC: /\+\s*[Cc]\b/.test(expr) };
+
+  return { cleaned, hasC: hasC || /\+\s*[Cc]\b/.test(expr) };
 }
 
 /**
@@ -1056,40 +1066,61 @@ export function extractCandidateAnswer(submission: string): string {
   }
 
   // Priority 2: explicit conclusion line (答： / 答案： / 结论： / \therefore)
+  // Only accept a single-line match if no later $$...$$ display math block follows it.
   const conclusionMatches = [...trimmed.matchAll(/(?:答|答案|结论|结果|故|因此|\\therefore)\s*[：:]?\s*([^\n]+)/gi)];
   if (conclusionMatches.length > 0) {
-    const lastLine = conclusionMatches[conclusionMatches.length - 1][1].trim();
-    // Prefer the last $...$ block inside that line if present
-    const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
-    const candidateRaw =
-      mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
-    const eqPos = candidateRaw.lastIndexOf('=');
-    const rhs = eqPos !== -1 ? candidateRaw.slice(eqPos + 1) : candidateRaw;
-    const cleaned = stripTrailingPunctuation(rhs);
-    if (cleaned) return cleaned;
-  }
-
-  // Priority 3: last '=' RHS inside math blocks or lines
-  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].map(
-    (m) => (m[1] ?? m[2] ?? '').trim()
-  );
-  const searchPool = allMathBlocks.length > 0 ? allMathBlocks : trimmed.split('\n').map((l) => l.trim()).filter(Boolean);
-
-  for (let i = searchPool.length - 1; i >= 0; i--) {
-    const seg = searchPool[i];
-    const eqIdx = seg.lastIndexOf('=');
-    if (eqIdx !== -1 && eqIdx < seg.length - 1) {
-      const rhs = stripTrailingPunctuation(seg.slice(eqIdx + 1));
-      if (rhs && !/^[0-9a-zA-Z\s\\]*$/.test(rhs) === false) {
-        return rhs;
-      }
-      if (rhs) return rhs;
+    const lastMatch = conclusionMatches[conclusionMatches.length - 1];
+    const matchEnd = (lastMatch.index ?? 0) + lastMatch[0].length;
+    const hasLaterDisplayBlock = /\$\$[^$]+\$\$/.test(trimmed.slice(matchEnd));
+    if (!hasLaterDisplayBlock) {
+      const lastLine = lastMatch[1].trim();
+      // Prefer the last $...$ block inside that line if present
+      const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
+      const candidateRaw =
+        mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
+      const eqPos = candidateRaw.lastIndexOf('=');
+      const rhs = eqPos !== -1 ? candidateRaw.slice(eqPos + 1) : candidateRaw;
+      const cleaned = stripTrailingPunctuation(rhs);
+      if (cleaned) return cleaned;
     }
   }
 
-  // Priority 4: last math block or last non-empty line
+  // Priority 3: inspect the last math block / line first, then fall back to earlier '=' blocks
+  const allMathBlocks = [...trimmed.matchAll(/\$\$([^$]+)\$\$|\$([^$\n]+)\$/g)].map(
+    (m) => (m[1] ?? m[2] ?? '').trim()
+  );
+  const searchPool =
+    allMathBlocks.length > 0
+      ? allMathBlocks
+      : trimmed
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+
   if (searchPool.length > 0) {
-    return stripTrailingPunctuation(searchPool[searchPool.length - 1]);
+    const lastSeg = searchPool[searchPool.length - 1];
+    const lastEqIdx = lastSeg.lastIndexOf('=');
+    if (lastEqIdx !== -1 && lastEqIdx < lastSeg.length - 1) {
+      const rhs = stripTrailingPunctuation(lastSeg.slice(lastEqIdx + 1));
+      if (rhs) return rhs;
+    } else {
+      const cleanedLast = stripTrailingPunctuation(lastSeg);
+      if (cleanedLast && parseLatexMathAst(cleanedLast)) {
+        return cleanedLast;
+      }
+    }
+
+    for (let i = searchPool.length - 2; i >= 0; i--) {
+      const seg = searchPool[i];
+      const eqIdx = seg.lastIndexOf('=');
+      if (eqIdx !== -1 && eqIdx < seg.length - 1) {
+        const rhs = stripTrailingPunctuation(seg.slice(eqIdx + 1));
+        if (rhs) return rhs;
+      }
+    }
+
+    // Priority 4: last math block or last non-empty line
+    return stripTrailingPunctuation(lastSeg);
   }
   return stripTrailingPunctuation(trimmed);
 }
@@ -1186,7 +1217,20 @@ export function checkNumericEquivalence(
   for (const pt of points) {
     const tVal = evalMathAst(targetAst, pt);
     const cVal = evalMathAst(candAst, pt);
-    if (!Number.isFinite(tVal)) continue;
+    if (Number.isNaN(tVal)) continue;
+    if (!Number.isFinite(tVal)) {
+      if (cVal === tVal) {
+        validCount++;
+        diffs.push(0);
+        continue;
+      }
+      return {
+        matched: false,
+        parsedOk: true,
+        constantCMissing: Boolean(problem.evalSpec.upToConstant && !hasC),
+        extractedCandidate: extractedRaw,
+      };
+    }
     if (!Number.isFinite(cVal)) {
       return {
         matched: false,

@@ -126,9 +126,14 @@ export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorS
     residentIds: ['redfox_okami', 'hongye'],
   },
   lingdang: {
-    spriteId: 'town_raccoon_gacha',
+    spriteId: 'mystery_sika_deer',
     defaultName: '铃铛',
-    residentIds: ['raccoon_gacha', 'lingdang'],
+    residentIds: ['lingdang'],
+  },
+  dingdang: {
+    spriteId: 'town_raccoon_gacha',
+    defaultName: '叮当',
+    residentIds: ['raccoon_gacha', 'dingdang'],
   },
   tuanzi: {
     spriteId: 'town_otter_painter',
@@ -136,9 +141,14 @@ export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorS
     residentIds: ['otter_painter', 'tuanzi'],
   },
   ali: {
+    spriteId: 'mystery_tanuki_teller',
+    defaultName: '阿狸',
+    residentIds: ['ali'],
+  },
+  aju: {
     spriteId: 'town_calico_gardener',
     defaultName: '阿橘',
-    residentIds: ['calico_gardener', 'ali'],
+    residentIds: ['calico_gardener', 'aju'],
   },
 
   // === Seaside Lighthouse Town ===
@@ -222,8 +232,8 @@ export const CUTSCENE_SPEAKER_SPRITE_MAP: Readonly<Record<string, CutsceneActorS
     residentIds: ['npc_raccoon', 'youzhijun'],
   },
   huijue: {
-    spriteId: 'mystery_tanuki_teller',
-    defaultName: '慧觉',
+    spriteId: 'mystery_wolf_butler',
+    defaultName: '灰爵',
     residentIds: ['huijue'],
   },
   mozhua: {

@@ -2165,12 +2165,23 @@ function drawPetOutfit(
 function applyPetOutline(src: HTMLCanvasElement, outlineHex = '#23140e'): HTMLCanvasElement {
   const w = src.width;
   const h = src.height;
+  const sCtx = src.getContext('2d');
+  if (!sCtx) return src;
+  let sData: Uint8ClampedArray;
+  try {
+    sData = sCtx.getImageData(0, 0, w, h).data;
+  } catch {
+    return src;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
-  const sData = sCtx.getImageData(0, 0, w, h).data;
+  const oCtx = out.getContext('2d');
+  if (!oCtx) {
+    out.width = 0;
+    out.height = 0;
+    return src;
+  }
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
   const dData = dImg.data;
@@ -2218,9 +2229,23 @@ function getCachedPet(key: string): HTMLCanvasElement | undefined {
 }
 
 function setCachedPet(key: string, canvas: HTMLCanvasElement): void {
-  if (hiResPetCache.size >= MAX_PET_CACHE) {
+  if (hiResPetCache.has(key)) {
+    const prev = hiResPetCache.get(key);
+    hiResPetCache.delete(key);
+    if (prev && prev !== canvas) {
+      prev.width = 0;
+      prev.height = 0;
+    }
+  } else if (hiResPetCache.size >= MAX_PET_CACHE) {
     const oldestKey = hiResPetCache.keys().next().value;
-    if (oldestKey !== undefined) hiResPetCache.delete(oldestKey);
+    if (oldestKey !== undefined) {
+      const evicted = hiResPetCache.get(oldestKey);
+      hiResPetCache.delete(oldestKey);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+    }
   }
   hiResPetCache.set(key, canvas);
 }
@@ -2242,7 +2267,12 @@ export function getHiResPetSpriteCanvas(
   const raw = document.createElement('canvas');
   raw.width = HIRES_PET_W;
   raw.height = HIRES_PET_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return raw;
+  }
   c.imageSmoothingEnabled = false;
 
   const fur = makeRamp(config.furColor);
@@ -2285,6 +2315,10 @@ export function getHiResPetSpriteCanvas(
   drawPetOutfit(c, config.outfit, anchors, state, normPhase);
 
   const outlined = applyPetOutline(raw, '#23140e');
+  if (outlined !== raw) {
+    raw.width = 0;
+    raw.height = 0;
+  }
   setCachedPet(key, outlined);
   return outlined;
 }
