@@ -146,7 +146,7 @@ export interface DailyQuestBoardState {
 
 export interface ClaimDailyQuestResult {
   readonly ok: boolean;
-  readonly reason?: 'not_found' | 'not_completed' | 'already_claimed';
+  readonly reason?: 'not_found' | 'not_completed' | 'already_claimed' | 'storage_failed';
   readonly quest?: DailyQuestDef;
   readonly coinsEarned: number;
   readonly coinsTotal: number;
@@ -155,7 +155,7 @@ export interface ClaimDailyQuestResult {
 
 export interface ClaimDailyGrandChestResult {
   readonly ok: boolean;
-  readonly reason?: 'incomplete_quests' | 'already_claimed';
+  readonly reason?: 'incomplete_quests' | 'already_claimed' | 'storage_failed';
   readonly coinsEarned: number;
   readonly coinsTotal: number;
   readonly board: DailyQuestBoardState;
@@ -280,7 +280,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
   },
   {
     id: 'bounty_flower',
-    metric: 'flowerDiscoveries',
+    metric: 'farmHarvests',
     emoji: '◆',
     title: '像素农场丰收手记',
     desc: '前往像素农场照料菜地，采收 1 份新鲜成熟的田园作物并记录今日丰收手记。',
@@ -700,15 +700,17 @@ function sanitizeBaseline(
   };
 }
 
-function saveDailyRecord(record: StoredDailyQuestRecord): void {
+function saveDailyRecord(record: StoredDailyQuestRecord): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(
       DAILY_QUESTS_STORAGE_KEY,
       JSON.stringify(record)
     );
+    return true;
   } catch {
     // Gracefully ignore storage quota / private-browsing failures.
+    return false;
   }
 }
 
@@ -1095,7 +1097,16 @@ export function claimDailyQuest(
       [targetQuest.id]: coinsEarned,
     },
   };
-  saveDailyRecord(nextRecord);
+  if (!saveDailyRecord(nextRecord)) {
+    return {
+      ok: false,
+      reason: 'storage_failed',
+      quest: targetQuest.def,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      board: currentBoard,
+    };
+  }
 
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);
@@ -1150,7 +1161,15 @@ export function claimDailyGrandChest(
     grandChestClaimed: true,
     grandChestClaimedAmount: coinsEarned,
   };
-  saveDailyRecord(nextRecord);
+  if (!saveDailyRecord(nextRecord)) {
+    return {
+      ok: false,
+      reason: 'storage_failed',
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      board: currentBoard,
+    };
+  }
 
   const coinsTotal = addTownHoneyCoins(coinsEarned);
   const updatedSummary = recordDailyLoopPillar('daily_quest', now);

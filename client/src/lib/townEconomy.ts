@@ -931,9 +931,9 @@ export function loadTownMeta(): TownMetaState {
   }
 }
 
-export function saveTownMeta(meta: TownMetaState): void {
+export function saveTownMeta(meta: TownMetaState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     const sanitized: TownMetaState = {
       caughtFish: sanitizeCountMap(meta.caughtFish),
       fishRecordSizes: sanitizeSizeMap(meta.fishRecordSizes),
@@ -949,8 +949,9 @@ export function saveTownMeta(meta: TownMetaState): void {
       gachaPityLegendary: toSafeNonNegInt(meta.gachaPityLegendary, 0),
     };
     window.localStorage.setItem(TOWN_META_STORAGE_KEY, JSON.stringify(sanitized));
+    return true;
   } catch {
-    // Ignore storage quota or private-browsing errors gracefully.
+    return false;
   }
 }
 
@@ -1063,7 +1064,7 @@ export function addTownHoneyCoins(
       safeDelta = Math.round(safeDelta * mult);
     }
   }
-  const nextCoins = Math.max(0, save.honeyCoins + safeDelta);
+  const nextCoins = Math.max(0, Math.min(999_999_999, save.honeyCoins + safeDelta));
   saveLyingFlatSave({
     ...save,
     honeyCoins: nextCoins,
@@ -1473,9 +1474,10 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     };
   }
 
-  let coinsLeft = addTownHoneyCoins(-safeCost);
-  let nextPityEpic = meta.gachaPityEpic + 1;
-  let nextPityLegendary = meta.gachaPityLegendary + 1;
+  const prevPityEpic = meta.gachaPityEpic;
+  const prevPityLegendary = meta.gachaPityLegendary;
+  let nextPityEpic = prevPityEpic + 1;
+  let nextPityLegendary = prevPityLegendary + 1;
   let pityTriggered: 'epic' | 'legendary' | null = null;
   let item: GachaItemDef;
 
@@ -1528,8 +1530,18 @@ export function spinGachapon(cost = 15): GachaSpinResult {
   meta.gachaSpins += 1;
   meta.gachaPityEpic = nextPityEpic;
   meta.gachaPityLegendary = nextPityLegendary;
-  saveTownMeta(meta);
+  if (!saveTownMeta(meta)) {
+    return {
+      ok: false,
+      coinsLeft: currentCoins,
+      duplicateRefundCoins: 0,
+      pityTriggered: null,
+      gachaPityEpic: prevPityEpic,
+      gachaPityLegendary: prevPityLegendary,
+    };
+  }
 
+  let coinsLeft = safeCost > 0 ? addTownHoneyCoins(-safeCost) : currentCoins;
   if (duplicateRefundCoins > 0) {
     coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
   }
@@ -1566,18 +1578,37 @@ export function recordStarDiscovery(starId: string): StarDiscoveryResult {
   const constellation = getStarConstellationById(starId);
   const isNew = !meta.discoveredStars.includes(starId);
 
-  if (isNew) {
-    meta.discoveredStars = [...meta.discoveredStars, starId];
-    saveTownMeta(meta);
+  if (!isNew) {
+    return {
+      meta,
+      constellation,
+      isNew: false,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
   }
 
-  const coinsEarned = isNew ? (constellation?.rewardCoins ?? 10) : 0;
+  const nextMeta: TownMetaState = {
+    ...meta,
+    discoveredStars: [...meta.discoveredStars, starId],
+  };
+  if (!saveTownMeta(nextMeta)) {
+    return {
+      meta,
+      constellation,
+      isNew: false,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
+
+  const coinsEarned = constellation?.rewardCoins ?? 10;
   const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned) : getTownHoneyCoins();
 
   return {
-    meta,
+    meta: nextMeta,
     constellation,
-    isNew,
+    isNew: true,
     coinsEarned,
     coinsTotal,
   };
@@ -1621,7 +1652,7 @@ export function claimDailyActivityReward(
   dailyLimit = 2
 ): DailyActivityRewardResult {
   const today = getEconomyLocalDateStr();
-  const safeLimit = Math.max(1, Math.floor(dailyLimit));
+  const safeLimit = Number.isFinite(dailyLimit) ? Math.max(1, Math.floor(dailyLimit)) : 2;
   const baseCoins = Number.isFinite(rewardCoins) ? Math.max(0, Math.floor(rewardCoins)) : 0;
   const hasFountain = hasBuiltProsperityProjectDirect('golden_fountain');
   const safeCoins =
@@ -1661,15 +1692,28 @@ export function claimDailyActivityReward(
 
   const nextCount = prevCount + 1;
   counts[activityId] = nextCount;
+  let persisted = false;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(
         DAILY_ACTIVITY_REWARDS_KEY,
         JSON.stringify({ date: today, counts })
       );
+      persisted = true;
     }
   } catch {
-    // ignore storage quota errors
+    persisted = false;
+  }
+
+  if (!persisted) {
+    return {
+      granted: false,
+      coinsEarned: 0,
+      usedToday: prevCount,
+      dailyLimit: safeLimit,
+      remainingToday: Math.max(0, safeLimit - prevCount),
+      coinsTotal: getTownHoneyCoins(),
+    };
   }
 
   const coinsTotal = safeCoins > 0 ? addTownHoneyCoins(safeCoins) : getTownHoneyCoins();
@@ -1910,7 +1954,15 @@ export function claimFishingMilestoneReward(
     ...meta,
     claimedFishingMilestones: [...prevClaimed, tierId],
   };
-  saveTownMeta(nextMeta);
+  if (!saveTownMeta(nextMeta)) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '存档写入失败，请稍后重试',
+    };
+  }
   const coinsTotal = addTownHoneyCoins(milestone.rewardCoins);
 
   return {
@@ -2086,7 +2138,15 @@ export function claimGachaCollectionSetBonus(
     ...meta,
     claimedGachaSets: [...prevClaimed, setId],
   };
-  saveTownMeta(nextMeta);
+  if (!saveTownMeta(nextMeta)) {
+    return {
+      ok: false,
+      reward: 0,
+      coinsTotal: getTownHoneyCoins(),
+      meta,
+      reason: '存档写入失败，请稍后重试',
+    };
+  }
   const coinsTotal = addTownHoneyCoins(targetSet.rewardCoins);
 
   return {

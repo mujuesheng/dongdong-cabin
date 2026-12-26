@@ -2675,93 +2675,107 @@ export function drawGaokaoOrZhenjiaDeathGag(
   gag: DeathGagContext,
   time: number
 ): boolean {
-  switch (gag.deathId) {
-    // 13 Gaokao bespoke death gags
-    case 'gaokao_eavesdrop_zap':
-      drawGaokaoEavesdropZap(ctx, gag, time);
-      return true;
-    case 'gaokao_tell_mom':
-      drawGaokaoTellMom(ctx, gag, time);
-      return true;
-    case 'gaokao_too_honest':
-      drawGaokaoTooHonest(ctx, gag, time);
-      return true;
-    case 'gaokao_gate_explode':
-      drawGaokaoGateExplode(ctx, gag, time);
-      return true;
-    case 'gaokao_muscle_memory':
-      drawGaokaoMuscleMemory(ctx, gag, time);
-      return true;
-    case 'gaokao_zero_showoff':
-      drawGaokaoZeroShowoff(ctx, gag, time);
-      return true;
-    case 'gaokao_too_close':
-      drawGaokaoTooClose(ctx, gag, time);
-      return true;
-    case 'gaokao_rain_search':
-      drawGaokaoRainSearch(ctx, gag, time);
-      return true;
-    case 'gaokao_leak_pact':
-      drawGaokaoLeakPact(ctx, gag, time);
-      return true;
-    case 'gaokao_smash_vanity':
-      drawGaokaoSmashVanity(ctx, gag, time);
-      return true;
-    case 'gaokao_hesitate_stage':
-      drawGaokaoHesitateStage(ctx, gag, time);
-      return true;
-    case 'gaokao_tear_letter':
-      drawGaokaoTearLetter(ctx, gag, time);
-      return true;
-    case 'gaokao_no_reconcile':
-      drawGaokaoNoReconcile(ctx, gag, time);
-      return true;
+  if (!gag.deathId) return false;
+  const clampedGag: DeathGagContext = {
+    ...gag,
+    progress: Math.max(0, Math.min(1, gag.progress)),
+  };
 
-    // 14 Zhenjia bespoke death gags
-    case 'zhenjia_push_bunny':
-      drawZhenjiaPushBunny(ctx, gag, time);
-      return true;
-    case 'zhenjia_flood_tears':
-      drawZhenjiaFloodTears(ctx, gag, time);
-      return true;
-    case 'zhenjia_poison_coffee':
-      drawZhenjiaPoisonCoffee(ctx, gag, time);
-      return true;
-    case 'zhenjia_show_photo':
-      drawZhenjiaShowPhoto(ctx, gag, time);
-      return true;
-    case 'zhenjia_ppt_blind':
-      drawZhenjiaPptBlind(ctx, gag, time);
-      return true;
-    case 'zhenjia_blame_no_proof':
-      drawZhenjiaBlameNoProof(ctx, gag, time);
-      return true;
-    case 'zhenjia_strike_early':
-      drawZhenjiaStrikeEarly(ctx, gag, time);
-      return true;
-    case 'zhenjia_bribe_witness':
-      drawZhenjiaBribeWitness(ctx, gag, time);
-      return true;
-    case 'zhenjia_peacock_infarct':
-      drawZhenjiaPeacockInfarct(ctx, gag, time);
-      return true;
-    case 'zhenjia_spoiler_remote':
-      drawZhenjiaSpoilerRemote(ctx, gag, time);
-      return true;
-    case 'zhenjia_kneel_defeat':
-      drawZhenjiaKneelDefeat(ctx, gag, time);
-      return true;
-    case 'zhenjia_give_mic_bunny':
-      drawZhenjiaGiveMicBunny(ctx, gag, time);
-      return true;
-    case 'zhenjia_48h_meeting':
-      drawZhenjia48hMeeting(ctx, gag, time);
-      return true;
-    case 'zhenjia_mercy_book':
-      drawZhenjiaMercyBook(ctx, gag, time);
-      return true;
+  ctx.save();
+  let matched = true;
+  try {
+    switch (clampedGag.deathId) {
+      // 13 Gaokao bespoke death gags
+      case 'gaokao_eavesdrop_zap':
+        drawGaokaoEavesdropZap(ctx, clampedGag, time);
+        break;
+      case 'gaokao_tell_mom':
+        drawGaokaoTellMom(ctx, clampedGag, time);
+        break;
+      case 'gaokao_too_honest':
+        drawGaokaoTooHonest(ctx, clampedGag, time);
+        break;
+      case 'gaokao_gate_explode':
+        drawGaokaoGateExplode(ctx, clampedGag, time);
+        break;
+      case 'gaokao_muscle_memory':
+        drawGaokaoMuscleMemory(ctx, clampedGag, time);
+        break;
+      case 'gaokao_zero_showoff':
+        drawGaokaoZeroShowoff(ctx, clampedGag, time);
+        break;
+      case 'gaokao_too_close':
+        drawGaokaoTooClose(ctx, clampedGag, time);
+        break;
+      case 'gaokao_rain_search':
+        drawGaokaoRainSearch(ctx, clampedGag, time);
+        break;
+      case 'gaokao_leak_pact':
+        drawGaokaoLeakPact(ctx, clampedGag, time);
+        break;
+      case 'gaokao_smash_vanity':
+        drawGaokaoSmashVanity(ctx, clampedGag, time);
+        break;
+      case 'gaokao_hesitate_stage':
+        drawGaokaoHesitateStage(ctx, clampedGag, time);
+        break;
+      case 'gaokao_tear_letter':
+        drawGaokaoTearLetter(ctx, clampedGag, time);
+        break;
+      case 'gaokao_no_reconcile':
+        drawGaokaoNoReconcile(ctx, clampedGag, time);
+        break;
 
-    default:
-      return false;
+      // 14 Zhenjia bespoke death gags
+      case 'zhenjia_push_bunny':
+        drawZhenjiaPushBunny(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_flood_tears':
+        drawZhenjiaFloodTears(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_poison_coffee':
+        drawZhenjiaPoisonCoffee(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_show_photo':
+        drawZhenjiaShowPhoto(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_ppt_blind':
+        drawZhenjiaPptBlind(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_blame_no_proof':
+        drawZhenjiaBlameNoProof(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_strike_early':
+        drawZhenjiaStrikeEarly(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_bribe_witness':
+        drawZhenjiaBribeWitness(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_peacock_infarct':
+        drawZhenjiaPeacockInfarct(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_spoiler_remote':
+        drawZhenjiaSpoilerRemote(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_kneel_defeat':
+        drawZhenjiaKneelDefeat(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_give_mic_bunny':
+        drawZhenjiaGiveMicBunny(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_48h_meeting':
+        drawZhenjia48hMeeting(ctx, clampedGag, time);
+        break;
+      case 'zhenjia_mercy_book':
+        drawZhenjiaMercyBook(ctx, clampedGag, time);
+        break;
+
+      default:
+        matched = false;
+        break;
+    }
+  } finally {
+    ctx.restore();
   }
+  return matched;
 }

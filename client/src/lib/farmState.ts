@@ -320,18 +320,27 @@ export function loadFarmSave(): FarmSaveState {
 }
 
 /**
+ * Sanitizes and attempts to persist the Pixel Farm state to `localStorage` (`dongdong_farm_v1`).
+ * Returns `{ ok: false, state: sanitized }` if `localStorage` is unavailable or `setItem` throws.
+ */
+export function trySaveFarmSave(st: FarmSaveState): { ok: boolean; state: FarmSaveState } {
+  const sanitized = sanitizeFarmSave(st);
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ok: false, state: sanitized };
+    }
+    window.localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(sanitized));
+    return { ok: true, state: sanitized };
+  } catch {
+    return { ok: false, state: sanitized };
+  }
+}
+
+/**
  * Sanitizes and persists the Pixel Farm state to `localStorage` (`dongdong_farm_v1`).
  */
 export function saveFarmSave(st: FarmSaveState): FarmSaveState {
-  const sanitized = sanitizeFarmSave(st);
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(FARM_STORAGE_KEY, JSON.stringify(sanitized));
-    }
-  } catch {
-    // Gracefully ignore storage quota / private mode failures.
-  }
-  return sanitized;
+  return trySaveFarmSave(st).state;
 }
 
 /**
@@ -375,11 +384,21 @@ export function buyAutoSprinkler(): BuySprinklerResult {
     };
   }
 
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     hasSprinkler: true,
     lastSprinklerTickAt: Date.now(),
   });
+  if (!saveRes.ok) {
+    return {
+      ok: false,
+      alreadyOwned: false,
+      insufficientCoins: false,
+      cost: SPRINKLER_COST,
+      coinsLeft: currentCoins,
+      state: current,
+    };
+  }
   const coinsLeft = addTownHoneyCoins(-SPRINKLER_COST);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('dongdong:achievement-check'));
@@ -391,7 +410,7 @@ export function buyAutoSprinkler(): BuySprinklerResult {
     insufficientCoins: false,
     cost: SPRINKLER_COST,
     coinsLeft,
-    state: nextState,
+    state: saveRes.state,
   };
 }
 
@@ -586,9 +605,12 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
   const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
   const finalSellCoins = isStarQuality ? Math.round(baseCoins * 1.5) : baseCoins;
   const bonusCoins = Math.max(0, finalSellCoins - crop.sellCoins);
-  const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
-  const coinsEarned = harvestRes.coinsEarned;
   const freshCropsAdded = isStarQuality ? 2 : 1;
+
+  // Predict post-harvest balance so we can persist the reset plot BEFORE granting coins/crops
+  const coinsBefore = getTownHoneyCoins();
+  const expectedHarvestCoins = crop.sellCoins + bonusCoins;
+  const predictedCoinsAfterHarvest = coinsBefore + expectedHarvestCoins;
 
   // Auto-replant selected seed if affordable; otherwise plant free starter strawberry
   const desiredSeed = resolveFarmCrop(current.selectedSeedId);
@@ -597,12 +619,10 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
   let replantedCrop: FarmCropDef;
   let seedCostSpent = 0;
   let usedFreeStarter = false;
-  let coinsTotal = harvestRes.coinsTotal;
 
-  if (coinsTotal >= desiredSeed.seedCost) {
+  if (predictedCoinsAfterHarvest >= desiredSeed.seedCost) {
     replantedCrop = desiredSeed;
     seedCostSpent = desiredSeed.seedCost;
-    coinsTotal = seedCostSpent > 0 ? addTownHoneyCoins(-seedCostSpent) : coinsTotal;
   } else {
     replantedCrop = starterCrop;
     seedCostSpent = 0;
@@ -616,23 +636,41 @@ export function interactFarmPlot(idx: number): FarmPlotInteractResult {
     paidSeedCost: seedCostSpent,
   };
   const nextPlots = current.plots.map((p, i) => (i === idx ? nextPlot : p));
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     plots: nextPlots,
     totalHarvested: current.totalHarvested + 1,
   });
+  if (!saveRes.ok) {
+    return {
+      action: 'invalid',
+      plotIndex: idx,
+      state: current,
+      plot,
+      crop,
+      coinsEarned: 0,
+      seedCostSpent: 0,
+      netCoins: 0,
+      coinsTotal: coinsBefore,
+    };
+  }
+
+  const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
+  const coinsEarned = harvestRes.coinsEarned;
+  const coinsTotal =
+    seedCostSpent > 0 ? addTownHoneyCoins(-seedCostSpent) : harvestRes.coinsTotal;
   addFreshCropStock(freshCropsAdded);
 
   return {
     action: 'harvested',
     plotIndex: idx,
-    state: nextState,
+    state: saveRes.state,
     plot: nextPlot,
     crop,
     harvestedCrop: crop,
     replantedCrop,
     usedFreeStarter,
-    remainingToMatureMs: getPlotRemainingMs(nextPlot, nextState.hasSprinkler, now),
+    remainingToMatureMs: getPlotRemainingMs(nextPlot, saveRes.state.hasSprinkler, now),
     coinsEarned,
     seedCostSpent,
     netCoins: coinsEarned - seedCostSpent,
@@ -672,6 +710,8 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
   let starCount = 0;
   let totalCoins = 0;
   let freshCropsAdded = 0;
+  let simCoins = getTownHoneyCoins();
+  const pendingHarvests: Array<{ cropId: string; bonusCoins: number; seedCostSpent: number }> = [];
 
   const nextPlots: FarmPlotState[] = current.plots.map((plot) => {
     if (plot.stage < 2) return plot;
@@ -681,25 +721,29 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     const isStarQuality = rollStarQualityCrop(plot, current.hasSprinkler);
     const finalSellCoins = isStarQuality ? Math.round(baseCoins * 1.5) : baseCoins;
     const bonusCoins = Math.max(0, finalSellCoins - crop.sellCoins);
-    const harvestRes = recordFarmHarvest(crop.id, bonusCoins);
+    const expectedCoins = crop.sellCoins + bonusCoins;
 
     harvestedCount += 1;
     if (isStarQuality) starCount += 1;
-    totalCoins += harvestRes.coinsEarned;
     freshCropsAdded += isStarQuality ? 2 : 1;
+    simCoins += expectedCoins;
 
     let replantedCrop: FarmCropDef;
     let paidSeedCost = 0;
-    if (harvestRes.coinsTotal >= desiredSeed.seedCost) {
+    if (simCoins >= desiredSeed.seedCost) {
       replantedCrop = desiredSeed;
       paidSeedCost = desiredSeed.seedCost;
-      if (desiredSeed.seedCost > 0) {
-        addTownHoneyCoins(-desiredSeed.seedCost);
-      }
+      simCoins -= paidSeedCost;
     } else {
       replantedCrop = starterCrop;
       paidSeedCost = 0;
     }
+
+    pendingHarvests.push({
+      cropId: crop.id,
+      bonusCoins,
+      seedCostSpent: paidSeedCost,
+    });
 
     return {
       cropId: replantedCrop.id,
@@ -709,11 +753,30 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     };
   });
 
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     plots: nextPlots,
     totalHarvested: current.totalHarvested + harvestedCount,
   });
+  if (!saveRes.ok) {
+    return {
+      ok: false,
+      harvestedCount: 0,
+      starCount: 0,
+      totalCoins: 0,
+      freshCropsAdded: 0,
+      state: current,
+      message: '农场存档写入失败，请稍后重试。',
+    };
+  }
+
+  for (const item of pendingHarvests) {
+    const harvestRes = recordFarmHarvest(item.cropId, item.bonusCoins);
+    totalCoins += harvestRes.coinsEarned;
+    if (item.seedCostSpent > 0) {
+      addTownHoneyCoins(-item.seedCostSpent);
+    }
+  }
 
   if (freshCropsAdded > 0) {
     addFreshCropStock(freshCropsAdded);
@@ -730,7 +793,7 @@ export function harvestAllMaturePlots(now: number = Date.now()): BatchHarvestFar
     starCount,
     totalCoins,
     freshCropsAdded,
-    state: nextState,
+    state: saveRes.state,
     message,
   };
 }
@@ -803,15 +866,28 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     };
   }
 
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     selectedSeedId: targetCrop.id,
     plots: nextPlots,
   });
+  if (!saveRes.ok) {
+    return {
+      ok: false,
+      plantedCount: 0,
+      totalCost: 0,
+      refundedCoins: 0,
+      netCost: 0,
+      state: current,
+      message: '农场存档写入失败，请稍后重试。',
+    };
+  }
 
   if (netCostDelta !== 0) {
     addTownHoneyCoins(-netCostDelta);
   }
+
+  const nextState = saveRes.state;
 
   const totalCost = Math.max(0, netCostDelta);
   const partial = plantedCount < eligibleIndices.length;
@@ -890,16 +966,24 @@ export function waterAllFarmPlots(now: number = Date.now()): BatchWaterFarmResul
     };
   }
 
-  const nextState = saveFarmSave({
+  const saveRes = trySaveFarmSave({
     ...current,
     plots: nextPlots,
   });
+  if (!saveRes.ok) {
+    return {
+      ok: false,
+      wateredCount: 0,
+      state: current,
+      message: '农场存档写入失败，请稍后重试。',
+    };
+  }
   recordDailyLoopPillar('flower');
 
   return {
     ok: true,
     wateredCount,
-    state: nextState,
+    state: saveRes.state,
     message: `已为 ${wateredCount} 块菜地一键浇灌山泉水（加速 30 分钟，提升 ◆ 星辉品质概率）。`,
   };
 }
@@ -1027,8 +1111,8 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
   let wateredCount = growthRes.ticked ? 1 : 0;
   let harvestedCount = 0;
   let netCoinsDelta = 0;
-  let walletCommittedDelta = 0;
   let recordedOneHarvest = false;
+  const directHarvests: Array<{ cropId: string; bonusCoins: number; seedCostSpent: number }> = [];
   const events: AutoFarmEvent[] = [];
 
   const harvestAndReplantOne = (plotIdx: number, harvestAt: number, useDirectRecord: boolean) => {
@@ -1036,37 +1120,26 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     const crop = resolveFarmCrop(plot.cropId);
     const boostedSellCoins = Math.round(crop.sellCoins * yieldMult);
     const bonusCoins = Math.max(0, boostedSellCoins - crop.sellCoins);
-    let coinsEarned = boostedSellCoins;
+    const coinsEarned = crop.sellCoins + bonusCoins;
     let seedCostSpent = 0;
     let replantedCrop: FarmCropDef;
 
-    if (useDirectRecord) {
-      const res = recordFarmHarvest(crop.id, bonusCoins, { skipArcadeMultiplier: true });
-      coinsEarned = res.coinsEarned;
-      simCoins += coinsEarned;
-      recordedOneHarvest = true;
-      let actualSeedDeduct = 0;
-      if (simCoins >= desiredSeed.seedCost) {
-        replantedCrop = desiredSeed;
-        seedCostSpent = desiredSeed.seedCost;
-        simCoins -= seedCostSpent;
-        if (seedCostSpent > 0) {
-          const afterDeduct = addTownHoneyCoins(-seedCostSpent, { skipArcadeMultiplier: true });
-          actualSeedDeduct = res.coinsTotal - afterDeduct;
-        }
-      } else {
-        replantedCrop = starterCrop;
-      }
-      walletCommittedDelta += coinsEarned - actualSeedDeduct;
+    simCoins += coinsEarned;
+    if (simCoins >= desiredSeed.seedCost) {
+      replantedCrop = desiredSeed;
+      seedCostSpent = desiredSeed.seedCost;
+      simCoins -= seedCostSpent;
     } else {
-      simCoins += coinsEarned;
-      if (simCoins >= desiredSeed.seedCost) {
-        replantedCrop = desiredSeed;
-        seedCostSpent = desiredSeed.seedCost;
-        simCoins -= seedCostSpent;
-      } else {
-        replantedCrop = starterCrop;
-      }
+      replantedCrop = starterCrop;
+    }
+
+    if (useDirectRecord && directHarvests.length === 0) {
+      directHarvests.push({
+        cropId: crop.id,
+        bonusCoins,
+        seedCostSpent,
+      });
+      recordedOneHarvest = true;
     }
 
     const net = coinsEarned - seedCostSpent;
@@ -1141,24 +1214,55 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     }
   }
 
-  // Commit any batched wallet delta cleanly in one write
+  const ticked = growthRes.ticked || harvestedCount > 0 || wateredCount > 0;
+  let nextState = current;
+  if (ticked || lastTick === 0) {
+    const saveRes = trySaveFarmSave({
+      ...current,
+      plots,
+      totalHarvested,
+      autoHarvestedCount,
+      autoEarnedCoins,
+      lastAutoTickAt: safeNow,
+    });
+    if (!saveRes.ok) {
+      return {
+        state: current,
+        ticked: false,
+        stepsRun: 0,
+        wateredCount: 0,
+        harvestedCount: 0,
+        netCoinsDelta: 0,
+        coinsTotal: initialCoins,
+        offlineSettled: false,
+        events: [],
+      };
+    }
+    nextState = saveRes.state;
+  }
+
+  // Commit harvest record and batched wallet delta ONLY after farm plots are persisted cleanly
+  let walletCommittedDelta = 0;
+  const firstDirectHarvest = directHarvests[0];
+  if (firstDirectHarvest) {
+    const res = recordFarmHarvest(firstDirectHarvest.cropId, firstDirectHarvest.bonusCoins, {
+      skipArcadeMultiplier: true,
+    });
+    let actualSeedDeduct = 0;
+    if (firstDirectHarvest.seedCostSpent > 0) {
+      const afterDeduct = addTownHoneyCoins(-firstDirectHarvest.seedCostSpent, {
+        skipArcadeMultiplier: true,
+      });
+      actualSeedDeduct = res.coinsTotal - afterDeduct;
+    }
+    walletCommittedDelta += res.coinsEarned - actualSeedDeduct;
+  }
+
   let finalCoins = getTownHoneyCoins();
   const walletDelta = netCoinsDelta - walletCommittedDelta;
   if (walletDelta !== 0) {
     finalCoins = addTownHoneyCoins(walletDelta, { skipArcadeMultiplier: true });
   }
-
-  const ticked = growthRes.ticked || harvestedCount > 0 || wateredCount > 0;
-  const nextState = ticked || lastTick === 0
-    ? saveFarmSave({
-        ...current,
-        plots,
-        totalHarvested,
-        autoHarvestedCount,
-        autoEarnedCoins,
-        lastAutoTickAt: safeNow,
-      })
-    : current;
 
   if (harvestedCount > 0) {
     addFreshCropStock(harvestedCount);

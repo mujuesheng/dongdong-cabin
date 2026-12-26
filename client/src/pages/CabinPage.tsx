@@ -391,15 +391,15 @@ const ZONE_PRESENCE_LABELS: Partial<Record<WorldZone, string>> = {
   loft: '二楼阁楼',
   sunroom: '星空展馆',
   arcade: '像素游艺厅',
-  pond: '星光荷塘',
-  farm: '阳光牧场',
-  station: '绒谷车站',
+  pond: '绒溪鱼塘',
+  farm: '像素农场',
+  station: '森林车站',
   hotspring: '樱花温泉',
   market: '福瑞夜市',
-  seaside: '海风小镇',
-  aurora: '极光雪镇',
-  maple_town: '红枫古镇',
-  coral_island: '珊瑚秘岛',
+  seaside: '潮汐灯塔海滨镇',
+  aurora: '极光雪松镇',
+  maple_town: '赤枫古镇',
+  coral_island: '珊瑚珍珠岛',
   zoo_plaza: '午夜动物园广场',
   dungeon: '空洞肉鸽地牢',
   dorm: '猛鬼宿舍',
@@ -1963,7 +1963,7 @@ export function CabinPage() {
       {pauseOpen && (
         <GamePauseModal
           open={pauseOpen}
-          zoneLabel={ZONE_PRESENCE_LABELS[zone] ?? '福瑞小镇'}
+          zoneLabel={ZONE_PRESENCE_LABELS[zone] ?? ZONE_TRANSITION_LABELS[zone] ?? '福瑞小镇'}
           onResume={() => setPauseOpen(false)}
           onReturnToTitle={handleReturnToTitle}
           onOpenSaveBackup={() => {

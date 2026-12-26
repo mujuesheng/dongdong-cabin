@@ -1545,6 +1545,22 @@ interface BiomeBackdropCacheEntry {
 
 const biomeBackdropCache = new Map<string, BiomeBackdropCacheEntry>();
 
+function disposeBackdropEntry(entry: BiomeBackdropCacheEntry): void {
+  entry.skyCanvas.width = 0;
+  entry.skyCanvas.height = 0;
+  entry.farCanvas.width = 0;
+  entry.farCanvas.height = 0;
+  entry.midCanvas.width = 0;
+  entry.midCanvas.height = 0;
+}
+
+export function clearBiomeBackdropCache(): void {
+  for (const entry of biomeBackdropCache.values()) {
+    disposeBackdropEntry(entry);
+  }
+  biomeBackdropCache.clear();
+}
+
 /** Stamps a drawing callback seamlessly across a periodic horizontal tile of width `tileW`. */
 function stampTiled(
   tileW: number,
@@ -3503,6 +3519,8 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   while (biomeBackdropCache.size >= MAX_BIOME_BACKDROP_CACHE) {
     const oldestKey = biomeBackdropCache.keys().next().value;
     if (oldestKey === undefined) break;
+    const evicted = biomeBackdropCache.get(oldestKey);
+    if (evicted) disposeBackdropEntry(evicted);
     biomeBackdropCache.delete(oldestKey);
   }
 
@@ -3510,7 +3528,11 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   skyCanvas.width = W;
   skyCanvas.height = H;
   const skyCtx = skyCanvas.getContext('2d');
-  if (!skyCtx) return null;
+  if (!skyCtx) {
+    skyCanvas.width = 0;
+    skyCanvas.height = 0;
+    return null;
+  }
   skyCtx.imageSmoothingEnabled = false;
   drawSteppedSky(skyCtx, biome.palette, biome.backdropStyle);
 
@@ -3518,7 +3540,13 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   farCanvas.width = PARALLAX_TILE_W;
   farCanvas.height = PARALLAX_LAYER_H;
   const farCtx = farCanvas.getContext('2d');
-  if (!farCtx) return null;
+  if (!farCtx) {
+    skyCanvas.width = 0;
+    skyCanvas.height = 0;
+    farCanvas.width = 0;
+    farCanvas.height = 0;
+    return null;
+  }
   farCtx.imageSmoothingEnabled = false;
   farCtx.save();
   farCtx.translate(0, PARALLAX_PAD_TOP);
@@ -3529,7 +3557,15 @@ function getOrBakeBiomeBackdrop(biome: BiomeDef): BiomeBackdropCacheEntry | null
   midCanvas.width = PARALLAX_TILE_W;
   midCanvas.height = PARALLAX_LAYER_H;
   const midCtx = midCanvas.getContext('2d');
-  if (!midCtx) return null;
+  if (!midCtx) {
+    skyCanvas.width = 0;
+    skyCanvas.height = 0;
+    farCanvas.width = 0;
+    farCanvas.height = 0;
+    midCanvas.width = 0;
+    midCanvas.height = 0;
+    return null;
+  }
   midCtx.imageSmoothingEnabled = false;
   midCtx.save();
   midCtx.translate(0, PARALLAX_PAD_TOP);

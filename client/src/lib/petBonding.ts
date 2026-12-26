@@ -89,7 +89,7 @@ export interface PetBondBonus {
 
 export interface PetCareActionResult {
   ok: boolean;
-  reason?: 'insufficient_coins' | 'unknown_action';
+  reason?: 'insufficient_coins' | 'unknown_action' | 'save_failed';
   action?: PetCareActionDef;
   state: PetBondState;
   levelInfo: PetLevelInfo;
@@ -433,7 +433,7 @@ export function loadPetBondState(): PetBondState {
   }
 }
 
-export function savePetBondState(state: PetBondState): PetBondState {
+export function trySavePetBondState(state: PetBondState): { ok: boolean; state: PetBondState } {
   const safeXp = toSafeNonNegInt(state.xp, 0);
   const levelInfo = getPetLevelInfo(safeXp);
   const sanitized: PetBondState = {
@@ -451,17 +451,21 @@ export function savePetBondState(state: PetBondState): PetBondState {
   };
 
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(
-        PET_BOND_STORAGE_KEY,
-        JSON.stringify(sanitized)
-      );
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return { ok: false, state: sanitized };
     }
+    window.localStorage.setItem(
+      PET_BOND_STORAGE_KEY,
+      JSON.stringify(sanitized)
+    );
+    return { ok: true, state: sanitized };
   } catch {
-    // Ignore storage quota or private-mode errors gracefully.
+    return { ok: false, state: sanitized };
   }
+}
 
-  return sanitized;
+export function savePetBondState(state: PetBondState): PetBondState {
+  return trySavePetBondState(state).state;
 }
 
 // ---------------------------------------------------------------------------
@@ -526,10 +530,6 @@ export function performPetCareAction(
     };
   }
 
-  if (action.cost > 0) {
-    addTownHoneyCoins(-action.cost);
-  }
-
   const todayKey = getTodayDateKey();
   const isBrushAction = action.id === 'brush';
   const prevDailyBrushCount =
@@ -575,7 +575,7 @@ export function performPetCareAction(
     ? todayKey
     : (currentState.lastBrushDate ?? '');
 
-  const nextState = savePetBondState({
+  const saveRes = trySavePetBondState({
     xp: nextXp,
     level: nextLevelInfo.level,
     feedsCount:
@@ -594,7 +594,28 @@ export function performPetCareAction(
     lastBrushDate: nextLastBrushDate,
     mood: nextMood,
   });
+  if (!saveRes.ok) {
+    return {
+      ok: false,
+      reason: 'save_failed',
+      action,
+      state: currentState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      xpGained: 0,
+      coinsSpent: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: currentCoins,
+      usedDailyFreeBrush: false,
+      reactionLine: '存档写入失败，请稍后重试～',
+    };
+  }
 
+  if (action.cost > 0) {
+    addTownHoneyCoins(-action.cost);
+  }
   if (levelUpGiftCoins > 0) {
     addTownHoneyCoins(levelUpGiftCoins);
   }
@@ -607,7 +628,7 @@ export function performPetCareAction(
   return {
     ok: true,
     action,
-    state: nextState,
+    state: saveRes.state,
     levelInfo: nextLevelInfo,
     prevLevel,
     leveledUp,
@@ -696,7 +717,7 @@ export interface PetTrickStatusSnapshot {
 
 export interface PerformPetTrickResult {
   ok: boolean;
-  reason?: 'unknown_trick' | 'locked';
+  reason?: 'unknown_trick' | 'locked' | 'save_failed';
   trick?: PetTrickDef;
   gainedXp: number;
   alreadyPracticedToday: boolean;
@@ -819,7 +840,7 @@ export function loadPetTricksState(): PetTrickProgressState {
   }
 }
 
-function savePetTricksState(state: PetTrickProgressState): PetTrickProgressState {
+function savePetTricksState(state: PetTrickProgressState): boolean {
   const sanitizedMap: Partial<Record<PetTrickId, string>> = {};
   for (const trick of PET_UNLOCKABLE_TRICKS) {
     const value = state.lastPracticedDateByTrick[trick.id];
@@ -833,17 +854,17 @@ function savePetTricksState(state: PetTrickProgressState): PetTrickProgressState
   };
 
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(
-        PET_TRICKS_STORAGE_KEY,
-        JSON.stringify(sanitized)
-      );
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
     }
+    window.localStorage.setItem(
+      PET_TRICKS_STORAGE_KEY,
+      JSON.stringify(sanitized)
+    );
+    return true;
   } catch {
-    // Ignore storage quota or private-mode errors gracefully.
+    return false;
   }
-
-  return sanitized;
 }
 
 export function getPetTrickById(trickId: string): PetTrickDef | undefined {
@@ -1001,21 +1022,58 @@ export function performPetTrick(
     : elevateMood(currentState.mood, trick.dailyMoodBoost);
   const moodBoosted = MOOD_RANK[nextMood] >= MOOD_RANK[trick.dailyMoodBoost];
 
-  const nextState = savePetBondState({
-    ...currentState,
-    xp: nextXp,
-    level: nextLevelInfo.level,
-    playsCount: currentState.playsCount + 1,
-    mood: nextMood,
-  });
-
-  savePetTricksState({
+  const tricksSaved = savePetTricksState({
     lastPracticedDateByTrick: {
       ...tricksState.lastPracticedDateByTrick,
       [trick.id]: todayKey,
     },
     totalPerformances: tricksState.totalPerformances + 1,
   });
+  if (!tricksSaved) {
+    return {
+      ok: false,
+      reason: 'save_failed',
+      trick,
+      gainedXp: 0,
+      alreadyPracticedToday: false,
+      message: '存档写入失败，请稍后重试～',
+      state: currentState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: getTownHoneyCoins(),
+      moodBoosted: false,
+    };
+  }
+
+  const bondSave = trySavePetBondState({
+    ...currentState,
+    xp: nextXp,
+    level: nextLevelInfo.level,
+    playsCount: currentState.playsCount + 1,
+    mood: nextMood,
+  });
+  if (!bondSave.ok) {
+    savePetTricksState(tricksState);
+    return {
+      ok: false,
+      reason: 'save_failed',
+      trick,
+      gainedXp: 0,
+      alreadyPracticedToday: false,
+      message: '存档写入失败，请稍后重试～',
+      state: currentState,
+      levelInfo: currentLevelInfo,
+      prevLevel: currentLevelInfo.level,
+      leveledUp: false,
+      levelsGained: 0,
+      levelUpGiftCoins: 0,
+      coinsLeft: getTownHoneyCoins(),
+      moodBoosted: false,
+    };
+  }
 
   if (levelUpGiftCoins > 0) {
     addTownHoneyCoins(levelUpGiftCoins);
@@ -1027,7 +1085,7 @@ export function performPetTrick(
     gainedXp,
     alreadyPracticedToday: false,
     message: reactionLine,
-    state: nextState,
+    state: bondSave.state,
     levelInfo: nextLevelInfo,
     prevLevel,
     leveledUp,

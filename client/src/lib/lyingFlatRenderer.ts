@@ -1173,7 +1173,11 @@ function getOrBuildStaticDormMapCache(
   if (!canvas || !cacheCtx) {
     canvas = document.createElement('canvas');
     const createdCtx = canvas.getContext('2d');
-    if (!createdCtx) return null;
+    if (!createdCtx) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return null;
+    }
     cacheCtx = createdCtx;
   }
 
@@ -1202,6 +1206,14 @@ function getOrBuildStaticDormMapCache(
     ctx: cacheCtx,
   };
   return staticDormMapCache;
+}
+
+export function clearStaticDormMapCache(): void {
+  if (staticDormMapCache) {
+    staticDormMapCache.canvas.width = 0;
+    staticDormMapCache.canvas.height = 0;
+    staticDormMapCache = null;
+  }
 }
 
 /**
@@ -3284,6 +3296,7 @@ export function drawLyingFlatWorld(
   viewH: number,
   now: number
 ): void {
+  if (viewW <= 0 || viewH <= 0) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 

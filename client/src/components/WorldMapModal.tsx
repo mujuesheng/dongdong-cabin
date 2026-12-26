@@ -710,7 +710,53 @@ const MAP_BG_PRELOAD_SRCS = [
   './ui/hd/ui_map_country_hd.webp',
 ] as const;
 
-const PRELOADED_MAP_IMAGES = new Set<string>();
+const PRELOADED_MAP_IMAGES = new Map<string, HTMLImageElement>();
+
+function preloadMapBgImages(): void {
+  if (typeof window === 'undefined') return;
+  for (const src of MAP_BG_PRELOAD_SRCS) {
+    if (PRELOADED_MAP_IMAGES.has(src)) continue;
+    const img = new Image();
+    img.decoding = 'sync';
+    img.src = src;
+    PRELOADED_MAP_IMAGES.set(src, img);
+  }
+}
+
+preloadMapBgImages();
+
+function resolveInitialMapView(currentZone: WorldZone): {
+  level: MapLevel;
+  town: TownId;
+} {
+  const isCountryLevelZone =
+    currentZone === 'maple_town' ||
+    currentZone === 'maple_parade' ||
+    currentZone === 'coral_island' ||
+    currentZone === 'ghost_ship';
+  const isTownsLevelZone =
+    currentZone === 'school' ||
+    currentZone === 'school_interior' ||
+    currentZone === 'zhaosheng' ||
+    currentZone === 'zhaosheng_interior' ||
+    currentZone === 'fortress' ||
+    currentZone === 'fortress_interior' ||
+    currentZone === 'aurora' ||
+    currentZone === 'snowstorm_manor' ||
+    currentZone === 'zoo_plaza' ||
+    currentZone === 'midnight_zoo';
+  const isSeasideZone =
+    currentZone === 'seaside' ||
+    currentZone === 'seaside_cafe' ||
+    currentZone === 'lighthouse_interior' ||
+    currentZone === 'lighthouse_mystery';
+  const initialStory = loadMainStoryState();
+  const initialSeasideOpen = isStoryRegionUnlocked('seaside', initialStory);
+  return {
+    level: isCountryLevelZone ? 'country' : isTownsLevelZone ? 'towns' : 'town_interior',
+    town: isSeasideZone && initialSeasideOpen ? 'seaside' : 'dongdong',
+  };
+}
 
 function suppressTrailingActivationKeyUp(key: string, code: string) {
   if (typeof window === 'undefined') return;
@@ -754,9 +800,10 @@ export function WorldMapModal({
   onClose,
 }: WorldMapModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
+  const mapBgImgRef = useRef<HTMLImageElement>(null);
   const backdropDownRef = useRef(false);
-  const [mapLevel, setMapLevel] = useState<MapLevel>('town_interior');
-  const [selectedTown, setSelectedTown] = useState<TownId>('dongdong');
+  const [mapLevel, setMapLevel] = useState<MapLevel>(() => resolveInitialMapView(currentZone).level);
+  const [selectedTown, setSelectedTown] = useState<TownId>(() => resolveInitialMapView(currentZone).town);
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [inspectedNode, setInspectedNode] = useState<InspectedNode | null>(null);
@@ -772,31 +819,9 @@ export function WorldMapModal({
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
     if (!open) return;
-    const isCountryLevelZone =
-      currentZone === 'maple_town' ||
-      currentZone === 'maple_parade' ||
-      currentZone === 'coral_island' ||
-      currentZone === 'ghost_ship';
-    const isTownsLevelZone =
-      currentZone === 'school' ||
-      currentZone === 'school_interior' ||
-      currentZone === 'zhaosheng' ||
-      currentZone === 'zhaosheng_interior' ||
-      currentZone === 'fortress' ||
-      currentZone === 'fortress_interior' ||
-      currentZone === 'aurora' ||
-      currentZone === 'snowstorm_manor' ||
-      currentZone === 'zoo_plaza' ||
-      currentZone === 'midnight_zoo';
-    const isSeasideZone =
-      currentZone === 'seaside' ||
-      currentZone === 'seaside_cafe' ||
-      currentZone === 'lighthouse_interior' ||
-      currentZone === 'lighthouse_mystery';
-    const initialStory = loadMainStoryState();
-    const initialSeasideOpen = isStoryRegionUnlocked('seaside', initialStory);
-    setMapLevel(isCountryLevelZone ? 'country' : isTownsLevelZone ? 'towns' : 'town_interior');
-    setSelectedTown(isSeasideZone && initialSeasideOpen ? 'seaside' : 'dongdong');
+    const initialView = resolveInitialMapView(currentZone);
+    setMapLevel(initialView.level);
+    setSelectedTown(initialView.town);
     setInspectedNode(null);
     setHoveredZone(null);
     setHoveredNodeId(null);
@@ -805,13 +830,7 @@ export function WorldMapModal({
     setLockNotice(null);
     setFocusedRegionCrumb(null);
     setRadarTick((t) => t + 1);
-    for (const src of MAP_BG_PRELOAD_SRCS) {
-      if (PRELOADED_MAP_IMAGES.has(src)) continue;
-      PRELOADED_MAP_IMAGES.add(src);
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = src;
-    }
+    preloadMapBgImages();
     const sync = () => setSeason(loadTownSeason());
     const syncStory = () => setStoryVersion((v) => v + 1);
     const syncRadar = () => setRadarTick((t) => t + 1);
@@ -918,6 +937,30 @@ export function WorldMapModal({
   const auroraRegionOpen = isStoryRegionUnlocked('aurora', mainStoryState);
   const zooRegionOpen = isStoryRegionUnlocked('zoo_finale', mainStoryState);
 
+  const effectiveInteriorTown: TownId =
+    selectedTown === 'seaside' && seasideRegionOpen ? 'seaside' : 'dongdong';
+
+  const activeMapBgSrc: string =
+    mapLevel === 'country'
+      ? './ui/hd/ui_map_country_hd.webp'
+      : mapLevel === 'city'
+        ? './ui/hd/ui_map_city_hd.webp'
+        : mapLevel === 'towns'
+          ? './ui/hd/ui_map_towns_hd.webp'
+          : effectiveInteriorTown === 'seaside'
+            ? './ui/hd/ui_map_seaside_hd.webp'
+            : './ui/hd/ui_map_dongdong_hd.webp';
+
+  useEffect(() => {
+    if (!open) return;
+    const imgEl = mapBgImgRef.current;
+    if (!imgEl) return;
+    const currentAttr = imgEl.getAttribute('src');
+    if (!currentAttr || (imgEl.complete && imgEl.naturalWidth === 0)) {
+      imgEl.src = activeMapBgSrc;
+    }
+  }, [open, activeMapBgSrc]);
+
   // Fullscreen-first ESC key dismissal (only when WorldMapModal is the topmost open dialog)
   useEffect(() => {
     if (!open) return;
@@ -926,14 +969,30 @@ export function WorldMapModal({
       if (e.key === 'Escape') {
         const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
         if (ownDialog) {
+          const getEffectiveZ = (el: HTMLElement): number => {
+            let cur: HTMLElement | null = el;
+            let outerZ = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+              if (Number.isFinite(z)) outerZ = z;
+              cur = cur.parentElement;
+            }
+            return outerZ;
+          };
           const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) => el.isConnected && window.getComputedStyle(el).display !== 'none'
+            (el) =>
+              el.isConnected &&
+              !el.hidden &&
+              el.getAttribute('aria-hidden') !== 'true' &&
+              window.getComputedStyle(el).display !== 'none' &&
+              window.getComputedStyle(el).visibility !== 'hidden' &&
+              el.getClientRects().length > 0
           );
           if (dialogs.length > 1) {
             let topDialog = dialogs[0];
-            let topZ = Number.parseInt(window.getComputedStyle(topDialog).zIndex, 10) || 0;
+            let topZ = getEffectiveZ(topDialog);
             for (let i = 1; i < dialogs.length; i++) {
-              const z = Number.parseInt(window.getComputedStyle(dialogs[i]).zIndex, 10) || 0;
+              const z = getEffectiveZ(dialogs[i]);
               if (z >= topZ) {
                 topZ = z;
                 topDialog = dialogs[i];
@@ -1099,9 +1158,6 @@ export function WorldMapModal({
         : mapLevel === 'city'
           ? '返回上一级 · 国家全图'
           : '国家全图 · 最高级';
-
-  const effectiveInteriorTown: TownId =
-    selectedTown === 'seaside' && seasideRegionOpen ? 'seaside' : 'dongdong';
 
   const headerTitle =
     mapLevel === 'country'
@@ -3882,16 +3938,6 @@ export function WorldMapModal({
   );
 
   const mapAspect = 900 / 470;
-  const activeMapBgSrc =
-    mapLevel === 'country'
-      ? './ui/hd/ui_map_country_hd.webp'
-      : mapLevel === 'city'
-        ? './ui/hd/ui_map_city_hd.webp'
-        : mapLevel === 'towns'
-          ? './ui/hd/ui_map_towns_hd.webp'
-          : effectiveInteriorTown === 'seaside'
-            ? './ui/hd/ui_map_seaside_hd.webp'
-            : './ui/hd/ui_map_dongdong_hd.webp';
 
   // Keep Tab focus cycling smoothly across focusable SVG <g role="button"> map pins
   const handleModalKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -4123,12 +4169,32 @@ export function WorldMapModal({
             }}
           >
             <img
-              key={activeMapBgSrc}
+              ref={mapBgImgRef}
               src={activeMapBgSrc}
               alt=""
               aria-hidden="true"
-              decoding="async"
+              loading="eager"
+              decoding="sync"
+              fetchPriority="high"
               draggable={false}
+              onLoad={(e) => {
+                delete e.currentTarget.dataset.retrySrc;
+                delete e.currentTarget.dataset.retryCount;
+              }}
+              onError={(e) => {
+                const el = e.currentTarget;
+                const prevSrc = el.dataset.retrySrc;
+                const attempt =
+                  prevSrc === activeMapBgSrc ? Number(el.dataset.retryCount || '0') : 0;
+                el.dataset.retrySrc = activeMapBgSrc;
+                if (attempt === 0) {
+                  el.dataset.retryCount = '1';
+                  el.src = activeMapBgSrc.replace(/^\.\//, '/');
+                } else if (attempt === 1) {
+                  el.dataset.retryCount = '2';
+                  el.src = `${activeMapBgSrc}?retry=1`;
+                }
+              }}
               className="pointer-events-none absolute inset-0 block h-full w-full object-cover select-none"
               style={{ imageRendering: 'pixelated' }}
             />

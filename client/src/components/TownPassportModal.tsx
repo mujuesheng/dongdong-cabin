@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ARCADE_META_UPDATED_EVENT } from '../lib/arcadeMeta';
 import {
   SPECIES_OPTIONS,
@@ -472,6 +473,7 @@ export function TownPassportModal({
   const [loopVersion, setLoopVersion] = useState(0);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const radarCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -535,18 +537,44 @@ export function TownPassportModal({
     };
   }, [open, refreshProfile]);
 
-  // Fullscreen-first ESC key dismissal (only close if no child/overlay dialog is stacked above)
+  // Fullscreen-first ESC key dismissal (only close when topmost visible dialog by effective-z + DOM order)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
-      const openDialogs = document.querySelectorAll('[role="dialog"]');
-      if (
-        openDialogs.length > 0 &&
-        dialogRef.current &&
-        openDialogs[openDialogs.length - 1] !== dialogRef.current
-      ) {
-        return;
+      const ownDialog = dialogRef.current;
+      if (ownDialog) {
+        const getEffectiveZ = (el: HTMLElement): number => {
+          let cur: HTMLElement | null = el;
+          let outerZ = 0;
+          while (cur && cur !== document.body && cur !== document.documentElement) {
+            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+            if (Number.isFinite(z)) outerZ = z;
+            cur = cur.parentElement;
+          }
+          return outerZ;
+        };
+        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+          (el) =>
+            el.isConnected &&
+            !el.hidden &&
+            el.getAttribute('aria-hidden') !== 'true' &&
+            window.getComputedStyle(el).display !== 'none' &&
+            window.getComputedStyle(el).visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+        );
+        if (dialogs.length > 1) {
+          let topDialog = dialogs[0];
+          let topZ = getEffectiveZ(topDialog);
+          for (let i = 1; i < dialogs.length; i += 1) {
+            const z = getEffectiveZ(dialogs[i]);
+            if (z >= topZ) {
+              topZ = z;
+              topDialog = dialogs[i];
+            }
+          }
+          if (topDialog !== ownDialog) return;
+        }
       }
       const fsModal = dialogRef.current?.querySelector<HTMLElement>(
         '.px-modal[data-px-fullscreen="true"]'
@@ -829,7 +857,12 @@ export function TownPassportModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇全站冒险者护照' : '东东小镇全站冒险者护照'}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }
@@ -1626,7 +1659,7 @@ export function TownPassportModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:lg:grid-cols-4">
               {FRIEND_BOND_IDS.map((fid) => {
                 const bond = getFriendBondInfo(fid);
                 const meta = FRIEND_BOND_PROFILES[fid];
@@ -1671,8 +1704,11 @@ export function TownPassportModal({
                           tone={bond.isMax ? 'amber' : 'wood'}
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="truncate text-[13px] font-bold text-[#1f1b16]">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span
+                              title={meta.shortName}
+                              className="truncate text-[13px] font-bold text-[#1f1b16]"
+                            >
                               {meta.shortName}
                             </span>
                             <span
@@ -3248,16 +3284,27 @@ export function TownPassportModal({
         </div>
       </div>
 
-      <FriendBondMemoryModal
-        open={memoryFriendId !== null}
-        friendId={memoryFriendId}
-        onClose={() => setMemoryFriendId(null)}
-      />
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <FriendBondMemoryModal
+            open={memoryFriendId !== null}
+            friendId={memoryFriendId}
+            onClose={() => setMemoryFriendId(null)}
+          />,
+          document.body
+        )}
 
-      <FriendCameoDialogCard
-        result={replayCameo}
-        onClose={() => setReplayCameo(null)}
-      />
+      {typeof document !== 'undefined' &&
+        replayCameo !== null &&
+        createPortal(
+          <div className="pixel-ui-scope pointer-events-none fixed inset-0 z-[75]">
+            <FriendCameoDialogCard
+              result={replayCameo}
+              onClose={() => setReplayCameo(null)}
+            />
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

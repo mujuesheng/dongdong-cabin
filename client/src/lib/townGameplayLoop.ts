@@ -22,12 +22,11 @@ import {
   type CookingRecipeDef,
 } from './townCooking';
 import {
-  FRIEND_BOND_CHANGED_EVENT,
   FRIEND_BOND_PROFILES,
-  FRIEND_BOND_STORAGE_KEY,
   FRIEND_KEEPSAKES,
   loadFriendBondState,
   resolveFriendBondId,
+  saveFriendBondState,
   type FriendBondId,
 } from './friendBonding';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
@@ -74,7 +73,7 @@ function readHallOfGodsAttunedCount(): number {
     const raw = window.localStorage.getItem('dongdong_hall_of_gods_v1');
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, { attuned?: unknown; ascended?: unknown; radiant?: unknown }> | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
     let count = 0;
     for (const rec of Object.values(parsed)) {
       if (rec && (rec.attuned || rec.ascended || rec.radiant)) count++;
@@ -494,7 +493,7 @@ export interface DailyLoopStreakSummary {
 
 export interface ClaimDailyLoopComboResult {
   readonly ok: boolean;
-  readonly reason?: 'invalid_tier' | 'not_reached' | 'already_claimed';
+  readonly reason?: 'invalid_tier' | 'not_reached' | 'already_claimed' | 'save_failed';
   readonly tier?: DailyLoopComboTier;
   readonly coinsEarned: number;
   readonly coinsTotal: number;
@@ -677,6 +676,8 @@ export interface GameplayLoopState {
   equippedMealBuffId: DungeonMealBuffId | null;
   equippedMealRecipeId?: string | null;
   equippedMealRecipeName: string | null;
+  /** Whether the currently equipped meal was decremented from `cookedPantry` (prevents phantom restoration). */
+  equippedMealFromCookedPantry?: boolean;
   /** Monotonic count of how many times a dungeon bento meal has been equipped from pantry. */
   mealsEquippedCount?: number;
   /** Built Town Prosperity Coin-Sink projects. */
@@ -865,6 +866,38 @@ function sanitizeCountMap(raw: unknown): Record<string, number> {
   return out;
 }
 
+const VALID_MEAL_BUFF_IDS: ReadonlySet<string> = new Set(
+  DUNGEON_MEAL_BUFFS.map((b) => b.id)
+);
+
+const VALID_PROSPERITY_PROJECT_IDS: ReadonlySet<string> = new Set(
+  TOWN_PROSPERITY_PROJECTS.map((p) => p.id)
+);
+
+const VALID_STORY_CHAPTERS: ReadonlySet<number> = new Set([1, 2, 3, 4, 5]);
+
+function sanitizeBuiltProjects(raw: unknown): ProsperityProjectId[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<ProsperityProjectId>();
+  for (const item of raw) {
+    if (typeof item === 'string' && VALID_PROSPERITY_PROJECT_IDS.has(item)) {
+      seen.add(item as ProsperityProjectId);
+    }
+  }
+  return Array.from(seen);
+}
+
+function sanitizeClaimedChapters(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<number>();
+  for (const item of raw) {
+    if (typeof item === 'number' && Number.isInteger(item) && VALID_STORY_CHAPTERS.has(item)) {
+      seen.add(item);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
 export function loadGameplayLoopState(): GameplayLoopState {
   if (typeof window === 'undefined' || !window.localStorage) {
     return {
@@ -878,33 +911,51 @@ export function loadGameplayLoopState(): GameplayLoopState {
   }
   try {
     const raw = window.localStorage.getItem(GAMEPLAY_LOOP_STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as Partial<GameplayLoopState>) : null;
+    const rawParsed: unknown = raw ? JSON.parse(raw) : null;
+    const parsed: Partial<GameplayLoopState> | null =
+      rawParsed && typeof rawParsed === 'object' && !Array.isArray(rawParsed)
+        ? (rawParsed as Partial<GameplayLoopState>)
+        : null;
     const cleanBlessing = sanitizeDailyFortuneBlessing(parsed?.dailyFortuneBlessing);
+    const equippedMealBuffId: DungeonMealBuffId | null =
+      typeof parsed?.equippedMealBuffId === 'string' &&
+      VALID_MEAL_BUFF_IDS.has(parsed.equippedMealBuffId)
+        ? (parsed.equippedMealBuffId as DungeonMealBuffId)
+        : null;
+    const equippedMealRecipeId: string | null =
+      equippedMealBuffId &&
+      typeof parsed?.equippedMealRecipeId === 'string' &&
+      parsed.equippedMealRecipeId.trim().length > 0
+        ? parsed.equippedMealRecipeId
+        : null;
+    const equippedMealRecipeName: string | null =
+      equippedMealBuffId && typeof parsed?.equippedMealRecipeName === 'string'
+        ? parsed.equippedMealRecipeName
+        : null;
     const state: GameplayLoopState = {
       dishPantry: sanitizeCountMap(parsed?.dishPantry),
       freshFishStock:
         typeof parsed?.freshFishStock === 'number' && Number.isFinite(parsed.freshFishStock)
-          ? Math.max(0, Math.floor(parsed.freshFishStock))
+          ? Math.max(0, Math.min(999, Math.floor(parsed.freshFishStock)))
           : 0,
       freshCropStock:
         typeof parsed?.freshCropStock === 'number' && Number.isFinite(parsed.freshCropStock)
-          ? Math.max(0, Math.floor(parsed.freshCropStock))
+          ? Math.max(0, Math.min(999, Math.floor(parsed.freshCropStock)))
           : 0,
-      equippedMealBuffId: parsed?.equippedMealBuffId ?? null,
-      equippedMealRecipeId:
-        typeof parsed?.equippedMealRecipeId === 'string' &&
-        parsed.equippedMealRecipeId.trim().length > 0
-          ? parsed.equippedMealRecipeId
-          : null,
-      equippedMealRecipeName: parsed?.equippedMealRecipeName ?? null,
+      equippedMealBuffId,
+      equippedMealRecipeId,
+      equippedMealRecipeName,
+      equippedMealFromCookedPantry: equippedMealBuffId
+        ? Boolean(parsed?.equippedMealFromCookedPantry)
+        : false,
       mealsEquippedCount:
         typeof parsed?.mealsEquippedCount === 'number' && Number.isFinite(parsed.mealsEquippedCount)
           ? Math.max(0, Math.floor(parsed.mealsEquippedCount))
-          : parsed?.equippedMealBuffId
+          : equippedMealBuffId
             ? 1
             : 0,
-      builtProjects: Array.isArray(parsed?.builtProjects) ? [...parsed.builtProjects] : [],
-      claimedChapters: Array.isArray(parsed?.claimedChapters) ? [...parsed.claimedChapters] : [],
+      builtProjects: sanitizeBuiltProjects(parsed?.builtProjects),
+      claimedChapters: sanitizeClaimedChapters(parsed?.claimedChapters),
       migratedLegacyPantry: Boolean(parsed?.migratedLegacyPantry),
       dailyLoopDate: typeof parsed?.dailyLoopDate === 'string' ? parsed.dailyLoopDate : '',
       dailyLoopCategories: sanitizeDailyPillars(parsed?.dailyLoopCategories),
@@ -942,8 +993,8 @@ export function loadGameplayLoopState(): GameplayLoopState {
   }
 }
 
-export function saveGameplayLoopState(state: GameplayLoopState): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+export function saveGameplayLoopState(state: GameplayLoopState): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     const cleanBlessing = sanitizeDailyFortuneBlessing(state.dailyFortuneBlessing);
     const sanitizedState: GameplayLoopState = { ...state };
@@ -954,8 +1005,9 @@ export function saveGameplayLoopState(state: GameplayLoopState): void {
     }
     window.localStorage.setItem(GAMEPLAY_LOOP_STORAGE_KEY, JSON.stringify(sanitizedState));
     emitLoopChanged();
+    return true;
   } catch {
-    // ignore storage quota errors
+    return false;
   }
 }
 
@@ -1019,7 +1071,16 @@ export function claimDailyLoopComboBonus(
   st.dailyComboClaimedTiers = Array.from(
     new Set([...currentSummary.claimedTiers, tier.requiredPillars])
   ).sort((a, b) => a - b);
-  saveGameplayLoopState(st);
+  if (!saveGameplayLoopState(st)) {
+    return {
+      ok: false,
+      reason: 'save_failed',
+      tier,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      summary: currentSummary,
+    };
+  }
 
   const coinsEarned = Math.round(tier.bonusCoins * currentSummary.effectiveDailyMult);
   const coinsTotal = addTownHoneyCoins(coinsEarned);
@@ -1050,7 +1111,7 @@ export function getFreshFishStock(): number {
 }
 
 export function addFreshFishStock(qty = 1): number {
-  const safeQty = Math.max(0, Math.floor(qty));
+  const safeQty = Number.isFinite(qty) ? Math.max(0, Math.floor(qty)) : 0;
   const st = loadGameplayLoopState();
   if (safeQty <= 0) return st.freshFishStock;
   st.freshFishStock = Math.min(999, st.freshFishStock + safeQty);
@@ -1064,8 +1125,7 @@ export function consumeFreshFishForCooking(recipeId: string): boolean {
   const st = loadGameplayLoopState();
   if (st.freshFishStock <= 0) return false;
   st.freshFishStock -= 1;
-  saveGameplayLoopState(st);
-  return true;
+  return saveGameplayLoopState(st);
 }
 
 /** Farm-produce recipes that can consume freshly harvested pixel farm crops for free cooking + wider Perfect zone. */
@@ -1105,15 +1165,15 @@ export function consumeFreshCropForCooking(): boolean {
   const current = st.freshCropStock ?? 0;
   if (current <= 0) return false;
   st.freshCropStock = current - 1;
-  saveGameplayLoopState(st);
-  return true;
+  return saveGameplayLoopState(st);
 }
 
 /** Called when cooking succeeds to add a shareable bento / gift dish into the pantry. */
 export function addDishToPantry(recipeId: string, qty = 1): GameplayLoopState {
+  const safeQty = Number.isFinite(qty) ? Math.max(1, Math.floor(qty)) : 1;
   const st = loadGameplayLoopState();
   const bonus = st.builtProjects.includes('sakura_gazebo') ? 1 : 0;
-  st.dishPantry[recipeId] = (st.dishPantry[recipeId] ?? 0) + Math.max(1, qty) + bonus;
+  st.dishPantry[recipeId] = Math.min(999, (st.dishPantry[recipeId] ?? 0) + safeQty + bonus);
   applyDailyLoopPillarOnState(st, 'cooking');
   saveGameplayLoopState(st);
   return st;
@@ -1164,8 +1224,6 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   recipeName?: string;
 } {
   const st = loadGameplayLoopState();
-  const count = st.dishPantry[recipeId] ?? 0;
-  if (count <= 0) return { ok: false };
   const recipe = COOKING_RECIPES.find((r) => r.id === recipeId);
   if (!recipe) return { ok: false };
   const buffId = resolveRecipeMealBuffId(recipeId);
@@ -1177,30 +1235,55 @@ export function equipDungeonMealFromPantry(recipeId: string): {
       null
     : null;
 
+  // Re-equipping the already equipped dish is a clean no-op
+  if (prevRecipeId === recipe.id) {
+    return { ok: true, buff, recipeName: recipe.name };
+  }
+
+  const count = st.dishPantry[recipeId] ?? 0;
+  if (count <= 0) return { ok: false };
+
+  const wasPrevFromCookedPantry = Boolean(st.equippedMealFromCookedPantry);
+  const cookStateBefore = loadCookingState();
+  const newRecipeCookedCount = cookStateBefore.cookedPantry?.[recipeId] ?? 0;
+  const nextFromCookedPantry = newRecipeCookedCount > 0;
+
   st.dishPantry[recipeId] = count - 1;
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
   if (prevRecipeId) {
-    st.dishPantry[prevRecipeId] = (st.dishPantry[prevRecipeId] ?? 0) + 1;
+    st.dishPantry[prevRecipeId] = Math.min(999, (st.dishPantry[prevRecipeId] ?? 0) + 1);
   }
 
   st.equippedMealBuffId = buff.id;
   st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
-  st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
-  saveGameplayLoopState(st);
+  st.equippedMealFromCookedPantry = nextFromCookedPantry;
+  if (!prevRecipeId) {
+    st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
+  }
+  if (!saveGameplayLoopState(st)) {
+    return { ok: false };
+  }
 
-  if (prevRecipeId !== recipe.id) {
+  if (nextFromCookedPantry) {
     decrementCookedPantryCount(recipeId, 1);
-    if (prevRecipeId) {
-      const cookState = loadCookingState();
-      saveCookingState({
-        ...cookState,
-        cookedPantry: {
-          ...(cookState.cookedPantry ?? {}),
-          [prevRecipeId]: (cookState.cookedPantry?.[prevRecipeId] ?? 0) + 1,
-        },
-      });
+  }
+  if (prevRecipeId && wasPrevFromCookedPantry) {
+    const cookState = loadCookingState();
+    const maxAllowed = st.dishPantry[prevRecipeId] ?? 0;
+    const restoredCount = Math.min(maxAllowed, (cookState.cookedPantry?.[prevRecipeId] ?? 0) + 1);
+    const nextCookedPantry: Record<string, number> = {
+      ...(cookState.cookedPantry ?? {}),
+    };
+    if (restoredCount > 0) {
+      nextCookedPantry[prevRecipeId] = restoredCount;
+    } else {
+      delete nextCookedPantry[prevRecipeId];
     }
+    saveCookingState({
+      ...cookState,
+      cookedPantry: nextCookedPantry,
+    });
   }
   return { ok: true, buff, recipeName: recipe.name };
 }
@@ -1255,6 +1338,7 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
       st.equippedMealBuffId = null;
       st.equippedMealRecipeId = null;
       st.equippedMealRecipeName = null;
+      st.equippedMealFromCookedPantry = false;
     }
   }
 
@@ -1312,11 +1396,25 @@ export function giftCookedDishToFriend(
   const garlandMult = st.builtProjects.includes('starlight_garland') ? 1.2 : 1;
   const xpGained = Math.round((isFavorite ? 140 : 90) * garlandMult);
 
+  const prevSnapshot: GameplayLoopState = {
+    ...st,
+    dishPantry: { ...st.dishPantry },
+    dailyLoopCategories: [...(st.dailyLoopCategories ?? [])],
+    dailyComboClaimedTiers: [...(st.dailyComboClaimedTiers ?? [])],
+  };
+
   st.dishPantry[recipeId] = count - 1;
   if (st.dishPantry[recipeId] <= 0) delete st.dishPantry[recipeId];
   applyDailyLoopPillarOnState(st, 'friend_gift');
-  saveGameplayLoopState(st);
-  decrementCookedPantryCount(recipeId, 1);
+  if (!saveGameplayLoopState(st)) {
+    return {
+      ok: false,
+      isFavorite: false,
+      xpGained: 0,
+      reply: '存档写入失败，请稍后重试！',
+      recipeName: recipe.name,
+    };
+  }
 
   const bondState = loadFriendBondState();
   const prevRec = bondState[canonicalId] ?? { xp: 0, giftsGiven: 0 };
@@ -1326,14 +1424,20 @@ export function giftCookedDishToFriend(
     giftsGiven: prevRec.giftsGiven + 1,
     lastGiftAt: Date.now(),
   };
-  if (typeof window !== 'undefined' && window.localStorage) {
-    try {
-      window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(bondState));
-    } catch {
-      // ignore storage quota errors
-    }
-    window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT));
+  const bondSaved = saveFriendBondState(bondState);
+  if (!bondSaved) {
+    // Rollback pantry consumption if friend bond storage write failed
+    saveGameplayLoopState(prevSnapshot);
+    return {
+      ok: false,
+      isFavorite: false,
+      xpGained: 0,
+      reply: '亲友羁绊存档写入失败，请稍后重试！',
+      recipeName: recipe.name,
+    };
   }
+
+  decrementCookedPantryCount(recipeId, 1);
 
   const profile = FRIEND_BOND_PROFILES[canonicalId];
   const reply = isFavorite
@@ -1352,10 +1456,14 @@ export function getProsperityProjectCost(projectId: ProsperityProjectId): number
 
 export function purchaseProsperityProject(projectId: ProsperityProjectId): {
   ok: boolean;
-  reason?: 'already_built' | 'insufficient_coins';
+  reason?: 'already_built' | 'insufficient_coins' | 'invalid_project' | 'save_failed';
   cost: number;
   coinsLeft: number;
 } {
+  const proj = TOWN_PROSPERITY_PROJECTS.find((p) => p.id === projectId);
+  if (!proj) {
+    return { ok: false, reason: 'invalid_project', cost: 0, coinsLeft: getTownHoneyCoins() };
+  }
   const st = loadGameplayLoopState();
   if (st.builtProjects.includes(projectId)) {
     return { ok: false, reason: 'already_built', cost: 0, coinsLeft: getTownHoneyCoins() };
@@ -1365,9 +1473,11 @@ export function purchaseProsperityProject(projectId: ProsperityProjectId): {
   if (currentCoins < cost) {
     return { ok: false, reason: 'insufficient_coins', cost, coinsLeft: currentCoins };
   }
-  const coinsLeft = addTownHoneyCoins(-cost);
   st.builtProjects = [...st.builtProjects, projectId];
-  saveGameplayLoopState(st);
+  if (!saveGameplayLoopState(st)) {
+    return { ok: false, reason: 'save_failed', cost, coinsLeft: currentCoins };
+  }
+  const coinsLeft = addTownHoneyCoins(-cost);
   return { ok: true, cost, coinsLeft };
 }
 
@@ -1473,7 +1583,9 @@ export function claimMainStoryChapterReward(chapter: number): {
   }
   const st = loadGameplayLoopState();
   st.claimedChapters = [...st.claimedChapters, chapter];
-  saveGameplayLoopState(st);
+  if (!saveGameplayLoopState(st)) {
+    return { ok: false, rewardCoins: 0, coinsTotal: getTownHoneyCoins() };
+  }
   const coinsTotal = addTownHoneyCoins(target.rewardCoins);
   return { ok: true, rewardCoins: target.rewardCoins, coinsTotal };
 }

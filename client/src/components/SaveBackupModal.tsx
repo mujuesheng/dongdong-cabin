@@ -131,7 +131,9 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   lying_flat_bgm_muted: { label: '猛鬼宿舍音乐静音开关', category: 'character_decor' },
   lying_flat_bgm_volume: { label: '猛鬼宿舍音乐音量设置', category: 'character_decor' },
   dongdong_dungeon_keybinds_v1: { label: '地牢自定义键位方案', category: 'character_decor' },
-  dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' },
+  ...(EDITION.hasStudyFeatures
+    ? { dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' as const } }
+    : {}),
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
   furry_town_cloud_synced_at_v1: { label: 'Steam / 桌面云同步时间戳', category: 'character_decor' },
@@ -167,7 +169,9 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
-  dongdong_csquiz_best_v1: { label: 'CS 知识问答最高纪录', category: 'arcade_dungeon' },
+  ...(EDITION.hasStudyFeatures
+    ? { dongdong_csquiz_best_v1: { label: 'CS 知识问答最高纪录', category: 'arcade_dungeon' as const } }
+    : {}),
   dongdong_furry2048_best_v1: { label: '萌宠 2048 最高纪录', category: 'arcade_dungeon' },
   dongdong_galaga_best_v1: { label: '太空侵略者最高纪录', category: 'arcade_dungeon' },
   dongdong_gomoku_stats_v1: { label: '五子棋对弈胜负统计', category: 'arcade_dungeon' },
@@ -248,6 +252,13 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
   'dongdong_demidovich_ai_cfg_v1',
 ]);
 
+const STUDY_ONLY_SAVE_KEY_RE = /(pomodoro|csquiz|gaokao|demidovich|leetcode)/i;
+const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024;
+
+function isStudyOnlySaveKey(key: string): boolean {
+  return STUDY_ONLY_SAVE_KEY_RE.test(key);
+}
+
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
   'furry_town_settings_v1',
@@ -319,7 +330,16 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 
 export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalProps) {
   const [activeTab, setActiveTab] = useState<VaultTabId>('json');
-  const [entries, setEntries] = useState<ScannedSaveEntry[]>([]);
+  const [entries, setEntries] = useState<ScannedSaveEntry[]>(() =>
+    open ? scanLocalStorageSaves() : []
+  );
+  const [prevOpen, setPrevOpen] = useState<boolean>(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setEntries(scanLocalStorageSaves());
+    }
+  }
   const [showInventory, setShowInventory] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<BackupCategoryId | null>(null);
   const [copiedBadge, setCopiedBadge] = useState(false);
@@ -344,7 +364,11 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   const [honorCardRefreshedAt, setHonorCardRefreshedAt] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fileReadSeqRef = useRef<number>(0);
+  const isOpenRef = useRef<boolean>(open);
+  isOpenRef.current = open;
   const syncVerifySeqRef = useRef<number>(0);
   const copyTimerRef = useRef<number | null>(null);
   const syncCopyTimerRef = useRef<number | null>(null);
@@ -368,7 +392,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      fileReadSeqRef.current += 1;
+      return;
+    }
     refreshScan();
     setImportError(null);
     setRestoreResult(null);
@@ -417,6 +444,40 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape') return;
+      const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (ownDialog) {
+        const getEffectiveZ = (el: HTMLElement): number => {
+          let cur: HTMLElement | null = el;
+          let outerZ = 0;
+          while (cur && cur !== document.body && cur !== document.documentElement) {
+            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+            if (Number.isFinite(z)) outerZ = z;
+            cur = cur.parentElement;
+          }
+          return outerZ;
+        };
+        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+          (el) =>
+            el.isConnected &&
+            !el.hidden &&
+            el.getAttribute('aria-hidden') !== 'true' &&
+            window.getComputedStyle(el).display !== 'none' &&
+            window.getComputedStyle(el).visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+        );
+        if (dialogs.length > 1) {
+          let topDialog = dialogs[0];
+          let topZ = getEffectiveZ(topDialog);
+          for (let i = 1; i < dialogs.length; i += 1) {
+            const z = getEffectiveZ(dialogs[i]);
+            if (z >= topZ) {
+              topZ = z;
+              topDialog = dialogs[i];
+            }
+          }
+          if (topDialog !== ownDialog) return;
+        }
+      }
       const active = document.activeElement as HTMLElement | null;
       if (
         active &&
@@ -452,11 +513,21 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
   useEffect(() => {
     return () => {
+      isOpenRef.current = false;
+      fileReadSeqRef.current += 1;
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       if (syncCopyTimerRef.current !== null) window.clearTimeout(syncCopyTimerRef.current);
       if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
     };
   }, []);
+
+  const visibleInventoryEntries = useMemo(
+    () =>
+      EDITION.hasStudyFeatures
+        ? entries
+        : entries.filter((item) => !isStudyOnlySaveKey(item.key)),
+    [entries]
+  );
 
   const categories: CategorySummary[] = useMemo(() => {
     const order: BackupCategoryId[] = [
@@ -465,7 +536,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       'arcade_dungeon',
     ];
     return order.map((id) => {
-      const catEntries = entries.filter((item) => item.category === id);
+      const catEntries = visibleInventoryEntries.filter((item) => item.category === id);
       const totalBytes = catEntries.reduce((sum, item) => sum + item.bytes, 0);
       const meta = CATEGORY_META[id];
       return {
@@ -477,7 +548,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         totalBytes,
       };
     });
-  }, [entries]);
+  }, [visibleInventoryEntries]);
 
   const totalBytes = useMemo(
     () => entries.reduce((sum, item) => sum + item.bytes, 0),
@@ -667,20 +738,29 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         ([key]) => isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key)
       );
       const incomingKeySet = new Set(safeEntries.map(([key]) => key));
-      const storage = window.localStorage;
+      let storage: Storage;
       const previousSnapshot = new Map<string, string>();
-      for (let i = 0; i < storage.length; i += 1) {
-        const existingKey = storage.key(i);
-        if (
-          existingKey &&
-          isManagedSaveKey(existingKey) &&
-          !EXCLUDED_SECRET_KEYS.has(existingKey)
-        ) {
-          const existingVal = storage.getItem(existingKey);
-          if (existingVal !== null) {
-            previousSnapshot.set(existingKey, existingVal);
+      try {
+        storage = window.localStorage;
+        for (let i = 0; i < storage.length; i += 1) {
+          const existingKey = storage.key(i);
+          if (
+            existingKey &&
+            isManagedSaveKey(existingKey) &&
+            !EXCLUDED_SECRET_KEYS.has(existingKey)
+          ) {
+            const existingVal = storage.getItem(existingKey);
+            if (existingVal !== null) {
+              previousSnapshot.set(existingKey, existingVal);
+            }
           }
         }
+      } catch {
+        soundEngine.playHurt();
+        setImportError(
+          '无法读取浏览器本地存储（可能处于无痕或存储受限模式），请检查浏览器存储权限后重试。'
+        );
+        return;
       }
 
       const writtenKeys: string[] = [];
@@ -792,12 +872,23 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       e.target.value = '';
       if (!file) return;
 
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        soundEngine.playHurt();
+        setImportError(
+          `存档文件「${file.name}」体积过大（${(file.size / (1024 * 1024)).toFixed(2)} MB，上限 10 MB），请选择有效的 JSON 存档备份文件。`
+        );
+        return;
+      }
+
+      const readSeq = ++fileReadSeqRef.current;
       const reader = new FileReader();
       reader.onload = () => {
+        if (!isOpenRef.current || fileReadSeqRef.current !== readSeq) return;
         const text = typeof reader.result === 'string' ? reader.result : '';
         stageValidatedJsonImport(text, file.name);
       };
       reader.onerror = () => {
+        if (!isOpenRef.current || fileReadSeqRef.current !== readSeq) return;
         soundEngine.playHurt();
         setImportError(`无法读取文件「${file.name}」，请重试或改用粘贴代码恢复。`);
       };
@@ -820,7 +911,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
       aria-modal="true"
       aria-labelledby="save-backup-vault-title"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }

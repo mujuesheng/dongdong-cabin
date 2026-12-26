@@ -80,6 +80,7 @@ export interface ClaimAchievementResult {
 }
 
 export interface ClaimAllAchievementsResult {
+  ok?: boolean;
   claimedCount: number;
   coinsEarned: number;
   coinsTotal: number;
@@ -262,7 +263,7 @@ function readRhythmClearedCount(): number {
     const raw = window.localStorage.getItem(RHYTHM_BEST_STORAGE_KEY);
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
     return Object.keys(parsed).length;
   } catch {
     return 0;
@@ -320,7 +321,7 @@ function readNeonSnakeMaxLen(): number {
     const raw = window.localStorage.getItem(NEONSNAKE_BEST_STORAGE_KEY);
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, { maxLength?: unknown }> | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
     let best = 0;
     for (const entry of Object.values(parsed)) {
       if (entry && typeof entry.maxLength === 'number' && Number.isFinite(entry.maxLength)) {
@@ -441,7 +442,7 @@ function readMahjongClears(): number {
     const raw = window.localStorage.getItem(MAHJONG_BEST_STORAGE_KEY);
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, { clears?: unknown }> | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
     let total = 0;
     for (const entry of Object.values(parsed)) {
       if (entry && typeof entry.clears === 'number' && Number.isFinite(entry.clears)) {
@@ -463,7 +464,7 @@ function readRacerFinishedTracks(): number {
       string,
       { bestTimeSec?: unknown; bestTime?: unknown }
     > | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
     return Object.values(parsed).filter((e) => {
       if (!e || typeof e !== 'object') return false;
       const t = e.bestTimeSec ?? e.bestTime;
@@ -1279,7 +1280,7 @@ const VALID_ACHIEVEMENT_IDS = new Set<string>(
 // 4. Persistent Claimed State & Reward Claiming API
 // ---------------------------------------------------------------------------
 
-function saveClaimedAchievements(ids: readonly string[]): string[] {
+function sanitizeClaimedAchievementIds(ids: readonly string[]): string[] {
   const seen = new Set<string>();
   const sanitized: string[] = [];
   for (const id of ids) {
@@ -1288,17 +1289,24 @@ function saveClaimedAchievements(ids: readonly string[]): string[] {
       sanitized.push(id);
     }
   }
+  return sanitized;
+}
+
+function saveClaimedAchievements(ids: readonly string[]): boolean {
+  const sanitized = sanitizeClaimedAchievementIds(ids);
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(
-        CLAIMED_ACHIEVEMENTS_STORAGE_KEY,
-        JSON.stringify(sanitized)
-      );
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
     }
+    window.localStorage.setItem(
+      CLAIMED_ACHIEVEMENTS_STORAGE_KEY,
+      JSON.stringify(sanitized)
+    );
+    return true;
   } catch {
     // Ignore storage quota / private-browsing failures gracefully.
+    return false;
   }
-  return sanitized;
 }
 
 /**
@@ -1410,7 +1418,16 @@ export function claimAchievementReward(id: string): ClaimAchievementResult {
     };
   }
 
-  const nextClaimed = saveClaimedAchievements([...claimedIds, def.id]);
+  const nextClaimed = sanitizeClaimedAchievementIds([...claimedIds, def.id]);
+  if (!saveClaimedAchievements(nextClaimed)) {
+    return {
+      ok: false,
+      achievement: def,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+    };
+  }
   const coinsTotal = addTownHoneyCoins(def.rewardCoins);
 
   return {
@@ -1451,10 +1468,24 @@ export function claimAllReadyAchievements(): ClaimAllAchievementsResult {
     };
   }
 
-  const nextClaimed = saveClaimedAchievements([...claimedIds, ...newlyClaimedIds]);
+  const nextClaimed = sanitizeClaimedAchievementIds([
+    ...claimedIds,
+    ...newlyClaimedIds,
+  ]);
+  if (!saveClaimedAchievements(nextClaimed)) {
+    return {
+      ok: false,
+      claimedCount: 0,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      claimedIds,
+      newlyClaimedIds: [],
+    };
+  }
   const coinsTotal = addTownHoneyCoins(coinsEarned);
 
   return {
+    ok: true,
     claimedCount: newlyClaimedIds.length,
     coinsEarned,
     coinsTotal,

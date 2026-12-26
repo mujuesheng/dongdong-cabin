@@ -184,7 +184,7 @@ const ARCADE_STUDY_IDS: ReadonlySet<string> = new Set([
 ]);
 
 const ARCADE_EXTRA_TITLES: Readonly<Record<string, string>> = {
-  train: '星穹像素铁路调度',
+  train: 'K404 午夜规则怪谈列车',
   gaokao: '高考六科·零基础学院',
   demidovich: '吉米多维奇·LaTeX刷题',
   leetcode100: '力扣热题 100',
@@ -327,11 +327,11 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
   },
   {
     id: 'train',
-    title: '星穹像素铁路调度',
-    genre: '铁路调度',
-    difficulty: '森林干线 → 夜市环线 → 星穹立交',
-    desc: '亲手扳动像素道岔、控制信号灯与多列萌宠蒸汽专列安全准点到站，解锁隐藏星穹快线！',
-    tip: '提前预判双车交汇道岔，优先放行高速特快车并善用红灯临时避让防止追尾！',
+    title: 'K404 午夜规则怪谈列车',
+    genre: '规则怪谈',
+    difficulty: '6 节可漫步车厢 · 真假守则推理',
+    desc: '登上迷雾森林车站的 K404 次午夜列车，穿行 6 节诡异车厢，交叉比对官方守则与前任红字批注，在理智值崩塌前拉响破晓制动！',
+    tip: '遇到异常乘客或查票广播时切记先翻看乘务守则，善用闭眼与屏息躲避巡检并稳住 SAN 理智值！',
     accentBg: 'bg-amber-100/90',
     accentBorder: 'border-amber-700/40',
     accentText: 'text-amber-900',
@@ -941,6 +941,7 @@ export function TownDailyNewsModal({
   );
   const [headlineTick, setHeadlineTick] = useState(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
 
   const activeFeaturedPool = useMemo(
     () =>
@@ -1006,15 +1007,50 @@ export function TownDailyNewsModal({
     };
   }, [open, refreshLive]);
 
-  // Escape exits fullscreen first, then closes modal cleanly
+  // Escape exits fullscreen first, then closes modal cleanly (only when topmost visible dialog)
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key === 'Escape') {
+        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+        if (ownDialog) {
+          const getEffectiveZ = (el: HTMLElement): number => {
+            let cur: HTMLElement | null = el;
+            let outerZ = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+              if (Number.isFinite(z)) outerZ = z;
+              cur = cur.parentElement;
+            }
+            return outerZ;
+          };
+          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+            (el) =>
+              el.isConnected &&
+              !el.hidden &&
+              el.getAttribute('aria-hidden') !== 'true' &&
+              window.getComputedStyle(el).display !== 'none' &&
+              window.getComputedStyle(el).visibility !== 'hidden' &&
+              el.getClientRects().length > 0
+          );
+          if (dialogs.length > 1) {
+            let topDialog = dialogs[0];
+            let topZ = getEffectiveZ(topDialog);
+            for (let i = 1; i < dialogs.length; i += 1) {
+              const z = getEffectiveZ(dialogs[i]);
+              if (z >= topZ) {
+                topZ = z;
+                topDialog = dialogs[i];
+              }
+            }
+            if (topDialog !== ownDialog) return;
+          }
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
+          e.stopPropagation();
           modalRef.current.removeAttribute('data-px-fullscreen');
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1023,6 +1059,7 @@ export function TownDailyNewsModal({
           return;
         }
         e.preventDefault();
+        e.stopPropagation();
         soundEngine.playClick();
         onClose();
       }
@@ -1131,12 +1168,17 @@ export function TownDailyNewsModal({
   return (
     <div
       data-px-theme="cabin"
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-[2px] p-1.5 sm:p-3"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-1.5 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }

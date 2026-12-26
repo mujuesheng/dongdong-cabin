@@ -33,8 +33,28 @@ import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+
+function applyLandmarkLighting(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  preset: PixelcoreLightingPreset,
+  reducedMotion: boolean
+): void {
+  if (!reducedMotion) {
+    applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, preset);
+    return;
+  }
+  const calmPreset: PixelcoreLightingPreset = preset.pools
+    ? {
+        ...preset,
+        pools: preset.pools.map((pool) => (pool.flicker ? { ...pool, flicker: 0 } : pool)),
+      }
+    : preset;
+  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, 0, calmPreset);
+}
 
 export type StoryLandmarkZone = 'school' | 'zhaosheng' | 'fortress';
 
@@ -1364,11 +1384,28 @@ function renderSchoolPlaza(
   params: StoryLandmarkRenderParams
 ) {
   const { timeMs, skyMode, season, hoveredId, gaokaoCleared } = params;
-  const pal = getSeasonPalette(season, skyMode);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
   const night = skyMode === 'night';
   const sunset = skyMode === 'sunset';
 
-  drawSharedSky(ctx, skyMode, timeMs, 196, 'school');
+  const hdSchoolBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
+  const fallbackDrawables: { y: number; draw: () => void }[] = [];
+
+  if (hdSchoolBgDrawn) {
+    // L1: Independent fluttering bunting + 4 root-anchored swaying courtyard sakura trees (ZERO brick wall dragging!)
+    const sbX = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0017) * 1.2);
+    const sbY = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0024) * 0.6);
+    drawModularSpriteBottom(ctx, 'props', 'ext_school_bunting', 331.5 + sbX, 164 + sbY, 349, 42.5);
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_1', 75.8, 232.5, 88.5, 70, fxTimeMs, { phase: 0.3, swayAmp: 0.03 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_2', 188, 233, 61, 60, fxTimeMs, { phase: 1.5, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_3', 455.2, 233.5, 65.5, 59, fxTimeMs, { phase: 2.7, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, fxTimeMs, { phase: 3.9, swayAmp: 0.03 });
+    drawHdSceneLiveMotion(ctx, 'landmark_school', fxTimeMs, skyMode);
+  } else {
+  const pal = getSeasonPalette(season, skyMode);
+
+  drawSharedSky(ctx, skyMode, fxTimeMs, 196, 'school');
 
   // Distant maple-alley town hills & tiled roofs silhouette
   ctx.fillStyle = night ? '#1c2440' : sunset ? '#7c3f58' : '#7ea89a';
@@ -1854,7 +1891,7 @@ function renderSchoolPlaza(
     ctx.font = 'bold 8px monospace';
     ctx.fillText('723 状元', 292, 222);
     // Sparkles on cleared board
-    if (Math.floor(timeMs / 250) % 2 === 0) {
+    if (!reducedMotion && Math.floor(timeMs / 250) % 2 === 0) {
       fillR(ctx, 266, 212, 2, 2, '#ffffff');
       fillR(ctx, 316, 224, 2, 2, '#ffffff');
     }
@@ -1897,9 +1934,11 @@ function renderSchoolPlaza(
   // === NEW PHYSICAL PROP: 学园黄铜钟亭 (x=364..388, y=206..250) ===
   const bellHl = hoveredId === 'campusBell';
   const bellSwinging = params.playerAction?.propId === 'campusBell';
-  const bellSwing = bellSwinging
-    ? Math.sin(timeMs * 0.028) * 3.8
-    : Math.sin(timeMs * 0.0024) * 0.6;
+  const bellSwing = reducedMotion
+    ? 0
+    : bellSwinging
+      ? Math.sin(timeMs * 0.028) * 3.8
+      : Math.sin(timeMs * 0.0024) * 0.6;
   const drawCampusBell = () => {
     // Ground shadow
     ctx.fillStyle = 'rgba(18, 12, 10, 0.26)';
@@ -1981,19 +2020,10 @@ function renderSchoolPlaza(
     fillR(ctx, 590, 271, 2, 2, '#f9a8d4');
   };
 
-  // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
-  const hdSchoolBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_school', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdSchoolBgDrawn) {
-    // L1: Independent fluttering bunting + 4 root-anchored swaying courtyard sakura trees (ZERO brick wall dragging!)
-    const sbX = Math.round(Math.sin(timeMs * 0.0017) * 1.2);
-    const sbY = Math.round(Math.sin(timeMs * 0.0024) * 0.6);
-    drawModularSpriteBottom(ctx, 'props', 'ext_school_bunting', 331.5 + sbX, 164 + sbY, 349, 42.5);
-    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_1', 75.8, 232.5, 88.5, 70, timeMs, { phase: 0.3, swayAmp: 0.03 });
-    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_2', 188, 233, 61, 60, timeMs, { phase: 1.5, swayAmp: 0.032 });
-    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_3', 455.2, 233.5, 65.5, 59, timeMs, { phase: 2.7, swayAmp: 0.032 });
-    drawSwayingIndependentTree(ctx, 'props', 'ext_school_sakura_4', 575.5, 233, 93, 70.5, timeMs, { phase: 3.9, swayAmp: 0.03 });
-    drawHdSceneLiveMotion(ctx, 'landmark_school', timeMs, skyMode);
+  fallbackDrawables.push({ y: 250, draw: drawCampusBell }, { y: 276, draw: drawCampusBench });
   }
+
+  // === Y-SORTED ACTORS (Player, Pet, Background School Students, Sparrows, Wandering Student, Su Qing + Sapphire Rift, Bell, Bench) ===
   const studentPhase = (timeMs * 0.018) % 240;
   const studentDir: 'left' | 'right' = studentPhase < 120 ? 'right' : 'left';
   const studentX = studentDir === 'right' ? 168 + studentPhase : 168 + (240 - studentPhase);
@@ -2043,7 +2073,7 @@ function renderSchoolPlaza(
 
   const drawables: { y: number; draw: () => void }[] = [
     { y: 238, draw: drawSchoolFenceSparrows },
-    ...(!hdSchoolBgDrawn ? [{ y: 250, draw: drawCampusBell }] : []),
+    ...fallbackDrawables,
     {
       y: 251,
       draw: () => drawNPC_SchoolBunny(ctx, 206, 251, timeMs),
@@ -2052,7 +2082,6 @@ function renderSchoolPlaza(
       y: 252,
       draw: () => drawNPC_SchoolSquirrel(ctx, 224, 252, timeMs),
     },
-    ...(!hdSchoolBgDrawn ? [{ y: 276, draw: drawCampusBench }] : []),
     {
       y: studentY,
       draw: () => drawNPC_StudentWanderer(ctx, studentX, studentY, studentDir, timeMs),
@@ -2308,7 +2337,7 @@ function renderSchoolPlaza(
           framingColor: '#131b1a',
         };
 
-  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, schoolLighting);
+  applyLandmarkLighting(ctx, timeSec, schoolLighting, reducedMotion);
 }
 
 // ============================================================================
@@ -2320,11 +2349,28 @@ function renderZhaoshengPlaza(
   params: StoryLandmarkRenderParams
 ) {
   const { timeMs, skyMode, season, hoveredId } = params;
-  const pal = getSeasonPalette(season, skyMode);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
   const night = skyMode === 'night';
   const sunset = skyMode === 'sunset';
 
-  drawSharedSky(ctx, skyMode, timeMs, 212, 'zhaosheng');
+  const hdZhaoshengDrawn = drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
+  const fallbackDrawables: { y: number; draw: () => void }[] = [];
+
+  if (hdZhaoshengDrawn) {
+    // L1: Independent swaying sakura planters + fluttering blue-gold corporate flags on bare metal flagpoles!
+    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_l', 44.8, 224, 69.5, 54.5, fxTimeMs, { phase: 0.5, swayAmp: 0.032 });
+    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_r', 595, 224, 70, 55.5, fxTimeMs, { phase: 2.4, swayAmp: 0.032 });
+    const flagFlutter = reducedMotion ? 0 : Math.sin(timeMs * 0.0042) * 0.038;
+    ctx.save();
+    ctx.translate(517.5, 197.5);
+    ctx.transform(1, flagFlutter * 0.5, flagFlutter, 1, 0, 0);
+    drawModularSpriteBottom(ctx, 'props', 'ext_zhaosheng_flags', 0, 0, 71, 38);
+    ctx.restore();
+  } else {
+  const pal = getSeasonPalette(season, skyMode);
+
+  drawSharedSky(ctx, skyMode, fxTimeMs, 212, 'zhaosheng');
 
   // Distant Financial Harbor skyline towers
   const bgTowers: [number, number, number, number][] = [
@@ -2968,19 +3014,14 @@ function renderZhaoshengPlaza(
     }
   };
 
-  // === Y-SORTED PLAZA OBJECTS & ACTORS ===
-  const hdZhaoshengDrawn = drawHdSceneBackdrop(ctx, 'landmark_zhaosheng', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdZhaoshengDrawn) {
-    // L1: Independent swaying sakura planters + fluttering blue-gold corporate flags on bare metal flagpoles!
-    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_l', 44.8, 224, 69.5, 54.5, timeMs, { phase: 0.5, swayAmp: 0.032 });
-    drawSwayingIndependentTree(ctx, 'props', 'ext_zhaosheng_sakura_r', 595, 224, 70, 55.5, timeMs, { phase: 2.4, swayAmp: 0.032 });
-    const flagFlutter = Math.sin(timeMs * 0.0042) * 0.038;
-    ctx.save();
-    ctx.translate(517.5, 197.5);
-    ctx.transform(1, flagFlutter * 0.5, flagFlutter, 1, 0, 0);
-    drawModularSpriteBottom(ctx, 'props', 'ext_zhaosheng_flags', 0, 0, 71, 38);
-    ctx.restore();
+  fallbackDrawables.push(
+    { y: 274, draw: drawFountain },
+    { y: 283, draw: drawPlazaBench },
+    { y: 304, draw: drawLuxurySedan }
+  );
   }
+
+  // === Y-SORTED PLAZA OBJECTS & ACTORS ===
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
@@ -2991,7 +3032,7 @@ function renderZhaoshengPlaza(
             y: 282,
             draw: () => {
               drawModularSpriteBottom(ctx, 'buildings', 'ext_zhaosheng_fountain', 270, 303.5, 147, 95.5);
-              drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', timeMs, skyMode);
+              drawHdSceneLiveMotion(ctx, 'landmark_zhaosheng', fxTimeMs, skyMode);
             },
           },
           {
@@ -3001,7 +3042,7 @@ function renderZhaoshengPlaza(
             },
           },
         ]
-      : [{ y: 274, draw: drawFountain }, { y: 283, draw: drawPlazaBench }]),
+      : fallbackDrawables),
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 452, 266, timeMs, 'violet', hoveredId === 'story_npc'),
@@ -3010,7 +3051,6 @@ function renderZhaoshengPlaza(
       y: 270,
       draw: () => drawNPC_ShenZhaoning(ctx, 404, 270, timeMs, hoveredId === 'story_npc'),
     },
-    ...(!hdZhaoshengDrawn ? [{ y: 304, draw: drawLuxurySedan }] : []),
     {
       y: params.petY,
       draw: () => {
@@ -3167,7 +3207,7 @@ function renderZhaoshengPlaza(
           framing: 'none',
         };
 
-  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, zhaoshengLighting);
+  applyLandmarkLighting(ctx, timeSec, zhaoshengLighting, reducedMotion);
 }
 
 // ============================================================================
@@ -3284,12 +3324,40 @@ function renderFortressPlaza(
   params: StoryLandmarkRenderParams
 ) {
   const { timeMs, skyMode, season, hoveredId } = params;
-  const pal = getSeasonPalette(season, skyMode);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
   const night = skyMode === 'night';
   const sunset = skyMode === 'sunset';
+  const hx = 178;
+  const hw = 216;
+
+  const hdFortressBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
+  const fallbackDrawables: { y: number; draw: () => void }[] = [];
+
+  if (hdFortressBgDrawn) {
+    // L1: Gently fluttering distant castle turret flags + 8 independent root-anchored swaying snowy pine trees!
+    const flSway = reducedMotion ? 0 : Math.sin(timeMs * 0.0038) * 1.1;
+    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_l', 86.5 + flSway * 0.6, 152, 115, 43.5);
+    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_r', 504.5 + flSway * 0.7, 77.5, 211, 74);
+    const fPines: readonly (readonly [string, number, number, number, number, number])[] = [
+      ['ext_fortress_pine_1', 25.2, 212, 41.5, 52.5, 0.2],
+      ['ext_fortress_pine_2', 65.2, 212, 37.5, 50, 1.0],
+      ['ext_fortress_pine_3', 104.2, 212, 39.5, 50.5, 1.9],
+      ['ext_fortress_pine_4', 144.2, 212, 39.5, 48, 2.7],
+      ['ext_fortress_pine_5', 468.2, 212, 43.5, 50, 0.6],
+      ['ext_fortress_pine_6', 512.2, 212, 43.5, 50, 1.5],
+      ['ext_fortress_pine_7', 559.2, 212, 45.5, 55.5, 2.3],
+      ['ext_fortress_pine_8', 604.8, 212, 44.5, 50, 3.2],
+    ];
+    for (const [nm, cx, by, w, h, ph] of fPines) {
+      drawSwayingIndependentTree(ctx, 'props', nm, cx, by, w, h, fxTimeMs, { phase: ph, swayAmp: 0.032 });
+    }
+    drawHdSceneLiveMotion(ctx, 'landmark_fortress', fxTimeMs, skyMode);
+  } else {
+  const pal = getSeasonPalette(season, skyMode);
   const alpineSnow = season === 'winter' || season === 'spring';
 
-  drawSharedSky(ctx, skyMode, timeMs, 246, 'fortress');
+  drawSharedSky(ctx, skyMode, fxTimeMs, 246, 'fortress');
 
   // Continuous misty alpine slope bridging mountain horizon (y=204) to courtyard gravel (y=244) — prevents any unpainted gap!
   fillR(ctx, 0, 204, LANDMARK_W, 42, night ? '#1d2d3d' : sunset ? '#4e425e' : '#5e7a82');
@@ -3297,9 +3365,9 @@ function renderFortressPlaza(
 
   // Distant Storm-Cloud Silhouettes with occasional subtle sheet-lightning rim shimmer along the alpine sky!
   {
-    const stormCyc = (timeMs * 0.001) % 7.5;
+    const stormCyc = (fxTimeMs * 0.001) % 7.5;
     const lightningFlash =
-      stormCyc > 5.8 && stormCyc < 6.25
+      !reducedMotion && stormCyc > 5.8 && stormCyc < 6.25
         ? Math.sin(((stormCyc - 5.8) / 0.45) * Math.PI) * (night ? 0.65 : 0.35)
         : 0;
     const stormCol = night ? 'rgba(15, 23, 42, 0.72)' : sunset ? 'rgba(49, 34, 68, 0.52)' : 'rgba(51, 71, 96, 0.42)';
@@ -3374,8 +3442,6 @@ function renderFortressPlaza(
   }
 
   // === CENTERPIECE: FORTIFIED 3-STORY TIMBER & FIELDSTONE HOMESTEAD FORTRESS ===
-  const hx = 178;
-  const hw = 216;
   const hdFortressDrawn = drawModularSpriteBottom(ctx, 'buildings', 'bld_fortress_citadel', hx + hw / 2, 248, 256, 232);
   if (!hdFortressDrawn) {
   // Warm chimney + gentle cozy curling stove smoke puffs rising into mountain sky!
@@ -3495,7 +3561,7 @@ function renderFortressPlaza(
     ctx.fill();
     // Receiver feed horn & blinking red transceiver tip
     fillR(ctx, -1, -12, 2, 11, '#64748b');
-    const blinkTip = Math.sin(timeMs * 0.008) > 0;
+    const blinkTip = reducedMotion ? true : Math.sin(timeMs * 0.008) > 0;
     fillR(ctx, -1.5, -14, 3, 3, blinkTip ? '#34d399' : '#059669');
     ctx.restore();
     // Pulsing expanding emerald sonar scan wave arcs radiating from radar horn!
@@ -3870,7 +3936,7 @@ function renderFortressPlaza(
     const cfHl = hoveredId === 'fortressCampfire';
     const fx = 540;
     const fy = 294;
-    const flicker = 0.85 + 0.15 * Math.sin(timeMs * 0.012);
+    const flicker = reducedMotion ? 0.92 : 0.85 + 0.15 * Math.sin(timeMs * 0.012);
     // Warm hearth ground light pool (pure layered translucent alpha)
     drawLayeredHalo(ctx, fx, fy - 12, night ? 36 : 24, '251, 146, 60', (night ? 0.36 : 0.2) * flicker, 4);
     ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
@@ -3900,8 +3966,8 @@ function renderFortressPlaza(
     fillR(ctx, fx - 8, fy - 22, 7, 3, '#451a03');
     fillR(ctx, fx + 2, fy - 23, 7, 3, '#451a03');
     // Crackling multi-layer pixel flames (zero blur!)
-    const f1 = Math.round(Math.sin(timeMs * 0.014) * 2.5);
-    const f2 = Math.round(Math.cos(timeMs * 0.018 + 1.2) * 2.2);
+    const f1 = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.014) * 2.5);
+    const f2 = reducedMotion ? 0 : Math.round(Math.cos(timeMs * 0.018 + 1.2) * 2.2);
     fillR(ctx, fx - 7, fy - 28 + f1 * 0.4, 14, 8, '#ea580c');
     fillR(ctx, fx - 5 + f1 * 0.4, fy - 33, 10, 9, '#f97316');
     fillR(ctx, fx - 3 + f2 * 0.4, fy - 36 - Math.abs(f1), 6, 9, '#facc15');
@@ -3933,28 +3999,10 @@ function renderFortressPlaza(
     fillR(ctx, fx - 23, fy - 6, 9, 2, '#fde68a');
   };
 
-  // === Y-SORTED FORTRESS ACTORS & PROPS ===
-  const hdFortressBgDrawn = drawHdSceneBackdrop(ctx, 'landmark_fortress', LANDMARK_W, LANDMARK_H, skyMode);
-  if (hdFortressBgDrawn) {
-    // L1: Gently fluttering distant castle turret flags + 8 independent root-anchored swaying snowy pine trees!
-    const flSway = Math.sin(timeMs * 0.0038) * 1.1;
-    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_l', 86.5 + flSway * 0.6, 152, 115, 43.5);
-    drawModularSpriteBottom(ctx, 'props', 'ext_fortress_flags_r', 504.5 + flSway * 0.7, 77.5, 211, 74);
-    const fPines: readonly (readonly [string, number, number, number, number, number])[] = [
-      ['ext_fortress_pine_1', 25.2, 212, 41.5, 52.5, 0.2],
-      ['ext_fortress_pine_2', 65.2, 212, 37.5, 50, 1.0],
-      ['ext_fortress_pine_3', 104.2, 212, 39.5, 50.5, 1.9],
-      ['ext_fortress_pine_4', 144.2, 212, 39.5, 48, 2.7],
-      ['ext_fortress_pine_5', 468.2, 212, 43.5, 50, 0.6],
-      ['ext_fortress_pine_6', 512.2, 212, 43.5, 50, 1.5],
-      ['ext_fortress_pine_7', 559.2, 212, 45.5, 55.5, 2.3],
-      ['ext_fortress_pine_8', 604.8, 212, 44.5, 50, 3.2],
-    ];
-    for (const [nm, cx, by, w, h, ph] of fPines) {
-      drawSwayingIndependentTree(ctx, 'props', nm, cx, by, w, h, timeMs, { phase: ph, swayAmp: 0.032 });
-    }
-    drawHdSceneLiveMotion(ctx, 'landmark_fortress', timeMs, skyMode);
+  fallbackDrawables.push({ y: 288, draw: drawSupplyCrates }, { y: 292, draw: drawCampfireDrum });
   }
+
+  // === Y-SORTED FORTRESS ACTORS & PROPS ===
   const activeAction = params.playerAction ?? null;
   const playerSortY = activeAction ? activeAction.y : params.playerY;
 
@@ -3963,7 +4011,7 @@ function renderFortressPlaza(
       y: 256,
       draw: () => drawNPC_FerretTechnician(ctx, 248, 256, timeMs),
     },
-    ...(!hdFortressBgDrawn ? [{ y: 288, draw: drawSupplyCrates }, { y: 292, draw: drawCampfireDrum }] : []),
+    ...fallbackDrawables,
     {
       y: 266,
       draw: () => drawStorybookRift(ctx, 476, 266, timeMs, 'amber', hoveredId === 'story_npc'),
@@ -4131,7 +4179,7 @@ function renderFortressPlaza(
           framingColor: '#18141c',
         };
 
-  applyPixelcoreSceneLighting(ctx, LANDMARK_W, LANDMARK_H, timeSec, fortressLighting);
+  applyLandmarkLighting(ctx, timeSec, fortressLighting, reducedMotion);
 }
 
 // ============================================================================
@@ -4158,6 +4206,7 @@ export interface StoryLandmarkRenderParams {
   hoveredId: string | null;
   gaokaoCleared: boolean;
   playerAction?: WorldPlayerActionState | null;
+  reducedMotion?: boolean;
 }
 
 export function renderStoryLandmarkScene(

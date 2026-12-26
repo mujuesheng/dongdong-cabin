@@ -965,20 +965,27 @@ const FriendBondTimelineStrip: React.FC<FriendBondTimelineStripProps> = ({
 
 function getEffectiveZIndex(el: HTMLElement | null): number {
   let cur: HTMLElement | null = el;
-  while (cur && cur !== document.body) {
+  let outerZ = 0;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
     const raw = window.getComputedStyle(cur).zIndex;
     const parsed = Number.parseInt(raw, 10);
-    if (Number.isFinite(parsed)) return parsed;
+    if (Number.isFinite(parsed)) outerZ = parsed;
     cur = cur.parentElement;
   }
-  return 0;
+  return outerZ;
 }
 
 function hasHigherOverlayDialog(rootEl: HTMLElement | null): boolean {
   if (!rootEl) return false;
   const ownZ = getEffectiveZIndex(rootEl);
   const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+    (el) =>
+      el.isConnected &&
+      !el.hidden &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      window.getComputedStyle(el).display !== 'none' &&
+      window.getComputedStyle(el).visibility !== 'hidden' &&
+      el.getClientRects().length > 0
   );
   const ownIdx = dialogs.indexOf(rootEl);
   for (let i = 0; i < dialogs.length; i += 1) {
@@ -1016,6 +1023,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const completionSavedRef = useRef<boolean>(false);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
 
   const script = friendId ? FRIEND_MEMORY_SCRIPTS[friendId] : null;
   const profile = friendId ? FRIEND_BOND_PROFILES[friendId] : null;
@@ -1144,6 +1152,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
           const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         soundEngine.playClick();
@@ -1195,8 +1204,8 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         handleAdvance();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, isFinaleCard, isChoiceStep, isTyping, handleAdvance, handlePickChoice, onClose]);
 
   const bondTimeline = useMemo<FriendBondMilestoneNode[]>(() => {
@@ -1238,11 +1247,16 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`${profile.shortName} Lv.5 羁绊回忆小剧场`}
-      className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
-      onClick={(e) => e.stopPropagation()}
+      className="pixel-ui-scope fixed inset-0 z-[75] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
         e.stopPropagation();
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }

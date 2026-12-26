@@ -27,8 +27,28 @@ import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { getEquippedTrainSkin } from './anomalyTrainData';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+
+function applySeasideLighting(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  preset: PixelcoreLightingPreset,
+  reducedMotion: boolean
+): void {
+  if (!reducedMotion) {
+    applyPixelcoreSceneLighting(ctx, SEASIDE_W, SEASIDE_H, timeSec, preset);
+    return;
+  }
+  const calmPreset: PixelcoreLightingPreset = preset.pools
+    ? {
+        ...preset,
+        pools: preset.pools.map((pool) => (pool.flicker ? { ...pool, flicker: 0 } : pool)),
+      }
+    : preset;
+  applyPixelcoreSceneLighting(ctx, SEASIDE_W, SEASIDE_H, 0, calmPreset);
+}
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import {
   drawCachedFoliageCanopy,
@@ -1176,16 +1196,18 @@ export interface SeasideRenderState {
   hoveredId?: string | null;
   diggingPoolIndex?: number | null;
   lighthouseCleared?: boolean;
+  reducedMotion?: boolean;
 }
 
 /**
  * Computes the lighthouse beacon luminance factor.
  * - Cleared: steady brilliant golden Fresnel beam (1.0).
  * - Unclear (1998 Lost-17-Minutes Ghost-Fog Curse): unstable stuttering pale-teal flicker
- *   that periodically blacks out briefly!
+ *   that periodically blacks out briefly (calmed to steady 0.65 when reducedMotion is enabled).
  */
-function getLighthouseBeaconFactor(t: number, lighthouseCleared: boolean): number {
+function getLighthouseBeaconFactor(t: number, lighthouseCleared: boolean, reducedMotion = false): number {
   if (lighthouseCleared) return 1.0;
+  if (reducedMotion) return 0.65;
   const cycle = t % 5.4;
   // Brief total blackouts evoking the "1998 失落17分钟" lighthouse curse
   if ((cycle > 3.65 && cycle < 4.28) || (cycle > 4.44 && cycle < 4.58)) {
@@ -1210,9 +1232,10 @@ function drawSeasideLighthouseBeam(
   originY: number,
   t: number,
   skyMode: SkyMode,
-  lighthouseCleared: boolean
+  lighthouseCleared: boolean,
+  reducedMotion = false
 ) {
-  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
+  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared, reducedMotion);
   const baseAlpha =
     (lighthouseCleared
       ? skyMode === 'night'
@@ -3656,14 +3679,26 @@ const NPC_CONFIG_SURF_SHIBA: CharacterConfig = {
   accessory: 'goggles',
 };
 
-function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTMLCanvasElement {
+function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx) {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const sData = sCtx.getImageData(0, 0, w, h).data;
   const clean = outlineHex.replace('#', '');
   const n = parseInt(clean, 16);
@@ -3700,20 +3735,28 @@ function applyHiResSeasideOutline(src: HTMLCanvasElement, outlineHex = '#21130d'
     }
   }
   oCtx.putImageData(dImg, 0, 0);
+  src.width = 0;
+  src.height = 0;
   return out;
 }
 
 let cachedSurfboardSprite: HTMLCanvasElement | null = null;
 
 /** Offscreen-cached 28×76 (2× native) hi-res striped pixel surfboard with 1px #21130d outline */
-function getHiResSurfboardCanvas(): HTMLCanvasElement {
+function getHiResSurfboardCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   if (cachedSurfboardSprite) return cachedSurfboardSprite;
   const w = 28;
   const h = 76;
   const raw = document.createElement('canvas');
   raw.width = w;
   raw.height = h;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   const pxRect = (x: number, y: number, rw: number, rh: number, col: string) => {
@@ -3808,10 +3851,16 @@ function drawNPC_SurfShiba(ctx: CanvasRenderingContext2D, x: number, y: number, 
     drawWorldCharacter(ctx, x, y, NPC_CONFIG_SURF_SHIBA, 'right', false, timeMs, false);
     // Crisp hi-res striped pixel surfboard held/planted beside 阿浪 (only for procedural fallback; NB3 sprite includes surfboard!)
     const board = getHiResSurfboardCanvas();
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(board, rx + 7, ry - 36, 14, 38);
-    ctx.restore();
+    if (board) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(board, rx + 7, ry - 36, 14, 38);
+      ctx.restore();
+    }
+  } else if (cachedSurfboardSprite) {
+    cachedSurfboardSprite.width = 0;
+    cachedSurfboardSprite.height = 0;
+    cachedSurfboardSprite = null;
   }
 
   // Animated sunny specular glint on surfboard nose
@@ -3829,7 +3878,8 @@ const babySealSpriteCache = new Map<string, HTMLCanvasElement>();
  * woven straw sunhat + coral starfish ornament, and 1px `#21130d` outer outline matching
  * `hiResCharacterSprites.ts`.
  */
-function getHiResBabySealCanvas(clapUp: boolean, blink: boolean): HTMLCanvasElement {
+function getHiResBabySealCanvas(clapUp: boolean, blink: boolean): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   const key = `${clapUp ? 'u' : 'd'}_${blink ? 'b' : 'o'}`;
   const existing = babySealSpriteCache.get(key);
   if (existing) return existing;
@@ -3838,7 +3888,12 @@ function getHiResBabySealCanvas(clapUp: boolean, blink: boolean): HTMLCanvasElem
   const raw = document.createElement('canvas');
   raw.width = size;
   raw.height = size;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   const pxRect = (x: number, y: number, w: number, h: number, col: string) => {
@@ -4040,6 +4095,7 @@ function getHiResBabySealCanvas(clapUp: boolean, blink: boolean): HTMLCanvasElem
   pxRect(36, 9, 1, 1, '#fff7ed'); // specular dot
 
   const outlined = applyHiResSeasideOutline(raw, '#21130d');
+  if (!outlined) return null;
   babySealSpriteCache.set(key, outlined);
   return outlined;
 }
@@ -4073,10 +4129,18 @@ function drawNPC_BabySeal(ctx: CanvasRenderingContext2D, x: number, y: number, t
     drawShadow: false,
   })) {
     const sprite = getHiResBabySealCanvas(clapUp, blink);
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sprite, rx - 14, ry - 26 + bob, 28, 28);
-    ctx.restore();
+    if (sprite) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sprite, rx - 14, ry - 26 + bob, 28, 28);
+      ctx.restore();
+    }
+  } else if (babySealSpriteCache.size > 0) {
+    for (const canvas of babySealSpriteCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    babySealSpriteCache.clear();
   }
 
   // Tiny happy heart/shell sparkle occasionally popping above 贝贝's hat
@@ -4178,8 +4242,94 @@ function drawForegroundCoastalProps(ctx: CanvasRenderingContext2D, t: number, se
   }
 }
 
+/** Stepped-pixel interactive tide-pool & hotspot feedback rendered on the HD Seaside backdrop branch */
+function drawSeasideHdInteractiveFeedback(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  hoveredId: string | null | undefined,
+  diggingPoolIndex: number | null | undefined,
+  reducedMotion: boolean
+): void {
+  const hasDig = diggingPoolIndex !== null && diggingPoolIndex !== undefined;
+  if (!hasDig && !hoveredId) return;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Active tide-pool digging ring/sparkle & hover highlight (pure integer-snapped stepped pixel art!)
+  for (let idx = 0; idx < SEASIDE_TIDE_POOLS.length; idx++) {
+    const pool = SEASIDE_TIDE_POOLS[idx];
+    const isHover = hoveredId === `pool_${idx}`;
+    const isDigging = diggingPoolIndex === idx;
+    if (!isHover && !isDigging) continue;
+
+    const pulse = reducedMotion ? 0.92 : 0.78 + 0.22 * Math.sin(t * 6.5 + idx * 1.4);
+    const ringCol = isDigging ? '#fde047' : '#fef08a';
+    drawSteppedPixelPool(
+      ctx,
+      pool.cx,
+      pool.cy,
+      pool.rx + 4,
+      pool.ry + 3,
+      isDigging ? '#fde047' : '#bae6fd',
+      (isDigging ? 0.42 : 0.28) * pulse
+    );
+
+    // Crisp stepped-pixel elliptical perimeter ring (integer fillRect steps, zero blur)
+    const rx = Math.round(pool.rx + 2);
+    const ry = Math.round(pool.ry + 2);
+    ctx.fillStyle = ringCol;
+    ctx.globalAlpha = isDigging ? 0.92 : 0.78;
+    const steps = 28;
+    for (let s = 0; s < steps; s++) {
+      const ang = (s / steps) * Math.PI * 2;
+      const px = Math.round(pool.cx + Math.cos(ang) * rx);
+      const py = Math.round(pool.cy + Math.sin(ang) * ry);
+      ctx.fillRect(px, py, 2, 1);
+    }
+
+    // Active digging golden/aqua sparkle bursts & splash droplets
+    if (isDigging) {
+      for (let sp = 0; sp < 6; sp++) {
+        const phase = reducedMotion ? (sp * 0.16 + 0.2) % 1 : (t * 2.2 + sp * 0.17) % 1;
+        const arc = Math.sin(phase * Math.PI);
+        const dir = sp % 2 === 0 ? -1 : 1;
+        const sx = Math.round(pool.cx + dir * (4 + phase * (pool.rx * 0.7)) + (sp - 2.5) * 2);
+        const sy = Math.round(pool.cy - 2 - arc * (9 + (sp % 3) * 3));
+        ctx.globalAlpha = arc * 0.95;
+        ctx.fillStyle = sp % 2 === 0 ? '#fef9c3' : '#67e8f9';
+        ctx.fillRect(sx, sy, 2, 2);
+        if (arc > 0.55) {
+          ctx.fillRect(sx - 1, sy, 4, 1);
+          ctx.fillRect(sx, sy - 1, 1, 4);
+        }
+      }
+    }
+  }
+
+  // 2. Non-pool hovered landmark subtle stepped-pixel highlight glow
+  if (hoveredId && !hoveredId.startsWith('pool_')) {
+    for (let i = 0; i < SEASIDE_HOTSPOTS.length; i++) {
+      const hs = SEASIDE_HOTSPOTS[i];
+      if (hs.id === hoveredId) {
+        const cx = Math.round(hs.x + hs.w * 0.5);
+        const cy = Math.round(hs.y + hs.h * 0.52);
+        const rx = Math.min(48, Math.max(18, Math.round(hs.w * 0.36)));
+        const ry = Math.min(36, Math.max(12, Math.round(hs.h * 0.32)));
+        drawSteppedPixelPool(ctx, cx, cy, rx, ry, '#fef08a', 0.28);
+        break;
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: SeasideRenderState): void {
   const t = state.timeMs / 1000;
+  const reducedMotion = state.reducedMotion ?? isPixelcoreReducedMotion();
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : state.timeMs;
   const pal = getSkyPalette(state.skyMode, state.season);
 
   ctx.save();
@@ -4219,12 +4369,12 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
         pxSize: 2,
         flowDir: 1,
       },
-      t
+      fxT
     );
     ctx.restore();
 
     // L0.6: Crisp integer-pixel moonlight / golden-hour / sunlight ocean shimmer bands (clipped strictly to sea)
-    drawSeasideOceanShimmerBands(ctx, t, state.skyMode, lighthouseCleared);
+    drawSeasideOceanShimmerBands(ctx, fxT, state.skyMode, lighthouseCleared);
 
     // L1: Canonical 3-livery parked express train flush on LOWER front steel rail (bottomY = 191)
     const trainVis = resolveCanonicalTrainVisuals(state.skyMode);
@@ -4233,13 +4383,13 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     drawRisingSteamPlumes(
       ctx,
       [{ x: 109, y: 151, spreadX: 5, riseH: 26, count: 4, color: trainVis.steamColor, speed: 0.00046 }],
-      state.timeMs
+      fxTimeMs
     );
 
     // L2a: Independent Beach Umbrella + Coastal Station Shelter + Independent Submerged Harbor Boat
     drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_station', 74, 260, 155, 85);
     drawModularSpriteBottom(ctx, 'buildings', 'prop_beach_umbrella', 177, 263, 64, 59);
-    drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 286, 64, 50, state.timeMs, {
+    drawIndependentBobbingBoat(ctx, 'prop_seaside_boat', 426, 286, 64, 50, fxTimeMs, {
       phase: 0.5,
       bobAmp: 1.5,
       tiltAmp: 0.018,
@@ -4261,7 +4411,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     );
 
     // Unified horizontal sea-surface searchlight sweep (zero sky nodding, zero hard cutoff)
-    drawSeasideLighthouseBeam(ctx, 584, 58, t, state.skyMode, lighthouseCleared);
+    drawSeasideLighthouseBeam(ctx, 584, 58, fxT, state.skyMode, lighthouseCleared, reducedMotion);
 
     // L2c: Independent Sea-Breeze Café + Otter Barista 阿浪 centered squarely inside the right arched café window!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_seaside_cafe', 517, 268, 105, 90);
@@ -4272,7 +4422,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     drawNb3Sprite(ctx, 'booth_otter_chef', 528, 266, {
       facing: 'left',
       moving: false,
-      timeMs: state.timeMs,
+      timeMs: fxTimeMs,
       scale: 0.62,
       drawShadow: false,
       entityKey: 'seaside_otter_chef',
@@ -4283,36 +4433,37 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     drawHdSceneLiveMotion(
       ctx,
       lighthouseCleared ? 'outer_seaside' : 'outer_seaside_cursed',
-      state.timeMs,
+      fxTimeMs,
       state.skyMode,
       { cursed: !lighthouseCleared }
     );
-    drawShorelineSeaSprayMotes(ctx, t, state.skyMode, lighthouseCleared);
-    drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'ground');
+    drawShorelineSeaSprayMotes(ctx, fxT, state.skyMode, lighthouseCleared);
+    drawSeasideSteppedLanternPools(ctx, fxT, state.skyMode, 'ground');
+    drawSeasideHdInteractiveFeedback(ctx, fxT, state.hoveredId, state.diggingPoolIndex, reducedMotion);
   } else {
     // 1. Sky, Sun/Moon, Clouds, Distant Archipelago & Sailboat
-    drawSkyAndHorizon(ctx, t, state.skyMode, state.season, pal);
+    drawSkyAndHorizon(ctx, fxT, state.skyMode, state.season, pal);
 
     // 2. Multi-Layer Ocean, Specular Glints, Shimmer Bands & Leaping Fish
-    drawOceanAndWaves(ctx, t, state.skyMode, pal);
-    drawSeasideOceanShimmerBands(ctx, t, state.skyMode, lighthouseCleared);
+    drawOceanAndWaves(ctx, fxT, state.skyMode, pal);
+    drawSeasideOceanShimmerBands(ctx, fxT, state.skyMode, lighthouseCleared);
 
     // 3. Far-Right Cliff, Lighthouse (Cursed Slate Ghost-Fog vs Purified Red-White) + Rotating Beam & Sea-Breeze Café (阿浪)
-    drawLighthouseAndCafe(ctx, t, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
+    drawLighthouseAndCafe(ctx, fxT, state.skyMode, state.season, pal, state.hoveredId, lighthouseCleared);
 
     // 4. Left Coastal Station & Parked Vintage Express Train
-    drawCoastalStationAndTrain(ctx, t, state.skyMode, state.season, state.hoveredId);
+    drawCoastalStationAndTrain(ctx, fxT, state.skyMode, state.season, state.hoveredId);
 
     // 5. Center-Left Golden Beach, Animated Surf Foam, Umbrella & 3 Sparkling Tide Pools
-    drawBeachAndTidePools(ctx, t, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
+    drawBeachAndTidePools(ctx, fxT, state.skyMode, pal, state.hoveredId, state.diggingPoolIndex);
 
     // 6. Walkable Promenade & Café Stone Patio
-    drawPromenadeBoardwalk(ctx, t, state.skyMode, state.season);
+    drawPromenadeBoardwalk(ctx, fxT, state.skyMode, state.season);
 
     // 7. Center-Right Weathered Timber Pier, Barnacle Pilings, Pier Lantern & Bobbing Boat
-    drawFishingPierAndBoat(ctx, t, state.skyMode, state.hoveredId);
-    drawShorelineSeaSprayMotes(ctx, t, state.skyMode, lighthouseCleared);
-    drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'ground');
+    drawFishingPierAndBoat(ctx, fxT, state.skyMode, state.hoveredId);
+    drawShorelineSeaSprayMotes(ctx, fxT, state.skyMode, lighthouseCleared);
+    drawSeasideSteppedLanternPools(ctx, fxT, state.skyMode, 'ground');
   }
 
   // 8. Y-Sorted Player Character, Companion Pet & Exclusive Seaside Outdoor NPCs
@@ -4366,16 +4517,16 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   }
 
   // 9. Gliding Seagulls, Seasonal Petals/Snowflakes/Fireflies, Warm Stepped Lantern Halos & Foreground Sea Oats
-  drawSeagullsAndSeasonParticles(ctx, t, state.skyMode, state.season);
-  drawSeasideSteppedLanternPools(ctx, t, state.skyMode, 'heads');
-  drawForegroundCoastalProps(ctx, t, state.season);
+  drawSeagullsAndSeasonParticles(ctx, fxT, state.skyMode, state.season);
+  drawSeasideSteppedLanternPools(ctx, fxT, state.skyMode, 'heads');
+  drawForegroundCoastalProps(ctx, fxT, state.season);
 
   // 10. Pixelcore 2D Coastal Lighting: Lantern/Café warm pools & ocean/tide-pool specular shimmer
   // (Lighthouse searchlight cone + sea sweep reflection are rendered directly by drawSeasideLighthouseBeam above)
   const isDay = state.skyMode === 'day';
   const isSunset = state.skyMode === 'sunset';
   const poolScale = isDay ? 0.26 : isSunset ? 0.74 : 1.0;
-  const beaconFactor = getLighthouseBeaconFactor(t, lighthouseCleared);
+  const beaconFactor = getLighthouseBeaconFactor(fxT, lighthouseCleared, reducedMotion);
   const oceanSpecRgb = isDay ? '224, 248, 255' : isSunset ? '255, 198, 128' : '164, 222, 255';
 
   const seasideShafts: NonNullable<PixelcoreLightingPreset['shafts']> = isDay
@@ -4437,7 +4588,7 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
     ],
     framing: 'none',
   };
-  applyPixelcoreSceneLighting(ctx, SEASIDE_W, SEASIDE_H, t, seasideLighting);
+  applySeasideLighting(ctx, t, seasideLighting, reducedMotion);
 
   ctx.restore();
 }
@@ -4450,13 +4601,14 @@ export function renderScenicTrainWindow(
   ctx: CanvasRenderingContext2D,
   progress: number,
   toSeaside: boolean,
-  skyMode: SkyMode
+  skyMode: SkyMode,
+  reducedMotion = false
 ): void {
   const p = Math.max(0, Math.min(1, progress));
   // t = 0 means deep pine forest, t = 1 means sparkling ocean & tidal lighthouse!
   const sceneT = toSeaside ? p : 1 - p;
   const pal = getSkyPalette(skyMode, 'spring');
-  const bounce = Math.sin(p * Math.PI * 16) * 1.1;
+  const bounce = reducedMotion ? 0 : Math.sin(p * Math.PI * 16) * 1.1;
   const isK404 = getEquippedTrainSkin() === 'k404_express';
 
   ctx.save();

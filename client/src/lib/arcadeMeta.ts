@@ -195,9 +195,9 @@ export function loadArcadeMeta(
   }
 }
 
-export function saveArcadeMeta(state: ArcadeMetaState): void {
+export function saveArcadeMeta(state: ArcadeMetaState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     const sanitized: ArcadeMetaState = {
       playedCounts: sanitizePlayedCounts(state.playedCounts),
       dailyChallenge: {
@@ -213,8 +213,10 @@ export function saveArcadeMeta(state: ArcadeMetaState): void {
     };
     window.localStorage.setItem(ARCADE_META_STORAGE_KEY, JSON.stringify(sanitized));
     emitArcadeMetaUpdated();
+    return true;
   } catch {
     // Ignore storage quota or private-browsing errors
+    return false;
   }
 }
 
@@ -293,7 +295,13 @@ export function claimDailyArcadeChallenge(
     },
     recentGameIds: sanitizeRecentGameIds(state.recentGameIds),
   };
-  saveArcadeMeta(nextState);
+  if (!saveArcadeMeta(nextState)) {
+    return {
+      ok: false,
+      reward: 0,
+      alreadyClaimed: false,
+    };
+  }
 
   addTownHoneyCoins(DAILY_ARCADE_CHALLENGE_REWARD);
   try {

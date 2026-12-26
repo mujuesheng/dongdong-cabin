@@ -922,26 +922,43 @@ export function DungeonCodexModal({
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // Fullscreen-first, effective-z topmost & IME-safe Escape handling (capture phase so parent never closes Codex early)
+  const handleSearchInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.blur();
+    }
+  };
+
+  // Fullscreen-first, effective-z topmost & IME-safe Escape handling (bubble phase)
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== 'Escape') return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.key !== 'Escape') return;
       const ownDialog = dialogRootRef.current;
       if (ownDialog) {
         const getEffectiveZ = (el: HTMLElement): number => {
           let cur: HTMLElement | null = el;
-          let maxZ = 0;
+          let outerZ = 0;
           while (cur && cur !== document.body && cur !== document.documentElement) {
             const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z) && z > maxZ) maxZ = z;
+            if (Number.isFinite(z)) outerZ = z;
             cur = cur.parentElement;
           }
-          return maxZ;
+          return outerZ;
         };
         const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
+          (el) =>
+            el.isConnected &&
+            !el.hidden &&
+            el.getAttribute('aria-hidden') !== 'true' &&
+            window.getComputedStyle(el).display !== 'none' &&
+            window.getComputedStyle(el).visibility !== 'hidden' &&
+            el.getClientRects().length > 0
         );
         const ownIdx = allDialogs.indexOf(ownDialog);
         if (ownIdx >= 0) {
@@ -954,15 +971,22 @@ export function DungeonCodexModal({
           if (hasHigherOrLater) return;
         }
       }
-      if (e.isComposing || e.keyCode === 229) {
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.isContentEditable)
+      ) {
+        e.preventDefault();
         e.stopPropagation();
-        e.stopImmediatePropagation();
+        active.blur();
         return;
       }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
-        e.stopImmediatePropagation();
         modalRef.current.removeAttribute('data-px-fullscreen');
         const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -973,12 +997,11 @@ export function DungeonCodexModal({
       }
       e.preventDefault();
       e.stopPropagation();
-      e.stopImmediatePropagation();
-      onClose();
+      onCloseRef.current();
     };
-    window.addEventListener('keydown', handleKey, true);
-    return () => window.removeEventListener('keydown', handleKey, true);
-  }, [open, onClose]);
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open]);
 
   // Reset weapon pagination when filters or sort change
   useEffect(() => {
@@ -1289,7 +1312,13 @@ export function DungeonCodexModal({
       className="pixel-ui-scope fixed inset-0 z-[70] flex items-center justify-center bg-[#120d08]/72 p-2 sm:p-3"
       onMouseDown={(e) => {
         e.stopPropagation();
-        if (e.target === e.currentTarget) onClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) onClose();
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -1495,6 +1524,7 @@ export function DungeonCodexModal({
                         type="text"
                         value={bossQuery}
                         onChange={(e) => setBossQuery(e.target.value)}
+                        onKeyDown={handleSearchInputKeyDown}
                         placeholder="搜索生态 / 首领名 / 招式 / 破解攻略..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -1643,6 +1673,7 @@ export function DungeonCodexModal({
                         type="text"
                         value={weaponQuery}
                         onChange={(e) => setWeaponQuery(e.target.value)}
+                        onKeyDown={handleSearchInputKeyDown}
                         placeholder="搜索武器名 / 特质 / 联动 / 词条..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -1794,6 +1825,7 @@ export function DungeonCodexModal({
                         type="text"
                         value={enemyQuery}
                         onChange={(e) => setEnemyQuery(e.target.value)}
+                        onKeyDown={handleSearchInputKeyDown}
                         placeholder="全局搜索480种怪物名 / 技能 / 生态..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2102,6 +2134,7 @@ export function DungeonCodexModal({
                         type="text"
                         value={relicQuery}
                         onChange={(e) => setRelicQuery(e.target.value)}
+                        onKeyDown={handleSearchInputKeyDown}
                         placeholder="搜索遗物名 / 效果 / 流派羁绊..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />
@@ -2305,6 +2338,7 @@ export function DungeonCodexModal({
                         type="text"
                         value={synergyQuery}
                         onChange={(e) => setSynergyQuery(e.target.value)}
+                        onKeyDown={handleSearchInputKeyDown}
                         placeholder="搜索流派羁绊 / 遗物配方 / 职业..."
                         className="w-full border border-[#C8BEA9] bg-[#F8F3E8] py-1.5 pl-8 pr-8 text-xs font-medium text-[#1F1B16] placeholder-[#8C7F6D] focus:border-[#1E6B52] focus:bg-[#FFFDF8] focus:outline-none"
                       />

@@ -1315,6 +1315,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   const [wheelNotice, setWheelNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const shakeTimerRef = useRef<number | null>(null);
@@ -1508,12 +1509,46 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
     };
   }, [open, clearAllTimers]);
 
-  // Fullscreen-first ESC key dismissal
+  // Fullscreen-first ESC key dismissal (only when topmost visible dialog by effective-z + DOM order)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+        if (ownDialog) {
+          const getEffectiveZ = (el: HTMLElement): number => {
+            let cur: HTMLElement | null = el;
+            let outerZ = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+              if (Number.isFinite(z)) outerZ = z;
+              cur = cur.parentElement;
+            }
+            return outerZ;
+          };
+          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+            (el) =>
+              el.isConnected &&
+              !el.hidden &&
+              el.getAttribute('aria-hidden') !== 'true' &&
+              window.getComputedStyle(el).display !== 'none' &&
+              window.getComputedStyle(el).visibility !== 'hidden' &&
+              el.getClientRects().length > 0
+          );
+          if (dialogs.length > 1) {
+            let topDialog = dialogs[0];
+            let topZ = getEffectiveZ(topDialog);
+            for (let i = 1; i < dialogs.length; i += 1) {
+              const z = getEffectiveZ(dialogs[i]);
+              if (z >= topZ) {
+                topZ = z;
+                topDialog = dialogs[i];
+              }
+            }
+            if (topDialog !== ownDialog) return;
+          }
+        }
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
@@ -1772,7 +1807,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         ...current,
         lastFreeSpinDate: today,
       };
-      saveDailyFortuneState(nextState);
+      if (!saveDailyFortuneState(nextState)) {
+        soundEngine.playHurt();
+        showNotice('本地存档写入失败（空间已满或无痕受限），暂时无法启动幸运转盘。');
+        return;
+      }
       setFortuneState(nextState);
     } else {
       const usedToday = current.extraSpinsDate === today ? current.extraSpinsUsed : 0;
@@ -1781,10 +1820,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         showNotice(`今日付费加转已达上限 (${MAX_EXTRA_SPINS_PER_DAY}/${MAX_EXTRA_SPINS_PER_DAY})，明日 00:00 刷新！`);
         return;
       }
-      const spendRes = spendTownHoneyCoinsLocal(EXTRA_SPIN_COST);
-      if (!spendRes.ok) {
+      const currentCoins = getTownHoneyCoins();
+      if (currentCoins < EXTRA_SPIN_COST) {
         soundEngine.playHurt();
-        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`);
+        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${currentCoins} 枚）`);
         return;
       }
       const nextState: DailyFortuneStorageState = {
@@ -1792,7 +1831,18 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         extraSpinsDate: today,
         extraSpinsUsed: usedToday + 1,
       };
-      saveDailyFortuneState(nextState);
+      if (!saveDailyFortuneState(nextState)) {
+        soundEngine.playHurt();
+        showNotice('本地存档写入失败（空间已满或无痕受限），未扣除蜜罐币，请清理空间后重试。');
+        return;
+      }
+      const spendRes = spendTownHoneyCoinsLocal(EXTRA_SPIN_COST);
+      if (!spendRes.ok) {
+        saveDailyFortuneState(current);
+        soundEngine.playHurt();
+        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`);
+        return;
+      }
       setFortuneState(nextState);
       setHoneyCoins(spendRes.coinsLeft);
     }
@@ -1843,7 +1893,12 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       aria-modal="true"
       aria-label={`${EDITION.isPureGame ? '福瑞小镇' : '东东小屋'} · 每日像素签筒与幸运大转盘`}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }
@@ -2052,7 +2107,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                           <span className="flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#16a34a] text-[10px] font-black text-white">
                             宜
                           </span>
-                          <p className="truncate font-bold leading-snug text-[#14532d]">
+                          <p
+                            title={activeSlip.yi}
+                            className="truncate font-bold leading-snug text-[#14532d]"
+                          >
                             {activeSlip.yi}
                           </p>
                         </div>
@@ -2062,7 +2120,10 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
                           <span className="flex h-4 w-4 shrink-0 items-center justify-center border border-[#2a170b] bg-[#dc2626] text-[10px] font-black text-white">
                             忌
                           </span>
-                          <p className="truncate font-bold leading-snug text-[#881337]">
+                          <p
+                            title={activeSlip.ji}
+                            className="truncate font-bold leading-snug text-[#881337]"
+                          >
                             {activeSlip.ji}
                           </p>
                         </div>

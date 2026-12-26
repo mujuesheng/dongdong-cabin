@@ -27,8 +27,28 @@ import {
 } from './pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+
+function applyMapleLighting(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  preset: PixelcoreLightingPreset,
+  reducedMotion: boolean
+): void {
+  if (!reducedMotion) {
+    applyPixelcoreSceneLighting(ctx, MAPLE_W, MAPLE_H, timeSec, preset);
+    return;
+  }
+  const calmPreset: PixelcoreLightingPreset = preset.pools
+    ? {
+        ...preset,
+        pools: preset.pools.map((pool) => (pool.flicker ? { ...pool, flicker: 0 } : pool)),
+      }
+    : preset;
+  applyPixelcoreSceneLighting(ctx, MAPLE_W, MAPLE_H, 0, calmPreset);
+}
 import { drawGraniteBoulder } from './newOutdoorScenes';
 import { EDITION } from './editionConfig';
 
@@ -3153,6 +3173,17 @@ const NPC_OUTLINE = '#21130d';
 
 const mapleNpcSpriteCache = new Map<string, HTMLCanvasElement>();
 
+function releaseMapleNpcCachePrefix(prefix: string): void {
+  if (mapleNpcSpriteCache.size === 0) return;
+  for (const [k, canvas] of mapleNpcSpriteCache) {
+    if (k.startsWith(prefix)) {
+      canvas.width = 0;
+      canvas.height = 0;
+      mapleNpcSpriteCache.delete(k);
+    }
+  }
+}
+
 interface ColorRamp {
   hi2: string;
   hi: string;
@@ -3228,14 +3259,26 @@ function fillSculptedShape(
   }
 }
 
-function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement {
+function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx) {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const sData = sCtx.getImageData(0, 0, w, h).data;
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
@@ -3268,14 +3311,22 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
     }
   }
   oCtx.putImageData(dImg, 0, 0);
+  src.width = 0;
+  src.height = 0;
   return out;
 }
 
-function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+  if (typeof document === 'undefined') return null;
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
   raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
   return [raw, c];
 }
@@ -3285,12 +3336,14 @@ function createRawSpriteCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] 
  * Sculpted red fox head, cream cheeks, fluffy white-tipped fox tail, crisp white chihaya top,
  * pleated crimson hakama & shimmering golden kagura bell wand!
  */
-function buildFoxMikoSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildFoxMikoSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   const key = `maple_foxmiko72_f${frame}_${blink ? 'b' : 'o'}`;
   const cached = mapleNpcSpriteCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const tailSway = frame === 1 ? -2 : 1;
@@ -3482,6 +3535,7 @@ function buildFoxMikoSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   px(c, headCx, headTop - 3, '#fef9c3');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   mapleNpcSpriteCache.set(key, outlined);
   return outlined;
 }
@@ -3495,12 +3549,14 @@ function ctxOr(c: CanvasRenderingContext2D): CanvasRenderingContext2D {
  * Cheerful plush Shiba Inu with white twisted hachimaki headband, expressive maro eyebrows & smile,
  * crimson festival happi coat, holding a spatula flipping a golden taiyaki!
  */
-function buildShibaChefSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildShibaChefSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   const key = `maple_shibachef72_f${frame}_${blink ? 'b' : 'o'}`;
   const cached = mapleNpcSpriteCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const flipLift = frame === 1 ? -3 : 1;
@@ -3646,6 +3702,7 @@ function buildShibaChefSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
   rect(c, headCx + 19, headTop + 6, 3, 4, '#dc2626');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   mapleNpcSpriteCache.set(key, outlined);
   return outlined;
 }
@@ -3655,12 +3712,14 @@ function buildShibaChefSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
  * Masked silver-taupe raccoon with bushy striped tail, indigo artisan samue apron,
  * paintbrush in right paw & wooden paint palette in left paw!
  */
-function buildRaccoonArtisanSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement {
+function buildRaccoonArtisanSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElement | null {
   const key = `maple_raccoon72_f${frame}_${blink ? 'b' : 'o'}`;
   const cached = mapleNpcSpriteCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawSpriteCanvas();
+  const rawPair = createRawSpriteCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 36;
   const bobY = frame === 1 ? -1 : 0;
   const tailSway = frame === 1 ? -2 : 1;
@@ -3815,6 +3874,7 @@ function buildRaccoonArtisanSprite(frame: 0 | 1, blink: boolean): HTMLCanvasElem
   rect(c, headCx - 15, headTop + 3, 3, 4, indigo.hi);
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   mapleNpcSpriteCache.set(key, outlined);
   return outlined;
 }
@@ -3833,11 +3893,13 @@ function drawCachedShibaChefHiRes(
     scale: 1.5,
     drawShadow: false,
   })) {
+    releaseMapleNpcCachePrefix('maple_shibachef72_');
     return;
   }
   const frame: 0 | 1 = Math.floor(t * 2.1) % 2 === 0 ? 0 : 1;
   const blink = ((t * 1000 + 800) % 3700) > 3540;
   const sprite = buildShibaChefSprite(frame, blink);
+  if (!sprite) return;
   ctx.drawImage(
     sprite,
     Math.round(cx - NPC_SPRITE_W / 2),
@@ -3858,7 +3920,6 @@ export function drawNPC_FoxMiko(
   if (typeof document === 'undefined') return;
   const frame: 0 | 1 = Math.floor(t * 1.7) % 2 === 0 ? 0 : 1;
   const blink = ((t * 1000 + 2100) % 3900) > 3740;
-  const sprite = buildFoxMikoSprite(frame, blink);
   const drawX = Math.round(x);
   const drawY = Math.round(y);
 
@@ -3868,17 +3929,22 @@ export function drawNPC_FoxMiko(
   ctx.fillRect(drawX - 8, drawY - 3, 16, 6);
 
   if (!drawNb3Sprite(ctx, 'mystery_fox_miko', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
-    // Draw native 72×96 sprite into exact 36×48 world footprint!
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sprite,
-      Math.round(drawX - NPC_WORLD_W / 2),
-      Math.round(drawY - NPC_WORLD_H + 3),
-      NPC_WORLD_W,
-      NPC_WORLD_H
-    );
-    ctx.restore();
+    const sprite = buildFoxMikoSprite(frame, blink);
+    if (sprite) {
+      // Draw native 72×96 sprite into exact 36×48 world footprint!
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        sprite,
+        Math.round(drawX - NPC_WORLD_W / 2),
+        Math.round(drawY - NPC_WORLD_H + 3),
+        NPC_WORLD_W,
+        NPC_WORLD_H
+      );
+      ctx.restore();
+    }
+  } else {
+    releaseMapleNpcCachePrefix('maple_foxmiko72_');
   }
 
   // Warm shimmering pixel aura around her Golden Kagura Bell Wand!
@@ -3906,7 +3972,6 @@ export function drawNPC_RaccoonArtisan(
   if (typeof document === 'undefined') return;
   const frame: 0 | 1 = Math.floor(t * 2.0 + 0.5) % 2 === 0 ? 0 : 1;
   const blink = ((t * 1000 + 1350) % 3650) > 3490;
-  const sprite = buildRaccoonArtisanSprite(frame, blink);
   const drawX = Math.round(x);
   const drawY = Math.round(y);
 
@@ -3916,13 +3981,18 @@ export function drawNPC_RaccoonArtisan(
   ctx.fillRect(drawX - 8, drawY - 3, 16, 6);
 
   if (!drawNb3Sprite(ctx, 'outer_raccoon_artisan', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
-    // Flip left so his crimson paintbrush reaches naturally toward the umbrella booth!
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.translate(Math.round(drawX + NPC_WORLD_W / 2), Math.round(drawY - NPC_WORLD_H + 3));
-    ctx.scale(-1, 1);
-    ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
-    ctx.restore();
+    const sprite = buildRaccoonArtisanSprite(frame, blink);
+    if (sprite) {
+      // Flip left so his crimson paintbrush reaches naturally toward the umbrella booth!
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(Math.round(drawX + NPC_WORLD_W / 2), Math.round(drawY - NPC_WORLD_H + 3));
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, NPC_WORLD_W, NPC_WORLD_H);
+      ctx.restore();
+    }
+  } else {
+    releaseMapleNpcCachePrefix('maple_raccoon72_');
   }
 }
 
@@ -4429,12 +4499,75 @@ export function renderMapleForegroundParticles(
 // 11. Main Backdrop Scene Renderer (640×360 Logical Canvas -> Native 1280×720)
 // ============================================================================
 
+/** Lightweight stepped-pixel interactive feedback for the Ema Prayer Rack on the HD backdrop branch */
+function drawMapleHdEmaFeedback(
+  ctx: CanvasRenderingContext2D,
+  emaWishElapsedSec: number | null,
+  hovered: boolean,
+  reducedMotion: boolean
+): void {
+  const isWishing =
+    emaWishElapsedSec !== null && emaWishElapsedSec >= 0 && emaWishElapsedSec < 2.0;
+  if (!isWishing && !hovered) return;
+
+  const cx = 479;
+  const cy = 216;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  if (hovered) {
+    ctx.globalCompositeOperation = 'lighter';
+    drawSteppedPixelHalo(ctx, cx, cy, 34, 34, '#f59e0b', '#fde047', '#fef9c3', 0.44);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  if (isWishing && emaWishElapsedSec !== null) {
+    const p = Math.min(1, emaWishElapsedSec / 2.0);
+    const fade = Math.max(0, 1 - p);
+    ctx.globalCompositeOperation = 'lighter';
+    drawSteppedPixelHalo(
+      ctx,
+      cx,
+      cy,
+      Math.round(30 + (reducedMotion ? 8 : p * 18)),
+      Math.round(28 + (reducedMotion ? 8 : p * 16)),
+      '#f59e0b',
+      '#fde047',
+      '#fffbeb',
+      0.78 * fade
+    );
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Rising golden wish sparkles & prayer motes ascending from the ema rack
+    const riseP = reducedMotion ? 0.35 : p;
+    for (let i = 0; i < 14; i++) {
+      const delay = hash2d(i, 709) * 0.28;
+      const lp = Math.max(0, Math.min(1, (riseP - delay) / (1 - delay)));
+      if (lp <= 0) continue;
+      const spreadX = (hash2d(i, 719) - 0.5) * 44;
+      const sx = Math.round(cx + spreadX + (reducedMotion ? 0 : Math.sin(lp * 7 + i * 1.7) * 4));
+      const sy = Math.round(cy + 14 - lp * 46);
+      const a = reducedMotion ? 0.72 * fade : Math.sin(lp * Math.PI) * 0.94;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = i % 3 === 0 ? '#fffbeb' : i % 2 === 0 ? '#fde047' : '#fb923c';
+      ctx.fillRect(sx, sy, 2, 2);
+      if (i % 3 === 0 && a > 0.45) {
+        ctx.fillRect(sx - 1, sy, 4, 1);
+        ctx.fillRect(sx, sy - 1, 1, 4);
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 export interface RenderMapleSceneParams {
   timeMs: number;
   skyMode: SkyMode;
   hoveredId: string | null;
   emaWishElapsedSec: number | null;
   mapleParadeCleared?: boolean;
+  reducedMotion?: boolean;
 }
 
 export function renderMapleTownScene(
@@ -4443,17 +4576,20 @@ export function renderMapleTownScene(
 ): void {
   const { timeMs, skyMode, hoveredId, emaWishElapsedSec } = params;
   const mapleParadeCleared = Boolean(params.mapleParadeCleared);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const mapleSceneId = mapleParadeCleared ? 'outer_maple' : 'outer_maple_cursed';
   const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
   if (drawHdSceneBackdrop(ctx, mapleSceneId, MAPLE_W, MAPLE_H, skyMode)) {
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE MAPLE CLEAN PLATE ===
     // L0.5: Subtle warm autumn twilight sky shimmer & rising sky-lantern halos strictly behind trees/roofs
-    drawMapleTwilightSkyShimmer(ctx, t, skyMode);
+    drawMapleTwilightSkyShimmer(ctx, fxT, skyMode);
 
     // L1a: Independent swaying crimson autumn maple trees (ZERO background drag!)
     for (let i = 0; i < MAPLE_HD_BG_TREES.length; i++) {
       const tr = MAPLE_HD_BG_TREES[i]!;
-      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tr[0], tr[1], tr[2], tr[2], timeMs, tr[3]);
+      drawSwayingIndependentTree(ctx, 'props', 'nature_maple_tree', tr[0], tr[1], tr[2], tr[2], fxTimeMs, tr[3]);
     }
 
     // L1b: Canonical 3-livery parked express train flush on LOWER front steel rail (behind Maple Station!)
@@ -4465,7 +4601,7 @@ export function renderMapleTownScene(
         : trainVis.variant === 'k404_express'
           ? MAPLE_HD_STEAM_EXPRESS
           : MAPLE_HD_STEAM_NORMAL;
-    drawRisingSteamPlumes(ctx, steamSrc, timeMs);
+    drawRisingSteamPlumes(ctx, steamSrc, fxTimeMs);
 
     // L2: Independent Buildings, Stalls & Swappable Cursed/Purified Grand Torii Gate!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_maple_station', 82, 256, 98, 99);
@@ -4475,12 +4611,15 @@ export function renderMapleTownScene(
     ctx.beginPath();
     ctx.rect(139, 206, 78, 26);
     ctx.clip();
-    MAPLE_SHIBA_DRAW_OPTS.timeMs = timeMs;
-    drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, MAPLE_SHIBA_DRAW_OPTS);
+    MAPLE_SHIBA_DRAW_OPTS.timeMs = fxTimeMs;
+    if (drawNb3Sprite(ctx, 'outer_shiba_chef', 178, 248, MAPLE_SHIBA_DRAW_OPTS)) {
+      releaseMapleNpcCachePrefix('maple_shibachef72_');
+    }
     ctx.restore();
 
     drawModularSpriteBottom(ctx, 'buildings', 'bld_umbrella_stall', 398, 256, 94, 86);
     drawModularSpriteBottom(ctx, 'buildings', 'bld_ema_rack', 479, 256, 81, 86);
+    drawMapleHdEmaFeedback(ctx, emaWishElapsedSec, hoveredId === 'emaRack', reducedMotion);
     drawModularSpriteBottom(
       ctx,
       'buildings',
@@ -4492,17 +4631,17 @@ export function renderMapleTownScene(
     );
 
     // L3: Warm paper-lantern golden stepped-pixel halo pools along shrine, eaves, bridge & stone tōrō!
-    drawMapleEavesLanternPools(ctx, t, skyMode, mapleParadeCleared);
+    drawMapleEavesLanternPools(ctx, fxT, skyMode, mapleParadeCleared);
 
     // L4: Koi stream sparkles & mid-depth wind-swayed autumn maple leaves!
     drawHdSceneLiveMotion(
       ctx,
       mapleSceneId,
-      timeMs,
+      fxTimeMs,
       skyMode,
       mapleParadeCleared ? MAPLE_LIVE_OPTS_PURIFIED : MAPLE_LIVE_OPTS_CURSED
     );
-    drawMidHdMapleLeavesLayer(ctx, t);
+    drawMidHdMapleLeavesLayer(ctx, fxT);
     return;
   }
 
@@ -4536,11 +4675,11 @@ export function renderMapleTownScene(
   }
 
   // 6. Hand-Crafted 1280×720 Eastern Autumn Town Buildings & Sacred Landmarks
-  drawMapleStation(ctx, t, skyMode, hoveredId === 'mapleStation');
-  drawTaiyakiMatchaStall(ctx, t, skyMode, hoveredId === 'taiyakiStall');
-  drawUmbrellaArtisanStall(ctx, t, skyMode, hoveredId === 'umbrellaStall');
-  drawEmaPrayerRack(ctx, t, skyMode, hoveredId === 'emaRack', emaWishElapsedSec);
-  drawLanternParadeToriiGate(ctx, t, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
+  drawMapleStation(ctx, fxT, skyMode, hoveredId === 'mapleStation');
+  drawTaiyakiMatchaStall(ctx, fxT, skyMode, hoveredId === 'taiyakiStall');
+  drawUmbrellaArtisanStall(ctx, fxT, skyMode, hoveredId === 'umbrellaStall');
+  drawEmaPrayerRack(ctx, fxT, skyMode, hoveredId === 'emaRack', emaWishElapsedSec);
+  drawLanternParadeToriiGate(ctx, fxT, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
 
   // 7. Overhead Swaying Crimson Paper Lantern Garlands
   drawLanternGarlands(ctx, t, skyMode);
@@ -4658,5 +4797,5 @@ export function renderMapleTownScene(
     framing: 'maple_twigs',
     framingColor: isDay ? '#361414' : '#140b18',
   };
-  applyPixelcoreSceneLighting(ctx, MAPLE_W, MAPLE_H, t, mapleLighting);
+  applyMapleLighting(ctx, t, mapleLighting, reducedMotion);
 }

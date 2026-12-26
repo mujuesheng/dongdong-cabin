@@ -644,13 +644,14 @@ export function loadFriendBondState(): Record<string, FriendBondProgress> {
   }
 }
 
-function saveFriendBondState(state: Record<string, FriendBondProgress>): void {
+export function saveFriendBondState(state: Record<string, FriendBondProgress>): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(FRIEND_BOND_STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new CustomEvent(FRIEND_BOND_CHANGED_EVENT, { detail: state }));
+    return true;
   } catch {
-    // Ignore private-browsing or storage quota errors gracefully.
+    return false;
   }
 }
 
@@ -887,7 +888,6 @@ export function giveFriendGift(
     };
   }
 
-  const coinsLeft = gift.cost > 0 ? addTownHoneyCoins(-gift.cost) : currentCoins;
   const garlandMult = hasBuiltStarlightGarlandDirect() ? 1.2 : 1;
   const xpGained = Math.round(gift.bondXp * garlandMult);
   const nextXp = prev.xp + xpGained;
@@ -918,7 +918,19 @@ export function giveFriendGift(
         : {}),
     },
   };
-  saveFriendBondState(nextState);
+  if (!saveFriendBondState(nextState)) {
+    return {
+      ok: false,
+      error: '亲友羁绊存档写入失败，请稍后重试',
+      replyText: '',
+      reactionAction: gift.reactionAction,
+      leveledUp: false,
+      newLevel: prevLevelInfo.level,
+      coinsLeft: currentCoins,
+      freeTeaRemainingToday: Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - freeTeaUsedBefore),
+    };
+  }
+  const coinsLeft = gift.cost > 0 ? addTownHoneyCoins(-gift.cost) : currentCoins;
 
   const nextLevelInfo = computeLevelFromXp(nextXp);
   const leveledUp = nextLevelInfo.level > prevLevelInfo.level;
@@ -985,13 +997,15 @@ export function awardFriendBondXp(
   const nextXp = prev.xp + safeAdd;
   const nextLevelInfo = computeLevelFromXp(nextXp);
 
-  saveFriendBondState({
+  if (!saveFriendBondState({
     ...state,
     [canonical]: {
       ...prev,
       xp: nextXp,
     },
-  });
+  })) {
+    return { ok: false, friendId: canonical, xpGained: 0, leveledUp: false, newLevel: prevLevel };
+  }
 
   const leveledUp = nextLevelInfo.level > prevLevel;
   const milestoneMessage = leveledUp

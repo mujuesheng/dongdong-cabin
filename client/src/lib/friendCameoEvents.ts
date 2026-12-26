@@ -924,14 +924,16 @@ export function getFriendCameoProgress(): {
   };
 }
 
-function saveFriendCameoSave(next: FriendCameoSaveState): void {
-  if (typeof window === 'undefined') return;
+function saveFriendCameoSave(next: FriendCameoSaveState): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
-    window.localStorage?.setItem(FRIEND_CAMEO_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(FRIEND_CAMEO_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent<FriendCameoSaveState>(FRIEND_CAMEO_CHANGED_EVENT, { detail: next }));
+    return true;
   } catch {
     // ignore quota errors
+    return false;
   }
-  window.dispatchEvent(new CustomEvent<FriendCameoSaveState>(FRIEND_CAMEO_CHANGED_EVENT, { detail: next }));
 }
 
 export function isFriendCameoDiscovered(id: FriendCameoId): boolean {
@@ -961,8 +963,9 @@ export function triggerFriendCameo(
       ? [...prev.secretTriggeredIds, id]
       : prev.secretTriggeredIds;
 
+  let persisted = true;
   if (isFirstDiscovery || nextSecrets.length !== prev.secretTriggeredIds.length) {
-    saveFriendCameoSave({
+    persisted = saveFriendCameoSave({
       discoveredIds: nextDiscovered,
       secretTriggeredIds: nextSecrets,
       updatedAt: Date.now(),
@@ -972,7 +975,7 @@ export function triggerFriendCameo(
   let rewardCoins = 0;
   let rewardBondXp = 0;
   const bondedFriendIds: FriendBondId[] = [];
-  if (isFirstDiscovery) {
+  if (isFirstDiscovery && persisted) {
     addTownHoneyCoins(CAMEO_FIRST_REWARD_COINS);
     rewardCoins = CAMEO_FIRST_REWARD_COINS;
 
@@ -998,10 +1001,10 @@ export function triggerFriendCameo(
   return {
     cameo,
     lines: isSecretVariant && cameo.secretLines ? cameo.secretLines : cameo.defaultLines,
-    isFirstDiscovery,
+    isFirstDiscovery: isFirstDiscovery && persisted,
     isSecretVariant,
     rewardCoins,
-    totalDiscovered: nextDiscovered.length,
+    totalDiscovered: persisted ? nextDiscovered.length : prev.discoveredIds.length,
     rewardBondXp,
     bondedFriendIds,
     totalCameos: FRIEND_CAMEO_DEFS.length,

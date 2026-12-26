@@ -1535,6 +1535,7 @@ function buildRoomDef(
       hasDown,
       shafts,
       protectedPoints: [
+        { x: Math.round(width * 0.68), y: floorY, padX: 110, padY: 120 },
         { x: width - 252, y: floorY, padX: 160, padY: 130 },
         { x: width - 128, y: floorY, padX: 160, padY: 130 },
       ],
@@ -1811,8 +1812,8 @@ function sanitizeRoomGeometry(
     if (isSolid && y + h > floorY - 122 && (x0 < 164 || x1 > width - 164)) {
       continue;
     }
-    // Never block a floor drop shaft near the bottom!
-    if (downShaft && y + h > floorY - 104 && overlapsRange(x0, x1, downShaft.minX - 18, downShaft.maxX + 18)) {
+    // Never block a floor drop shaft or its flanking up-exit landing aprons near the bottom!
+    if (downShaft && y + h > floorY - 104 && overlapsRange(x0, x1, downShaft.minX - 76, downShaft.maxX + 76)) {
       continue;
     }
     // Never place solid masonry across an upper shaft column!
@@ -1966,6 +1967,74 @@ function sanitizeRoomGeometry(
           portal,
           eventShrine
         );
+
+  // Guarantee ZERO ground enemies or bosses spawn buried inside accepted solid floor terraces
+  // and clamp patrol ranges cleanly onto their terrace or out of solid terrace side walls.
+  const solidInteriorBlocks = safePlatforms.filter(
+    (p) =>
+      !p.oneWay &&
+      !p.bounce &&
+      p.y > 4 &&
+      p.y < floorY - 2 &&
+      !((p.x <= 2 || p.x + p.w >= width - 2) && p.h >= 60)
+  );
+  if (solidInteriorBlocks.length > 0 && enemies.length > 0) {
+    for (const e of enemies) {
+      if (e.kind !== 'beetle' && e.kind !== 'knight' && e.kind !== 'boss') continue;
+      const halfH = e.kind === 'boss' ? 44 : e.kind === 'knight' ? 20 : 18;
+      const halfW = e.kind === 'boss' ? 28 : e.kind === 'knight' ? 14 : 12;
+      const bodyTop = e.y - halfH;
+      const bodyBot = e.y + halfH;
+
+      const overlapping = solidInteriorBlocks
+        .filter(
+          (p) =>
+            e.x + halfW > p.x &&
+            e.x - halfW < p.x + p.w &&
+            bodyBot > p.y &&
+            bodyTop < p.y + p.h
+        )
+        .sort((a, b) => a.y - b.y);
+
+      if (overlapping.length > 0) {
+        const host = overlapping[0];
+        e.y = Math.round(host.y - halfH);
+        const minX = Math.round(host.x + 12);
+        const maxX = Math.round(host.x + host.w - 12);
+        const safePad = Math.min(Math.max(12, halfW), Math.floor(host.w * 0.45));
+        const safeMinX = Math.round(host.x + safePad);
+        const safeMaxX = Math.round(host.x + host.w - safePad);
+        if (safeMinX <= safeMaxX) {
+          e.x = Math.max(safeMinX, Math.min(safeMaxX, e.x));
+        } else {
+          e.x = Math.round(host.x + host.w * 0.5);
+        }
+        if (minX <= maxX) {
+          e.patrolMin = Math.max(minX, Math.min(e.x, e.patrolMin));
+          e.patrolMax = Math.min(maxX, Math.max(e.x, e.patrolMax));
+        } else {
+          e.patrolMin = e.x;
+          e.patrolMax = e.x;
+        }
+      }
+
+      // Clamp patrol range (and spawn X if flush against a taller adjacent step) out of solid walls
+      // at the enemy's final vertical band!
+      const finalTop = e.y - halfH;
+      const finalBot = e.y + halfH;
+      const wallMargin = halfW + 4;
+      for (const p of solidInteriorBlocks) {
+        if (finalBot <= p.y || finalTop >= p.y + p.h) continue;
+        if (p.x + p.w <= e.x) {
+          e.patrolMin = Math.max(e.patrolMin, Math.round(p.x + p.w + wallMargin));
+        } else if (p.x >= e.x) {
+          e.patrolMax = Math.min(e.patrolMax, Math.round(p.x - wallMargin));
+        }
+      }
+      if (e.patrolMin > e.x) e.patrolMin = e.x;
+      if (e.patrolMax < e.x) e.patrolMax = e.x;
+    }
+  }
   const finalSafeZones: SafeZoneRect[] = [
     // Left & right doorway landing corridors (200px wide, 210px tall)
     { x: 0, y: floorY - 210, w: 200, h: 240 },
@@ -2071,12 +2140,35 @@ function wireRoomExits(rooms: Record<string, RoguelikeRoomDef>): void {
       const spawnX = canLandRight ? upperShaft.maxX + 48 : upperShaft.minX - 48;
       const entryVx = canLandRight ? 1.5 : -1.5;
 
+      // Elevate spawnY above any overlapping solid platform in upper.platforms so the player never spawns buried!
+      let spawnY = upperFloorY - 4;
+      const playerHalfW = 14;
+      const playerBodyH = 40;
+      for (let pass = 0; pass < 4; pass++) {
+        let elevated = false;
+        for (const plat of upper.platforms) {
+          if (plat.oneWay || plat.bounce) continue;
+          if (plat.y <= 4 || plat.y >= upperFloorY - 2) continue;
+          if ((plat.x <= 2 || plat.x + plat.w >= upper.width - 2) && plat.h >= 60) continue;
+          const hOverlap = spawnX + playerHalfW > plat.x && spawnX - playerHalfW < plat.x + plat.w;
+          const vOverlap = spawnY > plat.y && spawnY - playerBodyH < plat.y + plat.h;
+          if (hOverlap && vOverlap) {
+            const nextY = Math.min(spawnY, plat.y - 4);
+            if (nextY < spawnY) {
+              spawnY = nextY;
+              elevated = true;
+            }
+          }
+        }
+        if (!elevated) break;
+      }
+
       room.exits.up = {
         to: upper.id,
         minX: shaft.minX - 4,
         maxX: shaft.maxX + 4,
         spawnX,
-        spawnY: upperFloorY - 4,
+        spawnY,
         entryVx,
         entryVy: -3.2,
       };
@@ -2730,8 +2822,8 @@ export function drawParallaxBackdrop(
   now: number
 ): void {
   const pal = THEME_PALETTES[room.theme];
-  const W = ctx.canvas.width || 800;
-  const H = ctx.canvas.height || 450;
+  const W = 800;
+  const H = 450;
 
   // 1. Stepped atmospheric pixel gradient bands (crisp retro sky/cavern depth)
   rect(ctx, 0, 0, W, 110, pal.skyTop);

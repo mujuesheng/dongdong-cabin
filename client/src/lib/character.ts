@@ -545,7 +545,7 @@ export const CHARACTER_PRESETS: CharacterPreset[] = [
     id: 'xiaoyu-frost-wing',
     label: '萧羽·霜翼冰蓝旅者',
     emoji: '◆',
-    tagline: '霜翼蓝角幻兽旅客 · 漫游极光雪镇与东东小镇',
+    tagline: `霜翼蓝角幻兽旅客 · 漫游极光雪镇与${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}`,
     species: 'xiaoyu',
     hairStyle: 'short',
     hairColor: '#f8fafc',

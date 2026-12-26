@@ -1,4 +1,5 @@
 import { hash2d } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 import type { TownSeason } from './townSeason';
 
 export const HIRES_W = 1280;
@@ -22,6 +23,7 @@ export interface OutdoorHiResOptions {
   timeMs: number;
   musicPlaying: boolean;
   season?: TownSeason;
+  reducedMotion?: boolean;
 }
 
 export interface IndoorHiResOptions {
@@ -34,6 +36,7 @@ export interface IndoorHiResOptions {
   timeMs: number;
   theme?: string;
   season?: TownSeason;
+  reducedMotion?: boolean;
 }
 
 // Module-level constant palettes (zero per-frame allocations)
@@ -272,7 +275,7 @@ const STATION_DEPARTURE_PENNANTS = [
   { x: 200, y: 318, phase: 3.1 },
 ] as const;
 
-// Hotspring hanging paper lanterns (exact 2x coords above onsen pool), floating lotus lanterns, swirling sakura & campfire embers
+// Hotspring hanging paper lanterns (exact 2x coords above onsen pool), floating lotus lanterns & swirling sakura
 const ONSEN_LANTERN_POS = [
   { x: 276, y: 286 },
   { x: 440, y: 290 },
@@ -909,6 +912,7 @@ function drawRadialGlow(
   midColor: string,
   outerColor: string
 ): void {
+  ctx.globalAlpha = 1;
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
   grad.addColorStop(0, innerColor);
   grad.addColorStop(0.48, midColor);
@@ -1540,7 +1544,8 @@ function renderOutdoorSkyLayer(
   zone: HiResOutdoorZone,
   skyMode: HiResSkyMode,
   timeMs: number,
-  season: TownSeason
+  season: TownSeason,
+  reducedMotion = false
 ): void {
   const t = timeMs * 0.001;
 
@@ -1775,6 +1780,7 @@ function renderOutdoorSkyLayer(
       if (i === 0) ctx.moveTo(px + 0.5, py + 0.5);
       else ctx.lineTo(px + 0.5, py + 0.5);
     }
+    ctx.globalAlpha = 1;
     ctx.stroke();
 
     for (let i = 0; i < pts.length; i++) {
@@ -1795,18 +1801,20 @@ function renderOutdoorSkyLayer(
   }
 
   // Periodic deterministic shooting stars (every 5.5s, visible for 0.85s) with sparkle trails
-  const meteorPeriod = 5.5;
-  const meteorIdx = Math.floor(t / meteorPeriod);
-  const meteorElapsed = t % meteorPeriod;
-  const meteorLocal = meteorElapsed / 0.85;
-  if (meteorLocal >= 0 && meteorLocal <= 1) {
-    renderShootingStar(ctx, meteorIdx, meteorLocal, t, 1.0);
-  }
-  // Occasional twin companion shooting star every 3rd cycle
-  if (meteorIdx % 3 === 1) {
-    const twinLocal = (meteorElapsed - 0.24) / 0.72;
-    if (twinLocal >= 0 && twinLocal <= 1) {
-      renderShootingStar(ctx, meteorIdx + 97, twinLocal, t, 0.72);
+  if (!reducedMotion) {
+    const meteorPeriod = 5.5;
+    const meteorIdx = Math.floor(t / meteorPeriod);
+    const meteorElapsed = t % meteorPeriod;
+    const meteorLocal = meteorElapsed / 0.85;
+    if (meteorLocal >= 0 && meteorLocal <= 1) {
+      renderShootingStar(ctx, meteorIdx, meteorLocal, t, 1.0);
+    }
+    // Occasional twin companion shooting star every 3rd cycle
+    if (meteorIdx % 3 === 1) {
+      const twinLocal = (meteorElapsed - 0.24) / 0.72;
+      if (twinLocal >= 0 && twinLocal <= 1) {
+        renderShootingStar(ctx, meteorIdx + 97, twinLocal, t, 0.72);
+      }
     }
   }
 
@@ -3101,6 +3109,7 @@ function renderYardEcology(
     // Left & Right window light shafts + grass glow pools
     for (let wi = 0; wi < YARD_WINDOW_XS.length; wi++) {
       const wx = YARD_WINDOW_XS[wi];
+      ctx.globalAlpha = 1;
       drawLightShaft(
         ctx,
         wx - 36,
@@ -3578,6 +3587,7 @@ function renderStationEcology(
       if (step === 0) ctx.moveTo(cx, cy);
       else ctx.lineTo(cx, cy);
     }
+    ctx.globalAlpha = 1;
     ctx.stroke();
     ctx.restore();
 
@@ -3622,6 +3632,7 @@ function renderStationEcology(
         'rgba(251, 191, 36, 0)'
       );
       // Outer soft nostalgic amber light cone onto platform
+      ctx.globalAlpha = 1;
       drawLightShaft(
         ctx,
         l.x - 12,
@@ -3637,6 +3648,7 @@ function renderStationEcology(
         'rgba(251, 146, 60, 0)'
       );
       // Inner warm-cream concentrated lamp core cone
+      ctx.globalAlpha = 1;
       drawLightShaft(
         ctx,
         l.x - 6,
@@ -3827,6 +3839,7 @@ function renderHotspringEcology(
     );
 
     // Warm flickering paper-lantern light cone cascading softly through the rising steam onto the pool
+    ctx.globalAlpha = 1;
     drawLightShaft(
       ctx,
       lx - 14,
@@ -4037,7 +4050,7 @@ function renderHotspringEcology(
       drawNotchedSakuraBlossom(ctx, bx, by, t * b.rotSpd + b.phase, b.scale, petalCol, hiCol, stamenCol, alpha);
     }
 
-    // Softly lit drifting individual sakura petals catching warm onsen lantern & campfire glow
+    // Softly lit drifting individual sakura petals catching warm onsen lantern glow
     const petalCount = skyMode === 'night' ? 28 : 42;
     for (let i = 0; i < petalCount; i++) {
       const h1 = hash2d(i, 611);
@@ -4059,15 +4072,6 @@ function renderHotspringEcology(
         if (d2 < 28900) {
           const w = 1 - Math.sqrt(d2) / 170;
           if (w > warmCatch) warmCatch = w;
-        }
-      }
-      {
-        const cdx = drawX - 1092;
-        const cdy = py - 520;
-        const cd2 = cdx * cdx + cdy * cdy;
-        if (cd2 < 25600) {
-          const cw = 1 - Math.sqrt(cd2) / 160;
-          if (cw > warmCatch) warmCatch = cw;
         }
       }
       const lit = warmCatch * lanternGlowK;
@@ -4762,14 +4766,16 @@ export function renderOutdoorHiResOverlay(
   opts: OutdoorHiResOptions
 ): void {
   const { zone, skyMode, timeMs, musicPlaying, season = 'spring' } = opts;
-  const t = timeMs * 0.001;
+  const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
+  const effectiveTimeMs = reducedMotion ? 0 : timeMs;
+  const t = effectiveTimeMs * 0.001;
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
 
   // 1. Sky & atmospheric lighting layer (season-aware!)
-  renderOutdoorSkyLayer(ctx, zone, skyMode, timeMs, season);
+  renderOutdoorSkyLayer(ctx, zone, skyMode, effectiveTimeMs, season, reducedMotion);
 
   // 2. Zone-specific native 1280x720 living micro-ecology (season-aware!)
   switch (zone) {
@@ -5807,7 +5813,8 @@ export function renderIndoorHiResOverlay(
     theme,
     season = 'spring',
   } = opts;
-  const t = timeMs * 0.001;
+  const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
+  const t = reducedMotion ? 0 : timeMs * 0.001;
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);

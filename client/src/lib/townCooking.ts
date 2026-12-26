@@ -16,13 +16,12 @@ import {
   getLevelGiftCoins,
   getPetLevelInfo,
   loadPetBondState,
-  savePetBondState,
+  trySavePetBondState,
   type PetBondState,
   type PetLevelInfo,
   type PetMood,
 } from './petBonding';
 import {
-  addDishToPantry,
   consumeFreshCropForCooking,
   consumeFreshFishForCooking,
   decrementPantryDishCount,
@@ -30,6 +29,7 @@ import {
   getFreshCropStock,
   getFreshFishStock,
   isFarmProduceRecipe,
+  isSeafoodRecipe,
   loadGameplayLoopState,
   recordDailyLoopPillar,
   saveGameplayLoopState,
@@ -144,7 +144,7 @@ export interface DishRewardPreview {
 
 export interface StartCookingResult {
   readonly ok: boolean;
-  readonly reason?: 'unknown_recipe' | 'insufficient_coins';
+  readonly reason?: 'unknown_recipe' | 'insufficient_coins' | 'save_failed';
   readonly recipe?: CookingRecipeDef;
   readonly coinsSpent: number;
   readonly coinsLeft: number;
@@ -158,7 +158,7 @@ export interface StartCookingResult {
 
 export interface CookOutcomeResult {
   readonly ok: boolean;
-  readonly reason?: 'unknown_recipe';
+  readonly reason?: 'unknown_recipe' | 'save_failed';
   readonly recipe?: CookingRecipeDef;
   readonly grade: CookGrade;
   readonly action: CookAction;
@@ -591,14 +591,14 @@ export function loadCookingState(): CookingState {
   }
 }
 
-export function saveCookingState(state: CookingState): CookingState {
+function sanitizeCookingState(state: CookingState): CookingState {
   const cookedCounts = sanitizeCountMap(state.cookedCounts);
   const perfectCounts = sanitizeCountMap(state.perfectCounts);
   const cookedPantry = sanitizeCountMap(state.cookedPantry);
   const computedTotal = Object.values(cookedCounts).reduce((a, b) => a + b, 0);
   const dailySellDate = sanitizeDateStr(state.dailySellDate);
   const dailySellCount = dailySellDate ? toSafeNonNegInt(state.dailySellCount, 0) : undefined;
-  const sanitized: CookingState = {
+  return {
     cookedCounts,
     perfectCounts,
     cookedPantry,
@@ -606,16 +606,20 @@ export function saveCookingState(state: CookingState): CookingState {
     chefXp: toSafeNonNegInt(state.chefXp, 0),
     ...(dailySellDate ? { dailySellDate, dailySellCount: dailySellCount ?? 0 } : {}),
   };
+}
+
+export function saveCookingState(state: CookingState): boolean {
+  const sanitized = sanitizeCookingState(state);
 
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(COOKING_STORAGE_KEY, JSON.stringify(sanitized));
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return false;
     }
+    window.localStorage.setItem(COOKING_STORAGE_KEY, JSON.stringify(sanitized));
+    return true;
   } catch {
-    // Ignore quota or private-mode errors gracefully.
+    return false;
   }
-
-  return sanitized;
 }
 
 export interface ConsumeCookedPantryResult {
@@ -644,11 +648,11 @@ export function decrementCookedPantryCount(recipeId: string, count = 1): number 
   } else {
     delete nextPantry[safeId];
   }
-  saveCookingState({
+  const saved = saveCookingState({
     ...current,
     cookedPantry: nextPantry,
   });
-  return nextCount;
+  return saved ? nextCount : prevCount;
 }
 
 /**
@@ -675,15 +679,22 @@ export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryRe
   } else {
     delete nextPantry[safeId];
   }
-  const saved = saveCookingState({
+  const nextState = sanitizeCookingState({
     ...current,
     cookedPantry: nextPantry,
   });
+  if (!saveCookingState(nextState)) {
+    return {
+      ok: false,
+      remaining: prevCount,
+      state: current,
+    };
+  }
   decrementPantryDishCount(safeId, 1);
   return {
     ok: true,
     remaining: nextCount,
-    state: saved,
+    state: nextState,
   };
 }
 
@@ -877,7 +888,16 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
       coinsLeft: currentCoins,
     };
   }
-  if (consumeFreshFishForCooking(recipeId)) {
+  if (isSeafoodRecipe(recipeId) && getFreshFishStock() > 0) {
+    if (!consumeFreshFishForCooking(recipeId)) {
+      return {
+        ok: false,
+        reason: 'save_failed',
+        recipe,
+        coinsSpent: 0,
+        coinsLeft: currentCoins,
+      };
+    }
     return {
       ok: true,
       recipe,
@@ -888,11 +908,16 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
       usedFreshIngredient: true,
     };
   }
-  if (
-    isFarmProduceRecipe(recipeId) &&
-    getFreshCropStock() > 0 &&
-    consumeFreshCropForCooking()
-  ) {
+  if (isFarmProduceRecipe(recipeId) && getFreshCropStock() > 0) {
+    if (!consumeFreshCropForCooking()) {
+      return {
+        ok: false,
+        reason: 'save_failed',
+        recipe,
+        coinsSpent: 0,
+        coinsLeft: currentCoins,
+      };
+    }
     return {
       ok: true,
       recipe,
@@ -913,6 +938,15 @@ export function startCookingRecipe(recipeId: string): StartCookingResult {
     };
   }
   const coinsLeft = addTownHoneyCoins(-recipe.ingredientCost);
+  if (recipe.ingredientCost > 0 && getTownHoneyCoins() !== coinsLeft) {
+    return {
+      ok: false,
+      reason: 'save_failed',
+      recipe,
+      coinsSpent: 0,
+      coinsLeft: currentCoins,
+    };
+  }
   return {
     ok: true,
     recipe,
@@ -1004,13 +1038,6 @@ export function recordCookOutcome(
   }
 
   const rewards = computeDishRewards(recipe, grade);
-  recordDailyLoopPillar('cooking');
-  if (!options?.skipMastery) {
-    const masteryStars: DishMasteryStars =
-      options?.stars ??
-      (grade === 'perfect' ? 3 : grade === 'good' ? 2 : 1);
-    recordDishCooked(recipe.id, masteryStars);
-  }
   const prevCookCount = currentState.cookedCounts[recipe.id] ?? 0;
   const prevPerfectCount = currentState.perfectCounts[recipe.id] ?? 0;
   const isFirstCook = prevCookCount === 0;
@@ -1031,11 +1058,44 @@ export function recordCookOutcome(
     ...(currentState.cookedPantry ?? {}),
   };
 
+  const buildSaveFailedResult = (): CookOutcomeResult => ({
+    ok: false,
+    reason: 'save_failed',
+    recipe,
+    grade,
+    action,
+    state: currentState,
+    isFirstCook: false,
+    isFirstPerfect: false,
+    coinsEarned: 0,
+    tastingTipCoins: 0,
+    levelUpGiftCoins: 0,
+    coinsTotal: getTownHoneyCoins(),
+    chefXpGained: 0,
+    prevChefTitle,
+    nextChefTitle: prevChefTitle,
+    chefTitleUpgraded: false,
+    petXpGained: 0,
+    petLeveledUp: false,
+    pantryAddedCount: 0,
+    sellCapped: false,
+    dailySellRemaining: prevSellStatus.remainingToday,
+  });
+
+  const recordMasteryIfEnabled = () => {
+    if (!options?.skipMastery) {
+      const masteryStars: DishMasteryStars =
+        options?.stars ??
+        (grade === 'perfect' ? 3 : grade === 'good' ? 2 : 1);
+      recordDishCooked(recipe.id, masteryStars);
+    }
+  };
+
   if (action === 'sell') {
     const today = getCookingLocalDateStr();
     const sellCapped = prevSellStatus.usedToday >= DAILY_COOK_SELL_PROFIT_LIMIT;
     const nextUsedToday = prevSellStatus.usedToday + 1;
-    const nextState = saveCookingState({
+    const nextState = sanitizeCookingState({
       cookedCounts: nextCookedCounts,
       perfectCounts: nextPerfectCounts,
       cookedPantry: baseCookedPantry,
@@ -1044,6 +1104,11 @@ export function recordCookOutcome(
       dailySellDate: today,
       dailySellCount: nextUsedToday,
     });
+    if (!saveCookingState(nextState)) {
+      return buildSaveFailedResult();
+    }
+    recordDailyLoopPillar('cooking');
+    recordMasteryIfEnabled();
     const nextChefTitle = getChefTitle(nextState.totalCooked);
     const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
     const effectivePaidCost =
@@ -1083,15 +1148,25 @@ export function recordCookOutcome(
   }
 
   if (action === 'pantry') {
-    const beforeCount = loadGameplayLoopState().dishPantry[recipe.id] ?? 0;
-    const afterLoop = addDishToPantry(recipe.id, 1);
-    const afterCount = afterLoop.dishPantry[recipe.id] ?? beforeCount + 1;
-    const pantryAddedCount = Math.max(1, afterCount - beforeCount);
+    const loopBefore = loadGameplayLoopState();
+    const beforeCount = loopBefore.dishPantry[recipe.id] ?? 0;
+    const gazeboBonus = loopBefore.builtProjects.includes('sakura_gazebo') ? 1 : 0;
+    const nextDishCount = Math.min(999, beforeCount + 1 + gazeboBonus);
+    const pantryAddedCount = Math.max(0, nextDishCount - beforeCount);
+    const nextLoopState: GameplayLoopState = {
+      ...loopBefore,
+      dishPantry: {
+        ...loopBefore.dishPantry,
+        [recipe.id]: nextDishCount,
+      },
+    };
     const nextCookedPantry: Record<string, number> = {
       ...baseCookedPantry,
-      [recipe.id]: (baseCookedPantry[recipe.id] ?? 0) + pantryAddedCount,
+      ...(pantryAddedCount > 0
+        ? { [recipe.id]: (baseCookedPantry[recipe.id] ?? 0) + pantryAddedCount }
+        : {}),
     };
-    const nextState = saveCookingState({
+    const nextState = sanitizeCookingState({
       cookedCounts: nextCookedCounts,
       perfectCounts: nextPerfectCounts,
       cookedPantry: nextCookedPantry,
@@ -1100,6 +1175,15 @@ export function recordCookOutcome(
       dailySellDate: currentState.dailySellDate,
       dailySellCount: currentState.dailySellCount,
     });
+    if (!saveGameplayLoopState(nextLoopState)) {
+      return buildSaveFailedResult();
+    }
+    if (!saveCookingState(nextState)) {
+      saveGameplayLoopState(loopBefore);
+      return buildSaveFailedResult();
+    }
+    recordDailyLoopPillar('cooking');
+    recordMasteryIfEnabled();
     const nextChefTitle = getChefTitle(nextState.totalCooked);
     const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
 
@@ -1127,19 +1211,6 @@ export function recordCookOutcome(
     };
   }
 
-  const nextState = saveCookingState({
-    cookedCounts: nextCookedCounts,
-    perfectCounts: nextPerfectCounts,
-    cookedPantry: baseCookedPantry,
-    totalCooked: currentState.totalCooked + 1,
-    chefXp: currentState.chefXp + rewards.chefXp,
-    dailySellDate: currentState.dailySellDate,
-    dailySellCount: currentState.dailySellCount,
-  });
-
-  const nextChefTitle = getChefTitle(nextState.totalCooked);
-  const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
-
   // action === 'giftPet' | 'feed'
   const petState = loadPetBondState();
   const prevPetLevelInfo = getPetLevelInfo(petState.xp);
@@ -1162,13 +1233,35 @@ export function recordCookOutcome(
         ? 'ecstatic'
         : 'happy';
 
-  const savedPetState = savePetBondState({
+  const petSaveRes = trySavePetBondState({
     ...petState,
     xp: nextPetXp,
     level: nextPetLevelInfo.level,
     feedsCount: petState.feedsCount + 1,
     mood: nextMood,
   });
+  if (!petSaveRes.ok) {
+    return buildSaveFailedResult();
+  }
+
+  const nextState = sanitizeCookingState({
+    cookedCounts: nextCookedCounts,
+    perfectCounts: nextPerfectCounts,
+    cookedPantry: baseCookedPantry,
+    totalCooked: currentState.totalCooked + 1,
+    chefXp: currentState.chefXp + rewards.chefXp,
+    dailySellDate: currentState.dailySellDate,
+    dailySellCount: currentState.dailySellCount,
+  });
+  if (!saveCookingState(nextState)) {
+    trySavePetBondState(petState);
+    return buildSaveFailedResult();
+  }
+
+  recordDailyLoopPillar('cooking');
+  recordMasteryIfEnabled();
+  const nextChefTitle = getChefTitle(nextState.totalCooked);
+  const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
 
   const totalBonusCoins = rewards.tastingTipCoins + levelUpGiftCoins;
   const coinsTotal =
@@ -1195,7 +1288,7 @@ export function recordCookOutcome(
     nextChefTitle,
     chefTitleUpgraded,
     petXpGained: rewards.petXp,
-    petState: savedPetState,
+    petState: petSaveRes.state,
     petLevelInfo: nextPetLevelInfo,
     petPrevLevel,
     petLeveledUp,

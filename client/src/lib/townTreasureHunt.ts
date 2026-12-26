@@ -172,9 +172,9 @@ export function loadTreasureHuntState(): TreasureHuntState {
   }
 }
 
-export function saveTreasureHuntState(state: TreasureHuntState): void {
+export function saveTreasureHuntState(state: TreasureHuntState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     const sanitized: TreasureHuntState = {
       foundClues: sanitizeFoundClues(state.foundClues),
       solved: Boolean(state.solved),
@@ -189,8 +189,10 @@ export function saveTreasureHuntState(state: TreasureHuntState): void {
       TREASURE_HUNT_STORAGE_KEY,
       JSON.stringify(sanitized)
     );
+    return true;
   } catch {
     // Ignore storage quota or private-browsing errors gracefully.
+    return false;
   }
 }
 
@@ -279,7 +281,15 @@ export function attemptTreasureUnlock(
     solved: true,
     solvedAt: Date.now(),
   };
-  saveTreasureHuntState(nextState);
+  if (!saveTreasureHuntState(nextState)) {
+    return {
+      ok: false,
+      message: '存档写入失败，请稍后重试解锁秘宝！',
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      state,
+    };
+  }
 
   const coinsTotal = addTownHoneyCoins(TREASURE_REWARD_COINS);
 

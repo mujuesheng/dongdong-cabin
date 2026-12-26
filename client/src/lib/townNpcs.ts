@@ -47,6 +47,7 @@ import {
 
 const CABIN_BRAND = EDITION.isPureGame ? '绒谷小屋' : '东东的小屋';
 const TOWN_BRAND = EDITION.isPureGame ? '福瑞小镇' : '东东小镇';
+const ARCADE_GAME_COUNT = EDITION.hasStudyFeatures ? 29 : 25;
 
 export type TownNpcId =
   // yard (小屋庭院)
@@ -4945,7 +4946,7 @@ function buildAmbientLivingLine(
       }
       if (weather === 'rain') {
         return {
-          text: '窗外下雨、屋里霓虹，简直是复古赛博街机厅的顶配氛围！这种天气根本不需要出门理由，刷穿 29 款小游戏就完事了！',
+          text: `窗外下雨、屋里霓虹，简直是复古赛博街机厅的顶配氛围！这种天气根本不需要出门理由，刷穿 ${ARCADE_GAME_COUNT} 款小游戏就完事了！`,
           actionLabel: '启动像素电玩城',
           actionKey: 'arcade',
         };
@@ -5865,7 +5866,7 @@ function getBaseNpcDialoguePool(
               actionKey: 'study',
             }
           : {
-              text: '宅在小镇也能收获满满！去福瑞夜市的实体像素电玩城畅玩 29 款复古小游戏，一边刷新高分纪录一边把蜜罐币装满口袋吧～',
+              text: `宅在小镇也能收获满满！去福瑞夜市的实体像素电玩城畅玩 ${ARCADE_GAME_COUNT} 款复古小游戏，一边刷新高分纪录一边把蜜罐币装满口袋吧～`,
               actionLabel: '前往像素电玩城',
               actionKey: 'arcade',
             },
@@ -6027,7 +6028,7 @@ function getBaseNpcDialoguePool(
           actionKey: 'map',
         },
         {
-          text: '干完农活别忘了劳逸结合！夜市那边的实体像素电玩城里足足有 29 款内置小游戏，打完再去拉面馆跟拉面店长和溟溯一起嗦碗热面超满足！',
+          text: `干完农活别忘了劳逸结合！夜市那边的实体像素电玩城里足足有 ${ARCADE_GAME_COUNT} 款内置小游戏，打完再去拉面馆跟拉面店长和溟溯一起嗦碗热面超满足！`,
           actionLabel: '前往像素电玩城',
           actionKey: 'arcade',
         },
@@ -6083,7 +6084,7 @@ function getBaseNpcDialoguePool(
           actionKey: 'map',
         },
         {
-          text: '刚印好还热乎的《小镇晨报》特刊！上面汇总了 29 款内置游戏、风语酒馆委托板、二楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！',
+          text: `刚印好还热乎的《小镇晨报》特刊！上面汇总了 ${ARCADE_GAME_COUNT} 款内置游戏、风语酒馆委托板、二楼 404 门守夜塔防和全部隐藏彩蛋位置，快翻翻指南吧！`,
           actionLabel: '翻阅小镇游玩指南',
           actionKey: 'guide',
         },
@@ -6202,7 +6203,7 @@ function getBaseNpcDialoguePool(
     case 'snowleopard_gamer':
       return [
         {
-          text: '哟，节奏卡得很准嘛～福瑞夜市的实体像素电玩城今晚火力全开，29 款复古小游戏（弹珠台、泡泡龙、OutRun 赛车、3D 跑酷、音游全都有）免投币畅玩，敢不敢来刷新我的纪录？',
+          text: `哟，节奏卡得很准嘛～福瑞夜市的实体像素电玩城今晚火力全开，${ARCADE_GAME_COUNT} 款复古小游戏（弹珠台、泡泡龙、OutRun 赛车、3D 跑酷、音游全都有）免投币畅玩，敢不敢来刷新我的纪录？`,
           actionLabel: '启动像素电玩城',
           actionKey: 'arcade',
         },
@@ -6229,7 +6230,7 @@ function getBaseNpcDialoguePool(
                 actionKey: 'study',
               }
             : {
-                text: '白天也是练手速的黄金档！电玩城里足足有 29 款街机台随时待命，既练微操又赢蜜罐币，回头再来开黑！',
+                text: `白天也是练手速的黄金档！电玩城里足足有 ${ARCADE_GAME_COUNT} 款街机台随时待命，既练微操又赢蜜罐币，回头再来开黑！`,
                 actionLabel: '启动像素电玩城',
                 actionKey: 'arcade',
               },

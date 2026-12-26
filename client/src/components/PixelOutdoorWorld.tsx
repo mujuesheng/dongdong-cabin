@@ -3758,11 +3758,45 @@ export function PixelOutdoorWorld({
             else onOpenPomodoro?.();
           },
         };
+        const seasideUnlocked = getWorldZoneLockInfo('seaside').unlocked;
+        const auroraUnlocked = getWorldZoneLockInfo('aurora').unlocked;
+        const mapleUnlocked = getWorldZoneLockInfo('maple_town').unlocked;
+        const coralUnlocked = getWorldZoneLockInfo('coral_island').unlocked;
+        const allOuterUnlocked =
+          seasideUnlocked && auroraUnlocked && mapleUnlocked && coralUnlocked;
+
+        const lockGiftSuffixMatch = finalDialogueText.match(/（每日初次问候奖励：[^）]*）$/);
+        const preservedLockGiftSuffix = lockGiftSuffixMatch ? lockGiftSuffixMatch[0] : '';
+        if (!allOuterUnlocked && /一键直达四大外域城镇/.test(finalDialogueText)) {
+          finalDialogueText = `立正！森林车站时刻表已就位！打开世界地图可以查看小镇六大户外景区，并追踪海滨、极光雪松镇、赤枫古镇、珊瑚珍珠岛四大外域专线的解锁进度哦！${preservedLockGiftSuffix}`;
+        } else if (!auroraUnlocked && /通往极光雪镇的专线也一路绿灯/.test(finalDialogueText)) {
+          finalDialogueText = `雪夜执勤最考验意志力！道岔防冻装置运转正常，等推进主线解除北境迷雾后，通往极光雪松镇的专线就能准点发车啦！${preservedLockGiftSuffix}`;
+        }
+
+        let finalActionLabel = dlg.actionLabel;
+        if (dlg.actionKey === 'map' && finalActionLabel) {
+          if (!auroraUnlocked && /极光雪镇|极光雪松镇/.test(finalActionLabel)) {
+            finalActionLabel = '查看世界地图与解锁进度';
+          } else if (!mapleUnlocked && /赤枫古镇/.test(finalActionLabel)) {
+            finalActionLabel = '查看世界地图与解锁进度';
+          } else if (!seasideUnlocked && /海滨/.test(finalActionLabel)) {
+            finalActionLabel = '查看世界地图与解锁进度';
+          } else if (!coralUnlocked && /珊瑚/.test(finalActionLabel)) {
+            finalActionLabel = '查看世界地图与解锁进度';
+          } else if (
+            !allOuterUnlocked &&
+            zone === 'station' &&
+            /世界地图传送|世界地图出发|打开世界地图/.test(finalActionLabel)
+          ) {
+            finalActionLabel = '查看世界地图与解锁进度';
+          }
+        }
+
         setDialogue({
           speaker: dlg.speaker,
           emoji: '◆',
           text: finalDialogueText,
-          actionLabel: dlg.actionLabel,
+          actionLabel: finalActionLabel,
           onAction: dlg.actionKey ? actionMap[dlg.actionKey] : undefined,
           npcId: hitNpc.id,
         });
@@ -4751,11 +4785,17 @@ export function PixelOutdoorWorld({
       });
       return;
     }
+    const anyOuterTownUnlocked = (
+      ['seaside', 'aurora', 'maple_town', 'coral_island'] as const
+    ).some((z) => getWorldZoneLockInfo(z).unlocked);
+
     if (cleared && curSkin === 'k404_express') {
       setDialogue({
         speaker:'森林车站 · K404 星穹幻影专列进站停靠！',
         emoji:'◆',
-        text: '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后点击车厢即可自由选择目的地（海滨镇 / 极光雪松镇 / 赤枫古镇 / 珊瑚珍珠岛）或进入豪华观景车厢！',
+        text: anyOuterTownUnlocked
+          ? '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后点击车厢即可选择已开放的目的地或进入豪华观景车厢！'
+          : '紫金流光划破森林铁道！【K404 星穹幻影专列】正平稳减速停靠在站台右侧——停稳后点击车厢即可查看外域专列解锁进度，或进入豪华观景车厢！',
       });
       return;
     }
@@ -4765,15 +4805,22 @@ export function PixelOutdoorWorld({
         : `${EDITION.isPureGame ? '福瑞森林车站' : '东东森林车站'} · 联邦快线进站停靠`,
       emoji:'◆',
       text: clueRes.newlyFound
-        ?`叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入 藏宝图！）列车停稳后点击车厢即可选择前往海滨镇、极光雪松镇、赤枫古镇或珊瑚珍珠岛！`
+        ? anyOuterTownUnlocked
+          ? `叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入 藏宝图！）列车停稳后点击车厢即可选择已开放的外域城镇或查看线路解锁进度！`
+          : `叮咚叮咚～ 复古观光专列正减速停靠站台！旧时刻表背面飘落星穹纸条：「${clueRes.clue?.clueText}」（已记入 藏宝图！）列车停稳后点击车厢即可查看外域专列时刻表与各城镇解锁进度！`
         : !cleared
-          ? '叮咚叮咚～ 联邦观光专列正减速停靠站台右侧！停稳打开车门后，点击停靠的列车或售票窗即可自由选择目的地（海滨镇 / 雪松镇 / 赤枫古镇 / 珊瑚岛）；把时间调成【星夜】再摇铃还能召来 K404 午夜列车！'
-          :'叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可自由选择前往任意开放小镇；点击站牌还能随时切换成炫酷【K404 星穹专列】！',
+          ? anyOuterTownUnlocked
+            ? '叮咚叮咚～ 联邦观光专列正减速停靠站台右侧！停稳打开车门后，点击停靠的列车或售票窗即可选择已开放的外域目的地；把时间调成【星夜】再摇铃还能召来 K404 午夜列车！'
+            : '叮咚叮咚～ 联邦观光专列正减速停靠站台右侧！停稳后点击车厢或售票窗即可查看外域线路时刻表与解锁进度（推进绒谷主线即可依次开通海滨镇等专列）；把时间调成【星夜】再摇铃还能召来 K404 午夜列车！'
+          : anyOuterTownUnlocked
+            ? '叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可自由选择前往任意开放小镇；点击站牌还能随时切换成炫酷【K404 星穹专列】！'
+            : '叮咚叮咚～ 联邦观光专列正平稳停靠站台右侧！点击车厢即可查看外域线路解锁进度或体验 K404 豪华观景车厢；点击站牌还能随时切换成炫酷【K404 星穹专列】！',
     });
   };
 
   const handleToggleStationSignboard = () => {
     const cleared = isRailwayUnlocked();
+    const seasideUnlocked = getWorldZoneLockInfo('seaside').unlocked;
     if (cleared) {
       const next: TrainSkinId = getEquippedTrainSkin() === 'k404_express' ? 'normal' : 'k404_express';
       setEquippedTrainSkin(next);
@@ -4785,7 +4832,7 @@ export function PixelOutdoorWorld({
         emoji: next === 'k404_express' ? '★' : '✦',
         text:
           next === 'k404_express'
-            ?'已切换为【超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往潮汐海滨镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
+            ?'已切换为【超炫酷 K404 星穹幻影专列】！现在摇铃进站、前往外域城镇以及乘车窗景全部升级为星金紫霓虹炫酷涂装！'
             :'已切换为【经典复古田园观光列车】！点击站牌随时可再换回炫酷 K404 星穹专列～',
       });
     } else {
@@ -4796,7 +4843,9 @@ export function PixelOutdoorWorld({
         text:
           skyMode === 'night'
             ? '站牌在夜色下渗出微弱暗红字迹：「00:00 · K404 次午夜列车（此刻摇铃即可召唤）」。通关 K404 诡异支线后，即可点击此站牌自由切换炫酷 404 专列皮肤！'
-            :'当前班次：【普通观海列车（直达潮汐灯塔海滨镇）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！',
+            : seasideUnlocked
+              ? '当前班次：【普通观海列车（直达潮汐灯塔海滨镇）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！'
+              : '当前班次：【外域观光专列 · 待发车（推进绒谷主线后依次开通海滨镇等外域线路）】。提示：把时间调到【星夜】并摇铃，将会召唤神秘的 K404 午夜列车支线；通关后可在此站牌自由切车！',
       });
     }
   };
@@ -5835,11 +5884,14 @@ export function PixelOutdoorWorld({
                     const cleared = isRailwayUnlocked();
                     const isEerie = !cleared && skyMode === 'night';
                     const isK404Exp = cleared && trainSkin === 'k404_express';
+                    const seasideUnlocked = getWorldZoneLockInfo('seaside').unlocked;
                     const baseLabel = isEerie
                       ? '点击登车 · 进入K404'
                       : isK404Exp
                         ? '点击登车 · K404专列'
-                        : '点击登车 · 去海滨镇';
+                        : seasideUnlocked
+                          ? '点击登车 · 去海滨镇'
+                          : '点击查看列车时刻表';
                     const label = nearbyId === 'dockedTrain' ? `[E] ${baseLabel}` : baseLabel;
                     const fs = hovered === 'dockedTrain' || nearbyId === 'dockedTrain' ? 5.6 : 5.2;
                     const boxH = 12.5;
@@ -7657,6 +7709,16 @@ export function PixelOutdoorWorld({
         const lockMaple = getWorldZoneLockInfo('maple_town');
         const lockCoral = getWorldZoneLockInfo('coral_island');
         const lockTrain = getWorldZoneLockInfo('train');
+        const anyOuterUnlocked =
+          lockSeaside.unlocked ||
+          lockAurora.unlocked ||
+          lockMaple.unlocked ||
+          lockCoral.unlocked;
+        const allOuterUnlocked =
+          lockSeaside.unlocked &&
+          lockAurora.unlocked &&
+          lockMaple.unlocked &&
+          lockCoral.unlocked;
         const handleSelectStationDest = (
           destZone: WorldZone,
           destLabel: string,
@@ -7706,10 +7768,16 @@ export function PixelOutdoorWorld({
               <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
                 <div className="px-card p-2.5 text-[11px] leading-relaxed">
                   {cleared
-                    ? '「迷雾彻底散去啦！自由选择目的地，也可随时换乘 K404 星穹专列！」'
+                    ? anyOuterUnlocked
+                      ? '「迷雾彻底散去啦！自由选择已开放目的地，也可随时换乘 K404 星穹专列！」'
+                      : '「K404 迷雾已散去！推进绒谷主线即可依次开通外域专列，你现在也能随时登上 K404 豪华观景车厢！」'
                     : isNight
-                      ? '「……入夜后摇铃会唤来 404 号午夜旧列车。普通车票免费出票；若踏上 K404 支线，请守好车厢守则。」'
-                      : '「去各地的观光专列免费乘车。切记别在星夜去摇站台铜铃，否则 404 号列车会进站……」'}
+                      ? anyOuterUnlocked
+                        ? '「……入夜后摇铃会唤来 404 号午夜旧列车。已开通路线免费出票；若踏上 K404 支线，请守好车厢守则。」'
+                        : '「……入夜后摇铃会唤来 404 号午夜旧列车。外域专列随主线推进逐线开通；若踏上 K404 支线，请守好车厢守则。」'
+                      : anyOuterUnlocked
+                        ? '「已开通的外域观光专列免费乘车。切记别在星夜去摇站台铜铃，否则 404 号列车会进站……」'
+                        : '「外域观光专列会在推进绒谷主线后依次开通，开通后均可免费乘车。切记别在星夜去摇站台铜铃，否则 404 号列车会进站……」'}
                 </div>
 
               {/* Train Skin Switcher Bar (Unlocked after K404 side-quest!) */}
@@ -7763,7 +7831,13 @@ export function PixelOutdoorWorld({
                 {/* FEDERATION RAIL NETWORK: 4 OPEN DESTINATION TOWNS */}
                 <div className="inline-flex items-center gap-1 text-[11px] font-black tracking-wide text-amber-300/90">
                   <PixelUiIcon name="map" size={13} />
-                  <span>绒星联邦铁路网 · 选择乘车目的地（全线免费发车）</span>
+                  <span>
+                    {allOuterUnlocked
+                      ? '绒星联邦铁路网 · 选择乘车目的地（全线免费发车）'
+                      : anyOuterUnlocked
+                        ? '绒星联邦铁路网 · 选择已开通目的地（免费发车）'
+                        : '绒星联邦铁路网 · 线路时刻表与解锁进度（开通后免费发车）'}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {/* 1. Seaside Town */}

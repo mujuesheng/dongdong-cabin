@@ -733,6 +733,7 @@ export function TownGuideModal({
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
   const [liveRev, setLiveRev] = useState(0);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (!open) return;
@@ -750,13 +751,47 @@ export function TownGuideModal({
     };
   }, [open]);
 
-  // Fullscreen-first Escape dismissal
+  // Fullscreen-first Escape dismissal (only when topmost visible dialog by effective-z + DOM order)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
+      const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (ownDialog) {
+        const getEffectiveZ = (el: HTMLElement): number => {
+          let cur: HTMLElement | null = el;
+          let outerZ = 0;
+          while (cur && cur !== document.body && cur !== document.documentElement) {
+            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+            if (Number.isFinite(z)) outerZ = z;
+            cur = cur.parentElement;
+          }
+          return outerZ;
+        };
+        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+          (el) =>
+            el.isConnected &&
+            !el.hidden &&
+            el.getAttribute('aria-hidden') !== 'true' &&
+            window.getComputedStyle(el).display !== 'none' &&
+            window.getComputedStyle(el).visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+        );
+        if (dialogs.length > 1) {
+          let topDialog = dialogs[0];
+          let topZ = getEffectiveZ(topDialog);
+          for (let i = 1; i < dialogs.length; i += 1) {
+            const z = getEffectiveZ(dialogs[i]);
+            if (z >= topZ) {
+              topZ = z;
+              topDialog = dialogs[i];
+            }
+          }
+          if (topDialog !== ownDialog) return;
+        }
+      }
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
@@ -944,7 +979,12 @@ export function TownGuideModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (shouldClose && e.target === e.currentTarget) handleClose();
       }}
       role="dialog"
       aria-modal="true"

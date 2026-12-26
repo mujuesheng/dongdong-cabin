@@ -24,8 +24,28 @@ import { hash2d, hexToRgb, shadeHex } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from './pixelcoreLighting2D';
+
+function applyCoralLighting(
+  ctx: CanvasRenderingContext2D,
+  timeSec: number,
+  preset: PixelcoreLightingPreset,
+  reducedMotion: boolean
+): void {
+  if (!reducedMotion) {
+    applyPixelcoreSceneLighting(ctx, CORAL_W, CORAL_H, timeSec, preset);
+    return;
+  }
+  const calmPreset: PixelcoreLightingPreset = preset.pools
+    ? {
+        ...preset,
+        pools: preset.pools.map((pool) => (pool.flicker ? { ...pool, flicker: 0 } : pool)),
+      }
+    : preset;
+  applyPixelcoreSceneLighting(ctx, CORAL_W, CORAL_H, 0, calmPreset);
+}
 import { drawGraniteBoulder } from './newOutdoorScenes';
 
 export const CORAL_W = 640;
@@ -759,14 +779,26 @@ function fillSculptedShape(
   }
 }
 
-function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement {
+function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') {
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const w = src.width;
   const h = src.height;
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  const oCtx = out.getContext('2d')!;
-  const sCtx = src.getContext('2d')!;
+  const oCtx = out.getContext('2d');
+  const sCtx = src.getContext('2d');
+  if (!oCtx || !sCtx) {
+    out.width = 0;
+    out.height = 0;
+    src.width = 0;
+    src.height = 0;
+    return null;
+  }
   const sData = sCtx.getImageData(0, 0, w, h).data;
   const [or, og, ob] = hexToRgb(outlineHex);
   const dImg = oCtx.createImageData(w, h);
@@ -799,6 +831,8 @@ function applyPixelOutline(src: HTMLCanvasElement, outlineHex = NPC_OUTLINE): HT
     }
   }
   oCtx.putImageData(dImg, 0, 0);
+  src.width = 0;
+  src.height = 0;
   return out;
 }
 
@@ -894,14 +928,20 @@ function drawVolcanicIslandSilhouette(
   rect(ctx, baseX + Math.round(width * 0.04), baseY - 5, Math.round(width * 0.92), 2, hazeCol);
 }
 
-function getStaticCoralBackdrop(skyMode: SkyMode): HTMLCanvasElement {
+function getStaticCoralBackdrop(skyMode: SkyMode): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   const cached = backdropCache.get(skyMode);
   if (cached) return cached;
 
   const canvas = document.createElement('canvas');
   canvas.width = HIRES_W;
   canvas.height = HIRES_H;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d');
+  if (!c) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   // 1. 6-Band Bayer 4×4 Ordered-Dithered Tropical Sky (y: 0..280)
@@ -1350,14 +1390,20 @@ function shorelineYHiRes(x: number, tideShift: number): number {
 
 const beachDuneCache = new Map<SkyMode, HTMLCanvasElement>();
 
-function getStaticBeachDunesLayer(skyMode: SkyMode): HTMLCanvasElement {
+function getStaticBeachDunesLayer(skyMode: SkyMode): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   const existing = beachDuneCache.get(skyMode);
   if (existing) return existing;
 
   const canvas = document.createElement('canvas');
   canvas.width = HIRES_W;
   canvas.height = HIRES_H;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d');
+  if (!c) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   const sandMain = skyMode === 'day' ? '#fce09b' : skyMode === 'sunset' ? '#ebb486' : '#4a5c73';
@@ -1513,7 +1559,10 @@ function drawBeachSandAndBoardwalk(ctx: CanvasRenderingContext2D, t: number, sky
   }
 
   // Blit cached Bayer-dithered stepped sand dunes, wind ripples, tiny shells & coastal reef rocks!
-  ctx.drawImage(getStaticBeachDunesLayer(skyMode), 0, 0, HIRES_W, HIRES_H);
+  const dunes = getStaticBeachDunesLayer(skyMode);
+  if (dunes) {
+    ctx.drawImage(dunes, 0, 0, HIRES_W, HIRES_H);
+  }
 
   // 2. Rhythmic Curling White Seafoam Lace + Bioluminescent Cyan Night Plankton Tide!
   const foamMain =
@@ -2377,7 +2426,8 @@ function drawCoconutTikiBarHiRes(
 let pearlClamFanCache: HTMLCanvasElement | null = null;
 
 /** Offscreen-cached sculpted fluted iridescent scallop-shell fan arch (2px pixel crispness, ZERO circular blobs!) */
-function getPearlClamFanSprite(): HTMLCanvasElement {
+function getPearlClamFanSprite(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
   if (pearlClamFanCache) return pearlClamFanCache;
 
   const w = 186;
@@ -2385,7 +2435,12 @@ function getPearlClamFanSprite(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const c = canvas.getContext('2d')!;
+  const c = canvas.getContext('2d');
+  if (!c) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   const ox = Math.floor(w / 2); // 93
@@ -2605,7 +2660,9 @@ function drawPearlClamArchHiRes(
 
   // Sculpted Fluted Iridescent Scallop-Shell Fan Arch (carved radial ribs, rose-lavender-cream-aqua nacre!)
   const fanSprite = getPearlClamFanSprite();
-  ctx.drawImage(fanSprite, cx - Math.floor(fanSprite.width / 2), baseY - 190);
+  if (fanSprite) {
+    ctx.drawImage(fanSprite, cx - Math.floor(fanSprite.width / 2), baseY - 190);
+  }
 
   // Sculpted Fluted Coral Shrine Pillars with Molded Pedestals & Flared Volute Capitals
   for (const side of [-1, 1]) {
@@ -3375,11 +3432,50 @@ function drawGhostShipPierHiRes(
 
 const coralNpcCache = new Map<string, HTMLCanvasElement>();
 
-function createRawNpcCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function releaseCoralNpcCachePrefix(prefix: string): void {
+  if (coralNpcCache.size === 0) return;
+  for (const [k, canvas] of coralNpcCache) {
+    if (k.startsWith(prefix)) {
+      canvas.width = 0;
+      canvas.height = 0;
+      coralNpcCache.delete(k);
+    }
+  }
+}
+
+function releaseFallbackBackdropCaches(): void {
+  if (backdropCache.size > 0) {
+    for (const canvas of backdropCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    backdropCache.clear();
+  }
+  if (beachDuneCache.size > 0) {
+    for (const canvas of beachDuneCache.values()) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+    beachDuneCache.clear();
+  }
+  if (pearlClamFanCache) {
+    pearlClamFanCache.width = 0;
+    pearlClamFanCache.height = 0;
+    pearlClamFanCache = null;
+  }
+}
+
+function createRawNpcCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] | null {
+  if (typeof document === 'undefined') return null;
   const raw = document.createElement('canvas');
   raw.width = NPC_SPRITE_W;
   raw.height = NPC_SPRITE_H;
-  const c = raw.getContext('2d')!;
+  const c = raw.getContext('2d');
+  if (!c) {
+    raw.width = 0;
+    raw.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
   return [raw, c];
 }
@@ -3389,12 +3485,14 @@ function createRawNpcCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
 // ----------------------------------------------------------------------------
 type ParrotPose = 'shake0' | 'shake1' | 'shake2' | 'shake3';
 
-function buildParrotBartenderSprite(pose: ParrotPose, blink: boolean): HTMLCanvasElement {
+function buildParrotBartenderSprite(pose: ParrotPose, blink: boolean): HTMLCanvasElement | null {
   const key = `coral_parrot72_${pose}_${blink ? 'b' : 'o'}`;
   const cached = coralNpcCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawNpcCanvas();
+  const rawPair = createRawNpcCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 35;
   const bobY = pose === 'shake1' || pose === 'shake3' ? -1 : 0;
   const shakeOffset =
@@ -3561,6 +3659,7 @@ function buildParrotBartenderSprite(pose: ParrotPose, blink: boolean): HTMLCanva
   rect(c, headCx - 3, headTop + 15, 2, 2, '#ffffff'); // glossy beak highlight
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   coralNpcCache.set(key, outlined);
   return outlined;
 }
@@ -3574,7 +3673,6 @@ function drawNPC_ParrotBartenderHiRes(
   const poses: readonly ParrotPose[] = ['shake0', 'shake1', 'shake2', 'shake3'];
   const pose = poses[Math.floor(t * 7.2) & 3]!;
   const blink = (t * 1000) % 3900 > 3740;
-  const sprite = buildParrotBartenderSprite(pose, blink);
 
   // Clip cleanly at the bar counter top so 「彩羽」 stands naturally behind the bar!
   ctx.save();
@@ -3587,14 +3685,19 @@ function drawNPC_ParrotBartenderHiRes(
     scale: 1.9,
     drawShadow: false,
   })) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sprite,
-      Math.round(hiX - NPC_SPRITE_W / 2),
-      Math.round(hiY - NPC_SPRITE_H + 14),
-      NPC_SPRITE_W,
-      NPC_SPRITE_H
-    );
+    const sprite = buildParrotBartenderSprite(pose, blink);
+    if (sprite) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        sprite,
+        Math.round(hiX - NPC_SPRITE_W / 2),
+        Math.round(hiY - NPC_SPRITE_H + 14),
+        NPC_SPRITE_W,
+        NPC_SPRITE_H
+      );
+    }
+  } else {
+    releaseCoralNpcCachePrefix('coral_parrot72_');
   }
   ctx.restore();
 }
@@ -3604,12 +3707,14 @@ function drawNPC_ParrotBartenderHiRes(
 // ----------------------------------------------------------------------------
 type TurtlePose = 'tap0' | 'tap1' | 'idle0' | 'idle1';
 
-function buildTurtleShipwrightSprite(pose: TurtlePose, blink: boolean): HTMLCanvasElement {
+function buildTurtleShipwrightSprite(pose: TurtlePose, blink: boolean): HTMLCanvasElement | null {
   const key = `coral_turtle72_${pose}_${blink ? 'b' : 'o'}`;
   const cached = coralNpcCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawNpcCanvas();
+  const rawPair = createRawNpcCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const cx = 38;
   const bobY = pose === 'tap1' || pose === 'idle1' ? -1 : 0;
   const tapLift = pose === 'tap1' ? -6 : pose === 'tap0' ? 1 : -2;
@@ -3808,6 +3913,7 @@ function buildTurtleShipwrightSprite(pose: TurtlePose, blink: boolean): HTMLCanv
   hline(c, headCx + 8, headCx + 16, headTop + 2, '#475569');
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   coralNpcCache.set(key, outlined);
   return outlined;
 }
@@ -3824,7 +3930,6 @@ export function drawNPC_TurtleShipwright(
   const pose: TurtlePose =
     tapCycle === 0 ? 'tap0' : tapCycle === 1 ? 'tap1' : tapCycle === 2 ? 'idle0' : 'idle1';
   const blink = (t * 1000 + 850) % 4100 > 3940;
-  const sprite = buildTurtleShipwrightSprite(pose, blink);
 
   const drawX = Math.round(x);
   const drawY = Math.round(y);
@@ -3835,17 +3940,22 @@ export function drawNPC_TurtleShipwright(
   ctx.fillRect(drawX - 9, drawY - 3, 18, 6);
 
   if (!drawNb3Sprite(ctx, 'outer_turtle_shipwright', drawX, drawY, { facing: 'left', moving: false, timeMs: t * 1000, scale: 1.0, drawShadow: false })) {
-    // Draw native 72×96 crisp sprite into exact 36×48 world footprint (1:1 density on 1280×720!)
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sprite,
-      Math.round(drawX - NPC_WORLD_W / 2),
-      Math.round(drawY - NPC_WORLD_H + 3),
-      NPC_WORLD_W,
-      NPC_WORLD_H
-    );
-    ctx.restore();
+    const sprite = buildTurtleShipwrightSprite(pose, blink);
+    if (sprite) {
+      // Draw native 72×96 crisp sprite into exact 36×48 world footprint (1:1 density on 1280×720!)
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        sprite,
+        Math.round(drawX - NPC_WORLD_W / 2),
+        Math.round(drawY - NPC_WORLD_H + 3),
+        NPC_WORLD_W,
+        NPC_WORLD_H
+      );
+      ctx.restore();
+    }
+  } else {
+    releaseCoralNpcCachePrefix('coral_turtle72_');
   }
 
   // Subtle moonlight glint on spectacles at night
@@ -3861,12 +3971,14 @@ export function drawNPC_TurtleShipwright(
 // ----------------------------------------------------------------------------
 type DolphinPose = 'leap_rise' | 'leap_crest' | 'leap_dive' | 'surface0' | 'surface1';
 
-function buildDolphinGuideSprite(pose: DolphinPose, blink: boolean): HTMLCanvasElement {
+function buildDolphinGuideSprite(pose: DolphinPose, blink: boolean): HTMLCanvasElement | null {
   const key = `coral_dolphin72_${pose}_${blink ? 'b' : 'o'}`;
   const cached = coralNpcCache.get(key);
   if (cached) return cached;
 
-  const [raw, c] = createRawNpcCanvas();
+  const rawPair = createRawNpcCanvas();
+  if (!rawPair) return null;
+  const [raw, c] = rawPair;
   const azure = makeRamp('#38bdf8');
   const pastel = makeRamp('#7dd3fc');
   const belly = makeRamp('#f0f9ff');
@@ -4041,6 +4153,7 @@ function buildDolphinGuideSprite(pose: DolphinPose, blink: boolean): HTMLCanvasE
   }
 
   const outlined = applyPixelOutline(raw, NPC_OUTLINE);
+  if (!outlined) return null;
   coralNpcCache.set(key, outlined);
   return outlined;
 }
@@ -4064,17 +4177,19 @@ export function drawNPC_DolphinGuide(
     const pose: DolphinPose = p < 0.34 ? 'leap_rise' : p < 0.66 ? 'leap_crest' : 'leap_dive';
     const sprite = buildDolphinGuideSprite(pose, blink);
 
-    // Draw razor-sharp 72×96 offscreen sprite at 1:1 native pixel density (36×48 world)
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sprite,
-      Math.round(dx - NPC_WORLD_W / 2),
-      Math.round(dy - NPC_WORLD_H / 2),
-      NPC_WORLD_W,
-      NPC_WORLD_H
-    );
-    ctx.restore();
+    if (sprite) {
+      // Draw razor-sharp 72×96 offscreen sprite at 1:1 native pixel density (36×48 world)
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        sprite,
+        Math.round(dx - NPC_WORLD_W / 2),
+        Math.round(dy - NPC_WORLD_H / 2),
+        NPC_WORLD_W,
+        NPC_WORLD_H
+      );
+      ctx.restore();
+    }
 
     // Crisp 1280×720 pixel concentric foam rings & water-droplet arcs on takeoff / splashdown!
     const splashNear = p < 0.24 || p > 0.76;
@@ -4122,20 +4237,22 @@ export function drawNPC_DolphinGuide(
     drawPixelEllipseRing(ctx, hx, hy, 24 + Math.sin(t * 4) * 3, 7, 2, rippleCol);
     endHiRes(ctx);
 
-    // Clip bottom cleanly at the turquoise waterline so she emerges naturally from the sea!
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(cx - 24, waterY - 36, 48, 39);
-    ctx.clip();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(
-      sprite,
-      Math.round(cx - NPC_WORLD_W / 2),
-      Math.round(waterY - 30),
-      NPC_WORLD_W,
-      NPC_WORLD_H
-    );
-    ctx.restore();
+    if (sprite) {
+      // Clip bottom cleanly at the turquoise waterline so she emerges naturally from the sea!
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 24, waterY - 36, 48, 39);
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        sprite,
+        Math.round(cx - NPC_WORLD_W / 2),
+        Math.round(waterY - 30),
+        NPC_WORLD_W,
+        NPC_WORLD_H
+      );
+      ctx.restore();
+    }
 
     // Sparkling rising bubbles & water rim splash
     beginHiRes(ctx);
@@ -4822,6 +4939,7 @@ export interface RenderCoralSceneParams {
   hoveredId: string | null;
   pearlGlowElapsedSec: number | null;
   ghostShipCleared?: boolean;
+  reducedMotion?: boolean;
 }
 
 export function renderCoralIslandScene(
@@ -4830,9 +4948,13 @@ export function renderCoralIslandScene(
 ): void {
   const { timeMs, skyMode, hoveredId, pearlGlowElapsedSec } = params;
   const ghostShipCleared = Boolean(params.ghostShipCleared);
+  const reducedMotion = params.reducedMotion ?? isPixelcoreReducedMotion();
   const t = timeMs / 1000;
+  const fxT = reducedMotion ? 0 : t;
+  const fxTimeMs = reducedMotion ? 0 : timeMs;
   const coralSceneId = ghostShipCleared ? 'outer_coral' : 'outer_coral_cursed';
   if (drawHdSceneBackdrop(ctx, coralSceneId, CORAL_W, CORAL_H, skyMode)) {
+    releaseFallbackBackdropCaches();
     // === TRUE MULTI-LAYER SCENE GRAPH ON ZERO-STRUCTURE CORAL CLEAN PLATE ===
     // L0.5: 7-FPS stepped pixel coral lagoon surf & shimmering water/sun diamond glints rendered STRICTLY UNDER
     //       all boats, coconut palms, Tiki Bar, Pearl Arch, and Dolphin (zero water-bleed over foreground!).
@@ -4844,15 +4966,15 @@ export function renderCoralIslandScene(
     ctx.rect(0, 160, CORAL_W, 62);
     ctx.rect(110, 222, 368, 4);
     ctx.clip();
-    drawSteppedPixelWaterSurface(ctx, CORAL_HD_WATER_RECT, t);
+    drawSteppedPixelWaterSurface(ctx, CORAL_HD_WATER_RECT, fxT);
     drawHdSceneLiveMotion(
       ctx,
       coralSceneId,
-      timeMs,
+      fxTimeMs,
       skyMode,
       ghostShipCleared ? CORAL_LIVE_OPTS_PURIFIED : CORAL_LIVE_OPTS_CURSED
     );
-    drawCoralOceanSunDiamondGlints(ctx, t, skyMode, ghostShipCleared);
+    drawCoralOceanSunDiamondGlints(ctx, fxT, skyMode, ghostShipCleared);
     ctx.restore();
 
     // L1: True alpha-isolated independent bobbing Left Sailboat & Right Ghost Ship / Purified Galleon!
@@ -4863,7 +4985,7 @@ export function renderCoralIslandScene(
       232,
       66,
       62,
-      timeMs,
+      fxTimeMs,
       ghostShipCleared ? CORAL_SAILBOAT_OPTS_PURIFIED : CORAL_SAILBOAT_OPTS_CURSED
     );
     // Raised proud hull waterline (3px keel draft instead of 16px) aligned flush with the grey
@@ -4875,15 +4997,15 @@ export function renderCoralIslandScene(
       234,
       142,
       116,
-      timeMs,
+      fxTimeMs,
       ghostShipCleared ? CORAL_GHOSTSHIP_OPTS_PURIFIED : CORAL_GHOSTSHIP_OPTS_CURSED
     );
 
     // L2a: Live Lagoon Dolphin Guide 泡泡 + 3 Independent Swaying Midground Coconut Palms!
-    drawNPC_DolphinGuide(ctx, 318, 218, t, skyMode);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, timeMs, CORAL_PALM_MID_1);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, timeMs, CORAL_PALM_MID_2);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, timeMs, CORAL_PALM_MID_3);
+    drawNPC_DolphinGuide(ctx, 318, 218, fxT, skyMode);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 100, 256, 105, 105, fxTimeMs, CORAL_PALM_MID_1);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 266, 261, 112, 112, fxTimeMs, CORAL_PALM_MID_2);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 449, 258, 108, 108, fxTimeMs, CORAL_PALM_MID_3);
 
     // L2b: Independent Coconut Tiki Bar (+ Parrot Bartender!) & Independent Transparent Pearl-Clam Arch!
     drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_tiki_bar', 177, 258, 126, 105);
@@ -4891,19 +5013,21 @@ export function renderCoralIslandScene(
     ctx.beginPath();
     ctx.rect(141, 202, 72, 28);
     ctx.clip();
-    CORAL_PARROT_DRAW_OPTS.timeMs = timeMs;
-    drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, CORAL_PARROT_DRAW_OPTS);
+    CORAL_PARROT_DRAW_OPTS.timeMs = fxTimeMs;
+    if (drawNb3Sprite(ctx, 'outer_parrot_bartender', 177, 246, CORAL_PARROT_DRAW_OPTS)) {
+      releaseCoralNpcCachePrefix('coral_parrot72_');
+    }
     ctx.restore();
 
     drawModularSpriteBottom(ctx, 'buildings', 'bld_coral_pearl_arch', 384, 262, 98, 112);
 
     // L2.5: Subtle warm pearlescent shimmer around Pearl Gate Arch & evening warm lantern/tiki pools
-    drawPearlArchShimmer(ctx, t, skyMode, pearlGlowElapsedSec);
-    drawCoralEveningLanternPools(ctx, t, skyMode, ghostShipCleared);
+    drawPearlArchShimmer(ctx, fxT, skyMode, pearlGlowElapsedSec);
+    drawCoralEveningLanternPools(ctx, fxT, skyMode, ghostShipCleared);
 
     // L3: 2 Foreground Corner Swaying Coconut Palms (rooted cleanly on beach corners!)
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, timeMs, CORAL_PALM_FG_LEFT);
-    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, timeMs, CORAL_PALM_FG_RIGHT);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 22, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_LEFT);
+    drawSwayingIndependentTree(ctx, 'props', 'nature_coral_palm', 618, 357, 88, 97, fxTimeMs, CORAL_PALM_FG_RIGHT);
     return;
   }
 
@@ -4915,7 +5039,9 @@ export function renderCoralIslandScene(
 
   // 1. Cached Bayer 4×4 Dithered Tropical Sky, Distant Volcanic Atolls & Layered Coral Sea
   const backdrop = getStaticCoralBackdrop(skyMode);
-  ctx.drawImage(backdrop, 0, 0, HIRES_W, HIRES_H);
+  if (backdrop) {
+    ctx.drawImage(backdrop, 0, 0, HIRES_W, HIRES_H);
+  }
 
   // 2. Twinkling Stars, Celestial Sun/Moon, 3-Tone Sculpted Clouds & Multi-Frame Seagulls
   drawSkyDynamicElements(ctx, t, skyMode);
@@ -4948,10 +5074,10 @@ export function renderCoralIslandScene(
   }
 
   // 6. Four Signature Coral Pearl Island Landmarks (Bench & Barstool are Y-sorted in TSX!)
-  drawCoralSailboatDockHiRes(ctx, t, skyMode, hoveredId === 'coralDock');
-  drawCoconutTikiBarHiRes(ctx, t, skyMode, hoveredId === 'coconutBar');
-  drawPearlClamArchHiRes(ctx, t, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
-  drawGhostShipPierHiRes(ctx, t, skyMode, hoveredId === 'ghostShipPier', ghostShipCleared);
+  drawCoralSailboatDockHiRes(ctx, fxT, skyMode, hoveredId === 'coralDock');
+  drawCoconutTikiBarHiRes(ctx, fxT, skyMode, hoveredId === 'coconutBar');
+  drawPearlClamArchHiRes(ctx, fxT, skyMode, hoveredId === 'pearlArch', pearlGlowElapsedSec);
+  drawGhostShipPierHiRes(ctx, fxT, skyMode, hoveredId === 'ghostShipPier', ghostShipCleared);
 
   // 7. Warm Carved Bamboo Tiki Torches lining the beach boardwalk!
   const torchSpots: readonly [number, number][] = [
@@ -4961,7 +5087,7 @@ export function renderCoralIslandScene(
   ];
   for (let i = 0; i < torchSpots.length; i++) {
     const [tx, ty] = torchSpots[i]!;
-    drawTikiTorchHiRes(ctx, tx, ty, t, i, skyMode);
+    drawTikiTorchHiRes(ctx, tx, ty, fxT, i, skyMode);
   }
 
   // 8. Foreground corner sculpted coconut palms for cozy cinematic framing!
@@ -5089,7 +5215,7 @@ export function renderCoralIslandScene(
     ],
     framing: 'none',
   };
-  applyPixelcoreSceneLighting(ctx, CORAL_W, CORAL_H, t, coralLighting);
+  applyCoralLighting(ctx, t, coralLighting, reducedMotion);
 
   ctx.restore();
 }
