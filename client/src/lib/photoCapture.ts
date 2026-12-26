@@ -35,7 +35,10 @@ function captureFrame(canvas: HTMLCanvasElement, done: (backdrop?: PoseBackdrop)
     finish() {
       done((friends) => {
         const out = newLayer(canvas);
-        if (!out) return base.canvas;
+        if (!out) {
+          // Never return a shared layer or live scene canvas (callers zero returned canvases on cleanup)
+          return document.createElement('canvas');
+        }
         for (const layer of layers) {
           if (!layer.actor || !friends.some((sp) => sp === layer.actor)) {
             out.drawImage(layer.canvas, 0, 0);

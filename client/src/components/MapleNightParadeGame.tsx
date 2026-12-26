@@ -599,6 +599,28 @@ export function MapleNightParadeGame({
     [currentScene, nearbyHotspotId]
   );
 
+  const getFocusedHudControl = useCallback((): HTMLElement | null => {
+    const root = rootRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (!root || !active || active === document.body || !root.contains(active)) {
+      return null;
+    }
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable ||
+      Boolean(active.closest('[role="dialog"]'))
+    ) {
+      return null;
+    }
+    return active.closest<HTMLElement>('button, a[href], summary, [role="button"]');
+  }, []);
+
+  const blurFocusedHudControl = useCallback(() => {
+    getFocusedHudControl()?.blur();
+  }, [getFocusedHudControl]);
+
   const clearTimers = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -674,7 +696,7 @@ export function MapleNightParadeGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
@@ -718,10 +740,15 @@ export function MapleNightParadeGame({
   }, [clearTimers, onExit]);
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
+    liveRef.current.paradeAnimating = false;
+    headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+      el.removeAttribute('open');
+    });
+    setExitConfirmOpen(false);
     setActiveMinigame(null);
+    setActiveDeathId(null);
     setShowBacklog(false);
     setShowNotebook(false);
     setMobileMenuOpen(false);
@@ -866,7 +893,13 @@ export function MapleNightParadeGame({
       nextSceneId: MapleSceneId,
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
-      if (stageModeRef.current === 'cutscene') return;
+      if (
+        stageModeRef.current === 'cutscene' ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.paradeAnimating
+      ) {
+        return;
+      }
       const target = MAPLE_SCENES[nextSceneId];
       if (target.lockedUntilLowerRules && !altarUnlockedRef.current) {
         pushToast(
@@ -946,6 +979,10 @@ export function MapleNightParadeGame({
       clearTimers();
       setExitConfirmOpen(false);
       cancelCinematicShot(liveRef.current.cinematicCam);
+      headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+        el.removeAttribute('open');
+      });
+      setMobileMenuOpen(false);
       resetOtherworldState(liveRef.current.otherworld);
 
       const loaded = loadMapleParadeSave();
@@ -1035,9 +1072,19 @@ export function MapleNightParadeGame({
 
   // ---- Launch Act 5 Grand Moonlit Finale (13-Beat Climax & Shadow Reclaim!) ----
   const startMoonlitParadeFinale = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.paradeAnimating) return;
+    headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+      el.removeAttribute('open');
+    });
+    setExitConfirmOpen(false);
+    setShowNotebook(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
+    setActiveMinigame(null);
+    setActiveDeathId(null);
     const s = liveRef.current;
+    cancelCinematicShot(s.cinematicCam);
     if (s.sceneId !== 'moonlit_altar') {
-      cancelCinematicShot(s.cinematicCam);
       const preservedOtherworld = s.otherworld;
       liveRef.current = createSceneLiveState(
         MAPLE_SCENES.moonlit_altar,
@@ -1088,6 +1135,17 @@ export function MapleNightParadeGame({
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      headerRef.current?.querySelectorAll('details[open]').forEach((el) => {
+        el.removeAttribute('open');
+      });
+      setExitConfirmOpen(false);
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      liveRef.current.paradeAnimating = false;
       setPhase('ending');
     }, 950);
   }, [onCleared, resolveMapleOtherworldDawn]);
@@ -1648,15 +1706,23 @@ export function MapleNightParadeGame({
           });
           return;
         }
-        if (activeDeathId !== null || liveRef.current.paradeAnimating) {
+        if (
+          activeDeathId !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.paradeAnimating)
+        ) {
           return;
         }
+        if (activeMinigame !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) return;
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -1671,11 +1737,6 @@ export function MapleNightParadeGame({
         if (openHeaderDetails && openHeaderDetails.length > 0) {
           e.preventDefault();
           openHeaderDetails.forEach((el) => el.removeAttribute('open'));
-          return;
-        }
-        if (exitConfirmOpen) {
-          e.preventDefault();
-          setExitConfirmOpen(false);
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -1698,6 +1759,8 @@ export function MapleNightParadeGame({
       const inInteractiveControl = Boolean(
         target?.closest('button, a[href], summary, [role="button"]')
       );
+
+      if (activeDeathId !== null || activeMinigame !== null) return;
 
       if (exitConfirmOpen) {
         if (
@@ -1768,8 +1831,24 @@ export function MapleNightParadeGame({
 
       if (modalOpenRef.current) return;
 
+      const hudControlFocused = Boolean(getFocusedHudControl());
+      if (
+        e.key === ' ' ||
+        e.key === 'a' ||
+        e.key === 'A' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'd' ||
+        e.key === 'D' ||
+        e.key === 'ArrowRight'
+      ) {
+        blurFocusedHudControl();
+      }
+
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -1778,6 +1857,8 @@ export function MapleNightParadeGame({
         }
         return;
       }
+
+      if (finaleTimerRef.current !== null || liveRef.current.paradeAnimating) return;
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
@@ -1793,7 +1874,10 @@ export function MapleNightParadeGame({
         s.pendingMechanism = null;
         s.pendingExitScene = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         e.preventDefault();
@@ -1845,8 +1929,10 @@ export function MapleNightParadeGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    blurFocusedHudControl,
     closeHeaderDetails,
     exitConfirmOpen,
+    getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitParade,
     handleProgressiveHint,
@@ -2356,12 +2442,16 @@ export function MapleNightParadeGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (modalOpenRef.current) return;
+    if (modalOpenRef.current || finaleTimerRef.current !== null) return;
+    closeHeaderDetails();
+    blurFocusedHudControl();
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
       return;
     }
+
+    if (liveRef.current.paradeAnimating) return;
 
     const pt = getCanvasCoords(e);
     if (!pt) return;
@@ -3411,7 +3501,7 @@ export function MapleNightParadeGame({
                     : {
                         left: `${bubbleLeftPct}%`,
                         bottom: `${bubbleBottomPct}%`,
-                        transform: 'translateX(-50%)',
+                        transform: `translateX(-${bubbleLeftPct}%)`,
                         maxWidth: 'min(340px, 66cqw)',
                         minWidth: 'min(164px, 38cqw)',
                       }
@@ -3423,7 +3513,14 @@ export function MapleNightParadeGame({
                       ? 'border-red-400/75 bg-[#200d1c]/95 text-amber-100'
                       : 'border-[#7c2d12] bg-[#fffbeb]/97 text-[#29170a]'
                   }`}
-                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                  style={{
+                    fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                    lineHeight: 1.4,
+                    maxHeight:
+                      isNarratorBeat || !bubbleAnchor
+                        ? '64cqh'
+                        : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                  }}
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
@@ -3463,7 +3560,10 @@ export function MapleNightParadeGame({
                   </div>
                 </div>
                 {!isNarratorBeat && bubbleAnchor && (
-                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]" />
+                  <div
+                    className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#7c2d12] bg-[#fffbeb]"
+                    style={{ left: `${bubbleLeftPct}%` }}
+                  />
                 )}
               </div>
             )}

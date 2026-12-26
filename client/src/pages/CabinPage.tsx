@@ -1804,7 +1804,7 @@ export function CabinPage() {
               onOpenGuide={() => setGuideOpen(true)}
               onOpenDailyQuests={() => setQuestsOpen(true)}
               onOpenCSQuiz={EDITION.hasStudyFeatures ? () => setCsQuizOpen(true) : undefined}
-              onOpenGaokaoAcademy={() => setGaokaoAcademyOpen(true)}
+              onOpenGaokaoAcademy={EDITION.hasStudyFeatures ? () => setGaokaoAcademyOpen(true) : undefined}
               onOpenPomodoro={EDITION.hasStudyFeatures ? () => setPomodoroOpen(true) : undefined}
               onOpenMuralStudio={() => setMuralOpen(true)}
               onOpenDailyNews={() => setDailyNewsOpen(true)}

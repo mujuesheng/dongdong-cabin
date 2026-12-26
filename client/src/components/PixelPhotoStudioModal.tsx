@@ -436,22 +436,27 @@ function encodeCompressedThumbnail(
   const out = document.createElement('canvas');
   out.width = Math.round(sourceCanvas.width * scale);
   out.height = Math.round(sourceCanvas.height * scale);
-  const oCtx = out.getContext('2d');
-  if (!oCtx) {
-    return sourceCanvas.toDataURL('image/jpeg', quality);
-  }
-  oCtx.imageSmoothingEnabled = false;
-  oCtx.drawImage(sourceCanvas, 0, 0, out.width, out.height);
-
   try {
-    const webp = out.toDataURL('image/webp', quality);
-    if (webp.startsWith('data:image/webp')) {
-      return webp;
+    const oCtx = out.getContext('2d');
+    if (!oCtx) {
+      return sourceCanvas.toDataURL('image/jpeg', quality);
     }
-  } catch {
-    // fallback to jpeg below
+    oCtx.imageSmoothingEnabled = false;
+    oCtx.drawImage(sourceCanvas, 0, 0, out.width, out.height);
+
+    try {
+      const webp = out.toDataURL('image/webp', quality);
+      if (webp.startsWith('data:image/webp')) {
+        return webp;
+      }
+    } catch {
+      // fallback to jpeg below
+    }
+    return out.toDataURL('image/jpeg', quality);
+  } finally {
+    out.width = 0;
+    out.height = 0;
   }
-  return out.toDataURL('image/jpeg', quality);
 }
 
 function persistPhotoAlbum(
@@ -529,14 +534,19 @@ async function downloadDataUrlAsPng(dataUrl: string, filename: string) {
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
   canvas.height = CANVAS_H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    triggerPngDownload(dataUrl, filename);
-    return;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      triggerPngDownload(dataUrl, filename);
+      return;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+    triggerPngDownload(canvas.toDataURL('image/png'), filename);
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
-  triggerPngDownload(canvas.toDataURL('image/png'), filename);
 }
 
 // ============================================================================
@@ -1577,6 +1587,9 @@ export function PixelPhotoStudioModal({
 
   const seasonMeta = useMemo(() => getTownSeasonMeta(townSeason), [townSeason]);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
+  const lightboxBackdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const previewStageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1725,11 +1738,20 @@ export function PixelPhotoStudioModal({
     };
   }, [open, snapshotDataUrl]);
 
-  const staged = studioPose !== 'none' || coStars.length > 0;
-  const poseImage = useMemo(
-    () => staged ? backdrop?.([character.species, ...coStars]) : undefined,
-    [backdrop, character.species, coStars, staged]
-  );
+  const staged = open && (studioPose !== 'none' || coStars.length > 0);
+  const [poseImage, setPoseImage] = useState<HTMLCanvasElement | undefined>(undefined);
+
+  // Allocate & release dedicated offscreen pose backdrop canvas VRAM safely under React 18 StrictMode
+  useEffect(() => {
+    const next = open && staged && backdrop ? backdrop([character.species, ...coStars]) : undefined;
+    setPoseImage(next);
+    return () => {
+      if (next) {
+        next.width = 0;
+        next.height = 0;
+      }
+    };
+  }, [open, staged, backdrop, character.species, coStars]);
   // Re-composite the 760x520 Polaroid canvas whenever options or snapshot change
   const formattedDates = useMemo(() => formatPhotoDates(captureDate), [captureDate]);
 
@@ -1791,15 +1813,55 @@ export function PixelPhotoStudioModal({
     animTimeMs,
   ]);
 
-  // Input-first ESC dismissal: blur focused input first, then exit fullscreen, then close lightbox, then modal
+  // Topmost-dialog guarded, input-first ESC dismissal: blur focused input first, then exit fullscreen, then close lightbox, then modal
   useEffect(() => {
     if (!open) return;
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let effectiveZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z)) effectiveZ = z;
+          cur = cur.parentElement;
+        }
+        return effectiveZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
+      if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey) return;
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLInputElement ||
         activeEl instanceof HTMLTextAreaElement ||
+        activeEl instanceof HTMLSelectElement ||
         (activeEl instanceof HTMLElement && activeEl.isContentEditable)
       ) {
         e.preventDefault();
@@ -1947,10 +2009,16 @@ export function PixelPhotoStudioModal({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }
@@ -1962,7 +2030,6 @@ export function PixelPhotoStudioModal({
       <div
         ref={modalRef}
         className="px-modal h-[min(95dvh,760px)] max-h-[96dvh] w-full max-w-5xl"
-        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* ==================== Cozy Camera Studio Header (strictly single-line) ==================== */}
         <div className="px-modal-head shrink-0 flex-nowrap gap-2 px-3.5 py-2 sm:px-4">
@@ -2600,7 +2667,13 @@ export function PixelPhotoStudioModal({
           <div
             className="absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/80"
             onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
+              lightboxBackdropDownRef.current = e.target === e.currentTarget;
+            }}
+            onClick={(e) => {
+              const startedOnBackdrop = lightboxBackdropDownRef.current;
+              lightboxBackdropDownRef.current = false;
+              if (startedOnBackdrop && e.target === e.currentTarget) {
+                e.stopPropagation();
                 soundEngine.playClick();
                 setLightboxPhoto(null);
               }

@@ -27,6 +27,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
+import { EDITION } from '../lib/editionConfig';
 import {
   DEMIDOVICH_CHAPTERS,
   DEMIDOVICH_PROBLEMS,
@@ -707,8 +708,51 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   // Ctrl+Enter / Cmd+Enter shortcut to grade & Fullscreen-first Escape handling
   useEffect(() => {
     if (!open) return;
+
+    const getEffectiveZ = (el: HTMLElement): number => {
+      let cur: HTMLElement | null = el;
+      let outerZ = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+        if (Number.isFinite(z)) outerZ = z;
+        cur = cur.parentElement;
+      }
+      return outerZ;
+    };
+
+    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
+      if (!ownDialog) return true;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => {
+          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+            return false;
+          }
+          const style = window.getComputedStyle(el);
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+          );
+        }
+      );
+      if (dialogs.length <= 1) return true;
+      let topDialog = dialogs[0];
+      let topZ = getEffectiveZ(topDialog);
+      for (let i = 1; i < dialogs.length; i += 1) {
+        const z = getEffectiveZ(dialogs[i]);
+        if (z >= topZ) {
+          topZ = z;
+          topDialog = dialogs[i];
+        }
+      }
+      return topDialog === ownDialog || ownDialog.contains(topDialog);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isTopmostDialog(ownDialog)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         void handleGrade();
@@ -962,7 +1006,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
             </h2>
             <span
               className={`hidden md:inline-flex shrink-0 items-center gap-1.5 text-[11px] font-bold tabular-nums whitespace-nowrap ${mathRank.badgeCls}`}
-              title={`${character.nickname || '东东'} · 数学分析段位 Lv.${mathRank.level} ${mathRank.title} · 历史最高连胜 ${progress.bestStreak ?? 0} 题`}
+              title={`${EDITION.isPureGame && (!character.nickname || character.nickname === '东东') ? '福瑞旅人' : character.nickname || '东东'} · 数学分析段位 Lv.${mathRank.level} ${mathRank.title} · 历史最高连胜 ${progress.bestStreak ?? 0} 题`}
             >
               <span>
                 已通 {totalPassedCount}/{DEMIDOVICH_PROBLEMS.length}

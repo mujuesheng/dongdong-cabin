@@ -85,8 +85,10 @@ export class StudioAudioPlayer {
   private usingFallback = false;
   private pendingUnlock = false;
   private gestureHooked = false;
+  private gestureCleanup: (() => void) | null = null;
   private pausedByVisibility = false;
   private visibilityCleanup: (() => void) | null = null;
+  private disposed = false;
   private callbacks: StudioPlayerCallbacks;
 
   constructor(options?: {
@@ -109,7 +111,7 @@ export class StudioAudioPlayer {
   }
 
   private bindVisibilityListener(): void {
-    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    if (this.disposed || typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (document.hidden) {
         if (this.isPlaying && this.decks) {
@@ -293,15 +295,20 @@ export class StudioAudioPlayer {
   }
 
   private hookFirstUserGesture(): void {
-    if (this.gestureHooked || typeof window === 'undefined') return;
+    if (this.disposed || this.gestureHooked || typeof window === 'undefined') return;
     this.gestureHooked = true;
-    const onGesture = () => {
+    const cleanup = () => {
       window.removeEventListener('pointerdown', onGesture, true);
       window.removeEventListener('keydown', onGesture, true);
       window.removeEventListener('touchstart', onGesture, true);
       this.gestureHooked = false;
+      this.gestureCleanup = null;
+    };
+    const onGesture = () => {
+      cleanup();
       this.unlock();
     };
+    this.gestureCleanup = cleanup;
     window.addEventListener('pointerdown', onGesture, true);
     window.addEventListener('keydown', onGesture, true);
     window.addEventListener('touchstart', onGesture, true);
@@ -334,6 +341,7 @@ export class StudioAudioPlayer {
   }
 
   public play(source: StudioTrackSource, crossfadeSec = DEFAULT_CROSSFADE_SEC): void {
+    if (this.disposed) return;
     this.desiredSource = source;
     const decks = this.ensureDecks();
     if (!decks) {
@@ -519,6 +527,7 @@ export class StudioAudioPlayer {
   }
 
   public unlock(): void {
+    if (this.disposed) return;
     const decks = this.ensureDecks();
     if (!decks) return;
 
@@ -590,6 +599,23 @@ export class StudioAudioPlayer {
       }
     }
     this.notify();
+  }
+
+  public dispose(fadeSec = 0.15): void {
+    this.disposed = true;
+    this.visibilityCleanup?.();
+    this.visibilityCleanup = null;
+    this.gestureCleanup?.();
+    this.gestureCleanup = null;
+    this.stop(fadeSec);
+    if (this.decks) {
+      for (const deck of this.decks) {
+        this.resetDeck(deck);
+      }
+      this.decks = null;
+    }
+    this.currentTrackId = null;
+    this.callbacks = {};
   }
 
   public setMuted(muted: boolean, rampSec = 0.16): void {

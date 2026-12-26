@@ -757,9 +757,6 @@ export function FurryGaokaoAcademyModal({
           const reward = getFirstMasteryReward(currentBattleQuestion.difficulty);
           instantCoins = reward.coins;
           instantXp = reward.xp + (isCrit ? 5 : 0);
-          const updated = addTownHoneyCoins(instantCoins);
-          setCoins(updated);
-          setBattleInstantBonus({ coins: instantCoins, xp: instantXp });
         } else {
           instantXp =
             getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP
@@ -767,15 +764,9 @@ export function FurryGaokaoAcademyModal({
                 ? 10
                 : 6
               : 0;
-          setBattleInstantBonus(null);
         }
 
-        if (isCrit) {
-          soundEngine.playSecretUnlock();
-        } else {
-          soundEngine.playHeal();
-        }
-
+        // Persist mastery before awarding coins to prevent double-claim
         updateSave((prev) => {
           const fresh = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
           return {
@@ -792,6 +783,20 @@ export function FurryGaokaoAcademyModal({
           };
         });
 
+        if (isNewMastery) {
+          const updated = addTownHoneyCoins(instantCoins);
+          setCoins(updated);
+          setBattleInstantBonus({ coins: instantCoins, xp: instantXp });
+        } else {
+          setBattleInstantBonus(null);
+        }
+
+        if (isCrit) {
+          soundEngine.playSecretUnlock();
+        } else {
+          soundEngine.playHeal();
+        }
+
         if (nextHp <= 0 && !battleSettledRef.current) {
           battleSettledRef.current = true;
           const canEarnRunReward =
@@ -800,14 +805,6 @@ export function FurryGaokaoAcademyModal({
             ? Math.min(36, 18 + nextCorrect * 3 + (isCrit ? 6 : 0))
             : 0;
           const bonusXp = canEarnRunReward ? 35 : 0;
-          if (reward > 0) {
-            const updated = addTownHoneyCoins(reward);
-            setCoins(updated);
-          }
-          setBattleVictoryCoins(reward);
-          setBattleVictoryXp(bonusXp);
-          setBattleBossDefeated(true);
-          setBattleRewardCapped(!canEarnRunReward);
           updateSave((prev) => ({
             ...prev,
             xp: prev.xp + bonusXp,
@@ -817,6 +814,14 @@ export function FurryGaokaoAcademyModal({
               ? prev.dailyRewardedRunCount + 1
               : prev.dailyRewardedRunCount,
           }));
+          if (reward > 0) {
+            const updated = addTownHoneyCoins(reward);
+            setCoins(updated);
+          }
+          setBattleVictoryCoins(reward);
+          setBattleVictoryXp(bonusXp);
+          setBattleBossDefeated(true);
+          setBattleRewardCapped(!canEarnRunReward);
           if (victoryTimerRef.current !== null) {
             window.clearTimeout(victoryTimerRef.current);
           }
@@ -868,6 +873,18 @@ export function FurryGaokaoAcademyModal({
           : 0;
         const bonusXp = canEarnReward ? (defeated ? 30 : battleCorrect * 6) : 0;
 
+        if (defeated || canEarnReward) {
+          updateSave((prev) => ({
+            ...prev,
+            xp: prev.xp + bonusXp,
+            bossesDefeated: defeated ? prev.bossesDefeated + 1 : prev.bossesDefeated,
+            dailyQuizCount: defeated ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
+            dailyRewardedRunCount: canEarnReward
+              ? prev.dailyRewardedRunCount + 1
+              : prev.dailyRewardedRunCount,
+          }));
+        }
+
         if (reward > 0) {
           const updated = addTownHoneyCoins(reward);
           setCoins(updated);
@@ -880,18 +897,6 @@ export function FurryGaokaoAcademyModal({
         if (defeated) {
           setBossHp(0);
           koiRef.current?.victoryShower(0.65, 0.35, 32);
-        }
-
-        if (defeated || canEarnReward) {
-          updateSave((prev) => ({
-            ...prev,
-            xp: prev.xp + bonusXp,
-            bossesDefeated: defeated ? prev.bossesDefeated + 1 : prev.bossesDefeated,
-            dailyQuizCount: defeated ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
-            dailyRewardedRunCount: canEarnReward
-              ? prev.dailyRewardedRunCount + 1
-              : prev.dailyRewardedRunCount,
-          }));
         }
       }
       return;
@@ -967,21 +972,14 @@ export function FurryGaokaoAcademyModal({
         setBlitzCorrect((c) => c + 1);
 
         const isNewMastery = !saveRef.current.masteredQuestionIds.includes(currentBlitzQ.id);
-        let instantXp = 0;
-        if (isNewMastery) {
-          const reward = getFirstMasteryReward(currentBlitzQ.difficulty);
-          const updated = addTownHoneyCoins(reward.coins);
-          setCoins(updated);
-          instantXp = reward.xp;
-          setBlitzInstantBonus(reward);
-        } else {
-          instantXp =
-            getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP ? 10 : 0;
-          setBlitzInstantBonus(null);
-        }
-
-        if (nextCombo >= 3) soundEngine.playSecretUnlock();
-        else soundEngine.playHeal();
+        const firstMasteryReward = isNewMastery
+          ? getFirstMasteryReward(currentBlitzQ.difficulty)
+          : null;
+        const instantXp = firstMasteryReward
+          ? firstMasteryReward.xp
+          : getTodayRewardedRuns(saveRef.current) < DAILY_REWARDED_RUN_CAP
+            ? 10
+            : 0;
 
         updateSave((prev) => {
           const fresh = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
@@ -996,6 +994,17 @@ export function FurryGaokaoAcademyModal({
             wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
           };
         });
+
+        if (firstMasteryReward) {
+          const updated = addTownHoneyCoins(firstMasteryReward.coins);
+          setCoins(updated);
+          setBlitzInstantBonus(firstMasteryReward);
+        } else {
+          setBlitzInstantBonus(null);
+        }
+
+        if (nextCombo >= 3) soundEngine.playSecretUnlock();
+        else soundEngine.playHeal();
       } else {
         soundEngine.playHurt();
         setBlitzCombo(0);
@@ -1027,14 +1036,6 @@ export function FurryGaokaoAcademyModal({
       const baseClear = accuracy >= 0.5 ? 15 : 0;
       const reward = canEarnReward ? baseClear + blitzCorrect * 4 + speedBonus : 0;
       const bonusXp = canEarnReward ? (accuracy >= 0.5 ? 45 : blitzCorrect * 8) : 0;
-      if (reward > 0) {
-        const updated = addTownHoneyCoins(reward);
-        setCoins(updated);
-      }
-      setBlitzRewardCoins(reward);
-      setBlitzRewardXp(bonusXp);
-      setBlitzRewardCapped(blitzCorrect > 0 && !underDailyCap);
-      setBlitzPhase('done');
       if (blitzCorrect > 0) {
         updateSave((prev) => ({
           ...prev,
@@ -1047,6 +1048,14 @@ export function FurryGaokaoAcademyModal({
             : prev.dailyRewardedRunCount,
         }));
       }
+      if (reward > 0) {
+        const updated = addTownHoneyCoins(reward);
+        setCoins(updated);
+      }
+      setBlitzRewardCoins(reward);
+      setBlitzRewardXp(bonusXp);
+      setBlitzRewardCapped(blitzCorrect > 0 && !underDailyCap);
+      setBlitzPhase('done');
       if (accuracy >= 0.5) {
         koiRef.current?.victoryShower(0.5, 0.35, 36);
       }
@@ -1118,14 +1127,7 @@ export function FurryGaokaoAcademyModal({
       if (isCorrect) {
         soundEngine.playSecretUnlock();
         const isFirstMastery = !saveRef.current.masteredQuestionIds.includes(currentWrongQ.id);
-        let reward: { coins: number; xp: number } | null = null;
-        if (isFirstMastery) {
-          reward = getFirstMasteryReward(currentWrongQ.difficulty);
-          const updated = addTownHoneyCoins(reward.coins);
-          setCoins(updated);
-        }
-        setWrongBattleBonus(reward);
-        setWrongBattleCleared((c) => c + 1);
+        const reward = isFirstMastery ? getFirstMasteryReward(currentWrongQ.difficulty) : null;
         updateSave((prev) => {
           const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
           return {
@@ -1138,6 +1140,12 @@ export function FurryGaokaoAcademyModal({
               : prev.masteredQuestionIds,
           };
         });
+        if (reward) {
+          const updated = addTownHoneyCoins(reward.coins);
+          setCoins(updated);
+        }
+        setWrongBattleBonus(reward);
+        setWrongBattleCleared((c) => c + 1);
       } else {
         setWrongBattleBonus(null);
         soundEngine.playHurt();
@@ -1195,11 +1203,54 @@ export function FurryGaokaoAcademyModal({
     showToast(`今日打卡宝箱已领取：+${DAILY_CHEST_COINS} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
   }, [showToast, updateSave]);
 
-  // Keyboard Shortcuts (bubble phase so higher-z global overlays win Escape cleanly)
+  // Keyboard Shortcuts (bubble phase + topmost effective-z dialog guard)
   useEffect(() => {
     if (!open) return;
+
+    const getEffectiveZ = (el: HTMLElement): number => {
+      let cur: HTMLElement | null = el;
+      let outerZ = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+        if (Number.isFinite(z)) outerZ = z;
+        cur = cur.parentElement;
+      }
+      return outerZ;
+    };
+
+    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
+      if (!ownDialog) return true;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => {
+          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+            return false;
+          }
+          const style = window.getComputedStyle(el);
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+          );
+        },
+      );
+      if (dialogs.length <= 1) return true;
+      let topDialog = dialogs[0];
+      let topZ = getEffectiveZ(topDialog);
+      for (let i = 1; i < dialogs.length; i += 1) {
+        const z = getEffectiveZ(dialogs[i]);
+        if (z >= topZ) {
+          topZ = z;
+          topDialog = dialogs[i];
+        }
+      }
+      return topDialog === ownDialog || ownDialog.contains(topDialog);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isTopmostDialog(ownDialog)) return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
       const isEditable = (el: HTMLElement | null) =>

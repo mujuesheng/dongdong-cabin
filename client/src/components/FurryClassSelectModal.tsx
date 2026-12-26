@@ -36,6 +36,7 @@ import {
   loadGameplayLoopState,
 } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
+import { EDITION } from '../lib/editionConfig';
 
 export interface SavedRoguelikeRunSummary {
   savedAt: number;
@@ -349,6 +350,7 @@ export function FurryClassSelectModal({
   const modalContent = (
     <div
       ref={dialogRootRef}
+      data-dungeon-internal-dialog="true"
       role="dialog"
       aria-modal="true"
       aria-label="福瑞的地牢冒险职业与模式选择"
@@ -427,7 +429,7 @@ export function FurryClassSelectModal({
               className="px-btn"
             >
               <PixelUiIcon name="door" size={15} />
-              <span>返回小屋</span>
+              <span>{EDITION.isPureGame ? '返回福瑞小镇' : '返回小屋'}</span>
               <span className="hidden rounded-[2px] bg-black/30 px-1 py-0.5 font-mono text-[10px] opacity-80 sm:inline [@media(max-height:540px)]:hidden">
                 ESC
               </span>

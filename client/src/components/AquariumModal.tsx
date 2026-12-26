@@ -1064,6 +1064,8 @@ export function AquariumModal({
   const [tankBox, setTankBox] = useState<{ width: number; height: number } | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1327,6 +1329,14 @@ export function AquariumModal({
     };
   }, [open]);
 
+  // Close raw AudioContext whenever modal closes so browser audio resources are released
+  useEffect(() => {
+    if (!open && bloopAudioCtxRef.current) {
+      bloopAudioCtxRef.current.close().catch(() => {});
+      bloopAudioCtxRef.current = null;
+    }
+  }, [open]);
+
   // Cleanup toast timer, feeding combo timer & bloop audio context on unmount
   useEffect(() => {
     return () => {
@@ -1356,7 +1366,7 @@ export function AquariumModal({
         soundEngine.playJump();
         return;
       }
-      if (!bloopAudioCtxRef.current) {
+      if (!bloopAudioCtxRef.current || bloopAudioCtxRef.current.state === 'closed') {
         bloopAudioCtxRef.current = new AudioCtx();
       }
       const audioCtx = bloopAudioCtxRef.current;
@@ -1505,11 +1515,49 @@ export function AquariumModal({
     dropFoodPellets(randomCenter, WATER_TOP_Y + 12, 6);
   }, [dropFoodPellets]);
 
-  // Keyboard shortcuts: Fullscreen-first Escape to close, Space to quick-feed
+  // Keyboard shortcuts: Topmost-dialog guarded, input-blur & fullscreen-first Escape, Space to quick-feed
   useEffect(() => {
     if (!open) return;
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let effectiveZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z)) effectiveZ = z;
+          cur = cur.parentElement;
+        }
+        return effectiveZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target instanceof HTMLInputElement ||
@@ -1518,25 +1566,30 @@ export function AquariumModal({
         Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
-        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-        if (ownDialog) {
-          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) => el.isConnected && window.getComputedStyle(el).display !== 'none'
-          );
-          if (dialogs.length > 1) {
-            let topDialog = dialogs[0];
-            let topZ = Number.parseInt(window.getComputedStyle(topDialog).zIndex, 10) || 0;
-            for (let i = 1; i < dialogs.length; i++) {
-              const z = Number.parseInt(window.getComputedStyle(dialogs[i]).zIndex, 10) || 0;
-              if (z >= topZ) {
-                topZ = z;
-                topDialog = dialogs[i];
-              }
-            }
-            if (topDialog !== ownDialog) return;
-          }
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl instanceof HTMLInputElement ||
+            activeEl instanceof HTMLTextAreaElement ||
+            activeEl instanceof HTMLSelectElement ||
+            activeEl.isContentEditable)
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          activeEl.blur();
+          return;
         }
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') return;
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          e.preventDefault();
+          e.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          modalRef.current
+            .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+            ?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
@@ -2327,13 +2380,19 @@ export function AquariumModal({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="seaside"
       className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇实时像素水族馆' : '东东小镇实时像素水族馆'}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
           soundEngine.playClick();
           onClose();
         }

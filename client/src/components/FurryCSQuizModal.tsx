@@ -2117,13 +2117,19 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const timeLeftMsRef = useRef<number>(timeLeftMs);
   timeLeftMsRef.current = timeLeftMs;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
 
   const currentQuestion = questions[currentIndex] ?? null;
 
-  // Refresh saved wallet & stats whenever modal opens
+  // Refresh saved wallet & stats whenever modal opens; reset child studio modals on close
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setDemidovichOpen(false);
+      setLeetcodeOpen(false);
+      setGaokaoOpen(false);
+      return;
+    }
     questionAnsweredRef.current = false;
     setSaveData(loadQuizSave());
     setHoneyCoins(getTownHoneyCoins());
@@ -2195,18 +2201,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       }
       const totalCoinsEarned = canGrantReward ? instantAlreadyPaid + chestBonus : 0;
 
-      if (chestBonus > 0) {
-        const updatedWallet = addTownHoneyCoins(chestBonus);
-        setHoneyCoins(updatedWallet);
-      } else {
-        setHoneyCoins(getTownHoneyCoins());
-      }
-      setBossBonusCoins(chestBonus);
-      setEarnedCoins(totalCoinsEarned);
-      setMatchRewardCapped(!underCap);
-
       const beatBest = finalScore > prev.bestScore;
-      setIsNewBestScore(beatBest);
 
       const nextMastery: Record<CoreSubjectId, SubjectMasterySave> = {
         os: { ...prev.subjectMastery.os },
@@ -2246,8 +2241,20 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
           canGrantReward && !runSlotConsumedRef.current ? runsToday + 1 : runsToday,
         subjectMastery: nextMastery,
       };
+      // Persist match state BEFORE awarding coins to prevent double-claim on reload/crash
       saveQuizSave(nextSave);
       setSaveData(nextSave);
+
+      if (chestBonus > 0) {
+        const updatedWallet = addTownHoneyCoins(chestBonus);
+        setHoneyCoins(updatedWallet);
+      } else {
+        setHoneyCoins(getTownHoneyCoins());
+      }
+      setBossBonusCoins(chestBonus);
+      setEarnedCoins(totalCoinsEarned);
+      setMatchRewardCapped(!underCap);
+      setIsNewBestScore(beatBest);
       setPhase('result');
 
       if (accuracyPct >= 75) {
@@ -2412,8 +2419,50 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   useEffect(() => {
     if (!open || demidovichOpen || leetcodeOpen || gaokaoOpen) return;
 
+    const getEffectiveZ = (el: HTMLElement): number => {
+      let cur: HTMLElement | null = el;
+      let outerZ = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+        if (Number.isFinite(z)) outerZ = z;
+        cur = cur.parentElement;
+      }
+      return outerZ;
+    };
+
+    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
+      if (!ownDialog) return true;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => {
+          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+            return false;
+          }
+          const style = window.getComputedStyle(el);
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+          );
+        }
+      );
+      if (dialogs.length <= 1) return true;
+      let topDialog = dialogs[0];
+      let topZ = getEffectiveZ(topDialog);
+      for (let i = 1; i < dialogs.length; i += 1) {
+        const z = getEffectiveZ(dialogs[i]);
+        if (z >= topZ) {
+          topZ = z;
+          topDialog = dialogs[i];
+        }
+      }
+      return topDialog === ownDialog || ownDialog.contains(topDialog);
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isTopmostDialog(ownDialog)) return;
 
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -2521,7 +2570,12 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }

@@ -89,7 +89,6 @@ import {
 import {
   horrorAudio,
   loadHorrorDeaths,
-  recordHorrorDeath,
   type HorrorDeathId,
 } from '../lib/horrorTheaterEngine';
 import { HorrorDeathSequenceModal } from './HorrorDeathSequenceModal';
@@ -710,12 +709,23 @@ export function LighthouseMysteryGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
     };
   }, [clearTimers]);
+
+  // Keep local death codex count in sync after HorrorDeathSequenceModal records a fatal taboo
+  useEffect(() => {
+    const syncId = window.setTimeout(() => {
+      const all = loadHorrorDeaths();
+      setLighthouseDeathCount(
+        LIGHTHOUSE_DEATH_IDS.filter((id) => all.includes(id)).length
+      );
+    }, 60);
+    return () => window.clearTimeout(syncId);
+  }, [activeDeathId]);
 
   useEffect(() => {
     const player = bgmPlayerRef.current;
@@ -817,10 +827,18 @@ export function LighthouseMysteryGame({
   );
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
+    liveRef.current.symphonyAnimating = false;
+    activeMinigameRef.current = null;
+    activeDeathIdRef.current = null;
+    modalOpenRef.current = false;
+    setShowNotebook(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(false);
     setActiveMinigame(null);
+    setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
 
@@ -832,6 +850,7 @@ export function LighthouseMysteryGame({
       forceIntro = false,
       skipIntro = false
     ) => {
+      if (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating) return;
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
       const prevHorrorIntensity = liveRef.current.horrorIntensity;
@@ -932,7 +951,13 @@ export function LighthouseMysteryGame({
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
       liveRef.current.horrorIntensity = 0;
+      liveRef.current.symphonyAnimating = false;
+      activeMinigameRef.current = null;
+      activeDeathIdRef.current = null;
+      modalOpenRef.current = false;
       setActiveMinigame(null);
+      setActiveDeathId(null);
+      setMobileMenuOpen(false);
       setFresnelCompleted(false);
       fresnelCompletedRef.current = false;
       setBeaconShutterOpen(false);
@@ -997,7 +1022,7 @@ export function LighthouseMysteryGame({
   // ---- Complete the Act 5 Vindication Finale ----
   const finalizeStarlightEnding = useCallback(() => {
     const s = liveRef.current;
-    if (s.symphonyAnimating) return;
+    if (finaleTimerRef.current !== null || s.symphonyAnimating) return;
     s.symphonyAnimating = true;
     s.stageCue = 'starlight_symphony';
     if (!muted) soundEngine.playSecretUnlock();
@@ -1021,6 +1046,17 @@ export function LighthouseMysteryGame({
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      activeMinigameRef.current = null;
+      activeDeathIdRef.current = null;
+      modalOpenRef.current = false;
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      liveRef.current.symphonyAnimating = false;
       setPhase('ending');
     }, 1500);
   }, [backlog.pushEntry, muted, onCleared]);
@@ -1029,6 +1065,10 @@ export function LighthouseMysteryGame({
   const startClueCutscene = useCallback(
     (clue: LighthouseClueDef) => {
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      if (cinematicCutsceneTimerRef.current !== null) {
+        window.clearTimeout(cinematicCutsceneTimerRef.current);
+        cinematicCutsceneTimerRef.current = null;
+      }
       const s = liveRef.current;
       s.walkTargetX = null;
       s.pendingClueId = null;
@@ -1091,9 +1131,14 @@ export function LighthouseMysteryGame({
     if (
       stageModeRef.current !== 'explore' ||
       modalOpenRef.current ||
+      finaleTimerRef.current !== null ||
       liveRef.current.symphonyAnimating
     ) {
       return;
+    }
+    if (cinematicCutsceneTimerRef.current !== null) {
+      window.clearTimeout(cinematicCutsceneTimerRef.current);
+      cinematicCutsceneTimerRef.current = null;
     }
     const s = liveRef.current;
     s.walkTargetX = null;
@@ -1143,6 +1188,10 @@ export function LighthouseMysteryGame({
   const startNpcChat = useCallback(
     (actorId: string) => {
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
+      if (cinematicCutsceneTimerRef.current !== null) {
+        window.clearTimeout(cinematicCutsceneTimerRef.current);
+        cinematicCutsceneTimerRef.current = null;
+      }
       const floor = getLighthouseFloor(liveRef.current.floorId);
       const chatBeats = floor.npcChatBeats?.[actorId];
       if (!chatBeats || chatBeats.length === 0) return;
@@ -1347,10 +1396,10 @@ export function LighthouseMysteryGame({
       if (trapId === 'lighthouse_sea_hatch') {
         s.playerFacing = 126 >= s.playerX ? 'right' : 'left';
         if (!fresnelCompletedRef.current) {
-          const { deaths } = recordHorrorDeath('lighthouse_sea_hatch');
-          setLighthouseDeathCount(
-            LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
-          );
+          if (cinematicCutsceneTimerRef.current !== null) {
+            window.clearTimeout(cinematicCutsceneTimerRef.current);
+            cinematicCutsceneTimerRef.current = null;
+          }
           cancelCinematicShot(s.cinematicCam);
           backlog.pushEntry({
             speaker: '禁忌记录',
@@ -1376,10 +1425,10 @@ export function LighthouseMysteryGame({
           gearClutchEngagedRef.current ||
           foundCluesRef.current.includes('counterweight_pin');
         if (!counterweightFixed) {
-          const { deaths } = recordHorrorDeath('lighthouse_gear_crush');
-          setLighthouseDeathCount(
-            LIGHTHOUSE_DEATH_IDS.filter((id) => deaths.includes(id)).length
-          );
+          if (cinematicCutsceneTimerRef.current !== null) {
+            window.clearTimeout(cinematicCutsceneTimerRef.current);
+            cinematicCutsceneTimerRef.current = null;
+          }
           cancelCinematicShot(s.cinematicCam);
           backlog.pushEntry({
             speaker: '禁忌记录',
@@ -1456,7 +1505,13 @@ export function LighthouseMysteryGame({
         if (playedShot) {
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
-            if (phaseRef.current !== 'playing') return;
+            if (
+              phaseRef.current !== 'playing' ||
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene'
+            ) {
+              return;
+            }
             launchClockworkPost();
           }, 2650);
         } else {
@@ -1504,7 +1559,13 @@ export function LighthouseMysteryGame({
         if (playedShot) {
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
-            if (phaseRef.current !== 'playing') return;
+            if (
+              phaseRef.current !== 'playing' ||
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene'
+            ) {
+              return;
+            }
             launchFinaleCutscene();
           }, 2750);
         } else {
@@ -1695,6 +1756,27 @@ export function LighthouseMysteryGame({
     liveRef.current.keyRight = false;
   }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
 
+  const blurFocusedHudControl = useCallback((): boolean => {
+    const active = document.activeElement as HTMLElement | null;
+    const root = rootRef.current;
+    if (!active || !root || !root.contains(active)) return false;
+    if (active.closest('[role="dialog"]')) return false;
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable
+    ) {
+      return false;
+    }
+    const hudBtn = active.closest('button, summary, [role="button"]') as HTMLElement | null;
+    if (hudBtn && root.contains(hudBtn) && !hudBtn.closest('[role="dialog"]')) {
+      active.blur();
+      return true;
+    }
+    return false;
+  }, []);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const hasExternalDialog = () => {
@@ -1729,18 +1811,23 @@ export function LighthouseMysteryGame({
           }
           return;
         }
-        if (activeDeathIdRef.current || liveRef.current.symphonyAnimating) return;
-        if (toolsMenuRef.current?.open) {
-          e.preventDefault();
-          toolsMenuRef.current.removeAttribute('open');
+        if (
+          activeDeathIdRef.current !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.symphonyAnimating)
+        ) {
           return;
         }
+        if (activeMinigameRef.current !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigameRef.current) return;
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -1751,9 +1838,9 @@ export function LighthouseMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
-        if (exitConfirmOpen) {
+        if (toolsMenuRef.current?.open) {
           e.preventDefault();
-          setExitConfirmOpen(false);
+          toolsMenuRef.current.removeAttribute('open');
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -1846,7 +1933,8 @@ export function LighthouseMysteryGame({
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -1860,6 +1948,7 @@ export function LighthouseMysteryGame({
       const floor = getLighthouseFloor(s.floorId);
 
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        blurFocusedHudControl();
         s.keyLeft = true;
         s.walkTargetX = null;
         s.pendingClueId = null;
@@ -1869,6 +1958,7 @@ export function LighthouseMysteryGame({
         s.pendingLever = null;
         s.pendingTabooTrap = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        blurFocusedHudControl();
         s.keyRight = true;
         s.walkTargetX = null;
         s.pendingClueId = null;
@@ -1878,17 +1968,20 @@ export function LighthouseMysteryGame({
         s.pendingLever = null;
         s.pendingTabooTrap = null;
       } else if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') {
+        blurFocusedHudControl();
         if (floor.hasStairsUp) {
           e.preventDefault();
           handleClimbStairs('up');
         }
       } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') {
+        blurFocusedHudControl();
         if (floor.hasStairsDown) {
           e.preventDefault();
           handleClimbStairs('down');
         }
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         e.preventDefault();
@@ -1951,6 +2044,7 @@ export function LighthouseMysteryGame({
     };
   }, [
     advanceBeat,
+    blurFocusedHudControl,
     clearTimers,
     exitConfirmOpen,
     handleClimbStairs,
@@ -2574,8 +2668,15 @@ export function LighthouseMysteryGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    blurFocusedHudControl();
     toolsMenuRef.current?.removeAttribute('open');
-    if (modalOpenRef.current || liveRef.current.symphonyAnimating) return;
+    if (
+      modalOpenRef.current ||
+      finaleTimerRef.current !== null ||
+      liveRef.current.symphonyAnimating
+    ) {
+      return;
+    }
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
@@ -3487,10 +3588,7 @@ export function LighthouseMysteryGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-                  setActiveMinigame(null);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3631,7 +3729,7 @@ export function LighthouseMysteryGame({
                   : {
                       left: `${bubbleLeftPct}%`,
                       bottom: `${bubbleBottomPct}%`,
-                      transform: 'translateX(-50%)',
+                      transform: `translateX(-${bubbleLeftPct}%)`,
                       maxWidth: 'min(340px, 66cqw)',
                       minWidth: 'min(164px, 38cqw)',
                     }
@@ -3643,7 +3741,14 @@ export function LighthouseMysteryGame({
                     ? 'border-amber-400/75 bg-[#0b182c]/95 text-amber-50'
                     : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
                 }`}
-                style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                style={{
+                  fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                  lineHeight: 1.4,
+                  maxHeight:
+                    isNarratorBeat || !bubbleAnchor
+                      ? '64cqh'
+                      : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                }}
               >
                 <div className="flex items-start gap-2.5">
                   <StorySpeakerPortrait
@@ -3682,7 +3787,10 @@ export function LighthouseMysteryGame({
                 </div>
               </div>
               {!isNarratorBeat && bubbleAnchor && (
-                <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+                <div
+                  className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+                  style={{ left: `${bubbleLeftPct}%` }}
+                />
               )}
             </div>
           )}
@@ -4172,13 +4280,7 @@ export function LighthouseMysteryGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      setActiveMinigame(null);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">

@@ -501,6 +501,28 @@ export function MidnightTrainGame({
     return map;
   }, [collectedNotes]);
 
+  const getFocusedHudControl = useCallback((): HTMLElement | null => {
+    const root = rootRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (!root || !active || active === document.body || !root.contains(active)) {
+      return null;
+    }
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable ||
+      Boolean(active.closest('[role="dialog"]'))
+    ) {
+      return null;
+    }
+    return active.closest<HTMLElement>('button, a[href], summary, [role="button"]');
+  }, []);
+
+  const blurFocusedHudControl = useCallback(() => {
+    getFocusedHudControl()?.blur();
+  }, [getFocusedHudControl]);
+
   const clearTimers = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -581,7 +603,7 @@ export function MidnightTrainGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
@@ -774,10 +796,19 @@ export function MidnightTrainGame({
   }, []);
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
+    liveRef.current.dawnAnimating = false;
+    toolsMenuRef.current?.removeAttribute('open');
+    pendingMinigameClueRef.current = null;
+    setExitConfirmOpen(false);
+    setShowManual(false);
+    setShowArchive(false);
+    setLoungeOpen(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
     setActiveMinigame(null);
+    setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
 
@@ -899,13 +930,17 @@ export function MidnightTrainGame({
         persistTrainMinigames([]);
       }
       seenMinigameIntroCluesRef.current = new Set();
+      pendingMinigameClueRef.current = null;
+      toolsMenuRef.current?.removeAttribute('open');
       setSolvedMinigames(restoredMinigames);
       solvedMinigamesRef.current = restoredMinigames;
       setActiveMinigame(null);
       setActiveDeathId(null);
       setShowManual(false);
       setShowArchive(false);
+      setLoungeOpen(false);
       setShowBacklog(false);
+      setMobileMenuOpen(false);
       setExitConfirmOpen(false);
       backlog.clearEntries();
       setPhase('playing');
@@ -1007,6 +1042,10 @@ export function MidnightTrainGame({
   // ---- 16+ Taboo Jumpscare Death Trap Trigger & Retry ----
   const triggerTabooTrap = useCallback(
     (deathId: HorrorDeathId) => {
+      if (throttleBeatTimerRef.current !== null) {
+        window.clearTimeout(throttleBeatTimerRef.current);
+        throttleBeatTimerRef.current = null;
+      }
       const s = liveRef.current;
       cancelCinematicShot(s.cinematicCam);
       s.walkTargetX = null;
@@ -1085,6 +1124,18 @@ export function MidnightTrainGame({
 
     dawnTimerRef.current = window.setTimeout(() => {
       dawnTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      toolsMenuRef.current?.removeAttribute('open');
+      pendingMinigameClueRef.current = null;
+      setExitConfirmOpen(false);
+      setShowManual(false);
+      setShowArchive(false);
+      setLoungeOpen(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 1500);
   }, [backlog.pushEntry, exitTrainOtherworld, muted, onRailwayUnlocked]);
@@ -1109,6 +1160,10 @@ export function MidnightTrainGame({
         clearCutscenePlayedRef.current = true;
         setClearCutscenePlayed(true);
         if (chapter.clearBeats.length > 0) {
+          if (throttleBeatTimerRef.current !== null) {
+            window.clearTimeout(throttleBeatTimerRef.current);
+            throttleBeatTimerRef.current = null;
+          }
           setCutsceneOrigin('clear');
           setActiveBeats(chapter.clearBeats);
           setBeatIndex(0);
@@ -1260,6 +1315,10 @@ export function MidnightTrainGame({
         speed: 110,
       });
 
+      if (throttleBeatTimerRef.current !== null) {
+        window.clearTimeout(throttleBeatTimerRef.current);
+        throttleBeatTimerRef.current = null;
+      }
       setActiveClueId(clue.id);
       setCutsceneOrigin('clue');
       setActiveBeats(clue.beats);
@@ -1307,8 +1366,18 @@ export function MidnightTrainGame({
         enterTrainOtherworld(486, 204);
         triggerLocomotiveThrottleMechanism();
         if (pendingClue) {
+          if (throttleBeatTimerRef.current !== null) {
+            window.clearTimeout(throttleBeatTimerRef.current);
+          }
           throttleBeatTimerRef.current = window.setTimeout(() => {
             throttleBeatTimerRef.current = null;
+            if (
+              phaseRef.current !== 'playing' ||
+              modalOpenRef.current ||
+              stageModeRef.current === 'cutscene'
+            ) {
+              return;
+            }
             startClueCutscene(pendingClue, true);
           }, 2150);
         }
@@ -1617,31 +1686,26 @@ export function MidnightTrainGame({
           }
           return;
         }
-        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
-        if (toolsMenuRef.current?.open) {
-          e.preventDefault();
-          toolsMenuRef.current.removeAttribute('open');
+        if (
+          activeDeathId !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+        ) {
           return;
         }
+        if (activeMinigame !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) return;
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
         if (loungeOpen) {
           e.preventDefault();
           setLoungeOpen(false);
-          return;
-        }
-        if (mobileMenuOpen) {
-          e.preventDefault();
-          setMobileMenuOpen(false);
-          return;
-        }
-        if (showManual) {
-          e.preventDefault();
-          setShowManual(false);
           return;
         }
         if (showArchive) {
@@ -1649,9 +1713,19 @@ export function MidnightTrainGame({
           setShowArchive(false);
           return;
         }
-        if (exitConfirmOpen) {
+        if (showManual) {
           e.preventDefault();
-          setExitConfirmOpen(false);
+          setShowManual(false);
+          return;
+        }
+        if (mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
+        if (toolsMenuRef.current?.open) {
+          e.preventDefault();
+          toolsMenuRef.current.removeAttribute('open');
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -1680,6 +1754,8 @@ export function MidnightTrainGame({
       const inInteractiveControl = Boolean(
         target?.closest('button, a[href], summary, [role="button"]')
       );
+
+      if (activeDeathId !== null || activeMinigame !== null) return;
 
       if (exitConfirmOpen) {
         if (
@@ -1758,8 +1834,24 @@ export function MidnightTrainGame({
 
       if (modalOpenRef.current) return;
 
+      const hudControlFocused = Boolean(getFocusedHudControl());
+      if (
+        e.key === ' ' ||
+        e.key === 'a' ||
+        e.key === 'A' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'd' ||
+        e.key === 'D' ||
+        e.key === 'ArrowRight'
+      ) {
+        blurFocusedHudControl();
+      }
+
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -1784,7 +1876,10 @@ export function MidnightTrainGame({
         s.pendingNextDoor = false;
         s.pendingSpecialId = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         e.preventDefault();
@@ -1847,8 +1942,10 @@ export function MidnightTrainGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    blurFocusedHudControl,
     clearTimers,
     exitConfirmOpen,
+    getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitTrain,
     handleGoNextCarriage,
@@ -2271,6 +2368,7 @@ export function MidnightTrainGame({
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     toolsMenuRef.current?.removeAttribute('open');
     if (modalOpenRef.current || liveRef.current.dawnAnimating) return;
+    blurFocusedHudControl();
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
@@ -3282,9 +3380,7 @@ export function MidnightTrainGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3816,12 +3912,7 @@ export function MidnightTrainGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn !min-h-[26px] !px-2 !py-0.5 !text-[10px]"
                   >
                     <span className="inline-flex items-center gap-1">

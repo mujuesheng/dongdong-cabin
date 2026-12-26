@@ -1306,6 +1306,7 @@ export function DungeonCodexModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
+      data-dungeon-internal-dialog="true"
       role="dialog"
       aria-modal="true"
       aria-label="地牢图鉴"

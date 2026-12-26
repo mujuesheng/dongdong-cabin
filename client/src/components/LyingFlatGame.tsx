@@ -64,7 +64,7 @@ import {
   worldToTile,
   type DormMapId,
 } from '../lib/lyingFlatMap';
-import { drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
+import { clearStaticDormMapCache, drawLyingFlatWorld, screenToWorld } from '../lib/lyingFlatRenderer';
 import { resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import {
   drawDormDoorCrisisPing,
@@ -809,6 +809,7 @@ export function LyingFlatGame({
     stopInstanceAmbient(0.25);
     pixelFxRef.current.clear();
     upgradeSparklesRef.current = [];
+    clearStaticDormMapCache();
     onExitToWorld(returnZone);
   };
   const handleExitRef = useRef(handleExitToCabin);
@@ -1220,6 +1221,7 @@ export function LyingFlatGame({
       unsub();
       lyingFlatBgm.stop(0.18);
       stopInstanceAmbient(0.3);
+      clearStaticDormMapCache();
     };
   }, []);
 
@@ -2208,14 +2210,16 @@ export function LyingFlatGame({
   const handleBuyHoneyUpgrade = (key: HoneyUpgradeKey) => {
     const spec = HONEY_SHOP_UPGRADES.find((u) => u.key === key);
     if (!spec) return;
-    const curLv = shop[key];
+    const cur = shopRef.current;
+    const curLv = cur[key];
     const cost = getHoneyUpgradeCost(spec, curLv);
-    if (cost === null || shop.honeyCoins < cost) return;
+    if (cost === null || cur.honeyCoins < cost) return;
     const next: LyingFlatShopState = {
-      ...shop,
-      honeyCoins: shop.honeyCoins - cost,
+      ...cur,
+      honeyCoins: cur.honeyCoins - cost,
       [key]: curLv + 1,
     };
+    shopRef.current = next;
     setShop(next);
     saveLyingFlatSave(next);
     window.dispatchEvent(new Event('dongdong:achievement-check'));
@@ -2224,25 +2228,28 @@ export function LyingFlatGame({
 
   const handleBuyOrEquipSkin = (skinId: DormSkinId) => {
     const spec = getDormSkinSpec(skinId);
-    const owned = shop.ownedSkins.includes(skinId);
+    const cur = shopRef.current;
+    const owned = cur.ownedSkins.includes(skinId);
     if (owned) {
-      if (shop.equippedSkin === skinId) return;
+      if (cur.equippedSkin === skinId) return;
       const next: LyingFlatShopState = {
-        ...shop,
+        ...cur,
         equippedSkin: skinId,
       };
+      shopRef.current = next;
       setShop(next);
       saveLyingFlatSave(next);
       lyingFlatBgm.playBuild();
       return;
     }
-    if (shop.honeyCoins < spec.cost) return;
+    if (cur.honeyCoins < spec.cost) return;
     const next: LyingFlatShopState = {
-      ...shop,
-      honeyCoins: shop.honeyCoins - spec.cost,
-      ownedSkins: [...shop.ownedSkins, skinId],
+      ...cur,
+      honeyCoins: cur.honeyCoins - spec.cost,
+      ownedSkins: [...cur.ownedSkins, skinId],
       equippedSkin: skinId,
     };
+    shopRef.current = next;
     setShop(next);
     saveLyingFlatSave(next);
     window.dispatchEvent(new Event('dongdong:achievement-check'));
@@ -2288,6 +2295,9 @@ export function LyingFlatGame({
     const sim = simRef.current;
     if (sim.phase !== 'playing') return;
     sim.phase = won ? 'victory' : 'defeat';
+    sim.selectedTile = null;
+    sim.keys.clear();
+    clearTouchMovementKeys();
     matchEndedAtMsRef.current = performance.now();
     sim.victoryReason = reason;
     const endRoom = sim.playerRoomId
@@ -2317,6 +2327,7 @@ export function LyingFlatGame({
       wins: shopRef.current.wins + (won ? 1 : 0),
       bestWave: Math.max(shopRef.current.bestWave, sim.wave),
     };
+    shopRef.current = nextShop;
     setShop(nextShop);
     saveLyingFlatSave(nextShop);
     if (!matchRecordedRef.current) {
@@ -2519,10 +2530,12 @@ export function LyingFlatGame({
         TILE_SIZE * 1.5,
         Math.min(WORLD_HEIGHT - TILE_SIZE * 1.5, h.y + (dy / d) * knockbackPx * 0.45)
       );
-      const nt = worldToTile(nx, ny);
-      if (sim.grid[nt.ty]?.[nt.tx] === 'hallway' || sim.grid[nt.ty]?.[nt.tx] === 'fountain') {
+      if (canHunterStepAt(sim, nx, ny)) {
         h.x = nx;
         h.y = ny;
+      } else {
+        if (canHunterStepAt(sim, nx, h.y)) h.x = nx;
+        if (canHunterStepAt(sim, h.x, ny)) h.y = ny;
       }
     }
     spawnParticles(h.x, h.y, color, 4, 65, 'spark');
@@ -4258,9 +4271,12 @@ export function LyingFlatGame({
                   (dy / d) * effSpeed * 1.15,
                   dtSec
                 );
-                if (!moved && sim.hunterRepathCdMs <= 0) {
-                  h.path = findHunterPath(sim, sim.fountainCenter.tx, sim.fountainCenter.ty);
-                  sim.hunterRepathCdMs = 400;
+                if (!moved) {
+                  steerHunterTowardAdjacentWalkable(sim, nxt.x, nxt.y, effSpeed, dtSec);
+                  if (sim.hunterRepathCdMs <= 0) {
+                    h.path = findHunterPath(sim, sim.fountainCenter.tx, sim.fountainCenter.ty);
+                    sim.hunterRepathCdMs = 400;
+                  }
                 }
               }
             } else {
@@ -4366,10 +4382,13 @@ export function LyingFlatGame({
                     (dy / d) * effSpeed,
                     dtSec
                   );
-                  if (!moved && sim.hunterRepathCdMs <= 0) {
-                    const outT = getDoorOutsideTile(targetRoom);
-                    h.path = findHunterPath(sim, outT.tx, outT.ty);
-                    sim.hunterRepathCdMs = 400;
+                  if (!moved) {
+                    steerHunterTowardAdjacentWalkable(sim, nxt.x, nxt.y, effSpeed, dtSec);
+                    if (sim.hunterRepathCdMs <= 0) {
+                      const outT = getDoorOutsideTile(targetRoom);
+                      h.path = findHunterPath(sim, outT.tx, outT.ty);
+                      sim.hunterRepathCdMs = 400;
+                    }
                   }
                 }
               } else {
@@ -5091,7 +5110,28 @@ export function LyingFlatGame({
       }
 
       const sim = simRef.current;
-      const isInteractiveTarget = Boolean(target?.closest?.('button, a, [role="button"]'));
+      const focusedBtn =
+        (activeEl?.closest?.('button, a, [role="button"]') as HTMLElement | null) ??
+        (target?.closest?.('button, a, [role="button"]') as HTMLElement | null);
+      const isInHudButtonOutsideModal = Boolean(
+        focusedBtn &&
+          dormRootRef.current?.contains(focusedBtn) &&
+          !focusedBtn.closest('[role="dialog"], .px-modal')
+      );
+      const isPlayingNoModal =
+        sim.phase === 'playing' &&
+        !shopOpenRef.current &&
+        !codexOpenRef.current &&
+        !topMenuOpenRef.current &&
+        !editingTouchLayoutRef.current &&
+        !isEmptyTileModalOpen(sim);
+
+      let isInteractiveTarget = Boolean(focusedBtn);
+      if (isPlayingNoModal && e.code === 'Space' && isInHudButtonOutsideModal) {
+        focusedBtn?.blur();
+        e.preventDefault();
+        isInteractiveTarget = false;
+      }
 
       // Post-match 650ms-graced Enter / R shortcut for "再来一局"
       if ((sim.phase === 'victory' || sim.phase === 'defeat') && !e.repeat) {
@@ -5364,7 +5404,9 @@ export function LyingFlatGame({
         shopOpenRef.current ||
         codexOpenRef.current ||
         topMenuOpenRef.current ||
-        editingTouchLayoutRef.current
+        editingTouchLayoutRef.current ||
+        isEmptyTileModalOpen(sim) ||
+        hasExternalDialog()
       ) {
         return;
       }
@@ -5509,6 +5551,11 @@ export function LyingFlatGame({
   // Unified Pointer Handlers: 6px Click-vs-Drag Pan + Right/Middle Drag + Two-Finger Touch Pinch-to-Zoom!
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     lyingFlatBgm.unlock();
+    const activeEl =
+      typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    if (activeEl && dormRootRef.current?.contains(activeEl)) {
+      activeEl.blur();
+    }
     const sim = simRef.current;
     if (sim.phase !== 'playing') return;
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
@@ -7427,7 +7474,10 @@ export function LyingFlatGame({
         {/* Lobby Overlay (compact-adaptive on 16:9 stages & mobile landscape screens!) */}
         {hud.phase === 'lobby' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden bg-[#06050c]/80 p-1.5 sm:p-2">
-            <div className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden">
+            <div
+              data-no-fullscreen="true"
+              className="px-modal flex max-h-full w-full max-w-4xl flex-col overflow-hidden"
+            >
               <div className="px-modal-head shrink-0 flex-nowrap px-3 py-1.5 sm:px-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <PixelUiIcon name="star" size={16} />
@@ -7801,6 +7851,9 @@ export function LyingFlatGame({
         {/* Honey Coin Permanent Shop & Dormitory Skins Modal */}
         {shopOpen && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="蜜罐币商店"
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
             onClick={() => setShopOpen(false)}
           >
@@ -8090,6 +8143,9 @@ export function LyingFlatGame({
         {/* Interactive Dormitory Buildings & Dream Hunter Encyclopedia Modal */}
         {codexOpen && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="宿舍建筑与猎梦者百科"
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#06050c]/82 p-2"
             onClick={() => setCodexOpen(false)}
           >

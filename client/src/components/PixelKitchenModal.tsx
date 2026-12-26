@@ -637,6 +637,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   const [giftingRecipeId, setGiftingRecipeId] = useState<string | null>(null);
   const [toast, setToast] = useState<KitchenToast | null>(null);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<KitchenPhase>('idle');
@@ -1111,13 +1113,50 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     [showToast]
   );
 
-  // Keyboard shortcuts: Escape exits fullscreen first, then closes modal; Space / Enter locks fire heat or starts cook
+  // Keyboard shortcuts: Topmost-dialog guarded, Escape blurs inputs / exits fullscreen first, then closes modal; Space / Enter locks fire heat or starts cook
   useEffect(() => {
     if (!open) return;
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let effectiveZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z)) effectiveZ = z;
+          cur = cur.parentElement;
+        }
+        return effectiveZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog()) return;
+      if (e.key === 'Escape' && !e.altKey && !e.ctrlKey && !e.metaKey) {
         const active = document.activeElement as HTMLElement | null;
         if (
           active &&
@@ -1127,6 +1166,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             active.isContentEditable)
         ) {
           e.preventDefault();
+          e.stopPropagation();
           active.blur();
           return;
         }
@@ -1138,6 +1178,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
@@ -1441,10 +1482,16 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) handleClose();
       }}
       role="dialog"
       aria-modal="true"

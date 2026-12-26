@@ -473,6 +473,7 @@ export function FishingMiniGameModal({
   dailyForecastRef.current = dailyForecast;
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiParticlesRef = useRef<KoiParticle[]>([]);
@@ -622,13 +623,13 @@ export function FishingMiniGameModal({
       if (!ownDialog) return true;
       const getEffectiveZ = (el: HTMLElement): number => {
         let cur: HTMLElement | null = el;
-        let maxZ = 0;
+        let effectiveZ = 0;
         while (cur && cur !== document.body && cur !== document.documentElement) {
           const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          if (Number.isFinite(z)) effectiveZ = z;
           cur = cur.parentElement;
         }
-        return maxZ;
+        return effectiveZ;
       };
       const allDialogs = Array.from(
         document.querySelectorAll<HTMLElement>('[role="dialog"]')
@@ -687,11 +688,25 @@ export function FishingMiniGameModal({
       if (inInput || e.altKey || e.ctrlKey || e.metaKey) return;
       if (tab !== 'play') return;
 
+      const focusedControl = target?.closest?.(
+        'button, a, [role="button"], [role="tab"]'
+      ) as HTMLElement | null;
       const onInteractiveControl =
-        Boolean(target?.closest?.('button, a, [role="button"], [role="tab"]')) &&
+        Boolean(focusedControl) &&
         !Boolean(target?.closest?.('[data-fishing-action="true"]'));
-      if (onInteractiveControl && (e.code === 'Space' || e.code === 'Enter')) {
+      if (onInteractiveControl && e.code === 'Enter') {
         return;
+      }
+      if (e.code === 'Space') {
+        if (onInteractiveControl) {
+          focusedControl?.blur();
+        } else if (
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement.closest('button, a, [role="button"], [role="tab"]') &&
+          !document.activeElement.closest('[data-fishing-action="true"]')
+        ) {
+          document.activeElement.blur();
+        }
       }
 
       const isReelKey =
@@ -1478,6 +1493,12 @@ export function FishingMiniGameModal({
 
   const switchTab = (next: ModalTab) => {
     soundEngine.playClick();
+    if (next === 'play') {
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLElement) {
+        activeEl.blur();
+      }
+    }
     if (next === 'codex' && (phase === 'waiting' || phase === 'bite' || phase === 'reeling')) {
       clearAllTimers();
       stopLoop();
@@ -1498,7 +1519,12 @@ export function FishingMiniGameModal({
       data-px-theme="seaside"
       className="pixel-ui-scope fixed inset-0 z-[45] flex items-center justify-center bg-black/60 p-2 sm:p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) handleClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) handleClose();
       }}
       role="dialog"
       aria-modal="true"

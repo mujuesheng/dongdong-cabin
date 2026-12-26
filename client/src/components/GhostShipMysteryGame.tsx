@@ -899,7 +899,7 @@ export function GhostShipMysteryGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
@@ -1191,6 +1191,7 @@ export function GhostShipMysteryGame({
       nextDeckId: GhostShipDeckId,
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
+      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       const target = GHOST_SHIP_DECKS[nextDeckId];
       if (target.lockedUntilFiveClues && !vaultUnlockedRef.current) {
         if (!mutedRef.current) horrorAudio.playMetalClank();
@@ -1256,15 +1257,20 @@ export function GhostShipMysteryGame({
   );
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
+    liveRef.current.dawnAnimating = false;
     activeMinigameRef.current = null;
+    activeDeathIdRef.current = null;
+    showNotebookRef.current = false;
+    showBacklogRef.current = false;
     modalOpenRef.current = false;
-    setActiveMinigame(null);
-    setShowBacklog(false);
     setShowNotebook(false);
+    setShowBacklog(false);
     setMobileMenuOpen(false);
+    setExitConfirmOpen(false);
+    setActiveMinigame(null);
+    setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
 
@@ -1273,6 +1279,9 @@ export function GhostShipMysteryGame({
     (resetSession: boolean) => {
       clearTimers();
       setExitConfirmOpen(false);
+      setMobileMenuOpen(false);
+      setActiveDeathId(null);
+      activeDeathIdRef.current = null;
       const loaded = loadGhostShipSave();
       setSave(loaded);
 
@@ -1395,6 +1404,7 @@ export function GhostShipMysteryGame({
 
   // ---- Launch Act 5 Sunrise Star-Tide Departure Finale ----
   const startDawnFinale = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
     setExitConfirmOpen(false);
     const s = liveRef.current;
     cancelCinematicShot(s.cinematicCam);
@@ -1420,6 +1430,7 @@ export function GhostShipMysteryGame({
   }, [launchCutscene]);
 
   const finalizeVictoryEnding = useCallback(() => {
+    if (finaleTimerRef.current !== null) return;
     const { save: updated, isFirstClear } = recordGhostShipClear();
     setSave(updated);
     backlog.pushEntry({
@@ -1441,6 +1452,19 @@ export function GhostShipMysteryGame({
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      activeMinigameRef.current = null;
+      activeDeathIdRef.current = null;
+      showNotebookRef.current = false;
+      showBacklogRef.current = false;
+      modalOpenRef.current = false;
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
   }, [backlog.pushEntry, onCleared]);
@@ -2035,6 +2059,27 @@ export function GhostShipMysteryGame({
     liveRef.current.keyRight = false;
   }, [showBacklog, showNotebook, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId]);
 
+  const blurFocusedHudControl = useCallback((): boolean => {
+    const active = document.activeElement as HTMLElement | null;
+    const root = rootRef.current;
+    if (!active || !root || !root.contains(active)) return false;
+    if (active.closest('[role="dialog"]')) return false;
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable
+    ) {
+      return false;
+    }
+    const hudBtn = active.closest('button, summary, [role="button"]') as HTMLElement | null;
+    if (hudBtn && root.contains(hudBtn) && !hudBtn.closest('[role="dialog"]')) {
+      active.blur();
+      return true;
+    }
+    return false;
+  }, []);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / Tab / H / L / Esc) ----
   useEffect(() => {
     const hasExternalDialog = () => {
@@ -2069,21 +2114,23 @@ export function GhostShipMysteryGame({
           }
           return;
         }
-        if (activeDeathId !== null || liveRef.current.dawnAnimating) {
+        if (
+          activeDeathId !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+        ) {
           return;
         }
-        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
-        if (openHeaderDetails && openHeaderDetails.length > 0) {
-          e.preventDefault();
-          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
-          return;
-        }
+        if (activeMinigame !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) return;
+        if (exitConfirmOpen) {
+          e.preventDefault();
+          setExitConfirmOpen(false);
+          return;
+        }
         if (showNotebook) {
           e.preventDefault();
           setShowNotebook(false);
@@ -2094,9 +2141,10 @@ export function GhostShipMysteryGame({
           setMobileMenuOpen(false);
           return;
         }
-        if (exitConfirmOpen) {
+        const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
+        if (openHeaderDetails && openHeaderDetails.length > 0) {
           e.preventDefault();
-          setExitConfirmOpen(false);
+          openHeaderDetails.forEach((el) => el.removeAttribute('open'));
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -2125,6 +2173,8 @@ export function GhostShipMysteryGame({
       const inInteractiveControl = Boolean(
         target?.closest('button, a[href], summary, [role="button"]')
       );
+
+      if (activeDeathId !== null || activeMinigame !== null) return;
 
       if (exitConfirmOpen) {
         if (
@@ -2198,7 +2248,8 @@ export function GhostShipMysteryGame({
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -2211,17 +2262,20 @@ export function GhostShipMysteryGame({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        blurFocusedHudControl();
         s.keyLeft = true;
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitDeck = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        blurFocusedHudControl();
         s.keyRight = true;
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitDeck = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         e.preventDefault();
@@ -2273,6 +2327,7 @@ export function GhostShipMysteryGame({
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    blurFocusedHudControl,
     closeHeaderDetails,
     exitConfirmOpen,
     handleConfirmReturnToLobby,
@@ -2720,12 +2775,15 @@ export function GhostShipMysteryGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (modalOpenRef.current) return;
+    blurFocusedHudControl();
+    if (modalOpenRef.current || finaleTimerRef.current !== null) return;
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
       return;
     }
+
+    if (liveRef.current.dawnAnimating) return;
 
     const pt = getCanvasCoords(e);
     if (!pt) return;
@@ -3608,11 +3666,7 @@ export function GhostShipMysteryGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  activeMinigameRef.current = null;
-                  modalOpenRef.current = false;
-                  setActiveMinigame(null);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -4119,14 +4173,7 @@ export function GhostShipMysteryGame({
                 <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      activeMinigameRef.current = null;
-                      modalOpenRef.current = false;
-                      setActiveMinigame(null);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn"
                   >
                     <span className="inline-flex items-center gap-1">

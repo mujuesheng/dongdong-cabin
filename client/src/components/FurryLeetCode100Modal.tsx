@@ -362,6 +362,7 @@ export function FurryLeetCode100Modal({
   const saveRef = useRef(save);
   saveRef.current = save;
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
   const copyResetTimerRef = useRef<number | null>(null);
@@ -759,6 +760,7 @@ export function FurryLeetCode100Modal({
 
   const handleEditorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
         handleRunJudge();
@@ -786,11 +788,54 @@ export function FurryLeetCode100Modal({
     [currentCode, updateCode, handleRunJudge],
   );
 
-  // Fullscreen-first Escape handling (respects IME composition & editable inputs)
+  // Fullscreen-first Escape handling (topmost effective-z dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
+
+    const getEffectiveZ = (el: HTMLElement): number => {
+      let cur: HTMLElement | null = el;
+      let outerZ = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+        if (Number.isFinite(z)) outerZ = z;
+        cur = cur.parentElement;
+      }
+      return outerZ;
+    };
+
+    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
+      if (!ownDialog) return true;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => {
+          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+            return false;
+          }
+          const style = window.getComputedStyle(el);
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+          );
+        },
+      );
+      if (dialogs.length <= 1) return true;
+      let topDialog = dialogs[0];
+      let topZ = getEffectiveZ(topDialog);
+      for (let i = 1; i < dialogs.length; i += 1) {
+        const z = getEffectiveZ(dialogs[i]);
+        if (z >= topZ) {
+          topZ = z;
+          topDialog = dialogs[i];
+        }
+      }
+      return topDialog === ownDialog || ownDialog.contains(topDialog);
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
       const target = e.target as HTMLElement | null;
       const active = document.activeElement as HTMLElement | null;
@@ -1103,7 +1148,12 @@ export function FurryLeetCode100Modal({
       data-px-theme="cabin"
       className="fixed inset-0 z-[65] flex items-center justify-center bg-[#18120c]/75 p-2 sm:p-2.5 [@media(max-height:540px)]:p-1"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }

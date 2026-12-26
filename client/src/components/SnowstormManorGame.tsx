@@ -410,6 +410,8 @@ export function SnowstormManorGame({
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
   const caskRevealTimerRef = useRef<number | null>(null);
+  const windowBlurredRef = useRef(false);
+  const documentHiddenRef = useRef(typeof document !== 'undefined' ? document.hidden : false);
   const showHintsRef = useRef(showHints);
   showHintsRef.current = showHints;
   const showWayfinderRef = useRef(showWayfinder);
@@ -570,6 +572,10 @@ export function SnowstormManorGame({
   }, [muted]);
 
   const handleDrinkPoisonWine = useCallback(() => {
+    if (caskRevealTimerRef.current !== null) {
+      window.clearTimeout(caskRevealTimerRef.current);
+      caskRevealTimerRef.current = null;
+    }
     cancelCinematicShot(liveRef.current.cinematicCam);
     resetHorrorChase(liveRef.current.chase, false);
     setShowWineTrapPrompt(false);
@@ -596,6 +602,10 @@ export function SnowstormManorGame({
 
   const triggerChimneyBladeTrap = useCallback(() => {
     const s = liveRef.current;
+    if (caskRevealTimerRef.current !== null) {
+      window.clearTimeout(caskRevealTimerRef.current);
+      caskRevealTimerRef.current = null;
+    }
     cancelCinematicShot(s.cinematicCam);
     s.walkTargetX = null;
     s.pendingHotspotId = null;
@@ -635,7 +645,8 @@ export function SnowstormManorGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      resetHorrorChase(liveRef.current.chase, false);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
@@ -671,6 +682,7 @@ export function SnowstormManorGame({
 
   const handleExitManor = useCallback(() => {
     clearTimers();
+    resetHorrorChase(liveRef.current.chase, false);
     bgmPlayerRef.current?.stop(0.18);
     stopInstanceAmbient(0.25);
     if (!muted) horrorAudio.playWoodDoorCreak();
@@ -748,6 +760,10 @@ export function SnowstormManorGame({
       origin: CutsceneOrigin,
       hotspot: ManorHotspotDef | null = null
     ) => {
+      if (caskRevealTimerRef.current !== null) {
+        window.clearTimeout(caskRevealTimerRef.current);
+        caskRevealTimerRef.current = null;
+      }
       setActiveHotspot(hotspot);
       setCutsceneOrigin(origin);
       setActiveBeats(beats);
@@ -848,6 +864,7 @@ export function SnowstormManorGame({
       nextRoomId: ManorRoomId,
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
+      if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
       const target = MANOR_ROOMS[nextRoomId];
       if (target.lockedUntilUpperClues && !cellarUnlockedRef.current) {
         pushToast(
@@ -980,6 +997,7 @@ export function SnowstormManorGame({
       setMobileMenuOpen(false);
       setShowWineTrapPrompt(false);
       setActiveDeathId(null);
+      modalOpenRef.current = false;
       setPhase('playing');
 
       if (resetSession || (initialClues.length === 0 && initialMinigames.length === 0)) {
@@ -997,6 +1015,8 @@ export function SnowstormManorGame({
 
   // ---- Launch Act 5 Ultimate Counter-Trap Finale ----
   const startDawnFinale = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+    setExitConfirmOpen(false);
     const s = liveRef.current;
     cancelCinematicShot(s.cinematicCam);
     caskPulledRef.current = true;
@@ -1047,6 +1067,17 @@ export function SnowstormManorGame({
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      resetHorrorChase(liveRef.current.chase, false);
+      modalOpenRef.current = false;
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setExitConfirmOpen(false);
+      setShowWineTrapPrompt(false);
+      setActiveMinigame(null);
+      setActiveDeathId(null);
+      liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
   }, [onCleared]);
@@ -1352,11 +1383,25 @@ export function SnowstormManorGame({
       if (afterAction === 'finale') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
+          if (
+            phaseRef.current !== 'playing' ||
+            modalOpenRef.current ||
+            stageModeRef.current === 'cutscene'
+          ) {
+            return;
+          }
           startDawnFinale();
         }, 2580);
       } else if (afterAction === 'hotspot') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
+          if (
+            phaseRef.current !== 'playing' ||
+            modalOpenRef.current ||
+            stageModeRef.current === 'cutscene'
+          ) {
+            return;
+          }
           if (
             liveRef.current.roomId === 'cellar' &&
             stageModeRef.current === 'explore' &&
@@ -1573,11 +1618,18 @@ export function SnowstormManorGame({
   }, [showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
     resetHorrorChase(liveRef.current.chase, false);
+    liveRef.current.dawnAnimating = false;
+    modalOpenRef.current = false;
+    setShowNotebook(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
+    setExitConfirmOpen(false);
+    setShowWineTrapPrompt(false);
     setActiveMinigame(null);
+    setActiveDeathId(null);
     setPhase('lobby');
   }, [clearTimers]);
 
@@ -1612,23 +1664,44 @@ export function SnowstormManorGame({
     }
   }, [closeHeaderDetails, showNotebook, showBacklog, exitConfirmOpen, mobileMenuOpen, activeMinigame, activeDeathId, showWineTrapPrompt]);
 
+  const hasExternalDialog = useCallback(() => {
+    const root = rootRef.current;
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+    for (let i = 0; i < dialogs.length; i += 1) {
+      const dialog = dialogs[i];
+      if (root && root.contains(dialog)) continue;
+      if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
+      const style = window.getComputedStyle(dialog);
+      if (style.display !== 'none' && style.visibility !== 'hidden') {
+        return true;
+      }
+    }
+    return false;
+  }, []);
+
+  const blurFocusedHudControl = useCallback((): boolean => {
+    const active = document.activeElement as HTMLElement | null;
+    const root = rootRef.current;
+    if (!active || !root || !root.contains(active)) return false;
+    if (active.closest('[role="dialog"]')) return false;
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable
+    ) {
+      return false;
+    }
+    const hudBtn = active.closest('button, summary, [role="button"]') as HTMLElement | null;
+    if (hudBtn && root.contains(hudBtn) && !hudBtn.closest('[role="dialog"]')) {
+      active.blur();
+      return true;
+    }
+    return false;
+  }, []);
+
   // ---- Keyboard Controls (WASD / Arrows / Space / Enter / E / 1-2 / H / Tab / L / Esc) ----
   useEffect(() => {
-    const hasExternalDialog = () => {
-      const root = rootRef.current;
-      const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
-      for (let i = 0; i < dialogs.length; i += 1) {
-        const dialog = dialogs[i];
-        if (root && root.contains(dialog)) continue;
-        if (dialog.hidden || dialog.getAttribute('aria-hidden') === 'true') continue;
-        const style = window.getComputedStyle(dialog);
-        if (style.display !== 'none' && style.visibility !== 'hidden') {
-          return true;
-        }
-      }
-      return false;
-    };
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || hasExternalDialog()) return;
       const target = e.target as HTMLElement | null;
@@ -1654,21 +1727,26 @@ export function SnowstormManorGame({
           });
           return;
         }
-        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
+        if (
+          activeDeathId !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+        ) {
+          return;
+        }
+        if (activeMinigame !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigame !== null) return;
         if (showWineTrapPrompt) {
           e.preventDefault();
           setShowWineTrapPrompt(false);
           return;
         }
-        if (mobileMenuOpen) {
+        if (exitConfirmOpen) {
           e.preventDefault();
-          setMobileMenuOpen(false);
+          setExitConfirmOpen(false);
           return;
         }
         if (showNotebook) {
@@ -1676,15 +1754,15 @@ export function SnowstormManorGame({
           setShowNotebook(false);
           return;
         }
+        if (mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
         const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
         if (openHeaderDetails && openHeaderDetails.length > 0) {
           e.preventDefault();
           openHeaderDetails.forEach((d) => d.removeAttribute('open'));
-          return;
-        }
-        if (exitConfirmOpen) {
-          e.preventDefault();
-          setExitConfirmOpen(false);
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -1783,7 +1861,8 @@ export function SnowstormManorGame({
       if (modalOpenRef.current) return;
 
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -1795,19 +1874,22 @@ export function SnowstormManorGame({
 
       const s = liveRef.current;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+        blurFocusedHudControl();
         s.keyLeft = true;
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
         s.pendingMechanism = null;
       } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+        blurFocusedHudControl();
         s.keyRight = true;
         s.walkTargetX = null;
         s.pendingHotspotId = null;
         s.pendingExitRoom = null;
         s.pendingMechanism = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        const blurredHud = e.key === ' ' ? blurFocusedHudControl() : false;
+        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl && !blurredHud) {
           return;
         }
         e.preventDefault();
@@ -1843,22 +1925,40 @@ export function SnowstormManorGame({
     };
 
     const onBlur = () => {
+      windowBlurredRef.current = true;
       liveRef.current.keyLeft = false;
       liveRef.current.keyRight = false;
+    };
+
+    const onFocus = () => {
+      windowBlurredRef.current = false;
+    };
+
+    const onVisibilityChange = () => {
+      documentHiddenRef.current = document.hidden;
+      if (document.hidden) {
+        liveRef.current.keyLeft = false;
+        liveRef.current.keyRight = false;
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, [
     activeDeathId,
     activeMinigame,
     advanceBeat,
+    blurFocusedHudControl,
     closeHeaderDetails,
     exitConfirmOpen,
     handleConfirmReturnToLobby,
@@ -1866,6 +1966,7 @@ export function SnowstormManorGame({
     handleDrinkPoisonWine,
     handleExitManor,
     handleRequestPuzzleHint,
+    hasExternalDialog,
     mobileMenuOpen,
     muted,
     showBacklog,
@@ -1879,17 +1980,32 @@ export function SnowstormManorGame({
     if (phase !== 'playing') return;
     let rafId = 0;
     let lastTime = performance.now();
+    let chaseWasPaused = false;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const s = liveRef.current;
+      const chaseActive =
+        s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
+      const chasePaused =
+        document.hidden ||
+        documentHiddenRef.current ||
+        windowBlurredRef.current ||
+        (chaseActive && hasExternalDialog());
+      if (chasePaused) {
+        chaseWasPaused = true;
+        lastTime = now;
+      } else if (chaseWasPaused) {
+        chaseWasPaused = false;
+        lastTime = now;
+      }
+      const dt = chasePaused
+        ? 0
+        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       const tSec = now / 1000;
-      const s = liveRef.current;
       const room = MANOR_ROOMS[s.roomId];
 
       // 1. Player movement & hop arc (panic sprint boost when fleeing a chase!)
-      const chaseActive =
-        s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const moveSpeed = chaseActive ? 215 : 176;
       const walkSpeed = chaseActive ? 225 : 192;
       let moveDir = 0;
@@ -2016,9 +2132,13 @@ export function SnowstormManorGame({
         s.horrorIntensity = targetHorror;
       }
       stepCinematicCamera(s.cinematicCam, dt);
-      if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
+      if (!chasePaused && stageModeRef.current === 'explore' && !modalOpenRef.current) {
         const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, 246, s.roomId);
         if (chaseRes === 'caught') {
+          if (caskRevealTimerRef.current !== null) {
+            window.clearTimeout(caskRevealTimerRef.current);
+            caskRevealTimerRef.current = null;
+          }
           cancelCinematicShot(s.cinematicCam);
           s.walkTargetX = null;
           s.keyLeft = false;
@@ -2242,6 +2362,7 @@ export function SnowstormManorGame({
   }, [
     character,
     enterRoom,
+    hasExternalDialog,
     openPoisonWinePrompt,
     phase,
     playerDisplayName,
@@ -2460,12 +2581,15 @@ export function SnowstormManorGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (modalOpenRef.current) return;
+    blurFocusedHudControl();
+    if (modalOpenRef.current || finaleTimerRef.current !== null) return;
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
       return;
     }
+
+    if (liveRef.current.dawnAnimating) return;
 
     const pt = getCanvasCoords(e);
     if (!pt) return;
@@ -2916,7 +3040,7 @@ export function SnowstormManorGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -3057,7 +3181,7 @@ export function SnowstormManorGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
@@ -3368,12 +3492,7 @@ export function SnowstormManorGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-                  resetHorrorChase(liveRef.current.chase, false);
-                  setActiveMinigame(null);
-                  setShowBacklog(false);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3491,7 +3610,7 @@ export function SnowstormManorGame({
                     : {
                         left: `${bubbleLeftPct}%`,
                         bottom: `${bubbleBottomPct}%`,
-                        transform: 'translateX(-50%)',
+                        transform: `translateX(-${bubbleLeftPct}%)`,
                         maxWidth: 'min(340px, 66cqw)',
                         minWidth: 'min(164px, 38cqw)',
                       }
@@ -3503,7 +3622,14 @@ export function SnowstormManorGame({
                       ? 'border-sky-400/70 bg-[#10182d]/95 text-sky-100'
                       : 'border-[#593318] bg-[#fffbeb]/97 text-[#29170a]'
                   }`}
-                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                  style={{
+                    fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                    lineHeight: 1.4,
+                    maxHeight:
+                      isNarratorBeat || !bubbleAnchor
+                        ? '64cqh'
+                        : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                  }}
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
@@ -3543,7 +3669,10 @@ export function SnowstormManorGame({
                   </div>
                 </div>
                 {!isNarratorBeat && bubbleAnchor && (
-                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]" />
+                  <div
+                    className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#593318] bg-[#fffbeb]"
+                    style={{ left: `${bubbleLeftPct}%` }}
+                  />
                 )}
               </div>
             )}
@@ -3986,15 +4115,7 @@ export function SnowstormManorGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      resetHorrorChase(liveRef.current.chase, false);
-                      setActiveMinigame(null);
-                      setShowBacklog(false);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">

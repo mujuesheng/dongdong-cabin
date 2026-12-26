@@ -578,6 +578,28 @@ export function MidnightZooGame({
     [currentZone, nearbyHotspotId]
   );
 
+  const getFocusedHudControl = useCallback((): HTMLElement | null => {
+    const root = rootRef.current;
+    const active = document.activeElement as HTMLElement | null;
+    if (!root || !active || active === document.body || !root.contains(active)) {
+      return null;
+    }
+    if (
+      active.tagName === 'INPUT' ||
+      active.tagName === 'TEXTAREA' ||
+      active.tagName === 'SELECT' ||
+      active.isContentEditable ||
+      Boolean(active.closest('[role="dialog"]'))
+    ) {
+      return null;
+    }
+    return active.closest<HTMLElement>('button, a[href], summary, [role="button"]');
+  }, []);
+
+  const blurFocusedHudControl = useCallback(() => {
+    getFocusedHudControl()?.blur();
+  }, [getFocusedHudControl]);
+
   const clearTimers = useCallback(() => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -650,7 +672,7 @@ export function MidnightZooGame({
     return () => {
       unsubBgm();
       clearTimers();
-      bgmPlayerRef.current?.stop(0.15);
+      bgmPlayerRef.current?.dispose(0.15);
       bgmPlayerRef.current = null;
       stopInstanceAmbient(0.3);
       setInstanceAmbientMuted(worldBgmEngine.getStatus().muted);
@@ -763,6 +785,13 @@ export function MidnightZooGame({
       nextZoneId: ZooZoneId,
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
+      if (
+        stageModeRef.current === 'cutscene' ||
+        finaleTimerRef.current !== null ||
+        liveRef.current.dawnAnimating
+      ) {
+        return;
+      }
       const target = ZOO_ZONES[nextZoneId];
       if (target.lockedUntilFiveClues && !staffRoomUnlockedRef.current) {
         if (!muted) horrorAudio.playMetalClank();
@@ -822,10 +851,15 @@ export function MidnightZooGame({
   );
 
   const handleConfirmReturnToLobby = useCallback(() => {
-    setExitConfirmOpen(false);
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
+    liveRef.current.dawnAnimating = false;
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
+    setExitConfirmOpen(false);
     setActiveMinigameId(null);
+    setActiveDeathId(null);
     pendingMinigameHotspotRef.current = null;
     setShowBacklog(false);
     setShowNotebook(false);
@@ -837,6 +871,10 @@ export function MidnightZooGame({
   const startExploration = useCallback(
     (resetSession: boolean) => {
       clearTimers();
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
       setExitConfirmOpen(false);
       const loaded = loadMidnightZooSave();
       setSave(loaded);
@@ -979,7 +1017,17 @@ export function MidnightZooGame({
 
   // ---- Launch Sunrise Opening Truth Finale (6/6 Clues Complete!) ----
   const startSunriseFinale = useCallback(() => {
+    if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+    headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+      d.removeAttribute('open');
+    });
     setExitConfirmOpen(false);
+    setShowNotebook(false);
+    setShowBacklog(false);
+    setMobileMenuOpen(false);
+    setActiveMinigameId(null);
+    setActiveDeathId(null);
+    pendingMinigameHotspotRef.current = null;
     const s = liveRef.current;
     const preservedOtherworld = s.otherworld;
     cancelCinematicShot(s.cinematicCam);
@@ -1044,6 +1092,18 @@ export function MidnightZooGame({
 
     finaleTimerRef.current = window.setTimeout(() => {
       finaleTimerRef.current = null;
+      cancelCinematicShot(liveRef.current.cinematicCam);
+      headerRef.current?.querySelectorAll('details[open]').forEach((d) => {
+        d.removeAttribute('open');
+      });
+      setExitConfirmOpen(false);
+      setShowNotebook(false);
+      setShowBacklog(false);
+      setMobileMenuOpen(false);
+      setActiveMinigameId(null);
+      setActiveDeathId(null);
+      pendingMinigameHotspotRef.current = null;
+      liveRef.current.dawnAnimating = false;
       setPhase('ending');
     }, 950);
   }, [onCleared, shiftZooOtherworld]);
@@ -1708,16 +1768,21 @@ export function MidnightZooGame({
           });
           return;
         }
-        if (activeDeathId !== null || liveRef.current.dawnAnimating) return;
+        if (
+          activeDeathId !== null ||
+          (phaseRef.current === 'playing' && liveRef.current.dawnAnimating)
+        ) {
+          return;
+        }
+        if (activeMinigameId !== null) return;
         if (showBacklog) {
           e.preventDefault();
           setShowBacklog(false);
           return;
         }
-        if (activeMinigameId !== null) return;
-        if (mobileMenuOpen) {
+        if (exitConfirmOpen) {
           e.preventDefault();
-          setMobileMenuOpen(false);
+          setExitConfirmOpen(false);
           return;
         }
         if (showNotebook) {
@@ -1725,15 +1790,15 @@ export function MidnightZooGame({
           setShowNotebook(false);
           return;
         }
+        if (mobileMenuOpen) {
+          e.preventDefault();
+          setMobileMenuOpen(false);
+          return;
+        }
         const openHeaderDetails = headerRef.current?.querySelectorAll('details[open]');
         if (openHeaderDetails && openHeaderDetails.length > 0) {
           e.preventDefault();
           openHeaderDetails.forEach((d) => d.removeAttribute('open'));
-          return;
-        }
-        if (exitConfirmOpen) {
-          e.preventDefault();
-          setExitConfirmOpen(false);
           return;
         }
         if (phaseRef.current === 'playing') {
@@ -1816,8 +1881,24 @@ export function MidnightZooGame({
 
       if (modalOpenRef.current) return;
 
+      const hudControlFocused = Boolean(getFocusedHudControl());
+      if (
+        e.key === ' ' ||
+        e.key === 'a' ||
+        e.key === 'A' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'd' ||
+        e.key === 'D' ||
+        e.key === 'ArrowRight'
+      ) {
+        blurFocusedHudControl();
+      }
+
       if (stageModeRef.current === 'cutscene') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') {
@@ -1839,7 +1920,10 @@ export function MidnightZooGame({
         s.pendingHotspotId = null;
         s.pendingExitZone = null;
       } else if (e.key === 'e' || e.key === 'E' || e.key === ' ' || e.key === 'Enter') {
-        if ((e.key === ' ' || e.key === 'Enter') && inInteractiveControl) {
+        if (e.key === 'Enter' && inInteractiveControl) {
+          return;
+        }
+        if (e.key === ' ' && inInteractiveControl && !hudControlFocused) {
           return;
         }
         e.preventDefault();
@@ -1891,8 +1975,10 @@ export function MidnightZooGame({
     activeDeathId,
     activeMinigameId,
     advanceBeat,
+    blurFocusedHudControl,
     closeHeaderDetails,
     exitConfirmOpen,
+    getFocusedHudControl,
     handleConfirmReturnToLobby,
     handleExitZoo,
     handleRequestHint,
@@ -2366,12 +2452,16 @@ export function MidnightZooGame({
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (modalOpenRef.current) return;
+    if (modalOpenRef.current || finaleTimerRef.current !== null) return;
+    closeHeaderDetails();
+    blurFocusedHudControl();
 
     if (stageModeRef.current === 'cutscene') {
       advanceBeat();
       return;
     }
+
+    if (liveRef.current.dawnAnimating) return;
 
     const pt = getCanvasCoords(e);
     if (!pt) return;
@@ -2812,7 +2902,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           {/* Header with Prominent Top-Left 返回 Button */}
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
@@ -2953,7 +3043,7 @@ export function MidnightZooGame({
       >
         <KoiParticleOverlay ref={koiRef} />
 
-        <div className="px-modal max-h-[96%] w-full max-w-2xl">
+        <div data-no-fullscreen="true" className="px-modal max-h-[96%] w-full max-w-2xl">
           <div className="px-modal-head flex-nowrap">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
@@ -3241,12 +3331,7 @@ export function MidnightZooGame({
                 type="button"
                 onClick={(e) => {
                   e.currentTarget.closest('details')?.removeAttribute('open');
-                  clearTimers();
-                  cancelCinematicShot(liveRef.current.cinematicCam);
-                  setActiveMinigameId(null);
-                  pendingMinigameHotspotRef.current = null;
-                  setShowBacklog(false);
-                  setPhase('lobby');
+                  handleConfirmReturnToLobby();
                 }}
                 className="px-btn !justify-start !text-xs"
               >
@@ -3385,7 +3470,7 @@ export function MidnightZooGame({
                     : {
                         left: `${bubbleLeftPct}%`,
                         bottom: `${bubbleBottomPct}%`,
-                        transform: 'translateX(-50%)',
+                        transform: `translateX(-${bubbleLeftPct}%)`,
                         maxWidth: 'min(340px, 66cqw)',
                         minWidth: 'min(164px, 38cqw)',
                       }
@@ -3397,7 +3482,14 @@ export function MidnightZooGame({
                       ? 'border-sky-400/70 bg-[#0d1934]/95 text-sky-100'
                       : 'border-[#1e3a5f] bg-[#f8fafc]/97 text-[#0f172a]'
                   }`}
-                  style={{ fontSize: 'clamp(10px, 1.85cqw, 12.5px)', lineHeight: 1.4 }}
+                  style={{
+                    fontSize: 'clamp(10px, 1.85cqw, 12.5px)',
+                    lineHeight: 1.4,
+                    maxHeight:
+                      isNarratorBeat || !bubbleAnchor
+                        ? '64cqh'
+                        : `min(64cqh, ${Math.max(46, 94 - bubbleBottomPct)}cqh)`,
+                  }}
                 >
                   <div className="flex items-start gap-2.5">
                     <StorySpeakerPortrait
@@ -3437,7 +3529,10 @@ export function MidnightZooGame({
                   </div>
                 </div>
                 {!isNarratorBeat && bubbleAnchor && (
-                  <div className="mx-auto -mt-0.5 h-2 w-2 rotate-45 border-r-2 border-b-2 border-[#1e3a5f] bg-[#f8fafc]" />
+                  <div
+                    className="pointer-events-none relative -mt-1 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-[#1e3a5f] bg-[#f8fafc]"
+                    style={{ left: `${bubbleLeftPct}%` }}
+                  />
                 )}
               </div>
             )}
@@ -3905,15 +4000,7 @@ export function MidnightZooGame({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      clearTimers();
-                      cancelCinematicShot(liveRef.current.cinematicCam);
-                      setActiveMinigameId(null);
-                      pendingMinigameHotspotRef.current = null;
-                      setShowBacklog(false);
-                      setPhase('lobby');
-                    }}
+                    onClick={handleConfirmReturnToLobby}
                     className="px-btn !justify-start"
                   >
                     <span className="inline-flex items-center gap-1">

@@ -123,23 +123,6 @@ interface ActiveTrickPlayback {
   durationMs: number;
 }
 
-function exitActiveModalFullscreen(): boolean {
-  if (typeof document === 'undefined') return false;
-  const fsModals = Array.from(
-    document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
-  ).filter((el) => el.getClientRects().length > 0);
-  const topFs = fsModals[fsModals.length - 1];
-  if (!topFs) return false;
-  topFs.removeAttribute('data-px-fullscreen');
-  const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-  fsBtn?.setAttribute('aria-pressed', 'false');
-  soundEngine.playClick();
-  window.requestAnimationFrame(() => {
-    window.dispatchEvent(new Event('resize'));
-  });
-  return true;
-}
-
 interface DailyPetMoodDef {
   readonly id: 'energetic' | 'cuddly' | 'foodie' | 'sunbathing';
   readonly label: string;
@@ -450,6 +433,9 @@ export function PetCareModal({
     kind: PetTrickAnimationKind;
   } | null>(null);
 
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<FloatingParticle[]>([]);
   const celebrateUntilRef = useRef<number>(0);
@@ -591,20 +577,77 @@ export function PetCareModal({
     return () => window.clearInterval(timer);
   }, [open, homemadeCooldownUntil]);
 
-  // Fullscreen-first ESC key handling (guarded against IME, repeat & modifier chords)
+  // Topmost-dialog guarded, input-blur & fullscreen-first ESC key handling (guarded against IME, repeat & modifier chords)
   useEffect(() => {
     if (!open) return;
+
+    const isTopmostDialog = (): boolean => {
+      const ownDialog =
+        dialogRootRef.current ??
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        null;
+      if (!ownDialog) return true;
+      const getEffectiveZ = (el: HTMLElement): number => {
+        let cur: HTMLElement | null = el;
+        let effectiveZ = 0;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+          if (Number.isFinite(z)) effectiveZ = z;
+          cur = cur.parentElement;
+        }
+        return effectiveZ;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"]')
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
+      const ownIdx = allDialogs.indexOf(ownDialog);
+      if (ownIdx < 0) return true;
+      const ownZ = getEffectiveZ(ownDialog);
+      return !allDialogs.some((other, idx) => {
+        if (other === ownDialog) return false;
+        const otherZ = getEffectiveZ(other);
+        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+      });
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+      if (!isTopmostDialog()) return;
       if (
         event.key === 'Escape' &&
         !event.altKey &&
         !event.ctrlKey &&
         !event.metaKey
       ) {
-        if (exitActiveModalFullscreen()) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (
+          activeEl &&
+          (activeEl instanceof HTMLInputElement ||
+            activeEl instanceof HTMLTextAreaElement ||
+            activeEl instanceof HTMLSelectElement ||
+            activeEl.isContentEditable)
+        ) {
           event.preventDefault();
           event.stopPropagation();
+          activeEl.blur();
+          return;
+        }
+        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
+          event.preventDefault();
+          event.stopPropagation();
+          modalRef.current.removeAttribute('data-px-fullscreen');
+          modalRef.current
+            .querySelector<HTMLButtonElement>('.px-fullscreen-btn')
+            ?.setAttribute('aria-pressed', 'false');
+          soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -1121,16 +1164,26 @@ export function PetCareModal({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       className="pixel-ui-scope fixed inset-0 z-50 flex items-center justify-center bg-[#140b06]/82 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
+          soundEngine.playClick();
+          onClose();
+        }
       }}
       role="dialog"
       aria-modal="true"
       aria-label="萌宠亲密度养成与羁绊小屋"
     >
       <div
+        ref={modalRef}
         className="px-modal max-h-[96dvh] w-full max-w-5xl !bg-[#f6e6c4]"
         onClick={(e) => e.stopPropagation()}
       >

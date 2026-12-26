@@ -253,8 +253,8 @@ const LIVING_BOXES: HotspotBox[] = [
   { id: 'mirror', label: '换装魔镜', x: 190, y: 40, w: 44, h: 52, tx: 212, ty: 44, walkX: 212, walkY: 226 },
   { id: 'desk', label: EDITION.hasStudyFeatures ? '书桌·笔记' : '书桌·手账', x: 170, y: 110, w: 88, h: 98, tx: 212, ty: 94, walkX: 212, walkY: 218 },
   { id: 'window', label: '切换天气', x: 250, y: 44, w: 96, h: 78, tx: 298, ty: 44, walkX: 298, walkY: 220 },
-  { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 384, walkY: 224 },
-  { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 384, walkY: 224 },
+  { id: 'board', label: '布告栏', x: 354, y: 42, w: 68, h: 46, tx: 388, ty: 44, walkX: 408, walkY: 222 },
+  { id: 'fireplace', label: '暖心壁炉', x: 348, y: 96, w: 80, h: 100, tx: 388, ty: 88, walkX: 376, walkY: 224 },
   { id: 'toLoft', label: '上二楼阁楼', x: 446, y: 20, w: 60, h: 180, tx: 476, ty: 68, walkX: 476, walkY: 228 },
   { id: 'lamp', label: '台灯', x: 514, y: 74, w: 38, h: 128, tx: 528, ty: 114, walkX: 508, walkY: 236 },
   { id: 'mural', label: '像素挂画 · 点击创作', x: 544, y: 34, w: 62, h: 52, tx: 575, ty: 42, walkX: 512, walkY: 256 },
@@ -993,9 +993,16 @@ export function PixelRoomInterior({
     setResting(false);
     setDialogue(null);
     setObservatoryOpen(false);
+    setChestModalOpen(false);
+    setJournalOpen(false);
+    setActiveModal(null);
+    setCsDialogOpen(false);
+    setDdDialogOpen(false);
     setEmotePickerOpen(false);
     setHoveredId(null);
     setNearbyId(null);
+    teaSteamUntilRef.current = 0;
+    teaBonusToastUntilRef.current = 0;
     pendingActionRef.current = null;
     activeActionRef.current = null;
     setActiveAction(null);
@@ -1302,7 +1309,7 @@ export function PixelRoomInterior({
         } else if (onOpenArcade) {
           onOpenArcade();
         } else {
-          setActiveModal('games');
+          setJournalOpen(true);
         }
         break;
       case 'window':
@@ -1769,13 +1776,21 @@ export function PixelRoomInterior({
     const isTitleScreenOpen = () =>
       typeof document !== 'undefined' &&
       document.documentElement.dataset.titleScreenOpen === 'true';
+    const isElementVisible = (el: Element): boolean => {
+      if (!(el instanceof HTMLElement)) return true;
+      if (el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    };
     const hasExternalDialog = () =>
       typeof document !== 'undefined' &&
-      Array.from(document.querySelectorAll('[role="dialog"]')).some(
-        (el) => !el.hasAttribute('data-room-inline-dialog')
-      );
+      Array.from(
+        document.querySelectorAll('[role="dialog"], [data-gamepad-scope="modal"]')
+      ).some((el) => !el.hasAttribute('data-room-inline-dialog') && isElementVisible(el));
 
-    const onEscapeCapture = (e: KeyboardEvent) => {
+    const onEscape = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key !== 'Escape' || e.defaultPrevented || isTitleScreenOpen()) return;
       // Let any higher-level external modal (e.g. WorldMap, Pause, Settings, Kitchen) handle Escape itself
@@ -1786,55 +1801,46 @@ export function PixelRoomInterior({
 
       if (h.observatoryOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setObservatoryOpen(false);
         return;
       }
       if (h.csDialogOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setCsDialogOpen(false);
         return;
       }
       if (h.ddDialogOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setDdDialogOpen(false);
         return;
       }
       if (h.mobileMenuOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setMobileMenuOpen(false);
         return;
       }
       if (h.chestModalOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setChestModalOpen(false);
         return;
       }
       if (h.journalOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setJournalOpen(false);
         return;
       }
       if (h.dialogue) {
         e.preventDefault();
-        e.stopPropagation();
         setDialogue(null);
         return;
       }
       if (h.emotePickerOpen) {
         e.preventDefault();
-        e.stopPropagation();
         setEmotePickerOpen(false);
         return;
       }
       if (h.resting || activeActionRef.current) {
         e.preventDefault();
-        e.stopPropagation();
         soundEngine.playClick();
         if (h.resting) {
           setResting(false);
@@ -1871,7 +1877,7 @@ export function PixelRoomInterior({
         h.csDialogOpen ||
         h.ddDialogOpen ||
         h.mobileMenuOpen ||
-        (typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]')))
+        hasExternalDialog()
       ) {
         return;
       }
@@ -1925,13 +1931,13 @@ export function PixelRoomInterior({
         clearGamepadDirs();
       }
     };
-    window.addEventListener('keydown', onEscapeCapture, true);
+    window.addEventListener('keydown', onEscape, false);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', clearHeldKeys);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      window.removeEventListener('keydown', onEscapeCapture, true);
+      window.removeEventListener('keydown', onEscape, false);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clearHeldKeys);
@@ -3409,7 +3415,7 @@ export function PixelRoomInterior({
                     <span>游艺厅</span>
                   </button>
                 )}
-                {onOpenGaokaoAcademy && (
+                {EDITION.hasStudyFeatures && onOpenGaokaoAcademy && (
                   <button
                     type="button"
                     onClick={() => {
@@ -4062,6 +4068,7 @@ export function PixelRoomInterior({
       {dialogue && (
         <div
           data-gamepad-scope="modal"
+          data-room-inline-dialog="dialogue"
           onClick={() => setDialogue(null)}
           className="stardew-wood fixed top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] right-[max(0.75rem,var(--safe-right))] left-[max(0.75rem,var(--safe-left))] z-30 mx-auto max-w-lg cursor-pointer px-3 py-2 sm:top-[max(5.75rem,calc(var(--safe-top)+5.5rem))] sm:right-[max(1rem,var(--safe-right))] sm:left-[max(1rem,var(--safe-left))] sm:px-3.5 sm:py-2.5"
         >
@@ -4645,8 +4652,8 @@ export function PixelRoomInterior({
                   const reward = claimDailyActivityReward('cuicuisha_cuddle' as DailyCozyActivityId, 15, 1);
                   setCsCuddleNote(
                     reward.granted
-                      ? `脆脆鲨开心地摇着浪花大尾巴抱住了东东！（每日贴贴奖励 +${reward.coinsEarned} 蜜罐币）`
-                      : '脆脆鲨眯起星空蓝眼睛蹭了蹭东东的脸颊，右耳的小蓝铃铛叮当作响～'
+                      ? `脆脆鲨开心地摇着浪花大尾巴抱住了你！（每日贴贴奖励 +${reward.coinsEarned} 蜜罐币）`
+                      : '脆脆鲨眯起星空蓝眼睛蹭了蹭你的脸颊，右耳的小蓝铃铛叮当作响～'
                   );
                 }}
                 className="px-btn px-btn-accent inline-flex flex-1 items-center justify-center gap-1.5 border-2 border-[#5C3B22] bg-[#FDE08D] px-3 py-2 text-xs font-black text-[#3B210E] hover:bg-[#FCD34D]"

@@ -694,6 +694,7 @@ export function InstructorUpgradeModal({
   const modalContent = (
     <div
       ref={dialogRootRef}
+      data-dungeon-internal-dialog="true"
       role="dialog"
       aria-modal="true"
       aria-label="柯基教官 天赋特训营"

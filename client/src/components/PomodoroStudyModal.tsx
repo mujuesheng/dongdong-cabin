@@ -882,6 +882,7 @@ export function PomodoroStudyModal({
   const completedRef = useRef<boolean>(false);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const synthRef = useRef<StudyAmbientSynth | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const todoInputRef = useRef<HTMLInputElement | null>(null);
@@ -936,7 +937,9 @@ export function PomodoroStudyModal({
   useEffect(() => {
     if (open) {
       setCoins(getTownHoneyCoins());
-      setPersisted(loadPomodoroState());
+      const loaded = loadPomodoroState();
+      persistedRef.current = loaded;
+      setPersisted(loaded);
     } else {
       endAtRef.current = null;
       completedRef.current = false;
@@ -1007,31 +1010,32 @@ export function PomodoroStudyModal({
 
       const todayKey = getTodayDateKey();
       const isQuickDemo = completedPreset.id === 'quick10s';
+      const prev = persistedRef.current;
       const quickDemoAlreadyRewarded =
-        isQuickDemo && persistedRef.current.quickDemoRewardedDate === todayKey;
+        isQuickDemo && prev.quickDemoRewardedDate === todayKey;
 
-      let updatedCoins = getTownHoneyCoins();
       const coinsAwarded =
         !completedPreset.isBreak && !quickDemoAlreadyRewarded ? completedPreset.rewardCoins : 0;
 
+      // Persist session credit synchronously BEFORE awarding coins
+      if (!completedPreset.isBreak && !quickDemoAlreadyRewarded) {
+        const next: PomodoroPersistState = {
+          ...prev,
+          totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
+          completedSessions: prev.completedSessions + 1,
+          todayDate: todayKey,
+          todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
+          quickDemoRewardedDate: isQuickDemo ? todayKey : prev.quickDemoRewardedDate,
+        };
+        persistedRef.current = next;
+        savePomodoroState(next);
+        setPersisted(next);
+      }
+
+      let updatedCoins = getTownHoneyCoins();
       if (coinsAwarded > 0) {
         updatedCoins = addTownHoneyCoins(coinsAwarded);
         setCoins(updatedCoins);
-      }
-
-      if (!completedPreset.isBreak && !quickDemoAlreadyRewarded) {
-        setPersisted((prev) => {
-          const next: PomodoroPersistState = {
-            ...prev,
-            totalMinutes: prev.totalMinutes + completedPreset.creditMinutes,
-            completedSessions: prev.completedSessions + 1,
-            todayDate: todayKey,
-            todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
-            quickDemoRewardedDate: isQuickDemo ? todayKey : prev.quickDemoRewardedDate,
-          };
-          persistedRef.current = next;
-          return next;
-        });
       }
 
       if (completedPreset.isBreak) {
@@ -1098,9 +1102,11 @@ export function PomodoroStudyModal({
     };
 
     const intervalId = window.setInterval(tick, 250);
+    document.addEventListener('visibilitychange', tick);
 
     return () => {
       window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', tick);
       endAtRef.current = null;
     };
   }, [open, running]);
@@ -1116,11 +1122,54 @@ export function PomodoroStudyModal({
     onClose();
   }, [onClose]);
 
-  // Guarded Fullscreen-First ESC key handling (respects IME composition & editable inputs)
+  // Guarded Fullscreen-First ESC key handling (topmost effective-z dialog guard, IME & editable inputs)
   useEffect(() => {
     if (!open) return;
+
+    const getEffectiveZ = (el: HTMLElement): number => {
+      let cur: HTMLElement | null = el;
+      let outerZ = 0;
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+        if (Number.isFinite(z)) outerZ = z;
+        cur = cur.parentElement;
+      }
+      return outerZ;
+    };
+
+    const isTopmostDialog = (ownDialog: HTMLElement | null): boolean => {
+      if (!ownDialog) return true;
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
+        (el) => {
+          if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') {
+            return false;
+          }
+          const style = window.getComputedStyle(el);
+          return (
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            el.getClientRects().length > 0
+          );
+        }
+      );
+      if (dialogs.length <= 1) return true;
+      let topDialog = dialogs[0];
+      let topZ = getEffectiveZ(topDialog);
+      for (let i = 1; i < dialogs.length; i += 1) {
+        const z = getEffectiveZ(dialogs[i]);
+        if (z >= topZ) {
+          topZ = z;
+          topDialog = dialogs[i];
+        }
+      }
+      return topDialog === ownDialog || ownDialog.contains(topDialog);
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      const ownDialog =
+        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
+      if (!isTopmostDialog(ownDialog)) return;
       if (e.key !== 'Escape') return;
       const target = e.target as HTMLElement | null;
       const activeEl = document.activeElement as HTMLElement | null;
@@ -1731,7 +1780,12 @@ export function PomodoroStudyModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-1.5 sm:p-2"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current && e.target === e.currentTarget;
+        backdropDownRef.current = false;
+        if (shouldClose) {
           handleClose();
         }
       }}
