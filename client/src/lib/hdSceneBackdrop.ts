@@ -446,13 +446,24 @@ function getCompositedBackdropCanvas(
   const ch = mainImg.naturalHeight || 720;
   if (compositedBackdropCache.size >= MAX_COMPOSITED_BACKDROPS) {
     const oldest = compositedBackdropCache.keys().next().value;
-    if (oldest !== undefined) compositedBackdropCache.delete(oldest);
+    if (oldest !== undefined) {
+      const evicted = compositedBackdropCache.get(oldest);
+      if (evicted) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+      compositedBackdropCache.delete(oldest);
+    }
   }
   const off = document.createElement('canvas');
   off.width = cw;
   off.height = ch;
   const c = off.getContext('2d');
-  if (!c) return null;
+  if (!c) {
+    off.width = 0;
+    off.height = 0;
+    return null;
+  }
   c.imageSmoothingEnabled = false;
 
   if (hasLiveSky) {

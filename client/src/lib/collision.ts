@@ -80,7 +80,18 @@ export function hasLineOfSight(
   map: ZoneCollisionMap,
   step = 4
 ): boolean {
+  if (
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(x2) ||
+    !Number.isFinite(y2) ||
+    !Number.isFinite(step) ||
+    step <= 0
+  ) {
+    return false;
+  }
   const dist = Math.hypot(x2 - x1, y2 - y1);
+  if (!Number.isFinite(dist)) return false;
   if (dist <= step) return isPositionWalkable(x2, y2, map);
   const n = Math.ceil(dist / step);
   for (let i = 1; i <= n; i++) {
@@ -106,6 +117,16 @@ export function computeWalkPath(
   map: ZoneCollisionMap,
   cellSize = 8
 ): WalkPoint[] {
+  if (
+    !Number.isFinite(startX) ||
+    !Number.isFinite(startY) ||
+    !Number.isFinite(goalX) ||
+    !Number.isFinite(goalY)
+  ) {
+    return [];
+  }
+  const safeCell = Number.isFinite(cellSize) && cellSize > 0 ? cellSize : 8;
+
   const safeGoal = findNearestWalkable(goalX, goalY, map);
   if (!safeGoal) return [];
 
@@ -120,14 +141,14 @@ export function computeWalkPath(
   }
 
   const { bounds } = map;
-  const cols = Math.max(2, Math.ceil(bounds.w / cellSize));
-  const rows = Math.max(2, Math.ceil(bounds.h / cellSize));
+  const cols = Math.max(2, Math.ceil(bounds.w / safeCell));
+  const rows = Math.max(2, Math.ceil(bounds.h / safeCell));
   const total = cols * rows;
 
-  const toCol = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x - bounds.x) / cellSize)));
-  const toRow = (y: number) => Math.max(0, Math.min(rows - 1, Math.floor((y - bounds.y) / cellSize)));
-  const cellCenterX = (c: number) => bounds.x + Math.min(bounds.w - 1, c * cellSize + cellSize * 0.5);
-  const cellCenterY = (r: number) => bounds.y + Math.min(bounds.h - 1, r * cellSize + cellSize * 0.5);
+  const toCol = (x: number) => Math.max(0, Math.min(cols - 1, Math.floor((x - bounds.x) / safeCell)));
+  const toRow = (y: number) => Math.max(0, Math.min(rows - 1, Math.floor((y - bounds.y) / safeCell)));
+  const cellCenterX = (c: number) => bounds.x + Math.min(bounds.w - 1, c * safeCell + safeCell * 0.5);
+  const cellCenterY = (r: number) => bounds.y + Math.min(bounds.h - 1, r * safeCell + safeCell * 0.5);
 
   // Precompute cell walkability bitmap (compact Uint8Array, < 2KB)
   const walkable = new Uint8Array(total);
@@ -341,6 +362,12 @@ export function moveWithCollision(
   dy: number,
   map: ZoneCollisionMap
 ): { x: number; y: number; moved: boolean } {
+  if (!Number.isFinite(curX) || !Number.isFinite(curY)) {
+    return { x: map.bounds.x + 1, y: map.bounds.y + 1, moved: false };
+  }
+  dx = Number.isFinite(dx) ? dx : 0;
+  dy = Number.isFinite(dy) ? dy : 0;
+
   // Anti-stuck recovery: if currently inside a blocked box, smoothly eject toward nearest walkable spot!
   if (!isPositionWalkable(curX, curY, map)) {
     const safe = findNearestWalkable(curX, curY, map, 120);

@@ -607,6 +607,11 @@ export class WebGL2PixelEngine {
       } catch {
         // Ignore cleanup errors on lost or invalid context
       }
+      try {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } catch {
+        // Ignore unsupported extension
+      }
       this.sceneTex = null;
       this.vao = null;
       this.extractProg = null;

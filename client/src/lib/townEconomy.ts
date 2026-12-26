@@ -1621,7 +1621,8 @@ export type DailyCozyActivityId =
   | 'onsen_scrub'
   | 'landmark_fountain_wish'
   | 'landmark_gazebo_tea'
-  | 'landmark_arcade_trophy';
+  | 'landmark_arcade_trophy'
+  | 'k404_lounge_drink';
 
 export interface DailyActivityRewardResult {
   granted: boolean;
@@ -1639,6 +1640,35 @@ function getEconomyLocalDateStr(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
     now.getDate()
   ).padStart(2, '0')}`;
+}
+
+/**
+ * Read-only check for whether a daily cozy activity has already been claimed
+ * at least `dailyLimit` times today (default 1) without mutating localStorage.
+ */
+export function hasClaimedDailyActivityToday(
+  activityId: DailyCozyActivityId,
+  dailyLimit = 1
+): boolean {
+  const today = getEconomyLocalDateStr();
+  const safeLimit = Number.isFinite(dailyLimit) ? Math.max(1, Math.floor(dailyLimit)) : 1;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { date?: string; counts?: Record<string, number> };
+    if (
+      parsed?.date !== today ||
+      !parsed.counts ||
+      typeof parsed.counts !== 'object' ||
+      Array.isArray(parsed.counts)
+    ) {
+      return false;
+    }
+    return toSafeNonNegInt(parsed.counts[activityId], 0) >= safeLimit;
+  } catch {
+    return false;
+  }
 }
 
 /**

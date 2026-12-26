@@ -23,7 +23,7 @@ import {
 import {
   claimDailyActivityReward,
   getTownHoneyCoins,
-  type DailyCozyActivityId,
+  hasClaimedDailyActivityToday,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -1058,7 +1058,9 @@ export function K404LuxuryLoungeModal({
     drink: LoungeDrinkDef;
     rewarded: boolean;
   } | null>(null);
-  const [dailyRewardClaimed, setDailyRewardClaimed] = useState<boolean>(false);
+  const [dailyRewardClaimed, setDailyRewardClaimed] = useState<boolean>(() =>
+    hasClaimedDailyActivityToday('k404_lounge_drink')
+  );
   const [hoveredSpotId, setHoveredSpotId] = useState<LoungeHotspotDef['id'] | null>(null);
   const [nearbySpotId, setNearbySpotId] = useState<LoungeHotspotDef['id'] | null>(null);
   const [seatedSpot, setSeatedSpot] = useState<LoungeSeatId>(null);
@@ -1114,7 +1116,7 @@ export function K404LuxuryLoungeModal({
     celebrateUntilRef.current = performance.now() + 1800;
 
     const result = claimDailyActivityReward(
-      'k404_lounge_drink' as DailyCozyActivityId,
+      'k404_lounge_drink',
       12,
       1
     );
@@ -1280,7 +1282,7 @@ export function K404LuxuryLoungeModal({
         toastTimerRef.current = null;
       }
       if (loungePlayerRef.current) {
-        loungePlayerRef.current.stop(0.05);
+        loungePlayerRef.current.dispose(0.05);
         loungePlayerRef.current = null;
       }
     };
@@ -1304,6 +1306,7 @@ export function K404LuxuryLoungeModal({
   useEffect(() => {
     if (!open) return;
     setCoins(getTownHoneyCoins());
+    setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
     keysRef.current.clear();
     pathQueueRef.current = [];
     pendingSpotRef.current = null;
@@ -1317,29 +1320,44 @@ export function K404LuxuryLoungeModal({
     };
 
     const isTopmostDialog = (): boolean => {
+      const semanticSelector = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
       const ownDialog =
         dialogRootRef.current ??
-        modalRef.current?.closest<HTMLElement>('[role="dialog"]') ??
+        modalRef.current?.closest<HTMLElement>(semanticSelector) ??
+        modalRef.current ??
         null;
       if (!ownDialog) return true;
       const getEffectiveZ = (el: HTMLElement): number => {
         let cur: HTMLElement | null = el;
         let maxZ = 0;
         while (cur && cur !== document.body && cur !== document.documentElement) {
-          const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          const zStr = window.getComputedStyle(cur).zIndex;
+          if (zStr && zStr !== 'auto') {
+            const z = Number.parseInt(zStr, 10);
+            if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          }
           cur = cur.parentElement;
         }
         return maxZ;
       };
       const allDialogs = Array.from(
-        document.querySelectorAll<HTMLElement>('[role="dialog"]')
-      ).filter(
-        (el) =>
-          !el.hidden &&
-          el.getAttribute('aria-hidden') !== 'true' &&
-          el.getClientRects().length > 0
-      );
+        document.querySelectorAll<HTMLElement>(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+        )
+      ).filter((el) => {
+        if (!el.isConnected || el.hidden) return false;
+        if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+        if (
+          el.classList.contains('px-modal') &&
+          !el.matches(semanticSelector) &&
+          el.closest(semanticSelector)
+        ) {
+          return false;
+        }
+        const style = window.getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
       const ownIdx = allDialogs.indexOf(ownDialog);
       if (ownIdx < 0) return true;
       const ownZ = getEffectiveZ(ownDialog);
@@ -1351,10 +1369,9 @@ export function K404LuxuryLoungeModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (!isTopmostDialog()) return;
       if (e.key === 'Escape') {
-        if (e.defaultPrevented) return;
         const fsModal =
           modalRef.current?.getAttribute('data-px-fullscreen') === 'true'
             ? modalRef.current
@@ -1366,6 +1383,7 @@ export function K404LuxuryLoungeModal({
           const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
           fsBtn?.setAttribute('aria-pressed', 'false');
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
@@ -1436,14 +1454,14 @@ export function K404LuxuryLoungeModal({
       keysRef.current.delete(e.key.toLowerCase());
     };
 
-    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, false);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', clearHeldKeys);
     window.addEventListener('pointerup', clearHeldKeys);
     window.addEventListener('pointercancel', clearHeldKeys);
     return () => {
       keysRef.current.clear();
-      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown, false);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', clearHeldKeys);
       window.removeEventListener('pointerup', clearHeldKeys);
@@ -1641,10 +1659,16 @@ export function K404LuxuryLoungeModal({
       aria-modal="true"
       aria-label="K404 星穹豪华观景车厢"
       onPointerDown={(e) => {
-        backdropPointerDownRef.current = e.target === e.currentTarget;
+        backdropPointerDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
-        const shouldClose = backdropPointerDownRef.current && e.target === e.currentTarget;
+        const shouldClose =
+          backdropPointerDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
         backdropPointerDownRef.current = false;
         if (shouldClose) onClose();
       }}

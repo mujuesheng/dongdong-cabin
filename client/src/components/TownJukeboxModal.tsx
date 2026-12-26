@@ -258,16 +258,33 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   const selfDialog =
     modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
     modalEl;
-  const dialogs = Array.from(
+  const rawDialogs = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
     )
   );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
   if (dialogs.length <= 1) return true;
   let topDialog: HTMLElement | null = null;
   let topZ = -Infinity;
   for (const dlg of dialogs) {
-    if (dlg.getAttribute('aria-hidden') === 'true') continue;
+    if (
+      !dlg.isConnected ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
     const style = window.getComputedStyle(dlg);
     if (style.display === 'none' || style.visibility === 'hidden') continue;
     const z = getEffectiveDialogZIndex(dlg);
@@ -387,6 +404,7 @@ export function TownJukeboxModal({
   );
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgmStatusRef = useRef<WorldBgmStatus>(bgmStatus);
   const bgmVolumeRef = useRef<number>(bgmVolume);
@@ -412,7 +430,15 @@ export function TownJukeboxModal({
 
   // Subscribe to live World BGM status changes & sync volumes when opened
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      backdropDownRef.current = false;
+      if (sfxHintTimerRef.current !== null) {
+        window.clearTimeout(sfxHintTimerRef.current);
+        sfxHintTimerRef.current = null;
+      }
+      setSfxPreviewHint(null);
+      return;
+    }
     setBgmStatus(worldBgmEngine.getStatus());
     setBgmVolume(worldBgmEngine.getVolume());
     setAmbienceVolume(worldBgmEngine.getAmbienceVolume());
@@ -447,6 +473,7 @@ export function TownJukeboxModal({
     return () => {
       if (sfxHintTimerRef.current !== null) {
         window.clearTimeout(sfxHintTimerRef.current);
+        sfxHintTimerRef.current = null;
       }
     };
   }, []);
@@ -534,6 +561,8 @@ export function TownJukeboxModal({
             fsBtn.click();
           } else {
             modalEl.removeAttribute('data-px-fullscreen');
+            soundEngine.playClick();
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           }
           return;
         }
@@ -1117,7 +1146,19 @@ export function TownJukeboxModal({
       data-px-theme="cabin"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-3"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           handleClose();
         }
       }}

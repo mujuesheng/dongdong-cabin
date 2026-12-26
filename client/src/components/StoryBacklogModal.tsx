@@ -311,6 +311,64 @@ const TAG_META: Record<
 
 const QUICK_SCROLL_THRESHOLD = 8;
 const MAX_SPEAKER_CHIPS = 8;
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
+    }
+    cur = cur.parentElement;
+  }
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
+}
+
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
+  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const ownIdx = dialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownChain = getDialogZChain(ownDialog);
+  return !dialogs.some((other, idx) => {
+    if (other === ownDialog || other.contains(ownDialog)) return false;
+    if (ownDialog.contains(other)) return true;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
+}
 
 export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   open,
@@ -332,6 +390,7 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
     atBottom: true,
   });
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chapterAnchorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const pendingJumpChapterRef = useRef<string | null>(null);
@@ -342,6 +401,9 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
 
   // Play crisp paper page-turn SFX and re-sync persisted bookmarks whenever the backlog opens
   useEffect(() => {
+    if (!open) {
+      backdropDownRef.current = false;
+    }
     if (open && !prevOpenRef.current) {
       soundEngine.playPageTurn();
       setBookmarkedKeys(loadStoryBookmarks());
@@ -529,7 +591,8 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
       const inInput =
         target &&
@@ -551,6 +614,9 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
           window.requestAnimationFrame(() => {
             window.dispatchEvent(new Event('resize'));
           });
+          return;
+        }
+        if (document.fullscreenElement) {
           return;
         }
         e.preventDefault();
@@ -649,7 +715,12 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
       className="pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-2 sm:p-4"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
           e.stopPropagation();
           soundEngine.playClick();
           onClose();

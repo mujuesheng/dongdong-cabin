@@ -240,6 +240,53 @@ function buildHarmoniousMix(
   return { next, recipeIndex, label: recipe.label };
 }
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function RoomDecoratorModal({
   open,
   decor,
@@ -248,12 +295,14 @@ export function RoomDecoratorModal({
   unlockedStyles,
 }: RoomDecoratorModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const [lastRecipeIndex, setLastRecipeIndex] = useState<number | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<PresetUndoEntry[]>([]);
   const [isPeekPreview, setIsPeekPreview] = useState(false);
 
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!open) {
       setUndoStack([]);
       setStatusToast(null);
@@ -275,6 +324,7 @@ export function RoomDecoratorModal({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.defaultPrevented) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         if (isPeekPreview) {
           e.preventDefault();
@@ -292,6 +342,7 @@ export function RoomDecoratorModal({
             fsBtn.setAttribute('aria-pressed', 'false');
           }
           soundEngine.playClick();
+          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
           return;
         }
         e.preventDefault();
@@ -301,6 +352,15 @@ export function RoomDecoratorModal({
         return;
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && undoStack.length > 0) {
+        const target = e.target as HTMLElement | null;
+        if (
+          target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement ||
+          target instanceof HTMLSelectElement ||
+          Boolean(target?.isContentEditable)
+        ) {
+          return;
+        }
         e.preventDefault();
         handleUndoPreset();
       }
@@ -438,7 +498,18 @@ export function RoomDecoratorModal({
         isPeekPreview ? '!bg-transparent' : 'bg-black/60'
       }`}
       onMouseDown={(e) => {
-        if (e.target !== e.currentTarget) return;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldHandle =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (!shouldHandle) return;
         if (isPeekPreview) {
           soundEngine.playClick();
           setIsPeekPreview(false);

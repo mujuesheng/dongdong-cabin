@@ -80,6 +80,7 @@ import {
 } from '../lib/anomalyTrainData';
 import { isLighthouseMysteryCleared } from '../lib/lighthouseStoryScript';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { drawNb3Sprite, preloadNb3Sprites } from '../lib/nb3SpriteEngine';
@@ -461,17 +462,57 @@ function drawCoastalBrassBell(
   ctx.fillRect(cx + 2, by + 12, 3, 2);
 }
 
-function playGentleRailRhythm() {
-  if (typeof window === 'undefined') return;
+function isVisibleDialogElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
+  if (el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
+  );
+}
+
+function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
+  if (e.detail > 0) {
+    e.currentTarget.blur();
+  }
+}
+
+function blurFocusedSceneButton(root?: HTMLElement | null): void {
+  const activeEl = document.activeElement;
+  if (!(activeEl instanceof HTMLElement)) return;
+  if (
+    activeEl.tagName === 'INPUT' ||
+    activeEl.tagName === 'TEXTAREA' ||
+    activeEl.tagName === 'SELECT' ||
+    activeEl.isContentEditable
+  ) {
+    return;
+  }
+  const btn = activeEl.closest('button, [role="button"]');
+  if (!(btn instanceof HTMLElement)) return;
+  if (!root || root.contains(btn) || btn.closest('.px-hud-bar')) {
+    btn.blur();
+  }
+}
+
+function playGentleRailRhythm(): () => void {
+  if (typeof window === 'undefined') return () => {};
   const vol = soundEngine.getEffectiveSfxVolume();
-  if (vol <= 0.01) return;
+  if (vol <= 0.01) return () => {};
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return () => {};
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
+    let closed = false;
     // Soft vintage rail "da-dum, da-dum" wooden track rhythm + gentle chime
     const beats = [0.05, 0.22, 0.65, 0.82, 1.25, 1.42, 1.85, 2.02];
     for (const offset of beats) {
@@ -487,11 +528,25 @@ function playGentleRailRhythm() {
       osc.start(now + offset);
       osc.stop(now + offset + 0.095);
     }
-    window.setTimeout(() => {
-      ctx.close().catch(() => {});
+    const closeSafely = () => {
+      if (closed) return;
+      closed = true;
+      try {
+        void ctx.close().catch(() => {});
+      } catch {
+        // Ignore already-closed AudioContext errors
+      }
+    };
+    const timerId = window.setTimeout(() => {
+      closeSafely();
     }, 2600);
+    return () => {
+      window.clearTimeout(timerId);
+      closeSafely();
+    };
   } catch {
     // Ignore autoplay-blocked audio context gracefully
+    return () => {};
   }
 }
 
@@ -512,6 +567,7 @@ export function PixelSeasideTown({
   onTakePhoto,
   equippedTitleLabel,
 }: PixelSeasideTownProps) {
+  const sceneRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
   const trainCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -851,7 +907,7 @@ export function PixelSeasideTown({
     if (!trainCutscene) return;
     const toSeaside = trainCutscene === 'arrival';
     const durationMs = toSeaside ? 2400 : 2000;
-    playGentleRailRhythm();
+    const stopRailAudio = playGentleRailRhythm();
     const start = performance.now();
     let rafId = 0;
 
@@ -863,7 +919,7 @@ export function PixelSeasideTown({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(2, 0, 0, 2, 0, 0);
-          renderScenicTrainWindow(ctx, p, toSeaside, skyModeRef.current);
+          renderScenicTrainWindow(ctx, p, toSeaside, skyModeRef.current, isPixelcoreReducedMotion());
         }
       }
       if (p < 1) {
@@ -881,7 +937,10 @@ export function PixelSeasideTown({
       }
     };
     rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      stopRailAudio();
+    };
   }, [trainCutscene, showToast]);
 
   // Dig a tide pool (usable both inside beachcomb modal and from scene)
@@ -1054,7 +1113,7 @@ export function PixelSeasideTown({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
-  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+  const hasExternalModalOpen = () => hasVisibleDialog();
 
   const isSceneClickBlocked = () =>
     Boolean(trainCutscene) ||
@@ -1067,6 +1126,7 @@ export function PixelSeasideTown({
 
   const handleHotspotClick = (spot: SeasideHotspotDef, immediate = false) => {
     if (isSceneClickBlocked()) return;
+    blurFocusedSceneButton(sceneRootRef.current);
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 56) {
@@ -1086,6 +1146,7 @@ export function PixelSeasideTown({
 
   const handleCameoClick = (cameo: SeasideCameoSpot) => {
     if (isSceneClickBlocked()) return;
+    blurFocusedSceneButton(sceneRootRef.current);
     const av = avatarRef.current;
     if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
       pathQueueRef.current = [];
@@ -1173,18 +1234,20 @@ export function PixelSeasideTown({
       avatarRef.current.moving = false;
       clearPendingPanelTimer();
     }
-    if (activePanel !== 'fishing' && biteTimerRef.current !== null) {
-      window.clearTimeout(biteTimerRef.current);
-      biteTimerRef.current = null;
+    if (activePanel !== 'fishing') {
+      if (biteTimerRef.current !== null) {
+        window.clearTimeout(biteTimerRef.current);
+        biteTimerRef.current = null;
+      }
+      setFishPhase((prev) => (prev === 'waiting' || prev === 'bite' ? 'idle' : prev));
+      setHookedFish(null);
     }
   }, [activePanel, cameoResult, k404LoungeOpen, trainCutscene, moreMenuOpen, emoteBarOpen, clearPendingPanelTimer]);
 
   // Keyboard movement + E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
     const hasOtherExternalDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]')
-      );
+      hasVisibleDialog('[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]');
     const isEditableElement = (el: HTMLElement | null): boolean =>
       Boolean(
         el &&
@@ -1212,6 +1275,7 @@ export function PixelSeasideTown({
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         fsModal.removeAttribute('data-px-fullscreen');
         const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1222,11 +1286,13 @@ export function PixelSeasideTown({
       if (cameoResultRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setCameoResult(null);
       } else if (trainCutsceneRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         const mode = trainCutsceneRef.current;
         setTrainCutscene(null);
@@ -1236,21 +1302,25 @@ export function PixelSeasideTown({
       } else if (activePanelRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setActivePanel(null);
       } else if (emoteBarOpenRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setEmoteBarOpen(false);
       } else if (moreMenuOpenRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setMoreMenuOpen(false);
       } else if (playerActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         clearPlayerActionRef.current();
       }
@@ -1273,7 +1343,7 @@ export function PixelSeasideTown({
         emoteBarOpenRef.current ||
         moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+        hasVisibleDialog()
       ) {
         keysRef.current.clear();
         return;
@@ -1287,6 +1357,7 @@ export function PixelSeasideTown({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        blurFocusedSceneButton(sceneRootRef.current);
         clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
@@ -1385,10 +1456,8 @@ export function PixelSeasideTown({
         return;
       }
 
-      const hasOtherExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some(
-        (el) => !el.closest('[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]')
+      const hasOtherExternalDialog = hasVisibleDialog(
+        '[data-seaside-inline-dialog="true"], [data-cameo-dialog="true"]'
       );
       if (hasOtherExternalDialog || k404LoungeOpenRef.current) {
         clearGamepadDirs();
@@ -1420,6 +1489,17 @@ export function PixelSeasideTown({
       if (activePanelRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
+          const fsModal = document.querySelector<HTMLElement>(
+            '[data-seaside-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+          );
+          if (fsModal) {
+            fsModal.removeAttribute('data-px-fullscreen');
+            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+            fsBtn?.setAttribute('aria-pressed', 'false');
+            soundEngine.playClick();
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+            return;
+          }
           soundEngine.playClick();
           setActivePanel(null);
         }
@@ -1542,7 +1622,7 @@ export function PixelSeasideTown({
         emoteBarOpenRef.current ||
         moreMenuOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+        hasVisibleDialog();
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -1967,9 +2047,7 @@ export function PixelSeasideTown({
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
       if (document.documentElement.dataset.titleScreenOpen === 'true') return;
-      const hasExternal = Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-seaside-inline-dialog="true"]')
-      );
+      const hasExternal = hasVisibleDialog('[data-seaside-inline-dialog="true"]');
       if (hasExternal) return;
       const targetEl = e.target as HTMLElement | null;
       if (
@@ -1998,6 +2076,7 @@ export function PixelSeasideTown({
   // Handle clicking walkable ground or pet on SVG
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (isSceneClickBlocked()) return;
+    blurFocusedSceneButton(sceneRootRef.current);
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -2150,6 +2229,7 @@ export function PixelSeasideTown({
 
   return (
     <div
+      ref={sceneRootRef}
       data-px-theme="seaside"
       className="game-no-select relative h-full w-full overflow-hidden bg-[#0c1d30]"
     >
@@ -2184,6 +2264,7 @@ export function PixelSeasideTown({
               className="cursor-pointer"
               onClick={() => {
                 if (isSceneClickBlocked()) return;
+                blurFocusedSceneButton(sceneRootRef.current);
                 soundEngine.playClick();
                 onCycleSky();
               }}
@@ -2396,6 +2477,7 @@ export function PixelSeasideTown({
               onClick={(e) => {
                 e.stopPropagation();
                 if (isSceneClickBlocked()) return;
+                blurFocusedSceneButton(sceneRootRef.current);
                 markSeasideSpotDiscovered('cafe');
                 soundEngine.playDoorOpen();
                 onChangeZone('seaside_cafe');
@@ -2442,6 +2524,7 @@ export function PixelSeasideTown({
               onClick={(e) => {
                 e.stopPropagation();
                 if (isSceneClickBlocked()) return;
+                blurFocusedSceneButton(sceneRootRef.current);
                 markSeasideSpotDiscovered('lighthouse');
                 soundEngine.playDoorOpen();
                 onChangeZone('lighthouse_interior');
@@ -2591,7 +2674,10 @@ export function PixelSeasideTown({
             {playerAction.secondaryLabel && (
               <button
                 type="button"
-                onClick={handleSecondaryAction}
+                onClick={(e) => {
+                  blurOnMouseClick(e);
+                  handleSecondaryAction();
+                }}
                 className="px-btn px-btn-accent"
               >
                 {playerAction.secondaryLabel}
@@ -2600,7 +2686,8 @@ export function PixelSeasideTown({
             {(playerAction.propId === 'fishing_pier' || playerAction.propId === 'fishing_pier_skip') && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  blurOnMouseClick(e);
                   soundEngine.playClick();
                   setFishTab('play');
                   setActivePanel('fishing');
@@ -2614,7 +2701,8 @@ export function PixelSeasideTown({
             {playerAction.durationMs === undefined && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  blurOnMouseClick(e);
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
@@ -2647,7 +2735,8 @@ export function PixelSeasideTown({
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -2660,7 +2749,10 @@ export function PixelSeasideTown({
 
           <button
             type="button"
-            onClick={() => handleReturnToStation(true)}
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              handleReturnToStation(true);
+            }}
             title="乘观景专列回森林车站"
             className="px-btn"
           >
@@ -2699,7 +2791,8 @@ export function PixelSeasideTown({
         <div className="px-hud-bar pointer-events-auto shrink-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               onCycleSky();
             }}
@@ -2715,7 +2808,8 @@ export function PixelSeasideTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
@@ -2729,7 +2823,8 @@ export function PixelSeasideTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               worldBgmEngine.unlock();
               if (onOpenJukebox) {
                 soundEngine.playClick();
@@ -2752,7 +2847,8 @@ export function PixelSeasideTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               setMoreMenuOpen((v) => !v);
             }}
@@ -3243,7 +3339,8 @@ export function PixelSeasideTown({
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    blurOnMouseClick(e);
                     soundEngine.playClick();
                     setFishTab((t) => (t === 'play' ? 'codex' : 'play'));
                   }}
@@ -3355,7 +3452,10 @@ export function PixelSeasideTown({
                       {fishPhase === 'bite' ? (
                         <button
                           type="button"
-                          onClick={handleReelIn}
+                          onClick={(e) => {
+                            blurOnMouseClick(e);
+                            handleReelIn();
+                          }}
                           className="px-btn px-btn-accent inline-flex items-center gap-1.5 px-8 py-2.5 text-sm"
                         >
                           <PixelUiIcon name="sparkle" size={14} />
@@ -3365,7 +3465,10 @@ export function PixelSeasideTown({
                         <button
                           type="button"
                           disabled={fishPhase === 'waiting'}
-                          onClick={handleCastFishingLine}
+                          onClick={(e) => {
+                            blurOnMouseClick(e);
+                            handleCastFishingLine();
+                          }}
                           className="px-btn px-btn-accent inline-flex items-center gap-1.5 px-7 py-2.5 text-sm disabled:opacity-55"
                         >
                           <PixelUiIcon name={fishPhase === 'waiting' ? 'clock' : 'play'} size={14} />

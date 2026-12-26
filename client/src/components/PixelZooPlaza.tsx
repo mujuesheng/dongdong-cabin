@@ -20,6 +20,7 @@ import {
 import { drawCachedFoliageCanopy, type FoliagePalette } from '../lib/pixelFoliageEngine';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
@@ -80,6 +81,45 @@ const ZOO_PLAZA_COLLISION: ZoneCollisionMap = {
   ],
 };
 
+function isVisibleDialogElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
+  if (el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
+  );
+}
+
+function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
+  if (e.detail > 0) {
+    e.currentTarget.blur();
+  }
+}
+
+function blurFocusedSceneButton(root?: HTMLElement | null): void {
+  const activeEl = document.activeElement;
+  if (!(activeEl instanceof HTMLElement)) return;
+  if (
+    activeEl.tagName === 'INPUT' ||
+    activeEl.tagName === 'TEXTAREA' ||
+    activeEl.tagName === 'SELECT' ||
+    activeEl.isContentEditable
+  ) {
+    return;
+  }
+  const btn = activeEl.closest('button, [role="button"]');
+  if (!(btn instanceof HTMLElement)) return;
+  if (!root || root.contains(btn) || btn.closest('.px-hud-bar')) {
+    btn.blur();
+  }
+}
+
 function p(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -98,7 +138,8 @@ function drawStoneLionStatue(
   baseY: number,
   facing: -1 | 1,
   t: number,
-  zooCleared: boolean
+  zooCleared: boolean,
+  reducedMotion = false
 ): void {
   const f = facing;
   const out = zooCleared ? '#524738' : '#0c111d';
@@ -191,8 +232,8 @@ function drawStoneLionStatue(
 
   if (!zooCleared) {
     // Eerie cold cyan / occasional crimson glowing eyes!
-    const crimsonFlash = Math.sin(t * 2.9 + facing * 1.3) > 0.87;
-    const glint = 0.62 + 0.38 * Math.sin(t * 3.1 + facing);
+    const crimsonFlash = !reducedMotion && Math.sin(t * 2.9 + facing * 1.3) > 0.87;
+    const glint = reducedMotion ? 0.78 : 0.62 + 0.38 * Math.sin(t * 3.1 + facing);
     const eyeCol = crimsonFlash
       ? `rgba(244, 63, 94, ${Math.min(1, glint + 0.12).toFixed(2)})`
       : `rgba(56, 189, 248, ${glint.toFixed(2)})`;
@@ -272,6 +313,8 @@ function drawMonumentalZooPlaza(
   zooCleared: boolean
 ): void {
   // When uncleared, the 00:04 curse locks the plaza in eternal oppressive midnight indigo!
+  const reducedMotion = isPixelcoreReducedMotion();
+  const animT = reducedMotion ? 0 : t;
   const effectiveSky: SkyMode = zooCleared ? skyMode : 'night';
   const isNight = effectiveSky === 'night';
   const isSunset = effectiveSky === 'sunset';
@@ -290,7 +333,7 @@ function drawMonumentalZooPlaza(
     // === TRUE 1:1 EXTRACTED MULTI-LAYER ZOO PLAZA SCENE GRAPH ===
     // L1: Independent top-left overhanging wisteria gently swaying in the breeze (zero sky dragging!)
     ctx.save();
-    ctx.transform(1, 0, Math.sin(t * 1.15) * 0.018, 1, 0, 0);
+    ctx.transform(1, 0, reducedMotion ? 0 : Math.sin(animT * 1.15) * 0.018, 1, 0, 0);
     drawModularSpriteBottom(
       ctx,
       'props',
@@ -304,18 +347,26 @@ function drawMonumentalZooPlaza(
 
     if (zooCleared) {
       // L2 (Purified): Gently fluttering festive bunting flags across the golden Zoo Gate arch
-      const buntX = Math.round(Math.sin(t * 1.9) * 1.1);
-      const buntY = Math.round(Math.sin(t * 2.5) * 0.6);
+      const buntX = reducedMotion ? 0 : Math.round(Math.sin(animT * 1.9) * 1.1);
+      const buntY = reducedMotion ? 0 : Math.round(Math.sin(animT * 2.5) * 0.6);
       drawModularSpriteBottom(ctx, 'props', 'ext_zoo_bunting', 322.5 + buntX, 126 + buntY, 162, 34.5);
       // L3: Independent iron streetlamps
       drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_l_day', 50.2, 291.5, 39.5, 200.5);
       drawModularSpriteBottom(ctx, 'buildings', 'ext_zoo_lamp_r_day', 621.8, 257, 34.5, 154.5);
     } else {
       // L2 (Cursed): Live flickering & glitch-buzzing neon pink "404" sign inside the locked iron arch!
-      const glitchCycle = t % 4.3;
-      const isFlicker = (glitchCycle > 3.6 && glitchCycle < 3.72) || (glitchCycle > 3.82 && glitchCycle < 3.88);
-      const neonAlpha = isFlicker ? 0.32 : 0.9 + Math.sin(t * 9.5) * 0.1;
-      const jitterX = isFlicker ? (Math.floor(t * 40) % 2 === 0 ? -1 : 1) : 0;
+      const glitchCycle = animT % 4.3;
+      const isFlicker =
+        !reducedMotion &&
+        ((glitchCycle > 3.6 && glitchCycle < 3.72) || (glitchCycle > 3.82 && glitchCycle < 3.88));
+      const neonAlpha = reducedMotion ? 0.85 : isFlicker ? 0.32 : 0.9 + Math.sin(animT * 9.5) * 0.1;
+      const jitterX = reducedMotion
+        ? 0
+        : isFlicker
+          ? Math.floor(animT * 40) % 2 === 0
+            ? -1
+            : 1
+          : 0;
       drawModularSpriteBottom(ctx, 'props', 'ext_zoo_neon_404', 322.2 + jitterX, 150, 107.5, 64, {
         alpha: neonAlpha,
       });
@@ -325,10 +376,10 @@ function drawMonumentalZooPlaza(
 
       // L4: Live creeping cyan-indigo abyssal mist rolling beneath the cursed 404 gate!
       for (let m = 0; m < 8; m++) {
-        const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+        const mp = (animT * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
         const dir = m % 2 === 0 ? 1 : -1;
-        const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
-        const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+        const mx = Math.round(320 + dir * mp * 124 + Math.sin(animT * 1.6 + m) * 10);
+        const my = Math.round(234 + (m % 3) * 7 + Math.sin(animT * 2 + m) * 2);
         const env = Math.sin(mp * Math.PI);
         const mw = 28 + (m % 3) * 14;
         p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
@@ -527,7 +578,7 @@ function drawMonumentalZooPlaza(
     // Recessed arched tower window with stone lintel & sill
     p(ctx, 53, 96, 42, 4, '#364156');
     p(ctx, 56, 100, 36, 46, '#090d16');
-    const towerFlicker = Math.sin(t * 9.2) > 0.82 ? '#64748b' : '#b45309';
+    const towerFlicker = !reducedMotion && Math.sin(animT * 9.2) > 0.82 ? '#64748b' : '#b45309';
     p(ctx, 59, 103, 30, 40, towerFlicker);
     p(ctx, 73, 103, 2, 40, '#141a29');
     p(ctx, 59, 122, 30, 2, '#141a29');
@@ -592,7 +643,7 @@ function drawMonumentalZooPlaza(
   drawPerimeterTrunk(612, 168);
 
   // Crisp 16-bit notched pixel trees framing the grand Zoo perimeter (dark nocturnal vs lush emerald!)
-  const sway = Math.sin(t * 1.4) * 1.5;
+  const sway = reducedMotion ? 0 : Math.sin(animT * 1.4) * 1.5;
   const oakPalette = zooCleared ? ZOO_PURIFIED_OAK_PALETTE : ZOO_OAK_PALETTE;
   drawCachedFoliageCanopy(ctx, { cx: 28, cy: 174, rx: 32, ry: 28, style: 'oak', palette: oakPalette, seed: 4041, swayX: sway });
   drawCachedFoliageCanopy(ctx, { cx: 132, cy: 164, rx: 30, ry: 26, style: 'oak', palette: oakPalette, seed: 4042, swayX: -sway });
@@ -643,10 +694,10 @@ function drawMonumentalZooPlaza(
     if (!zooCleared) {
       // Keep creeping ghostly cyan-indigo abyssal mist rolling out beneath the cursed 404 gate!
       for (let m = 0; m < 8; m++) {
-        const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+        const mp = (animT * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
         const dir = m % 2 === 0 ? 1 : -1;
-        const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
-        const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+        const mx = Math.round(320 + dir * mp * 124 + Math.sin(animT * 1.6 + m) * 10);
+        const my = Math.round(234 + (m % 3) * 7 + Math.sin(animT * 2 + m) * 2);
         const env = Math.sin(mp * Math.PI);
         const mw = 28 + (m % 3) * 14;
         p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
@@ -685,7 +736,7 @@ function drawMonumentalZooPlaza(
       }
       p(ctx, tx + 2, 84, 46, 5, 'rgba(6, 9, 18, 0.5)'); // eaves drop shadow
       // Dim flickering eerie lantern finial
-      const lf = Math.sin(t * 11 + tx) > 0.78 ? '#64748b' : '#d97706';
+      const lf = !reducedMotion && Math.sin(animT * 11 + tx) > 0.78 ? '#64748b' : '#d97706';
       p(ctx, tx + 21, 52, 8, 10, lf);
       p(ctx, tx + 23, 54, 4, 6, '#fde68a');
       // Dead dark creeping vines climbing up the gatehouse pillars!
@@ -742,10 +793,10 @@ function drawMonumentalZooPlaza(
     p(ctx, 441, 70, 3, 42, '#92400e');
 
     // Eerie Glitch Flicker & Horizontal Static Jitter on "404 午夜动物园"!
-    const glitchWave = Math.sin(t * 13.7) * Math.sin(t * 3.1);
-    const isGlitching = glitchWave > 0.82;
-    const jitterX = isGlitching ? Math.round(Math.sin(t * 67) * 3) : 0;
-    const flicker = Math.sin(t * 17) * Math.sin(t * 4.3) > 0.9 ? 0.38 : 1;
+    const glitchWave = Math.sin(animT * 13.7) * Math.sin(animT * 3.1);
+    const isGlitching = !reducedMotion && glitchWave > 0.82;
+    const jitterX = isGlitching ? Math.round(Math.sin(animT * 67) * 3) : 0;
+    const flicker = reducedMotion ? 0.85 : Math.sin(animT * 17) * Math.sin(animT * 4.3) > 0.9 ? 0.38 : 1;
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -825,10 +876,10 @@ function drawMonumentalZooPlaza(
 
     // Creeping ghostly cyan-indigo abyssal mist rolling out beneath the iron archway gate!
     for (let m = 0; m < 8; m++) {
-      const mp = (t * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
+      const mp = (animT * (0.24 + (m % 3) * 0.08) + m * 0.14) % 1;
       const dir = m % 2 === 0 ? 1 : -1;
-      const mx = Math.round(320 + dir * mp * 124 + Math.sin(t * 1.6 + m) * 10);
-      const my = Math.round(234 + (m % 3) * 7 + Math.sin(t * 2 + m) * 2);
+      const mx = Math.round(320 + dir * mp * 124 + Math.sin(animT * 1.6 + m) * 10);
+      const my = Math.round(234 + (m % 3) * 7 + Math.sin(animT * 2 + m) * 2);
       const env = Math.sin(mp * Math.PI);
       const mw = 28 + (m % 3) * 14;
       p(ctx, mx - mw / 2, my, mw, 5, `rgba(34, 211, 238, ${(0.24 * env).toFixed(2)})`);
@@ -912,7 +963,7 @@ function drawMonumentalZooPlaza(
       const frac = i / 14;
       const bx = Math.round(214 + frac * 212);
       const sag = Math.round(Math.sin(frac * Math.PI) * 18);
-      const swayY = Math.round(Math.sin(t * 3.4 + i * 0.7) * 1.2);
+      const swayY = reducedMotion ? 0 : Math.round(Math.sin(animT * 3.4 + i * 0.7) * 1.2);
       const by = 114 + sag + swayY;
       // Thin string segment
       p(ctx, bx - 7, by - 1, 15, 1, '#fef3c7');
@@ -951,7 +1002,7 @@ function drawMonumentalZooPlaza(
     }
     p(ctx, 50, 172, 94, 4, 'rgba(8, 10, 18, 0.45)'); // awning eaves shadow
     // Flickering dim overhead ticket lamp
-    const lampOn = Math.sin(t * 13.3) * Math.cos(t * 5.7) > -0.65;
+    const lampOn = reducedMotion ? true : Math.sin(animT * 13.3) * Math.cos(animT * 5.7) > -0.65;
     p(ctx, 93, 172, 8, 4, '#1e293b');
     p(ctx, 94, 176, 6, 3, lampOn ? '#ca8a04' : '#334155');
     // Frosted dim glass window + ominous dark silhouette inside
@@ -999,7 +1050,7 @@ function drawMonumentalZooPlaza(
     p(ctx, 71, 183, 52, 30, '#fef08a');
     p(ctx, 74, 186, 46, 24, '#fffbeb');
     // Cute smiling furry fox/bear ticket-keeper waving inside!
-    const waveY = Math.sin(t * 6.5) > 0 ? -2 : 0;
+    const waveY = reducedMotion ? 0 : Math.sin(animT * 6.5) > 0 ? -2 : 0;
     p(ctx, 89, 195, 16, 18, '#ea580c'); // warm cinnamon-fox body & head
     p(ctx, 88, 190, 5, 6, '#ea580c'); // left ear
     p(ctx, 101, 190, 5, 6, '#ea580c'); // right ear
@@ -1021,13 +1072,13 @@ function drawMonumentalZooPlaza(
   }
 
   // 7. Twin Sculpted Stone Lion Statues (+ Colorful Blooming Pixel Flowerbeds when purified!)
-  drawStoneLionStatue(ctx, 186, 250, 1, t, zooCleared);
-  drawStoneLionStatue(ctx, 454, 250, -1, t, zooCleared);
+  drawStoneLionStatue(ctx, 186, 250, 1, animT, zooCleared, reducedMotion);
+  drawStoneLionStatue(ctx, 454, 250, -1, animT, zooCleared, reducedMotion);
   if (zooCleared) {
-    drawPixelFlowerbed(ctx, 140, 239, 32, t, 1);
-    drawPixelFlowerbed(ctx, 206, 239, 30, t, 4);
-    drawPixelFlowerbed(ctx, 404, 239, 30, t, 7);
-    drawPixelFlowerbed(ctx, 470, 239, 32, t, 11);
+    drawPixelFlowerbed(ctx, 140, 239, 32, animT, 1);
+    drawPixelFlowerbed(ctx, 206, 239, 30, animT, 4);
+    drawPixelFlowerbed(ctx, 404, 239, 30, animT, 7);
+    drawPixelFlowerbed(ctx, 470, 239, 32, animT, 11);
   }
 
   // 8. Grand Cobblestone Forecourt Plaza (y=244..360)
@@ -1291,7 +1342,7 @@ function drawMonumentalZooPlaza(
             framing: 'none',
           };
 
-  applyPixelcoreSceneLighting(ctx, W, H, t, zooLighting);
+  applyPixelcoreSceneLighting(ctx, W, H, animT, zooLighting);
 }
 
 const ZOO_TICKET_DAILY_KEY = 'dongdong_daily_easter_zoo_ticket_v1';
@@ -1332,6 +1383,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
   onChangeZone,
   onOpenMap,
 }) => {
+  const sceneRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const hoveredRef = useRef<string | null>(null);
@@ -1418,6 +1470,36 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     onChangeZoneRef.current('midnight_zoo');
   };
 
+  const interactTicketBooth = () => {
+    const pool = zooClearedRef.current ? ZOO_CLEARED_TRIVIA : ZOO_MYSTERY_TRIVIA;
+    const line = pool[triviaIdxRef.current % pool.length]!;
+    triviaIdxRef.current += 1;
+    if (claimDailyZooTicketSouvenir()) {
+      soundEngine.playBellChime();
+      const nextCoins = addTownHoneyCoins(8);
+      setCoins(nextCoins);
+      showNotice(`✦ ${line}（领取今日游客纪念币 +8 蜜罐币！）`);
+    } else {
+      soundEngine.playClick();
+      showNotice(`✦ ${line}`);
+    }
+  };
+
+  const interactNoticePlaque = () => {
+    const noticeQuest = matchActiveMainStoryNpc('zoo_plaza', 'notice');
+    if (noticeQuest && noticeQuest.gateSatisfied) {
+      soundEngine.playPageTurn();
+      openMainStoryNode(noticeQuest.node.id, { xPct: 24, yPct: 68 });
+      return;
+    }
+    soundEngine.playClick();
+    showNotice(
+      zooClearedRef.current
+        ? '园区导览牌：「404 星海动物园已全面恢复正常开放！所有展区与晴空蓝鲸穹顶馆欢迎镇民随时参观！」'
+        : '告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」'
+    );
+  };
+
   const interactNearestRef = useRef<() => boolean>(() => false);
   interactNearestRef.current = () => {
     const now = performance.now();
@@ -1427,9 +1509,23 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       lastInteractAtRef.current = now;
       return true;
     }
-    if (Math.hypot(s.playerX - 320, s.playerY - 266) < 105) {
+    const candidates: Array<{ dist: number; run: () => void }> = [];
+    const gateDist = Math.hypot(s.playerX - 320, s.playerY - 266);
+    if (gateDist < 105) {
+      candidates.push({ dist: gateDist, run: handleEnterZooGate });
+    }
+    const boothDist = Math.hypot(s.playerX - 556, s.playerY - 268);
+    if (boothDist < 95) {
+      candidates.push({ dist: boothDist, run: interactTicketBooth });
+    }
+    const noticeDist = Math.hypot(s.playerX - 148, s.playerY - 266);
+    if (noticeDist < 95) {
+      candidates.push({ dist: noticeDist, run: interactNoticePlaque });
+    }
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => a.dist - b.dist);
       lastInteractAtRef.current = now;
-      handleEnterZooGate();
+      candidates[0]!.run();
       return true;
     }
     return false;
@@ -1441,7 +1537,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+        hasVisibleDialog()
       ) {
         liveRef.current.keys.clear();
         return;
@@ -1463,6 +1559,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        blurFocusedSceneButton(sceneRootRef.current);
         liveRef.current.keys.add(k);
         liveRef.current.pathQueue = [];
         liveRef.current.pendingEnterZoo = false;
@@ -1552,7 +1649,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       if (
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
+        hasVisibleDialog() ||
         getActiveStoryCutscene().active
       ) {
         clearGamepadDirs();
@@ -1624,7 +1721,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       const activeCutscene = getActiveStoryCutscene();
       const overlayLocked =
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+        hasVisibleDialog();
       if (overlayLocked || activeCutscene.active) {
         if (s.keys.size > 0) {
           s.keys.clear();
@@ -1786,7 +1883,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+  const hasExternalModalOpen = () => hasVisibleDialog();
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (
@@ -1796,6 +1893,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     ) {
       return;
     }
+    blurFocusedSceneButton(sceneRootRef.current);
     const rect = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * W;
     const y = ((e.clientY - rect.top) / rect.height) * H;
@@ -1826,34 +1924,12 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     }
     // Right-Side HD Ticket Booth (x=504..616, y=132..276) — Mascot Trivia + Daily +8 蜜罐币 Souvenir Coin!
     if (x >= 504 && x <= 616 && y >= 132 && y <= 276) {
-      const pool = zooClearedRef.current ? ZOO_CLEARED_TRIVIA : ZOO_MYSTERY_TRIVIA;
-      const line = pool[triviaIdxRef.current % pool.length]!;
-      triviaIdxRef.current += 1;
-      if (claimDailyZooTicketSouvenir()) {
-        soundEngine.playBellChime();
-        const nextCoins = addTownHoneyCoins(8);
-        setCoins(nextCoins);
-        showNotice(`✦ ${line}（领取今日游客纪念币 +8 蜜罐币！）`);
-      } else {
-        soundEngine.playClick();
-        showNotice(`✦ ${line}`);
-      }
+      interactTicketBooth();
       return;
     }
     // Left Stone Pillar Plaque / Park Notice (x=106..190, y=132..270)
     if (x >= 106 && x <= 190 && y >= 132 && y <= 270) {
-      const noticeQuest = matchActiveMainStoryNpc('zoo_plaza', 'notice');
-      if (noticeQuest && noticeQuest.gateSatisfied) {
-        soundEngine.playPageTurn();
-        openMainStoryNode(noticeQuest.node.id, { xPct: 24, yPct: 68 });
-        return;
-      }
-      soundEngine.playClick();
-      showNotice(
-        zooClearedRef.current
-          ?'园区导览牌：「404 星海动物园已全面恢复正常开放！所有展区与晴空蓝鲸穹顶馆欢迎镇民随时参观！」'
-          :'告示残页：「本园仅设四个正常展区，若您在玻璃后看见巨大蓝鲸，请立刻低头离开。」'
-      );
+      interactNoticePlaque();
       return;
     }
     // Walk anywhere on 2D collision-aware plaza
@@ -1878,6 +1954,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   return (
     <div
+      ref={sceneRootRef}
       data-px-theme="zoo"
       className="px-theme-zoo game-no-select relative h-full w-full overflow-hidden bg-[#060914] text-[var(--px-fg)] select-none"
     >
@@ -1902,7 +1979,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
         <div className="px-hud-bar pointer-events-auto flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playDoorOpen();
               onChangeZone('market');
             }}
@@ -1925,7 +2003,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -1940,7 +2019,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Notice Toast */}
       {toast && (
-        <div className="pointer-events-none fixed top-14 left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.75rem))] left-1/2 z-30 w-[min(92%,520px)] -translate-x-1/2">
           <div className="px-hud-bar w-full justify-center px-3.5 py-1.5 text-center text-xs font-bold text-[var(--px-fg)]">
             {toast}
           </div>
@@ -1957,7 +2036,10 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           </span>
           <button
             type="button"
-            onClick={handleEnterZooGate}
+            onClick={(e) => {
+              blurOnMouseClick(e);
+              handleEnterZooGate();
+            }}
             className="px-btn px-btn-accent shrink-0 px-3 py-1"
           >
             <PixelUiIcon name={zooCleared ? 'sparkle' : 'door'} size={14} />

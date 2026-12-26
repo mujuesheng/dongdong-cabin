@@ -594,14 +594,14 @@ class GamepadEngine {
   }
 
   private synthTick = (now: number): void => {
+    this.synthRafId = null;
+
     if (!this.synthStarted) {
-      this.synthRafId = null;
       this.releaseAllSynthKeys();
       return;
     }
 
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
-      this.synthRafId = null;
       this.releaseAllSynthKeys();
       this.clearPrevHeld();
       this.resetNavRepeats();
@@ -610,7 +610,6 @@ class GamepadEngine {
 
     const pad = readNativeGamepad();
     if (!pad) {
-      this.synthRafId = null;
       this.releaseAllSynthKeys();
       const info = this.resolveCurrentConnection();
       if (!info.connected) {
@@ -627,7 +626,14 @@ class GamepadEngine {
       isUiOverlayActive()
     ) {
       this.releaseAllSynthKeys();
-      this.synthRafId = window.requestAnimationFrame(this.synthTick);
+      if (
+        this.synthRafId === null &&
+        this.synthStarted &&
+        typeof window !== 'undefined' &&
+        (typeof document === 'undefined' || document.visibilityState === 'visible')
+      ) {
+        this.synthRafId = window.requestAnimationFrame(this.synthTick);
+      }
       return;
     }
 
@@ -713,10 +719,13 @@ class GamepadEngine {
       }
     }
 
-    if (this.synthStarted) {
+    if (
+      this.synthRafId === null &&
+      this.synthStarted &&
+      typeof window !== 'undefined' &&
+      (typeof document === 'undefined' || document.visibilityState === 'visible')
+    ) {
       this.synthRafId = window.requestAnimationFrame(this.synthTick);
-    } else {
-      this.synthRafId = null;
     }
   };
 
@@ -888,6 +897,8 @@ class GamepadEngine {
   }
 
   private tick = (now: number) => {
+    this.rafId = null;
+
     const isVisible =
       typeof document === 'undefined' || document.visibilityState === 'visible';
     if (
@@ -895,7 +906,6 @@ class GamepadEngine {
       !isVisible ||
       !(this.lastConnected || hasActiveVirtualGamepad())
     ) {
-      this.rafId = null;
       this.syncWatchers();
       return;
     }
@@ -918,14 +928,17 @@ class GamepadEngine {
           }
         }
       }
+      const stillVisible =
+        typeof document === 'undefined' || document.visibilityState === 'visible';
       if (
+        this.rafId === null &&
         this.frameListeners.size > 0 &&
+        stillVisible &&
         (this.lastConnected || hasActiveVirtualGamepad()) &&
         typeof window !== 'undefined'
       ) {
         this.rafId = window.requestAnimationFrame(this.tick);
-      } else {
-        this.rafId = null;
+      } else if (this.rafId === null) {
         this.syncWatchers();
       }
       return;
@@ -946,14 +959,14 @@ class GamepadEngine {
     const stillVisible =
       typeof document === 'undefined' || document.visibilityState === 'visible';
     if (
+      this.rafId === null &&
       this.frameListeners.size > 0 &&
       stillVisible &&
       (this.lastConnected || hasActiveVirtualGamepad()) &&
       typeof window !== 'undefined'
     ) {
       this.rafId = window.requestAnimationFrame(this.tick);
-    } else {
-      this.rafId = null;
+    } else if (this.rafId === null) {
       this.syncWatchers();
     }
   };
@@ -1000,7 +1013,7 @@ class GamepadEngine {
     const hasVirtual = hasActiveVirtualGamepad();
     const shouldRunRaf = hasFrame && isVisible && (this.lastConnected || hasVirtual);
     const needsNativeEvents = hasFrame || hasConn || this.synthStarted;
-    const needsWindowSafety = hasFrame || this.synthStarted;
+    const needsWindowSafety = hasFrame || hasConn || this.synthStarted;
 
     // Manage shared RAF loop (0 gamepads or 0 listeners -> stopped, zero idle CPU cost)
     if (shouldRunRaf && this.rafId === null) {

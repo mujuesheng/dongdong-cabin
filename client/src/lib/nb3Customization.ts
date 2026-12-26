@@ -735,7 +735,14 @@ const customSheetCache = new Map<string, HTMLCanvasElement>();
 function putCache(key: string, canvas: HTMLCanvasElement) {
   if (customSheetCache.size >= MAX_CACHE_ENTRIES) {
     const oldest = customSheetCache.keys().next().value;
-    if (oldest) customSheetCache.delete(oldest);
+    if (oldest) {
+      const evicted = customSheetCache.get(oldest);
+      if (evicted && evicted !== canvas) {
+        evicted.width = 0;
+        evicted.height = 0;
+      }
+      customSheetCache.delete(oldest);
+    }
   }
   customSheetCache.set(key, canvas);
 }
@@ -793,7 +800,11 @@ export function getCustomizedNb3CharacterCanvas(
   recolorCanvas.width = w;
   recolorCanvas.height = h;
   const rctx = recolorCanvas.getContext('2d', { willReadFrequently: true });
-  if (!rctx) return null;
+  if (!rctx) {
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
+  }
   rctx.imageSmoothingEnabled = false;
   rctx.drawImage(baseImg, 0, 0);
 
@@ -1041,7 +1052,11 @@ export function getCustomizedNb3CharacterCanvas(
   out.width = w;
   out.height = h;
   const ctx = out.getContext('2d');
-  if (!ctx) return recolorCanvas;
+  if (!ctx) {
+    out.width = 0;
+    out.height = 0;
+    return recolorCanvas;
+  }
   ctx.imageSmoothingEnabled = false;
 
   const drawAcc = config.accessory !== 'none' && config.accessory !== anchor.nativeAccessory && accReady && accSheet;
@@ -1085,6 +1100,9 @@ export function getCustomizedNb3CharacterCanvas(
 
     ctx.restore();
   }
+
+  recolorCanvas.width = 0;
+  recolorCanvas.height = 0;
 
   putCache(key, out);
   return out;
@@ -1567,7 +1585,11 @@ export function getCustomizedNb3PetCanvas(
   recolorCanvas.width = w;
   recolorCanvas.height = h;
   const rctx = recolorCanvas.getContext('2d', { willReadFrequently: true });
-  if (!rctx) return null;
+  if (!rctx) {
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
+    return null;
+  }
   rctx.imageSmoothingEnabled = false;
   rctx.drawImage(baseImg, 0, 0);
 
@@ -1654,6 +1676,8 @@ export function getCustomizedNb3PetCanvas(
     out.height = h;
     const octx = out.getContext('2d');
     if (!octx) {
+      out.width = 0;
+      out.height = 0;
       putCache(key, recolorCanvas);
       return recolorCanvas;
     }
@@ -1682,6 +1706,9 @@ export function getCustomizedNb3PetCanvas(
       }
       octx.restore();
     }
+
+    recolorCanvas.width = 0;
+    recolorCanvas.height = 0;
 
     putCache(key, out);
     return out;

@@ -73,6 +73,7 @@ export const SLOT_PRESERVED_PREF_KEYS = [
   'dongdong_jukebox_mode_v1',
   'dongdong_dungeon_bgm_muted',
   'dongdong_dungeon_bgm_vol',
+  'dongdong_rf_bard_song_v1',
   // Keybinds & touch control preferences
   'dongdong_dungeon_keybinds_v1',
   'dongdong_dungeon_touch_pref_v1',
@@ -88,6 +89,10 @@ export const SLOT_PRESERVED_PREF_KEYS = [
   'dongdong_monopoly_speed_v1',
   'dongdong_rhythm_offset_ms_v1',
   'dongdong_cmd_recent_v1',
+  // Personal blog / guestbook persistence (must not be wiped by save-slot switches)
+  'dongdong_static_guestbook_v1',
+  'dongdong_static_guestbook_likes_v1',
+  'dongdong_static_note_views_v1',
   // User AI provider / API key configuration
   'dongdong_demidovich_ai_cfg_v1',
 ] as const;

@@ -47,6 +47,8 @@ import {
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
+import { GAME_SETTINGS_CHANGED_EVENT, loadGameSettings } from '../lib/gameSettings';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
@@ -337,6 +339,39 @@ function drawAuroraCameoNamePill(
   ctx.restore();
 }
 
+function isVisibleDialogElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some((el) => {
+    if (!isVisibleDialogElement(el)) return false;
+    if (excludeSelector && el.closest(excludeSelector)) return false;
+    return true;
+  });
+}
+
+function blurFocusedButtonElement(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return;
+  if (
+    active.tagName === 'INPUT' ||
+    active.tagName === 'TEXTAREA' ||
+    active.tagName === 'SELECT' ||
+    active.isContentEditable
+  ) {
+    return;
+  }
+  if (active.matches('button, [role="button"]') || active.closest('button, [role="button"]')) {
+    active.blur();
+  }
+}
+
 export function PixelAuroraTown({
   character,
   pet,
@@ -346,10 +381,10 @@ export function PixelAuroraTown({
   onReturnStation,
   onOpenSnowstormManor,
   onOpenArcade: _onOpenArcade,
-  onOpenPhoto: _onOpenPhoto,
+  onOpenPhoto,
 }: PixelAuroraTownProps) {
+  // Reserved for future hub-level arcade shortcut; Photo studio is wired in the top-right HUD.
   void _onOpenArcade;
-  void _onOpenPhoto;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -389,6 +424,7 @@ export function PixelAuroraTown({
   const bellRingAtRef = useRef<number | null>(null);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
+  const weatherParticlesEnabledRef = useRef<boolean>(loadGameSettings().weatherParticlesEnabled);
 
   // Living frost-wing traveler: 萧羽 (XiaoYu) — roams open lakeside snow clear of snowman & stone wall!
   const xiaoyuRef = useRef({
@@ -554,13 +590,19 @@ export function PixelAuroraTown({
       setCoins(getTownHoneyCoins());
       setManorCleared(isSnowstormManorCleared());
     };
+    const syncGameSettings = () => {
+      weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
+    };
     const onVisibility = () => {
       if (!document.hidden) syncProgress();
     };
     syncProgress();
+    syncGameSettings();
     window.addEventListener('dongdong:coins-changed', syncProgress);
     window.addEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
     window.addEventListener('storage', syncProgress);
+    window.addEventListener('storage', syncGameSettings);
     window.addEventListener('focus', syncProgress);
     document.addEventListener('visibilitychange', onVisibility);
     const interval = window.setInterval(syncProgress, 2000);
@@ -568,7 +610,9 @@ export function PixelAuroraTown({
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', syncProgress);
       window.removeEventListener('dongdong:snowstorm-manor-changed', syncProgress);
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
       window.removeEventListener('storage', syncProgress);
+      window.removeEventListener('storage', syncGameSettings);
       window.removeEventListener('focus', syncProgress);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
@@ -871,7 +915,7 @@ export function PixelAuroraTown({
   const interactWithXiaoYuRef = useRef(interactWithXiaoYu);
   interactWithXiaoYuRef.current = interactWithXiaoYu;
 
-  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+  const hasExternalModalOpen = () => hasVisibleDialog();
 
   const isSceneClickBlocked = () =>
     activePanel !== null ||
@@ -881,6 +925,7 @@ export function PixelAuroraTown({
     getActiveStoryCutscene().active;
 
   const handleHotspotClick = (spot: AuroraHotspotDef, immediate = false) => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const aliasId =
       spot.id === 'cocoaStall'
@@ -915,6 +960,7 @@ export function PixelAuroraTown({
   };
 
   const handleRangerClick = () => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const tx = 482;
@@ -935,6 +981,7 @@ export function PixelAuroraTown({
   };
 
   const handleRamianClick = () => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 62) {
@@ -961,6 +1008,7 @@ export function PixelAuroraTown({
   };
 
   const handleStargazeTrioClick = () => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - AURORA_STARGAZE_TRIO_SPOT.x, av.y - AURORA_STARGAZE_TRIO_SPOT.y) < 62) {
@@ -1085,9 +1133,7 @@ export function PixelAuroraTown({
   // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
     const hasOtherExternalDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]')
-      );
+      hasVisibleDialog('[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]');
     const isEditableElement = (el: HTMLElement | null): boolean =>
       Boolean(
         el &&
@@ -1111,6 +1157,7 @@ export function PixelAuroraTown({
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         fsModal.removeAttribute('data-px-fullscreen');
         const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -1121,16 +1168,19 @@ export function PixelAuroraTown({
       if (cameoResultRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setCameoResult(null);
       } else if (activePanelRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setActivePanel(null);
       } else if (playerActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         clearPlayerActionRef.current();
       }
@@ -1142,8 +1192,7 @@ export function PixelAuroraTown({
       if (
         !activePanelRef.current &&
         !cameoResultRef.current &&
-        (Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
-          document.documentElement.dataset.titleScreenOpen === 'true')
+        (hasVisibleDialog() || document.documentElement.dataset.titleScreenOpen === 'true')
       ) {
         keysRef.current.clear();
         return;
@@ -1158,7 +1207,7 @@ export function PixelAuroraTown({
         activePanelRef.current ||
         cameoResultRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+        hasVisibleDialog()
       ) {
         keysRef.current.clear();
         return;
@@ -1172,6 +1221,7 @@ export function PixelAuroraTown({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        blurFocusedButtonElement();
         clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
@@ -1273,10 +1323,8 @@ export function PixelAuroraTown({
         return;
       }
 
-      const hasOtherExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some(
-        (el) => !el.closest('[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]')
+      const hasOtherExternalDialog = hasVisibleDialog(
+        '[data-aurora-inline-dialog="true"], [data-cameo-dialog="true"]'
       );
       if (hasOtherExternalDialog) {
         clearGamepadDirs();
@@ -1295,6 +1343,17 @@ export function PixelAuroraTown({
       if (activePanelRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
+          const fsModal = document.querySelector<HTMLElement>(
+            '[data-aurora-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+          );
+          if (fsModal) {
+            fsModal.removeAttribute('data-px-fullscreen');
+            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+            fsBtn?.setAttribute('aria-pressed', 'false');
+            soundEngine.playClick();
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+            return;
+          }
           soundEngine.playClick();
           setActivePanel(null);
         }
@@ -1380,7 +1439,7 @@ export function PixelAuroraTown({
         Boolean(activePanelRef.current) ||
         Boolean(cameoResultRef.current) ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+        hasVisibleDialog();
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -1692,6 +1751,7 @@ export function PixelAuroraTown({
           });
 
           // 1b. Stepped pixel aurora icy lake shimmer strictly clipped inside the crystal ice basin (0px snow/boulder bleed!)
+          const reducedMotion = isPixelcoreReducedMotion();
           const tSec = now / 1000;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
@@ -1711,7 +1771,7 @@ export function PixelAuroraTown({
               pxSize: 2,
               flowDir: 0,
             },
-            tSec
+            reducedMotion ? 0 : tSec
           );
           ctx.restore();
 
@@ -1953,7 +2013,9 @@ export function PixelAuroraTown({
           drawZoneStoryAndLoreOverlays(ctx, 'aurora', tSec);
 
           // 3. Foreground falling snowflakes, glittering frost dust & physical VFX
-          renderAuroraForegroundParticles(ctx, now, skyModeRef.current);
+          if (!reducedMotion && weatherParticlesEnabledRef.current) {
+            renderAuroraForegroundParticles(ctx, now, skyModeRef.current);
+          }
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -1967,6 +2029,7 @@ export function PixelAuroraTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
@@ -2068,6 +2131,7 @@ export function PixelAuroraTown({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                blurFocusedButtonElement();
                 if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
@@ -2349,7 +2413,10 @@ export function PixelAuroraTown({
             {playerAction.secondaryLabel && (
               <button
                 type="button"
-                onClick={handleSecondaryAction}
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  handleSecondaryAction();
+                }}
                 className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
                 <PixelUiIcon name="sparkle" size={12} />
@@ -2359,7 +2426,8 @@ export function PixelAuroraTown({
             {playerAction.durationMs === undefined && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
@@ -2392,7 +2460,8 @@ export function PixelAuroraTown({
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -2405,7 +2474,8 @@ export function PixelAuroraTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playDoorOpen();
               onReturnStation();
             }}
@@ -2446,9 +2516,26 @@ export function PixelAuroraTown({
         </div>
 
         <div className="px-hud-bar pointer-events-auto shrink-0">
+          {onOpenPhoto && (
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                soundEngine.playClick();
+                onOpenPhoto();
+              }}
+              title="小镇拍立得"
+              aria-label="小镇拍立得"
+              className="px-btn px-btn-icon"
+            >
+              <PixelUiIcon name="camera" size={14} />
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               onCycleSky();
             }}
@@ -2464,7 +2551,8 @@ export function PixelAuroraTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
@@ -2478,7 +2566,8 @@ export function PixelAuroraTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               worldBgmEngine.unlock();
               worldBgmEngine.toggleMute();
             }}

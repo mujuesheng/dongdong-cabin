@@ -1929,16 +1929,18 @@ export function loadSideQuestState(): SideQuestSaveState {
   }
 }
 
-function saveSideQuestState(state: SideQuestSaveState): SideQuestSaveState {
+function saveSideQuestState(state: SideQuestSaveState): boolean {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(SIDE_QUESTS_STORAGE_KEY, JSON.stringify(state));
       window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT, { detail: state }));
+      return true;
     }
+    return false;
   } catch {
     // Ignore storage quota or private-mode errors gracefully
+    return false;
   }
-  return state;
 }
 
 export function completeSideQuest(questId: SideQuestId): {
@@ -1959,24 +1961,24 @@ export function completeSideQuest(questId: SideQuestId): {
   completedSet.add(quest.id);
   keepsakeSet.add(quest.keepsakeName);
 
-  let rewardCoinsGranted = 0;
-  if (firstClear && quest.rewardCoins > 0) {
-    addTownHoneyCoins(quest.rewardCoins);
-    rewardCoinsGranted = quest.rewardCoins;
-  }
-
   // Keep canonical quest order for clean display
   const orderedCompleted = SIDE_QUESTS.map((q) => q.id).filter((id) => completedSet.has(id));
   const orderedKeepsakes = SIDE_QUESTS.map((q) => q.keepsakeName).filter((name) =>
     keepsakeSet.has(name),
   );
 
-  saveSideQuestState({
+  const persisted = saveSideQuestState({
     version: 1,
     completedIds: orderedCompleted,
     unlockedKeepsakes: orderedKeepsakes,
     lastUpdatedAt: Date.now(),
   });
+
+  let rewardCoinsGranted = 0;
+  if (persisted && firstClear && quest.rewardCoins > 0) {
+    addTownHoneyCoins(quest.rewardCoins);
+    rewardCoinsGranted = quest.rewardCoins;
+  }
 
   return {
     firstClear,

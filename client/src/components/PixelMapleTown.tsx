@@ -50,6 +50,8 @@ import {
 import { drawWorldPet } from '../lib/pixelRenderer';
 import { drawPetSpeechBubble } from '../lib/petEmotes';
 import { drawSteppedPixelWaterSurface } from '../lib/steppedPixelWater';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
+import { GAME_SETTINGS_CHANGED_EVENT, loadGameSettings } from '../lib/gameSettings';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { isMapleParadeCleared } from '../lib/mapleParadeScript';
 import { soundEngine } from '../lib/sound';
@@ -335,6 +337,39 @@ function drawMapleCameoNamePill(
   ctx.restore();
 }
 
+function isVisibleDialogElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (!el.isConnected || el.hidden || el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some((el) => {
+    if (!isVisibleDialogElement(el)) return false;
+    if (excludeSelector && el.closest(excludeSelector)) return false;
+    return true;
+  });
+}
+
+function blurFocusedButtonElement(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return;
+  if (
+    active.tagName === 'INPUT' ||
+    active.tagName === 'TEXTAREA' ||
+    active.tagName === 'SELECT' ||
+    active.isContentEditable
+  ) {
+    return;
+  }
+  if (active.matches('button, [role="button"]') || active.closest('button, [role="button"]')) {
+    active.blur();
+  }
+}
+
 export function PixelMapleTown({
   character,
   pet,
@@ -344,10 +379,10 @@ export function PixelMapleTown({
   onReturnStation,
   onOpenMapleParade,
   onOpenArcade: _onOpenArcade,
-  onOpenPhoto: _onOpenPhoto,
+  onOpenPhoto,
 }: PixelMapleTownProps) {
+  // Reserved for future hub-level arcade shortcut; Photo studio is wired in the top-right HUD.
   void _onOpenArcade;
-  void _onOpenPhoto;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -392,6 +427,7 @@ export function PixelMapleTown({
   const burstLeavesRef = useRef<MapleBurstLeaf[]>([]);
   const vfxRef = useRef<WorldInteractionVfxManager>(new WorldInteractionVfxManager());
   const toastTimerRef = useRef<number | null>(null);
+  const weatherParticlesEnabledRef = useRef<boolean>(loadGameSettings().weatherParticlesEnabled);
 
   const hoveredIdRef = useRef<string | null>(null);
   const exploreStateRef = useRef<MapleExploreState>(exploreState);
@@ -570,15 +606,23 @@ export function PixelMapleTown({
       setCoins(getTownHoneyCoins());
       setMapleParadeCleared(isMapleParadeCleared());
     };
+    const syncGameSettings = () => {
+      weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
+    };
+    syncGameSettings();
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
     window.addEventListener('focus', onCoinsChanged);
     window.addEventListener('storage', onCoinsChanged);
+    window.addEventListener('storage', syncGameSettings);
     const interval = window.setInterval(onCoinsChanged, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, syncGameSettings);
       window.removeEventListener('focus', onCoinsChanged);
       window.removeEventListener('storage', onCoinsChanged);
+      window.removeEventListener('storage', syncGameSettings);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
@@ -765,7 +809,7 @@ export function PixelMapleTown({
   const openFoxMikoDialogRef = useRef(openFoxMikoDialog);
   openFoxMikoDialogRef.current = openFoxMikoDialog;
 
-  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+  const hasExternalModalOpen = () => hasVisibleDialog();
 
   const isSceneClickBlocked = () =>
     activePanel !== null ||
@@ -775,6 +819,7 @@ export function PixelMapleTown({
     getActiveStoryCutscene().active;
 
   const handleHotspotClick = (spot: MapleHotspotDef, immediate = false) => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const aliasId =
       spot.id === 'taiyakiStall'
@@ -811,6 +856,7 @@ export function PixelMapleTown({
   };
 
   const handleFoxMikoClick = () => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     const tx = 518;
@@ -833,6 +879,7 @@ export function PixelMapleTown({
   };
 
   const handleCameoClick = (cameo: MapleCameoSpot) => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const av = avatarRef.current;
     if (Math.hypot(av.x - cameo.x, av.y - cameo.y) < 62) {
@@ -943,9 +990,7 @@ export function PixelMapleTown({
   // Keyboard movement + unified E/Enter/Space interact + external-modal-isolated Escape stand-up/close
   useEffect(() => {
     const hasOtherExternalDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-maple-inline-dialog="true"], [data-cameo-dialog="true"]')
-      );
+      hasVisibleDialog('[data-maple-inline-dialog="true"], [data-cameo-dialog="true"]');
     const isEditableElement = (el: HTMLElement | null): boolean =>
       Boolean(
         el &&
@@ -969,6 +1014,7 @@ export function PixelMapleTown({
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         fsModal.removeAttribute('data-px-fullscreen');
         const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
@@ -979,16 +1025,19 @@ export function PixelMapleTown({
       if (cameoResultRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setCameoResult(null);
       } else if (activePanelRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setActivePanel(null);
       } else if (playerActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         clearPlayerActionRef.current();
       }
@@ -1000,8 +1049,7 @@ export function PixelMapleTown({
       if (
         !activePanelRef.current &&
         !cameoResultRef.current &&
-        (Boolean(document.querySelector('[role="dialog"], .px-modal')) ||
-          document.documentElement.dataset.titleScreenOpen === 'true')
+        (hasVisibleDialog() || document.documentElement.dataset.titleScreenOpen === 'true')
       ) {
         keysRef.current.clear();
         return;
@@ -1016,7 +1064,7 @@ export function PixelMapleTown({
         activePanelRef.current ||
         cameoResultRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'))
+        hasVisibleDialog()
       ) {
         keysRef.current.clear();
         return;
@@ -1030,6 +1078,7 @@ export function PixelMapleTown({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        blurFocusedButtonElement();
         clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
@@ -1132,10 +1181,8 @@ export function PixelMapleTown({
         return;
       }
 
-      const hasOtherExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some(
-        (el) => !el.closest('[data-maple-inline-dialog="true"], [data-cameo-dialog="true"]')
+      const hasOtherExternalDialog = hasVisibleDialog(
+        '[data-maple-inline-dialog="true"], [data-cameo-dialog="true"]'
       );
       if (hasOtherExternalDialog) {
         clearGamepadDirs();
@@ -1154,6 +1201,17 @@ export function PixelMapleTown({
       if (activePanelRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
+          const fsModal = document.querySelector<HTMLElement>(
+            '[data-maple-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+          );
+          if (fsModal) {
+            fsModal.removeAttribute('data-px-fullscreen');
+            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+            fsBtn?.setAttribute('aria-pressed', 'false');
+            soundEngine.playClick();
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+            return;
+          }
           soundEngine.playClick();
           setActivePanel(null);
         }
@@ -1240,7 +1298,7 @@ export function PixelMapleTown({
         Boolean(activePanelRef.current) ||
         Boolean(cameoResultRef.current) ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+        hasVisibleDialog();
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -1402,7 +1460,7 @@ export function PixelMapleTown({
         lf.vy += 4.5 * dt;
       }
 
-      // Periodic proximity check for tag highlight
+      // Periodic proximity check for tag highlight (including Shrine Maiden 「绯樱」)
       nearCheckAccum += dt;
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
@@ -1414,6 +1472,11 @@ export function PixelMapleTown({
             best = d;
             near = sp.id;
           }
+        }
+        const dFoxMiko = Math.hypot(av.x - 518, av.y - 282);
+        if (dFoxMiko < best) {
+          best = dFoxMiko;
+          near = 'fox_miko';
         }
         setNearbyId((prev) => (prev === near ? prev : near));
       }
@@ -1443,7 +1506,9 @@ export function PixelMapleTown({
           });
 
           // 1b. Stepped pixel koi creek ripples strictly inside stone embankments above & below the vermilion drum bridge (0px dry-bleed!)
+          const reducedMotion = isPixelcoreReducedMotion();
           const tSec = now / 1000;
+          const waterTimeSec = reducedMotion ? 0 : tSec;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
           ctx.globalAlpha = skyModeRef.current === 'night' ? 0.65 : 0.82;
@@ -1460,7 +1525,7 @@ export function PixelMapleTown({
               pxSize: 2,
               flowDir: 0,
             },
-            tSec
+            waterTimeSec
           );
           // Lower creek channel beneath drum bridge
           drawSteppedPixelWaterSurface(
@@ -1475,7 +1540,7 @@ export function PixelMapleTown({
               pxSize: 2,
               flowDir: 0,
             },
-            tSec
+            waterTimeSec
           );
           ctx.restore();
 
@@ -1617,7 +1682,9 @@ export function PixelMapleTown({
           drawZoneStoryAndLoreOverlays(ctx, 'maple_town', tSec);
 
           // 3. Foreground drifting crimson & gold maple leaves, tree-shake shower, amber fireflies & VFX
-          renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);
+          if (!reducedMotion && weatherParticlesEnabledRef.current) {
+            renderMapleForegroundParticles(ctx, now, skyModeRef.current, burstLeavesRef.current);
+          }
           vfxRef.current.render(ctx, tSec);
         }
       }
@@ -1631,6 +1698,7 @@ export function PixelMapleTown({
 
   // Ground click-to-walk + pet patting + automatic stand-up
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    blurFocusedButtonElement();
     if (isSceneClickBlocked()) return;
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
@@ -1724,6 +1792,7 @@ export function PixelMapleTown({
               fill="transparent"
               className="cursor-pointer"
               onClick={() => {
+                blurFocusedButtonElement();
                 if (isSceneClickBlocked()) return;
                 soundEngine.playClick();
                 onCycleSky();
@@ -1792,7 +1861,7 @@ export function PixelMapleTown({
               <title>赤狐巫女 · 绯樱</title>
             </rect>
 
-            {hoveredId === 'fox_miko' && !playerAction && (
+            {(hoveredId === 'fox_miko' || nearbyId === 'fox_miko') && !playerAction && (
               <g className="pointer-events-none">
                 <rect x="493.1" y="207.2" width="54" height="14.5" rx="0" fill="#18080a" opacity="0.68" />
                 <rect
@@ -1977,7 +2046,10 @@ export function PixelMapleTown({
             {playerAction.secondaryLabel && (
               <button
                 type="button"
-                onClick={handleSecondaryAction}
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
+                  handleSecondaryAction();
+                }}
                 className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
                 <PixelUiIcon name="sparkle" size={12} />
@@ -1987,7 +2059,8 @@ export function PixelMapleTown({
             {playerAction.durationMs === undefined && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  if (e.detail > 0) e.currentTarget.blur();
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
@@ -2020,7 +2093,8 @@ export function PixelMapleTown({
         <div className="px-hud-bar pointer-events-auto min-w-0">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -2033,7 +2107,8 @@ export function PixelMapleTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playDoorOpen();
               onReturnStation();
             }}
@@ -2074,9 +2149,26 @@ export function PixelMapleTown({
         </div>
 
         <div className="px-hud-bar pointer-events-auto shrink-0">
+          {onOpenPhoto && (
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                soundEngine.playClick();
+                onOpenPhoto();
+              }}
+              title="小镇拍立得"
+              aria-label="小镇拍立得"
+              className="px-btn px-btn-icon"
+            >
+              <PixelUiIcon name="camera" size={14} />
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               onCycleSky();
             }}
@@ -2092,7 +2184,8 @@ export function PixelMapleTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
@@ -2106,7 +2199,8 @@ export function PixelMapleTown({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              if (e.detail > 0) e.currentTarget.blur();
               worldBgmEngine.unlock();
               worldBgmEngine.toggleMute();
             }}

@@ -221,6 +221,7 @@ export function GlobalModalFullscreenEnhancer() {
     const focusStack: FocusStackEntry[] = [];
     const pendingReturnFocus = new WeakMap<HTMLElement, HTMLElement>();
     let lastFocusedEl: HTMLElement | null = null;
+    let suppressEscapeUntilKeyUp = false;
 
     const scheduleResizeDispatch = () => {
       if (resizeRafId !== null) {
@@ -573,8 +574,27 @@ export function GlobalModalFullscreenEnhancer() {
       attributeFilter: ['data-px-fullscreen'],
     });
 
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        suppressEscapeUntilKeyUp = false;
+      }
+    };
+
+    const onWindowBlur = () => {
+      suppressEscapeUntilKeyUp = false;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+
+      if (e.key === 'Escape' && suppressEscapeUntilKeyUp) {
+        if (e.repeat) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        suppressEscapeUntilKeyUp = false;
+      }
 
       const topOverlay = getTopmostActiveOverlay();
       if (
@@ -614,6 +634,7 @@ export function GlobalModalFullscreenEnhancer() {
         if (isEditableElement(e.target) || isEditableElement(document.activeElement)) {
           return;
         }
+        suppressEscapeUntilKeyUp = true;
         e.preventDefault();
         e.stopImmediatePropagation();
         toggleModalFullscreen(topOverlay);
@@ -682,15 +703,20 @@ export function GlobalModalFullscreenEnhancer() {
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onWindowBlur);
     window.addEventListener('keydown', onTabFocusTrap);
 
     return () => {
       active = false;
+      suppressEscapeUntilKeyUp = false;
       observer.disconnect();
       abortController.abort();
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('keydown', onTabFocusTrap);
       if (enhanceRafId !== null) window.cancelAnimationFrame(enhanceRafId);
       if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);

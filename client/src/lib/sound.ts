@@ -24,16 +24,93 @@ class PixelSoundEngine {
   private lastOggAt = new Map<string, number>();
   private bgmTimer: number | null = null;
   private bgmStep = 0;
+  private bgmPausedByVisibility = false;
   private sfxVolume = DEFAULT_SFX_VOLUME;
   private sfxMuted = false;
   private bgmVolume = DEFAULT_BGM_VOLUME;
   private bgmMuted = false;
   private bgmPrefsCleanup: (() => void) | null = null;
+  private visibilityCleanup: (() => void) | null = null;
   public bgmPlaying = false;
+
+  private static readonly BGM_MELODY = [
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 659.25, 523.25, 440.0,
+    392.0, 523.25, 659.25, 587.33,
+    523.25, 440.0, 493.88, 392.0,
+  ] as const;
+
+  private static readonly BGM_BASS = [
+    261.63, 0, 196.0, 0,
+    220.0, 0, 164.81, 0,
+    174.61, 0, 261.63, 0,
+    196.0, 0, 146.83, 0,
+  ] as const;
 
   constructor() {
     this.loadAudioPrefs();
     this.bindBgmPrefsSync();
+    this.bindVisibilityListener();
+  }
+
+  private bindVisibilityListener(): void {
+    if (typeof document === 'undefined' || this.visibilityCleanup) return;
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.bgmPlaying) {
+          this.bgmPausedByVisibility = true;
+          this.clearBgmTimer();
+          if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
+            this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);
+          }
+        }
+        return;
+      }
+      if (!this.bgmPausedByVisibility) return;
+      this.bgmPausedByVisibility = false;
+      if (this.bgmPlaying) {
+        this.ensureContext();
+        this.syncBgmBusGain(0.06);
+        this.startBgmTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    this.visibilityCleanup = () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  private clearBgmTimer(): void {
+    if (this.bgmTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  private tickBgmStep = (): void => {
+    if (!this.bgmPlaying) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.bgmPausedByVisibility = true;
+      this.clearBgmTimer();
+      return;
+    }
+    if (!this.isBgmAudible()) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const idx = this.bgmStep % PixelSoundEngine.BGM_MELODY.length;
+    this.playTone(PixelSoundEngine.BGM_MELODY[idx], 0.34, 'triangle', 0.042, 0, this.bgmGain);
+    if (PixelSoundEngine.BGM_BASS[idx]) {
+      this.playTone(PixelSoundEngine.BGM_BASS[idx], 0.52, 'sine', 0.035, 0, this.bgmGain);
+    }
+    this.bgmStep++;
+  };
+
+  private startBgmTimer(): void {
+    if (!this.bgmPlaying || this.bgmTimer !== null || typeof window === 'undefined') return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.bgmPausedByVisibility = true;
+      return;
+    }
+    this.bgmTimer = window.setInterval(this.tickBgmStep, 420);
   }
 
   private bindBgmPrefsSync(): void {
@@ -1067,38 +1144,16 @@ class PixelSoundEngine {
     if (this.bgmPlaying) return;
     this.ensureContext();
     this.bgmPlaying = true;
+    this.bgmPausedByVisibility = false;
     this.syncBgmBusGain(0.03);
     this.dispatchLegacyBgmState(true);
-    // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
-    const melody = [
-      523.25, 659.25, 783.99, 659.25,
-      587.33, 659.25, 523.25, 440.0,
-      392.0, 523.25, 659.25, 587.33,
-      523.25, 440.0, 493.88, 392.0,
-    ];
-    const bass = [
-      261.63, 0, 196.0, 0,
-      220.0, 0, 164.81, 0,
-      174.61, 0, 261.63, 0,
-      196.0, 0, 146.83, 0,
-    ];
-
-    const tick = () => {
-      if (!this.bgmPlaying) return;
-      if (!this.isBgmAudible()) return;
-      if (!this.ctx || this.ctx.state !== 'running') return;
-      const idx = this.bgmStep % melody.length;
-      this.playTone(melody[idx], 0.34, 'triangle', 0.042, 0, this.bgmGain);
-      if (bass[idx]) {
-        this.playTone(bass[idx], 0.52, 'sine', 0.035, 0, this.bgmGain);
-      }
-      this.bgmStep++;
-    };
-
-    tick();
-    if (typeof window !== 'undefined') {
-      this.bgmTimer = window.setInterval(tick, 420);
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.bgmPausedByVisibility = true;
+      return;
     }
+    // Cozy pentatonic 8-bit music-box arpeggio (C major / A minor warm loop)
+    this.tickBgmStep();
+    this.startBgmTimer();
   }
 
   /** Tasteful procedural dramatic audio cues for Main Story beats & live Cross-Examinations. */
@@ -1145,10 +1200,8 @@ class PixelSoundEngine {
   public stopBgm() {
     const wasPlaying = this.bgmPlaying;
     this.bgmPlaying = false;
-    if (this.bgmTimer !== null && typeof window !== 'undefined') {
-      window.clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
+    this.bgmPausedByVisibility = false;
+    this.clearBgmTimer();
     if (this.ctx && this.bgmGain && this.ctx.state !== 'closed') {
       this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);
     }
@@ -1159,6 +1212,10 @@ class PixelSoundEngine {
 
   public dispose(): void {
     this.stopBgm();
+    if (this.visibilityCleanup) {
+      this.visibilityCleanup();
+      this.visibilityCleanup = null;
+    }
     if (this.bgmPrefsCleanup) {
       this.bgmPrefsCleanup();
       this.bgmPrefsCleanup = null;

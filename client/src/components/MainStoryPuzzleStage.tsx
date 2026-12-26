@@ -26,6 +26,7 @@ export interface MainStoryPuzzleStageProps {
   puzzle: StoryPuzzleSpec;
   onSolved: () => void;
   onCancel?: () => void;
+  continueLabel?: string;
 }
 
 function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -35,13 +36,63 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
+    }
+    cur = cur.parentElement;
+  }
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
+}
+
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
 function isTopmostDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl) return true;
-  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
-  );
+  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return true;
+  });
   const ownIdx = dialogs.indexOf(rootEl);
-  return ownIdx < 0 || ownIdx === dialogs.length - 1;
+  if (ownIdx < 0) return true;
+  const ownChain = getDialogZChain(rootEl);
+  return !dialogs.some((other, idx) => {
+    if (other === rootEl || other.contains(rootEl)) return false;
+    if (rootEl.contains(other)) return true;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
 }
 
 function exitActiveModalFullscreen(modalEl: HTMLElement | null): boolean {
@@ -93,7 +144,8 @@ const OscilloscopePuzzle: React.FC<{
   spec: OscilloscopePuzzleSpec;
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
-}> = ({ spec, onSolved, onSolvedStateChange }) => {
+  continueLabel: string;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
   const [freq, setFreq] = useState(() => (spec.targetFreq >= 5 ? 2 : 7));
   const [phase, setPhase] = useState(() => (spec.targetPhase >= 5 ? 1 : 8));
   const [amp, setAmp] = useState(() => (spec.targetAmp >= 5 ? 3 : 7));
@@ -365,7 +417,7 @@ const OscilloscopePuzzle: React.FC<{
             className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="play" size={11} />
-            <span>继续主线剧情</span>
+            <span>{continueLabel}</span>
           </button>
         </div>
       ) : (
@@ -387,7 +439,8 @@ const CompassAlignPuzzle: React.FC<{
   spec: CompassAlignPuzzleSpec;
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
-}> = ({ spec, onSolved, onSolvedStateChange }) => {
+  continueLabel: string;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
   const [steps, setSteps] = useState<[number, number, number]>([
     spec.initialSteps[0],
     spec.initialSteps[1],
@@ -578,7 +631,7 @@ const CompassAlignPuzzle: React.FC<{
             className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="play" size={11} />
-            <span>继续主线剧情</span>
+            <span>{continueLabel}</span>
           </button>
         </div>
       ) : (
@@ -598,7 +651,8 @@ const EvidenceDeductionPuzzle: React.FC<{
   spec: EvidenceDeductionPuzzleSpec;
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
-}> = ({ spec, onSolved, onSolvedStateChange }) => {
+  continueLabel: string;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
   const [selectedClueId, setSelectedClueId] = useState<string>(spec.clues[0]?.id ?? '');
   const [wrongClueIds, setWrongClueIds] = useState<string[]>([]);
   const [attempts, setAttempts] = useState(0);
@@ -744,7 +798,7 @@ const EvidenceDeductionPuzzle: React.FC<{
               className="px-btn px-btn-accent !min-h-[28px] !px-3 text-xs font-black"
             >
               <PixelUiIcon name="play" size={11} />
-              <span>继续主线剧情</span>
+              <span>{continueLabel}</span>
             </button>
           )}
         </div>
@@ -780,7 +834,8 @@ const LanternMatrixPuzzle: React.FC<{
   spec: LanternMatrixPuzzleSpec;
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
-}> = ({ spec, onSolved, onSolvedStateChange }) => {
+  continueLabel: string;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
   const [grid, setGrid] = useState<boolean[]>(() =>
     spec.initialGrid.slice(0, 9).concat(Array(9).fill(true)).slice(0, 9),
   );
@@ -909,7 +964,7 @@ const LanternMatrixPuzzle: React.FC<{
             className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="play" size={11} />
-            <span>继续主线剧情</span>
+            <span>{continueLabel}</span>
           </button>
         </div>
       )}
@@ -973,7 +1028,8 @@ const RhythmChimePuzzle: React.FC<{
   spec: RhythmChimePuzzleSpec;
   onSolved: () => void;
   onSolvedStateChange: (solved: boolean) => void;
-}> = ({ spec, onSolved, onSolvedStateChange }) => {
+  continueLabel: string;
+}> = ({ spec, onSolved, onSolvedStateChange, continueLabel }) => {
   const [litBell, setLitBell] = useState<number | null>(null);
   const [bellFeedback, setBellFeedback] = useState<{
     idx: number;
@@ -1148,7 +1204,7 @@ const RhythmChimePuzzle: React.FC<{
             className="px-btn px-btn-accent !min-h-[30px] !px-3.5 text-xs font-black"
           >
             <PixelUiIcon name="play" size={11} />
-            <span>继续主线剧情</span>
+            <span>{continueLabel}</span>
           </button>
         </div>
       ) : (
@@ -1168,8 +1224,10 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
   puzzle,
   onSolved,
   onCancel,
+  continueLabel = '继续主线剧情',
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const solvedSubmittedRef = useRef(false);
   const [showHint, setShowHint] = useState(false);
   const [resetNonce, setResetNonce] = useState(0);
   const [isSolved, setIsSolved] = useState(false);
@@ -1180,7 +1238,14 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
     setShowHint(false);
     setResetNonce(0);
     setIsSolved(false);
+    solvedSubmittedRef.current = false;
   }, [puzzleKey]);
+
+  const handleSolvedOnce = useCallback(() => {
+    if (solvedSubmittedRef.current) return;
+    solvedSubmittedRef.current = true;
+    onSolved();
+  }, [onSolved]);
 
   const handleToggleHint = useCallback(() => {
     if (isSolved) return;
@@ -1191,6 +1256,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
   const handleReset = useCallback(() => {
     if (isSolved) return;
     soundEngine.playClick();
+    solvedSubmittedRef.current = false;
     setResetNonce((n) => n + 1);
   }, [isSolved]);
 
@@ -1343,36 +1409,41 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
           {puzzle.kind === 'oscilloscope_tune' && (
             <OscilloscopePuzzle
               spec={puzzle}
-              onSolved={onSolved}
+              onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
+              continueLabel={continueLabel}
             />
           )}
           {puzzle.kind === 'compass_align' && (
             <CompassAlignPuzzle
               spec={puzzle}
-              onSolved={onSolved}
+              onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
+              continueLabel={continueLabel}
             />
           )}
           {puzzle.kind === 'evidence_deduction' && (
             <EvidenceDeductionPuzzle
               spec={puzzle}
-              onSolved={onSolved}
+              onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
+              continueLabel={continueLabel}
             />
           )}
           {puzzle.kind === 'lantern_lights_out' && (
             <LanternMatrixPuzzle
               spec={puzzle}
-              onSolved={onSolved}
+              onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
+              continueLabel={continueLabel}
             />
           )}
           {puzzle.kind === 'rhythm_chime' && (
             <RhythmChimePuzzle
               spec={puzzle}
-              onSolved={onSolved}
+              onSolved={handleSolvedOnce}
               onSolvedStateChange={setIsSolved}
+              continueLabel={continueLabel}
             />
           )}
         </div>

@@ -254,6 +254,53 @@ function TemplateThumb({ template }: { template: MuralTemplate }) {
   );
 }
 
+const SEMANTIC_DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const ownDialog = modalEl.closest<HTMLElement>(SEMANTIC_DIALOG_SELECTOR) ?? modalEl;
+  const getEffectiveZ = (el: HTMLElement): number => {
+    let cur: HTMLElement | null = el;
+    let maxZ = 0;
+    while (cur && cur !== document.body && cur !== document.documentElement) {
+      const zStr = window.getComputedStyle(cur).zIndex;
+      if (zStr && zStr !== 'auto') {
+        const z = Number.parseInt(zStr, 10);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      }
+      cur = cur.parentElement;
+    }
+    return maxZ;
+  };
+  const allDialogs = Array.from(document.querySelectorAll<HTMLElement>(DIALOG_SELECTOR)).filter(
+    (el) => {
+      if (!el.isConnected || el.hidden) return false;
+      if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+      if (
+        el.classList.contains('px-modal') &&
+        !el.matches(SEMANTIC_DIALOG_SELECTOR) &&
+        el.closest(SEMANTIC_DIALOG_SELECTOR)
+      ) {
+        return false;
+      }
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    }
+  );
+  const ownIdx = allDialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownZ = getEffectiveZ(ownDialog);
+  return !allDialogs.some((other, idx) => {
+    if (other === ownDialog) return false;
+    const otherZ = getEffectiveZ(other);
+    return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+  });
+}
+
 export function PixelCanvasStudioModal({
   open,
   onClose,
@@ -280,6 +327,7 @@ export function PixelCanvasStudioModal({
   } | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef<boolean>(false);
   const editorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -314,24 +362,36 @@ export function PixelCanvasStudioModal({
     []
   );
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current !== null) {
-        window.clearTimeout(toastTimerRef.current);
-      }
-      if (applyConfirmTimerRef.current !== null) {
-        window.clearTimeout(applyConfirmTimerRef.current);
-      }
-    };
+  const clearTransientTimers = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    if (applyConfirmTimerRef.current !== null) {
+      window.clearTimeout(applyConfirmTimerRef.current);
+      applyConfirmTimerRef.current = null;
+    }
   }, []);
 
-  // Load persisted mural & reward state whenever modal opens (and reset drag refs on open/close)
+  useEffect(() => {
+    return () => {
+      clearTransientTimers();
+    };
+  }, [clearTransientTimers]);
+
+  // Load persisted mural & reward state whenever modal opens (and reset drag refs & timers on open/close)
   useEffect(() => {
     isDrawingRef.current = false;
     lastCellRef.current = null;
     strokeSnapshotRef.current = null;
     strokeMutatedRef.current = false;
-    if (!open) return;
+    backdropDownRef.current = false;
+    clearTransientTimers();
+    if (!open) {
+      setStatusToast(null);
+      setJustAppliedToCabin(false);
+      return;
+    }
     const saved = loadCustomMural();
     const initialGrid = saved ?? createEmptyMuralGrid();
     gridRef.current = initialGrid;
@@ -348,7 +408,7 @@ export function PixelCanvasStudioModal({
     } catch {
       setFirstRewardClaimed(false);
     }
-  }, [open]);
+  }, [open, clearTransientTimers]);
 
   const pushUndoSnapshot = useCallback((snapshot: string[]) => {
     setHasUnsavedChanges(true);
@@ -394,6 +454,7 @@ export function PixelCanvasStudioModal({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.defaultPrevented) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
@@ -412,21 +473,20 @@ export function PixelCanvasStudioModal({
         onClose();
         return;
       }
+      const target = e.target as HTMLElement | null;
+      const isEditableTarget =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        if (isEditableTarget) return;
         e.preventDefault();
         handleUndo();
         return;
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'm') {
-        const target = e.target as HTMLElement | null;
-        if (
-          target instanceof HTMLInputElement ||
-          target instanceof HTMLTextAreaElement ||
-          target instanceof HTMLSelectElement ||
-          Boolean(target?.isContentEditable)
-        ) {
-          return;
-        }
+        if (isEditableTarget) return;
         e.preventDefault();
         toggleMirrorMode();
       }
@@ -925,22 +985,29 @@ export function PixelCanvasStudioModal({
     const exportCanvas = document.createElement('canvas');
     exportCanvas.width = 256;
     exportCanvas.height = 256;
-    const ctx = exportCanvas.getContext('2d');
-    if (!ctx) return;
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, 256, 256);
+    let dataUrl = '';
+    try {
+      const ctx = exportCanvas.getContext('2d');
+      if (!ctx) return;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 256, 256);
 
-    const scale = 256 / MURAL_SIZE; // 16px per cell
-    for (let i = 0; i < MURAL_CELL_COUNT; i++) {
-      const col = grid[i];
-      if (!col) continue;
-      const x = (i % MURAL_SIZE) * scale;
-      const y = Math.floor(i / MURAL_SIZE) * scale;
-      ctx.fillStyle = col;
-      ctx.fillRect(x, y, scale, scale);
+      const scale = 256 / MURAL_SIZE; // 16px per cell
+      for (let i = 0; i < MURAL_CELL_COUNT; i++) {
+        const col = grid[i];
+        if (!col) continue;
+        const x = (i % MURAL_SIZE) * scale;
+        const y = Math.floor(i / MURAL_SIZE) * scale;
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, scale, scale);
+      }
+
+      dataUrl = exportCanvas.toDataURL('image/png');
+    } finally {
+      exportCanvas.width = 0;
+      exportCanvas.height = 0;
     }
 
-    const dataUrl = exportCanvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.href = dataUrl;
     link.download = EDITION.isPureGame
@@ -996,7 +1063,18 @@ export function PixelCanvasStudioModal({
           : '东东小屋·像素画板与客厅挂画工坊'
       }
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose =
+          backdropDownRef.current &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+        backdropDownRef.current = false;
+        if (shouldClose) {
           soundEngine.playClick();
           onClose();
         }

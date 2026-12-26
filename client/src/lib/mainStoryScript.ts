@@ -398,7 +398,7 @@ export function loadMainStoryState(): MainStorySaveState {
   }
 }
 
-function saveMainStoryState(next: MainStorySaveState): MainStorySaveState {
+function saveMainStoryState(next: MainStorySaveState): boolean {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const serialized = JSON.stringify(next);
@@ -406,11 +406,13 @@ function saveMainStoryState(next: MainStorySaveState): MainStorySaveState {
       cachedStoryRaw = serialized;
       cachedStoryState = next;
       window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+      return true;
     }
+    return false;
   } catch {
     // Ignore storage quota or restricted-mode errors gracefully.
+    return false;
   }
-  return next;
 }
 
 export function getStoryNodeById(nodeId: StoryQuestNodeId): StoryQuestNode {
@@ -497,7 +499,7 @@ export function recordStoryChoiceOutcome(
     }
   }
 
-  return saveMainStoryState({
+  const nextState: MainStorySaveState = {
     ...cur,
     choices: {
       ...cur.choices,
@@ -511,7 +513,9 @@ export function recordStoryChoiceOutcome(
     stance: nextStance,
     characterTrust: nextTrust,
     lastUpdatedAt: Date.now(),
-  });
+  };
+  saveMainStoryState(nextState);
+  return nextState;
 }
 
 // ---------------------------------------------------------------------------
@@ -784,11 +788,9 @@ export function completeStoryNode(
   const firstClear = !completedSet.has(node.id);
   completedSet.add(node.id);
 
-  let rewardCoinsGranted = 0;
-  if (!rewardedSet.has(node.id) && node.rewardCoins > 0) {
+  const shouldGrantReward = !rewardedSet.has(node.id) && node.rewardCoins > 0;
+  if (shouldGrantReward) {
     rewardedSet.add(node.id);
-    addTownHoneyCoins(node.rewardCoins);
-    rewardCoinsGranted = node.rewardCoins;
   }
 
   const newlyMetCast: StoryCastEntry[] = [];
@@ -833,7 +835,7 @@ export function completeStoryNode(
       ? [...prev.storyFlags, 'ending_true_404']
       : prev.storyFlags;
 
-  const nextState = saveMainStoryState({
+  const nextState: MainStorySaveState = {
     ...prev,
     version: 2,
     completedNodeIds: orderedCompleted,
@@ -845,7 +847,14 @@ export function completeStoryNode(
     unlockedEndings: nextUnlockedEndings,
     activeEnding: nextActiveEnding,
     lastUpdatedAt: Date.now(),
-  });
+  };
+
+  const persisted = saveMainStoryState(nextState);
+  let rewardCoinsGranted = 0;
+  if (persisted && shouldGrantReward) {
+    addTownHoneyCoins(node.rewardCoins);
+    rewardCoinsGranted = node.rewardCoins;
+  }
 
   const unlockedRegion =
     firstClear && node.unlocksRegionId ? STORY_REGION_MAP[node.unlocksRegionId] : null;
@@ -1163,12 +1172,14 @@ export function setActiveStoryEnding(endingId: StoryEndingId): MainStorySaveStat
     nextFlags.delete(eid.id);
   }
   nextFlags.add(endingId);
-  return saveMainStoryState({
+  const nextState: MainStorySaveState = {
     ...cur,
     storyFlags: Array.from(nextFlags),
     activeEnding: endingId,
     lastUpdatedAt: Date.now(),
-  });
+  };
+  saveMainStoryState(nextState);
+  return nextState;
 }
 
 export function getMainStoryFriendLine(

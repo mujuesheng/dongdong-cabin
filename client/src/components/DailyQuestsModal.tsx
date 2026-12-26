@@ -289,6 +289,67 @@ function PixelGrandChestSvg({
   );
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+    )
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 // ---------------------------------------------------------------------------
 // Main Guild Notice Board Modal
 // ---------------------------------------------------------------------------
@@ -318,6 +379,7 @@ export function DailyQuestsModal({
   const [toast, setToast] = useState<RewardToast | null>(null);
 
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
 
@@ -343,6 +405,7 @@ export function DailyQuestsModal({
   // Refresh live progress on open and on storage/focus/coins changes; clear timers on close
   useEffect(() => {
     if (!open) {
+      backdropDownRef.current = false;
       clearTransientTimers();
       setToast(null);
       setRecentClaimId(null);
@@ -368,11 +431,12 @@ export function DailyQuestsModal({
     };
   }, [open, refreshBoard, clearTransientTimers]);
 
-  // Fullscreen-first ESC key close
+  // Topmost-dialog & fullscreen-first ESC key close
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (!isTopmostDialog(modalRef.current)) return;
       if (e.key === 'Escape') {
         const modalEl = modalRef.current;
         if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
@@ -574,7 +638,19 @@ export function DailyQuestsModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇每日悬赏任务板' : '东东小镇每日悬赏任务板'}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
+      }}
+      onClick={(e) => {
+        const shouldClose = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

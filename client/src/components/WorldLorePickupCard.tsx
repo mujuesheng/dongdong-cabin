@@ -1,8 +1,67 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { WORLD_LORE_EGG_MAP } from '../lib/storyArcs/worldLoreEggs';
 import { soundEngine } from '../lib/sound';
 import { PixelUiIcon } from './PixelUiIcons';
+
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
+    }
+    cur = cur.parentElement;
+  }
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
+}
+
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
+  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const ownIdx = dialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownChain = getDialogZChain(ownDialog);
+  return !dialogs.some((other, idx) => {
+    if (other === ownDialog || other.contains(ownDialog)) return false;
+    if (ownDialog.contains(other)) return true;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
+}
 
 export interface WorldLorePickupCardProps {
   eggId: string | null;
@@ -22,8 +81,11 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
   onClose,
 }) => {
   const egg = eggId ? WORLD_LORE_EGG_MAP[eggId] ?? null : null;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const backdropDownRef = useRef(false);
 
   useEffect(() => {
+    backdropDownRef.current = false;
     if (!egg) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.defaultPrevented || ev.isComposing || ev.keyCode === 229 || ev.repeat) {
@@ -32,8 +94,29 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       if (ev.ctrlKey || ev.metaKey || ev.altKey) {
         return;
       }
-      if (ev.key === 'Escape' || ev.key === 'Enter' || ev.key === ' ') {
-        if (ev.key === 'Escape' && document.fullscreenElement) {
+      if (!isTopmostDialog(dialogRef.current)) {
+        return;
+      }
+      if (ev.key === 'Escape') {
+        if (document.fullscreenElement) {
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        soundEngine.playClick();
+        onClose();
+        return;
+      }
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        const target = ev.target instanceof HTMLElement ? ev.target : null;
+        if (
+          target &&
+          (target.isContentEditable ||
+            target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.closest('button, a[href], [role="button"]'))
+        ) {
           return;
         }
         ev.preventDefault();
@@ -59,6 +142,7 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       data-px-theme="cabin"
       data-no-scrim="true"
       className="fixed inset-0 z-[59] flex items-center justify-center bg-[#090604]/42 p-3"
@@ -66,7 +150,12 @@ export const WorldLorePickupCard: React.FC<WorldLorePickupCardProps> = ({
       aria-modal="false"
       aria-label={`拾取奇闻残卷：${egg.title}`}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) {
+        backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
+      }}
+      onClick={(e) => {
+        const startedOnBackdrop = backdropDownRef.current;
+        backdropDownRef.current = false;
+        if (startedOnBackdrop && e.target === e.currentTarget) {
           e.stopPropagation();
           soundEngine.playClick();
           onClose();

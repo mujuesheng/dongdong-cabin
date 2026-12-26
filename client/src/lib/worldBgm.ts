@@ -318,12 +318,14 @@ class WorldBgmEngine {
     if (typeof document === 'undefined' || this.visibilityCleanup) return;
     const onVisibilityChange = () => {
       if (document.hidden) {
+        this.clearAutoAdvanceTimer();
         if (this.ctx && this.ctx.state === 'running') {
           this.ambienceSuspendedByVisibility = true;
           this.ctx.suspend().catch(() => {});
         }
         return;
       }
+      this.syncAutoAdvanceTimer();
       if (!this.ambienceSuspendedByVisibility) return;
       this.ambienceSuspendedByVisibility = false;
       if (this.isPlaying && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
@@ -1175,8 +1177,10 @@ class WorldBgmEngine {
   }
 
   private syncAutoAdvanceTimer(): void {
+    const isHidden = typeof document !== 'undefined' && document.hidden;
     const shouldWatch =
       typeof window !== 'undefined' &&
+      !isHidden &&
       this.isPlaying &&
       !this.isEffectivelyMuted() &&
       this.volume > 0.001 &&
@@ -1196,6 +1200,7 @@ class WorldBgmEngine {
 
   private checkAutoAdvance(): void {
     if (
+      (typeof document !== 'undefined' && document.hidden) ||
       !this.isPlaying ||
       this.isEffectivelyMuted() ||
       this.volume <= 0.001 ||
@@ -1396,9 +1401,9 @@ class WorldBgmEngine {
       this.nightBedStopTimer = null;
     }
     try {
-      this.player.stop(0);
+      this.player.dispose(0);
     } catch {
-      // Guard HTML5 audio stop errors
+      // Guard HTML5 audio dispose errors
     }
     this.stopNightAmbience(0.04, true);
     this.stopAmbienceLayer(0.04, true);

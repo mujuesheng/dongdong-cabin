@@ -70,31 +70,56 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
     const isTopmostDialog = (): boolean => {
       const ownDialog = dialogRef.current;
       if (!ownDialog) return true;
-      const getEffectiveZ = (el: HTMLElement): number => {
+      const getDialogZChain = (el: HTMLElement): number[] => {
+        const chain: number[] = [];
         let cur: HTMLElement | null = el;
-        let maxZ = 0;
         while (cur && cur !== document.body && cur !== document.documentElement) {
           const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-          if (Number.isFinite(z) && z > maxZ) maxZ = z;
+          if (Number.isFinite(z)) chain.push(z);
           cur = cur.parentElement;
         }
-        return maxZ;
+        if (chain.length === 0) return [0];
+        chain.reverse();
+        return chain;
       };
-      const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-        (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
-      );
+      const compareZChains = (a: readonly number[], b: readonly number[]): number => {
+        const len = Math.max(a.length, b.length);
+        for (let i = 0; i < len; i += 1) {
+          const av = a[i] ?? 0;
+          const bv = b[i] ?? 0;
+          if (av !== bv) return av - bv;
+        }
+        return 0;
+      };
+      const allDialogs = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal',
+        ),
+      ).filter((el) => {
+        if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+        if (el.getClientRects().length === 0) return false;
+        const style = window.getComputedStyle(el);
+        return (
+          style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          style.visibility !== 'collapse' &&
+          Number.parseFloat(style.opacity) !== 0
+        );
+      });
       const ownIdx = allDialogs.indexOf(ownDialog);
       if (ownIdx < 0) return true;
-      const ownZ = getEffectiveZ(ownDialog);
+      const ownChain = getDialogZChain(ownDialog);
       return !allDialogs.some((other, idx) => {
-        if (other === ownDialog) return false;
-        const otherZ = getEffectiveZ(other);
-        return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
+        if (other === ownDialog || other.contains(ownDialog)) return false;
+        if (ownDialog.contains(other)) return true;
+        const cmp = compareZChains(getDialogZChain(other), ownChain);
+        return cmp > 0 || (cmp === 0 && idx > ownIdx);
       });
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (e.repeat || document.fullscreenElement) return;
         if (!isTopmostDialog()) return;
         const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
         if (fsModal) {
@@ -118,7 +143,9 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
           e.metaKey ||
           e.altKey ||
           isEditableElement(e.target) ||
-          isEditableElement(document.activeElement)
+          isEditableElement(document.activeElement) ||
+          (e.target instanceof HTMLElement &&
+            Boolean(e.target.closest('button, a[href], [role="button"]')))
         ) {
           return;
         }

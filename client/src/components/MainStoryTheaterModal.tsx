@@ -102,6 +102,65 @@ function isInteractiveControlTarget(target: EventTarget | null): boolean {
   );
 }
 
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
+    }
+    cur = cur.parentElement;
+  }
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
+}
+
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function isTopmostDialog(ownDialog: HTMLElement | null): boolean {
+  if (!ownDialog || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const ownIdx = dialogs.indexOf(ownDialog);
+  if (ownIdx < 0) return true;
+  const ownChain = getDialogZChain(ownDialog);
+  return !dialogs.some((other, idx) => {
+    if (other === ownDialog || other.contains(ownDialog)) return false;
+    if (ownDialog.contains(other)) return true;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
+}
+
 function exitActiveModalFullscreen(): boolean {
   const fsModals = Array.from(
     document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]'),
@@ -162,6 +221,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const [beatPulse, setBeatPulse] = useState<'none' | 'shake' | 'strike'>('none');
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
+  const dialogRootRef = useRef<HTMLDivElement | null>(null);
 
   const backlog = useStoryBacklog(240);
   const completedRef = useRef(false);
@@ -182,6 +242,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   useEffect(() => {
     if (!open) {
       setAutoPlay(false);
+      lastCueKeyRef.current = '';
       return;
     }
     const firstIdx = findNextEligibleBeatIndex(0);
@@ -199,6 +260,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     setAutoPlay(false);
     setAutoSpeed(loadVnAutoSpeed());
     setWasNodeCompleted(loadMainStoryState().completedNodeIds.includes(nodeId));
+    lastCueKeyRef.current = '';
     completedRef.current = false;
     finishedAtRef.current = 0;
     speakerSideMapRef.current.clear();
@@ -272,7 +334,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   // Trigger tasteful dramatic micro-shake & procedural audio cue on tension/plot-twist/sorrow beats
   useEffect(() => {
-    if (!open || finished || puzzleOpen) return;
+    if (!open) {
+      lastCueKeyRef.current = '';
+      return;
+    }
+    if (finished || puzzleOpen) return;
     const cueKey = `${node.id}:${beatIndex}:${activeReply?.id ?? 'beat'}:${replyFollowUpIdx}`;
     if (lastCueKeyRef.current === cueKey) return;
     lastCueKeyRef.current = cueKey;
@@ -679,11 +745,14 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       ) {
         return;
       }
+      if (!isTopmostDialog(dialogRootRef.current)) {
+        return;
+      }
       if (isEditableKeyboardTarget(ev.target)) {
         return;
       }
-      if (backlogOpen) {
-        // StoryBacklogModal handles fullscreen-first Escape & L cleanly on its own (prevents double-toggle race!)
+      if (backlogOpen || puzzleOpen) {
+        // StoryBacklogModal & MainStoryPuzzleStage own Escape, L, and H cleanly while open
         return;
       }
       if (ev.key === 'Escape') {
@@ -797,6 +866,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   return (
     <div
+      ref={dialogRootRef}
       data-px-theme="cabin"
       data-no-scrim="true"
       className="pointer-events-none fixed inset-0 z-[58] select-none"
@@ -1213,6 +1283,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   bottom: `${bubblePos.bottomPct}%`,
                   transform: 'translateX(-50%)',
                   width: 'min(410px, 82%)',
+                  maxHeight: `calc(${100 - bubblePos.bottomPct}% - 96px)`,
                 }
           }
         >

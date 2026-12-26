@@ -254,6 +254,60 @@ function measureCompactTagWidth(text: string, fontSize: number): number {
   return Math.max(38, Math.ceil(units + 10));
 }
 
+function isVisibleDialogElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.hidden) return false;
+  if (el.getAttribute('aria-hidden') === 'true') return false;
+  if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return el.getClientRects().length > 0;
+}
+
+function hasVisibleDialog(excludeSelector?: string): boolean {
+  return Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
+    (el) => isVisibleDialogElement(el) && (!excludeSelector || !el.closest(excludeSelector))
+  );
+}
+
+function blurOnMouseClick(e: React.MouseEvent<HTMLButtonElement>): void {
+  if (e.detail > 0) {
+    e.currentTarget.blur();
+  }
+}
+
+function blurFocusedSceneButton(root?: HTMLElement | null): void {
+  const activeEl = document.activeElement;
+  if (!(activeEl instanceof HTMLElement)) return;
+  if (
+    activeEl.tagName === 'INPUT' ||
+    activeEl.tagName === 'TEXTAREA' ||
+    activeEl.tagName === 'SELECT' ||
+    activeEl.isContentEditable
+  ) {
+    return;
+  }
+  const btn = activeEl.closest('button, [role="button"]');
+  if (!(btn instanceof HTMLElement)) return;
+  if (!root || root.contains(btn) || btn.closest('.px-hud-bar')) {
+    btn.blur();
+  }
+}
+
+function getLandmarkDoorwayTarget(zone: StoryLandmarkZone): {
+  x: number;
+  y: number;
+  maxDist: number;
+  zone: WorldZone;
+} {
+  if (zone === 'school') {
+    return { x: 320, y: 238, maxDist: 44, zone: 'school_interior' };
+  }
+  if (zone === 'zhaosheng') {
+    return { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' };
+  }
+  return { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
+}
+
 export function PixelStoryLandmarkHub({
   landmark,
   skyMode,
@@ -268,6 +322,7 @@ export function PixelStoryLandmarkHub({
   onTakePhoto,
   equippedTitleLabel,
 }: PixelStoryLandmarkHubProps) {
+  const sceneRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const photo = usePhotoCapture();
   const stageScrollRef = useRef<HTMLDivElement | null>(null);
@@ -885,7 +940,7 @@ export function PixelStoryLandmarkHub({
   const activateHotspotRef = useRef(activateHotspot);
   activateHotspotRef.current = activateHotspot;
 
-  const hasExternalModalOpen = () => Boolean(document.querySelector('[role="dialog"], .px-modal'));
+  const hasExternalModalOpen = () => hasVisibleDialog();
 
   const isSceneClickBlocked = () =>
     activeModal !== null ||
@@ -896,6 +951,7 @@ export function PixelStoryLandmarkHub({
 
   const handleHotspotClick = (spot: LandmarkHotspotDef, immediate = false) => {
     if (isSceneClickBlocked()) return;
+    blurFocusedSceneButton(sceneRootRef.current);
     const av = avatarRef.current;
     const dist = Math.hypot(av.x - spot.walkX, av.y - spot.walkY);
     if (immediate || dist < 58) {
@@ -926,12 +982,7 @@ export function PixelStoryLandmarkHub({
         closest = sp;
       }
     }
-    const doorwayTarget: { x: number; y: number; maxDist: number; zone: WorldZone } =
-      curLandmark === 'school'
-        ? { x: 320, y: 238, maxDist: 44, zone: 'school_interior' }
-        : curLandmark === 'zhaosheng'
-          ? { x: 320, y: 244, maxDist: 56, zone: 'zhaosheng_interior' }
-          : { x: 286, y: 246, maxDist: 48, zone: 'fortress_interior' };
+    const doorwayTarget = getLandmarkDoorwayTarget(curLandmark);
     const doorDist = Math.hypot(av.x - doorwayTarget.x, av.y - doorwayTarget.y);
     if (doorDist < doorwayTarget.maxDist && doorDist <= best) {
       lastInteractAtRef.current = now;
@@ -970,9 +1021,7 @@ export function PixelStoryLandmarkHub({
       if (document.hidden) clearHeldKeys();
     };
     const hasExternalDialog = () =>
-      Array.from(document.querySelectorAll('[role="dialog"], .px-modal')).some(
-        (el) => !el.closest('[data-landmark-inline-dialog="true"]')
-      );
+      hasVisibleDialog('[data-landmark-inline-dialog="true"]');
 
     const isEditableElement = (el: HTMLElement | null): boolean =>
       Boolean(
@@ -1001,30 +1050,36 @@ export function PixelStoryLandmarkHub({
       if (fsModal) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         fsModal.removeAttribute('data-px-fullscreen');
         const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
         fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
         return;
       }
       if (activeModalRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setActiveModal(null);
       } else if (emoteBarOpenRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setEmoteBarOpen(false);
       } else if (moreMenuOpenRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         setMoreMenuOpen(false);
       } else if (playerActionRef.current) {
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         soundEngine.playClick();
         clearPlayerActionRef.current();
       } else {
@@ -1096,6 +1151,7 @@ export function PixelStoryLandmarkHub({
 
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         e.preventDefault();
+        blurFocusedSceneButton(sceneRootRef.current);
         clearPlayerActionRef.current();
         keysRef.current.add(k);
         pathQueueRef.current = [];
@@ -1190,9 +1246,7 @@ export function PixelStoryLandmarkHub({
         return;
       }
 
-      const hasExternalDialog = Array.from(
-        document.querySelectorAll('[role="dialog"], .px-modal')
-      ).some((el) => !el.closest('[data-landmark-inline-dialog="true"]'));
+      const hasExternalDialog = hasVisibleDialog('[data-landmark-inline-dialog="true"]');
       if (hasExternalDialog) {
         clearGamepadDirs();
         return;
@@ -1201,6 +1255,17 @@ export function PixelStoryLandmarkHub({
       if (activeModalRef.current) {
         clearGamepadDirs();
         if (snap.justPressed.cancel) {
+          const fsModal = document.querySelector<HTMLElement>(
+            '[data-landmark-inline-dialog="true"] .px-modal[data-px-fullscreen="true"]'
+          );
+          if (fsModal) {
+            fsModal.removeAttribute('data-px-fullscreen');
+            const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+            fsBtn?.setAttribute('aria-pressed', 'false');
+            soundEngine.playClick();
+            window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+            return;
+          }
           soundEngine.playClick();
           setActiveModal(null);
         }
@@ -1337,7 +1402,7 @@ export function PixelStoryLandmarkHub({
         emoteBarOpenRef.current ||
         theaterOpenRef.current ||
         document.documentElement.dataset.titleScreenOpen === 'true' ||
-        Boolean(document.querySelector('[role="dialog"], .px-modal'));
+        hasVisibleDialog();
       if (overlayLocked || activeCutscene.active) {
         if (keysRef.current.size > 0) {
           keysRef.current.clear();
@@ -1481,7 +1546,7 @@ export function PixelStoryLandmarkHub({
         pt.state = petBubbleRef.current && now < petBubbleRef.current.until ? 'happy' : 'idle';
       }
 
-      // Periodic proximity highlight check
+      // Periodic proximity highlight check (including enterable building doorway!)
       nearCheckAccum += dt;
       if (nearCheckAccum >= 0.14) {
         nearCheckAccum = 0;
@@ -1493,6 +1558,11 @@ export function PixelStoryLandmarkHub({
             best = d;
             near = sp.id;
           }
+        }
+        const doorwayTarget = getLandmarkDoorwayTarget(curZone);
+        const doorDist = Math.hypot(av.x - doorwayTarget.x, av.y - doorwayTarget.y);
+        if (doorDist < doorwayTarget.maxDist && doorDist <= best) {
+          near = 'door_interior';
         }
         setNearbyId((prev) => (prev === near ? prev : near));
       }
@@ -1553,6 +1623,7 @@ export function PixelStoryLandmarkHub({
   // Ground click-to-walk & pet pat handler
   const handleGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
     if (isSceneClickBlocked()) return;
+    blurFocusedSceneButton(sceneRootRef.current);
     const svg = e.currentTarget.ownerSVGElement;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -1683,6 +1754,7 @@ export function PixelStoryLandmarkHub({
 
   return (
     <div
+      ref={sceneRootRef}
       data-px-theme={landmark}
       className="game-no-select relative h-full w-full overflow-hidden"
       style={{ backgroundColor: meta.bgHex }}
@@ -1720,6 +1792,7 @@ export function PixelStoryLandmarkHub({
               className="cursor-pointer"
               onClick={() => {
                 if (isSceneClickBlocked()) return;
+                blurFocusedSceneButton(sceneRootRef.current);
                 soundEngine.playClick();
                 onCycleSky();
               }}
@@ -1860,24 +1933,38 @@ export function PixelStoryLandmarkHub({
               );
             })}
 
-            {/* Direct Enterable Building Doorways: School Classroom Building & Zhaosheng Grand Lobby */}
+            {/* Direct Enterable Building Doorways: School Classroom Building, Zhaosheng Grand Lobby & Fortress Safe-House */}
             {landmark === 'school' && (
               <g
                 className="cursor-pointer"
+                onMouseEnter={() => setHoveredId('door_interior')}
+                onMouseLeave={() => setHoveredId((prev) => (prev === 'door_interior' ? null : prev))}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (isSceneClickBlocked()) return;
+                  blurFocusedSceneButton(sceneRootRef.current);
                   soundEngine.playDoorOpen();
                   onChangeZone('school_interior');
                 }}
               >
+                <title>进入教学楼教室（可按 E）</title>
                 <rect x="284" y="156" width="72" height="42" rx="4" fill="transparent" />
-                {showAllTags && (
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
                   <>
-                    <rect x="286" y="150" width="68" height="11.5" rx="3" fill="#1e3a8a" fillOpacity="0.93" stroke="#93c5fd" strokeWidth="0.8" />
+                    <rect
+                      x="286"
+                      y="150"
+                      width="68"
+                      height="11.5"
+                      rx="3"
+                      fill="#1e3a8a"
+                      fillOpacity="0.93"
+                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#93c5fd'}
+                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                    />
                     <polygon points="293,153.8 295,155.8 293,157.8 291,155.8" fill="#93c5fd" />
                     <text x="323" y="157.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef9c3" style={{ userSelect: 'none' }}>
-                      进教学楼教室
+                      {nearbyId === 'door_interior' ? '[E] 进教学楼' : '进教学楼教室'}
                     </text>
                   </>
                 )}
@@ -1886,20 +1973,34 @@ export function PixelStoryLandmarkHub({
             {landmark === 'zhaosheng' && (
               <g
                 className="cursor-pointer"
+                onMouseEnter={() => setHoveredId('door_interior')}
+                onMouseLeave={() => setHoveredId((prev) => (prev === 'door_interior' ? null : prev))}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (isSceneClickBlocked()) return;
+                  blurFocusedSceneButton(sceneRootRef.current);
                   soundEngine.playDoorOpen();
                   onChangeZone('zhaosheng_interior');
                 }}
               >
+                <title>步入晶辉大堂（可按 E）</title>
                 <rect x="282" y="168" width="76" height="58" rx="4" fill="transparent" />
-                {showAllTags && (
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
                   <>
-                    <rect x="284" y="186" width="72" height="11.5" rx="3" fill="#312e81" fillOpacity="0.94" stroke="#fbbf24" strokeWidth="0.8" />
+                    <rect
+                      x="284"
+                      y="186"
+                      width="72"
+                      height="11.5"
+                      rx="3"
+                      fill="#312e81"
+                      fillOpacity="0.94"
+                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#fbbf24'}
+                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                    />
                     <polygon points="291,189.8 293,191.8 291,193.8 289,191.8" fill="#fbbf24" />
                     <text x="323" y="193.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#fef08a" style={{ userSelect: 'none' }}>
-                      步入晶辉大堂
+                      {nearbyId === 'door_interior' ? '[E] 晶辉大堂' : '步入晶辉大堂'}
                     </text>
                   </>
                 )}
@@ -1908,20 +2009,34 @@ export function PixelStoryLandmarkHub({
             {landmark === 'fortress' && (
               <g
                 className="cursor-pointer"
+                onMouseEnter={() => setHoveredId('door_interior')}
+                onMouseLeave={() => setHoveredId((prev) => (prev === 'door_interior' ? null : prev))}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (isSceneClickBlocked()) return;
+                  blurFocusedSceneButton(sceneRootRef.current);
                   soundEngine.playDoorOpen();
                   onChangeZone('fortress_interior');
                 }}
               >
+                <title>进入安全屋内部（可按 E）</title>
                 <rect x="264" y="186" width="52" height="58" rx="4" fill="transparent" />
-                {showAllTags && (
+                {(showAllTags || hoveredId === 'door_interior' || nearbyId === 'door_interior') && (
                   <>
-                    <rect x="256" y="172" width="68" height="11.5" rx="3" fill="#064e3b" fillOpacity="0.94" stroke="#34d399" strokeWidth="0.8" />
+                    <rect
+                      x="256"
+                      y="172"
+                      width="68"
+                      height="11.5"
+                      rx="3"
+                      fill="#064e3b"
+                      fillOpacity="0.94"
+                      stroke={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '#fef08a' : '#34d399'}
+                      strokeWidth={hoveredId === 'door_interior' || nearbyId === 'door_interior' ? '1.05' : '0.8'}
+                    />
                     <polygon points="263,175.8 265,177.8 263,179.8 261,177.8" fill="#34d399" />
                     <text x="293" y="179.6" textAnchor="middle" fontSize="5.3" fontWeight="800" fill="#d1fae5" style={{ userSelect: 'none' }}>
-                      进安全屋内部
+                      {nearbyId === 'door_interior' ? '[E] 进安全屋' : '进安全屋内部'}
                     </text>
                   </>
                 )}
@@ -1945,7 +2060,10 @@ export function PixelStoryLandmarkHub({
             {playerAction?.secondaryLabel && (
               <button
                 type="button"
-                onClick={handleSecondaryAction}
+                onClick={(e) => {
+                  blurOnMouseClick(e);
+                  handleSecondaryAction();
+                }}
                 className="px-btn px-btn-accent inline-flex items-center gap-1"
               >
                 <PixelUiIcon name="sparkle" size={12} />
@@ -1956,7 +2074,10 @@ export function PixelStoryLandmarkHub({
               <>
                 <button
                   type="button"
-                  onClick={triggerFountainCoinToss}
+                  onClick={(e) => {
+                    blurOnMouseClick(e);
+                    triggerFountainCoinToss();
+                  }}
                   className="px-btn inline-flex items-center gap-1"
                 >
                   <PixelUiIcon name="coin" size={13} />
@@ -1964,7 +2085,8 @@ export function PixelStoryLandmarkHub({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    blurOnMouseClick(e);
                     soundEngine.playClick();
                     setFountainWishPrompt(false);
                     setActiveModal('fountain');
@@ -1980,7 +2102,8 @@ export function PixelStoryLandmarkHub({
             {playerAction && playerAction.durationMs === undefined && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  blurOnMouseClick(e);
                   soundEngine.playClick();
                   clearPlayerAction();
                 }}
@@ -2014,7 +2137,8 @@ export function PixelStoryLandmarkHub({
         <div className="px-hud-bar pointer-events-auto min-w-0 flex-nowrap">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               onOpenMap();
             }}
@@ -2027,7 +2151,8 @@ export function PixelStoryLandmarkHub({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playDoorOpen();
               onChangeZone('yard');
             }}
@@ -2076,7 +2201,8 @@ export function PixelStoryLandmarkHub({
         <div className="px-hud-bar pointer-events-auto shrink-0 flex-nowrap">
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               onCycleSky();
             }}
@@ -2092,7 +2218,8 @@ export function PixelStoryLandmarkHub({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               setShowAllTags((v) => !v);
             }}
@@ -2107,7 +2234,8 @@ export function PixelStoryLandmarkHub({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               worldBgmEngine.unlock();
               if (onOpenJukebox) {
                 soundEngine.playClick();
@@ -2131,7 +2259,8 @@ export function PixelStoryLandmarkHub({
 
           <button
             type="button"
-            onClick={() => {
+            onClick={(e) => {
+              blurOnMouseClick(e);
               soundEngine.playClick();
               setEmoteBarOpen(false);
               setMoreMenuOpen((v) => !v);

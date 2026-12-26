@@ -710,6 +710,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     };
 
     const scanDom = () => {
+      if (document.hidden) return;
       syncOverlayVisibility();
 
       if (!prefsRef.current.enabled) {

@@ -36,17 +36,68 @@ export interface SideQuestTheaterModalProps {
   onCompleted?: () => void;
 }
 
+const OS_EMOJI_STRIP_RE = /[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu;
+
+function sanitizeStoryText(text: string): string {
+  return text.replace(OS_EMOJI_STRIP_RE, '');
+}
+
+const TOPMOST_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal';
+
+function getDialogZChain(el: HTMLElement): number[] {
+  const chain: number[] = [];
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== document.body && cur !== document.documentElement) {
+    const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
+    if (Number.isFinite(z)) {
+      chain.push(z);
+    }
+    cur = cur.parentElement;
+  }
+  if (chain.length === 0) return [0];
+  chain.reverse();
+  return chain;
+}
+
+function compareDialogZChains(a: readonly number[], b: readonly number[]): number {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
 function hasExternalTopDialog(rootEl: HTMLElement | null): boolean {
-  if (!rootEl) return false;
-  const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-    (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true',
-  );
+  if (!rootEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
+  const dialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(TOPMOST_DIALOG_SELECTOR),
+  ).filter((el) => {
+    if (el.closest('[aria-hidden="true"], [hidden], [inert]')) return false;
+    if (el.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(el);
+    if (
+      style.display === 'none' ||
+      style.visibility === 'hidden' ||
+      style.visibility === 'collapse' ||
+      Number.parseFloat(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return true;
+  });
   const ownIdx = dialogs.indexOf(rootEl);
   if (ownIdx < 0) return false;
-  for (let i = ownIdx + 1; i < dialogs.length; i += 1) {
-    if (!rootEl.contains(dialogs[i])) return true;
-  }
-  return false;
+  const ownChain = getDialogZChain(rootEl);
+  return dialogs.some((other, idx) => {
+    if (other === rootEl || rootEl.contains(other) || other.contains(rootEl)) return false;
+    const cmp = compareDialogZChains(getDialogZChain(other), ownChain);
+    return cmp > 0 || (cmp === 0 && idx > ownIdx);
+  });
 }
 
 function isInteractiveControlTarget(target: EventTarget | null): boolean {
@@ -110,7 +161,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const speakerSideMapRef = useRef<Map<string, -1 | 0 | 1>>(new Map());
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastCueKeyRef.current = '';
+      return;
+    }
     setBeatIndex(0);
     setActiveReply(null);
     setReplyFollowUpIdx(-1);
@@ -166,7 +220,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       ? activeReply.replyText
       : (currentBeat?.text ?? '');
   const formattedText = useMemo(
-    () => formatStoryLine(rawText, playerName),
+    () => sanitizeStoryText(formatStoryLine(rawText, playerName)),
     [rawText, playerName],
   );
   const waitingForChoice = Boolean(
@@ -210,6 +264,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       if (beat.choices) {
         for (const ch of beat.choices) {
           add(ch.replySpeakerId, ch.replySpeakerName);
+          if (ch.followUpBeats) {
+            for (const fb of ch.followUpBeats) {
+              add(fb.speakerId, fb.speakerName);
+            }
+          }
         }
       }
     }
@@ -225,14 +284,19 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   const bubblePos = useMemo(() => {
     void speakerPosTick;
+    const minBottom = waitingForChoice ? 8 : 18;
+    const maxBottom = waitingForChoice ? 20 : 46;
+    const fallbackBottom = waitingForChoice ? 14 : 34;
     const liveSpeaker = getCutsceneSpeakerAnchor(activeSpeakerId);
     if (liveSpeaker) {
       const boxLeftPct = Math.max(22, Math.min(78, liveSpeaker.xPct));
-      const bottomPct = Math.max(24, Math.min(58, 100 - liveSpeaker.yPct + 16));
+      const bottomPct = Math.max(minBottom, Math.min(maxBottom, 100 - liveSpeaker.yPct + 14));
       const tailLeftPct = Math.max(12, Math.min(88, 50 + (liveSpeaker.xPct - boxLeftPct) * 3.1));
       return { leftPct: boxLeftPct, bottomPct, tailLeftPct, hasLiveAnchor: true };
     }
-    if (!activeSpeakerId) return { leftPct: 50, bottomPct: 34, tailLeftPct: 50, hasLiveAnchor: false };
+    if (!activeSpeakerId) {
+      return { leftPct: 50, bottomPct: fallbackBottom, tailLeftPct: 50, hasLiveAnchor: false };
+    }
     const map = speakerSideMapRef.current;
     let offset = map.get(activeSpeakerId);
     if (offset === undefined) {
@@ -242,11 +306,11 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     }
     return {
       leftPct: Math.max(26, Math.min(74, 50 + offset * 14)),
-      bottomPct: 34,
+      bottomPct: fallbackBottom,
       tailLeftPct: 50,
       hasLiveAnchor: false,
     };
-  }, [activeSpeakerId, speakerPosTick]);
+  }, [activeSpeakerId, speakerPosTick, waitingForChoice]);
 
   // Broadcast Cutscene Lock while side-quest Guardian-Tales bubbles are open so town NPCs pause calmly
   useEffect(() => {
@@ -441,8 +505,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       ) {
         return;
       }
-      if (backlogOpen) {
-        // StoryBacklogModal owns fullscreen-first Escape & L while open
+      if (backlogOpen || puzzleOpen) {
+        // StoryBacklogModal & MainStoryPuzzleStage own Escape, L, and H cleanly while open
         return;
       }
       if (ev.key === 'Escape') {
@@ -458,10 +522,6 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         ev.stopPropagation();
         soundEngine.playClick();
         onClose();
-        return;
-      }
-      if (puzzleOpen) {
-        // MainStoryPuzzleStage owns non-Escape shortcuts (e.g. H) while open
         return;
       }
       const hasModifier = ev.ctrlKey || ev.metaKey || ev.altKey;
@@ -623,6 +683,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             puzzle={quest.puzzle}
             onSolved={handlePuzzleSolved}
             onCancel={onClose}
+            continueLabel="继续支线剧情"
           />
         </div>
       )}
@@ -700,6 +761,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                   bottom: `${bubblePos.bottomPct}%`,
                   transform: 'translateX(-50%)',
                   width: 'min(400px, 82%)',
+                  maxHeight: `calc(${100 - bubblePos.bottomPct}% - 56px)`,
                 }
           }
         >

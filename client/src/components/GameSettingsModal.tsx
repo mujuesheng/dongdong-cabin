@@ -127,16 +127,33 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   const selfDialog =
     modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
     modalEl;
-  const dialogs = Array.from(
+  const rawDialogs = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[role="dialog"], [role="alertdialog"], [aria-modal="true"]'
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
     )
   );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
   if (dialogs.length <= 1) return true;
   let topDialog: HTMLElement | null = null;
   let topZ = -Infinity;
   for (const dlg of dialogs) {
-    if (dlg.getAttribute('aria-hidden') === 'true') continue;
+    if (
+      !dlg.isConnected ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
     const style = window.getComputedStyle(dlg);
     if (style.display === 'none' || style.visibility === 'hidden') continue;
     const z = getEffectiveDialogZIndex(dlg);
@@ -454,6 +471,12 @@ export function GameSettingsModal({
   useEffect(() => {
     if (!open) {
       initialOpenOnMountRef.current = false;
+      backdropDownRef.current = false;
+      if (sfxTestTimerRef.current !== null) {
+        window.clearTimeout(sfxTestTimerRef.current);
+        sfxTestTimerRef.current = null;
+      }
+      setSfxTestPulse(false);
       return;
     }
 
@@ -736,6 +759,7 @@ export function GameSettingsModal({
       aria-labelledby="game-settings-center-title"
       onMouseDown={(e) => {
         backdropDownRef.current =
+          e.button === 0 &&
           e.target === e.currentTarget &&
           modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
