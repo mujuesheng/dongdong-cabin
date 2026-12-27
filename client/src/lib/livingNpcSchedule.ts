@@ -2141,7 +2141,7 @@ export function getDongdongCabinRoomPlacement(
   const greeting = resolveCabinRoomGreeting('dongdong', room, snapshot.dialogueContext);
   return {
     ...cs,
-    homeX: Math.min(cs.maxX, cs.homeX + 26),
+    homeX: Math.min(cs.maxX, cs.homeX + 36),
     y: Math.min(cs.maxY, cs.y + 4),
     greeting,
   };
@@ -2159,7 +2159,7 @@ export function getDongdongOutdoorRoamPlacement(
   if (!cs) return null;
   return {
     ...cs,
-    homeX: Math.min(cs.maxX, cs.homeX + 26),
+    homeX: Math.min(cs.maxX, cs.homeX + 36),
     y: Math.min(cs.maxY, cs.y + 4),
   };
 }

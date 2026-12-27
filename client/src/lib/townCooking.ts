@@ -8,7 +8,6 @@
 
 import { EDITION } from './editionConfig';
 import {
-  addTownHoneyCoins,
   getTownHoneyCoins,
   tryAddTownHoneyCoins,
   type RarityTier,
@@ -16,6 +15,7 @@ import {
 import {
   getLevelGiftCoins,
   getPetLevelInfo,
+  getTodayDateKey,
   loadPetBondState,
   trySavePetBondState,
   type PetBondState,
@@ -627,6 +627,8 @@ export interface ConsumeCookedPantryResult {
   readonly ok: boolean;
   readonly remaining: number;
   readonly state: CookingState;
+  readonly decrementedLoop?: boolean;
+  readonly decrementedCooked?: boolean;
 }
 
 /**
@@ -730,6 +732,8 @@ export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryRe
       ok: true,
       remaining: nextLoopCount,
       state: nextState,
+      decrementedLoop: true,
+      decrementedCooked: prevCooked > 0,
     };
   }
 
@@ -744,7 +748,59 @@ export function consumeCookedPantryDish(recipeId: string): ConsumeCookedPantryRe
     ok: true,
     remaining: nextCookedCount,
     state: nextState,
+    decrementedLoop: false,
+    decrementedCooked: true,
   };
+}
+
+/**
+ * Restores `count` (default 1) portions of `recipeId` back to the unified pantry
+ * (`dishPantry` / `cookedPantry`), honoring exact store flags when provided so
+ * asymmetric rollback never creates phantom stock in a previously empty map.
+ */
+export function restoreCookedPantryDish(
+  recipeId: string,
+  count = 1,
+  options?: { restoreLoop?: boolean; restoreCooked?: boolean }
+): boolean {
+  const safeId = typeof recipeId === 'string' ? recipeId.trim() : '';
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  if (!safeId || safeCount <= 0) return false;
+
+  const restoreLoop = options?.restoreLoop ?? true;
+  const restoreCooked = options?.restoreCooked ?? true;
+  if (!restoreLoop && !restoreCooked) return true;
+
+  let loopSaved = true;
+  let cookSaved = true;
+  if (restoreLoop) {
+    const loopState = loadGameplayLoopState();
+    const nextLoopCount = Math.min(999, (loopState.dishPantry[safeId] ?? 0) + safeCount);
+    const nextLoopState: GameplayLoopState = {
+      ...loopState,
+      dishPantry: {
+        ...loopState.dishPantry,
+        [safeId]: nextLoopCount,
+      },
+    };
+    loopSaved = saveGameplayLoopState(nextLoopState);
+  }
+  if (restoreCooked) {
+    const current = loadCookingState();
+    const nextCookedCount = Math.min(
+      999,
+      (current.cookedPantry?.[safeId] ?? 0) + safeCount
+    );
+    const nextCookState = sanitizeCookingState({
+      ...current,
+      cookedPantry: {
+        ...(current.cookedPantry ?? {}),
+        [safeId]: nextCookedCount,
+      },
+    });
+    cookSaved = saveCookingState(nextCookState);
+  }
+  return loopSaved && cookSaved;
 }
 
 function getSafeLocalStorage(): Storage | null {
@@ -1037,7 +1093,9 @@ export function refundCookingIngredients(
     saveGameplayLoopState(st);
     return getTownHoneyCoins();
   }
-  return addTownHoneyCoins(recipe.ingredientCost);
+  return tryAddTownHoneyCoins(recipe.ingredientCost, {
+    skipArcadeMultiplier: true,
+  }).coins;
 }
 
 /**
@@ -1157,10 +1215,6 @@ export function recordCookOutcome(
     if (!saveCookingState(nextState)) {
       return buildSaveFailedResult();
     }
-    recordDailyLoopPillar('cooking');
-    recordMasteryIfEnabled();
-    const nextChefTitle = getChefTitle(nextState.totalCooked);
-    const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
     const effectivePaidCost =
       typeof options?.paidIngredientCost === 'number' &&
       Number.isFinite(options.paidIngredientCost)
@@ -1169,8 +1223,21 @@ export function recordCookOutcome(
           ? 0
           : recipe.ingredientCost;
     const payoutCoins = sellCapped ? effectivePaidCost : rewards.sellCoins;
-    const coinsTotal =
-      payoutCoins > 0 ? addTownHoneyCoins(payoutCoins) : getTownHoneyCoins();
+    let coinsEarned = 0;
+    let coinsTotal = getTownHoneyCoins();
+    if (payoutCoins > 0) {
+      const credit = tryAddTownHoneyCoins(payoutCoins, { skipArcadeMultiplier: true });
+      if (!credit.ok) {
+        saveCookingState(currentState);
+        return buildSaveFailedResult();
+      }
+      coinsEarned = credit.appliedDelta;
+      coinsTotal = credit.coins;
+    }
+    recordDailyLoopPillar('cooking');
+    recordMasteryIfEnabled();
+    const nextChefTitle = getChefTitle(nextState.totalCooked);
+    const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
     const dailySellRemaining = Math.max(0, DAILY_COOK_SELL_PROFIT_LIMIT - nextUsedToday);
 
     return {
@@ -1181,7 +1248,7 @@ export function recordCookOutcome(
       state: nextState,
       isFirstCook,
       isFirstPerfect,
-      coinsEarned: payoutCoins,
+      coinsEarned,
       tastingTipCoins: 0,
       levelUpGiftCoins: 0,
       coinsTotal,
@@ -1287,6 +1354,7 @@ export function recordCookOutcome(
     xp: nextPetXp,
     level: nextPetLevelInfo.level,
     feedsCount: petState.feedsCount + 1,
+    lastCareDate: getTodayDateKey(),
     mood: nextMood,
   });
   if (!petSaveRes.ok) {
@@ -1308,14 +1376,24 @@ export function recordCookOutcome(
     return buildSaveFailedResult();
   }
 
+  const totalBonusCoins = rewards.tastingTipCoins + levelUpGiftCoins;
+  let coinsEarned = 0;
+  let coinsTotal = getTownHoneyCoins();
+  if (totalBonusCoins > 0) {
+    const credit = tryAddTownHoneyCoins(totalBonusCoins, { skipArcadeMultiplier: true });
+    if (!credit.ok) {
+      saveCookingState(currentState);
+      trySavePetBondState(petState);
+      return buildSaveFailedResult();
+    }
+    coinsEarned = credit.appliedDelta;
+    coinsTotal = credit.coins;
+  }
+
   recordDailyLoopPillar('cooking');
   recordMasteryIfEnabled();
   const nextChefTitle = getChefTitle(nextState.totalCooked);
   const chefTitleUpgraded = nextChefTitle.title !== prevChefTitle.title;
-
-  const totalBonusCoins = rewards.tastingTipCoins + levelUpGiftCoins;
-  const coinsTotal =
-    totalBonusCoins > 0 ? addTownHoneyCoins(totalBonusCoins) : getTownHoneyCoins();
 
   const reactions = PET_TASTING_REACTIONS[grade];
   const petReactionLine =
@@ -1329,7 +1407,7 @@ export function recordCookOutcome(
     state: nextState,
     isFirstCook,
     isFirstPerfect,
-    coinsEarned: totalBonusCoins,
+    coinsEarned,
     tastingTipCoins: rewards.tastingTipCoins,
     levelUpGiftCoins,
     coinsTotal,

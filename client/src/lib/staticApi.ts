@@ -9,12 +9,13 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
-import type {
-  CreateGuestbookPayload,
-  GetNoteOptions,
-  GuestbookCardColor,
-  GuestbookEntry,
-  RequestSignalOptions,
+import {
+  ApiError,
+  type CreateGuestbookPayload,
+  type GetNoteOptions,
+  type GuestbookCardColor,
+  type GuestbookEntry,
+  type RequestSignalOptions,
 } from './api';
 
 interface StaticIndexPayload {
@@ -32,6 +33,64 @@ const LOCAL_GUESTBOOK_KEY = 'dongdong_static_guestbook_v1';
 const LEGACY_LOCAL_GUESTBOOK_KEY = 'dongdong_local_guestbook_v1';
 const LOCAL_LIKES_KEY = 'dongdong_static_guestbook_likes_v1';
 const LOCAL_VIEWS_KEY = 'dongdong_static_note_views_v1';
+
+export const STARTER_GUESTBOOK_ENTRIES: readonly GuestbookEntry[] = [
+  {
+    id: 101,
+    nickname: '东东',
+    species_emoji: '✦',
+    title_badge: '小镇名誉镇长',
+    mood_sticker: 'sparkle',
+    card_color: 'cream',
+    message: '欢迎来到福瑞小镇做客！客厅暖炉一直为你留着余温，累了就来二楼阁楼听听黑胶、去夜市逛逛吧～',
+    likes: 18,
+    created_at: '2026-04-01 09:30',
+  },
+  {
+    id: 102,
+    nickname: '脆脆鲨',
+    species_emoji: '✦',
+    title_badge: '游艺厅星辰',
+    mood_sticker: 'gamepad',
+    card_color: 'sky',
+    message: '夜市实体游艺厅的霓虹弹珠台和星穹赛车都调校好啦，随时来刷榜领今日游艺挑战赏金！',
+    likes: 14,
+    created_at: '2026-04-02 14:20',
+  },
+  {
+    id: 103,
+    nickname: '阿焰',
+    species_emoji: '✦',
+    title_badge: '暖炉大厨',
+    mood_sticker: 'heart',
+    card_color: 'cream',
+    message: '今夜的豚骨拉面高汤熬足了六小时，逛完温泉或钓完鱼记得来拉面馆暖暖胃，溏心蛋管够！',
+    likes: 12,
+    created_at: '2026-04-03 19:45',
+  },
+  {
+    id: 104,
+    nickname: '拉面',
+    species_emoji: '✦',
+    title_badge: '萌宠伙伴',
+    mood_sticker: 'paw',
+    card_color: 'mint',
+    message: '一楼客厅的像素厨房新添了不少拿手食谱，带上农场鲜蔬和池塘鲜鱼下锅还能免食材费哦～',
+    likes: 11,
+    created_at: '2026-04-04 11:15',
+  },
+  {
+    id: 105,
+    nickname: '溟溯',
+    species_emoji: '✦',
+    title_badge: '星穹守望者',
+    mood_sticker: 'spring',
+    card_color: 'sakura',
+    message: '山顶观星台今晚能见度绝佳，如果捡到散落的星象线索，别忘了去星穹展馆转转机关锁。',
+    likes: 15,
+    created_at: '2026-04-05 21:10',
+  },
+];
 
 function createAbortError(): Error {
   if (typeof DOMException !== 'undefined') {
@@ -151,15 +210,15 @@ async function loadStaticIndex(): Promise<StaticIndexPayload> {
     const url = resolveStaticAssetUrl('static-data/index.json');
     cachedIndexPromise = fetch(url)
       .then(async (res) => {
-        if (!res.ok) throw new Error(`静态数据加载失败 (${res.status})`);
+        if (!res.ok) throw new ApiError(`静态数据加载失败 (${res.status})`, res.status, false);
         let raw: StaticIndexPayload;
         try {
           raw = (await res.json()) as StaticIndexPayload;
         } catch {
-          throw new Error('静态数据格式无效');
+          throw new ApiError('静态数据格式无效', res.status || 500, false);
         }
         if (!raw || typeof raw !== 'object') {
-          throw new Error('静态数据格式无效');
+          throw new ApiError('静态数据格式无效', res.status || 500, false);
         }
         raw.resources = (raw.resources || []).map((r) => ({
           ...r,
@@ -189,6 +248,37 @@ const VALID_GUESTBOOK_COLORS: ReadonlySet<GuestbookCardColor> = new Set([
   'sky',
   'mint',
 ]);
+
+const ALLOWED_GUESTBOOK_STICKERS: ReadonlySet<string> = new Set([
+  '✨',
+  '❤️',
+  '🐾',
+  '🎮',
+  '📚',
+  '🌸',
+]);
+
+function sanitizePlainText(
+  input: unknown,
+  { allowNewlines = false }: { allowNewlines?: boolean } = {}
+): string {
+  if (typeof input !== 'string') return '';
+  let text = input
+    .replace(
+      allowNewlines
+        ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
+        : /[\u0000-\u001F\u007F]/g,
+      ''
+    )
+    .replace(/[<>]/g, '');
+
+  if (allowNewlines) {
+    text = text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
+  } else {
+    text = text.replace(/\s+/g, ' ');
+  }
+  return text.trim();
+}
 
 function readSafeCountMap(key: string): Record<string, number> {
   const out: Record<string, number> = Object.create(null);
@@ -285,14 +375,27 @@ function writeJsonStorage(key: string, value: unknown): void {
   }
 }
 
-function formatLocalTimestamp(date: Date): string {
+function formatLocalTimestamp(date: Date = new Date()): string {
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, '0');
   const dd = String(date.getDate()).padStart(2, '0');
   const hh = String(date.getHours()).padStart(2, '0');
   const mi = String(date.getMinutes()).padStart(2, '0');
-  const ss = String(date.getSeconds()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+}
+
+async function loadSeededGuestbookEntries(signal?: AbortSignal): Promise<GuestbookEntry[]> {
+  try {
+    const idx = await awaitWithSignal(loadStaticIndex(), signal);
+    return Array.isArray(idx.guestbook) ? idx.guestbook.map((e) => ({ ...e })) : [];
+  } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      throw err;
+    }
+    // Pure-game builds (steam / mobile-game) intentionally omit static-data/index.json;
+    // fall back cleanly to built-in starter postcards so get/post/like stay consistent.
+    return STARTER_GUESTBOOK_ENTRIES.map((e) => ({ ...e }));
+  }
 }
 
 function getLocalViewMap(): Record<string, number> {
@@ -309,7 +412,7 @@ function bumpLocalNoteView(id: number): number {
 }
 
 function readonlyReject(): Promise<never> {
-  return Promise.reject(new Error(STATIC_READONLY_MSG));
+  return Promise.reject(new ApiError(STATIC_READONLY_MSG, 403, true));
 }
 
 export const staticApi = {
@@ -339,7 +442,7 @@ export const staticApi = {
   // Categories
   getCategories: async (): Promise<Category[]> => {
     const idx = await loadStaticIndex();
-    return idx.categories;
+    return Array.isArray(idx.categories) ? idx.categories.map((c) => ({ ...c })) : [];
   },
   createCategory: () => readonlyReject(),
   updateCategory: () => readonlyReject(),
@@ -348,7 +451,7 @@ export const staticApi = {
   // Notes
   getTags: async (): Promise<TagItem[]> => {
     const idx = await loadStaticIndex();
-    return idx.tags;
+    return Array.isArray(idx.tags) ? idx.tags.map((t) => ({ ...t })) : [];
   },
   getNotes: async (
     params: { q?: string; category?: string; tag?: string; status?: string; signal?: AbortSignal } = {},
@@ -401,7 +504,7 @@ export const staticApi = {
 
     const numId = Number(id);
     if (!Number.isInteger(numId) || numId <= 0) {
-      throw new Error('无效的笔记编号');
+      throw new ApiError('无效的笔记编号', 400, true);
     }
 
     let detail = cachedNoteDetails.get(numId);
@@ -411,15 +514,15 @@ export const staticApi = {
         req = (async (): Promise<NoteDetail> => {
           const url = resolveStaticAssetUrl(`static-data/notes/${numId}.json`);
           const res = await fetch(url);
-          if (!res.ok) throw new Error('未找到该篇笔记');
+          if (!res.ok) throw new ApiError('未找到该篇笔记', res.status || 404, false);
           let raw: NoteDetail;
           try {
             raw = (await res.json()) as NoteDetail;
           } catch {
-            throw new Error('未找到该篇笔记');
+            throw new ApiError('未找到该篇笔记', 404, false);
           }
           if (!raw || typeof raw !== 'object') {
-            throw new Error('未找到该篇笔记');
+            throw new ApiError('未找到该篇笔记', 404, false);
           }
           const normalized: NoteDetail = {
             ...raw,
@@ -506,30 +609,19 @@ export const staticApi = {
     if (signal?.aborted) {
       throw createAbortError();
     }
-    return idx.games;
+    return Array.isArray(idx.games) ? idx.games.map((g) => ({ ...g })) : [];
   },
   createGame: () => readonlyReject(),
   updateGame: () => readonlyReject(),
   deleteGame: () => readonlyReject(),
 
-  // Guestbook Postcard Wall (seeded entries + localStorage interactive postcards & likes!)
+  // Guestbook Postcard Wall (seeded/starter entries + localStorage interactive postcards & likes!)
   getGuestbook: async (options?: AbortSignal | RequestSignalOptions): Promise<GuestbookEntry[]> => {
     const signal = resolveSignal(options);
     if (signal?.aborted) {
       throw createAbortError();
     }
-    let seededEntries: GuestbookEntry[] = [];
-    try {
-      const idx = await awaitWithSignal(loadStaticIndex(), signal);
-      seededEntries = Array.isArray(idx.guestbook) ? idx.guestbook : [];
-    } catch (err) {
-      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) {
-        throw err;
-      }
-      // Pure-game builds (steam / mobile-game) intentionally omit static-data/index.json;
-      // fall back cleanly to local/legacy postcards instead of failing with 404.
-      seededEntries = [];
-    }
+    const seededEntries = await loadSeededGuestbookEntries(signal);
     if (signal?.aborted) {
       throw createAbortError();
     }
@@ -549,46 +641,51 @@ export const staticApi = {
     }));
   },
   postGuestbook: async (payload: CreateGuestbookPayload): Promise<GuestbookEntry> => {
-    const message = typeof payload.message === 'string' ? payload.message.trim() : '';
-    if (message.length < 2 || message.length > 240) {
-      throw new Error('留言内容需在 2 至 240 个字符之间');
+    const nickname = sanitizePlainText(payload.nickname);
+    const message = sanitizePlainText(payload.message, { allowNewlines: true });
+
+    const nicknameLen = Array.from(nickname).length;
+    const messageLen = Array.from(message).length;
+
+    if (nicknameLen < 1 || nicknameLen > 24) {
+      throw new ApiError('访客昵称需为 1~24 个字符', 400, true);
     }
+    if (messageLen < 2 || messageLen > 220) {
+      throw new ApiError('明信片留言需为 2~220 个字符', 400, true);
+    }
+
     const localEntries = readGuestbookEntries();
     const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
-    let seededEntries: GuestbookEntry[] = [];
-    try {
-      const idx = await loadStaticIndex();
-      seededEntries = Array.isArray(idx.guestbook) ? idx.guestbook : [];
-    } catch {
-      // Fall back to local entries when static index is unavailable
-    }
+    const seededEntries = await loadSeededGuestbookEntries();
     const maxExistingId = [...localEntries, ...legacyEntries, ...seededEntries].reduce(
       (max, entry) => (Number.isFinite(entry.id) ? Math.max(max, entry.id) : max),
       0
     );
+
+    const rawEmoji = sanitizePlainText(payload.species_emoji || '🦊');
+    const species_emoji = Array.from(rawEmoji).slice(0, 4).join('') || '🦊';
+
+    const rawTitle = sanitizePlainText(payload.title_badge || '');
+    const title_badge = Array.from(rawTitle).slice(0, 32).join('');
+
+    const mood_sticker =
+      typeof payload.mood_sticker === 'string' &&
+      ALLOWED_GUESTBOOK_STICKERS.has(payload.mood_sticker)
+        ? payload.mood_sticker
+        : '✨';
+
     const card_color: GuestbookCardColor =
       typeof payload.card_color === 'string' &&
       VALID_GUESTBOOK_COLORS.has(payload.card_color as GuestbookCardColor)
         ? (payload.card_color as GuestbookCardColor)
         : 'cream';
+
     const created: GuestbookEntry = {
       id: Math.max(Date.now(), maxExistingId + 1),
-      nickname:
-        typeof payload.nickname === 'string' && payload.nickname.trim()
-          ? payload.nickname.trim().slice(0, 24)
-          : '路过小动物',
-      species_emoji:
-        typeof payload.species_emoji === 'string' && payload.species_emoji
-          ? payload.species_emoji.slice(0, 8)
-          : '◆',
-      title_badge:
-        typeof payload.title_badge === 'string' && payload.title_badge
-          ? payload.title_badge.slice(0, 24)
-          : '远道访客',
-      mood_sticker:
-        typeof payload.mood_sticker === 'string' && payload.mood_sticker
-          ? payload.mood_sticker.slice(0, 8)
-          : '✦',
+      nickname,
+      species_emoji,
+      title_badge,
+      mood_sticker,
       card_color,
       message,
       likes: 0,
@@ -598,9 +695,14 @@ export const staticApi = {
     return created;
   },
   likeGuestbook: async (id: number): Promise<GuestbookEntry> => {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new ApiError('无效的明信片编号', 400, true);
+    }
     const list = await staticApi.getGuestbook();
     const found = list.find((e) => e.id === id);
-    if (!found) throw new Error('留言不存在');
+    if (!found) {
+      throw new ApiError('明信片不存在或已被移除', 404, true);
+    }
     const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
     likeBonus[String(id)] = (likeBonus[String(id)] || 0) + 1;
     writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
@@ -610,18 +712,42 @@ export const staticApi = {
     };
   },
   deleteGuestbook: async (id: number): Promise<{ ok: boolean }> => {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new ApiError('无效的明信片编号', 400, true);
+    }
     const localEntries = readGuestbookEntries();
-    writeJsonStorage(
-      LOCAL_GUESTBOOK_KEY,
-      localEntries.filter((e) => e.id !== id)
-    );
     const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
-    if (legacyEntries.some((e) => e.id === id)) {
+    const inLocal = localEntries.some((e) => e.id === id);
+    const inLegacy = legacyEntries.some((e) => e.id === id);
+
+    if (!inLocal && !inLegacy) {
+      const seededEntries = await loadSeededGuestbookEntries();
+      if (seededEntries.some((e) => e.id === id)) {
+        throw new ApiError('内置示例明信片不支持删除', 403, true);
+      }
+      throw new ApiError('明信片不存在', 404, true);
+    }
+
+    if (inLocal) {
+      writeJsonStorage(
+        LOCAL_GUESTBOOK_KEY,
+        localEntries.filter((e) => e.id !== id)
+      );
+    }
+    if (inLegacy) {
       writeJsonStorage(
         LEGACY_LOCAL_GUESTBOOK_KEY,
         legacyEntries.filter((e) => e.id !== id)
       );
     }
+
+    const likeBonus = readSafeCountMap(LOCAL_LIKES_KEY);
+    const key = String(id);
+    if (Object.prototype.hasOwnProperty.call(likeBonus, key)) {
+      delete likeBonus[key];
+      writeJsonStorage(LOCAL_LIKES_KEY, likeBonus);
+    }
+
     return { ok: true };
   },
 };

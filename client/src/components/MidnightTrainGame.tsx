@@ -79,6 +79,7 @@ import {
   type OtherworldState,
 } from '../lib/otherworldShiftEngine';
 import {
+  HORROR_DEATH_DEFS,
   horrorAudio,
   loadHorrorDeaths,
   type HorrorDeathId,
@@ -157,6 +158,7 @@ interface LiveTrainState {
   stageCue: K404StoryBeat['stageCue'];
   endingDawnProgress: number;
   dawnAnimating: boolean;
+  dawnIsLoopEnding?: boolean;
   cinematicCam: CinematicCameraState;
   otherworld: OtherworldState;
   bulkheadDoorOpen: boolean;
@@ -342,6 +344,7 @@ function createCarriageLiveState(
     stageCue: 'none',
     endingDawnProgress: 0,
     dawnAnimating: false,
+    dawnIsLoopEnding: false,
     cinematicCam: createCinematicCameraState(),
     otherworld: existingOtherworld ?? createOtherworldState('train'),
     bulkheadDoorOpen: false,
@@ -847,6 +850,8 @@ export function MidnightTrainGame({
     clearTimers();
     cancelCinematicShot(liveRef.current.cinematicCam);
     liveRef.current.dawnAnimating = false;
+    liveRef.current.endingDawnProgress = 0;
+    liveRef.current.dawnIsLoopEnding = false;
     toolsMenuRef.current?.removeAttribute('open');
     pendingMinigameClueRef.current = null;
     setExitConfirmOpen(false);
@@ -1119,7 +1124,7 @@ export function MidnightTrainGame({
       const ch = getK404Chapter(s.carriageIndex);
       backlog.pushEntry({
         speaker: '禁忌记录',
-        text: `触发 16+ 禁忌死局（${deathId}），时光倒流回溯。`,
+        text: `触发 16+ 禁忌死局（${HORROR_DEATH_DEFS[deathId]?.title ?? deathId}），时光倒流回溯。`,
         chapter: `${ch.code} · ${ch.name}`,
         tag: 'system',
       });
@@ -1161,6 +1166,8 @@ export function MidnightTrainGame({
       if (s.dawnAnimating) return;
       setFinaleChoiceOpen(false);
       setActiveEndingId(endingId);
+      s.endingDawnProgress = 0;
+      s.dawnIsLoopEnding = endingId === 'passenger404';
       s.dawnAnimating = true;
       s.throttleOpen = true;
       s.stageCue = endingId === 'passenger404' ? 'red_glow' : 'dawn_burst';
@@ -2257,7 +2264,7 @@ export function MidnightTrainGame({
         0.56
       );
       s.throttlePush = approachMechanismProgress(s.throttlePush, s.throttleOpen, dt, 0.54);
-      if (s.dawnAnimating) {
+      if (s.dawnAnimating && !s.dawnIsLoopEnding) {
         s.endingDawnProgress = Math.min(1, s.endingDawnProgress + dt * 0.72);
       }
 
@@ -3357,6 +3364,8 @@ export function MidnightTrainGame({
                     type="button"
                     onClick={() => {
                       liveRef.current.dawnAnimating = false;
+                      liveRef.current.endingDawnProgress = 0;
+                      liveRef.current.dawnIsLoopEnding = false;
                       liveRef.current.stageCue = 'none';
                       setPhase('playing');
                       setStageMode('explore');
@@ -3384,6 +3393,8 @@ export function MidnightTrainGame({
                 type="button"
                 onClick={() => {
                   liveRef.current.dawnAnimating = false;
+                  liveRef.current.endingDawnProgress = 0;
+                  liveRef.current.dawnIsLoopEnding = false;
                   liveRef.current.stageCue = 'none';
                   setPhase('playing');
                   setStageMode('explore');
@@ -4703,6 +4714,7 @@ export function MidnightTrainGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+        muted={muted}
       />
 
       <HorrorDeathSequenceModal

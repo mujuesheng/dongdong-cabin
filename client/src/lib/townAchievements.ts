@@ -20,6 +20,8 @@ import { loadLyingFlatSave } from './lyingFlatTypes';
 import { loadPetBondState } from './petBonding';
 import { loadTreasureHuntState } from './townTreasureHunt';
 import {
+  getCanonicalUniqueFishCount,
+  getCanonicalUniqueGachaCount,
   getTownHoneyCoins,
   loadTownMeta,
   tryAddTownHoneyCoins,
@@ -249,13 +251,11 @@ function getTotalFishCaught(): number {
 }
 
 function getUniqueFishCount(): number {
-  const caughtMap = loadTownMeta().caughtFish;
-  return Object.values(caughtMap).filter((count) => count > 0).length;
+  return getCanonicalUniqueFishCount();
 }
 
 function getUniqueGachaCount(): number {
-  const ownedMap = loadTownMeta().gachaOwned;
-  return Object.values(ownedMap).filter((count) => count > 0).length;
+  return getCanonicalUniqueGachaCount();
 }
 
 function readRhythmClearedCount(): number {
@@ -370,8 +370,22 @@ function readPhotoAlbumCount(): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem(PHOTO_ALBUM_STORAGE_KEY);
     if (!raw) return 0;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.length : 0;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return 0;
+    let count = 0;
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const rec = item as { id?: unknown; imageDataUrl?: unknown };
+      if (
+        typeof rec.id === 'string' &&
+        rec.id.trim().length > 0 &&
+        typeof rec.imageDataUrl === 'string' &&
+        rec.imageDataUrl.trim().length > 0
+      ) {
+        count += 1;
+      }
+    }
+    return count;
   } catch {
     return 0;
   }

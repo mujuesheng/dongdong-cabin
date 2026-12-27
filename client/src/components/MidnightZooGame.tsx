@@ -4595,6 +4595,7 @@ export function MidnightZooGame({
         gameId={activeMinigameId}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+        muted={muted}
       />
 
       <HorrorDeathSequenceModal

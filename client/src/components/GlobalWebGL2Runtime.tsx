@@ -465,10 +465,20 @@ function formatGpuDisplayName(raw: string): string {
   if (/swiftshader/i.test(trimmed)) return 'SwiftShader 软件渲染 (WebGL2)';
 
   let clean = trimmed;
-  // Unwrap ANGLE (Vendor, Renderer ..., Backend)
-  const angleMatch = clean.match(/^ANGLE\s*\([^,]+,\s*(.+?)(?:,\s*[^,)]+)?\)$/i);
-  if (angleMatch?.[1]) {
-    clean = angleMatch[1].trim();
+  // Unwrap ANGLE (Vendor, Renderer ..., Backend) — even if truncated/unclosed
+  if (/^ANGLE\s*\(/i.test(clean)) {
+    const inner = clean.replace(/^ANGLE\s*\(/i, '').replace(/\)\s*$/, '');
+    const commaIdx = inner.indexOf(',');
+    if (commaIdx >= 0) {
+      let rest = inner.slice(commaIdx + 1).trim();
+      const lastCommaIdx = rest.lastIndexOf(',');
+      if (lastCommaIdx > 0) {
+        rest = rest.slice(0, lastCommaIdx).trim();
+      }
+      if (rest) {
+        clean = rest;
+      }
+    }
   }
 
   clean = clean
@@ -477,11 +487,19 @@ function formatGpuDisplayName(raw: string): string {
     .replace(/\bvs_\d+_\d+\b.*$/i, '')
     .replace(/\bps_\d+_\d+\b.*$/i, '')
     .replace(/\bOpenGL\b.*$/i, '')
-    .replace(/\(0x[0-9a-f]+\)/gi, '')
+    .replace(/\s*\(0x[0-9a-f]+\)?/gi, '')
     .replace(/\(R\)|\(TM\)|\(C\)/gi, '')
+    .replace(/\s*\([^()]*$/, '')
     .replace(/\s+/g, ' ')
     .replace(/[,;:\-\s]+$/, '')
     .trim();
+
+  while (
+    clean.endsWith(')') &&
+    (clean.match(/\(/g)?.length ?? 0) < (clean.match(/\)/g)?.length ?? 0)
+  ) {
+    clean = clean.slice(0, -1).trim();
+  }
 
   return clean || trimmed;
 }

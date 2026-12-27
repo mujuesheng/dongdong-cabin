@@ -64,6 +64,52 @@ function rect(
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
 
+function fillPixelBorder(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  thickness = 2,
+  dash?: [number, number]
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const t = Math.max(1, Math.round(thickness));
+  if (rw <= 0 || rh <= 0) return;
+  ctx.fillStyle = color;
+  if (!dash) {
+    ctx.fillRect(rx, ry, rw, Math.min(t, rh));
+    if (rh > t) {
+      ctx.fillRect(rx, ry + rh - t, rw, Math.min(t, rh - t));
+    }
+    const innerH = rh - t * 2;
+    if (innerH > 0) {
+      ctx.fillRect(rx, ry + t, Math.min(t, rw), innerH);
+      if (rw > t) {
+        ctx.fillRect(rx + rw - t, ry + t, Math.min(t, rw - t), innerH);
+      }
+    }
+    return;
+  }
+  const [dashLen, gapLen] = dash;
+  const step = Math.max(2, Math.round(dashLen + gapLen));
+  const seg = Math.max(1, Math.round(dashLen));
+  for (let px = 0; px < rw; px += step) {
+    const sw = Math.min(seg, rw - px);
+    ctx.fillRect(rx + px, ry, sw, Math.min(t, rh));
+    if (rh > t) ctx.fillRect(rx + px, ry + rh - t, sw, Math.min(t, rh - t));
+  }
+  for (let py = t; py < rh - t; py += step) {
+    const sh = Math.min(seg, rh - t - py);
+    ctx.fillRect(rx, ry + py, Math.min(t, rw), sh);
+    if (rw > t) ctx.fillRect(rx + rw - t, ry + py, Math.min(t, rw - t), sh);
+  }
+}
+
 function outlinedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -281,9 +327,7 @@ function drawRubberStampSeal(
   const w = Math.max(92, text.length * (fontSize * 0.92) + 22);
   const h = fontSize + 18;
   outlinedRect(ctx, -w / 2, -h / 2, w, h, bgColor, OUTLINE);
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(Math.round(-w / 2 + 3), Math.round(-h / 2 + 3), Math.round(w - 6), Math.round(h - 6));
+  fillPixelBorder(ctx, -w / 2 + 3, -h / 2 + 3, w - 6, h - 6, borderColor, 2);
   drawPixelTextOutlined(ctx, text, 0, 1, textColor, fontSize, 'center', OUTLINE);
   ctx.restore();
 }
@@ -1793,12 +1837,7 @@ function drawZhenjiaShowPhoto(
 
   // Empty dashed outline where evidence used to be
   if (progress > 0.26) {
-    ctx.save();
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 4]);
-    ctx.strokeRect(244, 114, 112, 128);
-    ctx.restore();
+    fillPixelBorder(ctx, 244, 114, 112, 128, '#fbbf24', 2, [6, 4]);
   }
 
   // Ornate golden framed portrait
@@ -1934,9 +1973,7 @@ function drawZhenjiaBlameNoProof(
     outlinedRect(ctx, sx, scrollTop, sw, scrollH, '#991b1b', OUTLINE, '#ef4444');
     rect(ctx, sx + 8, scrollTop + 6, sw - 16, Math.max(0, scrollH - 12), '#b91c1c');
     // Gold border trim
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(sx + 8, scrollTop + 6, sw - 16, Math.max(2, scrollH - 12));
+    fillPixelBorder(ctx, sx + 8, scrollTop + 6, sw - 16, Math.max(2, scrollH - 12), '#fbbf24', 2);
 
     if (scrollH > 60) {
       drawPixelTextOutlined(ctx, '辞退通知书', 320, scrollTop + 44, '#fef08a', 22, 'center', '#450a0a');
@@ -2614,9 +2651,7 @@ function drawZhenjiaMercyBook(
   outlinedRect(ctx, bookX, bookY, 144, 184, '#fff1f2', OUTLINE, '#ffffff');
   rect(ctx, bookX, bookY, 18, 184, '#fbbf24');
   // Gold ornamental frame on book cover
-  ctx.strokeStyle = '#f59e0b';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(bookX + 24, bookY + 8, 112, 168);
+  fillPixelBorder(ctx, bookX + 24, bookY + 8, 112, 168, '#f59e0b', 2);
 
   // Cute pastel pixel lotus flower emblem on cover
   const lx = bookX + 80;

@@ -36,44 +36,47 @@ const upload = multer({
   },
 });
 
-const ACTIVE_CONTENT_MIMES = new Set([
-  'text/html',
-  'application/xhtml+xml',
-  'application/vnd.wap.xhtml+xml',
+const SAFE_MIME_RE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
+
+function sanitizeMimeType(raw) {
+  if (typeof raw !== 'string') return 'application/octet-stream';
+  const base = raw.split(';')[0].trim().toLowerCase();
+  if (!SAFE_MIME_RE.test(base)) {
+    return 'application/octet-stream';
+  }
+  return base;
+}
+
+const SAFE_INLINE_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/bmp',
+  'image/x-icon',
   'image/svg+xml',
-  'text/xml',
-  'application/xml',
-  'text/xsl',
-  'text/javascript',
-  'application/javascript',
-  'application/x-javascript',
-  'application/ecmascript',
+  'text/plain',
 ]);
 
-const ACTIVE_CONTENT_EXTS = new Set([
+const FORCE_ATTACHMENT_EXTS = new Set([
   '.html',
   '.htm',
   '.xhtml',
   '.xht',
   '.shtml',
-  '.svg',
-  '.svgz',
-  '.xml',
-  '.xsl',
-  '.xslt',
-  '.rdf',
-  '.rss',
-  '.atom',
-  '.mml',
-  '.js',
-  '.mjs',
+  '.mhtml',
+  '.mht',
 ]);
-const FORCE_ATTACHMENT_MIMES = new Set([
-  'text/html',
-  'application/xhtml+xml',
-  'application/vnd.wap.xhtml+xml',
-]);
-const FORCE_ATTACHMENT_EXTS = new Set(['.html', '.htm', '.xhtml', '.xht', '.shtml']);
+
+function isSafeInlineMime(mime) {
+  return (
+    SAFE_INLINE_MIMES.has(mime) ||
+    mime.startsWith('audio/') ||
+    mime.startsWith('video/')
+  );
+}
 
 function isForeignKeyError(err) {
   return Boolean(
@@ -275,7 +278,8 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
     for (const file of files) {
       const originalName = fixUploadedFilename(file.originalname);
       const ext = getSafeExtension(originalName);
-      const fileType = classifyFile(ext, file.mimetype);
+      const safeMime = sanitizeMimeType(file.mimetype);
+      const fileType = classifyFile(ext, safeMime);
       const displayTitle =
         files.length === 1 && String(title).trim()
           ? String(title).trim()
@@ -286,7 +290,7 @@ router.post('/upload', requireAdmin, handleResourceUpload, (req, res) => {
         String(description).trim(),
         originalName,
         file.filename,
-        file.mimetype || 'application/octet-stream',
+        safeMime,
         ext,
         file.size,
         fileType,
@@ -434,24 +438,20 @@ router.get('/:id/view', (req, res) => {
     return res.status(404).json({ error: '磁盘上未找到该文件' });
   }
 
-  const rawMime = resource.mime_type || 'application/octet-stream';
-  const baseMime = String(rawMime).split(';')[0].trim().toLowerCase();
+  const safeMime = sanitizeMimeType(resource.mime_type);
   const ext = String(resource.file_ext || path.extname(resource.original_name || '')).toLowerCase();
-  const isActiveContent =
-    ACTIVE_CONTENT_MIMES.has(baseMime) ||
-    baseMime.endsWith('+xml') ||
-    baseMime === 'text/xsl' ||
-    ACTIVE_CONTENT_EXTS.has(ext);
-  const forceAttachment = FORCE_ATTACHMENT_MIMES.has(baseMime) || FORCE_ATTACHMENT_EXTS.has(ext);
+  const isSafeInline = isSafeInlineMime(safeMime) && !FORCE_ATTACHMENT_EXTS.has(ext);
+  const needsSandboxCsp =
+    !isSafeInline || safeMime === 'image/svg+xml' || ext === '.svg' || ext === '.svgz';
 
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  if (isActiveContent) {
+  if (needsSandboxCsp) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   }
-  res.setHeader('Content-Type', rawMime);
+  res.setHeader('Content-Type', safeMime);
   res.setHeader(
     'Content-Disposition',
-    buildContentDisposition(forceAttachment ? 'attachment' : 'inline', resource.original_name)
+    buildContentDisposition(isSafeInline ? 'inline' : 'attachment', resource.original_name)
   );
   const isPublicViewable = canAccessResource(resource, false);
   res.setHeader('Cache-Control', isPublicViewable ? 'public, max-age=3600' : 'private, no-store');
@@ -475,8 +475,9 @@ router.get('/:id/download', (req, res) => {
 
   db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(id);
 
+  const safeMime = sanitizeMimeType(resource.mime_type);
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Type', resource.mime_type || 'application/octet-stream');
+  res.setHeader('Content-Type', safeMime);
   res.setHeader('Content-Disposition', buildContentDisposition('attachment', resource.original_name));
   const isPublicDownloadable = canAccessResource(resource, false);
   if (!isPublicDownloadable) {

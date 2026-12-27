@@ -1734,7 +1734,10 @@ export function TownJukeboxModal({
                   <span>全镇黑胶曲库 ({filteredCatalog.length}/{WORLD_BGM_CATALOG.length})</span>
                 </h3>
                 {isLocked && lockedTrack ? (
-                  <span className="px-badge !bg-[#b45309] !text-[#fef3c7] max-w-[240px] truncate">
+                  <span
+                    title={`已锁定：${lockedTrack.title}`}
+                    className="px-badge !bg-[#b45309] !text-[#fef3c7] max-w-full sm:max-w-[440px] truncate"
+                  >
                     <PixelUiIcon name="lock" size={12} />
                     <span className="truncate">已锁定：{lockedTrack.title}</span>
                   </span>

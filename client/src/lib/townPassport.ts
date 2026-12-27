@@ -9,7 +9,7 @@
  * Arcade Hall, Main Story, and Global Achievements).
  */
 
-import { getArcadeMasteryTier, loadArcadeMeta } from './arcadeMeta';
+import { getArcadeHubSummary, getCanonicalArcadeRosterIds } from './arcadeMeta';
 import { loadExplorationProgress } from './character';
 import { computeDungeonRunGrade, loadDungeonClearRecords } from './dungeonClearRecords';
 import { loadDiscoveredRelics } from './dungeonRelics';
@@ -29,7 +29,12 @@ import {
   getAllAchievementStatuses,
 } from './townAchievements';
 import { loadCookingState } from './townCooking';
-import { getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import {
+  getCanonicalUniqueFishCount,
+  getCanonicalUniqueGachaCount,
+  getTownHoneyCoins,
+  loadTownMeta,
+} from './townEconomy';
 import { loadGameplayLoopState } from './townGameplayLoop';
 import { loadTreasureHuntState } from './townTreasureHunt';
 
@@ -181,7 +186,21 @@ function readPhotoAlbumCount(): number {
     const raw = window.localStorage.getItem(PHOTO_ALBUM_STORAGE_KEY);
     if (!raw) return 0;
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.length : 0;
+    if (!Array.isArray(parsed)) return 0;
+    let count = 0;
+    for (const item of parsed) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const rec = item as { id?: unknown; imageDataUrl?: unknown };
+      if (
+        typeof rec.id === 'string' &&
+        rec.id.trim().length > 0 &&
+        typeof rec.imageDataUrl === 'string' &&
+        rec.imageDataUrl.trim().length > 0
+      ) {
+        count += 1;
+      }
+    }
+    return count;
   } catch {
     return 0;
   }
@@ -208,11 +227,11 @@ function getTotalFishCaught(): number {
 }
 
 function getUniqueFishCount(): number {
-  return Object.values(loadTownMeta().caughtFish).filter((c) => c > 0).length;
+  return getCanonicalUniqueFishCount();
 }
 
 function getUniqueGachaCount(): number {
-  return Object.values(loadTownMeta().gachaOwned).filter((c) => c > 0).length;
+  return getCanonicalUniqueGachaCount();
 }
 
 function getFarmHarvestTotal(): number {
@@ -514,11 +533,11 @@ export function computePassportProfile(): PassportProfile {
 
   const farmHarvests = Math.max(meta.farmHarvests, farm.totalHarvested);
   const fishCaughtTotal = getTotalFishCaught();
-  const fishSpeciesCount = getUniqueFishCount();
+  const fishSpeciesCount = getCanonicalUniqueFishCount(meta);
   const dishesCooked = cooking.totalCooked;
   const uniqueDishes = Object.values(cooking.cookedCounts).filter((c) => c > 0).length;
   const hotSpringSoaks = meta.hotSpringSoaks;
-  const gachaOwnedCount = getUniqueGachaCount();
+  const gachaOwnedCount = getCanonicalUniqueGachaCount(meta);
   const starsDiscovered = meta.discoveredStars.length;
   const relicsDiscovered = relics.length;
   const dormWins = lyingFlat.wins;
@@ -537,15 +556,11 @@ export function computePassportProfile(): PassportProfile {
   const loopState = loadGameplayLoopState();
   const freshCropStock = loopState.freshCropStock ?? 0;
 
-  const arcadeMeta = loadArcadeMeta();
-  let arcadePlayedGames = 0;
-  let arcadeTotalStars = 0;
-  for (const count of Object.values(arcadeMeta.playedCounts)) {
-    if (count > 0) {
-      arcadePlayedGames += 1;
-      arcadeTotalStars += getArcadeMasteryTier(count).stars;
-    }
-  }
+  const arcadeSummary = getArcadeHubSummary(
+    getCanonicalArcadeRosterIds(!EDITION.hasStudyFeatures)
+  );
+  const arcadePlayedGames = arcadeSummary.playedGames;
+  const arcadeTotalStars = arcadeSummary.totalStars;
 
   const dungeonRecords = loadDungeonClearRecords();
   const dungeonClearedCount = dungeonRecords.length;
@@ -620,7 +635,8 @@ export function computePassportProfile(): PassportProfile {
       ? arcadeStatuses.reduce((sum, st) => sum + st.pct, 0) / arcadeStatuses.length
       : 0;
   const arcadeBaseScore = clampScore(
-    Math.min(70, (arcadeUnlocked / 9) * 70) + (arcadeAvgPct / 100) * 30
+    Math.min(70, (arcadeUnlocked / Math.max(1, arcadeStatuses.length)) * 70) +
+      (arcadeAvgPct / 100) * 30
   );
   const arcadeMasteryFloor =
     arcadeTotalStars > 0 || arcadePlayedGames > 0

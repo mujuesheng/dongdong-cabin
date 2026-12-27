@@ -16,7 +16,6 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
-import { recordDailyLoopPillar } from '../lib/townGameplayLoop';
 import {
   emitKoiBurst,
   emitKoiSplash,
@@ -1407,9 +1406,21 @@ export function FishingMiniGameModal({
           sizeCm: sizeRoll.sizeCm,
           isCrownGiant: sizeRoll.isCrownGiant,
         });
-        recordDailyLoopPillar('fishing');
         setMeta(res.meta);
         setCoins(res.coinsTotal);
+        if (res.ok === false) {
+          setPhase('idle');
+          soundEngine.playHurt();
+          setMilestoneNotice('存档写入失败，未能保存本次渔获，请清理存储空间后重试');
+          if (milestoneNoticeTimerRef.current !== null) {
+            window.clearTimeout(milestoneNoticeTimerRef.current);
+          }
+          milestoneNoticeTimerRef.current = window.setTimeout(() => {
+            setMilestoneNotice(null);
+            milestoneNoticeTimerRef.current = null;
+          }, 3600);
+          return;
+        }
         setSessionCatches((n) => n + 1);
         setStreak((s) => s + 1);
         setOutcome({

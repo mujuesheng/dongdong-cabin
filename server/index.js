@@ -363,7 +363,39 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ error: '服务器内部错误，请稍后重试' });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`\n📚 学习版（东东的小屋）: http://localhost:${PORT}/`);
   console.log(`🐾 游戏版（福瑞小镇 · Steam预览）: http://localhost:${PORT}/steam/`);
 });
+
+let isShuttingDown = false;
+
+function gracefulShutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`\n[Server] Received ${signal}; shutting down gracefully...`);
+
+  const forceExitTimer = setTimeout(() => {
+    try {
+      db.close();
+    } catch {
+      // Ignore close error on forced exit
+    }
+    process.exit(1);
+  }, 5000);
+  if (typeof forceExitTimer.unref === 'function') {
+    forceExitTimer.unref();
+  }
+
+  server.close(() => {
+    clearTimeout(forceExitTimer);
+    try {
+      db.close();
+    } finally {
+      process.exit(0);
+    }
+  });
+}
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

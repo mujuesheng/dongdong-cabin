@@ -213,6 +213,7 @@ export function SteamAchievementToast() {
     window.addEventListener('dongdong:friend-bond-changed', handleTrigger);
     window.addEventListener('dongdong:equipped-title-changed', handleTrigger);
     window.addEventListener('dongdong:achievement-check', handleTrigger);
+    window.addEventListener('dongdong:photo-album-changed', handleTrigger);
     window.addEventListener('storage', handleStorage);
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:achievement-toast-preview', handlePreview);
@@ -228,6 +229,7 @@ export function SteamAchievementToast() {
       window.removeEventListener('dongdong:friend-bond-changed', handleTrigger);
       window.removeEventListener('dongdong:equipped-title-changed', handleTrigger);
       window.removeEventListener('dongdong:achievement-check', handleTrigger);
+      window.removeEventListener('dongdong:photo-album-changed', handleTrigger);
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('dongdong:achievement-toast-preview', handlePreview);

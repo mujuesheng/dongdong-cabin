@@ -2040,6 +2040,7 @@ export function PixelPhotoStudioModal({
       setAlbum(savedList);
       setIsSavedCurrent(true);
       window.dispatchEvent(new Event('dongdong:photo-album-changed'));
+      window.dispatchEvent(new Event('dongdong:achievement-check'));
       if (trimmedOld > 0) {
         showNotice(`已保存至相册！（存储空间紧凑，已自动清理 ${trimmedOld} 张最早照片）`);
       } else {

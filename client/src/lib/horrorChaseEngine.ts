@@ -277,6 +277,9 @@ function getChaseAudioCtx(): AudioContext | null {
 
 /** Releases listeners, master bus, and closes the horror chase AudioContext. */
 export function disposeHorrorChaseAudio(): void {
+  chaseDisposeGen += 1;
+  chasePendingResumeFn = null;
+  chaseResumePromiseActive = false;
   if (chaseVolumeListenerCleanup) {
     chaseVolumeListenerCleanup();
     chaseVolumeListenerCleanup = null;
@@ -324,164 +327,212 @@ function disconnectChaseNodesOnEnded(
   };
 }
 
+let chaseDisposeGen = 0;
+let chasePendingResumeFn: ((ctx: AudioContext) => void) | null = null;
+let chasePendingResumeAt = 0;
+let chaseResumePromiseActive = false;
+
+function withRunningCtx(
+  ctx: AudioContext | null,
+  fn: (runningCtx: AudioContext) => void
+): void {
+  if (!ctx || ctx !== chaseAudioCtx || ctx.state === 'closed') return;
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (ctx.state === 'running') {
+    fn(ctx);
+    return;
+  }
+  if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+    chasePendingResumeFn = fn;
+    chasePendingResumeAt = Date.now();
+    if (chaseResumePromiseActive) return;
+    const gen = chaseDisposeGen;
+    chaseResumePromiseActive = true;
+    ctx
+      .resume()
+      .then(() => {
+        chaseResumePromiseActive = false;
+        const queued = chasePendingResumeFn;
+        const queuedAt = chasePendingResumeAt;
+        chasePendingResumeFn = null;
+        if (
+          queued &&
+          Date.now() - queuedAt <= 300 &&
+          chaseDisposeGen === gen &&
+          chaseAudioCtx === ctx &&
+          chaseMasterGain !== null &&
+          !(typeof document !== 'undefined' && document.hidden) &&
+          ctx.state === 'running' &&
+          soundEngine.getEffectiveSfxVolume() > 0.001
+        ) {
+          queued(ctx);
+        }
+      })
+      .catch(() => {
+        chaseResumePromiseActive = false;
+        chasePendingResumeFn = null;
+      });
+  }
+}
+
 /** Deep guttural demonic roar + stone crumble when the blood-eyed entity crawls out! */
 export function playMonsterSpawnRoar(): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
-  const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state !== 'running') return;
-  try {
-    const now = ctx.currentTime;
-    const dest = chaseMasterGain ?? ctx.destination;
-    const scale = chaseMasterGain ? 1 : vol;
+  withRunningCtx(getChaseAudioCtx(), (ctx) => {
+    try {
+      const now = ctx.currentTime;
+      const dest = chaseMasterGain ?? ctx.destination;
+      const scale = chaseMasterGain ? 1 : vol;
 
-    // Waveshaper for raw monstrous vocal grit
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(256);
-    for (let i = 0; i < 256; i++) {
-      const x = (i * 2) / 256 - 1;
-      curve[i] = Math.tanh(x * 4.4);
+      // Waveshaper for raw monstrous vocal grit
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 256 - 1;
+        curve[i] = Math.tanh(x * 4.4);
+      }
+      shaper.curve = curve;
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(scale * 0.48, now);
+      master.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+      shaper.connect(master);
+      master.connect(dest);
+
+      // FM growl carrier + modulator
+      const mod = ctx.createOscillator();
+      const modGain = ctx.createGain();
+      mod.type = 'sawtooth';
+      mod.frequency.setValueAtTime(34, now);
+      mod.frequency.linearRampToValueAtTime(19, now + 1.0);
+      modGain.gain.setValueAtTime(68, now);
+      mod.connect(modGain);
+
+      const car = ctx.createOscillator();
+      car.type = 'sawtooth';
+      car.frequency.setValueAtTime(142, now);
+      car.frequency.exponentialRampToValueAtTime(52, now + 0.95);
+      modGain.connect(car.frequency);
+
+      const filt = ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(520, now);
+      filt.frequency.exponentialRampToValueAtTime(210, now + 0.95);
+      filt.Q.setValueAtTime(2.4, now);
+
+      car.connect(filt);
+      filt.connect(shaper);
+      disconnectChaseNodesOnEnded(mod, [mod, modGain]);
+      disconnectChaseNodesOnEnded(car, [car, mod, modGain, filt, shaper, master]);
+      mod.start(now);
+      car.start(now);
+      mod.stop(now + 1.15);
+      car.stop(now + 1.15);
+
+      // High metallic vocal rasp overlay
+      const dur = 0.72;
+      const count = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, count, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < count; i++) {
+        const env = Math.sin((i / count) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const n = ctx.createBufferSource();
+      n.buffer = buf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(980, now);
+      bp.Q.setValueAtTime(1.8, now);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(scale * 0.28, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      n.connect(bp);
+      bp.connect(ng);
+      ng.connect(dest);
+      disconnectChaseNodesOnEnded(n, [n, bp, ng]);
+      n.start(now);
+    } catch {
+      // Guard against WebAudio InvalidStateError in RAF / suspended contexts
     }
-    shaper.curve = curve;
-
-    const master = ctx.createGain();
-    master.gain.setValueAtTime(scale * 0.48, now);
-    master.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-    shaper.connect(master);
-    master.connect(dest);
-
-    // FM growl carrier + modulator
-    const mod = ctx.createOscillator();
-    const modGain = ctx.createGain();
-    mod.type = 'sawtooth';
-    mod.frequency.setValueAtTime(34, now);
-    mod.frequency.linearRampToValueAtTime(19, now + 1.0);
-    modGain.gain.setValueAtTime(68, now);
-    mod.connect(modGain);
-
-    const car = ctx.createOscillator();
-    car.type = 'sawtooth';
-    car.frequency.setValueAtTime(142, now);
-    car.frequency.exponentialRampToValueAtTime(52, now + 0.95);
-    modGain.connect(car.frequency);
-
-    const filt = ctx.createBiquadFilter();
-    filt.type = 'bandpass';
-    filt.frequency.setValueAtTime(520, now);
-    filt.frequency.exponentialRampToValueAtTime(210, now + 0.95);
-    filt.Q.setValueAtTime(2.4, now);
-
-    car.connect(filt);
-    filt.connect(shaper);
-    disconnectChaseNodesOnEnded(mod, [mod, modGain]);
-    disconnectChaseNodesOnEnded(car, [car, mod, modGain, filt, shaper, master]);
-    mod.start(now);
-    car.start(now);
-    mod.stop(now + 1.15);
-    car.stop(now + 1.15);
-
-    // High metallic vocal rasp overlay
-    const dur = 0.72;
-    const count = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, count, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < count; i++) {
-      const env = Math.sin((i / count) * Math.PI);
-      data[i] = (Math.random() * 2 - 1) * env;
-    }
-    const n = ctx.createBufferSource();
-    n.buffer = buf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(980, now);
-    bp.Q.setValueAtTime(1.8, now);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(scale * 0.28, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    n.connect(bp);
-    bp.connect(ng);
-    ng.connect(dest);
-    disconnectChaseNodesOnEnded(n, [n, bp, ng]);
-    n.start(now);
-  } catch {
-    // Guard against WebAudio InvalidStateError in RAF / suspended contexts
-  }
+  });
 }
 
 /** Accelerating double-thump proximity heartbeat + heavy scraping step during pursuit. */
 function playProximityHeartbeat(proximity: number): void {
   const baseVol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (baseVol <= 0.001) return;
-  const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state !== 'running') return;
-  try {
-    const now = ctx.currentTime;
-    const dest = chaseMasterGain ?? ctx.destination;
-    const scale = chaseMasterGain ? 1 : baseVol;
-    const vol = scale * (0.26 + proximity * 0.36);
+  withRunningCtx(getChaseAudioCtx(), (ctx) => {
+    try {
+      const now = ctx.currentTime;
+      const dest = chaseMasterGain ?? ctx.destination;
+      const scale = chaseMasterGain ? 1 : baseVol;
+      const vol = scale * (0.26 + proximity * 0.36);
 
-    for (let i = 0; i < 2; i++) {
-      const offset = i === 0 ? 0 : 0.14;
-      const amp = i === 0 ? vol : vol * 0.68;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(62 + proximity * 14, now + offset);
-      osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.13);
-      g.gain.setValueAtTime(0.001, now + offset);
-      g.gain.linearRampToValueAtTime(amp, now + offset + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
-      osc.connect(g);
-      g.connect(dest);
-      disconnectChaseNodesOnEnded(osc, [osc, g]);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.18);
+      for (let i = 0; i < 2; i++) {
+        const offset = i === 0 ? 0 : 0.14;
+        const amp = i === 0 ? vol : vol * 0.68;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(62 + proximity * 14, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.13);
+        g.gain.setValueAtTime(0.001, now + offset);
+        g.gain.linearRampToValueAtTime(amp, now + offset + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
+        osc.connect(g);
+        g.connect(dest);
+        disconnectChaseNodesOnEnded(osc, [osc, g]);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.18);
+      }
+    } catch {
+      // Guard against WebAudio InvalidStateError in RAF / suspended contexts
     }
-  } catch {
-    // Guard against WebAudio InvalidStateError in RAF / suspended contexts
-  }
+  });
 }
 
 /** Heavy wooden/iron door slam when player escapes into another room! */
 export function playChaseEscapeSlam(): void {
   const vol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
   if (vol <= 0.001) return;
-  const ctx = getChaseAudioCtx();
-  if (!ctx || ctx.state !== 'running') return;
-  try {
-    const now = ctx.currentTime;
-    const dest = chaseMasterGain ?? ctx.destination;
-    const scale = chaseMasterGain ? 1 : vol;
+  withRunningCtx(getChaseAudioCtx(), (ctx) => {
+    try {
+      const now = ctx.currentTime;
+      const dest = chaseMasterGain ?? ctx.destination;
+      const scale = chaseMasterGain ? 1 : vol;
 
-    const thud = ctx.createOscillator();
-    const g = ctx.createGain();
-    thud.type = 'triangle';
-    thud.frequency.setValueAtTime(118, now);
-    thud.frequency.exponentialRampToValueAtTime(34, now + 0.22);
-    g.gain.setValueAtTime(scale * 0.55, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-    thud.connect(g);
-    g.connect(dest);
-    disconnectChaseNodesOnEnded(thud, [thud, g]);
-    thud.start(now);
-    thud.stop(now + 0.28);
+      const thud = ctx.createOscillator();
+      const g = ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(118, now);
+      thud.frequency.exponentialRampToValueAtTime(34, now + 0.22);
+      g.gain.setValueAtTime(scale * 0.55, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      thud.connect(g);
+      g.connect(dest);
+      disconnectChaseNodesOnEnded(thud, [thud, g]);
+      thud.start(now);
+      thud.stop(now + 0.28);
 
-    // Sharp door latch bolt click
-    const click = ctx.createOscillator();
-    const cg = ctx.createGain();
-    click.type = 'square';
-    click.frequency.setValueAtTime(840, now + 0.06);
-    click.frequency.exponentialRampToValueAtTime(280, now + 0.11);
-    cg.gain.setValueAtTime(scale * 0.22, now + 0.06);
-    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    click.connect(cg);
-    cg.connect(dest);
-    disconnectChaseNodesOnEnded(click, [click, cg]);
-    click.start(now + 0.06);
-    click.stop(now + 0.13);
-  } catch {
-    // Guard against WebAudio InvalidStateError in RAF / suspended contexts
-  }
+      // Sharp door latch bolt click
+      const click = ctx.createOscillator();
+      const cg = ctx.createGain();
+      click.type = 'square';
+      click.frequency.setValueAtTime(840, now + 0.06);
+      click.frequency.exponentialRampToValueAtTime(280, now + 0.11);
+      cg.gain.setValueAtTime(scale * 0.22, now + 0.06);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      click.connect(cg);
+      cg.connect(dest);
+      disconnectChaseNodesOnEnded(click, [click, cg]);
+      click.start(now + 0.06);
+      click.stop(now + 0.13);
+    } catch {
+      // Guard against WebAudio InvalidStateError in RAF / suspended contexts
+    }
+  });
 }
 
 // ----------------------------------------------------------------------------

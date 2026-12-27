@@ -15,7 +15,7 @@ import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { getTodayFarmHarvestCount, loadFarmSave } from './farmState';
 import { loadFriendBondState } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
-import { getTodayDateKey, loadPetBondState } from './petBonding';
+import { getTodayDateKey, loadPetBondState, loadPetTricksState } from './petBonding';
 import { hasAnyPopulatedSaveSlot } from './saveSlotManager';
 import { loadCookingState, loadKitchenMastery } from './townCooking';
 import {
@@ -542,6 +542,7 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   const townMeta = loadTownMeta();
   const farmSave = loadFarmSave();
   const petBond = loadPetBondState();
+  const petTricks = loadPetTricksState();
   const cooking = loadCookingState();
   const photo = readPhotoAlbumSnapshot(todayKey);
   const friendBond = loadFriendBondState();
@@ -560,7 +561,8 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
   );
   const petCare =
     toSafeNonNegInt(petBond.brushesCount, 0) +
-    toSafeNonNegInt(petBond.feedsCount, 0);
+    toSafeNonNegInt(petBond.feedsCount, 0) +
+    toSafeNonNegInt(petBond.playsCount, 0);
   const cookedDishes = toSafeNonNegInt(cooking.totalCooked, 0);
   let seafoodCooked = 0;
   for (const rid of SEAFOOD_RECIPE_IDS) {
@@ -605,7 +607,11 @@ function readLiveCounters(todayKey: string, now: Date = new Date()): {
       dailyActivityCount,
       arcadeRecordSignature,
     },
-    todayBrushedAlready: petBond.lastFreeBrushDate === todayKey,
+    todayBrushedAlready:
+      petBond.lastFreeBrushDate === todayKey ||
+      petBond.lastBrushDate === todayKey ||
+      petBond.lastCareDate === todayKey ||
+      Object.values(petTricks.lastPracticedDateByTrick).some((d) => d === todayKey),
     todayPhotoCount: photo.todayPhotoCount,
     todayLoopPillars: loopSummary.todayPillars,
   };

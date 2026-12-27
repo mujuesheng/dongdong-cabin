@@ -64,6 +64,35 @@ function rect(
   ctx.fillRect(Math.round(x), Math.round(y), rw, rh);
 }
 
+function fillPixelBorder(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  thickness = 2
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rw = Math.round(w);
+  const rh = Math.round(h);
+  const t = Math.max(1, Math.round(thickness));
+  if (rw <= 0 || rh <= 0) return;
+  ctx.fillStyle = color;
+  ctx.fillRect(rx, ry, rw, Math.min(t, rh));
+  if (rh > t) {
+    ctx.fillRect(rx, ry + rh - t, rw, Math.min(t, rh - t));
+  }
+  const innerH = rh - t * 2;
+  if (innerH > 0) {
+    ctx.fillRect(rx, ry + t, Math.min(t, rw), innerH);
+    if (rw > t) {
+      ctx.fillRect(rx + rw - t, ry + t, Math.min(t, rw - t), innerH);
+    }
+  }
+}
+
 function outlinedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -274,9 +303,7 @@ function drawComicTag(
   // Drop block shadow (pure pixel offset, crisp)
   rect(ctx, -w / 2 + 3, -h / 2 + 3, w, h, 'rgba(18,11,30,0.65)');
   outlinedRect(ctx, -w / 2, -h / 2, w, h, bg, OUTLINE);
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(Math.round(-w / 2 + 2), Math.round(-h / 2 + 2), Math.round(w - 4), Math.round(h - 4));
+  fillPixelBorder(ctx, -w / 2 + 2, -h / 2 + 2, w - 4, h - 4, border, 2);
   drawPixelTextOutlined(ctx, text, 0, 0.5, textColor, fontSize, 'center', OUTLINE);
   ctx.restore();
 }
@@ -639,11 +666,8 @@ function drawAsylumProphet(
     ctx.scale(slamScale, slamScale);
     // Red translucent stamp backing
     outlinedRect(ctx, -118, -42, 236, 84, 'rgba(220,38,38,0.22)', '#dc2626');
-    ctx.strokeStyle = '#dc2626';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(-118, -42, 236, 84);
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-110, -34, 220, 68);
+    fillPixelBorder(ctx, -118, -42, 236, 84, '#dc2626', 4);
+    fillPixelBorder(ctx, -110, -34, 220, 68, '#dc2626', 2);
     // Distress ink dots
     for (let d = 0; d < 16; d++) {
       const dx = (hash1(d * 13) - 0.5) * 230;

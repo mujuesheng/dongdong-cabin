@@ -1526,10 +1526,14 @@ export function WorldMapModal({
         transform={`translate(${pin.x}, ${pin.y})`}
         onClick={() => handleGo(pin.id)}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
-        onMouseEnter={() => setHoveredZone(pin.id)}
+        onMouseEnter={() => {
+          setHoveredZone(pin.id);
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
+        }}
         onMouseLeave={() => setHoveredZone(null)}
         onFocus={() => {
           setHoveredZone(pin.id);
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
           setFocusedPinId(pin.id);
         }}
         onBlur={() => {
@@ -1701,10 +1705,14 @@ export function WorldMapModal({
         transform={`translate(${pin.x}, ${pin.y})`}
         onClick={() => handleGo(pin.id)}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
-        onMouseEnter={() => setHoveredZone(pin.id)}
+        onMouseEnter={() => {
+          setHoveredZone(pin.id);
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
+        }}
         onMouseLeave={() => setHoveredZone(null)}
         onFocus={() => {
           setHoveredZone(pin.id);
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
           setFocusedPinId(pin.id);
         }}
         onBlur={() => {
@@ -4177,10 +4185,14 @@ export function WorldMapModal({
         transform="translate(658, 72)"
         onClick={() => handleGo('train')}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
-        onMouseEnter={() => setHoveredZone('train')}
+        onMouseEnter={() => {
+          setHoveredZone('train');
+          setInspectedNode(buildHoveredZoneInfo('train'));
+        }}
         onMouseLeave={() => setHoveredZone(null)}
         onFocus={() => {
           setHoveredZone('train');
+          setInspectedNode(buildHoveredZoneInfo('train'));
           setFocusedPinId('train');
         }}
         onBlur={() => {
@@ -4216,10 +4228,14 @@ export function WorldMapModal({
         transform="translate(736, 336)"
         onClick={() => handleGo('zoo_plaza')}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
-        onMouseEnter={() => setHoveredZone('zoo_plaza')}
+        onMouseEnter={() => {
+          setHoveredZone('zoo_plaza');
+          setInspectedNode(buildHoveredZoneInfo('zoo_plaza'));
+        }}
         onMouseLeave={() => setHoveredZone(null)}
         onFocus={() => {
           setHoveredZone('zoo_plaza');
+          setInspectedNode(buildHoveredZoneInfo('zoo_plaza'));
           setFocusedPinId('zoo_plaza');
         }}
         onBlur={() => {
@@ -4553,7 +4569,7 @@ export function WorldMapModal({
             <div
               role="status"
               aria-live="polite"
-              className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]"
+              className="absolute top-2 left-1/2 z-20 flex w-max max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1.5 border-2 border-[#facc15] bg-[#1e120a]/95 px-3 py-1 text-[11px] font-black text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.75)]"
             >
               <PixelUiIcon name="lock" size={12} />
               <span>{lockNotice}</span>

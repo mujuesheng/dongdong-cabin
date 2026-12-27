@@ -448,11 +448,13 @@ export function FarmSeedBar({
 
   return (
     <div
-      className="fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-1/2 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3"
+      className={`fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-1/2 ${
+        pickerOpen ? 'z-30' : 'z-20'
+      } flex w-max max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3`}
       aria-label="像素农场选种与一键耕作栏"
     >
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}
-      <div className="px-hud-bar no-scrollbar max-w-[calc(100%-16px)] flex-nowrap overflow-x-auto">
+      <div className="px-hud-bar no-scrollbar max-w-full flex-nowrap overflow-x-auto">
         <button
           type="button"
           onClick={(e) => {
@@ -548,7 +550,7 @@ export function FarmSeedBar({
       </div>
 
       {/* Row 2: Ultra-Compact 1-Click Batch Farm QoL Strip */}
-      <div className="px-hud-bar no-scrollbar max-w-[calc(100%-16px)] flex-nowrap overflow-x-auto !py-0.5">
+      <div className="px-hud-bar no-scrollbar max-w-full flex-nowrap overflow-x-auto !py-0.5">
         <button
           type="button"
           onClick={(e) => {

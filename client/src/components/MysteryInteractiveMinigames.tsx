@@ -20,7 +20,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { soundEngine } from '../lib/sound';
+import { soundEngine as rawSoundEngine } from '../lib/sound';
+import { worldBgmEngine } from '../lib/worldBgm';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 // ============================================================================
@@ -52,6 +53,7 @@ export interface MysteryMinigameModalProps {
   gameId: MysteryMinigameId | null;
   onComplete: (gameId: MysteryMinigameId) => void;
   onClose: () => void;
+  muted?: boolean;
 }
 
 export interface MinigameInnerProps {
@@ -250,6 +252,15 @@ class MinigameAudioSynth {
   private ctx: AudioContext | null = null;
   private visibilityBound = false;
   private suspendedByVisibility = false;
+  private muted = false;
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  public isMuted(): boolean {
+    return this.muted || worldBgmEngine.getStatus().muted;
+  }
 
   private readonly handleVisibilityChange = (): void => {
     if (typeof document === 'undefined' || !this.ctx) return;
@@ -285,7 +296,8 @@ class MinigameAudioSynth {
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (typeof document !== 'undefined' && document.hidden) return null;
-    if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+    if (this.isMuted()) return null;
+    if (rawSoundEngine.getEffectiveSfxVolume() <= 0.001) return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
     }
@@ -330,7 +342,7 @@ class MinigameAudioSynth {
   }
 
   private vol(base: number): number {
-    return Math.max(0.0005, base * soundEngine.getEffectiveSfxVolume());
+    return Math.max(0.0005, base * rawSoundEngine.getEffectiveSfxVolume());
   }
 
   public playRatchet(pitchScale = 1): void {
@@ -685,6 +697,21 @@ class MinigameAudioSynth {
 
 const minigameAudio = new MinigameAudioSynth();
 
+const soundEngine = {
+  playClick: () => {
+    if (!minigameAudio.isMuted()) rawSoundEngine.playClick();
+  },
+  playDoorOpen: () => {
+    if (!minigameAudio.isMuted()) rawSoundEngine.playDoorOpen();
+  },
+  playSecretUnlock: () => {
+    if (!minigameAudio.isMuted()) rawSoundEngine.playSecretUnlock();
+  },
+  playHurt: () => {
+    if (!minigameAudio.isMuted()) rawSoundEngine.playHurt();
+  },
+};
+
 // ============================================================================
 // Geometry & Math Utilities
 // ============================================================================
@@ -865,7 +892,7 @@ export const GhostHelmWheelGame: React.FC<MinigameInnerProps> = ({ onSuccess }) 
     let progress = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
       if (holdDirRef.current !== 0 && !completedRef.current) {
@@ -2147,7 +2174,7 @@ export const ZooWhaleSonarGame: React.FC<MinigameInnerProps> = ({ onSuccess }) =
     let lock = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
       setPhase((p) => (p + dt * 3.4) % (Math.PI * 2));
 
@@ -3181,7 +3208,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     let prog = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
       if (!completedRef.current) {
@@ -5158,7 +5185,7 @@ export const ZhenjiaVaultEquityGame: React.FC<MinigameInnerProps> = ({ onSuccess
     let prog = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
       const idx = stepIdxRef.current;
@@ -5663,7 +5690,7 @@ export const MoshiBunkerSealGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     let prog = 0;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
 
       if (!completedRef.current) {
@@ -6503,6 +6530,7 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   gameId,
   onComplete,
   onClose,
+  muted = false,
 }) => {
   const [completedBanner, setCompletedBanner] = useState(false);
   const [showAssist, setShowAssist] = useState(false);
@@ -6516,6 +6544,25 @@ export const MysteryMinigameModal: React.FC<MysteryMinigameModalProps> = ({
   onCloseRef.current = onClose;
   onCompleteRef.current = onComplete;
   const { scheduleTimeout, clearAllTimeouts } = useSafeTimeouts();
+
+  // Keep minigameAudio mute flag synchronized synchronously while open
+  if (gameId) {
+    minigameAudio.setMuted(Boolean(muted));
+  }
+
+  useEffect(() => {
+    if (!gameId) {
+      minigameAudio.setMuted(false);
+      return;
+    }
+    minigameAudio.setMuted(Boolean(muted));
+    if (muted) {
+      minigameAudio.suspend();
+    }
+    return () => {
+      minigameAudio.setMuted(false);
+    };
+  }, [gameId, muted]);
 
   // Reset per game open & reveal subtle accessibility assist after 35s
   useEffect(() => {

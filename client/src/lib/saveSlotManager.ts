@@ -20,6 +20,7 @@ import {
 import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { EDITION } from './editionConfig';
+import { invalidateIndoorPropsStoryCache } from './hiResIndoorProps';
 import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
@@ -211,6 +212,7 @@ function clearLiveDongdongData(): void {
     invalidateAnomalyTrainSaveCache();
     invalidateMainStoryCache();
     invalidateWorldLoreCache();
+    invalidateIndoorPropsStoryCache();
   }
 }
 
@@ -275,6 +277,7 @@ function applyDongdongDataToLive(
     invalidateAnomalyTrainSaveCache();
     invalidateMainStoryCache();
     invalidateWorldLoreCache();
+    invalidateIndoorPropsStoryCache();
   }
 }
 

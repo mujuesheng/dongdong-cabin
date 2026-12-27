@@ -560,7 +560,7 @@ export class WebGL2PixelEngine {
       if (dbg) {
         const rawName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
         if (typeof rawName === 'string' && rawName.trim()) {
-          this.rendererName = rawName.trim().slice(0, 48);
+          this.rendererName = rawName.trim().slice(0, 256);
         }
       }
 

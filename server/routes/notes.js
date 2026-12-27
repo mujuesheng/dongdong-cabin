@@ -88,6 +88,75 @@ function extractInlineResourceIds(content) {
   return [...ids];
 }
 
+function findReferencingNoteForAsset(assetId, excludeNoteId = null) {
+  const pattern = `%/api/resources/${assetId}/%`;
+  const candidates =
+    excludeNoteId !== null
+      ? db
+          .prepare(
+            "SELECT id, is_published, content FROM notes WHERE id != ? AND content LIKE ? ESCAPE '\\' ORDER BY is_published DESC, id ASC"
+          )
+          .all(excludeNoteId, pattern)
+      : db
+          .prepare(
+            "SELECT id, is_published, content FROM notes WHERE content LIKE ? ESCAPE '\\' ORDER BY is_published DESC, id ASC"
+          )
+          .all(pattern);
+  for (const row of candidates) {
+    if (extractInlineResourceIds(row.content).includes(assetId)) {
+      return row;
+    }
+  }
+  return null;
+}
+
+function reconcileDetachedInlineAsset(asset, excludeNoteId, filesToUnlink) {
+  const otherNoteRef = findReferencingNoteForAsset(asset.id, excludeNoteId);
+  if (otherNoteRef) {
+    db.prepare('UPDATE resources SET note_id = ?, is_public = ? WHERE id = ?').run(
+      otherNoteRef.id,
+      otherNoteRef.is_published ? 1 : 0,
+      asset.id
+    );
+    return;
+  }
+
+  const gameRef = db
+    .prepare(
+      'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_public = 1 THEN 1 ELSE 0 END), 0) AS public_count FROM games WHERE screenshot_resource_id = ?'
+    )
+    .get(asset.id);
+  if (gameRef && gameRef.total > 0) {
+    db.prepare('UPDATE resources SET note_id = NULL, is_public = ? WHERE id = ?').run(
+      gameRef.public_count > 0 ? 1 : 0,
+      asset.id
+    );
+    return;
+  }
+
+  db.prepare('DELETE FROM resources WHERE id = ?').run(asset.id);
+  if (asset.stored_name) {
+    const sharedRef = db
+      .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
+      .get(asset.stored_name);
+    if (!sharedRef) {
+      filesToUnlink.push(path.join(UPLOADS_DIR, path.basename(asset.stored_name)));
+    }
+  }
+}
+
+function unlinkOrphanedFiles(filePaths) {
+  for (const filePath of filePaths) {
+    try {
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch {
+      // Ignore unlink race
+    }
+  }
+}
+
 function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = false) {
   const isPublicFlag = isPublished ? 1 : 0;
   const referencedIds = extractInlineResourceIds(content);
@@ -106,17 +175,7 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
       .all(noteId);
 
     const syncPublicStmt = db.prepare('UPDATE resources SET is_public = ? WHERE id = ?');
-    const detachStmt = db.prepare('UPDATE resources SET note_id = NULL WHERE id = ?');
-    const gameRefStmt = db.prepare(
-      'SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1'
-    );
-    const otherNoteRefStmt = db.prepare(
-      "SELECT 1 FROM notes WHERE id != ? AND content LIKE ? ESCAPE '\\' LIMIT 1"
-    );
-    const deleteResourceStmt = db.prepare('DELETE FROM resources WHERE id = ?');
-    const sharedFileStmt = db.prepare(
-      'SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1'
-    );
+    const filesToUnlink = [];
 
     for (const asset of existingAssets) {
       if (referencedSet.has(asset.id)) {
@@ -124,30 +183,10 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
         continue;
       }
 
-      const gameRef = gameRefStmt.get(asset.id);
-      const otherNoteRef = gameRef
-        ? null
-        : otherNoteRefStmt.get(noteId, `%/api/resources/${asset.id}/%`);
-
-      if (gameRef || otherNoteRef) {
-        detachStmt.run(asset.id);
-      } else {
-        deleteResourceStmt.run(asset.id);
-        if (asset.stored_name) {
-          const sharedRef = sharedFileStmt.get(asset.stored_name);
-          if (!sharedRef) {
-            const filePath = path.join(UPLOADS_DIR, path.basename(asset.stored_name));
-            try {
-              if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath);
-              }
-            } catch {
-              // Ignore unlink race
-            }
-          }
-        }
-      }
+      reconcileDetachedInlineAsset(asset, noteId, filesToUnlink);
     }
+
+    unlinkOrphanedFiles(filesToUnlink);
   }
 }
 
@@ -485,45 +524,37 @@ router.delete('/:id', requireAdmin, (req, res) => {
   if (!id) {
     return res.status(400).json({ error: '无效的笔记编号' });
   }
-  const existing = db.prepare('SELECT id FROM notes WHERE id = ?').get(id);
-  if (!existing) {
-    return res.status(404).json({ error: '笔记不存在' });
-  }
 
-  const inlineAssets = db
-    .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
-    .all(id);
-
-  db.prepare('DELETE FROM notes WHERE id = ?').run(id);
-
-  for (const asset of inlineAssets) {
-    const gameRef = db
-      .prepare('SELECT 1 FROM games WHERE screenshot_resource_id = ? LIMIT 1')
-      .get(asset.id);
-    if (gameRef) continue;
-
-    const otherNoteRef = db
-      .prepare('SELECT 1 FROM notes WHERE content LIKE ? LIMIT 1')
-      .get(`%/api/resources/${asset.id}/%`);
-    if (otherNoteRef) continue;
-
-    db.prepare('DELETE FROM resources WHERE id = ?').run(asset.id);
-    if (asset.stored_name) {
-      const otherResourceRef = db
-        .prepare('SELECT 1 FROM resources WHERE stored_name = ? LIMIT 1')
-        .get(asset.stored_name);
-      if (!otherResourceRef) {
-        const filePath = path.join(UPLOADS_DIR, path.basename(asset.stored_name));
-        try {
-          if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath);
-          }
-        } catch {
-          // Ignore unlink race
-        }
-      }
+  const filesToUnlink = [];
+  db.exec('BEGIN');
+  try {
+    const existing = db.prepare('SELECT id FROM notes WHERE id = ?').get(id);
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: '笔记不存在' });
     }
+
+    const inlineAssets = db
+      .prepare('SELECT id, stored_name FROM resources WHERE note_id = ? AND is_inline_asset = 1')
+      .all(id);
+
+    db.prepare('DELETE FROM notes WHERE id = ?').run(id);
+
+    for (const asset of inlineAssets) {
+      reconcileDetachedInlineAsset(asset, null, filesToUnlink);
+    }
+
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // Ignore rollback failure if transaction is already closed
+    }
+    throw err;
   }
+
+  unlinkOrphanedFiles(filesToUnlink);
 
   res.json({ ok: true });
 });

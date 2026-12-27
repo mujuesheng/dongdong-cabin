@@ -754,6 +754,8 @@ export function GamePauseModal({
           showToast('云端存档体积超出上限，建议改用「跨设备同步码」手动备份');
         } else if (errCode === 'IN_FLIGHT') {
           showToast('云存档同步正在进行中，请稍候再试');
+        } else if (errCode === 'STEAM_CLOUD_FALLBACK_LOCAL') {
+          showToast('Steam Cloud 暂未写入（可能未开启云同步或受限），已安全备份至本地桌面存档');
         } else {
           showToast(
             `桌面云端存档写入失败${errCode ? `（${errCode}）` : ''}，请稍后重试或使用同步码备份`

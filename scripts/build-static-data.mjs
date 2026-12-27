@@ -435,10 +435,12 @@ function buildStaticDataFromContent() {
     }
   }
 
+  // Always clear stale static uploads before copying allowlisted ones (or leaving clean when omitted)
+  fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
+
   // Merge allowlisted uploads from content/uploads/ (higher priority) and data/uploads/ (fallback)
   const copiedUploads = new Set();
   if (doIncludeUploads) {
-    fs.rmSync(STATIC_UPLOADS_DIR, { recursive: true, force: true });
     if (allowedUploadNames.size > 0) {
       const uploadDirs = [CONTENT_UPLOADS_DIR, DATA_UPLOADS_DIR].filter((dir) =>
         fs.existsSync(dir)
@@ -565,7 +567,7 @@ function buildStaticDataFromContent() {
     noteSummaries.push(summaryObj);
 
     const resolvedBody = entry.body.replace(
-      /\/api\/resources\/(\d+)\/view\b/g,
+      /\/api\/resources\/(\d+)\/(?:view|download)\b/g,
       (match, resId) => inlineUrlById.get(resId) ?? match
     );
 

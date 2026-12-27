@@ -8,8 +8,8 @@ import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
   TOWN_RARITY_META,
-  addTownHoneyCoins,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
 } from '../lib/townEconomy';
 import {
   DAILY_FREE_BRUSH_XP_CAP,
@@ -36,15 +36,13 @@ import {
 import {
   consumeCookedPantryDish,
   loadCookingState,
-  saveCookingState,
+  restoreCookedPantryDish,
   type CookingRecipeDef,
   type CookingState,
 } from '../lib/townCooking';
 import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getPantryDishList,
-  loadGameplayLoopState,
-  saveGameplayLoopState,
 } from '../lib/townGameplayLoop';
 
 export interface PetCareModalProps {
@@ -1179,34 +1177,22 @@ export function PetCareModal({
       }
     }
 
+    const restoreOpts = {
+      restoreLoop: consumed.decrementedLoop,
+      restoreCooked: consumed.decrementedCooked,
+    };
+
     const petSaveRes = trySavePetBondState({
       ...current,
       xp: nextXp,
       level: nextLevelInfo.level,
       feedsCount: current.feedsCount + 1,
+      lastCareDate: getTodayDateKey(),
       mood: 'ecstatic',
     });
     if (!petSaveRes.ok) {
-      const latestCook = loadCookingState();
-      const restoredCookedPantry: Record<string, number> = {
-        ...(latestCook.cookedPantry ?? {}),
-        [dish.id]: Math.min(999, (latestCook.cookedPantry?.[dish.id] ?? 0) + 1),
-      };
-      const restoredCookState: CookingState = {
-        ...latestCook,
-        cookedPantry: restoredCookedPantry,
-      };
-      saveCookingState(restoredCookState);
-      setCookingState(restoredCookState);
-
-      const latestLoop = loadGameplayLoopState();
-      saveGameplayLoopState({
-        ...latestLoop,
-        dishPantry: {
-          ...latestLoop.dishPantry,
-          [dish.id]: Math.min(999, (latestLoop.dishPantry[dish.id] ?? 0) + 1),
-        },
-      });
+      restoreCookedPantryDish(dish.id, 1, restoreOpts);
+      setCookingState(loadCookingState());
       setPantryDishes(getPantryDishList());
 
       soundEngine.playHurt();
@@ -1216,12 +1202,30 @@ export function PetCareModal({
       return;
     }
 
+    let nextCoins = getTownHoneyCoins();
     if (levelUpGiftCoins > 0) {
-      addTownHoneyCoins(levelUpGiftCoins);
+      const credit = tryAddTownHoneyCoins(levelUpGiftCoins, {
+        skipArcadeMultiplier: true,
+      });
+      if (!credit.ok) {
+        trySavePetBondState(current);
+        restoreCookedPantryDish(dish.id, 1, restoreOpts);
+        setBondState(loadPetBondState());
+        setCookingState(loadCookingState());
+        setPantryDishes(getPantryDishList());
+        setCoins(credit.coins);
+
+        soundEngine.playHurt();
+        const failLine = '钱包存档写入失败，已回滚本次投喂并退回亲手料理，请清理存储空间后重试～';
+        setDialogue(failLine);
+        showToast('warn', '存档写入失败', failLine);
+        return;
+      }
+      nextCoins = credit.coins;
     }
 
     setBondState(petSaveRes.state);
-    setCoins(getTownHoneyCoins());
+    setCoins(nextCoins);
     setNowMs(nowEpoch);
     setHomemadeCooldownUntil(nowEpoch + HOMEMADE_FEED_COOLDOWN_MS);
     bumpSessionStreak();

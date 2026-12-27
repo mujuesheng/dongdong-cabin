@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { Readable } = require('node:stream');
-const url = require('node:url');
+const zlib = require('node:zlib');
 const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, shell } = require('electron');
 
 const APP_PROTOCOL_SCHEME = 'app';
@@ -106,6 +106,7 @@ if (gotSingleInstanceLock) {
 
 const DEFAULT_CLOUD_SAVE_FILENAME = 'furry_town_cloud_v1.ddc';
 const MAX_CLOUD_SAVE_BYTES = 4 * 1024 * 1024;
+const MAX_SYNC_DECOMPRESSED_BYTES = 2 * 1024 * 1024;
 const WINDOWS_RESERVED_FILENAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 const FORBIDDEN_SAVE_EXT_RE = /\.(tmp|bak)$/i;
 const ACHIEVEMENT_ID_RE = /^[A-Za-z0-9_.-]{1,128}$/;
@@ -131,22 +132,56 @@ function computeCrc32Hex(bytes) {
   return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0').toUpperCase();
 }
 
-function isValidSyncCodeFormat(text) {
-  if (typeof text !== 'string' || text.includes('\0')) return false;
+function decodeSyncCodePayload(text) {
+  if (typeof text !== 'string' || text.includes('\0')) return null;
   const cleaned = text.replace(/\s+/g, '');
   const match = /^(DDC[01])-([0-9a-fA-F]{8})-([A-Za-z0-9_-]+)$/.exec(cleaned);
-  if (!match) return false;
+  if (!match) return null;
+  const format = match[1];
   const expectedChecksum = match[2].toUpperCase();
   const body = match[3];
-  if (body.length % 4 === 1) return false;
+  if (body.length % 4 === 1) return null;
   try {
     const normalized = body.replace(/-/g, '+').replace(/_/g, '/');
     const padLen = (4 - (normalized.length % 4)) % 4;
     const payloadBytes = Buffer.from(normalized + '='.repeat(padLen), 'base64');
-    if (!payloadBytes || payloadBytes.length === 0) return false;
-    return computeCrc32Hex(payloadBytes) === expectedChecksum;
+    if (!payloadBytes || payloadBytes.length === 0) return null;
+    if (computeCrc32Hex(payloadBytes) !== expectedChecksum) return null;
+    return { format, payloadBytes };
   } catch {
-    return false;
+    return null;
+  }
+}
+
+function isValidSyncCodeFormat(text) {
+  return decodeSyncCodePayload(text) !== null;
+}
+
+function extractSyncCodeTimestamp(text) {
+  const decoded = decodeSyncCodePayload(text);
+  if (!decoded) return null;
+  try {
+    let utf8Buffer;
+    if (decoded.format === 'DDC1') {
+      utf8Buffer = zlib.gunzipSync(decoded.payloadBytes, {
+        maxOutputLength: MAX_SYNC_DECOMPRESSED_BYTES,
+      });
+    } else {
+      if (decoded.payloadBytes.length > MAX_SYNC_DECOMPRESSED_BYTES) return null;
+      utf8Buffer = decoded.payloadBytes;
+    }
+    const parsed = JSON.parse(utf8Buffer.toString('utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (typeof parsed.t === 'number' && Number.isFinite(parsed.t) && parsed.t > 0) {
+      return parsed.t;
+    }
+    if (typeof parsed.exportedAt === 'string') {
+      const ts = Date.parse(parsed.exportedAt);
+      if (Number.isFinite(ts) && ts > 0) return ts;
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -241,21 +276,42 @@ function writeCloudSave(filename, content) {
   const safeName = sanitizeSaveFilename(filename);
   const text = typeof content === 'string' ? content : String(content ?? '');
   if (text.length > MAX_CLOUD_SAVE_BYTES || Buffer.byteLength(text, 'utf8') > MAX_CLOUD_SAVE_BYTES) {
-    return { ok: false, viaSteamCloud: false, error: 'PAYLOAD_TOO_LARGE' };
+    return {
+      ok: false,
+      viaSteamCloud: false,
+      steamCloudAttempted: false,
+      steamCloudFailed: false,
+      error: 'PAYLOAD_TOO_LARGE',
+    };
   }
   if (!isValidSyncCodeFormat(text)) {
-    return { ok: false, viaSteamCloud: false, error: 'INVALID_SYNC_CODE' };
+    return {
+      ok: false,
+      viaSteamCloud: false,
+      steamCloudAttempted: false,
+      steamCloudFailed: false,
+      error: 'INVALID_SYNC_CODE',
+    };
   }
   let viaSteamCloud = false;
+  let steamCloudAttempted = false;
+  let steamCloudFailed = false;
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.writeFile === 'function') {
     try {
       if (isSteamCloudEnabled()) {
+        steamCloudAttempted = true;
         viaSteamCloud = Boolean(steamClient.cloud.writeFile(safeName, text));
+        if (!viaSteamCloud) {
+          steamCloudFailed = true;
+          console.warn('[FurryTown] Steam Cloud writeFile returned false, writing local fallback');
+        }
       }
     } catch (err) {
       console.warn('[FurryTown] Steam Cloud writeFile failed, using local fallback:', err);
       viaSteamCloud = false;
+      steamCloudAttempted = true;
+      steamCloudFailed = true;
     }
   }
 
@@ -277,7 +333,13 @@ function writeCloudSave(filename, content) {
     }
     fs.writeFileSync(tmpPath, text, 'utf8');
     fs.renameSync(tmpPath, fallbackPath);
-    return { ok: true, viaSteamCloud, path: fallbackPath };
+    return {
+      ok: true,
+      viaSteamCloud,
+      steamCloudAttempted,
+      steamCloudFailed,
+      path: fallbackPath,
+    };
   } catch (err) {
     if (tmpPath) {
       try {
@@ -290,9 +352,20 @@ function writeCloudSave(filename, content) {
     }
     const error = err && err.message ? err.message : String(err);
     if (viaSteamCloud) {
-      return { ok: true, viaSteamCloud: true };
+      return {
+        ok: true,
+        viaSteamCloud: true,
+        steamCloudAttempted,
+        steamCloudFailed: false,
+      };
     }
-    return { ok: false, viaSteamCloud: false, error };
+    return {
+      ok: false,
+      viaSteamCloud: false,
+      steamCloudAttempted,
+      steamCloudFailed,
+      error,
+    };
   }
 }
 
@@ -312,6 +385,9 @@ function readLocalFileNonEmpty(filePath) {
 
 function readCloudSave(filename) {
   const safeName = sanitizeSaveFilename(filename);
+  let steamContent = null;
+  let localContent = null;
+  let localReadError = '';
 
   if (steamConnected && steamClient && steamClient.cloud && typeof steamClient.cloud.readFile === 'function') {
     try {
@@ -323,9 +399,8 @@ function readCloudSave(filename) {
         if (exists) {
           const content = steamClient.cloud.readFile(safeName);
           if (typeof content === 'string' && isValidSyncCodeFormat(content)) {
-            return { ok: true, content, viaSteamCloud: true };
-          }
-          if (typeof content === 'string' && content.length > 0) {
+            steamContent = content;
+          } else if (typeof content === 'string' && content.length > 0) {
             console.warn('[FurryTown] Steam Cloud save failed format/CRC32 validation, trying local fallback');
           }
         }
@@ -339,25 +414,44 @@ function readCloudSave(filename) {
     const fallbackPath = getFallbackSavePath(safeName);
     const primary = readLocalFileNonEmpty(fallbackPath);
     if (primary !== null && isValidSyncCodeFormat(primary)) {
-      return { ok: true, content: primary, viaSteamCloud: false };
+      localContent = primary;
+    } else {
+      if (primary !== null) {
+        console.warn('[FurryTown] Local primary cloud save failed format/CRC32 validation, trying .bak fallback');
+      }
+      const bakContent = readLocalFileNonEmpty(`${fallbackPath}.bak`);
+      if (bakContent !== null && isValidSyncCodeFormat(bakContent)) {
+        console.warn('[FurryTown] Recovered local cloud save from .bak fallback');
+        localContent = bakContent;
+      }
     }
-    if (primary !== null) {
-      console.warn('[FurryTown] Local primary cloud save failed format/CRC32 validation, trying .bak fallback');
-    }
-    const bakContent = readLocalFileNonEmpty(`${fallbackPath}.bak`);
-    if (bakContent !== null && isValidSyncCodeFormat(bakContent)) {
-      console.warn('[FurryTown] Recovered local cloud save from .bak fallback');
-      return { ok: true, content: bakContent, viaSteamCloud: false };
-    }
-    return { ok: false, content: null, viaSteamCloud: false };
   } catch (err) {
-    return {
-      ok: false,
-      content: null,
-      viaSteamCloud: false,
-      error: err && err.message ? err.message : String(err),
-    };
+    localReadError = err && err.message ? err.message : String(err);
   }
+
+  if (steamContent !== null && localContent !== null) {
+    const steamTs = extractSyncCodeTimestamp(steamContent);
+    const localTs = extractSyncCodeTimestamp(localContent);
+    if (localTs !== null && (steamTs === null || localTs > steamTs)) {
+      console.warn(
+        `[FurryTown] Local fallback save (t=${localTs}) is newer than Steam Cloud save (t=${steamTs}); preferring local fallback`
+      );
+      return { ok: true, content: localContent, viaSteamCloud: false };
+    }
+    return { ok: true, content: steamContent, viaSteamCloud: true };
+  }
+
+  if (steamContent !== null) {
+    return { ok: true, content: steamContent, viaSteamCloud: true };
+  }
+
+  if (localContent !== null) {
+    return { ok: true, content: localContent, viaSteamCloud: false };
+  }
+
+  return localReadError
+    ? { ok: false, content: null, viaSteamCloud: false, error: localReadError }
+    : { ok: false, content: null, viaSteamCloud: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -544,8 +638,11 @@ let prepareQuitTimer = null;
 let isAppQuitting = false;
 let isShowingRecoveryDialog = false;
 let windowStateRestored = false;
+let rendererLoaded = false;
 
 const PREPARE_QUIT_TIMEOUT_MS = 3000;
+const APP_HTML_CSP =
+  "default-src 'self' app: data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' app: data: blob:; media-src 'self' app: data: blob:; font-src 'self' app: data:; connect-src 'self' app: data: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 function resolveEntryHtmlPath() {
   const candidates = [
@@ -596,9 +693,17 @@ const CONTENT_TYPES = Object.freeze(
   })
 );
 
+function isPathOutsideBase(rel) {
+  return !rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+
 function parseSingleByteRange(rangeHeader, fileSize) {
   if (typeof rangeHeader !== 'string') return null;
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  const trimmed = rangeHeader.trim();
+  if (!/^bytes=/i.test(trimmed)) return { unsupported: true };
+  const spec = trimmed.slice(6).trim();
+  if (spec.includes(',')) return { unsupported: true };
+  const match = /^(\d*)-(\d*)$/.exec(spec);
   if (!match) return { invalid: true };
   const [, startStr, endStr] = match;
   if (!startStr && !endStr) return { invalid: true };
@@ -637,6 +742,7 @@ function registerAppProtocolHandler() {
     }
   })();
   const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  const nosniffHeaders = { 'X-Content-Type-Options': 'nosniff' };
 
   protocol.handle(APP_PROTOCOL_SCHEME, async (request) => {
     try {
@@ -644,24 +750,24 @@ function registerAppProtocolHandler() {
       if (method !== 'GET' && method !== 'HEAD') {
         return new Response('Method Not Allowed', {
           status: 405,
-          headers: { Allow: 'GET, HEAD' },
+          headers: { Allow: 'GET, HEAD', ...nosniffHeaders },
         });
       }
 
       const parsed = new URL(request.url);
       if (!isAppOriginUrl(parsed)) {
-        return new Response('Forbidden', { status: 403 });
+        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
       let decodedPath;
       try {
         decodedPath = decodeURIComponent(parsed.pathname);
       } catch {
-        return new Response('Forbidden', { status: 403 });
+        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
       if (decodedPath.includes('\0') || decodedPath.includes('\\')) {
-        return new Response('Forbidden', { status: 403 });
+        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
       let relPath = decodedPath.replace(/^\/+/, '');
@@ -671,60 +777,67 @@ function registerAppProtocolHandler() {
 
       const resolved = path.resolve(distSteamDir, relPath);
       const relFromDist = path.relative(norm(distSteamDir), norm(resolved));
-      if (!relFromDist || relFromDist.startsWith('..') || path.isAbsolute(relFromDist)) {
-        return new Response('Forbidden', { status: 403 });
+      if (isPathOutsideBase(relFromDist)) {
+        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
       if (!fs.existsSync(resolved)) {
-        return new Response('Not Found', { status: 404 });
+        return new Response('Not Found', { status: 404, headers: nosniffHeaders });
       }
 
       const realResolved = fs.realpathSync(resolved);
       const realRel = path.relative(norm(realDistSteamDir), norm(realResolved));
-      if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) {
-        return new Response('Forbidden', { status: 403 });
+      if (isPathOutsideBase(realRel)) {
+        return new Response('Forbidden', { status: 403, headers: nosniffHeaders });
       }
 
       const stat = await fs.promises.stat(realResolved);
       if (!stat.isFile()) {
-        return new Response('Not Found', { status: 404 });
+        return new Response('Not Found', { status: 404, headers: nosniffHeaders });
       }
 
       const ext = path.extname(realResolved).toLowerCase();
       const contentType = CONTENT_TYPES[ext] || 'application/octet-stream';
       const fileSize = stat.size;
+      const baseHeaders = {
+        'Accept-Ranges': 'bytes',
+        'Content-Type': contentType,
+        'X-Content-Type-Options': 'nosniff',
+        ...(ext === '.html' ? { 'Content-Security-Policy': APP_HTML_CSP } : {}),
+      };
       const rangeHeader = request.headers.get('range');
 
       if (rangeHeader) {
         const parsedRange = parseSingleByteRange(rangeHeader, fileSize);
-        if (!parsedRange || parsedRange.invalid) {
-          return new Response(null, {
-            status: 416,
-            headers: {
-              'Accept-Ranges': 'bytes',
-              'Content-Range': `bytes */${fileSize}`,
-            },
+        if (parsedRange && !parsedRange.unsupported) {
+          if (parsedRange.invalid) {
+            return new Response(null, {
+              status: 416,
+              headers: {
+                'Accept-Ranges': 'bytes',
+                'Content-Range': `bytes */${fileSize}`,
+                'X-Content-Type-Options': 'nosniff',
+              },
+            });
+          }
+          const { start, end } = parsedRange;
+          const headers = {
+            ...baseHeaders,
+            'Content-Length': String(end - start + 1),
+            'Content-Range': `bytes ${start}-${end}/${fileSize}`,
+          };
+          if (method === 'HEAD') {
+            return new Response(null, { status: 206, headers });
+          }
+          return new Response(Readable.toWeb(fs.createReadStream(realResolved, { start, end })), {
+            status: 206,
+            headers,
           });
         }
-        const { start, end } = parsedRange;
-        const headers = {
-          'Accept-Ranges': 'bytes',
-          'Content-Type': contentType,
-          'Content-Length': String(end - start + 1),
-          'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-        };
-        if (method === 'HEAD') {
-          return new Response(null, { status: 206, headers });
-        }
-        return new Response(Readable.toWeb(fs.createReadStream(realResolved, { start, end })), {
-          status: 206,
-          headers,
-        });
       }
 
       const headers = {
-        'Accept-Ranges': 'bytes',
-        'Content-Type': contentType,
+        ...baseHeaders,
         'Content-Length': String(fileSize),
       };
       if (method === 'HEAD') {
@@ -735,7 +848,7 @@ function registerAppProtocolHandler() {
         headers,
       });
     } catch {
-      return new Response('Not Found', { status: 404 });
+      return new Response('Not Found', { status: 404, headers: nosniffHeaders });
     }
   });
 }
@@ -826,6 +939,7 @@ function resolveAllowedDevUrl() {
 
 function loadEntryIntoWindow(win, devUrl) {
   if (!win || win.isDestroyed()) return;
+  rendererLoaded = false;
   const safeDevUrl = !app.isPackaged && devUrl ? devUrl : '';
   const targetUrl = safeDevUrl || `${APP_PROTOCOL_ORIGIN}/index.html`;
   const loader = win.loadURL(targetUrl);
@@ -839,6 +953,7 @@ function createMainWindow() {
   prepareQuitInFlight = false;
   isShowingRecoveryDialog = false;
   windowStateRestored = false;
+  rendererLoaded = false;
   if (prepareQuitTimer) {
     clearTimeout(prepareQuitTimer);
     prepareQuitTimer = null;
@@ -902,7 +1017,7 @@ function createMainWindow() {
 
   const restoreWindowPresentation = () => {
     if (!mainWindow || mainWindow.isDestroyed() || windowStateRestored) return;
-    if (savedState.bounds && !savedState.isMaximized && !savedState.isFullScreen) {
+    if (savedState.bounds) {
       mainWindow.setBounds(savedState.bounds);
     }
     if (!mainWindow.isVisible()) {
@@ -922,6 +1037,7 @@ function createMainWindow() {
   });
 
   mainWindow.webContents.on('did-finish-load', () => {
+    rendererLoaded = true;
     if (!windowStateRestored) {
       restoreWindowPresentation();
     }
@@ -987,48 +1103,24 @@ function createMainWindow() {
     }
   })();
 
-  const isAllowedFileNavigation = (parsedUrl) => {
-    try {
-      const entryHtmlPath = path.resolve(resolveEntryHtmlPath());
-      const entryDir = path.dirname(entryHtmlPath);
-      const targetPath = path.resolve(url.fileURLToPath(parsedUrl));
-      const norm = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
-      const normTarget = norm(targetPath);
-      if (normTarget === norm(entryHtmlPath)) {
-        return true;
-      }
-      const rel = path.relative(norm(entryDir), normTarget);
-      return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
-    } catch {
-      return false;
-    }
-  };
-
-  // Lock navigation to prevent unintended external page loads inside the game shell
+  // Lock navigation to prevent unintended external or file:// page loads inside the game shell
   mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
-    const currentUrl = mainWindow ? mainWindow.webContents.getURL() : '';
     let isAllowed = false;
-    if (currentUrl && targetUrl === currentUrl) {
-      isAllowed = true;
-    } else {
-      try {
-        const parsed = new URL(targetUrl);
-        if (isAppOriginUrl(parsed)) {
-          isAllowed = true;
-        } else if (parsed.protocol === 'file:') {
-          isAllowed = isAllowedFileNavigation(parsed);
-        } else if (
-          !app.isPackaged &&
-          allowedDevOrigin &&
-          (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-          LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
-          parsed.origin === allowedDevOrigin
-        ) {
-          isAllowed = true;
-        }
-      } catch {
-        isAllowed = false;
+    try {
+      const parsed = new URL(targetUrl);
+      if (isAppOriginUrl(parsed)) {
+        isAllowed = true;
+      } else if (
+        !app.isPackaged &&
+        allowedDevOrigin &&
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        LOOPBACK_DEV_HOSTNAMES.has(parsed.hostname.toLowerCase()) &&
+        parsed.origin === allowedDevOrigin
+      ) {
+        isAllowed = true;
       }
+    } catch {
+      isAllowed = false;
     }
     if (!isAllowed) {
       event.preventDefault();
@@ -1041,6 +1133,7 @@ function createMainWindow() {
     'did-fail-load',
     async (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
       if (!isMainFrame || errorCode === -3) return; // Ignore subframes & ERR_ABORTED
+      rendererLoaded = false;
       console.error(
         `[FurryTown] Main frame failed to load: code=${errorCode} (${errorDescription || 'LOAD_FAILED'}) url=${validatedURL || '<local>'}`
       );
@@ -1078,6 +1171,7 @@ function createMainWindow() {
 
   // Renderer crash recovery dialog
   mainWindow.webContents.on('render-process-gone', async (_event, details) => {
+    rendererLoaded = false;
     const reason = details && details.reason ? details.reason : 'unknown';
     const exitCode = details && typeof details.exitCode === 'number' ? details.exitCode : -1;
     console.error(`[FurryTown] Renderer process gone: reason=${reason} exitCode=${exitCode}`);
@@ -1131,6 +1225,7 @@ function createMainWindow() {
     prepareQuitInFlight = true;
 
     if (
+      !rendererLoaded ||
       !mainWindow ||
       mainWindow.isDestroyed() ||
       mainWindow.webContents.isDestroyed() ||
@@ -1165,6 +1260,7 @@ function createMainWindow() {
     prepareQuitInFlight = false;
     isShowingRecoveryDialog = false;
     windowStateRestored = false;
+    rendererLoaded = false;
     mainWindow = null;
   });
 }

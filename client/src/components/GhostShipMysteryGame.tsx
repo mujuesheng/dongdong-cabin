@@ -4712,6 +4712,7 @@ export function GhostShipMysteryGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+        muted={muted}
       />
 
       <HorrorDeathSequenceModal

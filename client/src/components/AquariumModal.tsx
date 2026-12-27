@@ -4,11 +4,11 @@ import { PixelUiIcon } from './PixelUiIcons';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
-  addTownHoneyCoins,
   claimFishingMilestoneReward,
   getFishingMilestoneStatus,
   getTownHoneyCoins,
   loadTownMeta,
+  tryAddTownHoneyCoins,
   type FishSpeciesDef,
   type RarityTier,
   type TownMetaState,
@@ -1733,6 +1733,11 @@ export function AquariumModal({
     if (dailyRewardsRef.current < MAX_DAILY_REWARDS) {
       const nextTowards = pelletsTowardsNextRef.current + 1;
       if (nextTowards >= PELLETS_PER_REWARD) {
+        const prevRecord: AquariumDailyFeedRecord = {
+          date: today,
+          rewardsClaimed: dailyRewardsRef.current,
+          pelletsTowardsNext: pelletsTowardsNextRef.current,
+        };
         const nextRewards = Math.min(MAX_DAILY_REWARDS, dailyRewardsRef.current + 1);
         const saved = saveDailyFeedRecord({
           date: today,
@@ -1743,12 +1748,21 @@ export function AquariumModal({
           showToast('水族馆存档写入失败，暂未发放观赏奖励，请稍后重试。');
           return;
         }
+        const credit = tryAddTownHoneyCoins(REWARD_COINS, {
+          skipArcadeMultiplier: true,
+        });
+        if (!credit.ok) {
+          saveDailyFeedRecord(prevRecord);
+          setHoneyCoins(credit.coins);
+          soundEngine.playHurt();
+          showToast('钱包存档写入失败，暂未发放观赏奖励，请清理存储空间后重试。');
+          return;
+        }
         pelletsTowardsNextRef.current = 0;
         dailyRewardsRef.current = nextRewards;
         setPelletsTowardsNext(0);
         setDailyRewardsClaimed(nextRewards);
-        const updatedCoins = addTownHoneyCoins(REWARD_COINS);
-        setHoneyCoins(updatedCoins);
+        setHoneyCoins(credit.coins);
         soundEngine.playHeal();
         if (nextRewards >= MAX_DAILY_REWARDS) {
           showToast(

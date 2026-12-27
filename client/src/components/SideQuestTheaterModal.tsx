@@ -174,6 +174,8 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
   const lastCueKeyRef = useRef<string>('');
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarBottom, setToolbarBottom] = useState(92);
   const completionCardRef = useRef<HTMLDivElement | null>(null);
   const completionCloseButtonRef = useRef<HTMLButtonElement | null>(null);
   const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -782,6 +784,32 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     });
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const measureToolbar = () => {
+      const tb = toolbarRef.current;
+      if (tb) {
+        const rect = tb.getBoundingClientRect();
+        if (rect.height > 0) {
+          setToolbarBottom(Math.ceil(rect.bottom));
+        }
+      }
+    };
+    measureToolbar();
+    const rafId = window.requestAnimationFrame(measureToolbar);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && toolbarRef.current) {
+      ro = new ResizeObserver(measureToolbar);
+      ro.observe(toolbarRef.current);
+    }
+    window.addEventListener('resize', measureToolbar);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', measureToolbar);
+    };
+  }, [open, quest.id, finished, puzzleOpen]);
+
   if (!open) return null;
 
   const categoryLabel =
@@ -831,16 +859,20 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
       {/* Slim Floating Top Ribbon */}
       <div
+        ref={toolbarRef}
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
-        <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
+        <span className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
           <span>{categoryLabel}</span>
         </span>
-        <span className="max-w-[200px] truncate text-[11px] font-black sm:max-w-[260px]">
+        <span
+          title={quest.title}
+          className="max-w-[200px] truncate text-[11px] font-black sm:max-w-[300px] sm:shrink-0"
+        >
           {quest.title}
         </span>
         {!finished && !puzzleOpen && (
@@ -852,7 +884,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
               soundEngine.playClick();
               setBubbleMode((v) => !v);
             }}
-            className="inline-flex cursor-pointer items-center gap-1 border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#f3e8ff] hover:bg-[#3f1f4a]"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#f3e8ff] hover:bg-[#3f1f4a]"
           >
             <MessageCircle className="h-3 w-3" />
             <span>{bubbleMode ? '气泡模式' : '字幕模式'}</span>
@@ -877,7 +909,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
               soundEngine.playClick();
               finalizeQuest();
             }}
-            className="inline-flex cursor-pointer items-center gap-0.5 border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a]"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 whitespace-nowrap border border-[#c084fc] bg-[#2e1636] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a]"
           >
             <PixelUiIcon name="play" size={9} />
             <span>跳过</span>
@@ -980,10 +1012,10 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: 'max(calc(var(--safe-top) + 84px), 14%)',
+                  top: `max(${toolbarBottom + 10}px, 14%)`,
                   transform: 'translateX(-50%)',
                   width: 'min(460px, 86%)',
-                  maxHeight: 'calc(100% - 110px)',
+                  maxHeight: `calc(100% - ${toolbarBottom + 26}px)`,
                 }
               : {
                   left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,

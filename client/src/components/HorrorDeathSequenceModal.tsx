@@ -1314,6 +1314,7 @@ export function HorrorDeathSequenceModal({
   const lastRecordedRef = useRef<HorrorDeathId | null>(null);
   const strikeTimerRef = useRef<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
+  const skippedRef = useRef<boolean>(false);
 
   const [codexCount, setCodexCount] = useState<number>(() => readSeenHorrorDeaths().length);
   const [isNewCodex, setIsNewCodex] = useState<boolean>(false);
@@ -1369,6 +1370,7 @@ export function HorrorDeathSequenceModal({
 
   const revealDeathCardNow = useCallback(
     (completeEpitaph = false) => {
+      skippedRef.current = true;
       if (strikeTimerRef.current !== null) {
         window.clearTimeout(strikeTimerRef.current);
         strikeTimerRef.current = null;
@@ -1376,6 +1378,9 @@ export function HorrorDeathSequenceModal({
       if (revealTimerRef.current !== null) {
         window.clearTimeout(revealTimerRef.current);
         revealTimerRef.current = null;
+      }
+      if (stageWrapRef.current) {
+        stageWrapRef.current.style.transform = 'translate3d(0px, 0px, 0)';
       }
       setShowDeathCard(true);
       if (completeEpitaph && def) {
@@ -1386,6 +1391,7 @@ export function HorrorDeathSequenceModal({
   );
 
   useEffect(() => {
+    skippedRef.current = false;
     if (!deathId) {
       lastRecordedRef.current = null;
       setShowDeathCard(false);
@@ -1502,27 +1508,37 @@ export function HorrorDeathSequenceModal({
     let buildupFired = false;
     let strikeFired = false;
 
+    const SETTLED_T = EXEC_T + 0.72;
     const renderFrame = (nowMs: number) => {
-      const t = (nowMs - startMs) / 1000;
+      const skipped = skippedRef.current;
+      const rawT = (nowMs - startMs) / 1000;
+      const t = skipped ? Math.max(rawT, SETTLED_T) : rawT;
       const dt = Math.min(0.05, Math.max(0, (nowMs - lastMs) / 1000));
       lastMs = nowMs;
       ctx.imageSmoothingEnabled = false;
 
-      if (!buildupFired && t >= BUILDUP_T) {
+      if (skipped) {
         buildupFired = true;
-        triggerDeathBeatFx(fxMgr, activeDef.visualKind, 'buildup', STAGE_CX, STAGE_FLOOR_Y);
-      }
-      if (!strikeFired && t >= EXEC_T) {
         strikeFired = true;
-        triggerDeathBeatFx(fxMgr, activeDef.visualKind, 'strike', STAGE_CX, STAGE_FLOOR_Y);
-      }
-
-      if (fxMgr.count > 0) {
-        fxMgr.update(dt);
+        if (fxMgr.count > 0) {
+          fxMgr.clear();
+        }
+      } else {
+        if (!buildupFired && t >= BUILDUP_T) {
+          buildupFired = true;
+          triggerDeathBeatFx(fxMgr, activeDef.visualKind, 'buildup', STAGE_CX, STAGE_FLOOR_Y);
+        }
+        if (!strikeFired && t >= EXEC_T) {
+          strikeFired = true;
+          triggerDeathBeatFx(fxMgr, activeDef.visualKind, 'strike', STAGE_CX, STAGE_FLOOR_Y);
+        }
+        if (fxMgr.count > 0) {
+          fxMgr.update(dt);
+        }
       }
 
       let shakeAmp = 0;
-      if (allowShakeRef.current && t >= EXEC_T && t < EXEC_T + 0.42) {
+      if (!skipped && allowShakeRef.current && t >= EXEC_T && t < EXEC_T + 0.42) {
         shakeAmp = 10 * (1 - (t - EXEC_T) / 0.42);
       }
 

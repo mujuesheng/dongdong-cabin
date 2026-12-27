@@ -1,12 +1,13 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-const isMobileGame = process.env.VITE_APP_TARGET === 'mobile-game';
+const appTarget = (process.env.VITE_APP_TARGET || '').trim().toLowerCase();
+const isMobileGame = appTarget === 'mobile-game';
 
 const webDir =
   process.env.CAP_WEB_DIR ||
   (isMobileGame
     ? 'dist-mobile-game'
-    : process.env.VITE_APP_TARGET === 'mobile-study'
+    : appTarget === 'mobile-study'
       ? 'dist-mobile-study'
       : 'dist-static');
 

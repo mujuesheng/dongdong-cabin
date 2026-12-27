@@ -234,6 +234,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   const lastCueKeyRef = useRef<string>('');
   const finishedAtRef = useRef<number>(0);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const [toolbarBottom, setToolbarBottom] = useState(92);
+  const [bannerHeight, setBannerHeight] = useState(0);
   const completionCardRef = useRef<HTMLDivElement | null>(null);
   const choiceButtonsRef = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -1056,7 +1060,46 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     });
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    const measureTopChrome = () => {
+      const tb = toolbarRef.current;
+      if (tb) {
+        const rect = tb.getBoundingClientRect();
+        if (rect.height > 0) {
+          setToolbarBottom(Math.ceil(rect.bottom));
+        }
+      }
+      const bn = bannerRef.current;
+      if (bn) {
+        const rect = bn.getBoundingClientRect();
+        setBannerHeight(rect.height > 0 ? Math.ceil(rect.height) : 0);
+      } else {
+        setBannerHeight(0);
+      }
+    };
+    measureTopChrome();
+    const rafId = window.requestAnimationFrame(measureTopChrome);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measureTopChrome);
+      if (toolbarRef.current) ro.observe(toolbarRef.current);
+      if (bannerRef.current) ro.observe(bannerRef.current);
+    }
+    window.addEventListener('resize', measureTopChrome);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', measureTopChrome);
+    };
+  }, [open, node.id, beatIndex, finished, puzzleOpen, consequenceToast, chapterBanner]);
+
   if (!open) return null;
+
+  const hasTopBanner = Boolean(chapterBanner || consequenceToast);
+  const narratorTopPx = hasTopBanner
+    ? toolbarBottom + 8 + Math.max(36, bannerHeight) + 10
+    : toolbarBottom + 10;
 
   const unlockedRegion = completionResult?.unlockedRegion ?? null;
   const nextNode = completionResult?.nextNode ?? null;
@@ -1110,11 +1153,12 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* ========== SLIM FLOATING TOP STORY CONTROL RIBBON ========== */}
       <div
+        ref={toolbarRef}
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -1123,7 +1167,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
           <PixelUiIcon name={isGrandFinale ? 'crown' : 'star'} size={10} />
           <span>{node.code}</span>
         </span>
-        <span className="max-w-[160px] truncate text-[11px] font-black sm:max-w-[220px]">
+        <span
+          title={node.title}
+          className="max-w-[160px] truncate text-[11px] font-black sm:max-w-[320px] sm:shrink-0"
+        >
           {node.title}
         </span>
         {!finished && (
@@ -1254,7 +1301,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* Persistent Choice Consequence Toast (Telltale / Detective Case Note feedback) */}
       {consequenceToast && !finished && !puzzleOpen && (
-        <div className="pointer-events-none fixed top-[90px] left-1/2 z-30 -translate-x-1/2 px-3 [@media(max-height:500px)]:top-11">
+        <div
+          ref={bannerRef}
+          style={{ top: `${toolbarBottom + 8}px` }}
+          className="pointer-events-none fixed left-1/2 z-30 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-3"
+        >
           <div
             className={`inline-flex items-center gap-1.5 border-2 px-3 py-1 text-[11px] font-black shadow-[3px_3px_0_rgba(8,5,3,0.78)] ${
               consequenceToast.tone === 'strike'
@@ -1273,7 +1324,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
       {/* Optional Dramatic Intertitle Banner (flashbacks / plot twists) */}
       {!finished && !puzzleOpen && chapterBanner && !consequenceToast && (
-        <div className="pointer-events-none fixed top-[92px] left-1/2 z-20 -translate-x-1/2 px-3 [@media(max-height:500px)]:top-12">
+        <div
+          ref={bannerRef}
+          style={{ top: `${toolbarBottom + 8}px` }}
+          className="pointer-events-none fixed left-1/2 z-20 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 px-3"
+        >
           <div className="inline-flex items-center gap-2 border-y-2 border-[#facc15]/85 bg-[#120b06]/85 px-4 py-1 text-xs font-black tracking-widest text-[#fef08a] shadow-[0_3px_0_rgba(0,0,0,0.65)]">
             <PixelUiIcon name="sparkle" size={11} />
             <span>{chapterBanner}</span>
@@ -1492,13 +1547,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top:
-                    chapterBanner || consequenceToast
-                      ? 'max(142px, 22%)'
-                      : 'max(106px, 16%)',
+                  top: `max(${narratorTopPx}px, ${hasTopBanner ? '22%' : '16%'})`,
                   transform: 'translateX(-50%)',
                   width: 'min(480px, 88%)',
-                  maxHeight: 'calc(100% - 156px)',
+                  maxHeight: `calc(100% - ${narratorTopPx + 16}px)`,
                 }
               : {
                   left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,

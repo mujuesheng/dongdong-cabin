@@ -32,6 +32,7 @@ import {
   drawTownNpc,
   NAMED_8F_NPC_SPECIES,
   getNpcDialogue,
+  revertDailyNpcGift,
   triggerTownNpcReaction,
   updateZoneNpcs,
   type TownNpcRuntime,
@@ -93,6 +94,7 @@ import {
   getTownHoneyCoins,
   recordHotSpringSoak,
   recordStarDiscovery,
+  tryAddTownHoneyCoins,
 } from '../lib/townEconomy';
 import { FishingMiniGameModal } from './FishingMiniGameModal';
 import { FarmSeedBar } from './FarmSeedBar';
@@ -4012,9 +4014,20 @@ export function PixelOutdoorWorld({
           if (partnerNpc) triggerTownNpcReaction(partnerNpc, 'cheer_joy', 2400);
         }
         if (dlg.dailyGiftCoins && dlg.dailyGiftCoins > 0) {
-          addTownHoneyCoins(dlg.dailyGiftCoins);
-          setHoneyCoins(getTownHoneyCoins());
-          soundEngine.playSecretUnlock();
+          const credit = tryAddTownHoneyCoins(dlg.dailyGiftCoins, {
+            skipArcadeMultiplier: true,
+          });
+          setHoneyCoins(credit.coins);
+          if (credit.ok) {
+            soundEngine.playSecretUnlock();
+          } else {
+            revertDailyNpcGift(dlg.dailyGiftPrevDate ?? null);
+            finalDialogueText = finalDialogueText.replace(
+              /（(?:温泉元气|每日初次)问候奖励：[^）]*）$/,
+              '（钱包存档写入失败，本次问候奖励未入账，请清理存储空间后重新对话领取！）'
+            );
+            soundEngine.playHurt();
+          }
         } else {
           soundEngine.playHeal();
         }
@@ -6814,15 +6827,15 @@ export function PixelOutdoorWorld({
 
       {/* ========== MOBILE SINGLE-ROW PIXEL HUD (< 768px) ========== */}
       <div className="fixed top-[max(0.45rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:hidden">
-        <div className="px-hud-bar min-w-0 flex-1 justify-between">
-          <div className="flex min-w-0 items-center gap-1">
+        <div className="px-hud-bar min-w-0 flex-1 justify-between max-[420px]:!gap-1 max-[420px]:!px-1.5">
+          <div className="flex min-w-0 items-center gap-1 max-[420px]:gap-0.5">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 onOpenMap();
               }}
-              className="px-btn"
+              className="px-btn shrink-0 max-[420px]:!gap-0.5 max-[420px]:!px-1.5"
               title="世界地图"
             >
               <PixelUiIcon name="map" size={14} />
@@ -6838,23 +6851,23 @@ export function PixelOutdoorWorld({
                   onChangeZone('living');
                 }
               }}
-              className="px-btn"
+              className="px-btn shrink-0 max-[420px]:!gap-0.5 max-[420px]:!px-1.5"
               title="进入小屋"
             >
               <PixelUiIcon name="door" size={14} />
               <span>进屋</span>
             </button>
-            <span className="px-plate min-w-0 truncate">
+            <span className="px-plate min-w-0 truncate max-[420px]:!gap-0.5 max-[420px]:!px-1.5">
               <span className="truncate">{ZONE_SHORT_NAMES[zone]}</span>
               <span className="opacity-45">·</span>
-              <span className="inline-flex items-center gap-0.5 tabular-nums">
+              <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
                 <PixelUiIcon name="honey" size={12} />
                 {honeyCoins}
               </span>
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 max-[420px]:gap-0.5">
             <button
               type="button"
               onClick={() => {
@@ -6865,7 +6878,7 @@ export function PixelOutdoorWorld({
               aria-pressed={showAllTags}
               aria-label="切换标签显示"
               title={showAllTags ? '隐藏标签' : '显示标签'}
-              className={`px-btn px-btn-icon ${showAllTags ? 'px-btn-accent' : ''}`}
+              className={`px-btn px-btn-icon max-[420px]:!px-1.5 ${showAllTags ? 'px-btn-accent' : ''}`}
             >
               <PixelUiIcon name="compass" size={14} />
             </button>
@@ -6877,7 +6890,7 @@ export function PixelOutdoorWorld({
               }}
               aria-label="功能菜单"
               aria-expanded={mobileMenuOpen}
-              className="px-btn relative"
+              className="px-btn relative shrink-0 max-[420px]:!gap-0.5 max-[420px]:!px-1.5"
             >
               {mobileMenuOpen ? <X className="h-3.5 w-3.5" /> : <PixelUiIcon name="menu" size={14} />}
               <span>菜单</span>

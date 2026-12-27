@@ -989,6 +989,11 @@ export function SnowstormManorGame({
       const isCellarOpen =
         initialMinigames.includes('manor_clock_deduction') ||
         initialClues.includes('clue_frozen_clock');
+      const isBookshelfOpen =
+        !resetSession &&
+        (initialClues.includes('clue_study_draft') ||
+          initialMinigames.includes('manor_radio_tuner') ||
+          initialMinigames.includes('manor_clock_deduction'));
       const isCaskOpen = initialClues.includes('clue_hollow_cask');
       const isRhymeSolved = initialMinigames.includes('manor_rhyme_cipher');
       rhymeCipherSolvedRef.current = isRhymeSolved;
@@ -998,8 +1003,8 @@ export function SnowstormManorGame({
       pendingCellarHatchRevealRef.current = false;
       cellarHatchOpenRef.current = isCellarOpen ? 1 : 0;
       cellarHatchRevealedRef.current = isCellarOpen;
-      bookshelfPulledRef.current = false;
-      setBookshelfPulled(false);
+      bookshelfPulledRef.current = isBookshelfOpen;
+      setBookshelfPulled(isBookshelfOpen);
       caskPulledRef.current = isCaskOpen;
       setCaskPulled(isCaskOpen);
       cancelCinematicShot(liveRef.current.cinematicCam);
@@ -1012,7 +1017,7 @@ export function SnowstormManorGame({
         'right',
         isCaskOpen,
         {
-          bookshelfPulled: false,
+          bookshelfPulled: isBookshelfOpen,
           cellarHatchOpen: isCellarOpen ? 1 : 0,
           caskPulled: isCaskOpen,
           horrorIntensity: initialHorror,
@@ -1231,6 +1236,31 @@ export function SnowstormManorGame({
     const actNum = computeCurrentAct(sessionCluesRef.current, completedMinigamesRef.current);
     const actMeta = MANOR_ACTS[actNum];
     const curRoomId = liveRef.current.roomId;
+    const missingHearth = !sessionCluesRef.current.includes('clue_hearth_flue');
+    const missingTeacup = !sessionCluesRef.current.includes('clue_warm_teacup');
+    if (actNum === 4 && (missingHearth || missingTeacup)) {
+      const targetAct1Room: ManorRoomId = missingHearth ? 'hall' : 'dining';
+      const propHint = missingHearth
+        ? '一楼「壁炉暖厅」的【壁炉烟道刮痕】'
+        : '一楼「烛光宴会厅」的【黑莓酒渍与铜屑】';
+      if (curRoomId !== targetAct1Room) {
+        const side = resolveManorDoorSide(curRoomId, targetAct1Room);
+        const dirHint =
+          side === 'left' ? '走左侧房门 ←' : side === 'right' ? '走右侧房门 →' : '沿走廊前往';
+        pushToast(
+          `提示（第 4/5 幕前置）：请先返回查验${propHint}（${dirHint}或点右下角快捷前往），再解锁 23:17 落地钟拼证！`,
+          'clue',
+          5200
+        );
+      } else {
+        pushToast(
+          `提示（第 4/5 幕前置）：已在当前房间！请点击查验${propHint}，补齐一楼关键证物！`,
+          'clue',
+          5200
+        );
+      }
+      return;
+    }
     const targetRoom: ManorRoomId | null =
       actMeta.targetRoom !== 'cellar' || cellarUnlockedRef.current ? actMeta.targetRoom : null;
 
@@ -1364,7 +1394,19 @@ export function SnowstormManorGame({
           launchCutscene(CLOCK_CONFRONTATION_BEATS, 'clock_confrontation', hs);
           return;
         }
-        if (!studyDoneRef.current || !radioDoneRef.current) {
+        const hasHearthFlue = sessionCluesRef.current.includes('clue_hearth_flue');
+        const hasWarmTeacup = sessionCluesRef.current.includes('clue_warm_teacup');
+        if (!hasHearthFlue || !hasWarmTeacup || !studyDoneRef.current || !radioDoneRef.current) {
+          if (!hasHearthFlue || !hasWarmTeacup) {
+            const missingAct1: string[] = [];
+            if (!hasHearthFlue) missingAct1.push('一楼壁炉暖厅的【壁炉烟道刮痕】');
+            if (!hasWarmTeacup) missingAct1.push('一楼烛光宴会厅的【黑莓酒渍与铜屑】');
+            pushToast(
+              `一楼线索尚未勘查完整！请先返回查验${missingAct1.join('与')}，再解锁 23:17 落地钟真相拼证！`,
+              'info',
+              4600
+            );
+          }
           launchCutscene(CLOCK_PRELIM_BEATS, 'clock_prelim', hs);
           return;
         }
@@ -4615,6 +4657,7 @@ export function SnowstormManorGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={() => setActiveMinigame(null)}
+        muted={muted}
       />
     </div>
   );

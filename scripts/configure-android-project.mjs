@@ -23,7 +23,8 @@ const ANDROID_DIR = path.join(CLIENT_DIR, 'android');
 const APP_MAIN_DIR = path.join(ANDROID_DIR, 'app', 'src', 'main');
 const ICONS_SRC_DIR = path.join(CLIENT_DIR, 'public', 'icons');
 
-const IS_MOBILE_GAME = process.env.VITE_APP_TARGET === 'mobile-game';
+const APP_TARGET = (process.env.VITE_APP_TARGET || '').trim().toLowerCase();
+const IS_MOBILE_GAME = APP_TARGET === 'mobile-game';
 const APP_PACKAGE = IS_MOBILE_GAME ? 'com.furrytown.game' : 'com.dongdong.cabin';
 const APP_NAME = IS_MOBILE_GAME ? '福瑞小镇' : '东东的小屋';
 const PACKAGE_REL_PATH = APP_PACKAGE.split('.').join(path.sep);
@@ -41,8 +42,8 @@ function upsertXmlAttr(tagText, attrName, attrValue) {
   if (attrRegex.test(tagText)) {
     return tagText.replace(attrRegex, `$1${attrValue}$2`);
   }
-  // Insert right before the closing '>' of the opening tag
-  return tagText.replace(/>$/, `\n        ${attrName}="${attrValue}">`);
+  // Insert right before the closing '>' or '/>' of the tag
+  return tagText.replace(/(\s*\/?>)$/, `\n        ${attrName}="${attrValue}"$1`);
 }
 
 function patchAndroidManifest() {
@@ -269,6 +270,18 @@ function patchAppBuildGradle() {
   const appGradlePath = path.join(ANDROID_DIR, 'app', 'build.gradle');
   ensureDirExists(appGradlePath, 'app/build.gradle');
   let gradle = fs.readFileSync(appGradlePath, 'utf8');
+  let changed = false;
+
+  // Keep applicationId synced with APP_PACKAGE when re-configuring an existing Android project
+  const appIdRegex = /(applicationId\s*(?:=\s*)?)(["'])[^"']*\2/;
+  if (appIdRegex.test(gradle)) {
+    const nextGradle = gradle.replace(appIdRegex, `$1$2${APP_PACKAGE}$2`);
+    if (nextGradle !== gradle) {
+      gradle = nextGradle;
+      changed = true;
+      console.log(`[configure-android] Synced app/build.gradle applicationId to "${APP_PACKAGE}".`);
+    }
+  }
 
   // Avoid re-compressing already-compressed audio/image/Office archives during packageDebug,
   // slashing JVM heap usage by >70% and making APK compilation & cold launch much faster.
@@ -279,9 +292,13 @@ function patchAppBuildGradle() {
         aaptNeedle,
         `aaptOptions {\n            noCompress 'mp3', 'ogg', 'wav', 'm4a', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'pptx', 'zip'`
       );
-      fs.writeFileSync(appGradlePath, gradle, 'utf8');
+      changed = true;
       console.log('[configure-android] Patched app/build.gradle with aaptOptions.noCompress for media/docs.');
     }
+  }
+
+  if (changed) {
+    fs.writeFileSync(appGradlePath, gradle, 'utf8');
   }
 }
 

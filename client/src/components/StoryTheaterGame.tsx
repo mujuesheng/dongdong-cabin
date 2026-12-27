@@ -266,7 +266,7 @@ function isInteractiveControlTarget(target: EventTarget | null): boolean {
   );
 }
 
-function exitActiveModalFullscreen(): boolean {
+function exitActiveModalFullscreen(muted = false): boolean {
   const fsModals = Array.from(
     document.querySelectorAll<HTMLElement>('.px-modal[data-px-fullscreen="true"]')
   ).filter((el) => el.getClientRects().length > 0);
@@ -275,7 +275,7 @@ function exitActiveModalFullscreen(): boolean {
   topFs.removeAttribute('data-px-fullscreen');
   const fsBtn = topFs.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
   fsBtn?.setAttribute('aria-pressed', 'false');
-  soundEngine.playClick();
+  if (!muted) soundEngine.playClick();
   window.requestAnimationFrame(() => {
     window.dispatchEvent(new Event('resize'));
   });
@@ -447,12 +447,12 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   }, []);
 
   const toggleAutoPlay = useCallback(() => {
-    soundEngine.playClick();
+    if (!isAudioMuted()) soundEngine.playClick();
     setAutoPlay((prev) => !prev);
   }, []);
 
   const cycleAutoSpeed = useCallback(() => {
-    soundEngine.playClick();
+    if (!isAudioMuted()) soundEngine.playClick();
     setAutoSpeed((prev) => {
       const next = nextVnAutoSpeed(prev);
       saveVnAutoSpeed(next);
@@ -656,6 +656,11 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       const act = book.acts[clampedIdx];
       if (!act) return;
 
+      if (phase === 'ending' || idx === 0 || book.acts[clampedIdx]?.id === climaxSpec.actId) {
+        climaxSolvedRef.current = false;
+        setClimaxSolvedThisRun(false);
+      }
+
       if (!isAudioMuted()) horrorAudio.playWoodDoorCreak();
       pendingPostWalkRef.current = false;
       setActiveMinigame(null);
@@ -682,7 +687,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       setPhase('playing');
       setShowActDrawer(false);
     },
-    [book, initLiveActorsFromAct]
+    [book, climaxSpec.actId, initLiveActorsFromAct, phase]
   );
 
   // ---- Apply Choreographed Beat Actions & FX whenever currentBeat changes ----
@@ -1241,7 +1246,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         y: objY,
         triggerOnArrive: true,
       };
-      soundEngine.playClick();
+      if (!isAudioMuted()) soundEngine.playClick();
     }
   }, [phase, actStep, currentAct, completeWalkObjective]);
 
@@ -1332,7 +1337,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
       }
 
       if (!e.repeat && e.key === 'Escape') {
-        if (exitActiveModalFullscreen()) {
+        if (exitActiveModalFullscreen(isAudioMuted())) {
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -1343,7 +1348,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         if (showDeathGallery || showActDrawer || mobileMenuOpen) {
           e.preventDefault();
           e.stopPropagation();
-          soundEngine.playClick();
+          if (!isAudioMuted()) soundEngine.playClick();
           setShowDeathGallery(false);
           setShowActDrawer(false);
           setMobileMenuOpen(false);
@@ -1358,7 +1363,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             setDeathCardReady(true);
           }
         } else {
-          soundEngine.playClick();
+          if (!isAudioMuted()) soundEngine.playClick();
           onExit();
         }
         return;
@@ -1374,7 +1379,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         (phase === 'playing' || phase === 'death_gag' || (phase === 'ending' && backlog.count > 0))
       ) {
         e.preventDefault();
-        soundEngine.playClick();
+        if (!isAudioMuted()) soundEngine.playClick();
         setShowBacklog((v) => !v);
         return;
       }
@@ -1497,7 +1502,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
     let prevNear = false;
 
     const tick = (ts: number) => {
-      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
       lastTs = ts;
       const live = liveRef.current;
       live.elapsed += dt;
@@ -1892,7 +1897,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) {
             e.stopPropagation();
-            soundEngine.playClick();
+            if (!isAudioMuted()) soundEngine.playClick();
             setShowDeathGallery(false);
           }
         }}
@@ -1919,7 +1924,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundEngine.playClick();
+                if (!isAudioMuted()) soundEngine.playClick();
                 setShowDeathGallery(false);
               }}
               className="px-close shrink-0"
@@ -1989,7 +1994,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) {
             e.stopPropagation();
-            soundEngine.playClick();
+            if (!isAudioMuted()) soundEngine.playClick();
             setShowActDrawer(false);
           }
         }}
@@ -2015,7 +2020,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
             <button
               type="button"
               onClick={() => {
-                soundEngine.playClick();
+                if (!isAudioMuted()) soundEngine.playClick();
                 setShowActDrawer(false);
               }}
               aria-label="关闭目录"
@@ -2043,7 +2048,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   type="button"
                   disabled={!unlocked}
                   onClick={() => {
-                    soundEngine.playClick();
+                    if (!isAudioMuted()) soundEngine.playClick();
                     startAct(idx);
                   }}
                   data-active={isCurrent}
@@ -2268,7 +2273,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          soundEngine.playDoorOpen();
+                          if (!isAudioMuted()) soundEngine.playDoorOpen();
                           startAct(checkpointAct);
                         }}
                         className="px-btn !min-h-[38px] !px-4 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
@@ -2281,7 +2286,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playClick();
+                        if (!isAudioMuted()) soundEngine.playClick();
                         setShowActDrawer(true);
                       }}
                       className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
@@ -2293,7 +2298,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        soundEngine.playClick();
+                        if (!isAudioMuted()) soundEngine.playClick();
                         setShowDeathGallery(true);
                       }}
                       className="px-btn !min-h-[38px] !px-3.5 !py-2 !text-xs sm:!text-sm [@media(max-height:460px)]:!min-h-0 [@media(max-height:460px)]:!px-3 [@media(max-height:460px)]:!py-1.5"
@@ -2425,7 +2430,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playClick();
+                    if (!isAudioMuted()) soundEngine.playClick();
                     setShowDeathGallery(true);
                   }}
                   className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
@@ -2436,7 +2441,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playClick();
+                    if (!isAudioMuted()) soundEngine.playClick();
                     setShowActDrawer(true);
                   }}
                   className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
@@ -2447,7 +2452,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    soundEngine.playClick();
+                    if (!isAudioMuted()) soundEngine.playClick();
                     setPhase('lobby');
                   }}
                   className="px-btn !min-h-[34px] !px-3.5 !py-1.5 !text-xs sm:!text-sm"
@@ -2625,7 +2630,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              if (!isAudioMuted()) soundEngine.playClick();
               setPhase('lobby');
             }}
             className="px-btn"
@@ -2636,7 +2641,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              if (!isAudioMuted()) soundEngine.playClick();
               onExit();
             }}
             title="退出副本并返回当前地标场景"
@@ -3225,7 +3230,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setShowDeathGallery(true);
                     }}
                     className="px-btn !min-h-[32px] gap-1"
@@ -3256,7 +3261,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           <button
             type="button"
             onClick={() => {
-              soundEngine.playClick();
+              if (!isAudioMuted()) soundEngine.playClick();
               onExit();
             }}
             className="px-float-pill inline-flex shrink-0 items-center gap-1 px-2.5 py-1 text-[11px] font-black active:scale-95"
@@ -3332,7 +3337,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setMobileMenuOpen(false);
                       setShowActDrawer(true);
                     }}
@@ -3352,7 +3357,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                         type="button"
                         disabled={!unlocked}
                         onClick={() => {
-                          soundEngine.playClick();
+                          if (!isAudioMuted()) soundEngine.playClick();
                           setMobileMenuOpen(false);
                           startAct(idx);
                         }}
@@ -3440,7 +3445,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.currentTarget.blur();
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setDialogueMode((m) => (m === 'bubble' ? 'footer' : 'bubble'));
                     }}
                     className="px-btn !justify-start"
@@ -3536,7 +3541,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setMobileMenuOpen(false);
                       setPhase('lobby');
                     }}
@@ -3548,7 +3553,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setMobileMenuOpen(false);
                       onExit();
                     }}
@@ -3637,7 +3642,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
               onClick={(e) => {
                 e.stopPropagation();
                 e.currentTarget.blur();
-                soundEngine.playClick();
+                if (!isAudioMuted()) soundEngine.playClick();
                 setDialogueMode('footer');
               }}
               title="切换为经典底栏对话模式"
@@ -3736,7 +3741,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
                     onClick={(e) => {
                       e.stopPropagation();
                       e.currentTarget.blur();
-                      soundEngine.playClick();
+                      if (!isAudioMuted()) soundEngine.playClick();
                       setDialogueMode('bubble');
                     }}
                     title="切换为角色悬浮气泡模式"
@@ -3794,6 +3799,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
           gameId={activeMinigame}
           onComplete={handleMinigameComplete}
           onClose={handleMinigameClose}
+          muted={muted}
         />
       )}
     </div>

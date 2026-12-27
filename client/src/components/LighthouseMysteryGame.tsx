@@ -481,6 +481,7 @@ export function LighthouseMysteryGame({
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
   const cinematicCutsceneTimerRef = useRef<number | null>(null);
+  const pendingCinematicCutsceneRef = useRef<'clockwork_post' | 'finale' | null>(null);
   const queuedPostMinigameCutsceneRef = useRef<'clockwork_post' | 'finale' | null>(null);
   const hintPulseUntilRef = useRef(0);
   const hintTierRef = useRef<{ key: string; tier: 0 | 1 | 2 }>({
@@ -611,6 +612,7 @@ export function LighthouseMysteryGame({
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
     }
+    pendingCinematicCutsceneRef.current = null;
     setCinematicTransitionPending(false);
     queuedPostMinigameCutsceneRef.current = null;
   }, []);
@@ -1096,6 +1098,10 @@ export function LighthouseMysteryGame({
       if (cinematicCutsceneTimerRef.current !== null) {
         window.clearTimeout(cinematicCutsceneTimerRef.current);
         cinematicCutsceneTimerRef.current = null;
+        if (pendingCinematicCutsceneRef.current) {
+          queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+          pendingCinematicCutsceneRef.current = null;
+        }
         setCinematicTransitionPending(false);
       }
       const s = liveRef.current;
@@ -1171,6 +1177,10 @@ export function LighthouseMysteryGame({
     if (cinematicCutsceneTimerRef.current !== null) {
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
+      if (pendingCinematicCutsceneRef.current) {
+        queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+        pendingCinematicCutsceneRef.current = null;
+      }
       setCinematicTransitionPending(false);
     }
     const s = liveRef.current;
@@ -1221,14 +1231,19 @@ export function LighthouseMysteryGame({
   const startNpcChat = useCallback(
     (actorId: string) => {
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
-      if (cinematicCutsceneTimerRef.current !== null) {
-        window.clearTimeout(cinematicCutsceneTimerRef.current);
-        cinematicCutsceneTimerRef.current = null;
-        setCinematicTransitionPending(false);
-      }
       const floor = getLighthouseFloor(liveRef.current.floorId);
       const chatBeats = floor.npcChatBeats?.[actorId];
       if (!chatBeats || chatBeats.length === 0) return;
+
+      if (cinematicCutsceneTimerRef.current !== null) {
+        window.clearTimeout(cinematicCutsceneTimerRef.current);
+        cinematicCutsceneTimerRef.current = null;
+        if (pendingCinematicCutsceneRef.current) {
+          queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+          pendingCinematicCutsceneRef.current = null;
+        }
+        setCinematicTransitionPending(false);
+      }
 
       const s = liveRef.current;
       s.walkTargetX = null;
@@ -1306,6 +1321,7 @@ export function LighthouseMysteryGame({
     if (
       stageModeRef.current !== 'explore' ||
       modalOpenRef.current ||
+      cinematicCutsceneTimerRef.current !== null ||
       liveRef.current.floorId !== 'clockwork'
     ) {
       return;
@@ -1324,7 +1340,7 @@ export function LighthouseMysteryGame({
     if (!foundCluesRef.current.includes('counterweight_pin')) {
       if (!muted) horrorAudio.playMetalClank();
       pushToast(
-        '青铜离合闸杆被卡死的配重机括死死别住了——请先点击左侧「卡死的青铜配重机括」校准稳频，再扳动闸杆！',
+        '青铜离合闸杆被卡死的配重机括死死别住了——请先点击三楼左侧「卡死的青铜配重机括」完成钟摆稳频校准，青铜离合闸自会应声咬合锁死！',
         'info',
         3800
       );
@@ -1365,6 +1381,7 @@ export function LighthouseMysteryGame({
     if (
       stageModeRef.current !== 'explore' ||
       modalOpenRef.current ||
+      cinematicCutsceneTimerRef.current !== null ||
       liveRef.current.floorId !== 'lantern_deck'
     ) {
       return;
@@ -1442,6 +1459,10 @@ export function LighthouseMysteryGame({
           if (cinematicCutsceneTimerRef.current !== null) {
             window.clearTimeout(cinematicCutsceneTimerRef.current);
             cinematicCutsceneTimerRef.current = null;
+            if (pendingCinematicCutsceneRef.current) {
+              queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+              pendingCinematicCutsceneRef.current = null;
+            }
             setCinematicTransitionPending(false);
           }
           cancelCinematicShot(s.cinematicCam);
@@ -1472,6 +1493,10 @@ export function LighthouseMysteryGame({
           if (cinematicCutsceneTimerRef.current !== null) {
             window.clearTimeout(cinematicCutsceneTimerRef.current);
             cinematicCutsceneTimerRef.current = null;
+            if (pendingCinematicCutsceneRef.current) {
+              queuedPostMinigameCutsceneRef.current = pendingCinematicCutsceneRef.current;
+              pendingCinematicCutsceneRef.current = null;
+            }
             setCinematicTransitionPending(false);
           }
           cancelCinematicShot(s.cinematicCam);
@@ -1587,9 +1612,11 @@ export function LighthouseMysteryGame({
           cinematicCutsceneTimerRef.current = null;
         }
         if (playedShot) {
+          pendingCinematicCutsceneRef.current = 'clockwork_post';
           setCinematicTransitionPending(true);
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
+            pendingCinematicCutsceneRef.current = null;
             setCinematicTransitionPending(false);
             if (phaseRef.current !== 'playing') {
               return;
@@ -1601,6 +1628,7 @@ export function LighthouseMysteryGame({
             launchClockworkPost();
           }, 2650);
         } else {
+          pendingCinematicCutsceneRef.current = null;
           setCinematicTransitionPending(false);
           launchClockworkPost();
         }
@@ -1635,9 +1663,11 @@ export function LighthouseMysteryGame({
           cinematicCutsceneTimerRef.current = null;
         }
         if (playedShot) {
+          pendingCinematicCutsceneRef.current = 'finale';
           setCinematicTransitionPending(true);
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
+            pendingCinematicCutsceneRef.current = null;
             setCinematicTransitionPending(false);
             if (phaseRef.current !== 'playing') {
               return;
@@ -1649,6 +1679,7 @@ export function LighthouseMysteryGame({
             launchFinaleCutscene();
           }, 2750);
         } else {
+          pendingCinematicCutsceneRef.current = null;
           setCinematicTransitionPending(false);
           launchFinaleCutscene();
         }
@@ -2772,7 +2803,8 @@ export function LighthouseMysteryGame({
     if (
       modalOpenRef.current ||
       finaleTimerRef.current !== null ||
-      liveRef.current.symphonyAnimating
+      liveRef.current.symphonyAnimating ||
+      cinematicCutsceneTimerRef.current !== null
     ) {
       return;
     }
@@ -4697,6 +4729,7 @@ export function LighthouseMysteryGame({
         gameId={activeMinigame}
         onComplete={handleMinigameComplete}
         onClose={handleMinigameClose}
+        muted={muted}
       />
 
       {/* 16+ BESPOKE TABOO JUMPSCARE DEATH SEQUENCE MODAL */}

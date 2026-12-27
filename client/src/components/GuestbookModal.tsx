@@ -12,6 +12,7 @@ import {
   ApiError,
   isAbortError,
   IS_STATIC_MODE,
+  STARTER_GUESTBOOK_ENTRIES,
   type CreateGuestbookPayload,
   type GuestbookCardColor,
   type GuestbookEntry,
@@ -39,64 +40,6 @@ export interface GuestbookModalProps {
 const LIKED_STORAGE_KEY = 'dongdong_guestbook_liked_v1';
 const LOCAL_GUESTBOOK_STORAGE_KEY = 'dongdong_local_guestbook_v1';
 
-const SEED_LOCAL_GUESTBOOK_ENTRIES: readonly GuestbookEntry[] = [
-  {
-    id: 101,
-    nickname: '东东',
-    species_emoji: '✦',
-    title_badge: '小镇名誉镇长',
-    mood_sticker: 'sparkle',
-    card_color: 'cream',
-    message: '欢迎来到福瑞小镇做客！客厅暖炉一直为你留着余温，累了就来二楼阁楼听听黑胶、去夜市逛逛吧～',
-    likes: 18,
-    created_at: '2026-04-01 09:30',
-  },
-  {
-    id: 102,
-    nickname: '脆脆鲨',
-    species_emoji: '✦',
-    title_badge: '游艺厅星辰',
-    mood_sticker: 'gamepad',
-    card_color: 'sky',
-    message: '夜市实体游艺厅的霓虹弹珠台和星穹赛车都调校好啦，随时来刷榜领今日游艺挑战赏金！',
-    likes: 14,
-    created_at: '2026-04-02 14:20',
-  },
-  {
-    id: 103,
-    nickname: '阿焰',
-    species_emoji: '✦',
-    title_badge: '暖炉大厨',
-    mood_sticker: 'heart',
-    card_color: 'cream',
-    message: '今夜的豚骨拉面高汤熬足了六小时，逛完温泉或钓完鱼记得来拉面馆暖暖胃，溏心蛋管够！',
-    likes: 12,
-    created_at: '2026-04-03 19:45',
-  },
-  {
-    id: 104,
-    nickname: '拉面',
-    species_emoji: '✦',
-    title_badge: '萌宠伙伴',
-    mood_sticker: 'paw',
-    card_color: 'mint',
-    message: '一楼客厅的像素厨房新添了不少拿手食谱，带上农场鲜蔬和池塘鲜鱼下锅还能免食材费哦～',
-    likes: 11,
-    created_at: '2026-04-04 11:15',
-  },
-  {
-    id: 105,
-    nickname: '溟溯',
-    species_emoji: '✦',
-    title_badge: '星穹守望者',
-    mood_sticker: 'spring',
-    card_color: 'sakura',
-    message: '山顶观星台今晚能见度绝佳，如果捡到散落的星象线索，别忘了去星穹展馆转转机关锁。',
-    likes: 15,
-    created_at: '2026-04-05 21:10',
-  },
-];
-
 function isValidGuestbookEntry(raw: unknown): raw is GuestbookEntry {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
@@ -108,26 +51,30 @@ function isValidGuestbookEntry(raw: unknown): raw is GuestbookEntry {
   );
 }
 
+function cloneStarterGuestbookEntries(): GuestbookEntry[] {
+  return STARTER_GUESTBOOK_ENTRIES.map((entry) => ({ ...entry }));
+}
+
 function loadLocalGuestbookEntries(): GuestbookEntry[] {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      return cloneStarterGuestbookEntries();
     }
     const raw = window.localStorage.getItem(LOCAL_GUESTBOOK_STORAGE_KEY);
     if (!raw) {
-      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      return cloneStarterGuestbookEntries();
     }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      return cloneStarterGuestbookEntries();
     }
     const valid = parsed.filter(isValidGuestbookEntry);
     if (valid.length === 0) {
-      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+      return cloneStarterGuestbookEntries();
     }
     return valid;
   } catch {
-    return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
+    return cloneStarterGuestbookEntries();
   }
 }
 
@@ -162,12 +109,12 @@ function createLocalGuestbookEntry(
   const nextId = Math.max(maxId + 1, Math.floor(Date.now() % 1_000_000_000));
   return {
     id: nextId,
-    nickname: payload.nickname.trim().slice(0, 24) || '绒谷旅人',
+    nickname: Array.from(payload.nickname.trim()).slice(0, 24).join('') || '绒谷旅人',
     species_emoji: payload.species_emoji || '✦',
     title_badge: payload.title_badge || '小镇访客',
     mood_sticker: payload.mood_sticker || 'sparkle',
     card_color: payload.card_color || 'cream',
-    message: payload.message.trim().slice(0, 220),
+    message: Array.from(payload.message.trim()).slice(0, 220).join(''),
     likes: 0,
     created_at: formatLocalTimestamp(),
   };
@@ -648,9 +595,8 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
       if (!isMountedRef.current || seq !== fetchSeqRef.current) return;
       offlineFallbackRef.current = false;
       const valid = Array.isArray(data) ? data.filter(isValidGuestbookEntry) : [];
-      const resolved = valid.length === 0 && IS_STATIC_MODE ? loadLocalGuestbookEntries() : valid;
-      entriesRef.current = resolved;
-      setEntries(resolved);
+      entriesRef.current = valid;
+      setEntries(valid);
     } catch (err: unknown) {
       if (
         isAbortError(err) ||

@@ -1447,7 +1447,49 @@ export interface RecordFishCatchOptions {
   tideBoost?: boolean | number;
 }
 
+function cloneTownMeta(meta: TownMetaState): TownMetaState {
+  return {
+    ...meta,
+    caughtFish: { ...meta.caughtFish },
+    fishRecordSizes: { ...(meta.fishRecordSizes ?? {}) },
+    fishCrownCounts: { ...(meta.fishCrownCounts ?? {}) },
+    claimedFishingMilestones: [...(meta.claimedFishingMilestones ?? [])],
+    gachaOwned: { ...meta.gachaOwned },
+    claimedGachaSets: [...(meta.claimedGachaSets ?? [])],
+    discoveredStars: [...meta.discoveredStars],
+  };
+}
+
+/**
+ * Counts unique caught fish species intersecting the canonical `FISH_SPECIES` codex with count > 0.
+ */
+export function getCanonicalUniqueFishCount(meta?: TownMetaState): number {
+  const resolved = meta ?? loadTownMeta();
+  let count = 0;
+  for (const species of FISH_SPECIES) {
+    if ((resolved.caughtFish[species.id] ?? 0) > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Counts unique owned gachapon collectibles intersecting the canonical `GACHA_ITEMS` codex with count > 0.
+ */
+export function getCanonicalUniqueGachaCount(meta?: TownMetaState): number {
+  const resolved = meta ?? loadTownMeta();
+  let count = 0;
+  for (const item of GACHA_ITEMS) {
+    if ((resolved.gachaOwned[item.id] ?? 0) > 0) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export interface FishCatchResult {
+  ok?: boolean;
   meta: TownMetaState;
   species?: FishSpeciesDef;
   isNew: boolean;
@@ -1497,6 +1539,7 @@ export function recordFishCatch(
   opts?: number | RecordFishCatchOptions
 ): FishCatchResult {
   const meta = loadTownMeta();
+  const prevMeta = cloneTownMeta(meta);
   const species = getFishSpeciesById(speciesId);
   const prevCount = meta.caughtFish[speciesId] ?? 0;
   const isNew = prevCount === 0;
@@ -1544,7 +1587,56 @@ export function recordFishCatch(
   } else {
     meta.fishCrownCounts = { ...prevCrownCounts };
   }
-  saveTownMeta(meta);
+  if (!saveTownMeta(meta)) {
+    return {
+      ok: false,
+      meta: prevMeta,
+      species,
+      isNew: false,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      freshFishAdded: 0,
+      sizeCm,
+      isCrownGiant,
+      isNewRecord: false,
+      bestSizeCm: prevBest,
+      crownBonusCoins: 0,
+    };
+  }
+
+  const baseCoins = species?.coins ?? 0;
+  const crownBonusCoins =
+    isCrownGiant && baseCoins > 0 ? Math.max(1, Math.round(baseCoins * 0.25)) : 0;
+  const safeBonus =
+    typeof parsedOpts.bonusCoins === 'number' && Number.isFinite(parsedOpts.bonusCoins)
+      ? Math.max(0, Math.floor(parsedOpts.bonusCoins))
+      : 0;
+  const rawCoinsEarned = baseCoins + crownBonusCoins + safeBonus;
+
+  let coinsEarned = 0;
+  let coinsTotal = getTownHoneyCoins();
+  if (rawCoinsEarned > 0) {
+    const credit = tryAddTownHoneyCoins(rawCoinsEarned, { skipArcadeMultiplier: true });
+    if (!credit.ok) {
+      saveTownMeta(prevMeta);
+      return {
+        ok: false,
+        meta: prevMeta,
+        species,
+        isNew: false,
+        coinsEarned: 0,
+        coinsTotal: credit.coins,
+        freshFishAdded: 0,
+        sizeCm,
+        isCrownGiant,
+        isNewRecord: false,
+        bestSizeCm: prevBest,
+        crownBonusCoins: 0,
+      };
+    }
+    coinsEarned = credit.appliedDelta;
+    coinsTotal = credit.coins;
+  }
 
   const freshFishQty =
     species?.rarity === 'legendary' || species?.rarity === 'epic' ? 2 : 1;
@@ -1555,17 +1647,8 @@ export function recordFishCatch(
     // ignore storage/loop errors
   }
 
-  const baseCoins = species?.coins ?? 0;
-  const crownBonusCoins =
-    isCrownGiant && baseCoins > 0 ? Math.max(1, Math.round(baseCoins * 0.25)) : 0;
-  const safeBonus =
-    typeof parsedOpts.bonusCoins === 'number' && Number.isFinite(parsedOpts.bonusCoins)
-      ? Math.max(0, Math.floor(parsedOpts.bonusCoins))
-      : 0;
-  const coinsEarned = baseCoins + crownBonusCoins + safeBonus;
-  const coinsTotal = addTownHoneyCoins(coinsEarned);
-
   return {
+    ok: true,
     meta,
     species,
     isNew,
@@ -2016,6 +2099,7 @@ export function claimDailyActivityReward(
 }
 
 export interface HotSpringSoakResult {
+  ok?: boolean;
   meta: TownMetaState;
   coinsEarned: number;
   coinsTotal: number;
@@ -2029,11 +2113,34 @@ export interface HotSpringSoakResult {
  */
 export function recordHotSpringSoak(rewardCoins = 8): HotSpringSoakResult {
   const meta = loadTownMeta();
+  const prevMeta = cloneTownMeta(meta);
   meta.hotSpringSoaks += 1;
-  saveTownMeta(meta);
+  if (!saveTownMeta(meta)) {
+    return {
+      ok: false,
+      meta: prevMeta,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+      usedToday: 0,
+      dailyLimit: 2,
+    };
+  }
 
   const reward = claimDailyActivityReward('hotspring_soak', rewardCoins, 2);
+  const rewardWriteFailed = reward.ok === false && reward.remainingToday > 0;
+  if (rewardWriteFailed) {
+    saveTownMeta(prevMeta);
+    return {
+      ok: false,
+      meta: prevMeta,
+      coinsEarned: 0,
+      coinsTotal: reward.coinsTotal,
+      usedToday: reward.usedToday,
+      dailyLimit: reward.dailyLimit,
+    };
+  }
   return {
+    ok: true,
     meta,
     coinsEarned: reward.coinsEarned,
     coinsTotal: reward.coinsTotal,
@@ -2043,6 +2150,7 @@ export function recordHotSpringSoak(rewardCoins = 8): HotSpringSoakResult {
 }
 
 export interface FarmHarvestResult {
+  ok?: boolean;
   meta: TownMetaState;
   crop?: FarmCropDef;
   coinsEarned: number;
@@ -2058,19 +2166,51 @@ export function recordFarmHarvest(
   opts?: { skipArcadeMultiplier?: boolean }
 ): FarmHarvestResult {
   const meta = loadTownMeta();
-  meta.farmHarvests += 1;
-  saveTownMeta(meta);
-
+  const prevMeta = cloneTownMeta(meta);
   const crop = cropId ? getFarmCropById(cropId) : undefined;
+  meta.farmHarvests += 1;
+  if (!saveTownMeta(meta)) {
+    return {
+      ok: false,
+      meta: prevMeta,
+      crop,
+      coinsEarned: 0,
+      coinsTotal: getTownHoneyCoins(),
+    };
+  }
+
   const safeBonus = Number.isFinite(bonusCoins) ? Math.max(0, Math.floor(bonusCoins)) : 0;
-  const coinsEarned = (crop?.sellCoins ?? 0) + safeBonus;
-  const coinsTotal = coinsEarned > 0 ? addTownHoneyCoins(coinsEarned, opts) : getTownHoneyCoins();
+  const rawCoinsEarned = (crop?.sellCoins ?? 0) + safeBonus;
+  if (rawCoinsEarned > 0) {
+    const credit = tryAddTownHoneyCoins(rawCoinsEarned, {
+      skipArcadeMultiplier: true,
+      ...opts,
+    });
+    if (!credit.ok) {
+      saveTownMeta(prevMeta);
+      return {
+        ok: false,
+        meta: prevMeta,
+        crop,
+        coinsEarned: 0,
+        coinsTotal: credit.coins,
+      };
+    }
+    return {
+      ok: true,
+      meta,
+      crop,
+      coinsEarned: credit.appliedDelta,
+      coinsTotal: credit.coins,
+    };
+  }
 
   return {
+    ok: true,
     meta,
     crop,
-    coinsEarned,
-    coinsTotal,
+    coinsEarned: 0,
+    coinsTotal: getTownHoneyCoins(),
   };
 }
 

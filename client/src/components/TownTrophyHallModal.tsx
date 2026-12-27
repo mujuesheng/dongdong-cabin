@@ -291,6 +291,7 @@ export function TownTrophyHallModal({
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
     window.addEventListener('dongdong:achievement-check', onSync);
+    window.addEventListener('dongdong:photo-album-changed', onSync);
     window.addEventListener('dongdong:pet-bond-changed', onSync);
     window.addEventListener('furrytown:save-slot-changed', onSync);
     return () => {
@@ -299,6 +300,7 @@ export function TownTrophyHallModal({
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, onSync);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, onSync);
       window.removeEventListener('dongdong:achievement-check', onSync);
+      window.removeEventListener('dongdong:photo-album-changed', onSync);
       window.removeEventListener('dongdong:pet-bond-changed', onSync);
       window.removeEventListener('furrytown:save-slot-changed', onSync);
       clearTransientTimers();

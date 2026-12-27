@@ -9,7 +9,9 @@ import type {
   SiteSettings,
   TagItem,
 } from '../types';
-import { resolveStaticAssetUrl, staticApi } from './staticApi';
+import { resolveStaticAssetUrl, STARTER_GUESTBOOK_ENTRIES, staticApi } from './staticApi';
+
+export { STARTER_GUESTBOOK_ENTRIES };
 
 export const IS_STATIC_MODE =
   import.meta.env.VITE_STATIC_MODE === 'true' ||
@@ -85,18 +87,17 @@ function resolveSignal(input?: AbortSignal | RequestSignalOptions): AbortSignal 
 }
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const isFormData = options.body instanceof FormData;
-  const headers: Record<string, string> = isFormData
-    ? {}
-    : { 'Content-Type': 'application/json' };
+  const isFormData =
+    typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const headers = new Headers(options.headers);
+  if (options.body !== undefined && !isFormData && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
 
   const res = await fetch(url, {
     credentials: 'include',
     ...options,
-    headers: {
-      ...headers,
-      ...(options.headers as Record<string, string> | undefined),
-    },
+    headers,
   });
 
   const contentType = res.headers.get('content-type') || '';
@@ -332,7 +333,22 @@ const serverApi = {
     }),
 };
 
-export const api: typeof serverApi = IS_STATIC_MODE ? staticApi : serverApi;
+export const api: typeof serverApi = IS_STATIC_MODE
+  ? new Proxy({} as typeof serverApi, {
+      get(_target, prop) {
+        return Reflect.get(staticApi, prop, staticApi);
+      },
+      has(_target, prop) {
+        return Reflect.has(staticApi, prop);
+      },
+      ownKeys() {
+        return Reflect.ownKeys(staticApi);
+      },
+      getOwnPropertyDescriptor(_target, prop) {
+        return Reflect.getOwnPropertyDescriptor(staticApi, prop);
+      },
+    })
+  : serverApi;
 
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B';

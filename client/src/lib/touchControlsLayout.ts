@@ -397,18 +397,8 @@ export function resolveSlotCenterPx(
   ) {
     const scaledOffX = slot.offsetX * vScale;
     const scaledOffY = slot.offsetY * vScale;
-    rawCx =
-      scaledOffX > safeW * 0.5
-        ? slot.x * safeW
-        : slot.anchorX === 'left'
-        ? scaledOffX
-        : safeW - scaledOffX;
-    rawCy =
-      scaledOffY > safeH * 0.5
-        ? slot.y * safeH
-        : slot.anchorY === 'top'
-        ? scaledOffY
-        : safeH - scaledOffY;
+    rawCx = slot.anchorX === 'left' ? scaledOffX : safeW - scaledOffX;
+    rawCy = slot.anchorY === 'top' ? scaledOffY : safeH - scaledOffY;
   }
 
   return clampControlCenterPx(rawCx, rawCy, effW, effH, safeW, safeH, safeArea);
@@ -462,6 +452,7 @@ export function createDungeonPresetLayout(
   const atkCy = safeH - edgePadY - atkHalf - 2;
 
   const gap = vScale * scaleMult;
+  const interactScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.interact, scaleMult, vScale);
   const pillScale = resolveAccessibleControlScale(DUNGEON_CONTROL_META.spell, scaleMult, vScale);
   const jumpCx = atkCx - 90 * gap;
   const jumpCy = atkCy + 2 * gap;
@@ -470,10 +461,13 @@ export function createDungeonPresetLayout(
   const interactCx = atkCx + 2 * gap;
   const interactCy = atkCy - 88 * gap;
 
-  const pillY = interactCy - Math.max(60 * gap, 58 * pillScale);
+  const pillY = interactCy - Math.max(60 * gap, 35 * interactScale + 30 * pillScale + 4);
   const spellCx = atkCx - 2 * gap;
-  const healCx = spellCx - 80 * pillScale;
-  const switchCx = healCx - 86 * pillScale;
+  const healCx = spellCx - 92 * pillScale;
+  const inlineSwitchCx = healCx - 98 * pillScale;
+  const stackSwitchRow = safeW < 480 || inlineSwitchCx <= safeW * 0.5;
+  const switchCx = stackSwitchRow ? spellCx : inlineSwitchCx;
+  const switchY = stackSwitchRow ? pillY - 62 * pillScale : pillY;
 
   const mirror = (xPx: number) => (preset === 'leftHanded' ? safeW - xPx : xPx);
 
@@ -487,7 +481,7 @@ export function createDungeonPresetLayout(
       jump: makeSlotFromPx(mirror(jumpCx), jumpCy, scaleMult, DUNGEON_CONTROL_META.jump, safeW, safeH, insets),
       dash: makeSlotFromPx(mirror(dashCx), dashCy, scaleMult, DUNGEON_CONTROL_META.dash, safeW, safeH, insets),
       interact: makeSlotFromPx(mirror(interactCx), interactCy, scaleMult, DUNGEON_CONTROL_META.interact, safeW, safeH, insets),
-      switchWeapon: makeSlotFromPx(mirror(switchCx), pillY, scaleMult, DUNGEON_CONTROL_META.switchWeapon, safeW, safeH, insets),
+      switchWeapon: makeSlotFromPx(mirror(switchCx), switchY, scaleMult, DUNGEON_CONTROL_META.switchWeapon, safeW, safeH, insets),
       heal: makeSlotFromPx(mirror(healCx), pillY, scaleMult, DUNGEON_CONTROL_META.heal, safeW, safeH, insets),
       spell: makeSlotFromPx(mirror(spellCx), pillY, scaleMult, DUNGEON_CONTROL_META.spell, safeW, safeH, insets),
     },

@@ -29,6 +29,8 @@ export interface DesktopSteamRawStatus {
 export interface DesktopCloudSaveResult {
   ok: boolean;
   viaSteamCloud?: boolean;
+  steamCloudAttempted?: boolean;
+  steamCloudFailed?: boolean;
   path?: string;
   error?: string;
 }
@@ -361,7 +363,11 @@ export function updateSteamRichPresence(zoneLabel: string): void {
 export interface PushSteamCloudOptions {
   waitForInFlight?: boolean;
   forceEmpty?: boolean;
+  timeoutMs?: number;
 }
+
+const DEFAULT_CLOUD_SAVE_TIMEOUT_MS = 5000;
+const QUIT_CLOUD_SAVE_TIMEOUT_MS = 2200;
 
 /**
  * Exports a compact CRC32-verified sync code from `saveSyncCodec.ts` and writes
@@ -370,18 +376,39 @@ export interface PushSteamCloudOptions {
 export async function pushSteamCloudBackup(
   opts?: PushSteamCloudOptions
 ): Promise<boolean> {
+  const startedAt = Date.now();
+  const totalBudgetMs =
+    typeof opts?.timeoutMs === 'number' &&
+    Number.isFinite(opts.timeoutMs) &&
+    opts.timeoutMs > 0
+      ? Math.max(100, Math.floor(opts.timeoutMs))
+      : prepareQuitDispatching
+      ? QUIT_CLOUD_SAVE_TIMEOUT_MS
+      : DEFAULT_CLOUD_SAVE_TIMEOUT_MS;
+  const getRemainingBudgetMs = () => totalBudgetMs - (Date.now() - startedAt);
+
   const shouldWait = Boolean(opts?.waitForInFlight || prepareQuitDispatching);
   let waitAttempts = 0;
   while (cloudOpInFlight && shouldWait && activeCloudOpPromise && waitAttempts < 3) {
+    const remaining = getRemainingBudgetMs();
+    if (remaining <= 0) {
+      lastSteamCloudError = `IPC_TIMEOUT_${totalBudgetMs}MS`;
+      return false;
+    }
     waitAttempts += 1;
     try {
-      await activeCloudOpPromise;
+      await withIpcTimeout(activeCloudOpPromise, remaining);
     } catch {
+      if (getRemainingBudgetMs() <= 0) {
+        lastSteamCloudError = `IPC_TIMEOUT_${totalBudgetMs}MS`;
+        return false;
+      }
       // Ignore prior op failure so final backup can still proceed
     }
   }
   if (cloudOpInFlight) {
-    lastSteamCloudError = 'IN_FLIGHT';
+    lastSteamCloudError =
+      getRemainingBudgetMs() <= 0 ? `IPC_TIMEOUT_${totalBudgetMs}MS` : 'IN_FLIGHT';
     return false;
   }
 
@@ -402,21 +429,42 @@ export async function pushSteamCloudBackup(
   let opPromise!: Promise<boolean>;
   opPromise = (async () => {
     try {
-      const { code, keyCount } = await exportCompactSyncCode();
+      const exportBudgetMs = getRemainingBudgetMs();
+      if (exportBudgetMs <= 0) {
+        lastSteamCloudError = `IPC_TIMEOUT_${totalBudgetMs}MS`;
+        return false;
+      }
+      const { code, keyCount } = await withIpcTimeout(exportCompactSyncCode(), exportBudgetMs);
       if (!code || (!allowEmpty && keyCount === 0)) {
         lastSteamCloudError = 'EMPTY_INSTALL';
         return false;
       }
-      const res = await withIpcTimeout(api.cloudSave!(CLOUD_SAVE_FILENAME, code), 5000);
-      const ok = typeof res === 'boolean' ? res : Boolean(res && res.ok);
+      const ipcBudgetMs = getRemainingBudgetMs();
+      if (ipcBudgetMs <= 0) {
+        lastSteamCloudError = `IPC_TIMEOUT_${totalBudgetMs}MS`;
+        return false;
+      }
+      const res = await withIpcTimeout(api.cloudSave!(CLOUD_SAVE_FILENAME, code), ipcBudgetMs);
+      const status = getSteamBridgeStatus();
+      const resObj = res && typeof res === 'object' ? res : null;
+      const ok = typeof res === 'boolean' ? res : Boolean(resObj && resObj.ok);
       if (ok) {
+        const steamCloudFallback = Boolean(
+          resObj &&
+            (resObj.steamCloudFailed ||
+              (status.steamConnected && !resObj.viaSteamCloud))
+        );
+        if (steamCloudFallback) {
+          lastSteamCloudError = 'STEAM_CLOUD_FALLBACK_LOCAL';
+          return false;
+        }
         lastSteamCloudError = null;
         writeStoredCloudSyncedAt(Date.now());
         return true;
       }
       const errCode =
-        res && typeof res === 'object' && typeof res.error === 'string' && res.error.trim()
-          ? res.error.trim()
+        resObj && typeof resObj.error === 'string' && resObj.error.trim()
+          ? resObj.error.trim()
           : 'WRITE_FAILED';
       lastSteamCloudError = errCode;
       return false;
@@ -499,6 +547,7 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
 
       const preview = await previewCompactSyncCode(rawContent);
       if (!preview.ok || !preview.data) {
+        lastSteamCloudError = 'INVALID_SYNC_CODE';
         return {
           ok: false,
           message: preview.error || '云端存档校验未通过，已取消覆盖以保护本地进度',
@@ -527,11 +576,18 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
         exportedAt: preview.exportedAt,
         viaSteamCloud,
       };
-    } catch {
-      lastSteamCloudError = 'WRITE_FAILED';
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message.trim() : '';
+      if (msg.startsWith('IPC_TIMEOUT_') || /^[A-Z][A-Z0-9_]{2,63}$/.test(msg)) {
+        lastSteamCloudError = msg;
+      } else if (!lastSteamCloudError) {
+        lastSteamCloudError = 'WRITE_FAILED';
+      }
       return {
         ok: false,
-        message: '拉取或写入云端存档失败，本地原有存档已完整保留',
+        message: msg.startsWith('IPC_TIMEOUT_')
+          ? '读取云端存档超时，本地原有存档已完整保留'
+          : '拉取或写入云端存档失败，本地原有存档已完整保留',
       };
     } finally {
       cloudOpInFlight = false;

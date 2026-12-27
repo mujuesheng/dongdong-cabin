@@ -5,6 +5,19 @@ import { drawModularSpriteBottom } from './modularHdSprites';
 let cachedStoryCleared: StoryBookId[] = [];
 let cachedStoryAtMs = -9999;
 
+/**
+ * Invalidates the cached Story Theater wall-plaque completion list so save-slot
+ * switches, imports, or resets never bleed plaques from one slot into another.
+ */
+export function invalidateIndoorPropsStoryCache(): void {
+  cachedStoryCleared = [];
+  cachedStoryAtMs = -9999;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('furrytown:save-slot-changed', invalidateIndoorPropsStoryCache);
+}
+
 function getClearedStoryBooksCached(): StoryBookId[] {
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   if (now - cachedStoryAtMs > 1200) {

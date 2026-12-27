@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path, { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,22 +24,87 @@ const env = {
 
 console.log(`[build-target] Building target="${target}" (offline=${isOffline}, GOMAXPROCS=${env.GOMAXPROCS})...`);
 
-const run = (cmd, args) => {
-  const isNode = cmd === 'node';
-  const res = spawnSync(isNode ? process.execPath : cmd, args, {
-    cwd: clientDir,
-    env,
-    stdio: 'inherit',
-    shell: isNode ? false : process.platform === 'win32',
+let activeChild = null;
+let terminating = false;
+
+const run = (cmd, args) =>
+  new Promise((resolvePromise, rejectPromise) => {
+    const isNode = cmd === 'node';
+    const child = spawn(isNode ? process.execPath : cmd, args, {
+      cwd: clientDir,
+      env,
+      stdio: 'inherit',
+      shell: isNode ? false : process.platform === 'win32',
+    });
+    activeChild = child;
+
+    const clearActive = () => {
+      if (activeChild === child) {
+        activeChild = null;
+      }
+    };
+
+    child.once('error', (err) => {
+      clearActive();
+      rejectPromise(err);
+    });
+
+    child.once('close', (code, signal) => {
+      clearActive();
+      if (signal) {
+        const err = new Error(
+          `[build-target] Command terminated by ${signal}: ${cmd} ${args.join(' ')}`
+        );
+        err.exitCode = signal === 'SIGINT' ? 130 : 143;
+        err.signal = signal;
+        rejectPromise(err);
+        return;
+      }
+      if (code !== 0) {
+        const err = new Error(
+          `[build-target] Command failed (${code ?? 1}): ${cmd} ${args.join(' ')}`
+        );
+        err.exitCode = code ?? 1;
+        rejectPromise(err);
+        return;
+      }
+      resolvePromise();
+    });
   });
-  if (res.error) {
-    throw res.error;
+
+const terminateActiveChild = (signal) => {
+  const child = activeChild;
+  if (!child || child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
   }
-  if (res.status !== 0) {
-    const err = new Error(`[build-target] Command failed (${res.status ?? 1}): ${cmd} ${args.join(' ')}`);
-    err.exitCode = res.status ?? 1;
-    throw err;
-  }
+  return new Promise((resolveDone) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killTimer);
+      resolveDone();
+    };
+    child.once('close', finish);
+    child.once('exit', finish);
+    try {
+      child.kill(signal);
+    } catch {
+      finish();
+      return;
+    }
+    const killTimer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Ignore if already exited
+      }
+      finish();
+    }, 3000);
+    if (typeof killTimer.unref === 'function') {
+      killTimer.unref();
+    }
+  });
 };
 
 const pureGameOutDirs = {
@@ -70,7 +135,22 @@ const cleanupStaticData = ({ rethrow = true } = {}) => {
   if (cleanedUp) return;
   cleanedUp = true;
   try {
-    run('node', [staticDataScript, '--clean']);
+    const res = spawnSync(process.execPath, [staticDataScript, '--clean'], {
+      cwd: clientDir,
+      env,
+      stdio: 'inherit',
+      shell: false,
+    });
+    if (res.error) {
+      throw res.error;
+    }
+    if (res.status !== 0) {
+      const err = new Error(
+        `[build-target] Command failed (${res.status ?? 1}): node ${staticDataScript} --clean`
+      );
+      err.exitCode = res.status ?? 1;
+      throw err;
+    }
   } catch (cleanErr) {
     console.error(
       '[build-target] Cleanup failed:',
@@ -82,33 +162,42 @@ const cleanupStaticData = ({ rethrow = true } = {}) => {
   }
 };
 
-const handleSignal = (signal) => {
+const handleSignal = async (signal) => {
+  if (terminating) return;
+  terminating = true;
   console.warn(`\n[build-target] Received ${signal}; cleaning up temporary static files...`);
+  await terminateActiveChild(signal);
   if (needsSignalCleanup) {
     cleanupStaticData({ rethrow: false });
   }
   process.exit(signal === 'SIGINT' ? 130 : 143);
 };
 
-process.once('SIGINT', () => handleSignal('SIGINT'));
-process.once('SIGTERM', () => handleSignal('SIGTERM'));
+process.once('SIGINT', () => {
+  void handleSignal('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void handleSignal('SIGTERM');
+});
 
 try {
   if (target === 'mobile-study') {
     let buildErr = null;
     needsSignalCleanup = true;
     try {
-      run('node', [staticDataScript, '--build', '--include-uploads']);
-      run('npx', ['tsc', '-b']);
-      run('npx', ['vite', 'build']);
+      await run('node', [staticDataScript, '--build', '--include-uploads']);
+      await run('npx', ['tsc', '-b']);
+      await run('npx', ['vite', 'build']);
     } catch (err) {
       buildErr = err;
     } finally {
-      try {
-        cleanupStaticData({ rethrow: true });
-      } catch (cleanErr) {
-        if (!buildErr) {
-          buildErr = cleanErr;
+      if (!terminating) {
+        try {
+          cleanupStaticData({ rethrow: true });
+        } catch (cleanErr) {
+          if (!buildErr) {
+            buildErr = cleanErr;
+          }
         }
       }
     }
@@ -117,13 +206,17 @@ try {
     }
   } else {
     // Ensure stale mobile-study/github static-data or uploads never leak into steam/mobile-game/web
-    run('node', [staticDataScript, '--clean']);
-    run('npx', ['tsc', '-b']);
-    run('npx', ['vite', 'build']);
+    await run('node', [staticDataScript, '--clean']);
+    await run('npx', ['tsc', '-b']);
+    await run('npx', ['vite', 'build']);
     rewritePureGameManifest(target);
   }
-  console.log(`[build-target] Target "${target}" built successfully.`);
+  if (!terminating) {
+    console.log(`[build-target] Target "${target}" built successfully.`);
+  }
 } catch (err) {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);
+  if (!terminating) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);
+  }
 }

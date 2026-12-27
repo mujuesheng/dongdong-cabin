@@ -9,7 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,22 +38,118 @@ const INCLUDES_STUDY_CONTENT = APP_TARGET === 'web' || APP_TARGET === 'mobile-st
 const includeUploads = process.argv.includes('--include-uploads');
 const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
+let activeChild = null;
+let terminating = false;
+
 function runStep(cmd, args, cwd, extraEnv = {}) {
-  const isNode = cmd === 'node';
-  const res = spawnSync(isNode ? process.execPath : cmd, args, {
-    cwd,
+  return new Promise((resolvePromise, rejectPromise) => {
+    const isNode = cmd === 'node';
+    const child = spawn(isNode ? process.execPath : cmd, args, {
+      cwd,
+      stdio: 'inherit',
+      shell: isNode ? false : process.platform === 'win32',
+      env: { ...process.env, ...extraEnv },
+    });
+    activeChild = child;
+
+    const clearActive = () => {
+      if (activeChild === child) {
+        activeChild = null;
+      }
+    };
+
+    child.once('error', (err) => {
+      clearActive();
+      rejectPromise(err);
+    });
+
+    child.once('close', (code, signal) => {
+      clearActive();
+      if (signal) {
+        const err = new Error(`Command terminated by ${signal}: ${cmd} ${args.join(' ')}`);
+        err.exitCode = signal === 'SIGINT' ? 130 : 143;
+        err.signal = signal;
+        rejectPromise(err);
+        return;
+      }
+      if (code !== 0) {
+        const err = new Error(`Command failed (${code ?? 1}): ${cmd} ${args.join(' ')}`);
+        err.exitCode = code ?? 1;
+        rejectPromise(err);
+        return;
+      }
+      resolvePromise();
+    });
+  });
+}
+
+function runCleanSync() {
+  const res = spawnSync(process.execPath, ['scripts/build-static-data.mjs', '--clean'], {
+    cwd: ROOT_DIR,
     stdio: 'inherit',
-    shell: isNode ? false : process.platform === 'win32',
-    env: { ...process.env, ...extraEnv },
+    shell: false,
+    env: { ...process.env },
   });
   if (res.error) {
     throw res.error;
   }
   if (res.status !== 0) {
-    const err = new Error(`Command failed (${res.status ?? 1}): ${cmd} ${args.join(' ')}`);
+    const err = new Error(
+      `Command failed (${res.status ?? 1}): node scripts/build-static-data.mjs --clean`
+    );
     err.exitCode = res.status ?? 1;
     throw err;
   }
+}
+
+function terminateActiveChild(signal) {
+  const child = activeChild;
+  if (!child || child.exitCode !== null || child.signalCode !== null) {
+    return Promise.resolve();
+  }
+  return new Promise((resolveDone) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(killTimer);
+      resolveDone();
+    };
+    child.once('close', finish);
+    child.once('exit', finish);
+    try {
+      child.kill(signal);
+    } catch {
+      finish();
+      return;
+    }
+    const killTimer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // Ignore if already exited
+      }
+      finish();
+    }, 3000);
+    if (typeof killTimer.unref === 'function') {
+      killTimer.unref();
+    }
+  });
+}
+
+function rewritePureGameManifest(targetName, outDir) {
+  if (targetName !== 'steam' && targetName !== 'mobile-game') return;
+  const manifestPath = path.join(outDir, 'manifest.webmanifest');
+  if (!fs.existsSync(manifestPath)) return;
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  manifest.name = '福瑞小镇 · Furry Town';
+  manifest.short_name = '福瑞小镇';
+  manifest.description =
+    '治愈系全景像素小镇漫游、28+ 自研福瑞像素小游戏、空洞肉鸽地牢与六大规则怪谈推理副本。';
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  console.log(
+    `[build-github] Rewrote pure-game manifest: ${path.relative(CLIENT_DIR, manifestPath)}`
+  );
 }
 
 function buildNotFoundRedirectHtml() {
@@ -74,12 +170,12 @@ function buildNotFoundRedirectHtml() {
 
         function buildTarget(rootPath, subPath) {
           var normalizedRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
-          if (hash && hash !== '#') {
+          if (hash && hash.indexOf('#/') === 0) {
             return normalizedRoot + hash;
           }
           var cleanSub = subPath.replace(/^\\/+/, '');
           if (!cleanSub || cleanSub === '404.html' || cleanSub === 'index.html') {
-            return normalizedRoot;
+            return normalizedRoot + (hash && hash !== '#' ? hash : '');
           }
           return normalizedRoot + '#/' + cleanSub + search;
         }
@@ -123,11 +219,11 @@ function buildNotFoundRedirectHtml() {
 
 let cleanedUp = false;
 
-function cleanupGeneratedStaticData({ rethrow = true } = {}) {
+function cleanupStaticData({ rethrow = true } = {}) {
   if (cleanedUp) return;
   cleanedUp = true;
   try {
-    runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+    runCleanSync();
   } catch (cleanErr) {
     console.error(
       '[build-github] Cleanup failed:',
@@ -139,14 +235,21 @@ function cleanupGeneratedStaticData({ rethrow = true } = {}) {
   }
 }
 
-function handleTerminationSignal(signal) {
+async function handleTerminationSignal(signal) {
+  if (terminating) return;
+  terminating = true;
   console.warn(`\n[build-github] Received ${signal}; cleaning up temporary static files...`);
-  cleanupGeneratedStaticData({ rethrow: false });
+  await terminateActiveChild(signal);
+  cleanupStaticData({ rethrow: false });
   process.exit(signal === 'SIGINT' ? 130 : 143);
 }
 
-process.once('SIGINT', () => handleTerminationSignal('SIGINT'));
-process.once('SIGTERM', () => handleTerminationSignal('SIGTERM'));
+process.once('SIGINT', () => {
+  void handleTerminationSignal('SIGINT');
+});
+process.once('SIGTERM', () => {
+  void handleTerminationSignal('SIGTERM');
+});
 
 try {
   let buildErr = null;
@@ -155,16 +258,16 @@ try {
       console.log('=== [1/3] Building static JSON/Markdown index from content/notes/*.md ===');
       const dataArgs = ['scripts/build-static-data.mjs', '--build'];
       if (includeUploads) dataArgs.push('--include-uploads');
-      runStep('node', dataArgs, ROOT_DIR);
+      await runStep('node', dataArgs, ROOT_DIR);
     } else {
       console.log(
         `=== [1/3] Pure-game target (${APP_TARGET}): cleaning generated static study data & uploads ===`
       );
-      runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
+      await runStep('node', ['scripts/build-static-data.mjs', '--clean'], ROOT_DIR);
     }
 
     console.log(`=== [2/3] Building pure-static Vite bundle -> client/${OUT_DIR_NAME}/ ===`);
-    runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
+    await runStep(npmCmd, ['run', 'build'], CLIENT_DIR, {
       VITE_STATIC_MODE: 'true',
       VITE_APP_TARGET: APP_TARGET,
     });
@@ -176,6 +279,7 @@ try {
         `[build-github] Expected static Vite output missing: ${indexHtml}`
       );
     }
+    rewritePureGameManifest(APP_TARGET, DIST_STATIC_DIR);
     fs.writeFileSync(path.join(DIST_STATIC_DIR, '404.html'), buildNotFoundRedirectHtml(), 'utf8');
     fs.writeFileSync(path.join(DIST_STATIC_DIR, '.nojekyll'), '', 'utf8');
 
@@ -188,11 +292,13 @@ try {
     buildErr = err;
   } finally {
     // Clean temporary generated files in client/public so local `npm run build` (Express mode) stays lean
-    try {
-      cleanupGeneratedStaticData({ rethrow: true });
-    } catch (cleanErr) {
-      if (!buildErr) {
-        buildErr = cleanErr;
+    if (!terminating) {
+      try {
+        cleanupStaticData({ rethrow: true });
+      } catch (cleanErr) {
+        if (!buildErr) {
+          buildErr = cleanErr;
+        }
       }
     }
   }
@@ -201,8 +307,12 @@ try {
     throw buildErr;
   }
 
-  console.log(`\n✅ Pure-static GitHub Pages build ready at: client/${OUT_DIR_NAME}/`);
+  if (!terminating) {
+    console.log(`\n✅ Pure-static GitHub Pages build ready at: client/${OUT_DIR_NAME}/`);
+  }
 } catch (err) {
-  console.error('[build-github] Build failed:', err instanceof Error ? err.message : err);
-  process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);
+  if (!terminating) {
+    console.error('[build-github] Build failed:', err instanceof Error ? err.message : err);
+    process.exit(typeof err?.exitCode === 'number' ? err.exitCode : 1);
+  }
 }

@@ -1491,7 +1491,7 @@ export function CabinPage() {
     const unsubPrepareQuit = onDesktopPrepareQuit(async () => {
       saveActiveSlotSnapshot({ allowCreateIfEmpty: !showTitleScreenRef.current });
       if (!showTitleScreenRef.current || hasAnyPopulatedSaveSlot()) {
-        await pushSteamCloudBackup({ waitForInFlight: true });
+        await pushSteamCloudBackup({ waitForInFlight: true, timeoutMs: 2200 });
       }
     });
     return () => {
@@ -1523,6 +1523,7 @@ export function CabinPage() {
     const events = [
       'dongdong:coins-changed',
       'dongdong:achievement-check',
+      'dongdong:photo-album-changed',
       'dongdong:equipped-title-changed',
       GAMEPLAY_LOOP_CHANGED_EVENT,
       'dongdong:pet-bond-changed',
@@ -2614,6 +2615,7 @@ export function CabinPage() {
         >
           <Suspense fallback={<LazyModalFallback label="加载暖暖像素厨房中..." />}>
             <PixelKitchenModal
+              key={`kitchen-${saveSlotEpoch}`}
               open={kitchenOpen}
               onClose={() => {
                 setKitchenOpen(false);

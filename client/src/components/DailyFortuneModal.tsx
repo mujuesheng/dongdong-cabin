@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import {
   activateDailyFortuneBlessing,
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -1962,12 +1962,23 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         shakeTimerRef.current = null;
         return;
       }
-      const updatedCoins = addTownHoneyCoins(totalReward);
+      const credit = tryAddTownHoneyCoins(totalReward, {
+        skipArcadeMultiplier: true,
+      });
+      if (!credit.ok) {
+        saveDailyFortuneState(current);
+        setHoneyCoins(credit.coins);
+        soundEngine.playHurt();
+        showNotice('钱包存档写入失败（空间已满或无痕受限），已回滚本次签到，请清理存储空间后重试。');
+        setIsShaking(false);
+        shakeTimerRef.current = null;
+        return;
+      }
       const blessing = activateDailyFortuneBlessing(slip.tier, today);
 
       setFortuneState(nextState);
       setActiveBlessing(blessing);
-      setHoneyCoins(updatedCoins);
+      setHoneyCoins(credit.coins);
       setCheckInRewardFlash({
         base: BASE_CHECKIN_REWARD,
         bonus: streakBonus,

@@ -484,6 +484,7 @@ export function TownPassportModal({
     window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('dongdong:equipped-title-changed', handleRefresh);
     window.addEventListener('dongdong:coins-changed', handleRefresh);
+    window.addEventListener('dongdong:photo-album-changed', handleRefresh);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);
@@ -500,6 +501,7 @@ export function TownPassportModal({
         handleRefresh
       );
       window.removeEventListener('dongdong:coins-changed', handleRefresh);
+      window.removeEventListener('dongdong:photo-album-changed', handleRefresh);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_MEMORY_CHANGED_EVENT, handleRefresh);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, handleRefresh);

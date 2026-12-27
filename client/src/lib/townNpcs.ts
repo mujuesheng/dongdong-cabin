@@ -191,6 +191,7 @@ export interface TownNpcDialogue {
   actionLabel?: string;
   actionKey?: TownNpcActionKey;
   dailyGiftCoins?: number;
+  dailyGiftPrevDate?: string | null;
 }
 
 const DAILY_GIFT_STORAGE_KEY = 'dongdong_npc_gift_v1';
@@ -783,7 +784,7 @@ export function createZoneNpcs(
       : [];
   const forceYardDongdong = yardStoryTargets.includes('dongdong');
   const forceYardCuiCuiSha = forceYardDongdong && yardStoryTargets.includes('cuicuisha');
-  const YARD_CUICUISHA_SPOT = { homeX: 298, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
+  const YARD_CUICUISHA_SPOT = { homeX: 286, y: 296, minX: 140, maxX: 470, minY: 272, maxY: 334 };
   const YARD_DONGDONG_SPOT = { homeX: 324, y: 300, minX: 140, maxX: 470, minY: 272, maxY: 334 };
 
   const scheduledCsSpot = getCuiCuiShaOutdoorRoamPlacement(zone, snapshot);
@@ -963,7 +964,7 @@ function resolveWalkableStagePoint(
 
 /**
  * Resolves a consistent stage position for pinned quest-giver NPCs.
- * Keeps the 2nd duo member cleanly at `-24px` (preventing any 50px snap jump when
+ * Keeps the 2nd duo member cleanly at `-38px` (preventing any overlap or snap jump when
  * dialogue opens) while gently nudging away if that spot would land within 20px of the player.
  */
 function resolvePinnedQuestNpcPoint(
@@ -978,15 +979,15 @@ function resolvePinnedQuestNpcPoint(
     return resolveWalkableStagePoint(zone, anchorX, anchorY, collisionMap);
   }
   const baseY = anchorY + 2;
-  const primary = resolveWalkableStagePoint(zone, anchorX - 24, baseY, collisionMap);
+  const primary = resolveWalkableStagePoint(zone, anchorX - 38, baseY, collisionMap);
   if (!playerPos || Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y) >= 20) {
     return primary;
   }
   const candidates = [
-    resolveWalkableStagePoint(zone, anchorX + 24, baseY, collisionMap),
-    resolveWalkableStagePoint(zone, anchorX - 44, baseY, collisionMap),
-    resolveWalkableStagePoint(zone, anchorX + 44, baseY, collisionMap),
-    resolveWalkableStagePoint(zone, anchorX - 24, baseY + 18, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX + 38, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX - 54, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX + 54, baseY, collisionMap),
+    resolveWalkableStagePoint(zone, anchorX - 38, baseY + 18, collisionMap),
   ];
   let best = primary;
   let bestDist = Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y);
@@ -1202,12 +1203,12 @@ export function updateZoneNpcs(
         npc.followSide = cuicuishaLeader.facing === 'right' ? -1 : 1;
       }
 
-      const sideOffset = npc.followSide * 24;
+      const sideOffset = npc.followSide * 36;
       let desiredX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + sideOffset));
       let desiredY = Math.max(npc.minY, Math.min(npc.maxY, cuicuishaLeader.y + 3));
       if (!isPositionWalkable(desiredX, desiredY, colMap)) {
         const altSide: -1 | 1 = npc.followSide === -1 ? 1 : -1;
-        const altX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + altSide * 24));
+        const altX = Math.max(npc.minX, Math.min(npc.maxX, cuicuishaLeader.x + altSide * 36));
         if (isPositionWalkable(altX, desiredY, colMap)) {
           npc.followSide = altSide;
           desiredX = altX;
@@ -1224,16 +1225,16 @@ export function updateZoneNpcs(
       const dist = Math.hypot(dx, dy);
       const leaderDist = Math.hypot(cuicuishaLeader.x - npc.x, cuicuishaLeader.y - npc.y);
 
-      // Schmitt-trigger hysteresis: start walking at >14px (or >38px from leader); stop only when settled <=5.5px
+      // Schmitt-trigger hysteresis: start walking at >14px (or >52px from leader); stop only when settled <=5.5px & <=44px
       let following = Boolean(npc.followActive);
       if (!following) {
-        if (dist > 14 || leaderDist > 38) {
+        if (dist > 14 || leaderDist > 52) {
           following = true;
         }
       } else {
-        if (!leaderMoving && dist <= 5.5 && leaderDist <= 32) {
+        if (!leaderMoving && dist <= 5.5 && leaderDist <= 44) {
           following = false;
-        } else if (leaderMoving && dist <= 2.0 && leaderDist <= 26) {
+        } else if (leaderMoving && dist <= 2.0 && leaderDist <= 38) {
           // Stay in smooth walk cadence matched to leader speed rather than snapping to idle!
           following = true;
         }
@@ -1246,7 +1247,7 @@ export function updateZoneNpcs(
         // Proportional speed matching eliminates overshoot chattering against CuiCuiSha's 22 px/s stroll
         const leaderSpeed = Math.max(12, cuicuishaLeader.curSpeed || cuicuishaLeader.speed);
         let desiredSpeed: number;
-        if (leaderDist > 54) {
+        if (leaderDist > 66) {
           desiredSpeed = 36;
         } else if (leaderMoving) {
           desiredSpeed = Math.max(leaderSpeed * 0.55, Math.min(30, leaderSpeed + (dist - 8) * 1.1));
@@ -4577,7 +4578,7 @@ function getLocalCalendarDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
-function tryClaimDailyNpcGift(): number | undefined {
+function tryClaimDailyNpcGift(): { coins: number; prevDate: string | null } | undefined {
   if (typeof window === 'undefined') return undefined;
   try {
     const today = getLocalCalendarDateKey();
@@ -4586,9 +4587,22 @@ function tryClaimDailyNpcGift(): number | undefined {
       return undefined;
     }
     window.localStorage.setItem(DAILY_GIFT_STORAGE_KEY, today);
-    return DAILY_GIFT_AMOUNT;
+    return { coins: DAILY_GIFT_AMOUNT, prevDate: lastClaimed };
   } catch {
     return undefined;
+  }
+}
+
+export function revertDailyNpcGift(prevDate: string | null = null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (prevDate === null) {
+      window.localStorage.removeItem(DAILY_GIFT_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(DAILY_GIFT_STORAGE_KEY, prevDate);
+    }
+  } catch {
+    // Ignore storage cleanup errors.
   }
 }
 
@@ -6548,7 +6562,8 @@ export function getNpcDialogue(
   dialogueCursor[npc.id] = (idx + 1) % pool.length;
   const chosen = pool[idx]!;
 
-  const dailyGiftCoins = tryClaimDailyNpcGift();
+  const dailyGift = tryClaimDailyNpcGift();
+  const dailyGiftCoins = dailyGift?.coins;
   const giftSuffix = dailyGiftCoins
     ? npc.id === 'bear_scrub_master' || npc.id === 'redfox_okami'
       ? `（温泉元气问候奖励：+${dailyGiftCoins} 蜜罐币已送达！）`
@@ -6561,6 +6576,8 @@ export function getNpcDialogue(
     text: `${chosen.text}${giftSuffix}`,
     actionLabel: chosen.actionLabel,
     actionKey: chosen.actionKey,
-    ...(dailyGiftCoins !== undefined ? { dailyGiftCoins } : {}),
+    ...(dailyGift !== undefined
+      ? { dailyGiftCoins: dailyGift.coins, dailyGiftPrevDate: dailyGift.prevDate }
+      : {}),
   };
 }

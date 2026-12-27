@@ -10,6 +10,8 @@ import {
   FISH_SPECIES,
   GACHA_ITEMS,
   STAR_CONSTELLATIONS,
+  getCanonicalUniqueFishCount,
+  getCanonicalUniqueGachaCount,
   getDailyFishingForecast,
   getTownHoneyCoins,
   loadTownMeta,
@@ -880,12 +882,8 @@ function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
   const sunroomTeaClaimedToday = readSunroomTeaClaimed(todayKey);
   const fortune = readLiveFortuneSnapshot(todayKey);
 
-  const fishSpeciesUnlocked = Object.values(meta.caughtFish).filter(
-    (count) => count > 0
-  ).length;
-  const gachaUniqueUnlocked = Object.values(meta.gachaOwned).filter(
-    (count) => count > 0
-  ).length;
+  const fishSpeciesUnlocked = getCanonicalUniqueFishCount(meta);
+  const gachaUniqueUnlocked = getCanonicalUniqueGachaCount(meta);
   const starsDiscovered = meta.discoveredStars.length;
 
   const fishingForecast = getDailyFishingForecast(todayKey);

@@ -6,6 +6,7 @@ import { soundEngine } from '../lib/sound';
 import {
   FISH_SPECIES,
   TOWN_RARITY_META,
+  getCanonicalUniqueFishCount,
   getTownHoneyCoins,
   loadTownMeta,
   type RarityTier,
@@ -789,6 +790,32 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
+    const onSaveSlotChanged = () => {
+      // Synchronously clear active cook refs BEFORE React unmounts/remounts on slot switch
+      // so unmount cleanup NEVER writes outgoing Slot 1's refund or dish into incoming Slot 2.
+      phaseRef.current = 'idle';
+      lockedGradeRef.current = null;
+      usedFreshFishRef.current = false;
+      usedFreshCropRef.current = false;
+      paidIngredientCostRef.current = 0;
+      needlePosRef.current = 0.2;
+      needleDirRef.current = 1;
+      goldCenterRef.current = 0.5;
+      particlesRef.current = [];
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      setPhase('idle');
+      setLockedGrade(null);
+      setRamianUpgradedLastCook(false);
+      setUsedFreshFishActive(false);
+      setUsedFreshCropActive(false);
+      setPaidIngredientCostActive(0);
+      setGiftingRecipeId(null);
+      setToast(null);
+      syncAll();
+    };
     syncAll();
     phaseRef.current = 'idle';
     lockedGradeRef.current = null;
@@ -811,11 +838,13 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener('storage', syncAll);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener(FRIEND_BOND_CHANGED_EVENT, syncAll);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncAll);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
       // Refund ingredients on unmount / !open ONLY while actively cooking (never after grade reveal!)
       if (phaseRef.current === 'cooking') {
         const refundFish = usedFreshFishRef.current;
@@ -874,6 +903,14 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
     if (!result.ok) {
       phaseRef.current = 'idle';
       soundEngine.playHurt();
+      if (result.reason === 'save_failed') {
+        showToast(
+          'warn',
+          '存档写入失败，请清理存储空间后重试',
+          `制作「${recipeRef.current.name}」时未能写入本地存档，未扣除食材或蜜罐币。`
+        );
+        return;
+      }
       const needed = recipeRef.current.ingredientCost - result.coinsLeft;
       showToast(
         'warn',
@@ -981,6 +1018,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         usedFreshFishRef.current = origFish;
         usedFreshCropRef.current = origCrop;
         paidIngredientCostRef.current = paidIngredientCost;
+        soundEngine.playHurt();
+        showToast('warn', '存档写入失败', '存档写入失败，请清理存储空间后重试～');
         return;
       }
 
@@ -1462,8 +1501,8 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
   );
 
   const caughtFishSpeciesCount = useMemo(
-    () => Object.keys(townMeta.caughtFish).length,
-    [townMeta.caughtFish]
+    () => getCanonicalUniqueFishCount(townMeta),
+    [townMeta]
   );
 
   const totalPantryCount = useMemo(

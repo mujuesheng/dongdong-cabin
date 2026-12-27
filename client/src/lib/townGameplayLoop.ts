@@ -14,6 +14,7 @@
 
 import { EDITION } from './editionConfig';
 import {
+  getCanonicalUniqueFishCount,
   getTownHoneyCoins,
   loadTownMeta,
   tryAddTownHoneyCoins,
@@ -1376,6 +1377,15 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   const count = st.dishPantry[recipeId] ?? 0;
   if (count <= 0) return { ok: false };
 
+  const prevSt: GameplayLoopState = {
+    ...st,
+    dishPantry: { ...st.dishPantry },
+    builtProjects: [...st.builtProjects],
+    claimedChapters: [...st.claimedChapters],
+    dailyLoopCategories: [...(st.dailyLoopCategories ?? [])],
+    dailyComboClaimedTiers: [...(st.dailyComboClaimedTiers ?? [])],
+  };
+
   const wasPrevFromCookedPantry = Boolean(st.equippedMealFromCookedPantry);
   const cookStateBefore = loadCookingState();
   const newRecipeCookedCount = cookStateBefore.cookedPantry?.[recipeId] ?? 0;
@@ -1391,7 +1401,7 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
   st.equippedMealFromCookedPantry = nextFromCookedPantry;
-  if (prevRecipeId !== recipe.id) {
+  if (!prevRecipeId && !prevSt.equippedMealBuffId) {
     st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
   }
   st.lastMealEquippedDate = getLoopLocalDateKey();
@@ -1399,25 +1409,31 @@ export function equipDungeonMealFromPantry(recipeId: string): {
     return { ok: false };
   }
 
-  if (nextFromCookedPantry) {
-    decrementCookedPantryCount(recipeId, 1);
-  }
-  if (prevRecipeId && wasPrevFromCookedPantry) {
-    const cookState = loadCookingState();
-    const maxAllowed = st.dishPantry[prevRecipeId] ?? 0;
-    const restoredCount = Math.min(maxAllowed, (cookState.cookedPantry?.[prevRecipeId] ?? 0) + 1);
+  if (nextFromCookedPantry || (prevRecipeId && wasPrevFromCookedPantry)) {
     const nextCookedPantry: Record<string, number> = {
-      ...(cookState.cookedPantry ?? {}),
+      ...(cookStateBefore.cookedPantry ?? {}),
     };
-    if (restoredCount > 0) {
-      nextCookedPantry[prevRecipeId] = restoredCount;
-    } else {
-      delete nextCookedPantry[prevRecipeId];
+    if (nextFromCookedPantry) {
+      const decCount = Math.max(0, (nextCookedPantry[recipeId] ?? 0) - 1);
+      if (decCount > 0) {
+        nextCookedPantry[recipeId] = decCount;
+      } else {
+        delete nextCookedPantry[recipeId];
+      }
     }
-    saveCookingState({
-      ...cookState,
-      cookedPantry: nextCookedPantry,
-    });
+    if (prevRecipeId && wasPrevFromCookedPantry) {
+      const maxAllowed = st.dishPantry[prevRecipeId] ?? 0;
+      const restoredCount = Math.min(maxAllowed, (nextCookedPantry[prevRecipeId] ?? 0) + 1);
+      if (restoredCount > 0) {
+        nextCookedPantry[prevRecipeId] = restoredCount;
+      } else {
+        delete nextCookedPantry[prevRecipeId];
+      }
+    }
+    if (!saveCookingState({ ...cookStateBefore, cookedPantry: nextCookedPantry })) {
+      saveGameplayLoopState(prevSt);
+      return { ok: false };
+    }
   }
   return { ok: true, buff, recipeName: recipe.name };
 }
@@ -1870,7 +1886,7 @@ export function getDynamicFriendCongratLine(
   const hallAttunedCount = readHallOfGodsAttunedCount();
   const dungeonClears = loadDungeonClearRecords().length;
   const townMeta = loadTownMeta();
-  const uniqueFishCount = Object.values(townMeta.caughtFish).filter((n) => n > 0).length;
+  const uniqueFishCount = getCanonicalUniqueFishCount(townMeta);
 
   if (st.builtProjects.includes('furry_golden_monument')) {
     return `刚才路过庭院中央的「福瑞荣耀金像」，在日光下熠熠生辉太有排面了——${playerName}真是小镇当之无愧的传奇。`;
