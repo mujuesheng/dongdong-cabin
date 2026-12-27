@@ -1536,6 +1536,108 @@ export function FurrySpaceInvadersModal({
 
   useVisibilityPause(pauseIfPlaying, open);
 
+  const maybeDropPowerUp = useCallback(
+    (enemy: Enemy, guaranteed = false) => {
+      const s = stateRef.current;
+      if (s.drops.length >= 4) return;
+      const baseChance =
+        enemy.kind === 'cruiser'
+          ? 0.45
+          : enemy.kind === 'phantom'
+            ? 0.24
+            : enemy.kind === 'bee'
+              ? 0.16
+              : 0.14;
+      if (!guaranteed && Math.random() > baseChance) return;
+      const kind = rollPowerUpKind(s.shotLevel, s.hasShield, s.wingmen);
+      s.drops.push({
+        id: allocId(),
+        kind,
+        x: clamp(enemy.x, 36, CANVAS_W - 36),
+        y: clamp(enemy.y, 36, CANVAS_H - 120),
+        vy: 94,
+        age: 0,
+      });
+    },
+    [allocId]
+  );
+
+  const handleEnemyDefeated = useCallback(
+    (enemy: Enemy) => {
+      const s = stateRef.current;
+      s.combo += 1;
+      s.maxCombo = Math.max(s.maxCombo, s.combo);
+      s.comboDecayTimer = 3.2;
+      const mult = s.combo >= 14 ? 3 : s.combo >= 6 ? 2 : 1;
+      const gained = enemy.points * mult;
+      s.score += gained;
+
+      if (enemy.kind === 'boss') {
+        playSfx('unlock');
+        triggerShake(11, 0.48);
+        s.flashAlpha = 0.55;
+        s.flashColor = '#fde047';
+        spawnPixelfx('weaponExplosion', enemy.x, enemy.y, '#ef4444', '#fde047', 1.8, 0.55);
+        spawnPixelfx('magicNova', enemy.x - 56, enemy.y + 8, '#a855f7', '#f8fafc', 1.4, 0.48);
+        spawnPixelfx('weaponExplosion', enemy.x + 56, enemy.y + 8, '#f97316', '#fef08a', 1.4, 0.48);
+        spawnSparks(enemy.x, enemy.y, ['#ef4444', '#facc15', '#c084fc', '#38bdf8', '#ffffff'], 34, 1.5);
+        emitKoiExplosion(s.koiParticles, enemy.x, enemy.y, '#ef4444', 1.85);
+        emitKoiExplosion(s.koiParticles, enemy.x - 56, enemy.y + 8, '#a855f7', 1.25);
+        emitKoiExplosion(s.koiParticles, enemy.x + 56, enemy.y + 8, '#f97316', 1.25);
+        emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 34);
+        spawnFloater(enemy.x, enemy.y, `★ BOSS击破 +${gained}`, '#fef08a', 1.3);
+        // Clear all boss bullets on defeat!
+        for (const b of s.enemyBullets) {
+          spawnSparks(b.x, b.y, ['#fde047', '#ffffff'], 2, 0.55);
+        }
+        s.enemyBullets = [];
+      } else {
+        playSfx('hit');
+        const outer =
+          enemy.kind === 'cruiser'
+            ? '#a855f7'
+            : enemy.kind === 'phantom'
+              ? '#38bdf8'
+              : enemy.kind === 'bee'
+                ? '#f59e0b'
+                : '#10b981';
+        spawnPixelfx(
+          'weaponExplosion',
+          enemy.x,
+          enemy.y,
+          outer,
+          '#fef08a',
+          enemy.kind === 'cruiser' ? 1.25 : 0.9,
+          0.32
+        );
+        spawnSparks(enemy.x, enemy.y, [outer, '#fde047', '#ffffff'], enemy.kind === 'cruiser' ? 14 : 8, 1.0);
+        emitKoiExplosion(
+          s.koiParticles,
+          enemy.x,
+          enemy.y,
+          outer,
+          enemy.kind === 'cruiser' ? 1.3 : 0.9
+        );
+        emitKoiBurst(s.koiParticles, enemy.x, enemy.y, outer, {
+          kind: 'crystalShard',
+          coreColor: '#fef08a',
+          count: enemy.kind === 'cruiser' ? 12 : 7,
+          speed: 145,
+          gravity: 40,
+          ringRadius: enemy.kind === 'cruiser' ? 28 : 18,
+          withPaw: s.combo >= 8 && s.combo % 4 === 0,
+        });
+        if (enemy.kind === 'cruiser') {
+          triggerShake(4, 0.16);
+          spawnFloater(enemy.x, enemy.y - 8, `+${gained}`, '#e9d5ff', 1.05);
+        }
+        maybeDropPowerUp(enemy, false);
+      }
+      updateBestIfNeeded(s.score, s.waveNumber);
+    },
+    [maybeDropPowerUp, playSfx, spawnFloater, spawnPixelfx, spawnSparks, triggerShake, updateBestIfNeeded]
+  );
+
   const triggerSmartBomb = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== 'playing' || s.bombs <= 0) return;
@@ -1589,22 +1691,7 @@ export function FurrySpaceInvadersModal({
         0.34
       );
       if (enemy.hp <= 0) {
-        s.combo += 1;
-        s.maxCombo = Math.max(s.maxCombo, s.combo);
-        s.comboDecayTimer = 3.2;
-        const mult = s.combo >= 14 ? 3 : s.combo >= 6 ? 2 : 1;
-        s.score += enemy.points * mult;
-        spawnSparks(enemy.x, enemy.y, ['#fde047', '#38bdf8', '#f472b6', '#ffffff'], 12, 1.15);
-        emitKoiExplosion(
-          s.koiParticles,
-          enemy.x,
-          enemy.y,
-          enemy.kind === 'boss' ? '#ef4444' : '#38bdf8',
-          enemy.kind === 'boss' ? 1.7 : 0.95
-        );
-        if (enemy.kind === 'boss') {
-          emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 32);
-        }
+        handleEnemyDefeated(enemy);
       } else {
         if (enemy.kind === 'boss') {
           emitKoiElectricHit(s.koiParticles, enemy.x, enemy.y, '#38bdf8', 8);
@@ -1615,7 +1702,7 @@ export function FurrySpaceInvadersModal({
     s.enemies = survivors;
     updateBestIfNeeded(s.score, s.waveNumber);
     syncHudNow();
-  }, [playSfx, spawnFloater, spawnPixelfx, spawnSparks, syncHudNow, triggerShake, updateBestIfNeeded]);
+  }, [handleEnemyDefeated, playSfx, spawnFloater, spawnPixelfx, spawnSparks, syncHudNow, triggerShake, updateBestIfNeeded]);
 
   // Reset modal preview whenever opened
   useEffect(() => {
@@ -1822,29 +1909,6 @@ export function FurrySpaceInvadersModal({
       s.enemyBullets.push({ x, y, vx, vy, r, ringColor, coreColor, age: 0 });
     };
 
-    const maybeDropPowerUp = (enemy: Enemy, guaranteed = false) => {
-      const s = stateRef.current;
-      if (s.drops.length >= 4) return;
-      const baseChance =
-        enemy.kind === 'cruiser'
-          ? 0.45
-          : enemy.kind === 'phantom'
-            ? 0.24
-            : enemy.kind === 'bee'
-              ? 0.16
-              : 0.14;
-      if (!guaranteed && Math.random() > baseChance) return;
-      const kind = rollPowerUpKind(s.shotLevel, s.hasShield, s.wingmen);
-      s.drops.push({
-        id: allocId(),
-        kind,
-        x: clamp(enemy.x, 36, CANVAS_W - 36),
-        y: clamp(enemy.y, 36, CANVAS_H - 120),
-        vy: 94,
-        age: 0,
-      });
-    };
-
     const applyPowerUp = (drop: PowerUpDrop) => {
       const s = stateRef.current;
       const meta = POWERUP_META[drop.kind];
@@ -1966,79 +2030,6 @@ export function FurrySpaceInvadersModal({
         updateBestIfNeeded(s.score, s.waveNumber);
       }
       syncHudNow();
-    };
-
-    const handleEnemyDefeated = (enemy: Enemy) => {
-      const s = stateRef.current;
-      s.combo += 1;
-      s.maxCombo = Math.max(s.maxCombo, s.combo);
-      s.comboDecayTimer = 3.2;
-      const mult = s.combo >= 14 ? 3 : s.combo >= 6 ? 2 : 1;
-      const gained = enemy.points * mult;
-      s.score += gained;
-
-      if (enemy.kind === 'boss') {
-        playSfx('unlock');
-        triggerShake(11, 0.48);
-        s.flashAlpha = 0.55;
-        s.flashColor = '#fde047';
-        spawnPixelfx('weaponExplosion', enemy.x, enemy.y, '#ef4444', '#fde047', 1.8, 0.55);
-        spawnPixelfx('magicNova', enemy.x - 56, enemy.y + 8, '#a855f7', '#f8fafc', 1.4, 0.48);
-        spawnPixelfx('weaponExplosion', enemy.x + 56, enemy.y + 8, '#f97316', '#fef08a', 1.4, 0.48);
-        spawnSparks(enemy.x, enemy.y, ['#ef4444', '#facc15', '#c084fc', '#38bdf8', '#ffffff'], 34, 1.5);
-        emitKoiExplosion(s.koiParticles, enemy.x, enemy.y, '#ef4444', 1.85);
-        emitKoiExplosion(s.koiParticles, enemy.x - 56, enemy.y + 8, '#a855f7', 1.25);
-        emitKoiExplosion(s.koiParticles, enemy.x + 56, enemy.y + 8, '#f97316', 1.25);
-        emitKoiVictoryShower(s.koiParticles, enemy.x, enemy.y, 34);
-        spawnFloater(enemy.x, enemy.y, `★ BOSS击破 +${gained}`, '#fef08a', 1.3);
-        // Clear all boss bullets on defeat!
-        for (const b of s.enemyBullets) {
-          spawnSparks(b.x, b.y, ['#fde047', '#ffffff'], 2, 0.55);
-        }
-        s.enemyBullets = [];
-      } else {
-        playSfx('hit');
-        const outer =
-          enemy.kind === 'cruiser'
-            ? '#a855f7'
-            : enemy.kind === 'phantom'
-              ? '#38bdf8'
-              : enemy.kind === 'bee'
-                ? '#f59e0b'
-                : '#10b981';
-        spawnPixelfx(
-          'weaponExplosion',
-          enemy.x,
-          enemy.y,
-          outer,
-          '#fef08a',
-          enemy.kind === 'cruiser' ? 1.25 : 0.9,
-          0.32
-        );
-        spawnSparks(enemy.x, enemy.y, [outer, '#fde047', '#ffffff'], enemy.kind === 'cruiser' ? 14 : 8, 1.0);
-        emitKoiExplosion(
-          s.koiParticles,
-          enemy.x,
-          enemy.y,
-          outer,
-          enemy.kind === 'cruiser' ? 1.3 : 0.9
-        );
-        emitKoiBurst(s.koiParticles, enemy.x, enemy.y, outer, {
-          kind: 'crystalShard',
-          coreColor: '#fef08a',
-          count: enemy.kind === 'cruiser' ? 12 : 7,
-          speed: 145,
-          gravity: 40,
-          ringRadius: enemy.kind === 'cruiser' ? 28 : 18,
-          withPaw: s.combo >= 8 && s.combo % 4 === 0,
-        });
-        if (enemy.kind === 'cruiser') {
-          triggerShake(4, 0.16);
-          spawnFloater(enemy.x, enemy.y - 8, `+${gained}`, '#e9d5ff', 1.05);
-        }
-        maybeDropPowerUp(enemy, false);
-      }
-      updateBestIfNeeded(s.score, s.waveNumber);
     };
 
     const firePlayerWeapons = (nowSec: number) => {
@@ -2579,6 +2570,7 @@ export function FurrySpaceInvadersModal({
         let consumed = false;
         for (let i = s.enemies.length - 1; i >= 0; i--) {
           const e = s.enemies[i];
+          if (e.y + e.h * 0.5 < 0) continue;
           if (b.piercing && b.hitIds?.has(e.id)) continue;
 
           if (
@@ -2971,7 +2963,9 @@ export function FurrySpaceInvadersModal({
     open,
     character,
     allocId,
+    handleEnemyDefeated,
     loadWave,
+    maybeDropPowerUp,
     playSfx,
     spawnFloater,
     spawnPixelfx,

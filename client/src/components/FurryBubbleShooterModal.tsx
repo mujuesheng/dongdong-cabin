@@ -1369,6 +1369,9 @@ export function FurryBubbleShooterModal({
     const s = stateRef.current;
     if (s.phase !== 'playing' || s.shot !== null) return;
 
+    // Finish any in-flight ceiling-drop lerp immediately so visuals and grid snap stay aligned
+    s.ceilingY = s.targetCeilingY;
+
     const muzzleDist = 34;
     const sx = CANNON_X + Math.cos(s.aimAngle) * muzzleDist;
     const sy = CANNON_Y + Math.sin(s.aimAngle) * muzzleDist;
@@ -1693,7 +1696,7 @@ export function FurryBubbleShooterModal({
           }
           if (!valid) continue;
 
-          const center = getCellCenter(r, c, s.parityOffset, s.ceilingY);
+          const center = getCellCenter(r, c, s.parityOffset, s.targetCeilingY);
           const dx = center.x - shot.x;
           const dy = center.y - shot.y;
           const dSq = dx * dx + dy * dy;
@@ -1713,7 +1716,7 @@ export function FurryBubbleShooterModal({
       s.grid[bestR][bestC] = shot.color;
       s.shot = null;
 
-      const snapCenter = getCellCenter(bestR, bestC, s.parityOffset, s.ceilingY);
+      const snapCenter = getCellCenter(bestR, bestC, s.parityOffset, s.targetCeilingY);
       const colorMeta = BUBBLE_COLORS[shot.color];
 
       // 1. Connected same-color cluster BFS
@@ -1762,7 +1765,7 @@ export function FurryBubbleShooterModal({
         for (let i = 0; i < cluster.length; i++) {
           const cell = cluster[i];
           s.grid[cell.r][cell.c] = null;
-          const pos = getCellCenter(cell.r, cell.c, s.parityOffset, s.ceilingY);
+          const pos = getCellCenter(cell.r, cell.c, s.parityOffset, s.targetCeilingY);
           sumX += pos.x;
           sumY += pos.y;
 
@@ -1873,7 +1876,7 @@ export function FurryBubbleShooterModal({
             const colVal = s.grid[r][c];
             if (colVal === null) continue;
             if (!anchored.has(`${r},${c}`)) {
-              const pos = getCellCenter(r, c, s.parityOffset, s.ceilingY);
+              const pos = getCellCenter(r, c, s.parityOffset, s.targetCeilingY);
               detached.push({ x: pos.x, y: pos.y, color: colVal });
               s.grid[r][c] = null;
             }
@@ -2117,9 +2120,9 @@ export function FurryBubbleShooterModal({
           points.push({ x: px, y: py });
         }
 
-        if (py <= s.ceilingY + BUBBLE_R) {
-          points.push({ x: px, y: s.ceilingY + BUBBLE_R });
-          return { points, endX: px, endY: s.ceilingY + BUBBLE_R };
+        if (py <= s.targetCeilingY + BUBBLE_R) {
+          points.push({ x: px, y: s.targetCeilingY + BUBBLE_R });
+          return { points, endX: px, endY: s.targetCeilingY + BUBBLE_R };
         }
 
         let hit = false;
@@ -2127,7 +2130,7 @@ export function FurryBubbleShooterModal({
           const cols = colsForRow(r, s.parityOffset);
           for (let c = 0; c < cols; c++) {
             if (s.grid[r][c] === null) continue;
-            const center = getCellCenter(r, c, s.parityOffset, s.ceilingY);
+            const center = getCellCenter(r, c, s.parityOffset, s.targetCeilingY);
             const dx = px - center.x;
             const dy = py - center.y;
             if (dx * dx + dy * dy <= COLLIDE_DIST * COLLIDE_DIST) {
@@ -2269,8 +2272,8 @@ export function FurryBubbleShooterModal({
           }
 
           // Top Ceiling Hit
-          if (shot.y <= s.ceilingY + BUBBLE_R) {
-            shot.y = s.ceilingY + BUBBLE_R;
+          if (shot.y <= s.targetCeilingY + BUBBLE_R) {
+            shot.y = s.targetCeilingY + BUBBLE_R;
             snapProjectileToGrid(s, shot);
             snapped = true;
             break;
@@ -2282,7 +2285,7 @@ export function FurryBubbleShooterModal({
             const cols = colsForRow(r, s.parityOffset);
             for (let c = 0; c < cols; c++) {
               if (s.grid[r][c] === null) continue;
-              const center = getCellCenter(r, c, s.parityOffset, s.ceilingY);
+              const center = getCellCenter(r, c, s.parityOffset, s.targetCeilingY);
               const dx = shot.x - center.x;
               const dy = shot.y - center.y;
               if (dx * dx + dy * dy <= COLLIDE_DIST * COLLIDE_DIST) {

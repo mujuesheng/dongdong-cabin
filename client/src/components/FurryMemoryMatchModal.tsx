@@ -879,6 +879,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
   const mismatchTimerRef = useRef<number | null>(null);
   const mismatchUidsRef = useRef<string[]>([]);
+  const busyRef = useRef<boolean>(false);
+  const selectedUidsRef = useRef<string[]>([]);
+  const cardsRef = useRef<MemoryCard[]>(cards);
   const peekTimerRef = useRef<number | null>(null);
   const peekCountdownRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
@@ -964,8 +967,12 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       clearPendingTimers();
       victorySettledRef.current = false;
       const cfg = DIFFICULTY_MAP[targetDiffId];
+      const freshDeck = buildDeck(cfg);
+      cardsRef.current = freshDeck;
+      selectedUidsRef.current = [];
+      busyRef.current = false;
       setDifficultyId(targetDiffId);
-      setCards(buildDeck(cfg));
+      setCards(freshDeck);
       setStatus('ready');
       setSelectedUids([]);
       mismatchUidsRef.current = [];
@@ -995,16 +1002,18 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       clearPendingTimers();
       setIsPeeking(false);
       setPeekMsLeft(0);
+      busyRef.current = false;
       setIsBusy(false);
       const pendingMismatch = mismatchUidsRef.current;
       if (pendingMismatch.length > 0) {
         mismatchUidsRef.current = [];
         setMismatchUids([]);
-        setCards((prevCards) =>
-          prevCards.map((c) =>
-            pendingMismatch.includes(c.uid) && !c.matched ? { ...c, flipped: false } : c
-          )
+        const resetCards = cardsRef.current.map((c) =>
+          pendingMismatch.includes(c.uid) && !c.matched ? { ...c, flipped: false } : c
         );
+        cardsRef.current = resetCards;
+        setCards(resetCards);
+        selectedUidsRef.current = [];
         setSelectedUids([]);
       }
     }
@@ -1038,8 +1047,9 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   }, [open, status, isTabHidden]);
 
   const handleActivatePeek = useCallback(() => {
-    if (status === 'won' || isBusy || isPeeking || peekCharges <= 0) return;
+    if (status === 'won' || busyRef.current || isBusy || isPeeking || peekCharges <= 0) return;
 
+    busyRef.current = true;
     soundEngine.playDoorOpen();
     if (status === 'ready') {
       setStatus('playing');
@@ -1067,6 +1077,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       window.clearTimeout(peekTimerRef.current);
     }
     peekTimerRef.current = window.setTimeout(() => {
+      busyRef.current = false;
       setIsPeeking(false);
       setPeekMsLeft(0);
       if (peekCountdownRef.current !== null) {
@@ -1140,11 +1151,13 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
   const handleCardClick = useCallback(
     (cardUid: string) => {
-      if (status === 'won' || isBusy || isPeeking) return;
+      if (status === 'won' || busyRef.current || isBusy || isPeeking) return;
 
-      const target = cards.find((c) => c.uid === cardUid);
+      const currentCards = cardsRef.current;
+      const currentSelected = selectedUidsRef.current;
+      const target = currentCards.find((c) => c.uid === cardUid);
       if (!target || target.matched || target.flipped) return;
-      if (selectedUids.includes(cardUid)) return;
+      if (currentSelected.includes(cardUid)) return;
 
       if (status === 'ready') {
         setStatus('playing');
@@ -1153,24 +1166,29 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       soundEngine.playClick();
 
       // Flip this card face-up
-      const flippedCards = cards.map((c) =>
+      const flippedCards = currentCards.map((c) =>
         c.uid === cardUid ? { ...c, flipped: true } : c
       );
+      cardsRef.current = flippedCards;
       setCards(flippedCards);
 
       // First card of the pair
-      if (selectedUids.length === 0) {
+      if (currentSelected.length === 0) {
+        selectedUidsRef.current = [cardUid];
         setSelectedUids([cardUid]);
         return;
       }
 
-      // Second card of the pair
-      const firstUid = selectedUids[0];
+      // Second card of the pair — synchronously lock before resolution
+      const firstUid = currentSelected[0];
       const firstCard = flippedCards.find((c) => c.uid === firstUid);
       if (!firstCard) {
+        selectedUidsRef.current = [cardUid];
         setSelectedUids([cardUid]);
         return;
       }
+
+      busyRef.current = true;
 
       const nextMoves = moves + 1;
       setMoves(nextMoves);
@@ -1183,6 +1201,15 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         const gainedPoints = Math.round(100 * mult);
         const nextScore = score + gainedPoints;
         const nextMatchedPairs = matchedPairs + 1;
+
+        const updatedDeck = flippedCards.map((c) =>
+          c.uid === firstUid || c.uid === cardUid
+            ? { ...c, flipped: true, matched: true, justMatched: true }
+            : { ...c, justMatched: false }
+        );
+        cardsRef.current = updatedDeck;
+        selectedUidsRef.current = [];
+        setCards(updatedDeck);
 
         setStreak(nextStreak);
         setMaxStreak(nextMaxStreak);
@@ -1212,25 +1239,22 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
           });
         }
 
-        const updatedDeck = flippedCards.map((c) =>
-          c.uid === firstUid || c.uid === cardUid
-            ? { ...c, flipped: true, matched: true, justMatched: true }
-            : { ...c, justMatched: false }
-        );
-        setCards(updatedDeck);
-
         if (matchPulseTimerRef.current !== null) {
           window.clearTimeout(matchPulseTimerRef.current);
         }
         matchPulseTimerRef.current = window.setTimeout(() => {
-          setCards((prev) => prev.map((c) => (c.justMatched ? { ...c, justMatched: false } : c)));
+          const clearedPulse = cardsRef.current.map((c) =>
+            c.justMatched ? { ...c, justMatched: false } : c
+          );
+          cardsRef.current = clearedPulse;
+          setCards(clearedPulse);
           matchPulseTimerRef.current = null;
         }, 700);
 
         if (nextMatchedPairs >= difficulty.pairs) {
           if (victorySettledRef.current) return;
           victorySettledRef.current = true;
-          // BOARD CLEARED!
+          // BOARD CLEARED! Keep busyRef locked until next startBoard
           soundEngine.playSecretUnlock();
           setStatus('won');
           koiRef.current?.victoryShower(0.32, 0.72, 28);
@@ -1287,6 +1311,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
             isNewBestStars,
           });
         } else {
+          busyRef.current = false;
           if (nextStreak >= 3) {
             soundEngine.playHeal();
             showFeedback(
@@ -1310,6 +1335,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       } else {
         // MISMATCH
         setStreak(0);
+        selectedUidsRef.current = [firstUid, cardUid];
         setSelectedUids([firstUid, cardUid]);
         mismatchUidsRef.current = [firstUid, cardUid];
         setMismatchUids([firstUid, cardUid]);
@@ -1318,15 +1344,23 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         emitCardBurst(firstUid, '#94a3b8', { kind: 'ember', count: 6, speed: 68 });
         emitCardBurst(cardUid, '#94a3b8', { kind: 'ember', count: 6, speed: 68 });
 
+        if (mismatchTimerRef.current !== null) {
+          window.clearTimeout(mismatchTimerRef.current);
+          mismatchTimerRef.current = null;
+        }
         mismatchTimerRef.current = window.setTimeout(() => {
-          setCards((prev) =>
-            prev.map((c) =>
-              c.uid === firstUid || c.uid === cardUid ? { ...c, flipped: false } : c
-            )
+          const flippedBack = cardsRef.current.map((c) =>
+            (c.uid === firstUid || c.uid === cardUid) && !c.matched
+              ? { ...c, flipped: false }
+              : c
           );
+          cardsRef.current = flippedBack;
+          setCards(flippedBack);
+          selectedUidsRef.current = [];
           setSelectedUids([]);
           mismatchUidsRef.current = [];
           setMismatchUids([]);
+          busyRef.current = false;
           setIsBusy(false);
           mismatchTimerRef.current = null;
         }, MISMATCH_DELAY_MS);
@@ -1336,8 +1370,6 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       status,
       isBusy,
       isPeeking,
-      cards,
-      selectedUids,
       moves,
       streak,
       maxStreak,

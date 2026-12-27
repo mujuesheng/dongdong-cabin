@@ -1168,20 +1168,28 @@ function decideAiPlay(params: {
       return null;
     }
 
-    // In Parlor/Champion, avoid breaking a bomb just to play a single/pair unless enemy <= 4 cards
+    // In Parlor/Champion, avoid breaking a bomb or rocket just to play a single/pair unless enemy <= 4 cards
     if (arena !== 'teahouse' && minEnemyCards > 4) {
       const byRank = groupByRank(hand);
+      const hasRocket = byRank.has(16) && byRank.has(17);
       const nonBreaking = normalPlays.find((c) => {
+        if (
+          hasRocket &&
+          c.eval.type === 'single' &&
+          (c.eval.mainRank === 16 || c.eval.mainRank === 17)
+        ) {
+          return false;
+        }
         if (c.eval.type === 'single' || c.eval.type === 'pair') {
           return (byRank.get(c.eval.mainRank)?.length ?? 0) < 4;
         }
         return true;
       });
       if (nonBreaking) return nonBreaking;
-      return null;
+      // Fall through to bombPlays evaluation instead of breaking bomb/rocket or immediately passing
+    } else {
+      return first;
     }
-
-    return first;
   }
 
   // Only Bomb / Rocket options remain

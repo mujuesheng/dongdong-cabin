@@ -7,7 +7,7 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
 
 // ---------------------------------------------------------------------------
 // 1. Types & Constants
@@ -614,7 +614,26 @@ export function performPetCareAction(
   }
 
   if (action.cost > 0) {
-    addTownHoneyCoins(-action.cost);
+    const spendRes = tryAddTownHoneyCoins(-action.cost);
+    if (!spendRes.ok) {
+      trySavePetBondState(currentState);
+      return {
+        ok: false,
+        reason: 'save_failed',
+        action,
+        state: currentState,
+        levelInfo: currentLevelInfo,
+        prevLevel: currentLevelInfo.level,
+        leveledUp: false,
+        levelsGained: 0,
+        xpGained: 0,
+        coinsSpent: 0,
+        levelUpGiftCoins: 0,
+        coinsLeft: spendRes.coins,
+        usedDailyFreeBrush: false,
+        reactionLine: '钱包存档写入失败，未扣除蜜罐币，请稍后重试～',
+      };
+    }
   }
   if (levelUpGiftCoins > 0) {
     addTownHoneyCoins(levelUpGiftCoins);

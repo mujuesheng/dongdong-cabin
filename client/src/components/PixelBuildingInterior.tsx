@@ -114,20 +114,83 @@ function getLocalDateKey(now = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+const TAVERN_COMM_STORAGE_KEY = 'dongdong_tavern_comm_v1';
+const LEGACY_TAVERN_COMM_DATE_PREFIX = 'dongdong_tavern_comm_';
+const LEGACY_TAVERN_COMM_DATE_RE = /^dongdong_tavern_comm_\d{4}-\d{2}-\d{2}$/;
+
 const sessionClaimedCommissions = new Set<string>();
+
+function cleanupLegacyTavernCommKeys(preserveDateKey?: string): void {
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (
+        key &&
+        key !== TAVERN_COMM_STORAGE_KEY &&
+        LEGACY_TAVERN_COMM_DATE_RE.test(key) &&
+        (!preserveDateKey || key !== `${LEGACY_TAVERN_COMM_DATE_PREFIX}${preserveDateKey}`)
+      ) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore storage cleanup errors
+  }
+}
 
 function readClaimedCommissionsForDay(todayKey: string): Record<string, boolean> {
   const result: Record<string, boolean> = {};
   try {
-    const raw = localStorage.getItem(`dongdong_tavern_comm_${todayKey}`);
+    const raw = localStorage.getItem(TAVERN_COMM_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-          if (v) result[k] = true;
+        const rec = parsed as { date?: unknown; claimed?: unknown };
+        if (
+          rec.date === todayKey &&
+          rec.claimed &&
+          typeof rec.claimed === 'object' &&
+          !Array.isArray(rec.claimed)
+        ) {
+          for (const [k, v] of Object.entries(rec.claimed as Record<string, unknown>)) {
+            if (v) result[k] = true;
+          }
         }
       }
     }
+
+    // Migrate today's legacy date-suffixed key if present
+    const legacyTodayKey = `${LEGACY_TAVERN_COMM_DATE_PREFIX}${todayKey}`;
+    const legacyRaw = localStorage.getItem(legacyTodayKey);
+    if (legacyRaw) {
+      try {
+        const parsedLegacy: unknown = JSON.parse(legacyRaw);
+        if (parsedLegacy && typeof parsedLegacy === 'object' && !Array.isArray(parsedLegacy)) {
+          for (const [k, v] of Object.entries(parsedLegacy as Record<string, unknown>)) {
+            if (v) result[k] = true;
+          }
+        }
+      } catch {
+        // ignore malformed legacy value
+      }
+      try {
+        if (Object.keys(result).length > 0) {
+          localStorage.setItem(
+            TAVERN_COMM_STORAGE_KEY,
+            JSON.stringify({ date: todayKey, claimed: result })
+          );
+        }
+        localStorage.removeItem(legacyTodayKey);
+      } catch {
+        // Keep legacy key until write succeeds
+      }
+    }
+
+    cleanupLegacyTavernCommKeys(todayKey);
   } catch {
     // ignore storage read failure
   }
@@ -2583,7 +2646,6 @@ export function PixelBuildingInterior({
                             ) {
                               return;
                             }
-                            const storageKey = `dongdong_tavern_comm_${todayKey}`;
                             const freshMap = readClaimedCommissionsForDay(todayKey);
                             if (freshMap[c.id]) {
                               setClaimedCommissions((prev) => ({ ...prev, ...freshMap }));
@@ -2593,7 +2655,11 @@ export function PixelBuildingInterior({
                             const nextMap = { ...freshMap, [c.id]: true };
                             let persisted = false;
                             try {
-                              localStorage.setItem(storageKey, JSON.stringify(nextMap));
+                              localStorage.setItem(
+                                TAVERN_COMM_STORAGE_KEY,
+                                JSON.stringify({ date: todayKey, claimed: nextMap })
+                              );
+                              cleanupLegacyTavernCommKeys();
                               persisted = true;
                             } catch {
                               persisted = false;

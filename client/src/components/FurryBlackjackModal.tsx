@@ -1129,50 +1129,65 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
 
   // Player Hit (H)
   const handleHit = useCallback(() => {
-    if (phase !== 'player_turn' || actionLockedRef.current) return;
+    if (roundRef.current.phase !== 'player_turn' || actionLockedRef.current) return;
     soundEngine.playClick();
     koiRef.current?.burst(0.5, 0.68, '#38bdf8', { count: 8, kind: 'starGlint' });
+
+    const currentBet = roundRef.current.activeBet;
+    const currentDealerHand = roundRef.current.dealerHand;
     const newCard = drawCard();
-    const nextHand = [...playerHand, newCard];
+    const nextHand = [...roundRef.current.playerHand, newCard];
+    roundRef.current.playerHand = nextHand;
     setPlayerHand(nextHand);
 
     const pEval = evaluateHand(nextHand);
-    const dEval = evaluateHand(dealerHand);
+    const dEval = evaluateHand(currentDealerHand);
 
     if (pEval.isBust) {
       actionLockedRef.current = true;
-      settleRound('bust', activeBet, pEval, dEval);
+      roundRef.current.phase = 'settled';
+      roundRef.current.pendingResolution = false;
+      settleRound('bust', currentBet, pEval, dEval);
     } else if (pEval.total === 21) {
       actionLockedRef.current = true;
       roundRef.current = {
         phase: 'dealer_turn',
-        activeBet,
+        activeBet: currentBet,
         playerHand: nextHand,
-        dealerHand,
+        dealerHand: currentDealerHand,
         pendingResolution: true,
       };
       setPhase('dealer_turn');
       setDealerMood('sweating');
       setDealerLine(pickLine(DEALER_LINES.playerHit21));
       scheduleTimeout(() => {
-        runDealerTurn(nextHand, dealerHand, activeBet);
+        runDealerTurn(nextHand, currentDealerHand, currentBet);
       }, 360);
     } else {
-      roundRef.current.playerHand = nextHand;
       setDealerMood('thinking');
       setDealerLine(pickLine(DEALER_LINES.playerHitSafe));
     }
-  }, [phase, drawCard, playerHand, dealerHand, activeBet, settleRound, scheduleTimeout, runDealerTurn]);
+  }, [drawCard, settleRound, scheduleTimeout, runDealerTurn]);
 
   // Player Stand (S)
   const handleStand = useCallback(() => {
-    if (phase !== 'player_turn' || actionLockedRef.current) return;
+    if (roundRef.current.phase !== 'player_turn' || actionLockedRef.current) return;
     actionLockedRef.current = true;
+    const currentBet = roundRef.current.activeBet;
+    const currentPlayerHand = roundRef.current.playerHand;
+    const currentDealerHand = roundRef.current.dealerHand;
+    roundRef.current = {
+      phase: 'dealer_turn',
+      activeBet: currentBet,
+      playerHand: currentPlayerHand,
+      dealerHand: currentDealerHand,
+      pendingResolution: true,
+    };
     soundEngine.playLampSwitch(true);
     setDealerMood('thinking');
     setDealerLine(pickLine(DEALER_LINES.playerStand));
-    runDealerTurn(playerHand, dealerHand, activeBet);
-  }, [phase, playerHand, dealerHand, activeBet, runDealerTurn]);
+    runDealerTurn(currentPlayerHand, currentDealerHand, currentBet);
+  }, [runDealerTurn]);
 
   // Player Double Down (D) — only on initial 2-card hand if balance allows
   const canDoubleDown =
@@ -1181,53 +1196,59 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     (activeBet === 0 || coins >= activeBet);
 
   const handleDoubleDown = useCallback(() => {
-    if (!canDoubleDown || actionLockedRef.current) return;
+    if (roundRef.current.phase !== 'player_turn' || actionLockedRef.current) return;
+    const currentBet = roundRef.current.activeBet;
+    const currentPlayerHand = roundRef.current.playerHand;
+    const currentDealerHand = roundRef.current.dealerHand;
+    if (currentPlayerHand.length !== 2) return;
 
-    let nextBet = activeBet;
-    if (activeBet > 0) {
+    let nextBet = currentBet;
+    if (currentBet > 0) {
       const currentBalance = getTownHoneyCoins();
-      if (currentBalance < activeBet) {
+      if (currentBalance < currentBet) {
         setCoins(currentBalance);
         return;
       }
-      const afterExtra = addTownHoneyCoins(-activeBet);
+      const afterExtra = addTownHoneyCoins(-currentBet);
       setCoins(afterExtra);
-      nextBet = activeBet * 2;
+      nextBet = currentBet * 2;
       setActiveBet(nextBet);
     }
 
     actionLockedRef.current = true;
+    const extraCard = drawCard();
+    const nextHand = [...currentPlayerHand, extraCard];
+    roundRef.current = {
+      phase: 'dealer_turn',
+      activeBet: nextBet,
+      playerHand: nextHand,
+      dealerHand: currentDealerHand,
+      pendingResolution: true,
+    };
+
     setPhase('dealer_turn');
     setIsDoubled(true);
+    setPlayerHand(nextHand);
     soundEngine.playDash();
     koiRef.current?.burst(0.5, 0.68, '#facc15', { count: 12, kind: 'starGlint', withPaw: true });
     setDealerMood('impressed');
     setDealerLine(pickLine(DEALER_LINES.playerDouble));
 
-    const extraCard = drawCard();
-    const nextHand = [...playerHand, extraCard];
-    setPlayerHand(nextHand);
-    roundRef.current = {
-      phase: 'dealer_turn',
-      activeBet: nextBet,
-      playerHand: nextHand,
-      dealerHand,
-      pendingResolution: true,
-    };
-
     const pEval = evaluateHand(nextHand);
-    const dEval = evaluateHand(dealerHand);
+    const dEval = evaluateHand(currentDealerHand);
 
     if (pEval.isBust) {
       scheduleTimeout(() => {
+        roundRef.current.phase = 'settled';
+        roundRef.current.pendingResolution = false;
         settleRound('bust', nextBet, pEval, dEval);
       }, 360);
     } else {
       scheduleTimeout(() => {
-        runDealerTurn(nextHand, dealerHand, nextBet);
+        runDealerTurn(nextHand, currentDealerHand, nextBet);
       }, 420);
     }
-  }, [canDoubleDown, activeBet, drawCard, playerHand, dealerHand, scheduleTimeout, settleRound, runDealerTurn]);
+  }, [drawCard, scheduleTimeout, settleRound, runDealerTurn]);
 
   const handleSelectStake = useCallback(
     (amount: number) => {

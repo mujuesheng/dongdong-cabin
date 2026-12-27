@@ -107,10 +107,17 @@ function cleanupUploadedFiles(files) {
   }
 }
 
+function normalizeFileType(fileType) {
+  if (fileType === 'document') return 'word';
+  if (fileType === 'presentation') return 'ppt';
+  return fileType || 'other';
+}
+
 function formatResource(row) {
   if (!row) return null;
   return {
     ...row,
+    file_type: normalizeFileType(row.file_type),
     is_public: Boolean(row.is_public),
     is_inline_asset: Boolean(row.is_inline_asset),
     view_url: `/api/resources/${row.id}/view`,
@@ -157,8 +164,15 @@ router.get('/', (req, res) => {
   }
 
   if (type && type !== 'all') {
-    where.push('r.file_type = ?');
-    params.push(String(type));
+    const normalizedType = normalizeFileType(String(type));
+    if (normalizedType === 'word') {
+      where.push("r.file_type IN ('word', 'document')");
+    } else if (normalizedType === 'ppt') {
+      where.push("r.file_type IN ('ppt', 'presentation')");
+    } else {
+      where.push('r.file_type = ?');
+      params.push(normalizedType);
+    }
   }
 
   if (noteId) {

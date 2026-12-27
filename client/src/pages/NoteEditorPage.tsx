@@ -301,7 +301,7 @@ export function NoteEditorPage() {
                       await api.uploadResources(files, {
                         note_id: Number(id),
                         category_id: categoryId ? Number(categoryId) : null,
-                        is_public: isPublished,
+                        is_public: true,
                       });
                       if (!mountedRef.current || editorSessionRef.current !== session) return;
                       await refreshSettings();

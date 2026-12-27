@@ -1029,6 +1029,62 @@ function extractBalancedGroup(src: string, openIdx: number): string | null {
   return null;
 }
 
+const DOMAIN_QUALIFIER_PREDICATE_RE =
+  /(?:[<>≠≤≥∈]|\\(?:neq|ne|le|leq|leqslant|ge|geq|geqslant|lt|gt|in|notin)\b|!=|>=|<=|其中|当|where\b|for\b)/i;
+
+function stripTrailingDomainQualifier(expr: string): string {
+  let current = expr.trim();
+  while (current) {
+    let stripped = false;
+    const closeChar = current[current.length - 1];
+    if (closeChar === ')' || closeChar === '）') {
+      const openChar = closeChar === ')' ? '(' : '（';
+      let depth = 0;
+      let openIdx = -1;
+      for (let i = current.length - 1; i >= 0; i--) {
+        if (current[i] === closeChar) depth++;
+        else if (current[i] === openChar) {
+          depth--;
+          if (depth === 0) {
+            openIdx = i;
+            break;
+          }
+        }
+      }
+      if (openIdx > 0) {
+        const rawInner = current.slice(openIdx + 1, current.length - 1);
+        const inner = rawInner.replace(/\\right\s*$/, '').trim();
+        if (DOMAIN_QUALIFIER_PREDICATE_RE.test(inner)) {
+          let before = current.slice(0, openIdx).replace(/\\left\s*$/, '');
+          before = before
+            .replace(/(?:\s*(?:\\qquad|\\quad|\\enspace|\\[,;:!]|[,;，；]))+\s*$/g, '')
+            .trim();
+          if (before) {
+            current = before;
+            stripped = true;
+          }
+        }
+      }
+    }
+    if (stripped) continue;
+
+    const sepMatch = current.match(
+      /^(.*?)(?:\s*(?:\\qquad\b|\\quad\b|[,;，；]\s*\\[,;:!]|[,;，；]\s+(?=(?:其中|当|for\b|where\b))))\s*([^()]+)$/i
+    );
+    if (sepMatch) {
+      const head = sepMatch[1].trim();
+      const tail = sepMatch[2].trim();
+      if (head && tail && DOMAIN_QUALIFIER_PREDICATE_RE.test(tail)) {
+        current = head;
+        continue;
+      }
+    }
+
+    break;
+  }
+  return current;
+}
+
 function stripTrailingPunctuation(s: string): string {
   return s
     .trim()
@@ -1075,10 +1131,10 @@ export function extractCandidateAnswer(submission: string): string {
   if (boxedIdx !== -1) {
     const inner = extractBalancedGroup(trimmed, boxedIdx + '\\boxed'.length);
     if (inner !== null && inner.trim()) {
-      const cleanedBox = stripTrailingPunctuation(inner);
+      const cleanedBox = stripTrailingDomainQualifier(stripTrailingPunctuation(inner));
       const eqPos = cleanedBox.lastIndexOf('=');
       if (eqPos !== -1 && eqPos < cleanedBox.length - 1) {
-        return stripTrailingPunctuation(cleanedBox.slice(eqPos + 1));
+        return stripTrailingDomainQualifier(stripTrailingPunctuation(cleanedBox.slice(eqPos + 1)));
       }
       return cleanedBox;
     }
@@ -1097,9 +1153,10 @@ export function extractCandidateAnswer(submission: string): string {
       const mathBlocks = [...lastLine.matchAll(/\$\$?([^$]+)\$\$?/g)];
       const candidateRaw =
         mathBlocks.length > 0 ? mathBlocks[mathBlocks.length - 1][1] : lastLine;
-      const eqPos = candidateRaw.lastIndexOf('=');
-      const rhs = eqPos !== -1 ? candidateRaw.slice(eqPos + 1) : candidateRaw;
-      const cleaned = stripTrailingPunctuation(rhs);
+      const strippedRaw = stripTrailingDomainQualifier(stripTrailingPunctuation(candidateRaw));
+      const eqPos = strippedRaw.lastIndexOf('=');
+      const rhs = eqPos !== -1 ? strippedRaw.slice(eqPos + 1) : strippedRaw;
+      const cleaned = stripTrailingDomainQualifier(stripTrailingPunctuation(rhs));
       if (cleaned && parseLatexMathAst(stripConstantC(cleaned, []).cleaned)) {
         return cleaned;
       }
@@ -1119,31 +1176,30 @@ export function extractCandidateAnswer(submission: string): string {
           .filter(Boolean);
 
   if (searchPool.length > 0) {
-    const lastSeg = searchPool[searchPool.length - 1];
+    const lastSeg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[searchPool.length - 1]));
     const lastEqIdx = lastSeg.lastIndexOf('=');
     if (lastEqIdx !== -1 && lastEqIdx < lastSeg.length - 1) {
-      const rhs = stripTrailingPunctuation(lastSeg.slice(lastEqIdx + 1));
+      const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(lastSeg.slice(lastEqIdx + 1)));
       if (rhs) return rhs;
     } else {
-      const cleanedLast = stripTrailingPunctuation(lastSeg);
-      if (cleanedLast && parseLatexMathAst(cleanedLast)) {
-        return cleanedLast;
+      if (lastSeg && parseLatexMathAst(lastSeg)) {
+        return lastSeg;
       }
     }
 
     for (let i = searchPool.length - 2; i >= 0; i--) {
-      const seg = searchPool[i];
+      const seg = stripTrailingDomainQualifier(stripTrailingPunctuation(searchPool[i]));
       const eqIdx = seg.lastIndexOf('=');
       if (eqIdx !== -1 && eqIdx < seg.length - 1) {
-        const rhs = stripTrailingPunctuation(seg.slice(eqIdx + 1));
+        const rhs = stripTrailingDomainQualifier(stripTrailingPunctuation(seg.slice(eqIdx + 1)));
         if (rhs) return rhs;
       }
     }
 
     // Priority 4: last math block or last non-empty line
-    return stripTrailingPunctuation(lastSeg);
+    return lastSeg;
   }
-  return stripTrailingPunctuation(trimmed);
+  return stripTrailingDomainQualifier(stripTrailingPunctuation(trimmed));
 }
 
 function buildSamplePoints(
@@ -1212,11 +1268,11 @@ export function checkNumericEquivalence(
     };
   }
 
-  let candidateExpr = extractedRaw;
+  let candidateExpr = stripTrailingDomainQualifier(extractedRaw);
   let hasC = false;
   if (problem.evalSpec.upToConstant) {
-    const stripped = stripConstantC(extractedRaw, problem.evalSpec.vars);
-    candidateExpr = stripped.cleaned;
+    const stripped = stripConstantC(candidateExpr, problem.evalSpec.vars);
+    candidateExpr = stripTrailingDomainQualifier(stripped.cleaned);
     let hasTrailingBoxedC = false;
     const trimmedSub = submission.trim();
     const lastBoxedIdx = trimmedSub.lastIndexOf('\\boxed{');

@@ -16,6 +16,7 @@ import {
   loadTownMeta,
   recordFarmHarvest,
   saveTownMeta,
+  tryAddTownHoneyCoins,
 } from './townEconomy';
 import {
   addFreshCropStock,
@@ -404,7 +405,19 @@ export function buyAutoSprinkler(): BuySprinklerResult {
       state: current,
     };
   }
-  const coinsLeft = addTownHoneyCoins(-SPRINKLER_COST);
+  const spendRes = tryAddTownHoneyCoins(-SPRINKLER_COST);
+  if (!spendRes.ok) {
+    trySaveFarmSave(current);
+    return {
+      ok: false,
+      alreadyOwned: false,
+      insufficientCoins: false,
+      cost: SPRINKLER_COST,
+      coinsLeft: spendRes.coins,
+      state: current,
+    };
+  }
+  const coinsLeft = spendRes.coins;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('dongdong:achievement-check'));
   }
@@ -951,7 +964,21 @@ export function plantAllEmptyPlots(cropId: CropId, now: number = Date.now()): Ba
     };
   }
 
-  if (netCostDelta !== 0) {
+  if (netCostDelta > 0) {
+    const spendRes = tryAddTownHoneyCoins(-netCostDelta);
+    if (!spendRes.ok) {
+      trySaveFarmSave(current);
+      return {
+        ok: false,
+        plantedCount: 0,
+        totalCost: 0,
+        refundedCoins: 0,
+        netCost: 0,
+        state: current,
+        message: '蜜罐币钱包存档写入失败，已取消本次播种，请稍后重试。',
+      };
+    }
+  } else if (netCostDelta < 0) {
     addTownHoneyCoins(-netCostDelta);
   }
 
@@ -1221,7 +1248,7 @@ export function tickAutoFarm(nowMs: number = Date.now()): AutoFarmTickResult {
     autoHarvestedCount += 1;
     harvestedCount += 1;
     netCoinsDelta += net;
-    if (net > 0) autoEarnedCoins += net;
+    autoEarnedCoins = Math.max(0, autoEarnedCoins + net);
     if (events.length < 6) {
       events.push({
         type: 'harvested',

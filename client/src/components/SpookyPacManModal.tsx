@@ -570,14 +570,13 @@ function castRayDDA(
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
 
-  let mapX = Math.floor(ox / TILE);
-  let mapY = Math.floor(oy / TILE);
+  // Clamp origin strictly inside the maze grid so crossing the Stage 3+ warp
+  // tunnel (where player x briefly exits [0, MAZE_W)) never collapses all 192 rays.
+  const rayOx = Math.max(1, Math.min(MAZE_W - 1, ox));
+  const rayOy = Math.max(1, Math.min(MAZE_H - 1, oy));
 
-  if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
-    out.x = ox;
-    out.y = oy;
-    return;
-  }
+  let mapX = Math.floor(rayOx / TILE);
+  let mapY = Math.floor(rayOy / TILE);
 
   const absDx = Math.abs(dx);
   const absDy = Math.abs(dy);
@@ -590,11 +589,11 @@ function castRayDDA(
   let tMaxX =
     absDx < 1e-7
       ? 1e9
-      : (dx >= 0 ? (mapX + 1) * TILE - ox : ox - mapX * TILE) / absDx;
+      : (dx >= 0 ? (mapX + 1) * TILE - rayOx : rayOx - mapX * TILE) / absDx;
   let tMaxY =
     absDy < 1e-7
       ? 1e9
-      : (dy >= 0 ? (mapY + 1) * TILE - oy : oy - mapY * TILE) / absDy;
+      : (dy >= 0 ? (mapY + 1) * TILE - rayOy : rayOy - mapY * TILE) / absDy;
 
   let dist = 0;
   for (let i = 0; i < 44; i++) {
@@ -609,14 +608,14 @@ function castRayDDA(
     }
 
     if (dist >= maxDist) {
-      out.x = ox + dx * maxDist;
-      out.y = oy + dy * maxDist;
+      out.x = rayOx + dx * maxDist;
+      out.y = rayOy + dy * maxDist;
       return;
     }
 
     if (mapX < 0 || mapX >= COLS || mapY < 0 || mapY >= ROWS) {
-      out.x = ox + dx * dist;
-      out.y = oy + dy * dist;
+      out.x = rayOx + dx * dist;
+      out.y = rayOy + dy * dist;
       return;
     }
 
@@ -624,14 +623,14 @@ function castRayDDA(
       // Reveal 7px of the struck brick face so illuminated stone walls pop while keeping cast shadows razor-sharp
       const reveal = Math.min(7, maxDist - dist);
       const finalDist = dist + reveal;
-      out.x = ox + dx * finalDist;
-      out.y = oy + dy * finalDist;
+      out.x = rayOx + dx * finalDist;
+      out.y = rayOy + dy * finalDist;
       return;
     }
   }
 
-  out.x = ox + dx * maxDist;
-  out.y = oy + dy * maxDist;
+  out.x = rayOx + dx * maxDist;
+  out.y = rayOy + dy * maxDist;
 }
 
 function normalizeAngleDiff(target: number, current: number): number {
@@ -1551,12 +1550,14 @@ export function SpookyPacManModal({
         toggleMute();
         return;
       }
-      const gameoverGraceReady = (w: GameWorld | null) =>
-        !w || w.phase !== 'gameover' || performance.now() - w.endedAtPerfMs >= 650;
+      const endPhaseGraceReady = (w: GameWorld | null) =>
+        !w ||
+        (w.phase !== 'gameover' && w.phase !== 'stageClear') ||
+        performance.now() - w.endedAtPerfMs >= 650;
 
       if (key === 'r' && !e.repeat) {
         const w = worldRef.current;
-        if (w?.phase === 'paused' || (w?.phase === 'gameover' && gameoverGraceReady(w))) {
+        if (w?.phase === 'paused' || (w?.phase === 'gameover' && endPhaseGraceReady(w))) {
           e.preventDefault();
           if (!mutedRef.current) soundEngine.playClick();
           initFreshGame(true);
@@ -1582,10 +1583,10 @@ export function SpookyPacManModal({
           syncHudFromWorld(w);
         } else if (w?.phase === 'stageClear') {
           e.preventDefault();
-          advanceToNextStage();
+          if (endPhaseGraceReady(w)) advanceToNextStage();
         } else if (w?.phase === 'gameover') {
           e.preventDefault();
-          if (gameoverGraceReady(w)) initFreshGame(true);
+          if (endPhaseGraceReady(w)) initFreshGame(true);
         } else if (w?.phase === 'playing' || w?.phase === 'paused') {
           e.preventDefault();
           togglePause();
@@ -1601,10 +1602,10 @@ export function SpookyPacManModal({
           syncHudFromWorld(w);
         } else if (w?.phase === 'stageClear') {
           e.preventDefault();
-          advanceToNextStage();
+          if (endPhaseGraceReady(w)) advanceToNextStage();
         } else if (w?.phase === 'gameover') {
           e.preventDefault();
-          if (gameoverGraceReady(w)) initFreshGame(true);
+          if (endPhaseGraceReady(w)) initFreshGame(true);
         }
         return;
       }
@@ -1888,6 +1889,7 @@ export function SpookyPacManModal({
               saveBestScore(w.bestScore);
             }
             w.phase = 'stageClear';
+            w.endedAtPerfMs = performance.now();
             audioRef.current?.playStageClear();
             emitKoiVictoryShower(w.koiParticles, p.x, p.y, 34);
             emitKoiVictoryShower(w.koiParticles, MAZE_W * 0.28, MAZE_H * 0.72, 22);
@@ -2185,6 +2187,9 @@ export function SpookyPacManModal({
               return;
             } else {
               // Respawn player & stagger ghosts back into house for fair recovery
+              w.powerTimer = 0;
+              w.powerShockwave = 0;
+              w.ghostCombo = 0;
               w.player.x = 10 * TILE + TILE / 2;
               w.player.y = 11 * TILE + TILE / 2;
               w.player.dir = 'right';

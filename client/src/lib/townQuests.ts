@@ -16,6 +16,7 @@ import { loadFarmSave } from './farmState';
 import { loadFriendBondState } from './friendBonding';
 import { loadLyingFlatSave } from './lyingFlatTypes';
 import { getTodayDateKey, loadPetBondState } from './petBonding';
+import { hasAnyPopulatedSaveSlot } from './saveSlotManager';
 import { loadCookingState } from './townCooking';
 import {
   addTownHoneyCoins,
@@ -714,7 +715,11 @@ function saveDailyRecord(record: StoredDailyQuestRecord): boolean {
   }
 }
 
-function loadOrCreateTodayRecord(todayKey: string, now: Date = new Date()): StoredDailyQuestRecord {
+function loadOrCreateTodayRecord(
+  todayKey: string,
+  now: Date = new Date(),
+  readOnly = false
+): StoredDailyQuestRecord {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createFreshDailyRecord(todayKey, now);
@@ -722,21 +727,27 @@ function loadOrCreateTodayRecord(todayKey: string, now: Date = new Date()): Stor
     const raw = window.localStorage.getItem(DAILY_QUESTS_STORAGE_KEY);
     if (!raw) {
       const fresh = createFreshDailyRecord(todayKey, now);
-      saveDailyRecord(fresh);
+      if (!readOnly) {
+        saveDailyRecord(fresh);
+      }
       return fresh;
     }
 
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') {
       const fresh = createFreshDailyRecord(todayKey, now);
-      saveDailyRecord(fresh);
+      if (!readOnly) {
+        saveDailyRecord(fresh);
+      }
       return fresh;
     }
 
     const obj = parsed as Record<string, unknown>;
     if (obj.date !== todayKey) {
       const fresh = createFreshDailyRecord(todayKey, now);
-      saveDailyRecord(fresh);
+      if (!readOnly) {
+        saveDailyRecord(fresh);
+      }
       return fresh;
     }
 
@@ -815,7 +826,9 @@ function loadOrCreateTodayRecord(todayKey: string, now: Date = new Date()): Stor
     };
   } catch {
     const fresh = createFreshDailyRecord(todayKey, now);
-    saveDailyRecord(fresh);
+    if (!readOnly) {
+      saveDailyRecord(fresh);
+    }
     return fresh;
   }
 }
@@ -1189,5 +1202,19 @@ export function claimDailyGrandChest(
  * ideal for subtle HUD badge indicators.
  */
 export function getDailyQuestReadyCount(now: Date = new Date()): number {
-  return loadDailyQuestBoard(now).readyToClaimCount;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return 0;
+    }
+    const raw = window.localStorage.getItem(DAILY_QUESTS_STORAGE_KEY);
+    if (!raw && !hasAnyPopulatedSaveSlot()) {
+      return 0;
+    }
+  } catch {
+    return 0;
+  }
+  const todayKey = getTodayDateKey(now);
+  const record = loadOrCreateTodayRecord(todayKey, now, true);
+  const { baseline: live, todayLoopPillars } = readLiveCounters(todayKey, now);
+  return buildBoardState(record, live, todayLoopPillars, now).readyToClaimCount;
 }

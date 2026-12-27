@@ -13,7 +13,12 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins, loadTownMeta } from './townEconomy';
+import {
+  addTownHoneyCoins,
+  getTownHoneyCoins,
+  loadTownMeta,
+  tryAddTownHoneyCoins,
+} from './townEconomy';
 import {
   COOKING_RECIPES,
   decrementCookedPantryCount,
@@ -1521,12 +1526,18 @@ export function purchaseProsperityProject(projectId: ProsperityProjectId): {
   if (currentCoins < cost) {
     return { ok: false, reason: 'insufficient_coins', cost, coinsLeft: currentCoins };
   }
-  st.builtProjects = [...st.builtProjects, projectId];
+  const prevBuiltProjects = [...st.builtProjects];
+  st.builtProjects = [...prevBuiltProjects, projectId];
   if (!saveGameplayLoopState(st)) {
     return { ok: false, reason: 'save_failed', cost, coinsLeft: currentCoins };
   }
-  const coinsLeft = addTownHoneyCoins(-cost);
-  return { ok: true, cost, coinsLeft };
+  const spendRes = tryAddTownHoneyCoins(-cost);
+  if (!spendRes.ok) {
+    st.builtProjects = prevBuiltProjects;
+    saveGameplayLoopState(st);
+    return { ok: false, reason: 'save_failed', cost, coinsLeft: spendRes.coins };
+  }
+  return { ok: true, cost, coinsLeft: spendRes.coins };
 }
 
 // ============================================================================

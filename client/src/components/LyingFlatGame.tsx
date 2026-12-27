@@ -86,6 +86,7 @@ import {
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
 import { soundEngine } from '../lib/sound';
+import { addTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import {
   setInstanceAmbientMuted,
@@ -2565,18 +2566,23 @@ export function LyingFlatGame({
         ? 45 + sim.wave * 18 + sim.hunter.level * 6
         : Math.max(8, Math.floor(sim.elapsedNightSec / 12) + sim.wave * 6);
     }
-    sim.rewardHoney = baseHoney;
     const cur = loadLyingFlatSave();
-    const nextShop: LyingFlatShopState = {
+    const progressShop: LyingFlatShopState = {
       ...cur,
-      honeyCoins: cur.honeyCoins + baseHoney,
       wins: cur.wins + (won ? 1 : 0),
       bestWave: Math.max(cur.bestWave, sim.wave),
     };
+    saveLyingFlatSave(progressShop);
+    const coinsBefore = progressShop.honeyCoins;
+    const coinsAfter = addTownHoneyCoins(baseHoney, { forceArcadeMultiplier: true });
+    const awardedHoney = coinsAfter > coinsBefore ? coinsAfter - coinsBefore : baseHoney;
+    sim.rewardHoney = awardedHoney;
+    const nextShop: LyingFlatShopState = {
+      ...progressShop,
+      honeyCoins: coinsAfter,
+    };
     shopRef.current = nextShop;
     setShop(nextShop);
-    saveLyingFlatSave(nextShop);
-    window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextShop.honeyCoins }));
     window.dispatchEvent(new Event('dongdong:achievement-check'));
     if (!matchRecordedRef.current) {
       matchRecordedRef.current = true;

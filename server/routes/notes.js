@@ -90,7 +90,7 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
   }
   if (syncExisting) {
     db.prepare(
-      'UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 1'
+      'UPDATE resources SET is_public = ? WHERE note_id = ?'
     ).run(isPublicFlag, noteId);
   }
 }

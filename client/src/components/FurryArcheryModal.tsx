@@ -1963,7 +1963,7 @@ export function FurryArcheryModal({
         if (st.phase === 'playing') {
           e.preventDefault();
           (document.activeElement as HTMLElement | null)?.blur?.();
-          if (!keysRef.current.space && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
+          if (!keysRef.current.space && !st.isCharging && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
             keysRef.current.space = true;
             st.isCharging = true;
             st.drawPower = 0.08;
@@ -2834,7 +2834,7 @@ export function FurryArcheryModal({
       startFreshMatch();
       return;
     }
-    if (st.phase === 'playing' && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
+    if (st.phase === 'playing' && !st.isCharging && st.arrowsLeft > 0 && st.shotCooldown <= 0) {
       if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) {
         return;
       }

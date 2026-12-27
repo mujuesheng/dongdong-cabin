@@ -1022,14 +1022,9 @@ export function FurryNeonSnakeModal({
       s.flashAlpha = 0;
       s.hitstopTimer = 0;
 
-      // Always seed 2 berries in meadow/cyber or 1 berry + 1 bonus in higher arenas
+      // Seed 2 berries on frame 0 (honey jars spawn only after eating food to prevent P -> R coin farming)
       spawnFood('berry', arena);
-      if (arenaId === 'meadow' || arenaId === 'portal') {
-        spawnFood('berry', arena);
-      } else {
-        spawnFood('berry', arena);
-        spawnFood('honey', arena);
-      }
+      spawnFood('berry', arena);
 
       if (startImmediately) {
         playSfx('click');
@@ -1050,7 +1045,10 @@ export function FurryNeonSnakeModal({
       // Allow starting right from ready with a direction key (except immediate reverse left)
       if (s.phase === 'ready') {
         prepareArena(s.arenaId, true);
-        if (!(nextDir.x === -1 && nextDir.y === 0)) {
+        if (
+          !(nextDir.x === -1 && nextDir.y === 0) &&
+          !(nextDir.x === 1 && nextDir.y === 0)
+        ) {
           stateRef.current.dirQueue.push(nextDir);
         }
         return;
@@ -1545,11 +1543,14 @@ export function FurryNeonSnakeModal({
           playSfx('eat');
         } else if (eatenFood.kind === 'honey') {
           s.honeyEaten += 1;
+          const canAwardHoneyCoins = s.score >= 10;
           const pts = Math.round(30 * totalMult);
           s.score += pts;
           s.pendingGrowth += 2;
           s.stamina = Math.min(100, s.stamina + 28);
-          depositCoins(3);
+          if (canAwardHoneyCoins) {
+            depositCoins(3);
+          }
           s.shakeTime = 0.14;
           s.shakeMag = 3.2;
           spawnPixelfx('magicNova', fxX, fxY, '#f59e0b', '#fef08a', 1.2, 0.48);
@@ -1598,7 +1599,13 @@ export function FurryNeonSnakeModal({
               drag: 0.955,
             });
           }
-          spawnFloater(fxX, fxY - 12, `+${pts} · +3 蜜罐币`, '#fde047', 1.18);
+          spawnFloater(
+            fxX,
+            fxY - 12,
+            canAwardHoneyCoins ? `+${pts} · +3 蜜罐币` : `+${pts}`,
+            '#fde047',
+            1.18
+          );
           playSfx('honey');
         } else if (eatenFood.kind === 'star') {
           s.starsEaten += 1;

@@ -1366,9 +1366,9 @@ export function loadLyingFlatSave(): LyingFlatShopState {
   }
 }
 
-export function saveLyingFlatSave(state: LyingFlatShopState): void {
+export function saveLyingFlatSave(state: LyingFlatShopState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     const ownedSkins = sanitizeOwnedSkins(state.ownedSkins);
     const equippedSkin: DormSkinId =
       isDormSkinId(state.equippedSkin) && ownedSkins.includes(state.equippedSkin)
@@ -1388,7 +1388,9 @@ export function saveLyingFlatSave(state: LyingFlatShopState): void {
       equippedSkin,
     };
     window.localStorage.setItem(LYING_FLAT_SAVE_KEY, JSON.stringify(sanitized));
+    return true;
   } catch {
     // Ignore storage quota or private-browsing errors gracefully.
+    return false;
   }
 }

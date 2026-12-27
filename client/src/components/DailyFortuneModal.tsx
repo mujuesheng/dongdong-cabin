@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import {
   activateDailyFortuneBlessing,
   GAMEPLAY_LOOP_CHANGED_EVENT,
@@ -702,14 +702,22 @@ export function hasDailyFortuneAvailable(): boolean {
   return state.lastFreeDate !== today || state.lastFreeSpinDate !== today;
 }
 
-function spendTownHoneyCoinsLocal(cost: number): { ok: boolean; coinsLeft: number } {
+function spendTownHoneyCoinsLocal(
+  cost: number
+): { ok: boolean; reason?: 'insufficient_coins' | 'save_failed'; coinsLeft: number } {
   const safeCost = Math.max(0, Math.floor(cost));
   const current = getTownHoneyCoins();
   if (current < safeCost) {
-    return { ok: false, coinsLeft: current };
+    return { ok: false, reason: 'insufficient_coins', coinsLeft: current };
   }
-  const coinsLeft = addTownHoneyCoins(-safeCost);
-  return { ok: true, coinsLeft };
+  if (safeCost === 0) {
+    return { ok: true, coinsLeft: current };
+  }
+  const spendRes = tryAddTownHoneyCoins(-safeCost);
+  if (!spendRes.ok) {
+    return { ok: false, reason: 'save_failed', coinsLeft: spendRes.coins };
+  }
+  return { ok: true, coinsLeft: spendRes.coins };
 }
 
 function pickWeightedWedge(): { wedge: WheelWedge; index: number } {
@@ -1844,7 +1852,11 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       if (!spendRes.ok) {
         saveDailyFortuneState(current);
         soundEngine.playHurt();
-        showNotice(`蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`);
+        showNotice(
+          spendRes.reason === 'save_failed'
+            ? '钱包存档写入失败（空间已满或无痕受限），已回滚本次加转，请清理空间后重试。'
+            : `蜜罐币不足！需要 ${EXTRA_SPIN_COST} 枚（当前 ${spendRes.coinsLeft} 枚）`
+        );
         return;
       }
       setFortuneState(nextState);

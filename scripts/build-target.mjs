@@ -47,7 +47,7 @@ try {
   if (target === 'mobile-study') {
     let buildErr = null;
     try {
-      run('node', [staticDataScript, '--build']);
+      run('node', [staticDataScript, '--build', '--include-uploads']);
       run('npx', ['tsc', '-b']);
       run('npx', ['vite', 'build']);
     } catch (err) {

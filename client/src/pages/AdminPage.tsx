@@ -342,6 +342,8 @@ export function AdminPage() {
       setCatName('');
       setCatDesc('');
       await loadAll();
+      if (!mountedRef.current) return;
+      await refreshSettings();
       if (mountedRef.current) notify('分类已创建');
     } catch (err: unknown) {
       if (mountedRef.current) notify(err instanceof Error ? err.message : '创建失败', 'error');
@@ -780,7 +782,7 @@ export function AdminPage() {
                   <div className="flex items-center gap-2">
                     <a
                       href={r.download_url}
-                      download
+                      download={r.original_name || true}
                       className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"
                     >
                       下载
@@ -991,7 +993,12 @@ export function AdminPage() {
                       setDeletingCategoryId(c.id);
                       try {
                         await api.deleteCategory(c.id);
+                        if (mountedRef.current) {
+                          setUploadCatId((prev) => (prev === String(c.id) ? '' : prev));
+                        }
                         await loadAll();
+                        if (!mountedRef.current) return;
+                        await refreshSettings();
                         if (mountedRef.current) notify('分类已删除');
                       } catch (err: unknown) {
                         if (mountedRef.current) {

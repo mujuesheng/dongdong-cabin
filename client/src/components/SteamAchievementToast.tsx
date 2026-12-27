@@ -5,6 +5,7 @@ import {
   type TownAchievementDef,
 } from '../lib/townAchievements';
 import { soundEngine } from '../lib/sound';
+import { getActiveSaveSlotMeta, hasAnyPopulatedSaveSlot } from '../lib/saveSlotManager';
 import { syncAchievementsToSteam } from '../lib/steamBridge';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -153,7 +154,9 @@ export function SteamAchievementToast() {
           statuses.filter((s) => s.unlocked).map((s) => s.def.id)
         );
         seenRef.current = baseline;
-        writeSeenUnlockedIds(baseline);
+        if (hasAnyPopulatedSaveSlot() && getActiveSaveSlotMeta().empty === false) {
+          writeSeenUnlockedIds(baseline);
+        }
       } catch {
         seenRef.current = new Set();
       }

@@ -2046,7 +2046,13 @@ export function FurryMahjongMatchModal({
   }, [status, matchingIds, shufflesLeft, tiles, showToast]);
 
   const handleUndo = useCallback(() => {
-    if (status !== 'playing' || matchingIds !== null || undoStack.length === 0) return;
+    if (
+      (status !== 'playing' && status !== 'deadlock') ||
+      matchingIds !== null ||
+      undoStack.length === 0
+    ) {
+      return;
+    }
     const last = undoStack[undoStack.length - 1];
     soundEngine.playClick();
     setTiles((prev) =>
@@ -2061,6 +2067,9 @@ export function FurryMahjongMatchModal({
     setSelectedId(null);
     setHintIds(null);
     setCombo(0);
+    if (status === 'deadlock') {
+      setStatus('playing');
+    }
   }, [status, matchingIds, undoStack]);
 
   useEffect(() => {
@@ -2718,7 +2727,7 @@ export function FurryMahjongMatchModal({
             <button
               type="button"
               onClick={handleUndo}
-              disabled={status !== 'playing' || undoStack.length === 0}
+              disabled={(status !== 'playing' && status !== 'deadlock') || undoStack.length === 0}
               className="px-btn text-xs disabled:cursor-not-allowed disabled:opacity-45"
               title="撤销上一步消除 (快捷键 Z)"
             >

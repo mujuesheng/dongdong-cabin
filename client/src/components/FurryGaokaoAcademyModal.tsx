@@ -298,15 +298,14 @@ function buildChapterBattleDeck(
     pool = exactAll;
   }
 
-  const ordered = [...pool].sort((a, b) => {
-    if (deckMode === 'unmastered') {
-      const am = masteredIds.has(a.id) ? 1 : 0;
-      const bm = masteredIds.has(b.id) ? 1 : 0;
-      if (am !== bm) return am - bm;
-    }
-    return a.difficulty - b.difficulty;
-  });
-  return ordered.slice(0, 8);
+  const sampled =
+    deckMode === 'unmastered'
+      ? [
+          ...shuffle(pool.filter((q) => !masteredIds.has(q.id))),
+          ...shuffle(pool.filter((q) => masteredIds.has(q.id))),
+        ].slice(0, 8)
+      : shuffle(pool).slice(0, 8);
+  return sampled.sort((a, b) => a.difficulty - b.difficulty);
 }
 
 function buildBlitzDeck(masteredIds: Set<string>): GaokaoQuestion[] {
@@ -362,6 +361,7 @@ export function FurryGaokaoAcademyModal({
   const [bossMaxHp, setBossMaxHp] = useState<number>(5);
   const [battleCombo, setBattleCombo] = useState<number>(0);
   const [battleCorrect, setBattleCorrect] = useState<number>(0);
+  const [battleAttempted, setBattleAttempted] = useState<number>(0);
   const [battleFiftyLeft, setBattleFiftyLeft] = useState<number>(2);
   const [battleEliminated, setBattleEliminated] = useState<number[]>([]);
   const [battleShowHint, setBattleShowHint] = useState<boolean>(false);
@@ -522,6 +522,7 @@ export function FurryGaokaoAcademyModal({
       setBossMaxHp(hp);
       setBattleCombo(0);
       setBattleCorrect(0);
+      setBattleAttempted(0);
       setBattleFiftyLeft(2);
       setBattleEliminated([]);
       setBattleShowHint(false);
@@ -619,6 +620,19 @@ export function FurryGaokaoAcademyModal({
     [chapterQuestionsMap, currentChapter.id],
   );
 
+  const currentChapterDiffCounts = useMemo(() => {
+    const counts: Record<DifficultyFilter, number> = {
+      0: currentChapterAllQuestions.length,
+      1: 0,
+      2: 0,
+      3: 0,
+    };
+    for (const q of currentChapterAllQuestions) {
+      counts[q.difficulty] += 1;
+    }
+    return counts;
+  }, [currentChapterAllQuestions]);
+
   const currentChapterMasteredCount = useMemo(
     () => currentChapterAllQuestions.filter((q) => masteredSet.has(q.id)).length,
     [currentChapterAllQuestions, masteredSet],
@@ -688,10 +702,18 @@ export function FurryGaokaoAcademyModal({
         setMobilePane('lesson');
         setViewMode((prev) => (prev === 'quiz' ? 'split' : prev));
       }
-      initChapterBattle(subId, chapId, masteredSet, difficultyFilter, deckFilterMode);
+      const nextChapterQs = chapterQuestionsMap.get(chapId) ?? [];
+      const nextDiffFilter: DifficultyFilter =
+        difficultyFilter !== 0 && !nextChapterQs.some((q) => q.difficulty === difficultyFilter)
+          ? 0
+          : difficultyFilter;
+      if (nextDiffFilter !== difficultyFilter) {
+        setDifficultyFilter(nextDiffFilter);
+      }
+      initChapterBattle(subId, chapId, masteredSet, nextDiffFilter, deckFilterMode);
       lessonScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [deckFilterMode, difficultyFilter, initChapterBattle, masteredSet],
+    [chapterQuestionsMap, deckFilterMode, difficultyFilter, initChapterBattle, masteredSet],
   );
 
   const handleChangeDifficultyFilter = useCallback(
@@ -786,6 +808,7 @@ export function FurryGaokaoAcademyModal({
       if (!currentBattleQuestion || battleSelectedOpt !== null || isBattleFinished) return;
       const isCorrect = optIdx === currentBattleQuestion.correctIndex;
       setBattleSelectedOpt(optIdx);
+      setBattleAttempted((n) => n + 1);
       setSessionAnswered((n) => n + 1);
       if (isCorrect) setSessionCorrect((n) => n + 1);
 
@@ -2041,20 +2064,35 @@ export function FurryGaokaoAcademyModal({
                               { v: 2 as DifficultyFilter, label: '母题' },
                               { v: 3 as DifficultyFilter, label: '拔高' },
                             ] as const
-                          ).map((f) => (
-                            <button
-                              key={f.v}
-                              type="button"
-                              onClick={() => handleChangeDifficultyFilter(f.v)}
-                              className={`px-2 py-0.5 transition-colors cursor-pointer ${
-                                difficultyFilter === f.v
-                                  ? 'bg-[#1e6b52] text-[#faf6ee] font-semibold'
-                                  : 'text-[#6b6052] hover:bg-[#ece4d5] hover:text-[#1f1b16]'
-                              }`}
-                            >
-                              {f.label}
-                            </button>
-                          ))}
+                          ).map((f) => {
+                            const count = currentChapterDiffCounts[f.v];
+                            const isDisabled = f.v !== 0 && count === 0;
+                            return (
+                              <button
+                                key={f.v}
+                                type="button"
+                                disabled={isDisabled}
+                                onClick={() => {
+                                  if (!isDisabled) handleChangeDifficultyFilter(f.v);
+                                }}
+                                title={
+                                  isDisabled
+                                    ? `本节暂无${f.label}题`
+                                    : `${f.label}（${count} 题）`
+                                }
+                                className={`px-2 py-0.5 transition-colors tabular-nums ${
+                                  difficultyFilter === f.v
+                                    ? 'bg-[#1e6b52] text-[#faf6ee] font-semibold cursor-pointer'
+                                    : isDisabled
+                                      ? 'text-[#b2a796] opacity-55 cursor-not-allowed'
+                                      : 'text-[#6b6052] hover:bg-[#ece4d5] hover:text-[#1f1b16] cursor-pointer'
+                                }`}
+                              >
+                                {f.label}
+                                {f.v !== 0 ? `(${count})` : ''}
+                              </button>
+                            );
+                          })}
                         </div>
 
                         <div className="flex items-center gap-3 text-[12px]">
@@ -2107,7 +2145,12 @@ export function FurryGaokaoAcademyModal({
                           {battleBossDefeated ? `本轮通过 · ${currentBoss.title}` : '本轮练习完成'}
                         </div>
                         <h4 className="text-xl font-bold text-[#1f1b16] tabular-nums">
-                          答对 {battleCorrect} / {Math.max(1, battleDeck.length)} 题
+                          答对 {battleCorrect} /{' '}
+                          {Math.max(
+                            1,
+                            battleAttempted || Math.min(battleIdx + 1, battleDeck.length),
+                          )}{' '}
+                          题
                         </h4>
                         <p className="text-xs text-[#5c5346] leading-relaxed tabular-nums">
                           本章累计掌握 {currentChapterMasteredCount} / {currentChapterAllQuestions.length} 题

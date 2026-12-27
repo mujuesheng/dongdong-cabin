@@ -90,6 +90,7 @@ export const SLOT_PRESERVED_PREF_KEYS = [
   'dongdong_monopoly_speed_v1',
   'dongdong_rhythm_offset_ms_v1',
   'dongdong_cmd_recent_v1',
+  'dongdong_aquarium_theme_v1',
   // Personal blog / guestbook persistence (must not be wiped by save-slot switches)
   'dongdong_static_guestbook_v1',
   'dongdong_static_guestbook_likes_v1',
@@ -314,6 +315,20 @@ function extractPetFromData(data: Record<string, string>): PetConfig | undefined
 }
 
 function readLiveHoneyCoins(data: Record<string, string>): number {
+  const lyingFlat = parseJsonSafe<{ honeyCoins?: unknown }>(data['dongdong_lying_flat_v1']);
+  if (
+    lyingFlat &&
+    typeof lyingFlat.honeyCoins === 'number' &&
+    Number.isFinite(lyingFlat.honeyCoins) &&
+    lyingFlat.honeyCoins >= 0
+  ) {
+    return Math.floor(lyingFlat.honeyCoins);
+  }
+  const legacyRaw = data[LEGACY_HONEY_COINS_KEY];
+  if (legacyRaw !== undefined) {
+    const n = Number(legacyRaw);
+    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+  }
   try {
     const unified = getTownHoneyCoins();
     if (Number.isFinite(unified) && unified >= 0) {
@@ -321,11 +336,6 @@ function readLiveHoneyCoins(data: Record<string, string>): number {
     }
   } catch {
     // Fallback below
-  }
-  const legacyRaw = data[LEGACY_HONEY_COINS_KEY];
-  if (legacyRaw !== undefined) {
-    const n = Number(legacyRaw);
-    if (Number.isFinite(n) && n >= 0) return Math.floor(n);
   }
   return 0;
 }
@@ -519,6 +529,16 @@ export function getActiveSlotId(): SaveSlotId {
   }
 }
 
+export function hasAnyPopulatedSaveSlot(): boolean {
+  if (!hasLocalStorage()) return false;
+  return SLOT_IDS.some((id) => readSlotEnvelope(id) !== null);
+}
+
+export function getActiveSaveSlotMeta(): SaveSlotSummary {
+  const slotId = getActiveSlotId();
+  return readSlotEnvelope(slotId)?.meta ?? createEmptySlotSummary(slotId);
+}
+
 /**
  * On first boot, if no slot has data yet AND `localStorage` already has live
  * `dongdong_*` keys, automatically snapshot them into Slot 1 and set active slot = 1
@@ -553,13 +573,19 @@ export function saveActiveSlotSnapshot(options?: { allowCreateIfEmpty?: boolean 
     return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
+  const existingEnvelope = readSlotEnvelope(slotId);
   // Never resurrect a deleted/empty slot passively unless explicitly creating/saving a run
-  if (!options?.allowCreateIfEmpty && readSlotEnvelope(slotId) === null) {
+  if (!options?.allowCreateIfEmpty && existingEnvelope === null) {
     return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
   const liveData = collectLiveDongdongData();
   if (Object.keys(liveData).length === 0) {
+    return { ...createEmptySlotSummary(slotId), persisted: false };
+  }
+  // When creating a new slot envelope from empty, require meaningful save data so
+  // passive boot keys can never ghost-resurrect a deleted slot.
+  if (existingEnvelope === null && !hasMeaningfulLegacySaveData(liveData)) {
     return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
@@ -732,7 +758,10 @@ export function duplicateSaveSlot(
   const activeSlot = getActiveSlotId();
 
   if (fromSlot === activeSlot && Object.keys(collectLiveDongdongData()).length > 0) {
-    saveActiveSlotSnapshot();
+    const snap = saveActiveSlotSnapshot();
+    if (!snap || snap.persisted === false) {
+      return null;
+    }
   }
 
   const source = readSlotEnvelope(fromSlot);

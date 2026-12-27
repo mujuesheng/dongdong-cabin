@@ -392,6 +392,9 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setHoneyCoins(getTownHoneyCoins());
       setSessionGraded(0);
       setSessionPassed(0);
+      const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     } else {
       activeSubmissionSeqRef.current += 1;
       gradingRef.current = false;

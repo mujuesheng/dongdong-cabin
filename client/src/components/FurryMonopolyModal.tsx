@@ -996,6 +996,13 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
   });
 }
 
+let suspendedMonopolyState: MonopolyGameState | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    suspendedMonopolyState = null;
+  });
+}
+
 export function FurryMonopolyModal({
   open,
   character,
@@ -1007,7 +1014,11 @@ export function FurryMonopolyModal({
   const [saveData, setSaveData] = useState<MonopolySaveData>(() => loadMonopolySave());
   const [inspectedTile, setInspectedTile] = useState<number | null>(null);
   const [game, setGame] = useState<MonopolyGameState>(() =>
-    createLobbyState(character, 'classic')
+    suspendedMonopolyState &&
+    suspendedMonopolyState.phase !== 'lobby' &&
+    suspendedMonopolyState.phase !== 'gameover'
+      ? suspendedMonopolyState
+      : createLobbyState(character, 'classic')
   );
 
   // Authoritative refs for race-free async turn orchestration
@@ -1033,6 +1044,18 @@ export function FurryMonopolyModal({
     fastModeRef.current = fastMode;
     saveMonopolyFastMode(fastMode);
   }, [fastMode]);
+
+  // Preserve ongoing Monopoly match across ArcadeHub unmount/remount
+  useEffect(() => {
+    return () => {
+      const cur = stateRef.current;
+      if (cur.phase !== 'lobby' && cur.phase !== 'gameover') {
+        suspendedMonopolyState = cur;
+      } else {
+        suspendedMonopolyState = null;
+      }
+    };
+  }, []);
 
   const toggleFastMode = useCallback(() => {
     soundEngine.playClick();
@@ -1099,6 +1122,10 @@ export function FurryMonopolyModal({
     []
   );
 
+  // Forward refs for recovering interrupted turn animations on modal reopen
+  const advanceTurnRef = useRef<(runId: number) => void>(() => {});
+  const resolveLandingRef = useRef<(runId: number, tileIndex: number, fromCardTeleport?: boolean) => void>(() => {});
+
   // Sync wallet, character, and recover any interrupted animation strictly on open transitions
   useEffect(() => {
     backdropDownRef.current = false;
@@ -1120,11 +1147,41 @@ export function FurryMonopolyModal({
         cur.phase === 'moving' ||
         cur.phase === 'resolving'
       ) {
-        runIdRef.current += 1;
+        const resumeRunId = ++runIdRef.current;
         clearAllTimers();
-        const freshLobby = createLobbyState(characterRef.current, cur.difficulty);
-        stateRef.current = freshLobby;
-        setGame(freshLobby);
+        const activePlayer = cur.players[cur.turnIndex];
+        if (!activePlayer || activePlayer.bankrupt || cur.phase === 'resolving') {
+          advanceTurnRef.current(resumeRunId);
+        } else if (cur.phase === 'moving') {
+          resolveLandingRef.current(resumeRunId, activePlayer.pos, false);
+        } else {
+          // Interrupted mid-roll before movement started: restore ready_roll cleanly
+          commitState((prev) => ({
+            ...prev,
+            phase: 'ready_roll',
+            pendingDecision: null,
+            banner: activePlayer.isAI
+              ? makeBanner(
+                  activePlayer.icon,
+                  `继续 ${activePlayer.name} 的回合`,
+                  `第 ${prev.round}/${prev.maxRounds} 回合 · 正在重新掷骰...`,
+                  'sky'
+                )
+              : makeBanner(
+                  activePlayer.icon,
+                  '欢迎回到棋盘！轮到你掷骰',
+                  `第 ${prev.round}/${prev.maxRounds} 回合 · 点击掷骰子（或按空格键）`,
+                  'emerald'
+                ),
+          }));
+          if (activePlayer.isAI) {
+            schedule(
+              () => executeRollRef.current(resumeRunId),
+              fastModeRef.current ? 225 : 450,
+              resumeRunId
+            );
+          }
+        }
       } else if (
         cur.phase === 'ready_roll' &&
         cur.players[cur.turnIndex]?.isAI
@@ -1140,7 +1197,7 @@ export function FurryMonopolyModal({
       runIdRef.current += 1;
       clearAllTimers();
     }
-  }, [open, clearAllTimers, schedule]);
+  }, [open, clearAllTimers, commitState, makeBanner, schedule]);
 
   // Keep lobby preview synced when character or difficulty changes while idle in lobby
   useEffect(() => {
@@ -1469,6 +1526,8 @@ export function FurryMonopolyModal({
     },
     [commitState, finishMatch, makeBanner, schedule]
   );
+
+  advanceTurnRef.current = advanceTurn;
 
   // Resolve landing on any tile (recursive-safe for teleport / moveBack)
   const resolveLanding = useCallback(
@@ -2137,6 +2196,8 @@ export function FurryMonopolyModal({
     [advanceTurn, applyCashCharge, commitState, makeBanner, pushLogEntry, schedule]
   );
 
+  resolveLandingRef.current = resolveLanding;
+
   // Execute Dice Roll + Step-by-step piece hopping
   const executeRoll = useCallback(
     (runId: number) => {
@@ -2259,9 +2320,7 @@ export function FurryMonopolyModal({
     [commitState, makeBanner, pushLogEntry, resolveLanding, schedule]
   );
 
-  useEffect(() => {
-    executeRollRef.current = executeRoll;
-  }, [executeRoll]);
+  executeRollRef.current = executeRoll;
 
   // Human decision actions: Buy / Upgrade / Skip
   const handleConfirmDecision = useCallback(() => {

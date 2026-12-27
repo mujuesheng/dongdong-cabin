@@ -75,6 +75,7 @@ import { OPEN_LORE_PICKUP_EVENT } from '../lib/storyArcs/worldLoreEggs';
 import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
 import { WorldLorePickupCard } from '../components/WorldLorePickupCard';
 import { tickAutoFarm } from '../lib/farmState';
+import { setActiveArcadeCoinScope } from '../lib/townEconomy';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
   loadExplorationProgress,
@@ -669,6 +670,20 @@ export function CabinPage() {
   const showTitleScreenRef = useRef<boolean>(showTitleScreen);
   showTitleScreenRef.current = showTitleScreen;
   const [equippedTitle, setEquippedTitle] = useState(() => getEquippedTitle());
+
+  useEffect(() => {
+    setActiveArcadeCoinScope(csQuizOpen, 'cabin_cs_quiz');
+    return () => {
+      setActiveArcadeCoinScope(false, 'cabin_cs_quiz');
+    };
+  }, [csQuizOpen]);
+
+  useEffect(() => {
+    setActiveArcadeCoinScope(gaokaoAcademyOpen, 'cabin_gaokao_academy');
+    return () => {
+      setActiveArcadeCoinScope(false, 'cabin_gaokao_academy');
+    };
+  }, [gaokaoAcademyOpen]);
 
   // Broadcast title screen open state so nested HUD overlays (e.g. MainStoryTrackerHud) suppress Welcome Card cleanly
   useEffect(() => {

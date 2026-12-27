@@ -20,6 +20,7 @@ import { drawModularSpriteBottom } from './modularHdSprites';
 import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
+import { getActiveFriendPerks, loadGameplayLoopState } from './townGameplayLoop';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
 import { drawPetSpeechBubble } from './petEmotes';
@@ -593,13 +594,24 @@ export function rollSeasideTreasure(): SeasideTreasureDef {
 }
 
 export function rollSeasideFish(): SeasideFishDef {
+  let boost = 0;
+  try {
+    const friendBoost = getActiveFriendPerks().fishingRarityBoost;
+    const fountainBoost = loadGameplayLoopState().builtProjects.includes('golden_fountain')
+      ? 0.1
+      : 0;
+    boost = Math.max(0, friendBoost + fountainBoost);
+  } catch {
+    boost = 0;
+  }
   const weights: Record<RarityTier, number> = {
     common: 44,
-    rare: 32,
-    epic: 18,
-    legendary: 6,
+    rare: 32 * (1 + boost),
+    epic: 18 * (1 + boost * 1.5),
+    legendary: 6 * (1 + boost * 2),
   };
-  let r = Math.random() * 100;
+  const totalWeight = weights.common + weights.rare + weights.epic + weights.legendary;
+  let r = Math.random() * totalWeight;
   let tier: RarityTier = 'common';
   for (const t of ['common', 'rare', 'epic', 'legendary'] as const) {
     r -= weights[t];

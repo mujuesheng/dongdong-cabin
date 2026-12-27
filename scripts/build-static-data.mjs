@@ -44,6 +44,12 @@ const doBuild = args.has('--build') || !doExportDb;
 const doIncludeUploads = args.has('--include-uploads');
 const doCleanGenerated = args.has('--clean');
 
+function normalizeFileType(fileType) {
+  if (fileType === 'document') return 'word';
+  if (fileType === 'presentation') return 'ppt';
+  return fileType || 'other';
+}
+
 function safeSlug(str) {
   return String(str || 'note')
     .replace(/[\\/:*?"<>|]/g, '-')
@@ -244,21 +250,24 @@ async function exportFromSqlite() {
 
     const resources = db
       .prepare(
-        `SELECT id, title, description, original_name, stored_name, mime_type, file_ext, file_size, file_type,
-                note_id, category_id, is_public, is_inline_asset, downloads, created_at
-         FROM resources
-         WHERE is_public = 1
-           AND (note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = resources.note_id AND n2.is_published = 1))
+        `SELECT r.id, r.title, r.description, r.original_name, r.stored_name, r.mime_type, r.file_ext, r.file_size, r.file_type,
+                r.note_id, n.title AS note_title, r.category_id, r.is_public, r.is_inline_asset, r.downloads, r.created_at
+         FROM resources r
+         LEFT JOIN notes n ON n.id = r.note_id
+         WHERE r.is_public = 1
+           AND (r.note_id IS NULL OR EXISTS (SELECT 1 FROM notes n2 WHERE n2.id = r.note_id AND n2.is_published = 1))
            AND (
-             is_inline_asset = 0
-             OR NOT EXISTS (SELECT 1 FROM games g1 WHERE g1.screenshot_resource_id = resources.id)
-             OR EXISTS (SELECT 1 FROM games g2 WHERE g2.screenshot_resource_id = resources.id AND g2.is_public = 1)
+             r.is_inline_asset = 0
+             OR NOT EXISTS (SELECT 1 FROM games g1 WHERE g1.screenshot_resource_id = r.id)
+             OR EXISTS (SELECT 1 FROM games g2 WHERE g2.screenshot_resource_id = r.id AND g2.is_public = 1)
            )
-         ORDER BY id DESC`
+         ORDER BY r.id DESC`
       )
       .all()
       .map((r) => ({
         ...r,
+        file_type: normalizeFileType(r.file_type),
+        note_title: r.note_title ?? null,
         is_public: Boolean(r.is_public),
         is_inline_asset: Boolean(r.is_inline_asset),
         category_name: r.category_id ? catById.get(r.category_id)?.name ?? null : null,
@@ -395,6 +404,18 @@ function buildStaticDataFromContent() {
   let nextNoteId =
     parsedEntries.reduce((m, e) => Math.max(m, e.explicitId ?? 0), 0) + 1;
   const usedIds = new Set();
+  const noteTitleById = new Map();
+  const resolvedEntries = parsedEntries.map((entry) => {
+    let id = entry.explicitId;
+    if (!Number.isInteger(id) || id <= 0 || usedIds.has(id)) {
+      while (usedIds.has(nextNoteId)) nextNoteId += 1;
+      id = nextNoteId++;
+    }
+    usedIds.add(id);
+    const title = String(entry.fm.title || extractAutoTitle(entry.body, entry.file)).trim();
+    noteTitleById.set(id, title);
+    return { ...entry, id, title };
+  });
 
   // Build upload allowlist from public meta.resources and meta.games only
   const allowedUploadNames = new Set();
@@ -415,6 +436,7 @@ function buildStaticDataFromContent() {
   }
 
   // Check if static uploads exist for resources
+  const copiedUploads = new Set();
   const hasContentUploads = fs.existsSync(CONTENT_UPLOADS_DIR);
   const sourceUploadsDir = hasContentUploads ? CONTENT_UPLOADS_DIR : DATA_UPLOADS_DIR;
   if (doIncludeUploads) {
@@ -439,6 +461,7 @@ function buildStaticDataFromContent() {
           fs.copyFileSync(src, dst);
           copied += 1;
         }
+        copiedUploads.add(safeBase);
       }
       console.log(
         `[build-static] Synced allowlisted uploads into client/public/uploads (${copied} new/updated files).`
@@ -451,9 +474,15 @@ function buildStaticDataFromContent() {
     const cat = r.category_id ? categories.find((c) => c.id === r.category_id) : null;
     const storedName =
       typeof r.stored_name === 'string' && r.stored_name.trim() ? r.stored_name.trim() : null;
-    const assetUrl = storedName ? `uploads/${encodeURIComponent(storedName)}` : null;
+    const safeStoredName = storedName ? path.basename(storedName) : null;
+    const assetUrl =
+      doIncludeUploads && safeStoredName && copiedUploads.has(safeStoredName)
+        ? `uploads/${encodeURIComponent(safeStoredName)}`
+        : null;
     return {
       ...r,
+      file_type: normalizeFileType(r.file_type),
+      note_title: r.note_id ? (noteTitleById.get(r.note_id) ?? r.note_title ?? null) : null,
       category_name: r.category_name ?? (cat ? cat.name : null),
       // Relative path resolved with import.meta.env.BASE_URL on the client!
       view_url: assetUrl,
@@ -477,15 +506,8 @@ function buildStaticDataFromContent() {
   const tagCounts = new Map();
   const noteCountByCat = new Map();
 
-  for (const entry of parsedEntries) {
-    let id = entry.explicitId;
-    if (!Number.isInteger(id) || id <= 0 || usedIds.has(id)) {
-      while (usedIds.has(nextNoteId)) nextNoteId += 1;
-      id = nextNoteId++;
-    }
-    usedIds.add(id);
-
-    const title = String(entry.fm.title || extractAutoTitle(entry.body, entry.file)).trim();
+  for (const entry of resolvedEntries) {
+    const { id, title } = entry;
     const summary = String(entry.fm.summary || extractAutoSummary(entry.body)).trim();
     const catObj = ensureCategory(entry.fm.category);
     const tags = Array.isArray(entry.fm.tags) ? entry.fm.tags.map(String).filter(Boolean) : [];
@@ -557,15 +579,21 @@ function buildStaticDataFromContent() {
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
 
-  const games = (Array.isArray(meta.games) ? meta.games : []).map((g) => ({
-    ...g,
-    screenshot_url: g.screenshot_stored_name
-      ? `uploads/${encodeURIComponent(g.screenshot_stored_name)}`
-      : null,
-    screenshot_download_url: g.screenshot_stored_name
-      ? `uploads/${encodeURIComponent(g.screenshot_stored_name)}`
-      : null,
-  }));
+  const games = (Array.isArray(meta.games) ? meta.games : []).map((g) => {
+    const shotName =
+      typeof g.screenshot_stored_name === 'string' && g.screenshot_stored_name.trim()
+        ? path.basename(g.screenshot_stored_name.trim())
+        : null;
+    const shotUrl =
+      doIncludeUploads && shotName && copiedUploads.has(shotName)
+        ? `uploads/${encodeURIComponent(shotName)}`
+        : null;
+    return {
+      ...g,
+      screenshot_url: shotUrl,
+      screenshot_download_url: shotUrl,
+    };
+  });
 
   const totalNoteViews = noteSummaries.reduce((s, n) => s + n.views, 0);
   const totalNoteDownloads = noteSummaries.reduce((s, n) => s + n.downloads, 0);

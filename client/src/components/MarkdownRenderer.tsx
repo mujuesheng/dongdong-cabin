@@ -46,14 +46,30 @@ export function extractHeadings(markdown: string): TocHeading[] {
   const lines = markdown.split(/\r?\n/);
   const headings: TocHeading[] = [];
   const used = new Map<string, number>();
-  let inCodeFence = false;
+  let fenceChar: '`' | '~' | null = null;
+  let fenceLen = 0;
 
   for (const line of lines) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inCodeFence = !inCodeFence;
+    if (fenceChar === null) {
+      const openMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+      if (openMatch) {
+        const marker = openMatch[1];
+        const char = marker[0] as '`' | '~';
+        const info = openMatch[2] || '';
+        if (char !== '`' || !info.includes('`')) {
+          fenceChar = char;
+          fenceLen = marker.length;
+          continue;
+        }
+      }
+    } else {
+      const closeMatch = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (closeMatch && closeMatch[1][0] === fenceChar && closeMatch[1].length >= fenceLen) {
+        fenceChar = null;
+        fenceLen = 0;
+      }
       continue;
     }
-    if (inCodeFence) continue;
 
     const match = /^(#{1,3})\s+(.+)$/.exec(line.trim());
     if (match) {

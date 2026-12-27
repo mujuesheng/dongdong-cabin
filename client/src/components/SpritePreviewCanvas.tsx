@@ -7,6 +7,9 @@ import {
   drawNb3SleepingHead,
   drawNb3Sprite,
   hasReady8fAction,
+  isNb3ActionPoseReady,
+  isNb3SleepingHeadReady,
+  isNb3SpriteReady,
   preloadPetWardrobeNb3,
   preloadPlayerOutfit,
   resolvePetNb3SpriteId,
@@ -81,6 +84,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
       const baseSpriteId = config.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${config.species}`;
       const baseActionId = `player_${config.species}`;
       let drewNb3 = false;
+      let primaryReady = config.mode === 'imageSprite';
 
       if (config.mode !== 'imageSprite') {
         if (previewMode === 'sleep') {
@@ -116,6 +120,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 tiltRad: 0.04,
                 characterConfig: config,
               }));
+          primaryReady = isNb3SleepingHeadReady(outfitSpriteId, config);
 
           // Cozy folded quilt collar + blue patchwork blanket drawn OVER lower chest!
           ctx.fillStyle = '#1e3a8a';
@@ -177,6 +182,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
             drawNb3ActionPose(ctx, actionSpriteId, pose, 32, 64, actOpts) ||
             (actionSpriteId !== baseActionId &&
               drawNb3ActionPose(ctx, baseActionId, pose, 32, 64, actOpts));
+          primaryReady = isNb3ActionPoseReady(actionSpriteId, pose, config);
 
           if (previewMode === 'dance') {
             // Crisp integer-grid pixel musical notes bouncing during dance preview
@@ -223,6 +229,9 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
                 entityKey: `studio_char_${config.species}_${previewMode}`,
                 characterConfig: config,
               }));
+          if (!SINGLE_ACTION_POSE_MAP[previewMode]) {
+            primaryReady = isNb3SpriteReady(outfitSpriteId);
+          }
         }
       }
 
@@ -234,7 +243,7 @@ export function CharacterPreviewCanvas({ config }: { config: CharacterConfig }) 
         ctx.drawImage(sprite, 0, 0, HIRES_CHAR_W, HIRES_CHAR_H, 8, 4, 48, 64);
       }
       ctx.restore();
-      return config.mode === 'imageSprite' || drewNb3;
+      return primaryReady;
     };
 
     const stopLoop = () => {
@@ -396,7 +405,7 @@ export function PetPreviewCanvas({ config }: { config: PetConfig }) {
         ctx.drawImage(sprite, 0, 0, HIRES_PET_W, HIRES_PET_H, 8, 16, 48, 36);
       }
       ctx.restore();
-      return drewNb3;
+      return isNb3SpriteReady(petSpriteId);
     };
 
     const stopLoop = () => {

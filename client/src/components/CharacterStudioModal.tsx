@@ -27,7 +27,10 @@ import {
   resolvePlayerNb3SpriteId,
 } from '../lib/nb3Customization';
 import {
+  NB3_SPRITE_MANIFEST,
+  drawNb3Sprite,
   isNb3SpriteReady,
+  preloadNb3Sprites,
   preloadPetWardrobeNb3,
   preloadPlayerOutfit,
   resolvePetNb3SpriteId,
@@ -104,33 +107,41 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
       const cfg = entry.config as Partial<CharacterConfig>;
       if (
         typeof cfg.species !== 'string' ||
-        !(cfg.species in SPECIES_NB3_ANCHORS) ||
+        !Object.prototype.hasOwnProperty.call(SPECIES_NB3_ANCHORS, cfg.species) ||
         !isValidOutfitStyle(cfg.outfitStyle)
       ) {
         return null;
       }
-      const sp = cfg.species as CharacterSpecies;
+      const migratedFromHuman = cfg.species === 'human';
+      const sp: CharacterSpecies = migratedFromHuman ? 'fox' : (cfg.species as CharacterSpecies);
       const native = SPECIES_NB3_ANCHORS[sp];
       const spMeta = SPECIES_OPTIONS.find((s) => s.id === sp);
       const speciesLabel =
-        typeof entry.speciesLabel === 'string' && entry.speciesLabel.trim()
+        !migratedFromHuman && typeof entry.speciesLabel === 'string' && entry.speciesLabel.trim()
           ? entry.speciesLabel
           : (spMeta?.label ?? DEFAULT_CHARACTER_NAMES[sp]).replace('(福瑞)', '');
       const outfitStyle = cfg.outfitStyle;
       const outfitName =
-        typeof entry.outfitName === 'string' && entry.outfitName.trim()
+        !migratedFromHuman && typeof entry.outfitName === 'string' && entry.outfitName.trim()
           ? entry.outfitName
           : getSpeciesOutfitMeta(sp, outfitStyle).name;
+      const normalizedSpeciesNicknames =
+        cfg.speciesNicknames && typeof cfg.speciesNicknames === 'object'
+          ? { ...cfg.speciesNicknames }
+          : undefined;
+      if (normalizedSpeciesNicknames && 'human' in normalizedSpeciesNicknames) {
+        delete normalizedSpeciesNicknames.human;
+      }
+      const rawNickname =
+        typeof cfg.nickname === 'string' && cfg.nickname.trim() ? cfg.nickname.trim() : '';
+      const migratedNickname =
+        migratedFromHuman && (!rawNickname || rawNickname === DEFAULT_CHARACTER_NAMES.human)
+          ? DEFAULT_CHARACTER_NAMES[sp]
+          : rawNickname || DEFAULT_CHARACTER_NAMES[sp];
       const normalizedConfig: CharacterConfig = {
-        nickname:
-          typeof cfg.nickname === 'string' && cfg.nickname.trim()
-            ? cfg.nickname
-            : DEFAULT_CHARACTER_NAMES[sp],
-        speciesNicknames:
-          cfg.speciesNicknames && typeof cfg.speciesNicknames === 'object'
-            ? { ...cfg.speciesNicknames }
-            : undefined,
-        mode: cfg.mode === 'imageSprite' ? 'imageSprite' : 'procedural',
+        nickname: migratedNickname,
+        speciesNicknames: normalizedSpeciesNicknames,
+        mode: 'procedural',
         species: sp,
         hairStyle: 'short',
         hairColor: native.nativeHair,
@@ -139,12 +150,12 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
         outfitColor: 'native',
         pantsColor: 'native',
         accessory: 'none',
-        customSpriteDataUrl: cfg.customSpriteDataUrl ?? null,
+        customSpriteDataUrl: null,
       };
       const displayName =
         isSpeciesNicknameLocked(sp)
           ? resolveSpeciesNickname(sp, normalizedConfig.speciesNicknames)
-          : typeof entry.displayName === 'string' && entry.displayName.trim()
+          : !migratedFromHuman && typeof entry.displayName === 'string' && entry.displayName.trim()
             ? entry.displayName
             : normalizedConfig.nickname.trim() || DEFAULT_CHARACTER_NAMES[sp];
       return {
@@ -548,11 +559,76 @@ function renderPixelAvatar256(
 
   drawAvatarBackdrop64(ctx, backdrop);
 
+  const charX = includePet ? 22 : 32;
+  const charY = 55;
+  const playerOutfitNb3Id = resolvePlayerNb3SpriteId(character);
+  const playerBaseNb3Id =
+    character.species === 'ramian' ? 'town_ramian_bluepanda' : `player_${character.species}`;
+  const charShadowHalfW =
+    character.species === 'bear' || character.species === 'panda'
+      ? 12
+      : character.species === 'wolf'
+        ? 11
+        : character.species === 'bunny' || character.species === 'deer'
+          ? 9
+          : 10;
+
+  const drewStaticChar =
+    character.mode !== 'imageSprite' &&
+    (drawNb3Sprite(ctx, playerOutfitNb3Id, charX, charY, {
+      facing: 'right',
+      moving: false,
+      scale: 1.0,
+      drawShadow: true,
+      shadowHalfW: charShadowHalfW,
+      deterministicStatic: true,
+      characterConfig: character,
+    }) ||
+      (playerOutfitNb3Id !== playerBaseNb3Id &&
+        drawNb3Sprite(ctx, playerBaseNb3Id, charX, charY, {
+          facing: 'right',
+          moving: false,
+          scale: 1.0,
+          drawShadow: true,
+          shadowHalfW: charShadowHalfW,
+          deterministicStatic: true,
+          characterConfig: character,
+        })));
+
+  if (!drewStaticChar) {
+    drawWorldCharacter(ctx, charX, charY, character, 'right', false, 0, false);
+  }
+
   if (includePet) {
-    drawWorldCharacter(ctx, 22, 55, character, 'right', false, 0, false);
-    drawWorldPet(ctx, 44, 56, pet, 'left', 'happy', 0);
-  } else {
-    drawWorldCharacter(ctx, 32, 55, character, 'right', false, 0, false);
+    const petX = 44;
+    const petY = 56;
+    const petSpriteId = resolvePetNb3SpriteId(pet);
+    const petFallbackId = `pet_${pet.species}`;
+    const petShadowHalfW = pet.species === 'penguin' ? 8 : pet.species === 'panda' ? 12 : 11;
+    const drewStaticPet =
+      drawNb3Sprite(ctx, petSpriteId, petX, petY, {
+        facing: 'left',
+        moving: false,
+        scale: 1.0,
+        drawShadow: true,
+        shadowHalfW: petShadowHalfW,
+        deterministicStatic: true,
+        petConfig: pet,
+      }) ||
+      (petSpriteId !== petFallbackId &&
+        drawNb3Sprite(ctx, petFallbackId, petX, petY, {
+          facing: 'left',
+          moving: false,
+          scale: 1.0,
+          drawShadow: true,
+          shadowHalfW: petShadowHalfW,
+          deterministicStatic: true,
+          petConfig: pet,
+        }));
+
+    if (!drewStaticPet) {
+      drawWorldPet(ctx, petX, petY, pet, 'left', 'happy', 0);
+    }
   }
 
   drawAvatarBorder64(ctx, backdrop);
@@ -722,13 +798,19 @@ export function CharacterStudioModal({
   // Keep live miniature avatar export preview in sync (re-renders once NB3 sheets finish loading)
   useEffect(() => {
     if (!open || tab !== 'character') return;
+    const activePlayerSpriteId = resolvePlayerNb3SpriteId(character);
+    const activePetSpriteId = resolvePetNb3SpriteId(pet);
+    if (character.mode !== 'imageSprite') {
+      preloadPlayerOutfit(character.species, character.outfitStyle);
+    }
+    if (includePetInAvatar) {
+      preloadNb3Sprites([activePetSpriteId, `pet_${pet.species}`]);
+    }
     const thumb = avatarThumbRef.current;
     if (!thumb) return;
     renderPixelAvatar256(thumb, character, pet, avatarBackdrop, includePetInAvatar);
 
     let pollTimer: number | null = null;
-    const activePlayerSpriteId = resolvePlayerNb3SpriteId(character);
-    const activePetSpriteId = resolvePetNb3SpriteId(pet);
     if (
       character.mode !== 'imageSprite' &&
       (!isNb3SpriteReady(activePlayerSpriteId) ||
@@ -889,27 +971,50 @@ export function CharacterStudioModal({
       const slot = wardrobeSlots[slotIdx];
       if (!slot) return;
       const cfg = slot.config;
-      const native = SPECIES_NB3_ANCHORS[cfg.species];
-      preloadPlayerOutfit(cfg.species, cfg.outfitStyle);
+      if (
+        typeof cfg.species !== 'string' ||
+        !Object.prototype.hasOwnProperty.call(SPECIES_NB3_ANCHORS, cfg.species)
+      ) {
+        return;
+      }
+      const migratedFromHuman = cfg.species === 'human';
+      const sp: CharacterSpecies = migratedFromHuman ? 'fox' : cfg.species;
+      const native = SPECIES_NB3_ANCHORS[sp];
+      preloadPlayerOutfit(sp, cfg.outfitStyle);
       const mergedNicknames: Partial<Record<CharacterSpecies, string>> = {
         ...(character.speciesNicknames ?? {}),
         ...(cfg.speciesNicknames ?? {}),
       };
-      const resolvedNickname = isSpeciesNicknameLocked(cfg.species)
-        ? resolveSpeciesNickname(cfg.species, mergedNicknames)
-        : cfg.nickname.trim() || DEFAULT_CHARACTER_NAMES[cfg.species];
-      if (!isSpeciesNicknameLocked(cfg.species) && resolvedNickname !== DEFAULT_CHARACTER_NAMES[cfg.species]) {
-        mergedNicknames[cfg.species] = resolvedNickname;
+      delete mergedNicknames.human;
+
+      const rawSlotName = cfg.nickname.trim();
+      const slotHasCustomName =
+        Boolean(rawSlotName) &&
+        rawSlotName !== DEFAULT_CHARACTER_NAMES[sp] &&
+        !(migratedFromHuman && rawSlotName === DEFAULT_CHARACTER_NAMES.human);
+
+      let resolvedNickname: string;
+      if (isSpeciesNicknameLocked(sp)) {
+        resolvedNickname = resolveSpeciesNickname(sp, mergedNicknames);
+      } else if (slotHasCustomName) {
+        resolvedNickname = rawSlotName;
+        mergedNicknames[sp] = resolvedNickname;
+      } else {
+        resolvedNickname = DEFAULT_CHARACTER_NAMES[sp];
+        delete mergedNicknames[sp];
       }
 
       onChangeCharacter({
         ...cfg,
+        mode: 'procedural',
+        species: sp,
         hairStyle: 'short',
         hairColor: native.nativeHair,
         skinColor: native.nativeSkin,
         outfitColor: 'native',
         pantsColor: 'native',
         accessory: 'none',
+        customSpriteDataUrl: null,
         nickname: resolvedNickname,
         speciesNicknames: mergedNicknames,
       });
@@ -938,10 +1043,38 @@ export function CharacterStudioModal({
   );
 
   const handleExportAvatarPng = useCallback(() => {
-    const offscreen = document.createElement('canvas');
-    renderPixelAvatar256(offscreen, character, pet, avatarBackdrop, includePetInAvatar);
+    const activePlayerSpriteId = resolvePlayerNb3SpriteId(character);
+    const activePetSpriteId = resolvePetNb3SpriteId(pet);
+    const playerReady =
+      character.mode === 'imageSprite' ||
+      !(activePlayerSpriteId in NB3_SPRITE_MANIFEST) ||
+      isNb3SpriteReady(activePlayerSpriteId);
+    const petReady =
+      !includePetInAvatar ||
+      !(activePetSpriteId in NB3_SPRITE_MANIFEST) ||
+      isNb3SpriteReady(activePetSpriteId);
 
-    const dataUrl = offscreen.toDataURL('image/png');
+    if (!playerReady || !petReady) {
+      if (character.mode !== 'imageSprite') {
+        preloadPlayerOutfit(character.species, character.outfitStyle);
+      }
+      if (includePetInAvatar) {
+        preloadNb3Sprites([activePetSpriteId, `pet_${pet.species}`]);
+      }
+      notify('高清像素立绘加载中，请稍候再导出～', 'info');
+      return;
+    }
+
+    let dataUrl = '';
+    const offscreen = document.createElement('canvas');
+    try {
+      renderPixelAvatar256(offscreen, character, pet, avatarBackdrop, includePetInAvatar);
+      dataUrl = offscreen.toDataURL('image/png');
+    } finally {
+      offscreen.width = 0;
+      offscreen.height = 0;
+    }
+
     const link = document.createElement('a');
     link.href = dataUrl;
     link.download = EDITION.isPureGame ? 'furry-town-avatar.png' : 'dongdong-furry-avatar.png';

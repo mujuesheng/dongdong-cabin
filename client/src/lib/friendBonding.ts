@@ -7,7 +7,7 @@
  */
 
 import { EDITION } from './editionConfig';
-import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
 import type { PixelUiIconName } from '../components/PixelUiIcons';
 
 export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
@@ -930,7 +930,24 @@ export function giveFriendGift(
       freeTeaRemainingToday: Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - freeTeaUsedBefore),
     };
   }
-  const coinsLeft = gift.cost > 0 ? addTownHoneyCoins(-gift.cost) : currentCoins;
+  let coinsLeft = currentCoins;
+  if (gift.cost > 0) {
+    const spendRes = tryAddTownHoneyCoins(-gift.cost);
+    if (!spendRes.ok) {
+      saveFriendBondState(state);
+      return {
+        ok: false,
+        error: '蜜罐币钱包写入失败，已取消本次赠礼，请稍后重试',
+        replyText: '',
+        reactionAction: gift.reactionAction,
+        leveledUp: false,
+        newLevel: prevLevelInfo.level,
+        coinsLeft: spendRes.coins,
+        freeTeaRemainingToday: Math.max(0, DAILY_FREE_WARM_TEA_LIMIT - freeTeaUsedBefore),
+      };
+    }
+    coinsLeft = spendRes.coins;
+  }
 
   const nextLevelInfo = computeLevelFromXp(nextXp);
   const leveledUp = nextLevelInfo.level > prevLevelInfo.level;

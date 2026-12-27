@@ -960,14 +960,81 @@ export function saveTownMeta(meta: TownMetaState): boolean {
 // 7. Unified Honey Coin Wallet Helpers (Synced with Lying Flat Save)
 // ---------------------------------------------------------------------------
 
-let arcadeCoinScopeActive = false;
+const activeArcadeCoinScopes = new Set<string>();
 
 /**
  * Sets whether positive Honey Coin payouts are currently scoped inside an active
  * arcade mini-game modal, applying 脆脆鲨 bond & 霓虹游艺拱门 multipliers automatically.
+ * Supports optional `scopeKey` so independent modals (Arcade Hub, CS Quiz, Gaokao Academy)
+ * never stomp on each other's scope state.
  */
-export function setActiveArcadeCoinScope(active: boolean): void {
-  arcadeCoinScopeActive = active;
+export function setActiveArcadeCoinScope(active: boolean, scopeKey = 'default'): void {
+  if (active) {
+    activeArcadeCoinScopes.add(scopeKey);
+  } else {
+    activeArcadeCoinScopes.delete(scopeKey);
+  }
+}
+
+const FRIEND_ALIAS_MAP_DIRECT: Readonly<Record<string, string>> = {
+  dongdong: 'dongdong',
+  npc_dongdong: 'dongdong',
+  town_dongdong: 'dongdong',
+  player_dongdong: 'dongdong',
+  cabin_dongdong: 'dongdong',
+  patron_dongdong: 'dongdong',
+
+  cuicuisha: 'cuicuisha',
+  npc_cuicuisha: 'cuicuisha',
+  town_cuicuisha: 'cuicuisha',
+  player_cuicuisha: 'cuicuisha',
+  cabin_cuicuisha: 'cuicuisha',
+  patron_cuicuisha: 'cuicuisha',
+
+  mingsu: 'mingsu',
+  npc_mingsu: 'mingsu',
+  town_mingsu: 'mingsu',
+  player_mingsu: 'mingsu',
+  cabin_mingsu: 'mingsu',
+  patron_mingsu: 'mingsu',
+
+  xiaoyu: 'xiaoyu',
+  npc_xiaoyu: 'xiaoyu',
+  town_xiaoyu: 'xiaoyu',
+  player_xiaoyu: 'xiaoyu',
+  outer_xiaoyu: 'xiaoyu',
+  cabin_xiaoyu: 'xiaoyu',
+  patron_xiaoyu: 'xiaoyu',
+
+  ramian: 'ramian',
+  npc_ramian: 'ramian',
+  patron_ramian: 'ramian',
+  town_ramian_bluepanda: 'ramian',
+  town_ramian: 'ramian',
+  player_ramian: 'ramian',
+  'ramian-blue-panda': 'ramian',
+
+  rf_cui: 'rf_cui',
+  npc_rf_cui: 'rf_cui',
+  patron_rf_cui: 'rf_cui',
+  town_rf_cuimingzhe: 'rf_cui',
+  town_rf_cui: 'rf_cui',
+  player_rf_cui: 'rf_cui',
+  rf_cuimingzhe: 'rf_cui',
+  'rf-cui': 'rf_cui',
+
+  lingxun: 'lingxun',
+  npc_lingxun: 'lingxun',
+  town_lingxun: 'lingxun',
+  player_lingxun: 'lingxun',
+  cabin_lingxun: 'lingxun',
+  patron_lingxun: 'lingxun',
+  '0x': 'lingxun',
+};
+
+function resolveFriendAliasDirect(rawId: string): string {
+  const normalized = rawId.trim().toLowerCase();
+  return FRIEND_ALIAS_MAP_DIRECT[normalized] ?? normalized;
 }
 
 function readFriendBondXpDirect(friendId: string): number {
@@ -976,9 +1043,18 @@ function readFriendBondXpDirect(friendId: string): number {
     const raw = window.localStorage.getItem('dongdong_friend_bonding_v1');
     if (!raw) return 0;
     const parsed = JSON.parse(raw) as Record<string, { xp?: unknown }> | null;
-    if (!parsed || typeof parsed !== 'object') return 0;
-    const xp = parsed[friendId]?.xp;
-    return typeof xp === 'number' && Number.isFinite(xp) ? Math.max(0, Math.floor(xp)) : 0;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return 0;
+    const targetCanonical = resolveFriendAliasDirect(friendId);
+    let maxXp = 0;
+    for (const [key, entry] of Object.entries(parsed)) {
+      if (resolveFriendAliasDirect(key) !== targetCanonical) continue;
+      const xp = entry?.xp;
+      if (typeof xp === 'number' && Number.isFinite(xp)) {
+        const cleanXp = Math.max(0, Math.floor(xp));
+        if (cleanXp > maxXp) maxXp = cleanXp;
+      }
+    }
+    return maxXp;
   } catch {
     return 0;
   }
@@ -1049,31 +1125,55 @@ export function getTownHoneyCoins(): number {
   return loadLyingFlatSave().honeyCoins;
 }
 
+export interface AddTownHoneyCoinsOptions {
+  skipArcadeMultiplier?: boolean;
+  forceArcadeMultiplier?: boolean;
+}
+
 /**
  * Safely adds or subtracts Honey Coins (clamped at >= 0) and persists via `saveLyingFlatSave`.
- * Returns the updated Honey Coin balance.
+ * Reports `{ ok, coins }` so callers can abort or roll back if `localStorage` write fails.
+ * Only dispatches `dongdong:coins-changed` when persistence succeeds.
  */
-export function addTownHoneyCoins(
+export function tryAddTownHoneyCoins(
   delta: number,
-  opts?: { skipArcadeMultiplier?: boolean }
-): number {
+  opts?: AddTownHoneyCoinsOptions
+): { ok: boolean; coins: number } {
   const save = loadLyingFlatSave();
   let safeDelta = Number.isFinite(delta) ? Math.trunc(delta) : 0;
-  if (safeDelta > 0 && arcadeCoinScopeActive && !opts?.skipArcadeMultiplier) {
+  const shouldApplyArcadeMult =
+    safeDelta > 0 &&
+    !opts?.skipArcadeMultiplier &&
+    (Boolean(opts?.forceArcadeMultiplier) || activeArcadeCoinScopes.size > 0);
+  if (shouldApplyArcadeMult) {
     const mult = getArcadeCoinMultiplierDirect();
     if (mult > 1) {
       safeDelta = Math.round(safeDelta * mult);
     }
   }
   const nextCoins = Math.max(0, Math.min(999_999_999, save.honeyCoins + safeDelta));
-  saveLyingFlatSave({
+  const persisted = saveLyingFlatSave({
     ...save,
     honeyCoins: nextCoins,
   });
+  if (!persisted) {
+    return { ok: false, coins: save.honeyCoins };
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextCoins }));
   }
-  return nextCoins;
+  return { ok: true, coins: nextCoins };
+}
+
+/**
+ * Safely adds or subtracts Honey Coins (clamped at >= 0) and persists via `saveLyingFlatSave`.
+ * Returns the updated Honey Coin balance.
+ */
+export function addTownHoneyCoins(
+  delta: number,
+  opts?: AddTownHoneyCoinsOptions
+): number {
+  return tryAddTownHoneyCoins(delta, opts).coins;
 }
 
 /**
@@ -1082,10 +1182,13 @@ export function addTownHoneyCoins(
 export function setTownHoneyCoins(amount: number): number {
   const save = loadLyingFlatSave();
   const nextCoins = Number.isFinite(amount) ? Math.max(0, Math.min(999_999_999, Math.trunc(amount))) : 0;
-  saveLyingFlatSave({
+  const persisted = saveLyingFlatSave({
     ...save,
     honeyCoins: nextCoins,
   });
+  if (!persisted) {
+    return save.honeyCoins;
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: nextCoins }));
   }
@@ -1418,6 +1521,11 @@ export function recordFishCatch(
   const freshFishQty =
     species?.rarity === 'legendary' || species?.rarity === 'epic' ? 2 : 1;
   const freshFishAdded = addFreshFishStockDirect(freshFishQty);
+  try {
+    recordDailyLoopPillar('fishing');
+  } catch {
+    // ignore storage/loop errors
+  }
 
   const baseCoins = species?.coins ?? 0;
   const crownBonusCoins =
@@ -1524,6 +1632,17 @@ export function spinGachapon(cost = 15): GachaSpinResult {
   const isNew = prevCount === 0;
   const duplicateRefundCoins = isNew ? 0 : GACHA_DUPLICATE_REFUND_COINS[item.rarity];
 
+  const prevMetaSnapshot: TownMetaState = {
+    ...meta,
+    caughtFish: { ...meta.caughtFish },
+    fishRecordSizes: { ...(meta.fishRecordSizes ?? {}) },
+    fishCrownCounts: { ...(meta.fishCrownCounts ?? {}) },
+    claimedFishingMilestones: [...(meta.claimedFishingMilestones ?? [])],
+    gachaOwned: { ...meta.gachaOwned },
+    claimedGachaSets: [...(meta.claimedGachaSets ?? [])],
+    discoveredStars: [...meta.discoveredStars],
+  };
+
   meta.gachaOwned = {
     ...meta.gachaOwned,
     [item.id]: prevCount + 1,
@@ -1542,7 +1661,22 @@ export function spinGachapon(cost = 15): GachaSpinResult {
     };
   }
 
-  let coinsLeft = safeCost > 0 ? addTownHoneyCoins(-safeCost) : currentCoins;
+  let coinsLeft = currentCoins;
+  if (safeCost > 0) {
+    const spendRes = tryAddTownHoneyCoins(-safeCost);
+    if (!spendRes.ok) {
+      saveTownMeta(prevMetaSnapshot);
+      return {
+        ok: false,
+        coinsLeft: spendRes.coins,
+        duplicateRefundCoins: 0,
+        pityTriggered: null,
+        gachaPityEpic: prevPityEpic,
+        gachaPityLegendary: prevPityLegendary,
+      };
+    }
+    coinsLeft = spendRes.coins;
+  }
   if (duplicateRefundCoins > 0) {
     coinsLeft = addTownHoneyCoins(duplicateRefundCoins);
   }

@@ -166,6 +166,7 @@ interface BurrowSlot {
   maxHp: number;
   hitFlash: number;
   whackTimer: number;
+  wasWhacked: boolean;
   cooldown: number;
   seed: number;
 }
@@ -535,6 +536,7 @@ function createInitialBurrows(): BurrowSlot[] {
     maxHp: 1,
     hitFlash: 0,
     whackTimer: 0,
+    wasWhacked: false,
     cooldown: 0,
     seed: idx * 0.17 + 0.13,
   }));
@@ -593,12 +595,16 @@ function computeRank(score: number, mode: WhackModeId): { icon: PixelUiIconName;
 
 function computeCompletionCoins(mode: WhackModeId, score: number, hits: number): number {
   const cfg = MODE_CONFIGS[mode];
-  if (hits <= 0 || score < 30) {
-    return 15;
+  if (hits <= 0 || score < 60) {
+    return 0;
   }
-  const divisor = mode === 'frenzy' ? 38 : mode === 'carnival' ? 32 : 26;
-  const bonus = Math.floor(score / divisor);
-  return clamp(cfg.minCoinBase + bonus, 15, cfg.maxCoins);
+  const targetScoreForBase = mode === 'frenzy' ? 600 : mode === 'carnival' ? 420 : 260;
+  const targetHitsForBase = mode === 'frenzy' ? 18 : mode === 'carnival' ? 14 : 10;
+  const perfRatio = clamp(Math.min(score / targetScoreForBase, hits / targetHitsForBase), 0, 1);
+  const scaledBase = Math.round(cfg.minCoinBase * perfRatio);
+  const scoreDivisor = mode === 'frenzy' ? 22 : mode === 'carnival' ? 24 : 22;
+  const perfBonus = Math.floor((Math.floor(score / scoreDivisor) + Math.floor(hits * 0.5)) * 0.45);
+  return clamp(Math.max(5, scaledBase + perfBonus), 0, cfg.maxCoins);
 }
 
 function makeHudSnapshot(eng: EngineState): HudSnapshot {
@@ -1518,8 +1524,10 @@ export function FurryWhackMoleModal({
 
     const completionCoins = computeCompletionCoins(eng.mode, eng.score, eng.hits);
     eng.completionCoins = completionCoins;
-    const nextBalance = addTownHoneyCoins(completionCoins);
-    setWalletCoins(nextBalance);
+    if (completionCoins > 0) {
+      const nextBalance = addTownHoneyCoins(completionCoins);
+      setWalletCoins(nextBalance);
+    }
 
     const prevBest = loadBestRecord();
     const isNewBestScore = eng.score > 0 && eng.score > eng.previousBest;
@@ -1536,7 +1544,10 @@ export function FurryWhackMoleModal({
       setBest(updated);
     }
 
-    eng.lastCallout = `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 蜜罐币！`;
+    eng.lastCallout =
+      completionCoins > 0
+        ? `时间到！本局得分 ${eng.score} · 结算奖励 +${completionCoins} 蜜罐币！`
+        : `时间到！本局得分 ${eng.score} · 需命中且满 60 分才可获结算奖励`;
     if (eng.score > 0) {
       emitKoiVictoryShower(
         eng.koiParticles,
@@ -1613,7 +1624,9 @@ export function FurryWhackMoleModal({
       if (!b) return;
 
       const isActiveTarget =
-        (b.state === 'rising' || b.state === 'up') && b.critter !== null && b.pop >= 0.14;
+        (b.state === 'rising' || b.state === 'up' || (b.state === 'retreating' && !b.wasWhacked)) &&
+        b.critter !== null &&
+        b.pop >= 0.2;
 
       let swingOutcome: MalletSwing['outcome'] = 'miss';
 
@@ -1647,6 +1660,7 @@ export function FurryWhackMoleModal({
         // Hit Bomb Goblin hazard!
         swingOutcome = 'bomb';
         b.state = 'whacked';
+        b.wasWhacked = true;
         b.whackTimer = 0.28;
         eng.bombsHit += 1;
         eng.score = Math.max(0, eng.score - CRITTER_SPECS.bomb_goblin.penaltyPoints);
@@ -1701,7 +1715,10 @@ export function FurryWhackMoleModal({
           if (b.hp > 0) {
             // Non-lethal chip hit on King Slime
             swingOutcome = 'hit';
-            b.stayTimer = Math.min(b.maxStay, b.stayTimer + 0.58);
+            if (b.state === 'retreating') {
+              b.state = 'rising';
+            }
+            b.stayTimer = Math.min(b.maxStay, Math.max(0.58, b.stayTimer + 0.58));
             const chipPts = 15 * mult;
             eng.score += chipPts;
             eng.lastCallout = `敲击彩虹史莱姆王！剩余 ${b.hp}/${b.maxHp} HP (+${chipPts})`;
@@ -1722,6 +1739,7 @@ export function FurryWhackMoleModal({
             // Defeated 3-HP Rainbow King Slime!
             swingOutcome = 'king';
             b.state = 'whacked';
+            b.wasWhacked = true;
             b.whackTimer = 0.34;
             eng.kingsDefeated += 1;
             const pts = spec.basePoints * mult;
@@ -1762,6 +1780,7 @@ export function FurryWhackMoleModal({
         } else if (b.critter === 'golden_fox') {
           swingOutcome = 'hit';
           b.state = 'whacked';
+          b.wasWhacked = true;
           b.whackTimer = 0.24;
           eng.foxesCaught += 1;
           const pts = spec.basePoints * mult;
@@ -1825,6 +1844,7 @@ export function FurryWhackMoleModal({
         } else if (b.critter === 'clock_bunny') {
           swingOutcome = 'hit';
           b.state = 'whacked';
+          b.wasWhacked = true;
           b.whackTimer = 0.24;
           eng.bunniesCaught += 1;
           const pts = spec.basePoints * mult;
@@ -1857,6 +1877,7 @@ export function FurryWhackMoleModal({
           // Regular Grass Slime
           swingOutcome = 'hit';
           b.state = 'whacked';
+          b.wasWhacked = true;
           b.whackTimer = 0.22;
           const pts = spec.basePoints * mult;
           eng.score += pts;
@@ -2074,6 +2095,7 @@ export function FurryWhackMoleModal({
       slot.maxHp = spec.hp;
       slot.hitFlash = 0;
       slot.whackTimer = 0;
+      slot.wasWhacked = false;
       slot.seed = Math.random();
 
       eng.effects.push({
@@ -2177,6 +2199,7 @@ export function FurryWhackMoleModal({
           if (b.pop <= 0) {
             b.state = 'empty';
             b.critter = null;
+            b.wasWhacked = false;
             b.cooldown = 0.22;
           }
         }

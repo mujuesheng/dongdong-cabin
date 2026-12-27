@@ -49,6 +49,7 @@ import {
   addTownHoneyCoins,
   getTownHoneyCoins,
 } from '../lib/townEconomy';
+import { recordDailyLoopPillar } from '../lib/townGameplayLoop';
 import {
   cycleTownSeason,
   getTownSeasonMeta,
@@ -2022,6 +2023,11 @@ export function PixelSeasideTown({
       const sizeCm = rollFishSizeCm(hookedFish);
       const { save, isNew, isRecord } = recordSeasideFishCatch(hookedFish.id, sizeCm);
       setSeasideSave(save);
+      try {
+        recordDailyLoopPillar('fishing');
+      } catch {
+        // ignore storage/loop errors
+      }
       const nextCoins = addTownHoneyCoins(hookedFish.coins);
       setCoins(nextCoins);
       setLastCatch({ fish: hookedFish, sizeCm, isNew, isRecord });

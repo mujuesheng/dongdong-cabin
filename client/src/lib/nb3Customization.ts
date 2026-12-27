@@ -1129,8 +1129,8 @@ type PetPixelRole = 'fur' | 'accent' | 'keep';
 const PET_HD256_NATIVE_BODY_H: Record<PetSpecies, number> = {
   cat: 182,
   shiba: 182,
-  bunny: 182,
-  fox: 182,
+  bunny: 162,
+  fox: 164,
   duck: 182,
   dragon: 182,
   panda: 182,
@@ -1155,6 +1155,7 @@ function isProtectedBakedOutfitPixel(
   if (outfit === 'none') return false;
 
   const isRed = (hDeg <= 16 || hDeg >= 332) && s >= 0.3;
+  const isScarfRed = species === 'fox' ? (hDeg <= 8 || hDeg >= 336) && s >= 0.38 : isRed;
   const isGold = hDeg >= 40 && hDeg <= 66 && s >= 0.36;
   const isBlueNavy = hDeg >= 186 && hDeg <= 262 && s >= 0.18;
   const isPurple = hDeg >= 225 && hDeg <= 320 && s >= 0.18;
@@ -1166,17 +1167,24 @@ function isProtectedBakedOutfitPixel(
   switch (outfit) {
     case 'scarf':
       if (bodyNy >= 0.32 && bodyNy <= 0.88) {
-        if (isRed) return true;
+        if (isScarfRed) return true;
         // Gold knit stripes / tassels on the scarf
-        if (isGold && bodyNy >= 0.44 && bodyNy <= 0.78 && nx >= 0.14 && nx <= 0.88) {
-          if (species !== 'duck' || (bodyNy >= 0.36 && bodyNy <= 0.62 && s >= 0.5)) return true;
+        if (
+          isGold &&
+          bodyNy >= 0.44 &&
+          bodyNy <= 0.78 &&
+          nx >= 0.14 &&
+          nx <= 0.88 &&
+          !(species === 'dragon' && bodyNy >= 0.5)
+        ) {
+          if (species !== 'duck' || (bodyNy <= 0.62 && hDeg <= 46 && s >= 0.58)) return true;
         }
       }
       return false;
 
     case 'bowtie':
-      if (bodyNy >= 0.4 && bodyNy <= 0.82 && nx >= 0.22 && nx <= 0.94) {
-        if (isRed) return true;
+      if (bodyNy >= 0.4 && bodyNy <= 0.82 && nx >= (isQuadruped ? 0.46 : 0.22) && nx <= 0.94) {
+        if (isScarfRed) return true;
         if (isBlueNavy && species !== 'penguin') return true;
       }
       return false;
@@ -1189,27 +1197,41 @@ function isProtectedBakedOutfitPixel(
         if (bodyNy <= 0.11 && nx >= (isQuadruped ? 0.58 : 0.34) && nx <= (isQuadruped ? 0.78 : 0.7)) {
           return true;
         }
-        if (isRed || isBlueNavy) return true;
+        if (isRed || (isBlueNavy && (species !== 'penguin' || bodyNy <= 0.06))) return true;
         if (isGold && species !== 'duck') return true;
         if (species === 'duck' && bodyNy <= 0.14 && (s >= 0.55 || hDeg <= 46)) return true;
       }
       return false;
 
-    case 'hat':
+    case 'hat': {
       if (bodyNy <= -0.04) return true;
-      if (bodyNy <= 0.34 && nx >= headLeft - 0.04 && nx <= headRight + 0.04) {
-        if (isPurple || (isBlueNavy && species === 'dragon')) return true;
+      const hatMinX = !isQuadruped && bodyNy <= 0.04 ? 0.06 : headLeft - 0.04;
+      const hatMaxX = !isQuadruped && bodyNy <= 0.04 ? 0.92 : headRight + 0.04;
+      if (bodyNy <= 0.34 && nx >= hatMinX && nx <= hatMaxX) {
+        if (isPurple || (isBlueNavy && (species === 'dragon' || bodyNy <= 0.02))) return true;
+        if (
+          bodyNy <= 0.06 &&
+          ((hDeg >= 235 && hDeg <= 290 && s >= 0.08) || ((hDeg >= 315 || hDeg <= 16) && s >= 0.22))
+        ) {
+          return true;
+        }
         if (isGold && (species !== 'duck' || bodyNy <= 0.16)) return true;
       }
       return false;
+    }
 
     case 'tophat':
       if (bodyNy <= -0.04) return true;
       if (bodyNy <= 0.24 && nx >= headLeft && nx <= headRight) {
         if (isRed) return true;
         if (isGold && (species !== 'duck' || (bodyNy <= 0.14 && nx >= 0.42 && nx <= 0.66))) return true;
-        const inHatCol = isQuadruped ? nx >= 0.48 && nx <= 0.82 : nx >= 0.3 && nx <= 0.74;
-        if (inHatCol && bodyNy <= 0.16 && (isBlueNavy || (s < 0.3 && lum < 165))) return true;
+        const inHatCol = isQuadruped
+          ? nx >= 0.48 && nx <= 0.82
+          : bodyNy <= 0.06
+            ? nx >= 0.2 && nx <= 0.78
+            : nx >= 0.3 && nx <= 0.74;
+        const hatColBottom = species === 'penguin' ? 0.1 : 0.16;
+        if (inHatCol && bodyNy <= hatColBottom && (isBlueNavy || (s < 0.3 && lum < 165))) return true;
         if (species !== 'panda' && species !== 'penguin' && (isBlueNavy || (s < 0.3 && lum < 165))) {
           return true;
         }
@@ -1221,13 +1243,15 @@ function isProtectedBakedOutfitPixel(
         if (species === 'penguin' && nx < 0.42) return false;
         const inLensBand =
           bodyNy >= 0.24 && bodyNy <= 0.38 && nx >= (isQuadruped ? 0.52 : 0.42) && nx <= 0.96;
-        if (isBlueNavy || (hDeg >= 170 && hDeg <= 260 && s >= 0.14)) return true;
+        if ((isBlueNavy || (hDeg >= 170 && hDeg <= 260 && s >= 0.14)) && (species !== 'penguin' || v >= 0.58)) {
+          return true;
+        }
         if (species === 'bunny' || species === 'panda' || species === 'penguin') {
           if (s < 0.26 && lum < 145) {
             if (species === 'panda' && lum < 75 && nx < 0.46) return false;
             return true;
           }
-          if (inLensBand && s < 0.18 && lum >= 225) return true; // Crisp white specular glare inside lens only
+          if (species === 'bunny' && inLensBand && s < 0.18 && lum >= 225) return true; // Crisp white specular glare inside lens only
           return false;
         }
         if (s < 0.26 && (lum < 145 || (inLensBand && v > 0.76))) return true;
@@ -1246,14 +1270,22 @@ function isProtectedBakedOutfitPixel(
         }
         return false;
       }
+      const isDragonGreen = species === 'dragon' && hDeg >= 75 && hDeg <= 178;
       // Royal-indigo explorer canvas
       if (isBlueNavy && bodyNy >= 0.34 && bodyNy <= 0.88 && nx >= 0.04 && nx <= 0.78) return true;
       // Brass buckles
       if (isGold && bodyNy >= 0.44 && bodyNy <= 0.84 && nx >= 0.1 && nx <= 0.68) {
-        if (species !== 'duck' || (s >= 0.58 && nx <= 0.46)) return true;
+        if (species === 'duck') {
+          if (s >= 0.58 && nx >= 0.16 && nx <= 0.38 && bodyNy >= 0.52 && bodyNy <= 0.72 && hDeg <= 46) {
+            return true;
+          }
+        } else if (!(species === 'dragon' && bodyNy >= 0.52 && nx >= 0.38)) {
+          return true;
+        }
       }
       // Rolled cream sleeping mat tucked on top of the pack
       if (
+        !isDragonGreen &&
         bodyNy >= 0.24 &&
         bodyNy <= 0.58 &&
         nx >= (isQuadruped ? 0.18 : 0.04) &&
@@ -1263,12 +1295,15 @@ function isProtectedBakedOutfitPixel(
           if (s < 0.36 && lum >= 115) return true; // Protect pale cream roll without touching bright yellow feathers
         } else if (species === 'bunny' || species === 'panda') {
           if (hDeg >= 20 && hDeg <= 54 && s >= 0.14 && lum >= 115) return true;
+        } else if (species === 'fox' || species === 'shiba') {
+          if (s < 0.3 && lum >= 140) return true;
         } else if (s < 0.44 || (hDeg >= 20 && hDeg <= 50 && lum >= 120)) {
           return true;
         }
       }
       // Dark espresso / caramel leather harness straps crossing chest & waist
       if (
+        !isDragonGreen &&
         bodyNy >= 0.44 &&
         bodyNy <= 0.88 &&
         nx >= (isQuadruped ? 0.2 : 0.12) &&
@@ -1276,6 +1311,8 @@ function isProtectedBakedOutfitPixel(
       ) {
         if (species === 'panda') {
           if (hDeg >= 16 && hDeg <= 48 && s >= 0.28 && lum >= 55) return true;
+        } else if (species === 'fox' || species === 'shiba') {
+          if (lum < 88 && ((hDeg >= 10 && hDeg <= 48) || s < 0.35)) return true;
         } else if (lum < 122 && ((hDeg >= 10 && hDeg <= 48) || s < 0.35)) {
           return true;
         }
@@ -1286,7 +1323,7 @@ function isProtectedBakedOutfitPixel(
     case 'wings': {
       const wingX0 = isQuadruped ? 0.15 : 0.0;
       const wingX1 = isQuadruped ? 0.54 : 0.42;
-      const inLeftWing = nx >= wingX0 && nx <= wingX1 && bodyNy >= 0.0 && bodyNy <= 0.66;
+      const inLeftWing = nx >= wingX0 && nx <= wingX1 && bodyNy >= -0.25 && bodyNy <= 0.66;
       const inRightWing =
         (species === 'duck' || species === 'penguin') &&
         nx >= 0.74 &&
@@ -1625,6 +1662,15 @@ export function getCustomizedNb3PetCanvas(
       const { x0, x1, y0, y1 } = frameBounds[f];
       if (x1 < x0 || y1 < y0) continue;
       const fx0 = f * cell;
+      const bw = Math.max(1, x1 - x0);
+      const bh = Math.max(1, y1 - y0);
+      const bakedOutfit = bespokeBaked ? config.outfit : 'none';
+      const refBodyH =
+        bakedOutfit !== 'none'
+          ? Math.max(1, Math.min(bh, Math.round((PET_HD256_NATIVE_BODY_H[config.species] * cell) / 256)))
+          : bh;
+      const bodyY0 = bakedOutfit !== 'none' ? y1 - refBodyH : y0;
+      const eyeSpecRad = Math.max(2, Math.round((7 * cell) / 256));
 
       for (let y = y0; y <= y1; y++) {
         for (let x = x0; x <= x1; x++) {
@@ -1636,7 +1682,7 @@ export function getCustomizedNb3PetCanvas(
           const lum = rgbLum(r, g, b);
           const [ph, ps, pv] = rgbToHsv(r, g, b);
 
-          const role = classifyHd256PetPixel(
+          let role = classifyHd256PetPixel(
             config.species,
             x,
             y,
@@ -1648,9 +1694,36 @@ export function getCustomizedNb3PetCanvas(
             x1,
             y0,
             y1,
-            bespokeBaked ? config.outfit : 'none',
+            bakedOutfit,
             cell
           );
+
+          // Protect crisp white bunny eye catchlight speculars enclosed by dark eye pixels
+          if (role === 'fur' && config.species === 'bunny' && ps < 0.12 && pv > 0.94) {
+            const nx = (x - x0) / bw;
+            const ny = (y - bodyY0) / refBodyH;
+            if (ny >= 0.18 && ny <= 0.38 && nx >= 0.56 && nx <= 0.86) {
+              const isDarkEyeAt = (px: number, py: number) => {
+                if (px < x0 || px > x1 || py < y0 || py > y1) return false;
+                const nIdx = (py * w + (fx0 + px)) * 4;
+                if (data[nIdx + 3] < 128) return false;
+                return rgbLum(data[nIdx], data[nIdx + 1], data[nIdx + 2]) < 95;
+              };
+              let hasN = false;
+              let hasS = false;
+              let hasW = false;
+              let hasE = false;
+              for (let d = 1; d <= eyeSpecRad; d++) {
+                if (!hasN && isDarkEyeAt(x, y - d)) hasN = true;
+                if (!hasS && isDarkEyeAt(x, y + d)) hasS = true;
+                if (!hasW && isDarkEyeAt(x - d, y)) hasW = true;
+                if (!hasE && isDarkEyeAt(x + d, y)) hasE = true;
+              }
+              if ((hasN && hasS) || (hasW && hasE)) {
+                role = 'keep';
+              }
+            }
+          }
 
           if (role === 'fur' && furChanged) {
             const [nr, ng, nb] = recolorPixelPreserveShade(lum, config.furColor, furRefLum);

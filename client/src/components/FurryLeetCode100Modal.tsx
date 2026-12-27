@@ -454,6 +454,9 @@ export function FurryLeetCode100Modal({
       setSessionAcCount(0);
       setSidebarOpenMobile(false);
       setIsFullscreen(modalRef.current?.getAttribute('data-px-fullscreen') === 'true');
+      const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+      window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+      return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
     } else {
       activeSubmissionSeqRef.current += 1;
       runningRef.current = false;
@@ -1554,11 +1557,14 @@ export function FurryLeetCode100Modal({
                         <button
                           type="button"
                           disabled={
-                            currentIdxInFiltered < 0 ||
-                            currentIdxInFiltered >= filteredProblems.length - 1
+                            filteredProblems.length === 0 ||
+                            (currentIdxInFiltered >= 0 &&
+                              currentIdxInFiltered >= filteredProblems.length - 1)
                           }
                           onClick={() => {
-                            if (
+                            if (currentIdxInFiltered < 0 && filteredProblems.length > 0) {
+                              selectProblem(filteredProblems[0].id);
+                            } else if (
                               currentIdxInFiltered >= 0 &&
                               currentIdxInFiltered < filteredProblems.length - 1
                             ) {
@@ -1734,6 +1740,8 @@ export function FurryLeetCode100Modal({
                           setLanguage(next);
                           setSolutionLang(next);
                           setNonJsNotice(false);
+                          setJudgeResult(null);
+                          setAcCoinReward(null);
                         }}
                         className="border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-xs font-semibold text-[#1f1b16] focus:border-[#1e6b52] focus:outline-none"
                       >
@@ -1834,7 +1842,10 @@ export function FurryLeetCode100Modal({
                           type="button"
                           onClick={() => {
                             setLanguage('js');
+                            setSolutionLang('js');
                             setNonJsNotice(false);
+                            setJudgeResult(null);
+                            setAcCoinReward(null);
                           }}
                           className="bg-[#1e6b52] hover:bg-[#175440] px-3 py-1 text-xs font-semibold text-[#faf6ee] transition-colors cursor-pointer"
                         >

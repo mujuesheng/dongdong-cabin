@@ -62,7 +62,13 @@ const CARD_TYPE_STYLES: Partial<
 };
 
 export function inferEffectiveFileType(resource: ResourceItem): FileType {
-  if (resource.file_type && resource.file_type !== 'other') return resource.file_type;
+  if (
+    resource.file_type &&
+    resource.file_type !== 'other' &&
+    Object.prototype.hasOwnProperty.call(FILE_TYPE_META, resource.file_type)
+  ) {
+    return resource.file_type;
+  }
   const probe = `${resource.original_name || ''} ${resource.title || ''}`.toLowerCase();
   if (/\.pptx?\b/.test(probe)) return 'ppt';
   if (/\.docx?\b/.test(probe)) return 'word';
@@ -70,7 +76,10 @@ export function inferEffectiveFileType(resource: ResourceItem): FileType {
   if (/\.pdf\b/.test(probe)) return 'pdf';
   if (/\.(zip|rar|7z|tar|gz)\b/.test(probe)) return 'archive';
   if (/\.(png|jpe?g|webp|gif|svg)\b/.test(probe)) return 'image';
-  return resource.file_type || 'other';
+  const rawType = String(resource.file_type || '').toLowerCase();
+  if (rawType === 'document') return 'word';
+  if (rawType === 'presentation') return 'ppt';
+  return 'other';
 }
 
 export function ResourceCard({
@@ -88,13 +97,16 @@ export function ResourceCard({
   const iconWrapClass =
     typeStyle?.iconWrapClass ||
     'border-zinc-200/70 bg-zinc-100/90 dark:border-zinc-700/70 dark:bg-zinc-800';
+  const hasViewUrl = Boolean(resource.view_url);
+  const hasDownloadUrl = Boolean(resource.download_url);
   const canPreview =
     Boolean(onPreview) &&
+    hasViewUrl &&
     (effectiveType === 'pdf' || effectiveType === 'image' || meta.canPreview);
 
   return (
     <div className="group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200/90 bg-white transition-all hover:border-indigo-300/80 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-indigo-700/70">
-      {!compact && effectiveType === 'image' && (
+      {!compact && effectiveType === 'image' && hasViewUrl && (
         <button
           type="button"
           onClick={() => onPreview?.(resource)}
@@ -187,15 +199,21 @@ export function ResourceCard({
             <span>在线预览</span>
           </button>
         )}
-        <a
-          href={resource.download_url}
-          download
-          onClick={() => onDownloaded?.()}
-          className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 active:scale-[0.99] sm:min-h-0"
-        >
-          <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>下载</span>
-        </a>
+        {hasDownloadUrl ? (
+          <a
+            href={resource.download_url}
+            download={resource.original_name || true}
+            onClick={() => onDownloaded?.()}
+            className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-indigo-500 active:scale-[0.99] sm:min-h-0"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>下载</span>
+          </a>
+        ) : (
+          <span className="inline-flex min-h-[40px] min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-zinc-200/90 bg-zinc-100/90 px-3 py-2 text-xs font-medium text-zinc-500 sm:min-h-0 dark:border-zinc-700/70 dark:bg-zinc-800/80 dark:text-zinc-400">
+            离线未收录
+          </span>
+        )}
       </div>
     </div>
   );

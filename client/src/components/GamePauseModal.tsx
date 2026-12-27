@@ -549,26 +549,43 @@ export function GamePauseModal({
   if (!open) return null;
 
   const handleQuickSaveSnapshot = () => {
-    soundEngine.playSecretUnlock();
-    saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+    const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
     refreshSlots();
+    if (snap.persisted === false) {
+      soundEngine.playHurt();
+      showToast('存储空间不足，存档快照未能写入，请先清理浏览器空间');
+      return;
+    }
+    soundEngine.playSecretUnlock();
     showToast(`已将当前进度保存至 存档 ${activeSlotId}`);
   };
 
   const handleSwitchSlot = (slotId: SaveSlotId) => {
-    soundEngine.playSecretUnlock();
     setConfirmDeleteSlot(null);
-    switchToSaveSlot(slotId);
+    const res = switchToSaveSlot(slotId);
+    if (res.persisted === false) {
+      soundEngine.playHurt();
+      refreshSlots();
+      showToast('存储空间不足，存档切换未能写入，请先清理浏览器空间');
+      return;
+    }
+    soundEngine.playSecretUnlock();
     refreshSlots();
     onSaveSlotChanged();
     showToast(`已切换至 存档 ${slotId}，角色与小镇数据已刷新`);
   };
 
   const handleCreateSlot = (slotId: SaveSlotId) => {
-    soundEngine.playSecretUnlock();
     setConfirmDeleteSlot(null);
     const draft = newSlotNames[slotId]?.trim() || undefined;
-    createNewSaveInSlot(slotId, draft);
+    const res = createNewSaveInSlot(slotId, draft);
+    if (res.persisted === false) {
+      soundEngine.playHurt();
+      refreshSlots();
+      showToast('存储空间不足，存档创建未能写入，请先清理浏览器空间');
+      return;
+    }
+    soundEngine.playSecretUnlock();
     setNewSlotNames((prev) => ({ ...prev, [slotId]: '' }));
     refreshSlots();
     onSaveSlotChanged();

@@ -767,7 +767,14 @@ export function FurryTownTitleScreen({
       const liveSlotId = getActiveSlotId();
       const liveSlot = listSaveSlots({ readOnly: true })[liveSlotId - 1];
       if (!liveSlot || liveSlot.empty) {
-        createNewSaveInSlot(liveSlotId);
+        const res = createNewSaveInSlot(liveSlotId);
+        if (res.persisted === false) {
+          enteringRef.current = false;
+          soundEngine.playHurt();
+          refreshSlots();
+          showToast('存储空间不足，存档创建未能写入，请先清理浏览器空间');
+          return;
+        }
         refreshSlots();
         onSaveSlotChanged?.();
       }
@@ -779,16 +786,23 @@ export function FurryTownTitleScreen({
         onStartGame(openStudioAfter);
       }, 220);
     },
-    [refreshSlots, onSaveSlotChanged, onStartGame]
+    [refreshSlots, onSaveSlotChanged, onStartGame, showToast]
   );
 
   const handleEnterSlot = useCallback(
     (slotId: SaveSlotId) => {
       if (enteringRef.current || cloudBusyRef.current) return;
       enteringRef.current = true;
+      const res = switchToSaveSlot(slotId);
+      if (res.persisted === false) {
+        enteringRef.current = false;
+        soundEngine.playHurt();
+        refreshSlots();
+        showToast('存储空间不足，存档切换未能写入，请先清理浏览器空间');
+        return;
+      }
       soundEngine.playSecretUnlock();
       worldBgmEngine.unlock();
-      switchToSaveSlot(slotId);
       refreshSlots();
       onSaveSlotChanged?.();
       setSaveSlotsOpen(false);
@@ -799,15 +813,21 @@ export function FurryTownTitleScreen({
         onStartGame(false);
       }, 220);
     },
-    [refreshSlots, onSaveSlotChanged, onStartGame]
+    [refreshSlots, onSaveSlotChanged, onStartGame, showToast]
   );
 
   const handleCreateSlot = useCallback(
     (slotId: SaveSlotId) => {
       if (enteringRef.current || cloudBusyRef.current) return;
-      soundEngine.playSecretUnlock();
       const draft = newSlotNames[slotId]?.trim() || undefined;
-      createNewSaveInSlot(slotId, draft);
+      const res = createNewSaveInSlot(slotId, draft);
+      if (res.persisted === false) {
+        soundEngine.playHurt();
+        refreshSlots();
+        showToast('存储空间不足，存档创建未能写入，请先清理浏览器空间');
+        return;
+      }
+      soundEngine.playSecretUnlock();
       setNewSlotNames((prev) => ({ ...prev, [slotId]: '' }));
       setConfirmDeleteSlot(null);
       refreshSlots();

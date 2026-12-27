@@ -2137,6 +2137,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setPhase('lobby');
     setSessionAnswered(0);
     setSessionCorrect(0);
+    const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    return () => window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
   }, [open]);
 
   const startMatch = useCallback((subject: QuizSubjectId) => {

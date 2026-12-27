@@ -112,21 +112,15 @@ function loadLocalGuestbookEntries(): GuestbookEntry[] {
     }
     const raw = window.localStorage.getItem(LOCAL_GUESTBOOK_STORAGE_KEY);
     if (!raw) {
-      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
-      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
+      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
     }
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) {
-      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
-      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
+      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
     }
     const valid = parsed.filter(isValidGuestbookEntry);
     if (valid.length === 0) {
-      const seeded = [...SEED_LOCAL_GUESTBOOK_ENTRIES];
-      window.localStorage.setItem(LOCAL_GUESTBOOK_STORAGE_KEY, JSON.stringify(seeded));
-      return seeded;
+      return [...SEED_LOCAL_GUESTBOOK_ENTRIES];
     }
     return valid;
   } catch {

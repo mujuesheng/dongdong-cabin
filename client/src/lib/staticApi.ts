@@ -1,6 +1,7 @@
 import type {
   AuthState,
   Category,
+  FileType,
   GameItem,
   NoteDetail,
   NoteSummary,
@@ -30,6 +31,36 @@ const STATIC_READONLY_MSG =
 
 let cachedIndexPromise: Promise<StaticIndexPayload> | null = null;
 const cachedNoteDetails = new Map<number, NoteDetail>();
+
+const KNOWN_FILE_TYPES: ReadonlySet<string> = new Set([
+  'image',
+  'pdf',
+  'word',
+  'ppt',
+  'excel',
+  'archive',
+  'markdown',
+  'text',
+  'video',
+  'audio',
+]);
+
+function inferEffectiveFileType(resource: ResourceItem): FileType {
+  const rawType = String(resource.file_type || '').toLowerCase();
+  if (rawType && rawType !== 'other' && KNOWN_FILE_TYPES.has(rawType)) {
+    return rawType as FileType;
+  }
+  const probe = `${resource.original_name || ''} ${resource.title || ''}`.toLowerCase();
+  if (/\.pptx?\b/.test(probe)) return 'ppt';
+  if (/\.docx?\b/.test(probe)) return 'word';
+  if (/\.xlsx?\b|\.csv\b/.test(probe)) return 'excel';
+  if (/\.pdf\b/.test(probe)) return 'pdf';
+  if (/\.(zip|rar|7z|tar|gz)\b/.test(probe)) return 'archive';
+  if (/\.(png|jpe?g|webp|gif|svg)\b/.test(probe)) return 'image';
+  if (rawType === 'document') return 'word';
+  if (rawType === 'presentation') return 'ppt';
+  return 'other';
+}
 
 export function resolveStaticAssetUrl(relPath: string | null | undefined): string {
   if (!relPath) return '';
@@ -316,7 +347,7 @@ export const staticApi = {
 
     return idx.resources.filter((r) => {
       if (cat && String(r.category_id) !== String(cat) && r.category_name !== cat) return false;
-      if (type && r.file_type !== type) return false;
+      if (type && inferEffectiveFileType(r) !== type) return false;
       if (params.noteId && r.note_id !== params.noteId) return false;
       if (q) {
         const hay = `${r.title} ${r.description} ${r.original_name} ${r.category_name || ''}`.toLowerCase();

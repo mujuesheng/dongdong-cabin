@@ -1846,15 +1846,19 @@ export function FurryPixelRacerModal({
 
   const togglePause = useCallback(() => {
     const eng = engineRef.current;
-    if (eng.phase === 'playing') {
+    if (eng.phase === 'playing' || eng.phase === 'countdown') {
       eng.phase = 'paused';
       inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
       eng.lastCallout = '游戏已暂停 · [P] 继续 · [R] 重开';
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     } else if (eng.phase === 'paused') {
-      eng.phase = 'playing';
-      eng.lastCallout = '回到赛道，全速冲刺！';
+      const resumePhase = eng.countdownTimer > 0 ? 'countdown' : 'playing';
+      eng.phase = resumePhase;
+      eng.lastCallout =
+        resumePhase === 'countdown'
+          ? '继续发车倒计时！准备全速出发！'
+          : '回到赛道，全速冲刺！';
       if (sfxRef.current) soundEngine.playClick();
       syncHudFromEngine();
     }
@@ -2034,7 +2038,7 @@ export function FurryPixelRacerModal({
       const eng = engineRef.current;
 
       if ((e.code === 'KeyP' || e.key === 'p' || e.key === 'P') && !e.repeat) {
-        if (eng.phase === 'playing' || eng.phase === 'paused') {
+        if (eng.phase === 'playing' || eng.phase === 'countdown' || eng.phase === 'paused') {
           e.preventDefault();
           togglePause();
         }

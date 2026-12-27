@@ -74,6 +74,7 @@ interface RestoreResult {
   restoredBytes: number;
   exportedAt: string | null;
   sourceName: string;
+  slotWarning?: string;
 }
 
 interface PendingJsonImport {
@@ -137,7 +138,6 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
     : {}),
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
-  furry_town_cloud_synced_at_v1: { label: 'Steam / 桌面云同步时间戳', category: 'character_decor' },
 
   // 田园生活与收藏
   furry_town_main_story_v1: { label: '星穹归航 36 幕主线剧情与三结局档案', category: 'pastoral_collection' },
@@ -167,20 +167,28 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_boss_rush_clears_v1: { label: 'Boss 车轮战通关纪录', category: 'arcade_dungeon' },
   dongdong_endless_tower_best_v1: { label: '无尽试炼塔最高层数', category: 'arcade_dungeon' },
   dongdong_lying_flat_v1: { label: '躺平发育 / 蜜罐币与猛鬼宿舍存档', category: 'arcade_dungeon' },
+  dongdong_lying_flat_map_mastery_v1: { label: '猛鬼宿舍地图精通进度', category: 'arcade_dungeon' },
   dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
+  dongdong_blackjack_best_v1: { label: '森林二十一点最佳战绩', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
+  dongdong_cipher_vault_v1: { label: '密码金库破解纪录', category: 'arcade_dungeon' },
   ...(EDITION.hasStudyFeatures
-    ? { dongdong_csquiz_best_v1: { label: 'CS 知识问答最高纪录', category: 'arcade_dungeon' as const } }
+    ? {
+        dongdong_csquiz_best_v1: { label: 'CS 知识问答最高纪录', category: 'arcade_dungeon' as const },
+        dongdong_lc100_save_v1: { label: 'LeetCode Hot 100 刷题进度', category: 'arcade_dungeon' as const },
+      }
     : {}),
   dongdong_furry2048_best_v1: { label: '萌宠 2048 最高纪录', category: 'arcade_dungeon' },
   dongdong_galaga_best_v1: { label: '太空侵略者最高纪录', category: 'arcade_dungeon' },
   dongdong_gomoku_stats_v1: { label: '五子棋对弈胜负统计', category: 'arcade_dungeon' },
+  dongdong_landlord_stats_v1: { label: '森林斗地主胜负统计', category: 'arcade_dungeon' },
   dongdong_mahjong_best_v1: { label: '麻将连连看最佳成绩', category: 'arcade_dungeon' },
   dongdong_memory_best_v1: { label: '记忆翻牌最佳成绩', category: 'arcade_dungeon' },
   dongdong_minesweeper_best_v1: { label: '像素扫雷最快通关', category: 'arcade_dungeon' },
   dongdong_monopoly_best_v1: { label: '小镇大富翁最佳战绩', category: 'arcade_dungeon' },
   dongdong_neonsnake_best_v1: { label: '霓虹贪吃蛇最高纪录', category: 'arcade_dungeon' },
+  dongdong_pinball_best: { label: '像素弹珠台最高纪录', category: 'arcade_dungeon' },
   dongdong_racer_best_v1: { label: '像素极速赛车最快纪录', category: 'arcade_dungeon' },
   dongdong_rhythm_best_v1: { label: '节奏大师最高连击分', category: 'arcade_dungeon' },
   dongdong_skyrunner3d_best_v1: { label: '3D 空中跑酷最高纪录', category: 'arcade_dungeon' },
@@ -231,7 +239,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
 
   const lower = key.toLowerCase();
   if (
-    /(_best_|_stats_|dungeon|hollow|lying_flat|tower|relic|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|2048|quiz)/.test(
+    /(_best(?:_|$)|_stats_|dungeon|hollow|lying_flat|tower|relic|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|2048|quiz)/.test(
       lower
     )
   ) {
@@ -253,7 +261,7 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
   'dongdong_demidovich_ai_cfg_v1',
 ]);
 
-const STUDY_ONLY_SAVE_KEY_RE = /(pomodoro|csquiz|gaokao|demidovich|leetcode)/i;
+const STUDY_ONLY_SAVE_KEY_RE = /(pomodoro|csquiz|gaokao|demidovich|leetcode|lc100)/i;
 const MAX_BACKUP_FILE_BYTES = 10 * 1024 * 1024;
 
 function isStudyOnlySaveKey(key: string): boolean {
@@ -712,7 +720,23 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     if (!syncPreview?.ok || !syncPreview.data) return;
     setImportError(null);
     try {
-      const restoredCount = applyCompactSyncData(syncPreview.data);
+      let slotWarning: string | undefined;
+      const syncApplied = applyCompactSyncData(syncPreview.data, {
+        onWarning: (warning) => {
+          slotWarning = warning;
+        },
+      }) as number | { restoredCount: number; slotSnapshotFailed?: boolean };
+      const restoredCount =
+        typeof syncApplied === 'number' ? syncApplied : syncApplied.restoredCount;
+      if (
+        !slotWarning &&
+        typeof syncApplied === 'object' &&
+        syncApplied !== null &&
+        syncApplied.slotSnapshotFailed
+      ) {
+        slotWarning =
+          '注意：存档已写入实时进度，但未能同步更新当前槽位快照（可能存储空间不足），建议先清理浏览器空间后再切换存档槽位。';
+      }
       let restoredBytes = 0;
       for (const [k, v] of Object.entries(syncPreview.data)) {
         restoredBytes += getUtf8ByteLength(k) + getUtf8ByteLength(v);
@@ -732,6 +756,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
           ? new Date(syncPreview.exportedAt).toISOString()
           : null,
         sourceName: `跨设备同步码 (${syncPreview.format ?? 'DDC1'} · CRC32 ${syncPreview.checksum ?? ''})`,
+        ...(slotWarning ? { slotWarning } : {}),
       });
       setSyncPasteInput('');
       setSyncPreview(null);
@@ -841,10 +866,16 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
+      let slotWarning: string | undefined;
       try {
-        saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+        const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+        if (snap && snap.persisted === false) {
+          slotWarning =
+            '注意：存档已写入实时进度，但未能同步更新当前槽位快照（可能存储空间不足），建议先清理浏览器空间后再切换存档槽位。';
+        }
       } catch {
-        // Best-effort active slot sync after live restore
+        slotWarning =
+          '注意：存档已写入实时进度，但同步当前槽位快照时发生异常，建议先清理浏览器空间后再切换存档槽位。';
       }
 
       invalidateGameSettingsCache();
@@ -860,6 +891,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         restoredBytes,
         exportedAt: validation.exportedAt ?? null,
         sourceName,
+        ...(slotWarning ? { slotWarning } : {}),
       });
       setPendingJsonImport(null);
       setPasteText('');
@@ -1089,6 +1121,12 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                           ? `（已安全拦截 ${restoreResult.ignoredCount} 项非受管存档键）`
                           : ''}
                       </p>
+                      {restoreResult.slotWarning && (
+                        <p className="mt-1.5 flex items-start gap-1.5 border border-[#d8be90] bg-[#fdf7ea] px-2.5 py-1.5 text-xs font-medium text-[#7a4d10]">
+                          <PixelUiIcon name="warning" size={14} className="mt-0.5 shrink-0" />
+                          <span>{restoreResult.slotWarning}</span>
+                        </p>
+                      )}
                     </div>
                   </div>
 

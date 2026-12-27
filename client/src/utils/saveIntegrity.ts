@@ -138,6 +138,9 @@ export function isManagedSaveKey(key: string): boolean {
   if (isDangerousSaveKey(key)) return false;
   if (
     key === 'dongdong_demidovich_ai_cfg_v1' ||
+    key === 'dongdong_static_guestbook_v1' ||
+    key === 'dongdong_static_guestbook_likes_v1' ||
+    key === 'dongdong_static_note_views_v1' ||
     key.startsWith('furry_town_slot_data_') ||
     key.startsWith('furry_town_slot_backup_') ||
     key === 'furry_town_active_slot_v1' ||
@@ -258,9 +261,27 @@ export function buildSaveBackupEnvelope(
   return JSON.stringify(envelope, null, 2);
 }
 
+const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, 'object' | 'array'>> = {
+  [SAVE_INTEGRITY_KEYS.LYING_FLAT_WALLET]: 'object',
+  [SAVE_INTEGRITY_KEYS.MAIN_STORY]: 'object',
+  [SAVE_INTEGRITY_KEYS.FRIEND_BONDING]: 'object',
+  [SAVE_INTEGRITY_KEYS.DUNGEON_CLEARS]: 'array',
+  [SAVE_INTEGRITY_KEYS.TOWN_META]: 'object',
+  [SAVE_INTEGRITY_KEYS.ARCADE_META]: 'object',
+  dongdong_farm_v1: 'object',
+  dongdong_cooking_v1: 'object',
+  furry_town_gameplay_loop_v1: 'object',
+  dongdong_cabin_character_v1: 'object',
+  dongdong_cabin_pet_v1: 'object',
+};
+
 /**
- * Scans managed entries for values that look like JSON objects/arrays (`{...}` or `[...]`)
- * yet fail `JSON.parse`, useful for live local save health diagnostics.
+ * Scans managed entries for corrupted values:
+ * - For known structured save keys, validates `JSON.parse` AND expected non-null
+ *   object/array shape regardless of whether the raw string starts with `{` or `[`.
+ * - For `LEGACY_HONEY_COINS`, validates that it parses as a finite non-negative number
+ *   or valid JSON value.
+ * - For all other keys, validates any value starting with `{` or `[`.
  */
 export function findCorruptedJsonEntries(entries: Record<string, string>): string[] {
   const corrupted: string[] = [];
@@ -270,6 +291,45 @@ export function findCorruptedJsonEntries(entries: Record<string, string>): strin
     const raw = entries[key];
     if (typeof raw !== 'string') continue;
     const trimmed = raw.trim();
+    const expectedShape = STRUCTURED_SAVE_KEY_SHAPES[key];
+    if (expectedShape) {
+      if (trimmed.length === 0) {
+        corrupted.push(key);
+        continue;
+      }
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        const validShape =
+          expectedShape === 'array' ? Array.isArray(parsed) : isPlainRecord(parsed);
+        if (!validShape) {
+          corrupted.push(key);
+        }
+      } catch {
+        corrupted.push(key);
+      }
+      continue;
+    }
+    if (key === SAVE_INTEGRITY_KEYS.LEGACY_HONEY_COINS) {
+      if (trimmed.length === 0) {
+        corrupted.push(key);
+        continue;
+      }
+      const asNum = Number(trimmed);
+      if (!Number.isFinite(asNum) || asNum < 0) {
+        try {
+          const parsed: unknown = JSON.parse(trimmed);
+          if (
+            !(typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) &&
+            !isPlainRecord(parsed)
+          ) {
+            corrupted.push(key);
+          }
+        } catch {
+          corrupted.push(key);
+        }
+      }
+      continue;
+    }
     if (
       (trimmed.startsWith('{') && trimmed.length > 0) ||
       (trimmed.startsWith('[') && trimmed.length > 0)

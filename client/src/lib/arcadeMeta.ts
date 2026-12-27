@@ -6,7 +6,7 @@
  * so the Hub modal and the walkable Pixel Arcade Hall stay seamlessly synchronized.
  */
 
-import { addTownHoneyCoins } from './townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 
 export const ARCADE_META_STORAGE_KEY = 'dongdong_arcade_meta_v1';
@@ -303,7 +303,12 @@ export function claimDailyArcadeChallenge(
     };
   }
 
-  addTownHoneyCoins(DAILY_ARCADE_CHALLENGE_REWARD);
+  const coinsBefore = getTownHoneyCoins();
+  const coinsAfter = addTownHoneyCoins(DAILY_ARCADE_CHALLENGE_REWARD, {
+    forceArcadeMultiplier: true,
+  });
+  const awardedCoins =
+    coinsAfter > coinsBefore ? coinsAfter - coinsBefore : DAILY_ARCADE_CHALLENGE_REWARD;
   try {
     recordDailyLoopPillar('arcade');
   } catch {
@@ -312,7 +317,7 @@ export function claimDailyArcadeChallenge(
 
   return {
     ok: true,
-    reward: DAILY_ARCADE_CHALLENGE_REWARD,
+    reward: awardedCoins,
     alreadyClaimed: false,
   };
 }

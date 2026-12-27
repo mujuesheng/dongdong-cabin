@@ -740,6 +740,7 @@ interface EngineState {
   gravityAcc: number;
   lockTimer: number;
   lockResets: number;
+  lowestLockY: number;
   grounded: boolean;
 
   // Line clear flash phase
@@ -817,6 +818,16 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Module-level session suspend cache (survives ArcadeHub unmount/remount)
+// ---------------------------------------------------------------------------
+let suspendedTetrisState: EngineState | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('furrytown:save-slot-changed', () => {
+    suspendedTetrisState = null;
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Main Component
 // ---------------------------------------------------------------------------
 
@@ -870,6 +881,7 @@ export function FurryTetrisModal({
       gravityAcc: 0,
       lockTimer: 0,
       lockResets: 0,
+      lowestLockY: 0,
       grounded: false,
 
       clearingRows: [],
@@ -897,7 +909,22 @@ export function FurryTetrisModal({
     };
   }, []);
 
-  const stateRef = useRef<EngineState>(createInitialEngineState(1));
+  const stateRef = useRef<EngineState>(
+    suspendedTetrisState &&
+      (suspendedTetrisState.phase === 'playing' || suspendedTetrisState.phase === 'paused')
+      ? {
+          ...suspendedTetrisState,
+          phase: 'paused',
+          heldLeft: false,
+          heldRight: false,
+          heldDown: false,
+          horizDir: 0,
+          dasTimer: 0,
+          arrTimer: 0,
+          softDropAcc: 0,
+        }
+      : createInitialEngineState(1)
+  );
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [frameSize, setFrameSize] = useState<{ w: number; h: number } | null>(null);
 
@@ -934,15 +961,53 @@ export function FurryTetrisModal({
     mutedRef.current = muted;
   }, [muted]);
 
-  // Refresh wallet & best record when modal opens
+  // Preserve active/paused run across ArcadeHub unmount/remount
+  useEffect(() => {
+    return () => {
+      const st = stateRef.current;
+      if (st.phase === 'playing' || st.phase === 'paused') {
+        suspendedTetrisState = {
+          ...st,
+          phase: 'paused',
+          heldLeft: false,
+          heldRight: false,
+          heldDown: false,
+          horizDir: 0,
+          dasTimer: 0,
+          arrTimer: 0,
+          softDropAcc: 0,
+        };
+      } else {
+        suspendedTetrisState = null;
+      }
+    };
+  }, []);
+
+  // Refresh wallet & best record when modal opens; preserve active/paused run across close/reopen
   useEffect(() => {
     backdropDownRef.current = false;
-    if (!open) return;
+    if (!open) {
+      const st = stateRef.current;
+      st.heldLeft = false;
+      st.heldRight = false;
+      st.heldDown = false;
+      st.horizDir = 0;
+      st.dasTimer = 0;
+      st.arrTimer = 0;
+      st.softDropAcc = 0;
+      if (st.phase === 'playing') {
+        st.phase = 'paused';
+        syncHud();
+      }
+      return;
+    }
     setWalletCoins(getTownHoneyCoins());
     const loaded = loadTetrisBest();
     bestRef.current = loaded;
     setBestRecord(loaded);
-    stateRef.current = createInitialEngineState(stateRef.current.startLevel);
+    if (stateRef.current.phase === 'gameover') {
+      stateRef.current = createInitialEngineState(stateRef.current.startLevel);
+    }
     syncHud();
     window.requestAnimationFrame(() => {
       modalRef.current?.focus({ preventScroll: true });
@@ -1208,6 +1273,7 @@ export function FurryTetrisModal({
       st.gravityAcc = 0;
       st.lockTimer = 0;
       st.lockResets = 0;
+      st.lowestLockY = st.active.y;
       st.grounded = !canPlace(st.board, { ...st.active, y: st.active.y + 1 });
       return true;
     },
@@ -1447,7 +1513,7 @@ export function FurryTetrisModal({
       if (!st.active) return;
       const piece = st.active;
       const cells = getPieceCells(piece);
-      let toppedOut = false;
+      let allAboveTop = true;
 
       // Place blocks into board
       let sumX = 0;
@@ -1457,10 +1523,11 @@ export function FurryTetrisModal({
         const cy = piece.y + cells[i][1];
         sumX += cx;
         if (cy > maxRowY) maxRowY = cy;
-        if (cy < 0) {
-          toppedOut = true;
-        } else if (cy < ROWS && cx >= 0 && cx < COLS) {
-          st.board[cy][cx] = piece.type;
+        if (cy >= 0) {
+          allAboveTop = false;
+          if (cy < ROWS && cx >= 0 && cx < COLS) {
+            st.board[cy][cx] = piece.type;
+          }
         }
       }
 
@@ -1546,12 +1613,7 @@ export function FurryTetrisModal({
       st.lockResets = 0;
       st.grounded = false;
 
-      if (toppedOut) {
-        triggerGameOver(st);
-        return;
-      }
-
-      // Check full rows
+      // Check full rows BEFORE Lock-Out so clearing lines rescues high stacks
       const fullRows: number[] = [];
       for (let r = 0; r < ROWS; r++) {
         let full = true;
@@ -1624,6 +1686,11 @@ export function FurryTetrisModal({
         }
         syncHud();
       } else {
+        // Guideline Lock-Out: only game over if ALL 4 locked minos had cy < 0 with zero lines cleared
+        if (allAboveTop) {
+          triggerGameOver(st);
+          return;
+        }
         // Reset combo when a piece locks without clearing lines
         st.combo = 0;
         commitBestIfNeeded(st);
@@ -1640,6 +1707,10 @@ export function FurryTetrisModal({
     const next: ActivePiece = { ...st.active, y: st.active.y + 1 };
     if (canPlace(st.board, next)) {
       st.active = next;
+      if (st.active.y > st.lowestLockY) {
+        st.lowestLockY = st.active.y;
+        st.lockResets = 0;
+      }
       st.score += 1;
       st.gravityAcc = 0;
       st.grounded = !canPlace(st.board, { ...next, y: next.y + 1 });
@@ -2326,6 +2397,10 @@ export function FurryTetrisModal({
               const down: ActivePiece = { ...st.active, y: st.active.y + 1 };
               if (canPlace(st.board, down)) {
                 st.active = down;
+                if (st.active.y > st.lowestLockY) {
+                  st.lowestLockY = st.active.y;
+                  st.lockResets = 0;
+                }
                 st.grounded = !canPlace(st.board, { ...down, y: down.y + 1 });
                 if (!st.grounded) st.lockTimer = 0;
               } else {

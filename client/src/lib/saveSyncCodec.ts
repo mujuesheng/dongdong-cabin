@@ -68,13 +68,45 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
   'dongdong_demidovich_ai_cfg_v1',
 ]);
 
+/**
+ * Hardware/device-calibrated preferences that MUST NOT be exported in cross-device
+ * sync codes and MUST NOT overwrite existing local values on import.
+ */
+export const DEVICE_CALIBRATED_PREF_KEYS: ReadonlySet<string> = new Set([
+  'dongdong_rhythm_offset_ms_v1',
+  'dongdong_touch_controls_layout_v1',
+  'dongdong_webgl2_prefs_v1',
+  'dongdong_cmd_recent_v1',
+]);
+
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
+  ...DEVICE_CALIBRATED_PREF_KEYS,
   'furry_town_settings_v1',
   'furry_town_tracker_collapsed_v1',
   'lying_flat_bgm_muted',
   'lying_flat_bgm_volume',
 ]);
+
+export interface ApplyCompactSyncOptions {
+  onWarning?: (warning: string) => void;
+}
+
+export interface ApplyCompactSyncStatus {
+  restoredCount: number;
+  slotPersisted: boolean;
+  warning: string | null;
+}
+
+let lastApplyCompactSyncStatus: ApplyCompactSyncStatus = {
+  restoredCount: 0,
+  slotPersisted: true,
+  warning: null,
+};
+
+export function getLastApplyCompactSyncStatus(): ApplyCompactSyncStatus {
+  return { ...lastApplyCompactSyncStatus };
+}
 
 export type SyncCodeFormat = 'DDC1' | 'DDC0';
 
@@ -218,7 +250,12 @@ function collectDongdongLocalStorage(): { data: Record<string, string>; keyCount
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (key && isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key)) {
+      if (
+        key &&
+        isManagedSaveKey(key) &&
+        !EXCLUDED_SECRET_KEYS.has(key) &&
+        !DEVICE_CALIBRATED_PREF_KEYS.has(key)
+      ) {
         keys.push(key);
       }
     }
@@ -403,18 +440,35 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
  * Snapshots existing managed keys in memory first and rolls back atomically on failure
  * (such as a mid-loop QuotaExceededError). Returns the exact number of restored keys.
  */
-export function applyCompactSyncData(data: Record<string, string>): number {
+export function applyCompactSyncData(
+  data: Record<string, string>,
+  options?: ApplyCompactSyncOptions
+): number {
   if (typeof window === 'undefined' || !window.localStorage) {
+    lastApplyCompactSyncStatus = {
+      restoredCount: 0,
+      slotPersisted: false,
+      warning: '本地存储不可用，未能恢复跨设备同步存档。',
+    };
     return 0;
   }
   const storage = window.localStorage;
   const entriesToWrite: Array<[string, string]> = [];
   for (const [key, value] of Object.entries(data)) {
     if (isManagedSaveKey(key) && !EXCLUDED_SECRET_KEYS.has(key) && typeof value === 'string') {
+      // Never overwrite an existing local hardware-calibrated preference on import
+      if (DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null) {
+        continue;
+      }
       entriesToWrite.push([key, value]);
     }
   }
   if (entriesToWrite.length === 0) {
+    lastApplyCompactSyncStatus = {
+      restoredCount: 0,
+      slotPersisted: true,
+      warning: null,
+    };
     return 0;
   }
 
@@ -441,10 +495,30 @@ export function applyCompactSyncData(data: Record<string, string>): number {
       storage.setItem(key, value);
       writtenKeys.push(key);
     }
+    let slotPersisted = true;
+    let slotWarning: string | null = null;
     try {
-      saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+      const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+      if (snap.persisted === false) {
+        slotPersisted = false;
+        slotWarning =
+          '存档已写入实时存储，但活动槽位快照持久化失败（可能存储空间不足），请清理浏览器空间后再切换存档槽。';
+      }
     } catch {
-      // Best-effort active slot sync after live restore
+      slotPersisted = false;
+      slotWarning =
+        '存档已写入实时存储，但活动槽位快照持久化异常，请清理浏览器空间后再切换存档槽。';
+    }
+    lastApplyCompactSyncStatus = {
+      restoredCount: writtenKeys.length,
+      slotPersisted,
+      warning: slotWarning,
+    };
+    if (slotWarning) {
+      options?.onWarning?.(slotWarning);
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn(`[saveSyncCodec] ${slotWarning}`);
+      }
     }
     invalidateCustomMuralCache();
     invalidateGameSettingsCache();
@@ -465,6 +539,19 @@ export function applyCompactSyncData(data: Record<string, string>): number {
         // Best-effort rollback
       }
     }
+    lastApplyCompactSyncStatus = {
+      restoredCount: 0,
+      slotPersisted: false,
+      warning: '跨设备同步存档写入失败，已自动回滚到原有本地存档。',
+    };
     throw err;
   }
+}
+
+export function applyCompactSyncDataDetailed(
+  data: Record<string, string>,
+  options?: ApplyCompactSyncOptions
+): ApplyCompactSyncStatus {
+  applyCompactSyncData(data, options);
+  return getLastApplyCompactSyncStatus();
 }
