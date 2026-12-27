@@ -2225,7 +2225,7 @@ export function FishingMiniGameModal({
                     />
                   </div>
                   {/* Compact 4-Tier Collection Milestone Strip */}
-                  <div className="mt-1.5 grid grid-cols-4 gap-1">
+                  <div className="mt-1.5 grid grid-cols-2 gap-1 sm:grid-cols-4">
                     {milestoneStatus.milestones.map((entry) => {
                       const { milestone, claimed, claimable } = entry;
                       return (
@@ -2262,7 +2262,7 @@ export function FishingMiniGameModal({
                       {milestoneNotice}
                     </div>
                   )}
-                  <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                     {rarityCounts.map(({ tier, owned, total }) => {
                       const rm = TOWN_RARITY_META[tier];
                       return (

@@ -4027,11 +4027,19 @@ export function PixelRoomInterior({
 
       {/* Mobile Bottom Room Switcher (< 768px) */}
       {!dialogue && !resting && (
-        <div className="fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] z-20 flex justify-center md:hidden">
+        <div
+          className={`fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] flex justify-center md:hidden ${emotePickerOpen ? 'z-30' : 'z-20'}`}
+        >
           <div className="px-hud-bar relative w-full max-w-md justify-between">
             <div className="relative">
               {emotePickerOpen && (
-                <div className="stardew-wood absolute bottom-full left-0 mb-2 flex max-h-[calc(100dvh-120px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:w-72 [@media(max-height:460px)]:grid-cols-2">
+                <div
+                  role="dialog"
+                  aria-modal="false"
+                  aria-label="表情动作"
+                  data-room-inline-dialog="true"
+                  className="stardew-wood absolute bottom-full left-0 mb-2 flex max-h-[calc(100dvh-120px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5 [@media(max-height:460px)]:grid [@media(max-height:460px)]:w-72 [@media(max-height:460px)]:grid-cols-2"
+                >
                   {PLAYER_EMOTES.map((em) => (
                     <button
                       key={em.id}
@@ -4105,10 +4113,18 @@ export function PixelRoomInterior({
 
       {/* Desktop Bottom-Right Compact Room Switcher (>= 768px) */}
       {!dialogue && !resting && (
-        <div className="px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] z-20 hidden !gap-1 !px-1.5 !py-1 md:inline-flex">
+        <div
+          className={`px-hud-bar fixed right-[max(0.75rem,var(--safe-right))] bottom-[max(0.6rem,var(--safe-bottom))] hidden !gap-1 !px-1.5 !py-1 md:inline-flex ${emotePickerOpen ? 'z-30' : 'z-20'}`}
+        >
           <div className="relative">
             {emotePickerOpen && (
-              <div className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5">
+              <div
+                role="dialog"
+                aria-modal="false"
+                aria-label="表情动作"
+                data-room-inline-dialog="true"
+                className="stardew-wood absolute right-0 bottom-full mb-2 flex max-h-[calc(100dvh-96px)] w-40 flex-col gap-1 overflow-y-auto overscroll-contain p-1.5"
+              >
                 {PLAYER_EMOTES.map((em) => (
                   <button
                     key={em.id}
@@ -4151,7 +4167,7 @@ export function PixelRoomInterior({
               data-active={emotePickerOpen}
               title="角色真8帧动作 & 表情 (1-7)"
               aria-label="角色动作与表情"
-              className="px-btn !min-h-[26px] gap-1 !px-2 !py-0.5 text-[11px]"
+              className="px-btn [@media(pointer:fine)]:!min-h-[26px] gap-1 !px-2 !py-0.5 text-[11px]"
             >
               <PixelUiIcon name="emote" size={13} />
               <span className="text-[11px] font-black">动作</span>
@@ -4171,7 +4187,7 @@ export function PixelRoomInterior({
                 onChangeZone(id);
               }}
               data-active={room === id}
-              className={`px-btn !min-h-[26px] !px-2 !py-0.5 text-[11px] ${room === id ? 'px-btn-accent' : ''}`}
+              className={`px-btn [@media(pointer:fine)]:!min-h-[26px] !px-2 !py-0.5 text-[11px] ${room === id ? 'px-btn-accent' : ''}`}
             >
               {label}
             </button>

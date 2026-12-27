@@ -2105,8 +2105,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
       {/* Floating Bottom Quick-Action Pill */}
       <div className="pointer-events-none fixed bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
-        <div className="px-hud-bar pointer-events-auto flex items-center gap-2 px-3 py-1.5 text-xs">
-          <span className="truncate text-[var(--px-muted)]">
+        <div className="px-hud-bar pointer-events-auto flex min-w-0 max-w-full items-center gap-2 px-3 py-1.5 text-xs">
+          <span className="min-w-0 flex-1 truncate text-[var(--px-muted)]">
             {zooCleared
               ? '点击「404 星海动物园」拱门或按 [E] 重游园区'
               : '点击「404 午夜动物园」铁艺大门或按 [E] 进入副本'}

@@ -4559,129 +4559,138 @@ export function WorldMapModal({
               <span>{lockNotice}</span>
             </div>
           )}
-          <div
-            className="px-fs-expand relative mx-auto max-h-full overflow-hidden bg-[#2d1c11]"
-            style={{
-              aspectRatio: '900 / 470',
-              width: 'min(100%, calc((100dvh - 128px) * 900 / 470))',
-            }}
-          >
-            <img
-              ref={mapBgImgRef}
-              src={activeMapBgSrc}
-              alt=""
-              aria-hidden="true"
-              loading="eager"
-              decoding="sync"
-              fetchPriority="high"
-              draggable={false}
-              onLoad={(e) => {
-                delete e.currentTarget.dataset.retrySrc;
-                delete e.currentTarget.dataset.retryCount;
+          <div className="touch-pan-x-smooth flex h-full w-full items-center justify-center overflow-x-auto overflow-y-hidden max-sm:justify-start">
+            <div
+              className="px-fs-expand relative mx-auto max-h-full shrink-0 overflow-hidden bg-[#2d1c11] max-sm:mx-0 max-sm:min-w-[640px]"
+              style={{
+                aspectRatio: '900 / 470',
+                width: 'min(100%, calc((100dvh - 128px) * 900 / 470))',
               }}
-              onError={(e) => {
-                const el = e.currentTarget;
-                const prevSrc = el.dataset.retrySrc;
-                const attempt =
-                  prevSrc === activeMapBgSrc ? Number(el.dataset.retryCount || '0') : 0;
-                el.dataset.retrySrc = activeMapBgSrc;
-                if (attempt === 0) {
-                  el.dataset.retryCount = '1';
-                  el.src = activeMapBgSrc.replace(/^\.\//, '/');
-                } else if (attempt === 1) {
-                  el.dataset.retryCount = '2';
-                  el.src = `${activeMapBgSrc}?retry=1`;
-                }
-              }}
-              className="pointer-events-none absolute inset-0 block h-full w-full object-cover select-none"
-              style={{ imageRendering: 'pixelated' }}
-            />
-            {mapLevel === 'country' && renderCountryMap()}
-            {mapLevel === 'city' && renderCityMap()}
-            {mapLevel === 'towns' && renderTownsMap()}
-            {mapLevel === 'town_interior' &&
-              (effectiveInteriorTown === 'seaside'
-                ? renderSeasideInteriorMap()
-                : renderDongdongInteriorMap())}
+            >
+              <img
+                ref={mapBgImgRef}
+                src={activeMapBgSrc}
+                alt=""
+                aria-hidden="true"
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                draggable={false}
+                onLoad={(e) => {
+                  delete e.currentTarget.dataset.retrySrc;
+                  delete e.currentTarget.dataset.retryCount;
+                }}
+                onError={(e) => {
+                  const el = e.currentTarget;
+                  const prevSrc = el.dataset.retrySrc;
+                  const attempt =
+                    prevSrc === activeMapBgSrc ? Number(el.dataset.retryCount || '0') : 0;
+                  el.dataset.retrySrc = activeMapBgSrc;
+                  if (attempt === 0) {
+                    el.dataset.retryCount = '1';
+                    el.src = activeMapBgSrc.replace(/^\.\//, '/');
+                  } else if (attempt === 1) {
+                    el.dataset.retryCount = '2';
+                    el.src = `${activeMapBgSrc}?retry=1`;
+                  }
+                }}
+                className="pointer-events-none absolute inset-0 block h-full w-full object-cover select-none"
+                style={{ imageRendering: 'pixelated' }}
+              />
+              {mapLevel === 'country' && renderCountryMap()}
+              {mapLevel === 'city' && renderCityMap()}
+              {mapLevel === 'towns' && renderTownsMap()}
+              {mapLevel === 'town_interior' &&
+                (effectiveInteriorTown === 'seaside'
+                  ? renderSeasideInteriorMap()
+                  : renderDongdongInteriorMap())}
+            </div>
           </div>
         </div>
 
-        {/* ================= ULTRA-SLIM SINGLE-LINE LOCATION FOOTER (TELEMETRY + LIVE NPC RADAR + ZERO RAW EMOJI) ================= */}
+        {/* ================= ULTRA-SLIM LOCATION FOOTER (SINGLE-LINE ON DESKTOP, COMPACT 2ND-LINE DESC ON MOBILE) ================= */}
         <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 border-t-2 border-[#a87236] bg-gradient-to-r from-[#faedd0] via-[#fcf3dc] to-[#f6e3ba] px-3 py-1.5 text-[#3d2210] sm:px-4">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-            <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
-              <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, effectiveInteriorTown)} size={15} />
-            </span>
-            <span className="shrink-0 text-xs font-black">{activeBottomInfo.title}</span>
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[10px] font-black ${
-                activeBottomInfo.badgeTone === 'current'
-                  ? 'bg-rose-600 text-white'
-                  : activeBottomInfo.badgeTone === 'purified'
-                    ? 'bg-amber-400 text-[#3b200e]'
-                    : activeBottomInfo.badgeTone === 'mystery'
-                      ? 'bg-indigo-700 text-indigo-100'
-                      : activeBottomInfo.badgeTone === 'locked'
-                        ? 'bg-slate-600 text-slate-100'
-                        : 'bg-emerald-700 text-emerald-50'
-              }`}
-            >
-              {activeBottomInfo.badgeTone === 'current' && <PixelUiIcon name="compass" size={12} />}
-              {activeBottomInfo.badgeTone === 'purified' && <PixelUiIcon name="sparkle" size={12} />}
-              {activeBottomInfo.badgeTone === 'mystery' && <PixelUiIcon name="warning" size={12} />}
-              {activeBottomInfo.badgeTone === 'locked' && <PixelUiIcon name="lock" size={12} />}
-              {activeBottomInfo.badgeText}
-            </span>
-            {activeBottomExplore && (
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-black ${
-                  activeBottomExplore.complete
-                    ? 'border-[#92400e] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#2b1507]'
-                    : 'border-[#0e7490] bg-[#0c4a6e] text-sky-100'
-                }`}
-                title={`外域地标打卡进度：${activeBottomExplore.done}/${activeBottomExplore.total}`}
-              >
-                {activeBottomExplore.complete ? (
-                  <span>★ 探索圆满</span>
-                ) : (
-                  <>
-                    <PixelUiIcon name="compass" size={11} />
-                    <span>
-                      探索 {activeBottomExplore.done}/{activeBottomExplore.total}
-                    </span>
-                  </>
-                )}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
+            <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+              <span className="inline-flex shrink-0 items-center justify-center border border-[#8c5a2b]/70 bg-[#2d1c11] p-1 shadow-xs">
+                <PixelUiIcon name={getFooterPixelIcon(activeBottomInfo, mapLevel, effectiveInteriorTown)} size={15} />
               </span>
-            )}
-            {activeBottomFriends.length > 0 && (
-              <div
-                className="inline-flex shrink-0 items-center gap-1 border border-[#8c5a2b] bg-[#2d1c11] px-1.5 py-0.5 text-[10px] font-black text-amber-100"
-                title={activeBottomFriends.map((f) => f.status).join(' | ')}
+              <span className="shrink-0 text-xs font-black">{activeBottomInfo.title}</span>
+              <span
+                className={`inline-flex shrink-0 items-center gap-1 px-1.5 py-0.5 text-[10px] font-black ${
+                  activeBottomInfo.badgeTone === 'current'
+                    ? 'bg-rose-600 text-white'
+                    : activeBottomInfo.badgeTone === 'purified'
+                      ? 'bg-amber-400 text-[#3b200e]'
+                      : activeBottomInfo.badgeTone === 'mystery'
+                        ? 'bg-indigo-700 text-indigo-100'
+                        : activeBottomInfo.badgeTone === 'locked'
+                          ? 'bg-slate-600 text-slate-100'
+                          : 'bg-emerald-700 text-emerald-50'
+                }`}
               >
-                <span className="hidden text-amber-300 sm:inline">当前在场亲友</span>
-                {activeBottomFriends.slice(0, 3).map((friend) => (
-                  <span
-                    key={friend.id}
-                    className="inline-flex items-center gap-1 border border-amber-300/35 bg-[#1a1009] px-1 text-[10px] font-black text-amber-50"
-                    title={friend.status}
-                  >
+                {activeBottomInfo.badgeTone === 'current' && <PixelUiIcon name="compass" size={12} />}
+                {activeBottomInfo.badgeTone === 'purified' && <PixelUiIcon name="sparkle" size={12} />}
+                {activeBottomInfo.badgeTone === 'mystery' && <PixelUiIcon name="warning" size={12} />}
+                {activeBottomInfo.badgeTone === 'locked' && <PixelUiIcon name="lock" size={12} />}
+                {activeBottomInfo.badgeText}
+              </span>
+              {activeBottomExplore && (
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 border px-1.5 py-0.5 text-[10px] font-black ${
+                    activeBottomExplore.complete
+                      ? 'border-[#92400e] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#2b1507]'
+                      : 'border-[#0e7490] bg-[#0c4a6e] text-sky-100'
+                  }`}
+                  title={`外域地标打卡进度：${activeBottomExplore.done}/${activeBottomExplore.total}`}
+                >
+                  {activeBottomExplore.complete ? (
+                    <span>★ 探索圆满</span>
+                  ) : (
+                    <>
+                      <PixelUiIcon name="compass" size={11} />
+                      <span>
+                        探索 {activeBottomExplore.done}/{activeBottomExplore.total}
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
+              {activeBottomFriends.length > 0 && (
+                <div
+                  className="inline-flex shrink-0 items-center gap-1 border border-[#8c5a2b] bg-[#2d1c11] px-1.5 py-0.5 text-[10px] font-black text-amber-100"
+                  title={activeBottomFriends.map((f) => f.status).join(' | ')}
+                >
+                  <span className="hidden text-amber-300 sm:inline">当前在场亲友</span>
+                  {activeBottomFriends.slice(0, 3).map((friend) => (
                     <span
-                      className="inline-block h-1.5 w-1.5 shrink-0"
-                      style={{ backgroundColor: friend.color }}
-                    />
-                    <span>{friend.name}</span>
-                  </span>
-                ))}
-                {activeBottomFriends.length > 3 && (
-                  <span className="text-[10px] font-black text-amber-300">
-                    +{activeBottomFriends.length - 3}
-                  </span>
-                )}
-              </div>
+                      key={friend.id}
+                      className="inline-flex items-center gap-1 border border-amber-300/35 bg-[#1a1009] px-1 text-[10px] font-black text-amber-50"
+                      title={friend.status}
+                    >
+                      <span
+                        className="inline-block h-1.5 w-1.5 shrink-0"
+                        style={{ backgroundColor: friend.color }}
+                      />
+                      <span>{friend.name}</span>
+                    </span>
+                  ))}
+                  {activeBottomFriends.length > 3 && (
+                    <span className="text-[10px] font-black text-amber-300">
+                      +{activeBottomFriends.length - 3}
+                    </span>
+                  )}
+                </div>
+              )}
+              <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] md:inline">
+                {activeBottomInfo.desc}
+              </span>
+            </div>
+            {activeBottomInfo.desc && (
+              <p className="line-clamp-1 text-[10.5px] leading-tight font-semibold text-[#754822] md:hidden">
+                {activeBottomInfo.desc}
+              </p>
             )}
-            <span className="hidden min-w-0 flex-1 truncate text-[11px] font-semibold text-[#754822] md:inline">
-              {activeBottomInfo.desc}
-            </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">

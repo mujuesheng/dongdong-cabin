@@ -834,7 +834,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
         data-story-toolbar="true"
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-2.5 left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)]"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-40 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#4c2b56]/94 px-2.5 py-1 text-[#fdf4ff] shadow-[3px_3px_0_rgba(8,5,3,0.75)] [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
         <span className="inline-flex items-center gap-1 border border-[#2a170b] bg-[#fde047] px-1.5 py-0.5 text-[10px] font-black text-[#3b1b06]">
           <PixelUiIcon name="sparkle" size={10} />
@@ -891,7 +891,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             soundEngine.playClick();
             onClose();
           }}
-          className="inline-flex h-5 w-5 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626]"
+          className="inline-flex min-h-[28px] min-w-[28px] shrink-0 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626] [@media(pointer:coarse)]:min-h-[34px] [@media(pointer:coarse)]:min-w-[34px]"
           aria-label="关闭支线对话"
         >
           <X className="h-3 w-3" />
@@ -902,7 +902,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {!finished && puzzleOpen && quest.puzzle && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[52px] pb-3"
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
         >
           <MainStoryPuzzleStage
             puzzle={quest.puzzle}
@@ -917,7 +917,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
       {finished && result && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[52px] pb-3"
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
         >
           <div
             ref={completionCardRef}
@@ -980,17 +980,17 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             isNarratorBeat
               ? {
                   left: '50%',
-                  top: 'max(62px, 14%)',
+                  top: 'max(calc(var(--safe-top) + 84px), 14%)',
                   transform: 'translateX(-50%)',
                   width: 'min(460px, 86%)',
                   maxHeight: 'calc(100% - 110px)',
                 }
               : {
-                  left: `${bubblePos.leftPct}%`,
-                  bottom: `${bubblePos.bottomPct}%`,
+                  left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
+                  bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
-                  width: 'min(400px, 82%)',
-                  maxHeight: `calc(${100 - bubblePos.bottomPct}% - 56px)`,
+                  width: 'min(410px, 92vw)',
+                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - 56px)`,
                 }
           }
         >
@@ -1061,7 +1061,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
               data-gamepad-scope="modal"
               data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
-              className="mt-2.5 grid shrink-0 gap-1.5"
+              className="mt-2.5 grid shrink-0 gap-1.5 [@media(max-height:460px)]:max-h-[46%] [@media(max-height:460px)]:overflow-y-auto"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
@@ -1096,14 +1096,14 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-3xl cursor-pointer flex-col"
+          className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-3xl cursor-pointer flex-col"
         >
           {waitingForChoice && currentBeat.choices && (
             <div
               data-gamepad-scope="modal"
               data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
-              className="mb-2 grid shrink-0 gap-1.5"
+              className="mb-2 grid shrink-0 gap-1.5 [@media(max-height:460px)]:max-h-[46%] [@media(max-height:460px)]:overflow-y-auto"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button

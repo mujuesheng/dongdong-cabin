@@ -310,7 +310,7 @@ export const STORY_LANDMARK_HOTSPOTS: Readonly<Record<StoryLandmarkZone, readonl
       emoji: '◆',
       label: '昭盛星晶喷泉',
       shortLabel: '星晶喷泉',
-      subLabel: '抛许愿金币 · 每日 +10蜜罐币',
+      subLabel: '抛许愿币 · 每日 +10蜜罐币',
       x: 218,
       y: 222,
       w: 108,

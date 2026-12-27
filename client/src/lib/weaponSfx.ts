@@ -806,6 +806,18 @@ interface ActiveVoice {
   startedAt: number;
 }
 
+function cancelAndHold(param: AudioParam, now: number): void {
+  const holdable = param as AudioParam & {
+    cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+  };
+  if (typeof holdable.cancelAndHoldAtTime === 'function') {
+    holdable.cancelAndHoldAtTime(now);
+  } else {
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+  }
+}
+
 class WeaponSfxEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -817,15 +829,18 @@ class WeaponSfxEngine {
   private rawArrayBuffers = new Map<WeaponSfxClipId, ArrayBuffer>();
   private lastPlayedMs = new Map<string, number>();
   private activeVoices: ActiveVoice[] = [];
+  private activeSynthNodes = new Set<AudioScheduledSourceNode>();
   private noiseBuffer: AudioBuffer | null = null;
   private preloaded = false;
-  private muted = false;
+  private localMuted = false;
+  private hiddenSuspended = false;
+  private listenersAttached = false;
+  private disposeGeneration = 0;
 
   private readonly MAX_VOICES = 14;
   private readonly BASE_MASTER_GAIN = 0.42;
 
   private readonly handleSfxVolumeChanged = (): void => {
-    this.muted = this.isGlobalSfxMuted();
     this.syncMasterGain();
   };
 
@@ -833,31 +848,46 @@ class WeaponSfxEngine {
     if (typeof document === 'undefined' || !this.ctx || this.ctx.state === 'closed') return;
     if (document.hidden) {
       if (this.ctx.state === 'running') {
+        this.hiddenSuspended = true;
         this.ctx.suspend().catch(() => {});
       }
-    } else if (
-      this.ctx.state === 'suspended' ||
-      (this.ctx.state as string) === 'interrupted'
-    ) {
-      this.ctx.resume().catch(() => {});
+    } else if (this.hiddenSuspended) {
+      this.hiddenSuspended = false;
+      if (
+        !this.isEffectiveMuted() &&
+        (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+      ) {
+        this.ctx.resume().catch(() => {});
+      }
     }
   };
 
-  constructor() {
+  private attachGlobalListeners(): void {
+    if (this.listenersAttached) return;
     if (typeof window !== 'undefined') {
       window.addEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
     }
+    this.listenersAttached = true;
+  }
+
+  constructor() {
+    this.attachGlobalListeners();
   }
 
   public dispose(): void {
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
-    }
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.disposeGeneration += 1;
+    this.hiddenSuspended = false;
+    if (this.listenersAttached) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('dongdong:sfx-volume-changed', this.handleSfxVolumeChanged);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+      }
+      this.listenersAttached = false;
     }
     const voices = this.activeVoices.splice(0, this.activeVoices.length);
     for (const v of voices) {
@@ -869,6 +899,21 @@ class WeaponSfxEngine {
         // Already stopped or disconnected
       }
     }
+    for (const node of Array.from(this.activeSynthNodes)) {
+      try {
+        node.stop();
+        node.disconnect();
+      } catch {
+        // Already stopped or disconnected
+      }
+    }
+    this.activeSynthNodes.clear();
+    this.buffers.clear();
+    this.trimOffsets.clear();
+    this.rawArrayBuffers.clear();
+    this.loadingPromises.clear();
+    this.lastPlayedMs.clear();
+    this.preloaded = false;
     if (this.ctx) {
       const ctxToClose = this.ctx;
       this.ctx = null;
@@ -887,12 +932,16 @@ class WeaponSfxEngine {
     return !Number.isFinite(vol) || vol <= 0.001;
   }
 
+  private isEffectiveMuted(): boolean {
+    return this.localMuted || this.isGlobalSfxMuted();
+  }
+
   private syncMasterGain(): void {
     if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
     const now = this.ctx.currentTime;
     const volScale = this.getVolumeScale();
-    const shouldMute = this.muted || volScale <= 0;
-    this.masterGain.gain.cancelScheduledValues(now);
+    const shouldMute = this.isEffectiveMuted() || volScale <= 0;
+    cancelAndHold(this.masterGain.gain, now);
     this.masterGain.gain.setTargetAtTime(
       shouldMute ? 0 : this.BASE_MASTER_GAIN * volScale,
       now,
@@ -902,7 +951,7 @@ class WeaponSfxEngine {
       const voices = this.activeVoices.splice(0, this.activeVoices.length);
       for (const v of voices) {
         try {
-          v.gain.gain.cancelScheduledValues(now);
+          cancelAndHold(v.gain.gain, now);
           v.gain.gain.setTargetAtTime(0.0001, now, 0.008);
           v.source.stop(now + 0.025);
         } catch {
@@ -914,8 +963,11 @@ class WeaponSfxEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
+    this.attachGlobalListeners();
     if (this.ctx && this.ctx.state === 'closed') {
       this.activeVoices.length = 0;
+      this.activeSynthNodes.clear();
+      this.hiddenSuspended = false;
       this.ctx = null;
       this.compressor = null;
       this.warmLowpass = null;
@@ -955,7 +1007,7 @@ class WeaponSfxEngine {
         const masterGain = ctx.createGain();
         // Calibrated slightly softer than BGM (~0.42 vs old 0.92) for a cozy, non-fatiguing mix!
         masterGain.gain.setValueAtTime(
-          this.muted ? 0 : this.BASE_MASTER_GAIN * this.getVolumeScale(),
+          this.isEffectiveMuted() ? 0 : this.BASE_MASTER_GAIN * this.getVolumeScale(),
           ctx.currentTime
         );
         masterGain.connect(warmLowpass);
@@ -967,6 +1019,7 @@ class WeaponSfxEngine {
         this.warmLowpass = warmLowpass;
         this.masterGain = masterGain;
       } catch {
+        void ctx.close().catch(() => {});
         this.ctx = null;
         this.compressor = null;
         this.warmLowpass = null;
@@ -978,22 +1031,23 @@ class WeaponSfxEngine {
       !(typeof document !== 'undefined' && document.hidden) &&
       (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
     ) {
+      this.hiddenSuspended = false;
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
   public isMuted(): boolean {
-    return this.muted;
+    return this.isEffectiveMuted();
   }
 
   public setMuted(muted: boolean): void {
-    this.muted = Boolean(muted);
+    this.localMuted = Boolean(muted);
     this.syncMasterGain();
   }
 
   private getVolumeScale(): number {
-    if (this.muted) return 0;
+    if (this.localMuted) return 0;
     const vol = soundEngine.getEffectiveSfxVolume();
     if (!Number.isFinite(vol) || vol <= 0.001) return 0;
     return Math.min(1, Math.max(0, vol));
@@ -1030,6 +1084,7 @@ class WeaponSfxEngine {
     const inflight = this.loadingPromises.get(clipId);
     if (inflight) return inflight;
 
+    const gen = this.disposeGeneration;
     const promise = (async () => {
       try {
         let raw = this.rawArrayBuffers.get(clipId);
@@ -1039,6 +1094,7 @@ class WeaponSfxEngine {
           if (!res.ok) return null;
           raw = await res.arrayBuffer();
         }
+        if (gen !== this.disposeGeneration) return null;
         const nav =
           typeof navigator !== 'undefined'
             ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } })
@@ -1057,6 +1113,7 @@ class WeaponSfxEngine {
         }
         // Copy before decodeAudioData because decoding detaches the ArrayBuffer
         const decoded = await ctx.decodeAudioData(raw.slice(0));
+        if (gen !== this.disposeGeneration) return null;
         this.rawArrayBuffers.delete(clipId);
         this.buffers.set(clipId, decoded);
         this.trimOffsets.set(clipId, this.computeTransientOffsetSec(decoded));
@@ -1064,7 +1121,9 @@ class WeaponSfxEngine {
       } catch {
         return null;
       } finally {
-        this.loadingPromises.delete(clipId);
+        if (gen === this.disposeGeneration) {
+          this.loadingPromises.delete(clipId);
+        }
       }
     })();
 
@@ -1119,13 +1178,14 @@ class WeaponSfxEngine {
   }
 
   private allocateVoiceSlot(ctx: AudioContext): void {
+    const now = ctx.currentTime;
     while (this.activeVoices.length >= this.MAX_VOICES) {
       const oldest = this.activeVoices.shift();
       if (!oldest) break;
       try {
-        oldest.gain.gain.cancelScheduledValues(ctx.currentTime);
-        oldest.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.008);
-        oldest.source.stop(ctx.currentTime + 0.025);
+        cancelAndHold(oldest.gain.gain, now);
+        oldest.gain.gain.setTargetAtTime(0.0001, now, 0.008);
+        oldest.source.stop(now + 0.025);
       } catch {
         // Already stopped
       }
@@ -1178,7 +1238,9 @@ class WeaponSfxEngine {
     src.connect(filter);
     filter.connect(g);
     g.connect(this.masterGain);
+    this.activeSynthNodes.add(src);
     src.onended = () => {
+      this.activeSynthNodes.delete(src);
       try {
         src.disconnect();
         filter.disconnect();
@@ -1975,7 +2037,9 @@ class WeaponSfxEngine {
       osc.frequency.setValueAtTime(v.freq, now);
       osc.detune.setValueAtTime(v.detune, now);
       osc.connect(swellFilter);
+      this.activeSynthNodes.add(osc);
       osc.onended = () => {
+        this.activeSynthNodes.delete(osc);
         try {
           osc.disconnect();
           if (idx === 0) {
@@ -2034,7 +2098,10 @@ class WeaponSfxEngine {
       shimmerOsc.connect(shimmerGain);
       shimmerGain.connect(this.masterGain);
 
+      this.activeSynthNodes.add(bodyOsc);
+      this.activeSynthNodes.add(shimmerOsc);
       bodyOsc.onended = () => {
+        this.activeSynthNodes.delete(bodyOsc);
         try {
           bodyOsc.disconnect();
           bodyGain.disconnect();
@@ -2043,6 +2110,7 @@ class WeaponSfxEngine {
         }
       };
       shimmerOsc.onended = () => {
+        this.activeSynthNodes.delete(shimmerOsc);
         try {
           shimmerOsc.disconnect();
           shimmerGain.disconnect();
@@ -2099,7 +2167,10 @@ class WeaponSfxEngine {
     triOsc.connect(triGain);
     triGain.connect(this.masterGain);
 
+    this.activeSynthNodes.add(sineOsc);
+    this.activeSynthNodes.add(triOsc);
     sineOsc.onended = () => {
+      this.activeSynthNodes.delete(sineOsc);
       try {
         sineOsc.disconnect();
         sineGain.disconnect();
@@ -2108,6 +2179,7 @@ class WeaponSfxEngine {
       }
     };
     triOsc.onended = () => {
+      this.activeSynthNodes.delete(triOsc);
       try {
         triOsc.disconnect();
         triGain.disconnect();
@@ -2249,7 +2321,10 @@ class WeaponSfxEngine {
       accentGain.connect(filter);
       filter.connect(this.masterGain!);
 
+      this.activeSynthNodes.add(primaryOsc);
+      this.activeSynthNodes.add(accentOsc);
       primaryOsc.onended = () => {
+        this.activeSynthNodes.delete(primaryOsc);
         try {
           primaryOsc.disconnect();
           primaryGain.disconnect();
@@ -2259,6 +2334,7 @@ class WeaponSfxEngine {
         }
       };
       accentOsc.onended = () => {
+        this.activeSynthNodes.delete(accentOsc);
         try {
           accentOsc.disconnect();
           accentGain.disconnect();

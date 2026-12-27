@@ -1114,7 +1114,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[54px] left-1/2 z-50 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-2"
+        className="pointer-events-auto fixed top-[calc(max(0.5rem,var(--safe-top))+46px)] left-1/2 z-50 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 border-2 border-[#2a170b] bg-[#3b210e]/95 px-2.5 py-1 text-[#fff3d1] shadow-[3px_3px_0_rgba(8,5,3,0.75)] sm:flex-nowrap [@media(max-height:500px)]:top-[max(0.375rem,var(--safe-top))]"
       >
         <span
           className="inline-flex shrink-0 items-center gap-1 border border-[#2a170b] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#fffbeb]"
@@ -1244,7 +1244,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             soundEngine.playClick();
             onClose();
           }}
-          className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626]"
+          className="inline-flex min-h-[28px] min-w-[28px] shrink-0 cursor-pointer items-center justify-center border border-[#2a170b] bg-[#b91c1c] text-white hover:bg-[#dc2626] [@media(pointer:coarse)]:min-h-[34px] [@media(pointer:coarse)]:min-w-[34px]"
           aria-label="结束本次对话"
           title="退出 (Esc)"
         >
@@ -1286,7 +1286,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {puzzleOpen && !finished && node.puzzle && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 px-3 pt-[92px] pb-3 [@media(max-height:500px)]:pt-12"
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/45 !pt-[calc(max(0.5rem,var(--safe-top))+84px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+44px)]"
         >
           <MainStoryPuzzleStage
             puzzle={node.puzzle}
@@ -1300,7 +1300,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
       {finished && completionResult && (
         <div
           data-no-scrim="true"
-          className="pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 px-3 pt-[84px] pb-2.5 [@media(max-height:500px)]:pt-11"
+          className="safe-modal-pad pointer-events-auto fixed inset-0 z-30 flex items-center justify-center bg-[#090604]/38 !pt-[calc(max(0.5rem,var(--safe-top))+76px)] [@media(max-height:500px)]:!pt-[calc(max(0.375rem,var(--safe-top))+42px)]"
         >
           <div
             ref={completionCardRef}
@@ -1501,11 +1501,11 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                   maxHeight: 'calc(100% - 156px)',
                 }
               : {
-                  left: `${bubblePos.leftPct}%`,
-                  bottom: `${bubblePos.bottomPct}%`,
+                  left: `clamp(calc(min(410px, 92vw) / 2 + max(8px, var(--safe-left))), ${bubblePos.leftPct}%, calc(100% - min(410px, 92vw) / 2 - max(8px, var(--safe-right))))`,
+                  bottom: `max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px))`,
                   transform: 'translateX(-50%)',
-                  width: 'min(410px, 82%)',
-                  maxHeight: `calc(${100 - bubblePos.bottomPct}% - 96px)`,
+                  width: 'min(410px, 92vw)',
+                  maxHeight: `calc(100% - max(${bubblePos.bottomPct}%, calc(var(--safe-bottom) + 8px)) - 96px)`,
                 }
           }
         >
@@ -1625,7 +1625,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               data-gamepad-scope="modal"
               data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
-              className="mt-2 grid shrink-0 gap-1.5"
+              className="mt-2 grid shrink-0 gap-1.5 [@media(max-height:460px)]:max-h-[46%] [@media(max-height:460px)]:overflow-y-auto"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button
@@ -1660,14 +1660,14 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
             e.stopPropagation();
             handleAdvance();
           }}
-          className="pointer-events-auto fixed inset-x-3 bottom-3 z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-[min(42rem,calc(100%-240px))] cursor-pointer flex-col"
+          className="pointer-events-auto fixed inset-x-3 bottom-[max(0.75rem,var(--safe-bottom))] z-20 mx-auto flex max-h-[calc(96%-62px)] max-w-[min(42rem,calc(100%-1.5rem))] cursor-pointer flex-col md:max-w-[min(42rem,calc(100%-240px))]"
         >
           {waitingForChoice && currentBeat.choices && (
             <div
               data-gamepad-scope="modal"
               data-gamepad-owned="true"
               onClick={(e) => e.stopPropagation()}
-              className="mb-2 grid shrink-0 gap-1.5"
+              className="mb-2 grid shrink-0 gap-1.5 [@media(max-height:460px)]:max-h-[46%] [@media(max-height:460px)]:overflow-y-auto"
             >
               {currentBeat.choices.map((choice, idx) => (
                 <button

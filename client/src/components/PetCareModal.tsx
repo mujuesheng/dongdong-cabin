@@ -1847,7 +1847,7 @@ export function PetCareModal({
                 </div>
 
                 {pantryDishes.length > 0 ? (
-                  <div className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:max-h-[240px] [[data-px-fullscreen=true]_&]:gap-2">
+                  <div className="grid max-h-[168px] grid-cols-1 gap-1.5 overflow-y-auto pr-0.5 sm:grid-cols-2 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:max-h-[240px] [[data-px-fullscreen=true]_&]:gap-2">
                     {pantryDishes.map(({ recipe: dish, count: pantryStock }) => {
                       const perfectCount = cookingState.perfectCounts[dish.id] ?? 0;
                       const xpReward = getHomemadeDishXp(dish, perfectCount);

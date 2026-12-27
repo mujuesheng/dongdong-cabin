@@ -21,6 +21,7 @@ import type { FurnitureStyleId } from './world';
 import { EDITION } from './editionConfig';
 import {
   getActiveInstanceAmbient,
+  setInstanceAmbientDucked,
   setInstanceAmbientMuted,
   syncInstanceAmbientVolume,
 } from './instanceAmbientAudio';
@@ -107,6 +108,7 @@ export interface WorldBgmStatus {
   instruments: string;
   skyLabel: string;
   muted: boolean;
+  paused: boolean;
   externalMuted?: boolean;
   externalMuteSources?: string[];
   volume: number;
@@ -242,7 +244,9 @@ class WorldBgmEngine {
   private nightBedSource: AudioBufferSourceNode | null = null;
   private nightBedLfo: OscillatorNode | null = null;
   private nightBedGain: GainNode | null = null;
+  private nightBedNodes: AudioNode[] = [];
   private nightBedStopTimer: number | null = null;
+  private pauseSuspendTimer: number | null = null;
 
   private activeAmbienceRig: ActiveAmbienceRig | null = null;
   private ambience: TownAmbienceId = DEFAULT_AMBIENCE;
@@ -254,7 +258,9 @@ class WorldBgmEngine {
   private cabinDecorTheme: FurnitureStyleId | null = null;
   private currentSky: WorldBgmSky = 'day';
   private muted = false;
+  private paused = false;
   private externalMuteSources = new Set<string>();
+  private duckSources = new Set<string>();
   private legacyBgmActive = false;
   private legacyBgmCleanup: (() => void) | null = null;
   private subBgmPrefsCleanup: (() => void) | null = null;
@@ -340,6 +346,7 @@ class WorldBgmEngine {
     }
     if (
       !this.isEffectivelyMuted() &&
+      !this.paused &&
       this.isPlaying &&
       (this.ambience !== 'off' || this.currentSky === 'night')
     ) {
@@ -396,7 +403,7 @@ class WorldBgmEngine {
       this.syncAutoAdvanceTimer();
       if (!this.ambienceSuspendedByVisibility) return;
       this.ambienceSuspendedByVisibility = false;
-      if (this.isPlaying && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
+      if (this.isPlaying && !this.paused && !this.isEffectivelyMuted() && this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience(0.18);
           this.syncAmbienceLayer(0.18);
@@ -744,10 +751,16 @@ class WorldBgmEngine {
       instruments: track?.instruments ?? '工作室原声 (CC BY 4.0)',
       skyLabel: SKY_LABELS[this.currentSky],
       muted: this.muted,
+      paused: this.paused,
       externalMuted: this.externalMuteSources.size > 0,
       externalMuteSources: Array.from(this.externalMuteSources),
       volume: this.volume,
-      playing: this.isPlaying && !this.isEffectivelyMuted() && this.volume > 0.001 && this.currentZone !== null,
+      playing:
+        this.isPlaying &&
+        !this.paused &&
+        !this.isEffectivelyMuted() &&
+        this.volume > 0.001 &&
+        this.currentZone !== null,
       ducked: this.ducked,
       ambience: this.ambience,
       ambienceVolume: this.ambienceVolume,
@@ -800,24 +813,45 @@ class WorldBgmEngine {
     return this.volume;
   }
 
-  public isDucked(): boolean {
-    return this.ducked;
+  public isPaused(): boolean {
+    return this.paused;
   }
 
-  public setDucked(ducked: boolean, rampSec?: number): void {
+  public isDucked(): boolean {
+    return this.duckSources.size > 0;
+  }
+
+  public setDucked(ducked: boolean, rampSec = 0.25, source = 'default'): void {
+    const key = source || 'default';
     const next = Boolean(ducked);
-    if (this.ducked === next) return;
-    this.ducked = next;
+    const prevDucked = this.duckSources.size > 0;
+    if (next) {
+      this.duckSources.add(key);
+    } else {
+      this.duckSources.delete(key);
+    }
+    const isNowDucked = this.duckSources.size > 0;
+    this.ducked = isNowDucked;
+    if (prevDucked === isNowDucked) return;
+
     const ramp =
       typeof rampSec === 'number' && Number.isFinite(rampSec) && rampSec > 0
         ? Math.max(0.04, rampSec)
-        : next
+        : isNowDucked
           ? DUCK_DOWN_RAMP_SEC
           : DUCK_UP_RAMP_SEC;
     try {
       this.player.setVolume(this.getEffectivePlayerVolume(), ramp);
     } catch {
       // Guard HTML5 audio volume errors
+    }
+    try {
+      const activeAmbient = getActiveInstanceAmbient();
+      if (activeAmbient && activeAmbient.startsWith('town_')) {
+        setInstanceAmbientDucked(isNowDucked);
+      }
+    } catch {
+      // Guard external ambient duck sync
     }
     this.applyNightGain(ramp);
     this.applyAmbienceGain(ramp);
@@ -839,7 +873,13 @@ class WorldBgmEngine {
   /** Returns normalized [0..1] energy bars for live Jukebox vinyl visualization. */
   public getVisualizerBars(barCount = 16): number[] {
     const out = new Array<number>(barCount).fill(0);
-    if (!this.isPlaying || this.isEffectivelyMuted() || this.volume <= 0.001 || !this.currentZone) {
+    if (
+      !this.isPlaying ||
+      this.paused ||
+      this.isEffectivelyMuted() ||
+      this.volume <= 0.001 ||
+      !this.currentZone
+    ) {
       return out;
     }
 
@@ -1101,7 +1141,14 @@ class WorldBgmEngine {
   private hookFirstUserGesture(): void {
     if (this.gestureHooked || typeof window === 'undefined') return;
     this.gestureHooked = true;
-    const onGesture = () => {
+    const onGesture = (event: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       this.clearGestureHook();
       this.unlock();
     };
@@ -1121,7 +1168,7 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio unlock errors
     }
-    if (this.ambience !== 'off' || this.currentSky === 'night') {
+    if (!this.paused && (this.ambience !== 'off' || this.currentSky === 'night')) {
       if (this.ensureAmbienceAudio() && this.ctx) {
         this.safeResumeAmbienceContext(() => {
           this.syncNightAmbience();
@@ -1187,6 +1234,9 @@ class WorldBgmEngine {
     if (this.muted) {
       this.setMuted(false);
     }
+    if (this.paused) {
+      this.resume();
+    }
     this.lockZone(nextZone);
     return nextZone;
   }
@@ -1220,15 +1270,101 @@ class WorldBgmEngine {
     if (this.muted) {
       this.setMuted(false);
     }
+    if (this.paused) {
+      this.resume();
+    }
     this.lockZone(prevZone);
     return prevZone;
   }
 
+  private clearPauseSuspendTimer(): void {
+    if (this.pauseSuspendTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.pauseSuspendTimer);
+      this.pauseSuspendTimer = null;
+    }
+  }
+
+  public pause(fadeSec = 0.12): void {
+    const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.12;
+    this.paused = true;
+    this.clearAutoAdvanceTimer();
+    this.clearPauseSuspendTimer();
+    try {
+      this.player.pause(dur);
+    } catch {
+      // Guard HTML5 audio pause errors
+    }
+    try {
+      const activeAmbient = getActiveInstanceAmbient();
+      if (activeAmbient && activeAmbient.startsWith('town_')) {
+        setInstanceAmbientMuted(true);
+      }
+    } catch {
+      // Guard external ambient pause sync
+    }
+    this.syncNightAmbience(dur);
+    this.syncAmbienceLayer(dur);
+    if (this.ctx && this.ctx.state === 'running') {
+      const suspendCtx = () => {
+        this.pauseSuspendTimer = null;
+        if (this.paused && this.ctx && this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      };
+      if (typeof window === 'undefined') {
+        suspendCtx();
+      } else {
+        this.pauseSuspendTimer = window.setTimeout(suspendCtx, Math.ceil((dur + 0.1) * 1000));
+      }
+    }
+    this.emit();
+  }
+
+  public resume(fadeSec = 0.25): void {
+    const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.25;
+    this.clearPauseSuspendTimer();
+    this.paused = false;
+    try {
+      this.player.resume(dur);
+    } catch {
+      // Guard HTML5 audio resume errors
+    }
+    try {
+      const activeAmbient = getActiveInstanceAmbient();
+      if (activeAmbient && activeAmbient.startsWith('town_')) {
+        setInstanceAmbientMuted(this.isEffectivelyMuted());
+      }
+    } catch {
+      // Guard external ambient resume sync
+    }
+    if (
+      this.isPlaying &&
+      !this.isEffectivelyMuted() &&
+      (this.ambience !== 'off' || this.currentSky === 'night')
+    ) {
+      this.ensureAmbienceAudio();
+      if (this.isAmbienceContextResumable()) {
+        this.safeResumeAmbienceContext(() => {
+          this.syncNightAmbience(dur);
+          this.syncAmbienceLayer(dur);
+        });
+      }
+    }
+    this.syncNightAmbience(dur);
+    this.syncAmbienceLayer(dur);
+    this.syncAutoAdvanceTimer();
+    this.emit();
+  }
+
   public togglePlayPause(): boolean {
     const currentlyAudible =
-      this.isPlaying && !this.isEffectivelyMuted() && this.volume > 0.001 && this.currentZone !== null;
+      this.isPlaying &&
+      !this.paused &&
+      !this.isEffectivelyMuted() &&
+      this.volume > 0.001 &&
+      this.currentZone !== null;
     if (currentlyAudible) {
-      this.setMuted(true);
+      this.pause();
       return false;
     }
 
@@ -1238,6 +1374,9 @@ class WorldBgmEngine {
     }
     if (this.muted) {
       this.setMuted(false);
+    }
+    if (this.paused) {
+      this.resume();
     }
     if (!this.isPlaying || this.currentZone === null) {
       const target = this.lockedZone ?? this.currentZone ?? this.mapZone ?? 'yard';
@@ -1259,6 +1398,7 @@ class WorldBgmEngine {
       typeof window !== 'undefined' &&
       !isHidden &&
       this.isPlaying &&
+      !this.paused &&
       !this.isEffectivelyMuted() &&
       this.volume > 0.001 &&
       this.currentZone !== null &&
@@ -1279,6 +1419,7 @@ class WorldBgmEngine {
     if (
       (typeof document !== 'undefined' && document.hidden) ||
       !this.isPlaying ||
+      this.paused ||
       this.isEffectivelyMuted() ||
       this.volume <= 0.001 ||
       !this.currentZone ||
@@ -1400,7 +1541,7 @@ class WorldBgmEngine {
       }
     }
 
-    if (this.ambience !== 'off' || this.currentSky === 'night') {
+    if (!this.paused && (this.ambience !== 'off' || this.currentSky === 'night')) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.hookFirstUserGesture();
@@ -1425,7 +1566,7 @@ class WorldBgmEngine {
     } catch {
       // Guard HTML5 audio volume errors
     }
-    if (sky === 'night' && this.isPlaying) {
+    if (sky === 'night' && this.isPlaying && !this.paused) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1439,6 +1580,21 @@ class WorldBgmEngine {
 
   public stop(fadeSec = 0.65): void {
     this.isPlaying = false;
+    this.paused = false;
+    this.clearPauseSuspendTimer();
+    const wasDucked = this.duckSources.size > 0 || this.ducked;
+    this.duckSources.clear();
+    this.ducked = false;
+    if (wasDucked) {
+      try {
+        const activeAmbient = getActiveInstanceAmbient();
+        if (activeAmbient && activeAmbient.startsWith('town_')) {
+          setInstanceAmbientDucked(false);
+        }
+      } catch {
+        // Guard external ambient duck reset
+      }
+    }
     this.clearAutoAdvanceTimer();
     this.clearGestureHook();
     const dur = Number.isFinite(fadeSec) ? Math.max(0.035, fadeSec) : 0.65;
@@ -1454,8 +1610,23 @@ class WorldBgmEngine {
 
   public dispose(): void {
     this.isPlaying = false;
+    this.paused = false;
+    this.clearPauseSuspendTimer();
     const hadExternalMute = this.externalMuteSources.size > 0;
     this.externalMuteSources.clear();
+    const wasDucked = this.duckSources.size > 0 || this.ducked;
+    this.duckSources.clear();
+    this.ducked = false;
+    if (wasDucked) {
+      try {
+        const activeAmbient = getActiveInstanceAmbient();
+        if (activeAmbient && activeAmbient.startsWith('town_')) {
+          setInstanceAmbientDucked(false);
+        }
+      } catch {
+        // Guard external ambient duck reset
+      }
+    }
     if (hadExternalMute) {
       try {
         dungeonBgmEngine.setExternalMuted(false);
@@ -1469,7 +1640,6 @@ class WorldBgmEngine {
       }
     }
     this.legacyBgmActive = false;
-    this.ducked = false;
     if (this.legacyBgmCleanup) {
       this.legacyBgmCleanup();
       this.legacyBgmCleanup = null;
@@ -1541,7 +1711,7 @@ class WorldBgmEngine {
       const isTownAmbient = Boolean(activeAmbient && activeAmbient.startsWith('town_'));
       const globalMuted = this.muted || this.externalMuteSources.has('android_background');
       if (isTownAmbient) {
-        setInstanceAmbientMuted(effectiveMuted);
+        setInstanceAmbientMuted(effectiveMuted || this.paused);
       } else if (globalMuted) {
         setInstanceAmbientMuted(true);
       } else if (globalMuteChanged && !globalMuted) {
@@ -1550,7 +1720,12 @@ class WorldBgmEngine {
     } catch {
       // Guard external ambient mute sync
     }
-    if (!effectiveMuted && this.isPlaying && (this.ambience !== 'off' || this.currentSky === 'night')) {
+    if (
+      !effectiveMuted &&
+      !this.paused &&
+      this.isPlaying &&
+      (this.ambience !== 'off' || this.currentSky === 'night')
+    ) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1621,7 +1796,7 @@ class WorldBgmEngine {
     this.ambience = id;
     this.savePersistence();
 
-    if (id !== 'off') {
+    if (id !== 'off' && !this.paused) {
       this.ensureAmbienceAudio();
       if (this.isAmbienceContextResumable()) {
         this.safeResumeAmbienceContext(() => {
@@ -1656,7 +1831,9 @@ class WorldBgmEngine {
   // --------------------------------------------------------------------------
 
   private getEffectiveNightGain(): number {
-    if (this.isEffectivelyMuted() || !this.isPlaying || this.volume <= 0.001) return 0.0001;
+    if (this.isEffectivelyMuted() || this.paused || !this.isPlaying || this.volume <= 0.001) {
+      return 0.0001;
+    }
     return Math.max(0.0001, this.volume * 0.34 * this.getDuckScale());
   }
 
@@ -1668,6 +1845,7 @@ class WorldBgmEngine {
   private syncNightAmbience(gainRampSec = 0.2): void {
     const shouldPlayBed =
       this.isPlaying &&
+      !this.paused &&
       !this.isEffectivelyMuted() &&
       this.volume > 0.001 &&
       this.currentSky === 'night' &&
@@ -1704,22 +1882,31 @@ class WorldBgmEngine {
       return;
     }
 
+    const createdNodes: AudioNode[] = [];
+    const createdSources: AudioScheduledSourceNode[] = [];
     try {
       const src = this.ctx.createBufferSource();
+      createdNodes.push(src);
+      createdSources.push(src);
       src.buffer = this.pinkNoiseBuffer;
       src.loop = true;
 
       const hp = this.ctx.createBiquadFilter();
+      createdNodes.push(hp);
       hp.type = 'highpass';
       hp.frequency.setValueAtTime(320, now);
 
       const lp = this.ctx.createBiquadFilter();
+      createdNodes.push(lp);
       lp.type = 'lowpass';
       lp.frequency.setValueAtTime(1150, now);
       lp.Q.setValueAtTime(0.65, now);
 
       const lfo = this.ctx.createOscillator();
+      createdNodes.push(lfo);
+      createdSources.push(lfo);
       const lfoGain = this.ctx.createGain();
+      createdNodes.push(lfoGain);
       lfo.type = 'sine';
       lfo.frequency.setValueAtTime(0.14, now);
       lfoGain.gain.setValueAtTime(260, now);
@@ -1727,6 +1914,7 @@ class WorldBgmEngine {
       lfoGain.connect(lp.frequency);
 
       const bedGain = this.ctx.createGain();
+      createdNodes.push(bedGain);
       bedGain.gain.setValueAtTime(0.0001, now);
       bedGain.gain.linearRampToValueAtTime(0.055, now + 1.4);
 
@@ -1741,8 +1929,22 @@ class WorldBgmEngine {
       this.nightBedSource = src;
       this.nightBedLfo = lfo;
       this.nightBedGain = bedGain;
+      this.nightBedNodes = [src, hp, lp, lfo, lfoGain, bedGain];
     } catch {
-      // Guard AudioContext state races during night ambience startup
+      for (const s of createdSources) {
+        try {
+          s.stop();
+        } catch {
+          // Not started or already stopped
+        }
+      }
+      for (const node of createdNodes) {
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore partial disconnect errors
+        }
+      }
     }
   }
 
@@ -1758,6 +1960,7 @@ class WorldBgmEngine {
     const gain = this.nightBedGain;
     const src = this.nightBedSource;
     const lfo = this.nightBedLfo;
+    const nodes = [...this.nightBedNodes];
 
     this.rampGainLinearTo(gain.gain, 0.0001, dur);
 
@@ -1766,15 +1969,30 @@ class WorldBgmEngine {
       if (this.nightBedSource === src) {
         try {
           src.stop();
-          src.disconnect();
         } catch {
           // Already stopped
         }
         try {
           lfo?.stop();
-          lfo?.disconnect();
         } catch {
           // Already stopped
+        }
+        for (const node of nodes) {
+          try {
+            node.disconnect();
+          } catch {
+            // Ignore
+          }
+        }
+        try {
+          src.disconnect();
+        } catch {
+          // Ignore
+        }
+        try {
+          lfo?.disconnect();
+        } catch {
+          // Ignore
         }
         try {
           gain.disconnect();
@@ -1784,6 +2002,7 @@ class WorldBgmEngine {
         this.nightBedSource = null;
         this.nightBedLfo = null;
         this.nightBedGain = null;
+        this.nightBedNodes = [];
       }
     };
 
@@ -1801,6 +2020,7 @@ class WorldBgmEngine {
   private getEffectiveAmbienceGain(): number {
     if (
       this.isEffectivelyMuted() ||
+      this.paused ||
       !this.isPlaying ||
       this.ambience === 'off' ||
       this.ambienceVolume <= 0.001
@@ -1818,6 +2038,7 @@ class WorldBgmEngine {
   private syncAmbienceLayer(gainRampSec = 0.18): void {
     const shouldPlay =
       this.isPlaying &&
+      !this.paused &&
       !this.isEffectivelyMuted() &&
       this.ambience !== 'off' &&
       this.ambienceVolume > 0.001 &&
@@ -2384,8 +2605,8 @@ export const worldBgmEngine = new WorldBgmEngine();
  * or audio previews, and restores smoothly to 100% afterwards while respecting
  * current mute and user volume settings.
  */
-export function setWorldBgmDucked(ducked: boolean, rampSec?: number): void {
-  worldBgmEngine.setDucked(ducked, rampSec);
+export function setWorldBgmDucked(ducked: boolean, rampSec?: number, source?: string): void {
+  worldBgmEngine.setDucked(ducked, rampSec, source);
 }
 
 /** Returns whether world BGM is currently ducked for a cutscene or preview. */

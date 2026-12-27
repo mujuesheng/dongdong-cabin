@@ -2092,7 +2092,7 @@ export function PixelStoryLandmarkHub({
 
       {/* ========== COMPACT BOTTOM-CENTER PHYSICAL ACTION PILL ========== */}
       {!theaterOpen && !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt)) && (
-        <div className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center">
+        <div className="pointer-events-none fixed bottom-[max(1rem,var(--safe-bottom))] left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center justify-center max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]">
           <div className="px-hud-bar pointer-events-auto flex-wrap justify-center gap-1.5 px-3 py-1.5">
             <span className="inline-flex items-center gap-1 text-xs font-black whitespace-nowrap text-[var(--px-fg)]">
               <PixelUiIcon name="sparkle" size={13} />
@@ -2122,7 +2122,7 @@ export function PixelStoryLandmarkHub({
                   className="px-btn inline-flex items-center gap-1"
                 >
                   <PixelUiIcon name="coin" size={13} />
-                  <span>再抛金币</span>
+                  <span>再抛许愿币</span>
                 </button>
                 <button
                   type="button"
@@ -2162,8 +2162,8 @@ export function PixelStoryLandmarkHub({
         <div
           className={`pointer-events-none fixed left-1/2 z-30 w-[min(92%,460px)] -translate-x-1/2 ${
             !activeModal && (playerAction || (landmark === 'zhaosheng' && fountainWishPrompt))
-              ? 'bottom-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.4rem))]'
-              : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+              ? 'bottom-[max(4.25rem,calc(var(--safe-bottom)+3.4rem))] max-md:bottom-[calc(10.5rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(6.75rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
+              : 'bottom-[max(1rem,var(--safe-bottom))] max-md:bottom-[calc(7.25rem+var(--safe-bottom))] [@media(max-height:460px)]:!bottom-[calc(3.5rem+var(--safe-bottom))] [@media(max-height:460px)]:max-w-[calc(100%-15rem)]'
           }`}
         >
           <div className="px-hud-bar w-full justify-center gap-1.5 px-3.5 py-2 text-center text-xs font-black text-[var(--px-fg)]">
@@ -2324,7 +2324,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="角色气泡表情"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/35 p-3 md:items-start md:justify-end md:pt-16 md:pr-4"
+          className="safe-modal-pad fixed inset-0 z-40 flex items-end justify-center bg-black/35 md:items-start md:justify-end md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))]"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) =>
             handleInlineBackdropClick(e, () => {
@@ -2376,7 +2376,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label={`${meta.name} 快捷工具与地标传送`}
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-2.5 md:items-start md:justify-end md:bg-black/30 md:pt-16 md:pr-4 [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center [@media(max-height:520px)]:p-2"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-end justify-center bg-black/60 md:items-start md:justify-end md:bg-black/30 md:pt-[max(4rem,calc(var(--safe-top)+3.25rem))] md:pr-[max(1rem,var(--safe-right))] [@media(max-height:520px)]:items-center [@media(max-height:520px)]:justify-center"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) =>
             handleInlineBackdropClick(e, () => {
@@ -2570,7 +2570,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="苏晴 · 《重启高三》"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -2696,7 +2696,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="绒谷第一学园 · 高考倒计时牌"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -2776,7 +2776,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="学园光荣榜 · 荣誉展示柜"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -2851,7 +2851,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="校门 404 路公交站牌"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -2937,7 +2937,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="沈昭宁 · 《真假千金》"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3084,7 +3084,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="昭盛星光许愿喷泉"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3162,7 +3162,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="星穹紫金总裁专车 · Z-404"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3225,7 +3225,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="昭盛大厅 · 实时股权与商战线索"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3304,7 +3304,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="林越与爷爷 · 《末世重生》"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-3 [@media(max-height:600px)]:p-1.5"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/70"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3443,7 +3443,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="72小时物资囤积箱"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3519,7 +3519,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="屋顶太阳能菜园监控终端"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >
@@ -3591,7 +3591,7 @@ export function PixelStoryLandmarkHub({
           aria-modal="true"
           aria-label="焊死钢铁大门 · 堡垒防御读数"
           data-landmark-inline-dialog="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-2 sm:p-3"
+          className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/65"
           onMouseDown={handleInlineBackdropMouseDown}
           onClick={(e) => handleInlineBackdropClick(e, () => setActiveModal(null))}
         >

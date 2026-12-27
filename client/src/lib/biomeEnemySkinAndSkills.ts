@@ -2316,7 +2316,7 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
         for (let i = 0; i < n; i++) {
           const offX = n === 1 ? 0 : ((i / (n - 1)) - 0.5) * 130;
           const mx = Math.max(28, Math.min(room.width - 28, px + offX));
-          const my = Math.max(18, py - 155 - (i % 2) * 26);
+          const my = Math.max(34, py - 155 - (i % 2) * 26);
           spawnProjectile({
             x: mx,
             y: my,

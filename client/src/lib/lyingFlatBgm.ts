@@ -994,7 +994,7 @@ class LyingFlatBgmEngine {
         echoFilter.connect(echoFeedback);
         echoFeedback.connect(echoDelay);
         echoFilter.connect(echoWet);
-        echoWet.connect(bgmMasterGain);
+        echoWet.connect(sfxMasterGain);
 
         bgmMasterGain.connect(masterWarmth);
         sfxMasterGain.connect(compressor);
@@ -1100,7 +1100,7 @@ class LyingFlatBgmEngine {
       }
     }
 
-    if (this.isResumableContext(this.ctx)) {
+    if (!(typeof document !== 'undefined' && document.hidden) && this.isResumableContext(this.ctx)) {
       this.ctx.resume().catch(() => {});
     }
 

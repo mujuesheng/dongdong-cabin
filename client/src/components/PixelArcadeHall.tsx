@@ -1486,6 +1486,10 @@ export function PixelArcadeHall({
           {/* Crisp Floating Mini-Popover for Twin Cabinets & Multi-Game Tables (Desktop/Tablet tall viewports) */}
           {pickerStation && pickerStation.pickerOptions && (
             <div
+              role="dialog"
+              aria-modal="false"
+              aria-label={pickerStation.label}
+              data-arcade-inline-dialog="picker"
               data-no-fullscreen="true"
               style={getPickerPopoverStyle(pickerStation)}
               className="px-modal absolute z-30 hidden w-[276px] max-w-[90%] md:flex [@media(max-height:520px)]:hidden"
@@ -1920,10 +1924,19 @@ export function PixelArcadeHall({
       </div>
 
       {/* Desktop Bottom-Right Compact Emotes + 4-Room Switcher (ultra-compact at bottom-1 right-2 so bottom study desks stay 100% unobstructed) */}
-      <div className="fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.25rem,var(--safe-bottom))] z-20 hidden items-center gap-1 md:flex">
+      <div
+        className={`fixed right-[max(0.5rem,var(--safe-right))] bottom-[max(0.25rem,var(--safe-bottom))] hidden items-center gap-1 md:flex ${emotePickerOpen ? 'z-30' : 'z-20'}`}
+      >
         <div className="px-hud-bar relative shrink-0 !p-0.5">
           {emotePickerOpen && (
-            <div data-no-fullscreen="true" className="px-modal absolute right-0 bottom-full mb-2 w-44">
+            <div
+              role="dialog"
+              aria-modal="false"
+              aria-label="角色表情"
+              data-arcade-inline-dialog="emote"
+              data-no-fullscreen="true"
+              className="px-modal absolute right-0 bottom-full mb-2 w-44"
+            >
               <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
                 <span className="inline-flex min-w-0 items-center gap-1 font-black">
                   <PixelUiIcon name="sparkle" size={11} />
@@ -1963,7 +1976,7 @@ export function PixelArcadeHall({
             }}
             data-active={emotePickerOpen ? 'true' : undefined}
             title="角色像素表情动作（快捷键 1–5）"
-            className="px-btn px-btn-icon !min-h-[24px] !min-w-[24px]"
+            className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
           >
             <PixelUiIcon name="emote" size={13} />
           </button>
@@ -1980,7 +1993,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={`!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
+              className={`[@media(pointer:fine)]:!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
             >
               {label}
             </button>
@@ -1988,9 +2001,66 @@ export function PixelArcadeHall({
         </div>
       </div>
 
-      {/* Compact Top-Right 4-Room Switcher (< 768px — sits cleanly below MainStoryTrackerHud so zero horizontal collision on narrow viewports) */}
-      <div className="fixed right-[max(0.5rem,var(--safe-right))] z-20 flex items-center max-md:top-[max(5.75rem,calc(var(--safe-top)+5.25rem))] md:hidden">
-        <div className="px-hud-bar inline-flex items-center !gap-1 !p-0.5">
+      {/* Compact Bottom 4-Room Switcher + Emote Picker (< 768px — docked at bottom matching PixelRoomInterior so zero collision with MainStoryTrackerHud) */}
+      <div
+        className={`fixed right-[max(0.625rem,var(--safe-right))] bottom-[max(0.5rem,var(--safe-bottom))] left-[max(0.625rem,var(--safe-left))] flex justify-center md:hidden ${emotePickerOpen ? 'z-30' : 'z-20'}`}
+      >
+        <div className="px-hud-bar relative inline-flex w-full max-w-md items-center justify-between !gap-1 !p-1">
+          <div className="relative shrink-0">
+            {emotePickerOpen && (
+              <div
+                role="dialog"
+                aria-modal="false"
+                aria-label="角色表情"
+                data-arcade-inline-dialog="emote"
+                data-no-fullscreen="true"
+                className="px-modal absolute bottom-full left-0 mb-2 max-h-[calc(100dvh-120px)] w-44 overflow-y-auto"
+              >
+                <div className="px-modal-head flex-nowrap py-1.5 text-[10px]">
+                  <span className="inline-flex min-w-0 items-center gap-1 font-black">
+                    <PixelUiIcon name="sparkle" size={11} />
+                    <span className="truncate">角色表情</span>
+                  </span>
+                  <span className="shrink-0 font-mono tabular-nums opacity-75">1-5</span>
+                </div>
+                <div className="flex flex-col gap-1 p-1.5">
+                  {PLAYER_EMOTES.map((em) => (
+                    <button
+                      key={em.id}
+                      type="button"
+                      onClick={(e) => {
+                        if (e.detail > 0) e.currentTarget.blur();
+                        triggerPlayerEmote(em.id);
+                      }}
+                      className="px-btn w-full justify-between px-2 py-1 max-md:!min-h-9"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <PixelUiIcon name={getPlayerEmoteIconName(em.id)} size={13} />
+                        <span>{em.label}</span>
+                      </span>
+                      <span className="font-mono text-[10px] tabular-nums opacity-80">
+                        {em.key}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                if (e.detail > 0) e.currentTarget.blur();
+                soundEngine.playClick();
+                setEmotePickerOpen((v) => !v);
+              }}
+              data-active={emotePickerOpen ? 'true' : undefined}
+              title="角色像素表情动作（快捷键 1–5）"
+              aria-label="角色像素表情动作"
+              className="px-btn px-btn-icon [@media(pointer:fine)]:!min-h-[24px] [@media(pointer:fine)]:!min-w-[24px]"
+            >
+              <PixelUiIcon name="emote" size={14} />
+            </button>
+          </div>
           {indoorTabs.map(([id, label]) => (
             <button
               key={id}
@@ -2001,7 +2071,7 @@ export function PixelArcadeHall({
                 soundEngine.playDoorOpen();
                 onChangeZone(id);
               }}
-              className={`!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
+              className={`flex-1 [@media(pointer:fine)]:!min-h-[24px] !px-2 !py-0.5 text-[10.5px] ${id === 'arcade' ? 'px-btn px-btn-accent' : 'px-btn'}`}
             >
               {label}
             </button>

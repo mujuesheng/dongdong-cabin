@@ -870,7 +870,7 @@ export function DailyQuestsModal({
               </div>
 
               {/* Row 2: 8 Daily Loop Pillars Live Tracker */}
-              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
+              <div className="grid grid-cols-4 gap-1.5 md:grid-cols-8">
                 {DAILY_LOOP_PILLARS.map((pillar) => {
                   const done = todayPillarSet.has(pillar.id);
                   const label = DAILY_LOOP_PILLAR_LABELS[pillar.id];

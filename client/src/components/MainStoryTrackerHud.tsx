@@ -528,7 +528,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                   }}
                   aria-expanded={true}
                   title="收起主线追踪"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#2a170b] bg-[#462410] px-1.5 py-[1px] text-[10px] leading-tight font-black text-[#fde59c] transition hover:bg-[#5c3016]"
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-[#2a170b] bg-[#462410] px-1.5 py-[1px] text-[10px] leading-tight font-black text-[#fde59c] transition hover:bg-[#5c3016] [@media(pointer:coarse)]:min-h-[30px] [@media(pointer:coarse)]:min-w-[30px]"
                 >
                   <span>收起</span>
                   <span aria-hidden="true">▾</span>
@@ -692,7 +692,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
                             onOpenPassport();
                           }}
                           title={`查看 ${totalCount} 幕主线手账与人物志`}
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 border border-[#7c370f] bg-[#f4e3bd] px-1.5 py-0.5 text-[10px] font-black text-[#5c3016] transition hover:bg-[#fde68a]"
+                          className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-[#7c370f] bg-[#f4e3bd] px-1.5 py-0.5 text-[10px] font-black text-[#5c3016] transition hover:bg-[#fde68a] [@media(pointer:coarse)]:min-h-[30px] [@media(pointer:coarse)]:min-w-[30px]"
                         >
                           <PixelUiIcon name="passport" size={10} />
                         </button>
@@ -711,7 +711,7 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
         <div
           ref={welcomeDialogRef}
           data-px-theme="cabin"
-          className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center p-3"
+          className="safe-modal-pad pointer-events-none fixed inset-0 z-30 flex items-center justify-center"
           role="dialog"
           aria-modal="false"
           aria-label={`欢迎来到${townDisplayName}`}

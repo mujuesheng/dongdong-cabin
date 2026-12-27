@@ -89,7 +89,7 @@ class DungeonBgmEngine {
   private isRunning = false;
   private syncingPrefs = false;
   private gestureHooked = false;
-  private gestureHandler: (() => void) | null = null;
+  private gestureHandler: ((event: Event) => void) | null = null;
   private bossPhase: DungeonBossPhase = 1;
   private lastChimedBossPhase: DungeonBossPhase = 1;
   private currentTempoMultiplier = 1.0;
@@ -133,7 +133,9 @@ class DungeonBgmEngine {
       callbacks: {
         onPlaybackChange: (info) => {
           this.usingOfflineFallback = this.forcedOfflineFallback || info.usingFallback;
-          this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
+          if (this.isRunning) {
+            this.applyPlaybackRateToPlayer(this.currentTempoMultiplier);
+          }
           this.emit();
         },
       },
@@ -316,31 +318,7 @@ class DungeonBgmEngine {
   private applyPlaybackRateToPlayer(rate: number): void {
     const safeRate = Math.max(0.85, Math.min(1.25, Number.isFinite(rate) ? rate : 1.0));
     try {
-      const playerLike = this.player as unknown as {
-        setPlaybackRate?: (r: number) => void;
-        decks?: Array<{
-          audio?: HTMLAudioElement & {
-            preservesPitch?: boolean;
-            webkitPreservesPitch?: boolean;
-            mozPreservesPitch?: boolean;
-          };
-        }> | null;
-      };
-      if (typeof playerLike.setPlaybackRate === 'function') {
-        playerLike.setPlaybackRate(safeRate);
-        return;
-      }
-      const decks = playerLike.decks;
-      if (!Array.isArray(decks)) return;
-      for (const deck of decks) {
-        const audio = deck?.audio;
-        if (!audio) continue;
-        if ('preservesPitch' in audio) audio.preservesPitch = true;
-        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
-        if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
-        audio.defaultPlaybackRate = safeRate;
-        audio.playbackRate = safeRate;
-      }
+      this.player.setPlaybackRate(safeRate, true);
     } catch {
       // Guard environments without full HTMLAudioElement support
     }
@@ -379,10 +357,12 @@ class DungeonBgmEngine {
     }, TEMPO_RAMP_TICK_MS);
   }
 
-  private resetBossPhaseTempo(immediate: boolean): void {
+  private resetBossPhaseTempoState(): void {
+    this.clearTempoRamp();
     this.bossPhase = 1;
     this.lastChimedBossPhase = 1;
-    this.rampTempoTo(1.0, immediate ? 0 : 180);
+    this.currentTempoMultiplier = 1.0;
+    this.targetTempoMultiplier = 1.0;
   }
 
   private normalizeBossPhase(phase: unknown): DungeonBossPhase | null {
@@ -450,8 +430,12 @@ class DungeonBgmEngine {
     const normalized = this.normalizeBossPhase(phase) ?? 1;
     if (!this.isRunning || this.currentMood !== 'boss') {
       const changed = this.bossPhase !== 1 || this.targetTempoMultiplier !== 1.0;
-      this.bossPhase = 1;
-      this.rampTempoTo(1.0, 120);
+      if (!this.isRunning) {
+        this.resetBossPhaseTempoState();
+      } else {
+        this.bossPhase = 1;
+        this.rampTempoTo(1.0, 120);
+      }
       if (changed) this.emit();
       return;
     }
@@ -473,7 +457,14 @@ class DungeonBgmEngine {
     if (nav?.userActivation?.hasBeenActive || nav?.userActivation?.isActive) return;
 
     this.gestureHooked = true;
-    const onGesture = () => {
+    const onGesture = (event: Event) => {
+      if (
+        typeof Element !== 'undefined' &&
+        event.target instanceof Element &&
+        event.target.closest('[data-bgm-mute-toggle]')
+      ) {
+        return;
+      }
       this.detachGestureListener();
       this.unlock();
     };
@@ -661,10 +652,8 @@ class DungeonBgmEngine {
     this.usingOfflineFallback = this.forcedOfflineFallback;
     this.isRunning = true;
 
-    if (mood !== 'boss') {
-      this.resetBossPhaseTempo(false);
-    } else if (prevMood !== 'boss' || prevBiome !== biome) {
-      this.resetBossPhaseTempo(true);
+    if (mood !== 'boss' || prevMood !== 'boss' || prevBiome !== biome) {
+      this.resetBossPhaseTempoState();
     }
 
     const effectiveMuted = this.isEffectivelyMuted();
@@ -694,7 +683,7 @@ class DungeonBgmEngine {
     this.usingOfflineFallback = false;
     this.detachBossPhaseListener();
     this.detachGestureListener();
-    this.resetBossPhaseTempo(true);
+    this.resetBossPhaseTempoState();
     this.player.stop(safeFade);
     stopInstanceAmbient(safeFade);
     this.emit();

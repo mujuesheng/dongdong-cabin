@@ -2427,12 +2427,12 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                 <button
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('pantry')}
-                  className="px-btn flex-col !whitespace-normal !bg-[#6d48c7] !bg-none !px-1.5 !py-1 text-center !text-white"
+                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#6d48c7] !bg-none !px-1.5 !py-1 text-center !text-white"
                 >
                   <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
                     <PixelUiIcon name="chest" size={12} />
@@ -2449,7 +2449,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('sell')}
-                  className={`px-btn flex-col !whitespace-normal !bg-none !px-1.5 !py-1 text-center !text-white ${
+                  className={`px-btn min-w-0 flex-col !whitespace-normal !bg-none !px-1.5 !py-1 text-center !text-white ${
                     sellStatus.remainingToday > 0
                       ? '!bg-[#3bb873]'
                       : '!bg-[#78716c]'
@@ -2462,7 +2462,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                         ? `售卖 (${sellStatus.remainingToday}/${sellStatus.limit})`
                         : paidIngredientCostActive > 0
                           ? `返本 (0/${sellStatus.limit})`
-                          : `已达上限 (0/${sellStatus.limit})`}
+                          : `售卖上限 0/${sellStatus.limit}`}
                     </span>
                   </span>
                   <span className="mt-0.5 whitespace-normal text-[10px] leading-tight font-bold text-[#dcfce7]">
@@ -2482,7 +2482,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                   type="button"
                   data-kitchen-control="true"
                   onClick={() => handleResolveDish('giftPet')}
-                  className="px-btn flex-col !whitespace-normal !bg-[#e8587a] !bg-none !px-1.5 !py-1 text-center !text-white"
+                  className="px-btn min-w-0 flex-col !whitespace-normal !bg-[#e8587a] !bg-none !px-1.5 !py-1 text-center !text-white"
                 >
                   <span className="inline-flex items-center gap-1 text-[11px] font-black whitespace-nowrap">
                     <PixelUiIcon name="paw" size={12} />

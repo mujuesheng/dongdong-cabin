@@ -944,8 +944,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center justify-between border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1044,7 +1044,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
                   吟游魔导狼 · 治愈竖琴弹唱
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--px-fg)]/90">
-                  旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福金币（每日可领 2 次，每次 +10 蜜罐币）！
+                  旅途疲惫或刷完地牢副本累了？点选下方曲目，RF崔铭哲会现场拨动星弦鲁特琴为你唱歌治疗，释放治愈星辉并送上每日祝福蜜罐币（每日可领 2 次，每次 +10 蜜罐币）！
                 </p>
               </div>
 

@@ -282,6 +282,7 @@ import {
   drawBiomeSawblade,
   drawBiomeSpikes,
   drawBiomeTrap,
+  filterTrapsSafe,
   getCrusherRect,
   getFlameVentHitbox,
   getLaserGateState,
@@ -310,6 +311,7 @@ import {
   drawEnemy,
   drawEnemyProjectile,
   getEnemySpawnMetadata,
+  resolveEnemyOutOfSolidBricks,
   spawnBiomeEnemies,
   updateEnemyAI,
   type ActiveEnemy,
@@ -538,6 +540,7 @@ interface ActiveYoyoOrb {
   colorOuter: string;
   rainbow?: boolean;
   burn?: boolean;
+  homing?: boolean;
   forceCrit?: boolean;
   hitCooldowns: Map<string, number>;
   trail: { x: number; y: number }[];
@@ -1695,6 +1698,10 @@ function createInitialSim() {
     shieldThrowCount: 0,
     grapplingHook: null as GrapplingHookState | null,
     grappleCooldownMs: 0,
+    grapplePullPrevX: 0,
+    grapplePullPrevY: 0,
+    grapplePullElapsedMs: 0,
+    grappleStallMs: 0,
     skateRunMs: 0,
     skateTurboActive: false,
     skateKickflipMs: 0,
@@ -3736,7 +3743,7 @@ export function HollowDungeonGame({
       if (cls === 'summoner') {
         const slotDelta = Math.max(0, SUMMON_SLOT_STEPS[lv] - SUMMON_SLOT_STEPS[prevLv]);
         sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + slotDelta);
-        sim.minionTrackRange = 210 + lv * 100;
+        sim.minionTrackRange = Math.max(sim.minionTrackRange + 100, 210 + lv * 100);
         spawnText(
           sim.px,
           sim.py - 44,
@@ -3772,7 +3779,7 @@ export function HollowDungeonGame({
       } else if (cls === 'student') {
         const slotDelta = lv > prevLv ? 2 : 0;
         sim.maxSummonSlots = Math.min(MAX_SUMMON_SLOTS, sim.maxSummonSlots + slotDelta);
-        sim.minionTrackRange = 210 + lv * 60;
+        sim.minionTrackRange = Math.max(sim.minionTrackRange + 60, 210 + lv * 60);
         spawnText(
           sim.px,
           sim.py - 44,
@@ -7682,34 +7689,68 @@ export function HollowDungeonGame({
     const spawnRoomClearChest = (room: RoguelikeRoomDef, hintX: number) => {
       const sim = simRef.current;
       if (sim.clearChestsByRoom[room.id]) return;
-      // Pick a safe solid platform near hintX or room center (never on bounce pads or spikes!)
+      // Pick a safe solid platform near hintX or room center (never on bounce pads, spikes, traps, or sawblades!)
       const targetX = Math.max(120, Math.min(room.width - 120, hintX));
       const candidates = room.platforms.filter(
         (p) => !p.bounce && p.w >= 76 && p.y >= 160 && p.y <= room.height - 20
       );
-      let chosenPlat = candidates[0];
+      const roomTraps = room.traps ?? [];
+      const roomSaws = room.sawblades ?? [];
+      let chosenPlat: DungeonPlatform | undefined;
       let bestDist = Infinity;
       for (const p of candidates) {
         const cx = Math.max(p.x + 36, Math.min(p.x + p.w - 36, targetX));
+        const cy = p.y;
         const hasSpike = room.spikes.some(
-          (sp) => cx + 22 > sp.x && cx - 22 < sp.x + sp.w && Math.abs(p.y - (sp.y + sp.h)) < 18
+          (sp) => cx + 22 > sp.x && cx - 22 < sp.x + sp.w && Math.abs(cy - (sp.y + sp.h)) < 18
         );
         if (hasSpike) continue;
         // Never spawn clear chest where an upper platform would clip into it!
         const blockedAbove = room.platforms.some(
-          (q) => q !== p && cx + 30 > q.x && cx - 30 < q.x + q.w && p.y - 62 < q.y + q.h && p.y - 2 > q.y
+          (q) => q !== p && cx + 30 > q.x && cx - 30 < q.x + q.w && cy - 62 < q.y + q.h && cy - 2 > q.y
         );
         if (blockedAbove) continue;
+        // Never spawn clear chest inside active BiomeTrap envelopes or sawblade rails!
+        const safeFromTraps =
+          filterTrapsSafe(roomTraps, [{ x: cx - 52, y: cy - 64, w: 104, h: 80 }]).length === roomTraps.length;
+        if (!safeFromTraps) continue;
+        const hasSaw = roomSaws.some((saw) => {
+          const ex = saw.endX ?? saw.x;
+          const ey = saw.endY ?? saw.y;
+          return (
+            cx + 52 > Math.min(saw.x, ex) - saw.radius &&
+            cx - 52 < Math.max(saw.x, ex) + saw.radius &&
+            cy + 16 > Math.min(saw.y, ey) - saw.radius &&
+            cy - 64 < Math.max(saw.y, ey) + saw.radius
+          );
+        });
+        if (hasSaw) continue;
         const d = Math.abs(cx - targetX) + (p.oneWay ? 90 : 0);
         if (d < bestDist) {
           bestDist = d;
           chosenPlat = p;
         }
       }
-      const cx = chosenPlat
-        ? Math.round(Math.max(chosenPlat.x + 38, Math.min(chosenPlat.x + chosenPlat.w - 38, targetX)))
-        : Math.round(room.width * 0.5);
-      const cy = chosenPlat ? Math.round(chosenPlat.y) : room.height - 48;
+      const fallbackSpawn = !chosenPlat ? getSafeRoomTeleportSpawn(room) : null;
+      if (fallbackSpawn) {
+        chosenPlat = room.platforms.find(
+          (p) =>
+            !p.bounce &&
+            fallbackSpawn.x >= p.x + 12 &&
+            fallbackSpawn.x <= p.x + p.w - 12 &&
+            Math.abs(p.y - fallbackSpawn.y) <= 18
+        );
+      }
+      const cx = fallbackSpawn
+        ? Math.round(fallbackSpawn.x)
+        : chosenPlat
+          ? Math.round(Math.max(chosenPlat.x + 38, Math.min(chosenPlat.x + chosenPlat.w - 38, targetX)))
+          : Math.round(room.width * 0.5);
+      const cy = fallbackSpawn
+        ? Math.round(fallbackSpawn.y)
+        : chosenPlat
+          ? Math.round(chosenPlat.y)
+          : room.height - 48;
       const isElite = room.kind === 'elite';
       const depth = floorMapRef.current.floorDepth;
       if (isElite) {
@@ -11363,145 +11404,199 @@ export function HollowDungeonGame({
           sim.swingAnimMs = 160;
           sim.meleeAnimKind = 'thrust';
 
+          // Honor Parry Counter Surge buff on Yo-Yo launch just like melee slashes!
+          const hasYoyoParrySurge = sim.parrySurgeMs > 0;
+          if (hasYoyoParrySurge) {
+            sim.parrySurgeMs = 0;
+            sim.projectiles.push({
+              kind: 'crescentSlash',
+              x: sim.px + Math.cos(aimAng) * 16,
+              y: sim.py - 18 + Math.sin(aimAng) * 16,
+              vx: Math.cos(aimAng) * 11.5,
+              vy: Math.sin(aimAng) * 11.5,
+              angle: aimAng,
+              damage: Math.round(effDmg * 1.15 * 10) / 10,
+              radius: 13,
+              colorCore: '#ffffff',
+              colorOuter: '#facc15',
+              rainbow: curWeapon.rainbow,
+              life: 620,
+              maxLife: 620,
+              pierceLeft: 4,
+              bouncesLeft: 0,
+              gravity: 0,
+              burn: curWeapon.burn,
+              hitIds: new Set(),
+              trail: [{ x: sim.px, y: sim.py - 18 }],
+            });
+          }
+          const yoyoEffDmg = hasYoyoParrySurge ? Math.round(effDmg * 1.45 * 10) / 10 : effDmg;
+          const yoyoCount = Math.max(1, curWeapon.projectileCount ?? 1);
+
           if (isDownPogo) {
             // Trick A: Walk-the-Dog Pogo Snap downward!
-            executeDownPogoCheck(Math.round(effDmg * 0.95 * 10) / 10, curWeapon.colorOuter);
-            sim.activeYoyos.push({
-              mode: 'pogo',
-              x: handX,
-              y: handY + 14,
-              aimAngle: Math.PI / 2,
-              maxReach: 72,
-              orbitAngle: Math.PI / 2,
-              orbitRadius: 68,
-              orbitDir: sim.swingDir,
-              phase: 0,
-              elapsed: 0,
-              duration: 240,
-              damage: Math.round(effDmg * 0.72 * 10) / 10,
-              radius: 13,
-              colorCore: curWeapon.colorCore,
-              colorOuter: curWeapon.colorOuter,
-              rainbow: curWeapon.rainbow,
-              burn: curWeapon.burn,
-              hitCooldowns: new Map(),
-              trail: [{ x: handX, y: handY }],
-            });
+            executeDownPogoCheck(Math.round(yoyoEffDmg * 0.95 * 10) / 10, curWeapon.colorOuter);
+            for (let yi = 0; yi < yoyoCount; yi++) {
+              const pogoSpread = (yi - (yoyoCount - 1) / 2) * 0.24;
+              sim.activeYoyos.push({
+                mode: 'pogo',
+                x: handX + pogoSpread * 24,
+                y: handY + 14,
+                aimAngle: Math.PI / 2 + pogoSpread,
+                maxReach: Math.round(72 * (yi % 2 === 1 ? 0.9 : 1)),
+                orbitAngle: Math.PI / 2 + pogoSpread,
+                orbitRadius: 68,
+                orbitDir: yi % 2 === 0 ? sim.swingDir : (sim.swingDir === 1 ? -1 : 1),
+                phase: yi * 0.6,
+                elapsed: 0,
+                duration: 240,
+                damage: Math.round(yoyoEffDmg * 0.72 * 10) / 10,
+                radius: 13,
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                rainbow: curWeapon.rainbow,
+                burn: curWeapon.burn,
+                homing: curWeapon.homing,
+                forceCrit: hasYoyoParrySurge,
+                hitCooldowns: new Map(),
+                trail: [{ x: handX, y: handY }],
+              });
+            }
           } else if (sim.dashSlashWindowMs > 0) {
             // Trick B: Dash-Attack Flash Whip-Snap!
             sim.dashSlashWindowMs = 0;
             sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 160);
             weaponSfx.playWeaponAttack(curWeapon, 2, { isDashSlash: true });
             // Visual yoyo ring only — avoid cluttering player!
-            sim.activeYoyos.push({
-              mode: 'flashSnap',
-              x: handX,
-              y: handY,
-              aimAngle: aimAng,
-              maxReach: Math.round(baseReach * 1.45),
-              orbitAngle: aimAng,
-              orbitRadius: baseReach,
-              orbitDir: sim.swingDir,
-              phase: 0,
-              elapsed: 0,
-              duration: 340,
-              damage: Math.round(effDmg * 1.35 * 10) / 10,
-              radius: 15,
-              colorCore: curWeapon.colorCore,
-              colorOuter: curWeapon.colorOuter,
-              rainbow: curWeapon.rainbow,
-              burn: curWeapon.burn,
-              forceCrit: true,
-              hitCooldowns: new Map(),
-              trail: [{ x: handX, y: handY }],
-            });
+            for (let yi = 0; yi < yoyoCount; yi++) {
+              const angOff = (yi - (yoyoCount - 1) / 2) * 0.2;
+              const reachScale = yi === 0 ? 1.45 : 1.28;
+              sim.activeYoyos.push({
+                mode: 'flashSnap',
+                x: handX,
+                y: handY,
+                aimAngle: aimAng + angOff,
+                maxReach: Math.round(baseReach * reachScale),
+                orbitAngle: aimAng + angOff,
+                orbitRadius: baseReach,
+                orbitDir: yi % 2 === 0 ? sim.swingDir : (sim.swingDir === 1 ? -1 : 1),
+                phase: yi * 0.5,
+                elapsed: 0,
+                duration: 340 + yi * 25,
+                damage: Math.round(yoyoEffDmg * 1.35 * 10) / 10,
+                radius: 15,
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                rainbow: curWeapon.rainbow,
+                burn: curWeapon.burn,
+                homing: curWeapon.homing,
+                forceCrit: true,
+                hitCooldowns: new Map(),
+                trail: [{ x: handX, y: handY }],
+              });
+            }
           } else if (yoyoStep === 0) {
             weaponSfx.playWeaponAttack(curWeapon, 0);
             soundEngine.playComboSlash(0);
-            // Combo 1: Terraria Sleeper Throw — flies to cursor & grinds continuous multi-hits!
-            sim.activeYoyos.push({
-              mode: 'sleeper',
-              x: handX,
-              y: handY,
-              aimAngle: aimAng,
-              maxReach: baseReach,
-              orbitAngle: aimAng,
-              orbitRadius: baseReach * 0.7,
-              orbitDir: 1,
-              phase: 0,
-              elapsed: 0,
-              duration: 680,
-              damage: Math.round(effDmg * 0.72 * 10) / 10,
-              radius: 14,
-              colorCore: curWeapon.colorCore,
-              colorOuter: curWeapon.colorOuter,
-              rainbow: curWeapon.rainbow,
-              burn: curWeapon.burn,
-              hitCooldowns: new Map(),
-              trail: [{ x: handX, y: handY }],
-            });
+            // Combo 1: Terraria Sleeper Throw — flies to cursor & grinds continuous multi-hits (+ counterweights when projectileCount > 1)!
+            for (let yi = 0; yi < yoyoCount; yi++) {
+              const angOff = (yi - (yoyoCount - 1) / 2) * 0.26;
+              const reachScale = yi % 2 === 1 ? 0.84 : 1;
+              sim.activeYoyos.push({
+                mode: 'sleeper',
+                x: handX,
+                y: handY,
+                aimAngle: aimAng + angOff,
+                maxReach: Math.round(baseReach * reachScale),
+                orbitAngle: aimAng + angOff,
+                orbitRadius: Math.round(baseReach * 0.7 * reachScale),
+                orbitDir: yi % 2 === 0 ? 1 : -1,
+                phase: (yi * Math.PI) / yoyoCount,
+                elapsed: 0,
+                duration: 680 + yi * 45,
+                damage: Math.round(yoyoEffDmg * 0.72 * 10) / 10,
+                radius: 14,
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                rainbow: curWeapon.rainbow,
+                burn: curWeapon.burn,
+                homing: curWeapon.homing,
+                forceCrit: hasYoyoParrySurge,
+                hitCooldowns: new Map(),
+                trail: [{ x: handX, y: handY }],
+              });
+            }
           } else if (yoyoStep === 1) {
             weaponSfx.playWeaponAttack(curWeapon, 1);
             soundEngine.playComboSlash(1);
             // Combo 2: Around The World — blazing 360° tethered orbital sweep!
             const orbR = Math.min(132, Math.max(66, Math.round(baseReach * 0.72)));
             spawnRing(handX, handY, orbR, curWeapon.colorOuter, 210);
-            sim.activeYoyos.push({
-              mode: 'aroundWorld',
-              x: handX + Math.cos(aimAng) * orbR * 0.5,
-              y: handY + Math.sin(aimAng) * orbR * 0.5,
-              aimAngle: aimAng,
-              maxReach: orbR,
-              orbitAngle: aimAng,
-              orbitRadius: orbR,
-              orbitDir: sim.swingDir,
-              phase: 0,
-              elapsed: 0,
-              duration: 460,
-              damage: Math.round(effDmg * 0.88 * 10) / 10,
-              radius: 15,
-              colorCore: curWeapon.colorCore,
-              colorOuter: curWeapon.colorOuter,
-              rainbow: curWeapon.rainbow,
-              burn: curWeapon.burn,
-              hitCooldowns: new Map(),
-              trail: [{ x: handX, y: handY }],
-            });
+            for (let yi = 0; yi < yoyoCount; yi++) {
+              const startAng = aimAng + (yi * Math.PI * 2) / yoyoCount;
+              sim.activeYoyos.push({
+                mode: 'aroundWorld',
+                x: handX + Math.cos(startAng) * orbR * 0.5,
+                y: handY + Math.sin(startAng) * orbR * 0.5,
+                aimAngle: startAng,
+                maxReach: orbR,
+                orbitAngle: startAng,
+                orbitRadius: orbR,
+                orbitDir: sim.swingDir,
+                phase: (yi * Math.PI * 2) / yoyoCount,
+                elapsed: 0,
+                duration: 460,
+                damage: Math.round(yoyoEffDmg * 0.88 * 10) / 10,
+                radius: 15,
+                colorCore: curWeapon.colorCore,
+                colorOuter: curWeapon.colorOuter,
+                rainbow: curWeapon.rainbow,
+                burn: curWeapon.burn,
+                homing: curWeapon.homing,
+                forceCrit: hasYoyoParrySurge,
+                hitCooldowns: new Map(),
+                trail: [{ x: handX, y: handY }],
+              });
+            }
           } else {
             weaponSfx.playWeaponAttack(curWeapon, 2);
             soundEngine.playComboSlash(2);
             applySafeFinisherMicroLunge(sim.facing, 4.0);
             triggerPlayerSquash(1.16, 0.88, 130);
             // Combo 3: Twin Trapeze ∞ — dual mirrored counterweight yo-yos tracing figure-8!
-            // Visual yoyo infinity trail only — avoid cluttering player!
-            for (const dirSign of [-1, 1] as const) {
-              sim.activeYoyos.push({
-                mode: 'trapeze',
-                x: handX,
-                y: handY,
-                aimAngle: aimAng,
-                maxReach: Math.round(baseReach * 1.12),
-                orbitAngle: aimAng,
-                orbitRadius: Math.round(baseReach * 0.42),
-                orbitDir: dirSign,
-                phase: dirSign === 1 ? 0 : Math.PI,
-                elapsed: 0,
-                duration: 560,
-                damage: Math.round(effDmg * 0.85 * 10) / 10,
-                radius: 14,
-                colorCore: curWeapon.colorCore,
-                colorOuter: curWeapon.colorOuter,
-                rainbow: curWeapon.rainbow,
-                burn: curWeapon.burn,
-                forceCrit: true,
-                hitCooldowns: new Map(),
-                trail: [{ x: handX, y: handY }],
-              });
+            for (let yi = 0; yi < yoyoCount; yi++) {
+              const angOff = (yi - (yoyoCount - 1) / 2) * 0.24;
+              for (const dirSign of [-1, 1] as const) {
+                sim.activeYoyos.push({
+                  mode: 'trapeze',
+                  x: handX,
+                  y: handY,
+                  aimAngle: aimAng + angOff,
+                  maxReach: Math.round(baseReach * (yi === 0 ? 1.12 : 0.96)),
+                  orbitAngle: aimAng + angOff,
+                  orbitRadius: Math.round(baseReach * 0.42),
+                  orbitDir: dirSign,
+                  phase: (dirSign === 1 ? 0 : Math.PI) + yi * 0.5,
+                  elapsed: 0,
+                  duration: 560,
+                  damage: Math.round(yoyoEffDmg * 0.85 * 10) / 10,
+                  radius: 14,
+                  colorCore: curWeapon.colorCore,
+                  colorOuter: curWeapon.colorOuter,
+                  rainbow: curWeapon.rainbow,
+                  burn: curWeapon.burn,
+                  homing: curWeapon.homing,
+                  forceCrit: true,
+                  hitCooldowns: new Map(),
+                  trail: [{ x: handX, y: handY }],
+                });
+              }
             }
           }
           // Cap max concurrent tethered yo-yos so rapid clicking stays crisp and snappy
-          if (sim.activeYoyos.length > 5) {
-            sim.activeYoyos.splice(0, sim.activeYoyos.length - 5);
+          const maxYoyos = Math.max(5, yoyoCount * 2);
+          if (sim.activeYoyos.length > maxYoyos) {
+            sim.activeYoyos.splice(0, sim.activeYoyos.length - maxYoyos);
           }
         } else if (beh === 'meleeSlash' || beh === 'meleeLifesteal') {
           performMeleeSlash(effDmg, curWeapon.colorOuter, curWeapon.colorCore, curWeapon.rainbow);
@@ -11815,42 +11910,48 @@ export function HollowDungeonGame({
           sim.gatlingIdx += 1;
           sim.weaponRecoilMs = 50;
           weaponSfx.playWeaponAttack(curWeapon, sim.gatlingIdx % 3);
-          const el = curWeapon.rainbow
-            ? GATLING_ELEMENTS[sim.gatlingIdx % GATLING_ELEMENTS.length]
-            : null;
-          const ang = aimAng + (Math.random() - 0.5) * (curWeapon.spreadAngle ?? 0.16);
+          const count = Math.max(1, curWeapon.projectileCount ?? 1);
           const sp = toFrameSpeed(curWeapon.projectileSpeed, 10.5);
-          sim.projectiles.push({
-            kind: curWeapon.projectileKind ?? 'gatling',
-            x: barrelX,
-            y: barrelY,
-            vx: Math.cos(ang) * sp,
-            vy: Math.sin(ang) * sp,
-            angle: ang,
-            damage: effDmg,
-            radius: 5,
-            colorCore: el ? el.core : curWeapon.colorCore,
-            colorOuter: el ? el.outer : curWeapon.colorOuter,
-            rainbow: curWeapon.rainbow && !el,
-            life: 860,
-            maxLife: 860,
-            pierceLeft: curWeapon.pierce ?? 0,
-            bouncesLeft: curWeapon.bounces ?? 0,
-            gravity: 0,
-            burn: curWeapon.burn || el?.element === 'fire',
-            homing: curWeapon.homing,
-            hitIds: new Set(),
-            trail: [{ x: handOriginX, y: handOriginY }],
-          });
-          sim.muzzleFlashes.push({
-            x: barrelX,
-            y: barrelY,
-            angle: ang,
-            color: el ? el.outer : curWeapon.colorOuter,
-            size: 8,
-            life: 58,
-            maxLife: 58,
-          });
+          for (let i = 0; i < count; i++) {
+            const el = curWeapon.rainbow
+              ? GATLING_ELEMENTS[(sim.gatlingIdx + i) % GATLING_ELEMENTS.length]
+              : null;
+            const ang = aimAng + (Math.random() - 0.5) * (curWeapon.spreadAngle ?? 0.16);
+            const perpOff = (i - (count - 1) / 2) * 6;
+            const mx = barrelX + -aimSin * perpOff;
+            const my = barrelY + aimCos * perpOff;
+            sim.projectiles.push({
+              kind: curWeapon.projectileKind ?? 'gatling',
+              x: mx,
+              y: my,
+              vx: Math.cos(ang) * sp,
+              vy: Math.sin(ang) * sp,
+              angle: ang,
+              damage: effDmg,
+              radius: 5,
+              colorCore: el ? el.core : curWeapon.colorCore,
+              colorOuter: el ? el.outer : curWeapon.colorOuter,
+              rainbow: curWeapon.rainbow && !el,
+              life: 860,
+              maxLife: 860,
+              pierceLeft: curWeapon.pierce ?? 0,
+              bouncesLeft: curWeapon.bounces ?? 0,
+              gravity: 0,
+              burn: curWeapon.burn || el?.element === 'fire',
+              homing: curWeapon.homing,
+              hitIds: new Set(),
+              trail: [{ x: handOriginX, y: handOriginY }],
+            });
+            sim.muzzleFlashes.push({
+              x: mx,
+              y: my,
+              angle: ang,
+              color: el ? el.outer : curWeapon.colorOuter,
+              size: 8,
+              life: 58,
+              maxLife: 58,
+            });
+          }
           addShake(sim.cam, 1.1, 38, -aimCos, -aimSin);
         } else if (beh === 'rangedLaser' || beh === 'mageMultiLaser') {
           const laserChargeT = beh === 'mageMultiLaser' ? mageChargeT : 0;
@@ -12582,6 +12683,10 @@ export function HollowDungeonGame({
         // Grappling Hook Quirk: fires a barbed pixel chain hook that zips player to hooked enemies!
         if (curQuirk.kind === 'grapplingHook' && sim.grappleCooldownMs <= 0 && !sim.grapplingHook) {
           sim.grappleCooldownMs = 950;
+          sim.grapplePullPrevX = sim.px;
+          sim.grapplePullPrevY = sim.py;
+          sim.grapplePullElapsedMs = 0;
+          sim.grappleStallMs = 0;
           sim.grapplingHook = {
             active: true,
             x: sim.px + aimCos * 14,
@@ -13802,15 +13907,60 @@ export function HollowDungeonGame({
             m.vy = Math.min(7.5, m.vy + 0.3 * step);
             m.vx += Math.sign(dx) * 0.35 * step;
             m.vx = Math.max(-4.0, Math.min(4.0, m.vx));
+            // Separate X step & solid-wall rebound (prevents snapping onto outer walls with plat.y === 0!)
+            const prevX = m.x;
             m.x += m.vx * step;
-            m.y += m.vy * step;
+            if (m.x < 32) {
+              m.x = 32;
+              m.vx = Math.abs(m.vx) * 0.65;
+            } else if (m.x > room.width - 32) {
+              m.x = room.width - 32;
+              m.vx = -Math.abs(m.vx) * 0.65;
+            }
             for (const plat of room.platforms) {
-              if (m.vy >= 0 && aabbOverlap(m.x - 8, m.y - 12, 16, 12, plat.x, plat.y, plat.w, plat.h)) {
-                m.y = plat.y;
-                m.vy = Math.abs(dx) > 14 ? -5.6 : -2.6;
+              if (plat.oneWay) continue;
+              if (aabbOverlap(m.x - 8, m.y - 12, 16, 12, plat.x, plat.y, plat.w, plat.h)) {
+                if (prevX <= plat.x) {
+                  m.x = plat.x - 8;
+                } else if (prevX >= plat.x + plat.w) {
+                  m.x = plat.x + plat.w + 8;
+                } else {
+                  m.x = prevX;
+                }
+                m.vx = -m.vx * 0.65;
                 break;
               }
             }
+            // Separate Y step: only land on top surfaces >= ceiling (plat.y >= 24) when descending from above!
+            const prevY = m.y;
+            m.y += m.vy * step;
+            for (const plat of room.platforms) {
+              if (
+                m.vy >= 0 &&
+                prevY <= plat.y + 4 &&
+                plat.y >= 24 &&
+                aabbOverlap(m.x - 8, m.y - 12, 16, 12, plat.x, plat.y, plat.w, plat.h)
+              ) {
+                m.y = plat.y;
+                if (target && target.y < m.y - 40) {
+                  const liftFrac = Math.min(1, (m.y - target.y - 40) / 100);
+                  m.vy = -(5.8 + liftFrac * 2.4);
+                } else {
+                  m.vy = Math.abs(dx) > 14 ? -5.6 : -2.6;
+                }
+                break;
+              } else if (
+                m.vy < 0 &&
+                !plat.oneWay &&
+                prevY - 12 >= plat.y + plat.h - 4 &&
+                aabbOverlap(m.x - 8, m.y - 12, 16, 12, plat.x, plat.y, plat.w, plat.h)
+              ) {
+                m.y = plat.y + plat.h + 12;
+                m.vy = 0;
+                break;
+              }
+            }
+            m.y = Math.max(36, Math.min(room.height - 24, m.y));
           }
           if (!m.hitUntilMap) m.hitUntilMap = new Map();
           const sMap = m.hitUntilMap;
@@ -14281,8 +14431,24 @@ export function HollowDungeonGame({
 
         if (yo.mode === 'sleeper') {
           // Terraria Sleeper: smoothly zip out to cursor, actively track cursor while grinding, then reel back!
-          const rawTx = sim.mouseActive ? sim.mouseWorldX : yHandX + Math.cos(yo.aimAngle) * yo.maxReach;
-          const rawTy = sim.mouseActive ? sim.mouseWorldY : yHandY + Math.sin(yo.aimAngle) * yo.maxReach;
+          let rawTx = sim.mouseActive ? sim.mouseWorldX : yHandX + Math.cos(yo.aimAngle) * yo.maxReach;
+          let rawTy = sim.mouseActive ? sim.mouseWorldY : yHandY + Math.sin(yo.aimAngle) * yo.maxReach;
+          if (yo.homing && u < 0.78) {
+            let bestEn: ActiveEnemy | null = null;
+            let bestD = 160;
+            for (const en of sim.enemies) {
+              if (en.hp <= 0) continue;
+              const d = Math.hypot(en.x - rawTx, en.y - en.h * 0.5 - rawTy);
+              if (d < bestD && Math.hypot(en.x - yHandX, en.y - en.h * 0.5 - yHandY) <= yo.maxReach + 40) {
+                bestD = d;
+                bestEn = en;
+              }
+            }
+            if (bestEn) {
+              rawTx += (bestEn.x - rawTx) * 0.72;
+              rawTy += (bestEn.y - bestEn.h * 0.5 - rawTy) * 0.72;
+            }
+          }
           const dxC = rawTx - yHandX;
           const dyC = rawTy - yHandY;
           const distC = Math.hypot(dxC, dyC) || 1;
@@ -14320,6 +14486,26 @@ export function HollowDungeonGame({
           yo.y = yHandY + yo.maxReach * ext;
         }
 
+        // Soft cursor-proximity homing pull for non-sleeper yo-yo tricks when weapon has homing!
+        if (yo.homing && yo.mode !== 'sleeper' && yo.mode !== 'pogo' && u < 0.78) {
+          const refX = sim.mouseActive ? sim.mouseWorldX : yo.x;
+          const refY = sim.mouseActive ? sim.mouseWorldY : yo.y;
+          let bestEn: ActiveEnemy | null = null;
+          let bestD = 160;
+          for (const en of sim.enemies) {
+            if (en.hp <= 0) continue;
+            const d = Math.hypot(en.x - refX, en.y - en.h * 0.5 - refY);
+            if (d < bestD && Math.hypot(en.x - yHandX, en.y - en.h * 0.5 - yHandY) <= yo.maxReach + 40) {
+              bestD = d;
+              bestEn = en;
+            }
+          }
+          if (bestEn) {
+            yo.x += (bestEn.x - yo.x) * 0.28;
+            yo.y += (bestEn.y - bestEn.h * 0.5 - yo.y) * 0.28;
+          }
+        }
+
         yo.trail.push({ x: yo.x, y: yo.y });
         if (yo.trail.length > 11) yo.trail.shift();
 
@@ -14337,12 +14523,31 @@ export function HollowDungeonGame({
             spawnParticles(yo.x, yo.y, yo.colorCore, 3, 2.5, 0.02, 'spark', yo.colorOuter);
           }
         }
-        // Tethered yo-yos slice enemy bullets & shatter destructibles!
+        // Tethered yo-yos slice enemy bullets, shatter destructibles & break secret walls!
         clearEnemyProjectiles(
           (pr) => Math.hypot(pr.x - yo.x, pr.y - yo.y) <= yo.radius + (pr.radius ?? 6) + 8,
           yo.colorOuter
         );
         damageDestructiblesInCircle(yo.x, yo.y, yo.radius + 4);
+        if (sim.secretWall && !sim.secretWall.broken) {
+          const sw = sim.secretWall;
+          const prevPt = yo.trail.length >= 2 ? yo.trail[yo.trail.length - 2] : { x: yHandX, y: yHandY };
+          if (
+            aabbOverlap(
+              yo.x - yo.radius - 4,
+              yo.y - yo.radius - 4,
+              (yo.radius + 4) * 2,
+              (yo.radius + 4) * 2,
+              sw.x - 6,
+              sw.y,
+              sw.w + 12,
+              sw.h
+            ) ||
+            segmentIntersectsAABB(prevPt.x, prevPt.y, yo.x, yo.y, sw.x - 6, sw.y, sw.w + 12, sw.h)
+          ) {
+            hitSecretWall(sw);
+          }
+        }
       }
       sim.activeYoyos = sim.activeYoyos.filter((yo) => yo.elapsed < yo.duration);
 
@@ -15020,7 +15225,7 @@ export function HollowDungeonGame({
             const escMeta = getEnemySpawnMetadata(escortKind, map.stage, false);
             const clampX = Math.max(56, Math.min(room.width - 56, sx));
             const spawnY = escMeta.grounded ? room.height - 48 : Math.max(96, Math.min(sy, room.height - 96));
-            sim.enemies.push({
+            const escEnemy: ActiveEnemy = {
               id: `boss_esc_${nextEntityUid++}`,
               kind: escMeta.kind,
               displayName: escMeta.displayName,
@@ -15042,7 +15247,28 @@ export function HollowDungeonGame({
               aiTimer: 520,
               aiState: 'patrol',
               grounded: escMeta.grounded,
-            });
+            };
+            if (escMeta.grounded) {
+              resolveEnemyOutOfSolidBricks(escEnemy, room);
+              escEnemy.homeFloorY = escEnemy.y;
+              escEnemy.patrolMin = Math.max(48, escEnemy.x - 180);
+              escEnemy.patrolMax = Math.min(room.width - 48, escEnemy.x + 180);
+              const halfW = escEnemy.w * 0.5 + 4;
+              for (const plat of room.platforms) {
+                if (plat.oneWay || plat.bounce) continue;
+                if (escEnemy.y - 2 <= plat.y || escEnemy.y - escEnemy.h + 2 >= plat.y + plat.h) continue;
+                if (plat.x + plat.w <= escEnemy.x) {
+                  escEnemy.patrolMin = Math.max(escEnemy.patrolMin, plat.x + plat.w + halfW);
+                } else if (plat.x >= escEnemy.x) {
+                  escEnemy.patrolMax = Math.min(escEnemy.patrolMax, plat.x - halfW);
+                }
+              }
+              if (escEnemy.patrolMin > escEnemy.patrolMax) {
+                escEnemy.patrolMin = escEnemy.x;
+                escEnemy.patrolMax = escEnemy.x;
+              }
+            }
+            sim.enemies.push(escEnemy);
           },
           spawnProjectile: (p) => sim.enemyProjectiles.push(p),
           spawnRing: (x, y, r, color, life) => {
@@ -15238,12 +15464,25 @@ export function HollowDungeonGame({
         const hk = sim.grapplingHook;
         hk.lifeMs -= dt;
         if (hk.state === 'extend') {
+          const prevHx = hk.x;
+          const prevHy = hk.y;
           hk.x += hk.vx * step;
           hk.y += hk.vy * step;
           let hookedEnemy: ActiveEnemy | null = null;
           for (const en of sim.enemies) {
             if (en.hp <= 0) continue;
-            if (Math.hypot(en.x - hk.x, en.y - en.h * 0.5 - hk.y) <= Math.max(en.w, en.h) * 0.65 + 10) {
+            if (
+              segmentIntersectsAABB(
+                prevHx,
+                prevHy,
+                hk.x,
+                hk.y,
+                en.x - en.w * 0.5 - 10,
+                en.y - en.h - 10,
+                en.w + 20,
+                en.h + 20
+              )
+            ) {
               hookedEnemy = en;
               break;
             }
@@ -15254,17 +15493,56 @@ export function HollowDungeonGame({
             hk.anchorX = hookedEnemy.x;
             hk.anchorY = hookedEnemy.y - hookedEnemy.h * 0.5;
             hk.lifeMs = 360;
+            sim.grapplePullPrevX = sim.px;
+            sim.grapplePullPrevY = sim.py;
+            sim.grapplePullElapsedMs = 0;
+            sim.grappleStallMs = 0;
             sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 320);
             spawnRing(hk.anchorX, hk.anchorY, 26, hk.colorCore, 200);
           } else {
-            const hitWall = room.platforms.some(
-              (p) => !p.oneWay && hk.x >= p.x && hk.x <= p.x + p.w && hk.y >= p.y && hk.y <= p.y + p.h
-            );
-            if (hitWall) {
+            let hitWallPlat: DungeonPlatform | null = null;
+            for (const p of room.platforms) {
+              if (p.oneWay) continue;
+              if (segmentIntersectsAABB(prevHx, prevHy, hk.x, hk.y, p.x, p.y, p.w, p.h)) {
+                hitWallPlat = p;
+                break;
+              }
+            }
+            if (hitWallPlat) {
+              // Binary-refine exact surface contact along the swept segment so the hook never buries inside bricks
+              let lo = 0;
+              let hi = 1;
+              for (let iter = 0; iter < 5; iter++) {
+                const mid = (lo + hi) * 0.5;
+                const mx = prevHx + (hk.x - prevHx) * mid;
+                const my = prevHy + (hk.y - prevHy) * mid;
+                if (
+                  segmentIntersectsAABB(
+                    prevHx,
+                    prevHy,
+                    mx,
+                    my,
+                    hitWallPlat.x,
+                    hitWallPlat.y,
+                    hitWallPlat.w,
+                    hitWallPlat.h
+                  )
+                ) {
+                  hi = mid;
+                } else {
+                  lo = mid;
+                }
+              }
+              hk.x = prevHx + (hk.x - prevHx) * lo;
+              hk.y = prevHy + (hk.y - prevHy) * lo;
               hk.state = 'pull';
               hk.anchorX = hk.x;
               hk.anchorY = hk.y;
               hk.lifeMs = 320;
+              sim.grapplePullPrevX = sim.px;
+              sim.grapplePullPrevY = sim.py;
+              sim.grapplePullElapsedMs = 0;
+              sim.grappleStallMs = 0;
               spawnRing(hk.anchorX, hk.anchorY, 20, '#e2e8f0', 160);
             } else if (Math.hypot(hk.x - sim.px, hk.y - (sim.py - 18)) > 310 || hk.lifeMs <= 0) {
               hk.state = 'retract';
@@ -15278,6 +15556,8 @@ export function HollowDungeonGame({
           if (targetEn) {
             hk.anchorX = targetEn.x;
             hk.anchorY = targetEn.y - targetEn.h * 0.5;
+            // Maintain continuous pull i-frames so player never eats contact damage 40ms before impact!
+            sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 60);
           }
           hk.x = hk.anchorX;
           hk.y = hk.anchorY;
@@ -15287,12 +15567,22 @@ export function HollowDungeonGame({
           sim.vx = (pdx / pd) * 12.5;
           sim.vy = (pdy / pd) * 11.0;
           sim.grounded = false;
+          sim.grapplePullElapsedMs += dt;
+          const movedDist = Math.hypot(sim.px - sim.grapplePullPrevX, sim.py - sim.grapplePullPrevY);
+          sim.grapplePullPrevX = sim.px;
+          sim.grapplePullPrevY = sim.py;
+          if (!targetEn && sim.grapplePullElapsedMs > 50) {
+            if (movedDist < 1.5) sim.grappleStallMs += dt;
+            else sim.grappleStallMs = 0;
+          }
           if (sim.dashTrailCdMs <= 0) {
             sim.dashTrailCdMs = 24;
             sim.afterimages.push({ x: sim.px, y: sim.py, color: hk.colorOuter, coreColor: hk.colorCore, facing: sim.facing, nowSnap: now, life: 155, maxLife: 155 });
           }
-          if (pd < 34 || hk.lifeMs <= 0) {
+          const wallHookDone = !targetEn && (pd < 42 || sim.grappleStallMs >= 45);
+          if (pd < 34 || wallHookDone || hk.lifeMs <= 0) {
             if (targetEn) {
+              sim.dashInvulnMs = Math.max(sim.dashInvulnMs, 120);
               damageEnemy(targetEn, Math.max(3.5, Math.round(effDmg * 1.35 * 10) / 10), hk.colorOuter, pdx >= 0 ? 1 : -1, false, {
                 forceCrit: true,
                 knockScale: 1.35,
@@ -15301,6 +15591,9 @@ export function HollowDungeonGame({
               spawnText(targetEn.x, targetEn.y - targetEn.h - 20, '钩爪突袭!', '#7dd3fc');
               sim.vy = -4.2;
               sim.vx = (pdx >= 0 ? -1 : 1) * 2.5;
+            } else {
+              sim.vx *= 0.45;
+              sim.vy = Math.min(sim.vy, -1.5);
             }
             sim.grapplingHook = null;
           }
@@ -15429,8 +15722,8 @@ export function HollowDungeonGame({
         // 1) Empress of Light Delayed Lock-On Spear: hovers with laser sight -> snaps at ultra speed!
         if (pr.delayedLockMs !== undefined) {
           if (!pr.lockedFired) {
-            // Track player gently during first 65% of hover, then lock aim cleanly!
-            if (pr.ageMs < pr.delayedLockMs * 0.65) {
+            // Track player gently during first 65% of hover only for spears opted into live tracking!
+            if (pr.trackUntilLock && pr.ageMs < pr.delayedLockMs * 0.65) {
               pr.lockAngle = Math.atan2(sim.py - 16 - pr.y, sim.px - pr.x);
             }
             pr.vx *= Math.pow(0.84, step);
@@ -15606,7 +15899,7 @@ export function HollowDungeonGame({
               spawnRing(pr.x, pr.y, 36, '#fb923c', 240);
               spawnParticles(pr.x, pr.y, '#fb923c', 12, 3.2, 0.04);
               soundEngine.playHit();
-              if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38 && sim.dashInvulnMs <= 0) {
+              if (Math.hypot(pr.x - sim.px, pr.y - (sim.py - 18)) < 38) {
                 hurtPlayer(pr.x, false, 'projectile', '爆裂弹幕');
               }
             } else {

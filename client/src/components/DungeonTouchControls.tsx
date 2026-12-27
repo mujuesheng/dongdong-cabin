@@ -1809,9 +1809,9 @@ export function DungeonTouchControls({
               </div>
 
               {/* Sliders + Fine Position Nudge */}
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)_and_(min-width:560px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
                 {/* Selected Control Scale */}
-                <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
                   <div className="flex items-center justify-between text-[11px] font-black">
                     <span className="truncate text-[#3b210e]">{selectedMeta.label}大小</span>
                     <span className="px-plate shrink-0 !py-0.5 text-[10px]">
@@ -1834,7 +1834,7 @@ export function DungeonTouchControls({
                       step={5}
                       value={Math.round(selectedSlot.scale * 100)}
                       onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
-                      className="h-4 flex-1 cursor-pointer accent-[#b47822]"
+                      className="h-4 min-w-0 w-full flex-1 cursor-pointer accent-[#b47822]"
                     />
                     <button
                       type="button"
@@ -1855,14 +1855,14 @@ export function DungeonTouchControls({
                 </div>
 
                 {/* Opacity + Micro Nudge */}
-                <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
                   <div className="flex items-center justify-between text-[11px] font-black">
                     <span className="truncate text-[#3b210e]">按键整体透明度</span>
                     <span className="px-plate shrink-0 !py-0.5 text-[10px]">
                       {Math.round(draftLayout.opacity * 100)}%
                     </span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-2 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                  <div className="mt-1.5 flex items-center [@media(max-height:460px)]:mt-1">
                     <input
                       type="range"
                       aria-label="按键整体透明度"
@@ -1881,10 +1881,13 @@ export function DungeonTouchControls({
                           ),
                         }))
                       }
-                      className="h-4 flex-1 cursor-pointer accent-[#248f55]"
+                      className="h-4 min-w-0 w-full flex-1 cursor-pointer accent-[#248f55]"
                     />
-                    {/* Fine 1% D-pad nudge */}
-                    <div className="flex items-center gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">
+                  </div>
+                  {/* Fine 1% D-pad nudge */}
+                  <div className="mt-1.5 flex items-center justify-between gap-1.5 [@media(max-height:460px)]:mt-1">
+                    <span className="truncate text-[10px] font-black text-[#754a26]">微调位置 (1%)</span>
+                    <div className="flex shrink-0 items-center gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">
                       <button
                         type="button"
                         aria-label="微调左移"

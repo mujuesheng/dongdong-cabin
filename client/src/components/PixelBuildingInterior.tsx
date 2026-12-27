@@ -392,6 +392,7 @@ export function PixelBuildingInterior({
   const characterRef = useRef<CharacterConfig>(character);
   const petConfigRef = useRef<PetConfig>(pet);
   const hoveredIdRef = useRef<string | null>(hoveredId);
+  const nearbyIdRef = useRef<string | null>(nearbyId);
   const modalOpenRef = useRef<boolean>(false);
   const activeNpcDialogRef = useRef<ActiveNpcDialogState | null>(null);
   const activeCameoRef = useRef<TriggerCameoResult | null>(null);
@@ -409,6 +410,7 @@ export function PixelBuildingInterior({
   characterRef.current = character;
   petConfigRef.current = pet;
   hoveredIdRef.current = hoveredId;
+  nearbyIdRef.current = nearbyId;
   activeNpcDialogRef.current = activeNpcDialog;
   activeCameoRef.current = activeCameo;
   logbookModalOpenRef.current = logbookModalOpen;
@@ -1755,6 +1757,7 @@ export function PixelBuildingInterior({
             near = sp.id;
           }
         }
+        nearbyIdRef.current = near;
         setNearbyId((prev) => (prev === near ? prev : near));
       }
 
@@ -1789,6 +1792,7 @@ export function PixelBuildingInterior({
             petBubbleText: bubbleText,
             activeEmote: activeEmoteRef.current,
             hoveredId: hoveredIdRef.current,
+            suppressNpcNameplateId: hoveredIdRef.current ?? nearbyIdRef.current,
             playerAction: activeAction,
             chalkFoxDrawn: chalkFoxDrawnRef.current,
             tavernPatrons: tavernPatronsRef.current,
@@ -2056,10 +2060,10 @@ export function PixelBuildingInterior({
               const titleText = stripLeadingEmoji(useDetail ? sp.label : sp.shortLabel);
               const hintText = stripLeadingEmoji(isNear ? '按 E / 点击互动' : sp.subLabel);
 
-              const titleFs = useDetail ? 4.8 : 4.2;
+              const titleFs = useDetail ? 4.8 : 4.5;
               const hintFs = 3.8;
               const boxW = Math.min(
-                useDetail ? 96 : 62,
+                useDetail ? 96 : 72,
                 Math.max(
                   measureCompactTagWidth(titleText, titleFs) + 6,
                   useDetail ? measureCompactTagWidth(hintText, hintFs) + 4 : 0
@@ -2239,7 +2243,7 @@ export function PixelBuildingInterior({
 
       {/* ========== SLIM SINGLE-ROW TOP HUD (MOBILE & DESKTOP) ========== */}
       <div className="pointer-events-none fixed top-[max(0.5rem,var(--safe-top))] right-[max(0.5rem,var(--safe-right))] left-[max(0.5rem,var(--safe-left))] z-20 flex items-center justify-between gap-1.5 md:top-[max(0.75rem,var(--safe-top))] md:right-[max(0.75rem,var(--safe-right))] md:left-[max(0.75rem,var(--safe-left))] [@media(max-height:460px)]:top-[max(0.375rem,var(--safe-top))]">
-        <div className="px-hud-bar pointer-events-auto min-w-0">
+        <div className="px-hud-bar pointer-events-auto min-w-0 overflow-hidden max-sm:gap-0.5 max-sm:px-1">
           <button
             type="button"
             onClick={() => {
@@ -2270,13 +2274,13 @@ export function PixelBuildingInterior({
 
           <span
             title={residentSummary ? `${meta.name} · 常驻：${residentSummary}` : meta.name}
-            className="px-plate min-w-0"
+            className="px-plate min-w-0 overflow-hidden max-sm:px-1"
           >
-            <span className="inline-flex min-w-0 items-center gap-1 truncate">
+            <span className="hidden min-[410px]:inline-flex min-w-0 items-center gap-1 truncate">
               <PixelUiIcon name="hall" size={13} />
               <span className="truncate">{meta.shortName}</span>
             </span>
-            <span className="shrink-0 opacity-45">·</span>
+            <span className="hidden min-[410px]:inline shrink-0 opacity-45">·</span>
             <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
               <PixelUiIcon name="honey" size={13} />
               <span className="tabular-nums">{coins}</span>

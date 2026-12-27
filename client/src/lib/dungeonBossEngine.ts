@@ -914,7 +914,9 @@ export function updateCalamityBossAI(ctx: CalamityBossUpdateCtx): void {
           rt.dangerGlintMs = Math.min(rt.dangerGlintMs, estFallMs);
         }
       }
-      if (en.y >= en.homeFloorY || rt.subTimerMs <= 0) {
+      const landedOnTerrace =
+        Boolean(en.grounded) && en.vy <= 0.05 && rt.subTimerMs < 1350 - 120;
+      if (en.y >= en.homeFloorY || rt.subTimerMs <= 0 || landedOnTerrace) {
         if (en.y >= en.homeFloorY) {
           en.y = en.homeFloorY;
         }
@@ -1155,7 +1157,7 @@ function applyHyperMobility(
 
   // Grounded Hunter & Juggernaut Tank: relentless sprinting + periodic vaulting hops across the map!
   const isJugg = script.movementMode === 'juggernaut_tank';
-  if (!en.grounded || en.y < en.homeFloorY) {
+  if (!en.grounded) {
     en.vy += 0.42 * step;
     en.x = clampArenaX(room, en.x + en.vx * step, en);
     en.y += en.vy * step;
@@ -1180,6 +1182,21 @@ function applyHyperMobility(
     en.vx = rt.strafeDir * runSpd * 0.85;
   }
   en.x = clampArenaX(room, en.x + en.vx * step, en);
+  // If boss sprints off a solid terrace edge above homeFloorY, release grounded so gravity resumes cleanly
+  if (en.y < en.homeFloorY) {
+    const halfW = en.w * 0.5;
+    const supportedByTerrace = room.platforms.some(
+      (p) =>
+        !p.oneWay &&
+        !p.bounce &&
+        en.x + halfW > p.x &&
+        en.x - halfW < p.x + p.w &&
+        Math.abs(en.y - p.y) <= 3
+    );
+    if (!supportedByTerrace) {
+      en.grounded = false;
+    }
+  }
 
   // Periodic hyper-active vault jump over or toward player so Boss is NEVER grounded-stationary!
   if (rt.castMoveTimerMs <= 0 && intensity >= 0.8) {
@@ -1802,7 +1819,7 @@ function setupBlinkRift(
   const by = clampArenaY(en, room, Math.min(en.homeFloorY, py - (rt.phase >= 2 ? 32 : 8)));
   rt.blinkTargetX = bx;
   rt.blinkTargetY = by;
-  const tel = Math.max(220, mv.telegraphMs ?? 380);
+  const tel = Math.max(180, rt.subTimerMs);
   triggerDangerGlint(rt, 'charge', tel, bx, by - 24);
   hazards.push({
     kind: 'rift_circle',
@@ -2086,18 +2103,24 @@ function fireMeteorRain(
   const spd = (mv.speed ?? 5.2) * 1.1;
   const loX = 32;
   const hiX = Math.max(240, room.width - 32);
-  const topY = 26;
 
   for (let i = 0; i < count; i++) {
     const sx =
       i < 2
         ? clampArenaX(room, px + (i === 0 ? 0 : (Math.random() - 0.5) * 110))
         : loX + ((i - 1.5 + Math.random() * 0.5) / Math.max(1, count - 2)) * (hiX - loX);
+    let ceilBot = 24;
+    for (const plat of room.platforms) {
+      if (!plat.oneWay && plat.y <= 140 && sx + 6 >= plat.x && sx - 6 <= plat.x + plat.w) {
+        ceilBot = Math.max(ceilBot, plat.y + plat.h);
+      }
+    }
+    const spawnY = Math.min(en.homeFloorY - 40, ceilBot + 10);
     spawnProjectile({
       x: sx,
-      y: Math.max(6, topY - (i % 3) * 10),
+      y: spawnY,
       vx: (px - sx) * 0.009 + (Math.random() - 0.5) * 1.6,
-      vy: spd * (0.76 + Math.random() * 0.28),
+      vy: spd * (0.72 + (i % 3) * 0.14 + Math.random() * 0.14),
       life: 2700 + (i % 3) * 240,
       color: i % 2 === 0 ? bossCol : accentCol,
       kind: 'bomb',
@@ -2235,6 +2258,7 @@ function fireSpearArray(
       delayedLockMs: 520 + (mv.special ? i * 70 : 0),
       lockSpeed: spd,
       lockAngle: aim,
+      trackUntilLock: true,
     });
   }
   spawnRing(cx, cy, 56, accentCol, 280);
@@ -2567,16 +2591,20 @@ function spawnPhantomPincer(
       activeMs: 680,
     });
     spawnRing(sx, sy - 26, 48, bossCol, tel);
-    // Synchronized pincer crescent wave from each phantom!
+    // Synchronized pincer crescent wave from each phantom — fires right when telegraph finishes!
     spawnProjectile({
       x: sx,
       y: sy - 24,
-      vx: dir * 5.8,
+      vx: 0,
       vy: 0,
-      life: 4000,
+      life: 4000 + tel,
       color: accentCol,
       kind: 'wave',
       radius: 10,
+      delayedLockMs: tel,
+      lockSpeed: 5.8,
+      lockAngle: dir > 0 ? 0 : Math.PI,
+      trackUntilLock: false,
     });
   }
   earshotAudio.play('portal_warp', 0.95);
@@ -2712,6 +2740,10 @@ export function updateAndCheckBossHazards(
     } else if (h.kind === 'phantom_clone') {
       h.x += h.vx * step;
       h.y += h.vy * step;
+      if (h.x < 28 || h.x > roomWidth - 28) {
+        hazards.splice(i, 1);
+        continue;
+      }
     } else if (h.kind === 'gravity_vortex') {
       const gdx = h.x - pCx;
       const gdy = h.y - pCy;

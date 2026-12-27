@@ -448,7 +448,7 @@ export function FarmSeedBar({
 
   return (
     <div
-      className="fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-1/2 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:768px)_and_(max-height:460px)]:top-2 [@media(min-width:1536px)_and_(min-height:860px)]:top-3"
+      className="fixed top-[calc(max(0.45rem,var(--safe-top))+46px)] left-1/2 z-20 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-col items-center gap-1 md:top-[calc(max(0.75rem,var(--safe-top))+44px)] [@media(min-width:1180px)_and_(max-height:460px)]:top-[max(0.5rem,var(--safe-top))] [@media(min-width:1536px)_and_(min-height:860px)]:top-3"
       aria-label="像素农场选种与一键耕作栏"
     >
       {/* Row 1: Compact Seed Picker + Live 鲜蔬入厨 Plate + Auto-Farm + Sprinkler */}
@@ -698,9 +698,9 @@ export function FarmSeedBar({
           data-farm-seed-popover="true"
           data-outdoor-inline-dialog="farm-seed"
           data-no-fullscreen="true"
-          className="px-modal mt-0.5 w-[min(94vw,408px)]"
+          className="px-modal mt-0.5 flex max-h-[calc(100dvh-140px)] w-[min(94vw,408px)] flex-col overflow-hidden"
         >
-          <div className="px-modal-head px-2.5 py-1.5">
+          <div className="px-modal-head shrink-0 px-2.5 py-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-black">
               <PixelUiIcon name="spring" size={13} />
               <span className="tabular-nums">种子袋 · {growthStatusLabel}</span>
@@ -725,7 +725,7 @@ export function FarmSeedBar({
           {/* Live Hovered / Selected Seed ROI & Seasonal Almanac Telemetry Strip */}
           {previewMetrics && (
             <div
-              className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[#78350f]/40 bg-[#fef9ec] px-2.5 py-1 text-[10px] font-bold text-[#2a170b]"
+              className="flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b-2 border-[#78350f]/40 bg-[#fef9ec] px-2.5 py-1 text-[10px] font-bold text-[#2a170b]"
               aria-live="polite"
             >
               <span className="inline-flex items-center gap-1 font-black">
@@ -755,7 +755,7 @@ export function FarmSeedBar({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-1.5 p-2">
+          <div className="grid min-h-0 flex-1 grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain p-2">
             {FARM_CROPS.map((crop) => {
               const isSelected = selectedId === crop.id;
               const metrics =

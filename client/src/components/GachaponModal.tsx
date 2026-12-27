@@ -945,8 +945,8 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                             </span>
                           ) : (
                             prize.duplicateRefundCoins > 0 && (
-                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] px-1 py-0.5 text-[10px] text-[#78350f]">
-                                +{prize.duplicateRefundCoins} 重复返币
+                              <span className="px-badge absolute -right-1 -top-2 border-[#2a170b] bg-[#fef3c7] !px-1 !py-0 text-[9px] text-[#78350f]">
+                                +{prize.duplicateRefundCoins}币
                               </span>
                             )
                           )}

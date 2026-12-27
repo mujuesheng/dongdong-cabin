@@ -157,6 +157,8 @@ export interface EnemyProjectile {
   lockSpeed?: number;
   lockAngle?: number;
   lockedFired?: boolean;
+  /** Only live-retarget lockAngle during hover when explicitly enabled (e.g., spear_array, not time_stop_barrage). */
+  trackUntilLock?: boolean;
   /** 2) Archimedean Spiral / Vortex Orbit: orbits around (vortexCx, vortexCy) while expanding/contracting! */
   vortexCx?: number;
   vortexCy?: number;
@@ -651,7 +653,10 @@ export function resolveEnemyOutOfSolidBricks(en: ActiveEnemy, room: RoguelikeRoo
 
       if (minPen === penTop) {
         en.y = p.y;
-        if (en.vy > 0) en.vy = 0;
+        if (en.vy >= 0) {
+          en.vy = 0;
+          en.grounded = true;
+        }
       } else if (minPen === penLeft) {
         en.x = p.x - halfW - 0.5;
         if (en.vx > 0) en.vx = -Math.abs(en.vx) * 0.5;

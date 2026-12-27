@@ -355,7 +355,7 @@ const OscilloscopePuzzle: React.FC<{
                     ctrl.othersMatch,
                   )
                 }
-                className="px-btn !min-h-[24px] !px-2 text-xs font-black disabled:opacity-40"
+                className="px-btn min-h-[30px] !px-2 text-xs font-black disabled:opacity-40 [@media(pointer:fine)]:!min-h-[24px]"
               >
                 -
               </button>
@@ -374,7 +374,7 @@ const OscilloscopePuzzle: React.FC<{
                         ctrl.othersMatch,
                       )
                     }
-                    className={`h-4 flex-1 cursor-pointer border border-[#2a170b]/60 transition-colors ${
+                    className={`h-4 flex-1 cursor-pointer border border-[#2a170b]/60 transition-colors [@media(pointer:coarse)]:h-7 ${
                       n <= ctrl.val
                         ? ctrl.match
                           ? 'bg-[#22c55e]'
@@ -397,7 +397,7 @@ const OscilloscopePuzzle: React.FC<{
                     ctrl.othersMatch,
                   )
                 }
-                className="px-btn !min-h-[24px] !px-2 text-xs font-black disabled:opacity-40"
+                className="px-btn min-h-[30px] !px-2 text-xs font-black disabled:opacity-40 [@media(pointer:fine)]:!min-h-[24px]"
               >
                 +
               </button>
@@ -604,7 +604,7 @@ const CompassAlignPuzzle: React.FC<{
                   type="button"
                   disabled={solved}
                   onClick={() => rotateRing(idx, -1)}
-                  className="px-btn !min-h-[24px] !px-2 text-[10.5px] font-black disabled:opacity-40"
+                  className="px-btn min-h-[30px] !px-2 text-[10.5px] font-black disabled:opacity-40 [@media(pointer:fine)]:!min-h-[24px]"
                 >
                   左转
                 </button>
@@ -612,7 +612,7 @@ const CompassAlignPuzzle: React.FC<{
                   type="button"
                   disabled={solved}
                   onClick={() => rotateRing(idx, 1)}
-                  className="px-btn !min-h-[24px] !px-2 text-[10.5px] font-black disabled:opacity-40"
+                  className="px-btn min-h-[30px] !px-2 text-[10.5px] font-black disabled:opacity-40 [@media(pointer:fine)]:!min-h-[24px]"
                 >
                   右转
                 </button>
@@ -1496,7 +1496,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
             disabled={isSolved}
             aria-pressed={showHint}
             onClick={handleToggleHint}
-            className={`px-btn !min-h-[24px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45 ${
+            className={`px-btn min-h-[30px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45 [@media(pointer:fine)]:!min-h-[24px] ${
               showHint && !isSolved ? 'px-btn-accent' : ''
             }`}
             title="切换思路提示 (快捷键 H)"
@@ -1511,7 +1511,7 @@ export const MainStoryPuzzleStage: React.FC<MainStoryPuzzleStageProps> = ({
             type="button"
             disabled={isSolved}
             onClick={handleReset}
-            className="px-btn !min-h-[24px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45"
+            className="px-btn min-h-[30px] shrink-0 whitespace-nowrap !px-2 text-[10.5px] font-black disabled:opacity-45 [@media(pointer:fine)]:!min-h-[24px]"
             title="将当前机关恢复至初始状态"
           >
             <RotateCcw className="h-3 w-3 shrink-0" />

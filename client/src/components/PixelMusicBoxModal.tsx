@@ -508,7 +508,28 @@ function isTopmostDialog(modalEl: HTMLElement | null): boolean {
 // Pure Web Audio API Multi-Instrument Studio Synthesizer
 // ============================================================================
 
+function cancelAndHoldParam(param: AudioParam, now: number): void {
+  const holdable = param as AudioParam & {
+    cancelAndHoldAtTime?: (cancelTime: number) => AudioParam;
+  };
+  if (typeof holdable.cancelAndHoldAtTime === 'function') {
+    holdable.cancelAndHoldAtTime(now);
+  } else {
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+  }
+}
+
+interface ActiveMusicBoxVoice {
+  sources: AudioScheduledSourceNode[];
+  ampGain: GainNode;
+  cleanup: () => void;
+}
+
 class MusicBoxSynthEngine {
+  private static readonly DEFAULT_ECHO_FEEDBACK = 0.26;
+  private static readonly DEFAULT_ECHO_RETURN = 1.0;
+
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
@@ -517,8 +538,13 @@ class MusicBoxSynthEngine {
   private echoDelay: DelayNode | null = null;
   private echoFeedback: GainNode | null = null;
   private echoLowpass: BiquadFilterNode | null = null;
+  private echoReturn: GainNode | null = null;
+  private echoSilenced = false;
+  private echoMutedUntil = 0;
   private activeNodes = new Set<AudioScheduledSourceNode>();
+  private activeVoices = new Set<ActiveMusicBoxVoice>();
   private activeVoiceCleanups = new Set<() => void>();
+  private pendingFadeCleanups = new Map<number, () => void>();
   private sfxVolumeListenerCleanup: (() => void) | null = null;
 
   constructor() {
@@ -597,17 +623,20 @@ class MusicBoxSynthEngine {
         const delay = ctx.createDelay(0.6);
         delay.delayTime.value = 0.21;
         const feedback = ctx.createGain();
-        feedback.gain.value = 0.26;
+        feedback.gain.value = MusicBoxSynthEngine.DEFAULT_ECHO_FEEDBACK;
         const echoLp = ctx.createBiquadFilter();
         echoLp.type = 'lowpass';
         echoLp.frequency.value = 2600;
+        const echoReturn = ctx.createGain();
+        echoReturn.gain.value = MusicBoxSynthEngine.DEFAULT_ECHO_RETURN;
 
         dry.connect(comp);
         echoIn.connect(delay);
         delay.connect(echoLp);
         echoLp.connect(feedback);
         feedback.connect(delay);
-        echoLp.connect(comp);
+        echoLp.connect(echoReturn);
+        echoReturn.connect(comp);
 
         comp.connect(master);
         master.connect(ctx.destination);
@@ -620,6 +649,9 @@ class MusicBoxSynthEngine {
         this.echoDelay = delay;
         this.echoFeedback = feedback;
         this.echoLowpass = echoLp;
+        this.echoReturn = echoReturn;
+        this.echoSilenced = false;
+        this.echoMutedUntil = 0;
       } catch {
         this.ctx = null;
         this.masterGain = null;
@@ -629,6 +661,7 @@ class MusicBoxSynthEngine {
         this.echoDelay = null;
         this.echoFeedback = null;
         this.echoLowpass = null;
+        this.echoReturn = null;
         return null;
       }
     }
@@ -651,25 +684,32 @@ class MusicBoxSynthEngine {
   private registerVoice(
     sources: AudioScheduledSourceNode[],
     allNodes: AudioNode[],
-    longestSource: AudioScheduledSourceNode
+    longestSource: AudioScheduledSourceNode,
+    ampGain: GainNode
   ): void {
     let cleaned = false;
-    const cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      this.activeVoiceCleanups.delete(cleanup);
-      for (const src of sources) {
-        this.activeNodes.delete(src);
-      }
-      for (const node of allNodes) {
-        try {
-          node.disconnect();
-        } catch {
-          // Ignore disconnect errors
+    const voice: ActiveMusicBoxVoice = {
+      sources,
+      ampGain,
+      cleanup: () => {
+        if (cleaned) return;
+        cleaned = true;
+        this.activeVoices.delete(voice);
+        this.activeVoiceCleanups.delete(voice.cleanup);
+        for (const src of sources) {
+          this.activeNodes.delete(src);
         }
-      }
+        for (const node of allNodes) {
+          try {
+            node.disconnect();
+          } catch {
+            // Ignore disconnect errors
+          }
+        }
+      },
     };
-    this.activeVoiceCleanups.add(cleanup);
+    this.activeVoices.add(voice);
+    this.activeVoiceCleanups.add(voice.cleanup);
     for (const src of sources) {
       this.activeNodes.add(src);
       if (src !== longestSource) {
@@ -683,24 +723,131 @@ class MusicBoxSynthEngine {
         };
       }
     }
-    longestSource.onended = cleanup;
+    longestSource.onended = voice.cleanup;
   }
 
-  public stopAllNotes(): void {
-    const now = this.ctx && this.ctx.state !== 'closed' ? this.ctx.currentTime : 0;
-    for (const node of this.activeNodes) {
+  public stopAllNotes(immediate = false): void {
+    const ctx = this.ctx;
+    const canRamp = !immediate && Boolean(ctx && ctx.state === 'running');
+    if (!canRamp || !ctx) {
+      const now = ctx && ctx.state !== 'closed' ? ctx.currentTime : 0;
+      if (ctx && ctx.state !== 'closed') {
+        if (this.echoFeedback) {
+          try {
+            cancelAndHoldParam(this.echoFeedback.gain, now);
+            this.echoFeedback.gain.setValueAtTime(0.0001, now);
+            this.echoSilenced = true;
+            this.echoMutedUntil = now;
+          } catch {
+            // Ignore AudioParam races
+          }
+        }
+        if (this.echoReturn) {
+          try {
+            cancelAndHoldParam(this.echoReturn.gain, now);
+            this.echoReturn.gain.setValueAtTime(0.0001, now);
+            this.echoSilenced = true;
+            this.echoMutedUntil = now;
+          } catch {
+            // Ignore AudioParam races
+          }
+        }
+      }
+      for (const [timerId, cleanup] of Array.from(this.pendingFadeCleanups.entries())) {
+        if (typeof window !== 'undefined') {
+          window.clearTimeout(timerId);
+        }
+        this.pendingFadeCleanups.delete(timerId);
+        cleanup();
+      }
+      for (const node of Array.from(this.activeNodes)) {
+        try {
+          node.stop(now);
+        } catch {
+          // Already stopped
+        }
+        try {
+          node.disconnect();
+        } catch {
+          // Ignore disconnect errors
+        }
+      }
+      this.activeNodes.clear();
+      this.activeVoices.clear();
+      for (const cleanup of Array.from(this.activeVoiceCleanups)) {
+        cleanup();
+      }
+      this.activeVoiceCleanups.clear();
+      return;
+    }
+
+    const now = ctx.currentTime;
+    const fadeSec = 0.015;
+    const stopAt = now + fadeSec + 0.003;
+
+    // Smoothly drain echo feedback & wet return over 15ms so Stop is both DC-click-free and ghost-echo-free
+    if (this.echoFeedback) {
       try {
-        node.stop(now);
+        cancelAndHoldParam(this.echoFeedback.gain, now);
+        this.echoFeedback.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        this.echoSilenced = true;
+        this.echoMutedUntil = stopAt;
+      } catch {
+        // Ignore AudioParam races
+      }
+    }
+    if (this.echoReturn) {
+      try {
+        cancelAndHoldParam(this.echoReturn.gain, now);
+        this.echoReturn.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        this.echoSilenced = true;
+        this.echoMutedUntil = stopAt;
+      } catch {
+        // Ignore AudioParam races
+      }
+    }
+
+    const voices = Array.from(this.activeVoices);
+    this.activeVoices.clear();
+    const handledSources = new Set<AudioScheduledSourceNode>();
+
+    for (const voice of voices) {
+      this.activeVoiceCleanups.delete(voice.cleanup);
+      try {
+        cancelAndHoldParam(voice.ampGain.gain, now);
+        voice.ampGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      } catch {
+        // Ignore AudioParam races
+      }
+      for (const src of voice.sources) {
+        handledSources.add(src);
+        this.activeNodes.delete(src);
+        try {
+          src.stop(stopAt);
+        } catch {
+          // Already stopped
+        }
+      }
+      if (typeof window !== 'undefined') {
+        const timerId = window.setTimeout(() => {
+          this.pendingFadeCleanups.delete(timerId);
+          voice.cleanup();
+        }, 45);
+        this.pendingFadeCleanups.set(timerId, voice.cleanup);
+      } else {
+        voice.cleanup();
+      }
+    }
+
+    for (const node of Array.from(this.activeNodes)) {
+      if (handledSources.has(node)) continue;
+      this.activeNodes.delete(node);
+      try {
+        node.stop(stopAt);
       } catch {
         // Already stopped
       }
-      try {
-        node.disconnect();
-      } catch {
-        // Ignore disconnect errors
-      }
     }
-    this.activeNodes.clear();
     for (const cleanup of Array.from(this.activeVoiceCleanups)) {
       cleanup();
     }
@@ -712,8 +859,9 @@ class MusicBoxSynthEngine {
       this.sfxVolumeListenerCleanup();
       this.sfxVolumeListenerCleanup = null;
     }
-    this.stopAllNotes();
+    this.stopAllNotes(true);
     const nodesToDisconnect: Array<AudioNode | null> = [
+      this.echoReturn,
       this.echoFeedback,
       this.echoDelay,
       this.echoLowpass,
@@ -746,6 +894,9 @@ class MusicBoxSynthEngine {
     this.echoDelay = null;
     this.echoFeedback = null;
     this.echoLowpass = null;
+    this.echoReturn = null;
+    this.echoSilenced = false;
+    this.echoMutedUntil = 0;
     if (ctxToClose && ctxToClose.state !== 'closed') {
       ctxToClose.close().catch(() => {});
     }
@@ -762,6 +913,30 @@ class MusicBoxSynthEngine {
     if (!ctx || !this.dryGain || !this.echoInput) return;
 
     const startTime = Math.max(ctx.currentTime + 0.002, when ?? ctx.currentTime + 0.004);
+    if (this.echoSilenced) {
+      this.echoSilenced = false;
+      const now = ctx.currentTime;
+      const restoreAt = Math.max(now, this.echoMutedUntil);
+      const restoreParam = (param: AudioParam, target: number) => {
+        try {
+          if (restoreAt <= now + 0.001) {
+            cancelAndHoldParam(param, now);
+            param.linearRampToValueAtTime(target, now + 0.015);
+          } else {
+            param.setValueAtTime(0.0001, restoreAt);
+            param.linearRampToValueAtTime(target, restoreAt + 0.015);
+          }
+        } catch {
+          // Ignore AudioParam races
+        }
+      };
+      if (this.echoFeedback) {
+        restoreParam(this.echoFeedback.gain, MusicBoxSynthEngine.DEFAULT_ECHO_FEEDBACK);
+      }
+      if (this.echoReturn) {
+        restoreParam(this.echoReturn.gain, MusicBoxSynthEngine.DEFAULT_ECHO_RETURN);
+      }
+    }
     const polyScale = 1 / Math.sqrt(Math.max(1, polyphonyCount));
 
     switch (instrument) {
@@ -837,7 +1012,7 @@ class MusicBoxSynthEngine {
     osc2.stop(t + tail + 0.04);
     oscPing.stop(t + 0.12);
 
-    this.registerVoice([osc1, osc2, oscPing], [osc1, osc2, oscPing, g2, gPing, amp], osc1);
+    this.registerVoice([osc1, osc2, oscPing], [osc1, osc2, oscPing, g2, gPing, amp], osc1, amp);
   }
 
   /**
@@ -905,7 +1080,8 @@ class MusicBoxSynthEngine {
     this.registerVoice(
       [oscBody, oscWarm, oscHammer],
       [oscBody, oscWarm, oscHammer, gWarm, gHammer, lp, amp],
-      oscBody
+      oscBody,
+      amp
     );
   }
 
@@ -979,7 +1155,8 @@ class MusicBoxSynthEngine {
     this.registerVoice(
       [oscPluck, oscSilk, lfo],
       [oscPluck, oscSilk, lfo, gSilk, lfoGain, lp, amp],
-      oscPluck
+      oscPluck,
+      amp
     );
   }
 
@@ -1032,7 +1209,7 @@ class MusicBoxSynthEngine {
     oscSq.stop(t + tail + 0.03);
     oscSub.stop(t + tail + 0.03);
 
-    this.registerVoice([oscSq, oscSub], [oscSq, oscSub, gSub, lp, amp], oscSq);
+    this.registerVoice([oscSq, oscSub], [oscSq, oscSub, gSub, lp, amp], oscSq, amp);
   }
 }
 
@@ -1289,6 +1466,7 @@ export function PixelMusicBoxModal({
           schedulerTimerRef.current = null;
         }
         clearVisualTimers();
+        synthRef.current?.stopAllNotes(true);
         if (ctx && ctx.state === 'running') {
           suspendedByVisibility = true;
           ctx.suspend().catch(() => {});

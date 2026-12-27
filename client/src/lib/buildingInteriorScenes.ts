@@ -582,7 +582,7 @@ export const BUILDING_INTERIOR_NPCS: Readonly<Record<BuildingInteriorId, readonl
       facing: 'right',
       accent: '#38bdf8',
       dailyGiftCoins: 10,
-      greeting: '哟！总算来我店里坐坐啦～招牌加蛋加叉烧豚骨拉面管够，今天我请客，拿点零花金币再去逛夜市',
+      greeting: '哟！总算来我店里坐坐啦～招牌加蛋加叉烧豚骨拉面管够，今天我请客，拿点零花蜜罐币再去逛夜市',
       lines: [
         '别光盯着我这双左红右绿的异色瞳和黄色护目镜看呀——锅里的拉面再不捞就要坨啦',
         '脖子上这副霓虹绿耳机专门用来听厨房颠勺 BGM 的，一边甩面一边打节拍，汤底都更香了',
@@ -1573,7 +1573,7 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       id: 'bardStage',
       emoji: '◆',
       label: '中央聚光灯吟游治愈舞台',
-      shortLabel: '听治愈吟游曲+10蜜罐币',
+      shortLabel: '吟游治愈+10币',
       subLabel: 'RF崔铭哲聚光灯弹唱治疗',
       x: 244,
       y: 196,
@@ -1597,9 +1597,9 @@ export const BUILDING_INTERIOR_HOTSPOTS: Readonly<Record<BuildingInteriorId, rea
       w: 54,
       h: 66,
       tagX: 356,
-      tagY: 194,
-      walkX: 336,
-      walkY: 284,
+      tagY: 172,
+      walkX: 348,
+      walkY: 290,
       accent: '#60a5fa',
       kind: 'npc',
       npcId: 'npc_rf_cui',
@@ -2659,7 +2659,8 @@ function drawInteriorNpc(
   ctx: CanvasRenderingContext2D,
   npc: InteriorNpcDef,
   timeMs: number,
-  hovered: boolean
+  hovered: boolean,
+  suppressNameplate = false
 ): void {
   const tSec = timeMs / 1000;
   const waveCycle = Math.sin(tSec * 1.45 + npc.x * 0.03) > 0.62;
@@ -2702,6 +2703,8 @@ function drawInteriorNpc(
     }
     ctx.restore();
   }
+
+  if (suppressNameplate) return;
 
   // Compact floating pixel nameplate right below feet
   const label = npc.shortName;
@@ -5691,6 +5694,8 @@ export interface BuildingInteriorRenderParams {
   tavernPatrons?: readonly TavernDynamicPatron[];
   /** Interior NPCs currently away visiting Windwhisper Tavern (strict single-location rule!) */
   absentInteriorNpcs?: ReadonlySet<string>;
+  /** Hide the canvas under-foot nameplate for this NPC id while an overhead SVG prompt is active */
+  suppressNpcNameplateId?: string | null;
 }
 
 function drawMagicShopInteriorScene(
@@ -6796,6 +6801,7 @@ export function renderBuildingInteriorScene(
     chalkFoxDrawn = false,
     tavernPatrons = [],
     absentInteriorNpcs,
+    suppressNpcNameplateId = null,
   } = params;
 
   ctx.save();
@@ -6948,7 +6954,14 @@ export function renderBuildingInteriorScene(
   for (const npc of npcs) {
     drawables.push({
       y: npc.y,
-      draw: () => drawInteriorNpc(ctx, npc, timeMs, hoveredId === npc.id),
+      draw: () =>
+        drawInteriorNpc(
+          ctx,
+          npc,
+          timeMs,
+          hoveredId === npc.id,
+          suppressNpcNameplateId === npc.id
+        ),
     });
   }
 

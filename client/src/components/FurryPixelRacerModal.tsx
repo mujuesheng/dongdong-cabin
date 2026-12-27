@@ -2441,7 +2441,7 @@ export function FurryPixelRacerModal({
             eng.coinsCollected += 1;
             eng.score += 150;
             eng.nitro = Math.min(100, eng.nitro + 18);
-            eng.lastCallout = `拾取蜜罐金币！+150分 · N2O +18% · +1 币`;
+            eng.lastCallout = `拾取蜜罐币！+150分 · N2O +18% · +1 币`;
             const pickupX = CANVAS_W / 2 + Math.round(eng.steerVisual * 14);
             spawnVfx('magicNova', pickupX, CANVAS_H - 72, '#f59e0b', '#fef08a', 0.95, 0);
             // Spinning goldCoin + starGlint + shockRing burst on coin/turbo pickup!
@@ -3127,7 +3127,7 @@ export function FurryPixelRacerModal({
                     <div className="border-2 border-amber-400/60 bg-[var(--px-bg-2)] px-1.5 py-1">
                       <div className="flex items-center justify-center gap-1 font-black text-amber-200">
                         <PixelUiIcon name="honey" size={11} />
-                        <span>蜜罐金币</span>
+                        <span>蜜罐币</span>
                       </div>
                       <div className="inline-flex items-center justify-center gap-0.5 text-slate-300">
                         <span>得分 + 充能 +1</span>

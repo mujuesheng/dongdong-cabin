@@ -611,8 +611,8 @@ export function TownTrophyHallModal({
         {/* ==================== Editorial Cream Paper Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
           {/* Single-Row Progress & Calm Claim-All Strip */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 sm:flex-nowrap sm:px-5">
-            <div className="flex min-w-[200px] flex-1 items-center gap-3 text-xs">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2.5 md:flex-nowrap sm:px-5">
+            <div className="flex min-w-0 flex-1 items-center gap-3 text-xs">
               <span className="shrink-0 whitespace-nowrap font-semibold text-[#1f1b16] tabular-nums">
                 总完成度 {summary.pct}%
               </span>

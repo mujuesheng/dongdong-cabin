@@ -75,10 +75,6 @@ function countVisibleModalsOrOverlays(): number {
   return count;
 }
 
-function hasOpenModalOrOverlay(): boolean {
-  return countVisibleModalsOrOverlays() > 0;
-}
-
 function hasActiveFullscreenMinigame(): boolean {
   const candidates = document.querySelectorAll<HTMLElement>(
     '[data-fullscreen-minigame="true"], [data-handles-escape="true"]',
@@ -92,12 +88,12 @@ function hasActiveFullscreenMinigame(): boolean {
 }
 
 function dispatchEscapeToCloseModal(): boolean {
-  const target =
+  const target: EventTarget =
     (document.activeElement instanceof HTMLElement && document.activeElement.isConnected
       ? document.activeElement
       : null) ||
     document.body ||
-    document;
+    window;
 
   const ev = new KeyboardEvent('keydown', {
     key: 'Escape',
@@ -108,8 +104,8 @@ function dispatchEscapeToCloseModal(): boolean {
     cancelable: true,
   });
 
-  target.dispatchEvent(ev);
-  return ev.defaultPrevented;
+  const notCanceled = target.dispatchEvent(ev);
+  return !notCanceled || ev.defaultPrevented;
 }
 
 function hideExitToast(): void {
@@ -266,42 +262,35 @@ export function initAndroidBridge(): void {
       return;
     }
 
-    // 1. Close open modal/overlay via synthetic Escape keydown
-    const modalOpen = hasOpenModalOrOverlay();
-    const modalCountBefore = modalOpen ? countVisibleModalsOrOverlays() : 0;
-    if (modalOpen) {
+    const onTitleScreen = Boolean(document.querySelector('[data-title-screen]'));
+    const beforeCount = countVisibleModalsOrOverlays();
+
+    // 1. Whenever NOT on title screen (or when an overlay/modal is open above the title screen),
+    //    always dispatch synthetic Escape first so interiors, inline dialogs, and modals can consume it cleanly.
+    if (!onTitleScreen || beforeCount > 0) {
       const routeBefore = `${window.location.pathname}${window.location.hash}`;
-      const handled = dispatchEscapeToCloseModal();
-      const dialogClosed =
-        !hasOpenModalOrOverlay() || countVisibleModalsOrOverlays() < modalCountBefore;
-      if (handled || dialogClosed) {
+      const prevented = dispatchEscapeToCloseModal();
+      const afterCountSync = countVisibleModalsOrOverlays();
+      const consumedSync =
+        prevented ||
+        (onTitleScreen ? afterCountSync < beforeCount : afterCountSync !== beforeCount);
+      if (consumedSync) {
         resetBackExitConfirmation();
         return;
       }
-      // Wait one animation frame for React 19 to commit Escape-driven state unmounts before falling back
+      // Wait one animation frame for React 19 to commit Escape-driven state updates before falling back
       window.requestAnimationFrame(() => {
         const routeAfter = `${window.location.pathname}${window.location.hash}`;
-        const dialogClosedAfterCommit =
+        const afterCount = countVisibleModalsOrOverlays();
+        const consumedAfterCommit =
           routeAfter !== routeBefore ||
-          !hasOpenModalOrOverlay() ||
-          countVisibleModalsOrOverlays() < modalCountBefore;
-        if (dialogClosedAfterCommit) {
+          (onTitleScreen ? afterCount < beforeCount : afterCount !== beforeCount);
+        if (consumedAfterCommit) {
           resetBackExitConfirmation();
           return;
         }
         proceedBackOrExit(canGoBack);
       });
-      return;
-    }
-
-    // c) In pure-game overworld (not on title screen, no modal open), open pause menu via Escape
-    if (
-      EDITION.isPureGame &&
-      isAtHomeRoute() &&
-      !document.querySelector('[data-title-screen]')
-    ) {
-      dispatchEscapeToCloseModal();
-      resetBackExitConfirmation();
       return;
     }
 

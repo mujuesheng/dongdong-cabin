@@ -2915,9 +2915,9 @@ export function CabinPage() {
         <style>{`
           .world-viewport > [role="status"][aria-live="polite"].safe-pt {
             top: auto !important;
-            bottom: 3.5rem !important;
+            bottom: calc(max(0.75rem, var(--safe-bottom)) + 3.5rem) !important;
             left: auto !important;
-            right: 0.75rem !important;
+            right: max(0.75rem, var(--safe-right)) !important;
             padding-top: 0 !important;
             transform: none !important;
             align-items: flex-end !important;
@@ -2931,7 +2931,7 @@ export function CabinPage() {
           aria-live="polite"
           data-zone-lock-toast={zoneLockToast.kind === 'wayfind' ? undefined : 'true'}
           data-wayfind-hint-toast={zoneLockToast.kind === 'wayfind' ? 'true' : undefined}
-          className="pointer-events-none fixed top-16 left-1/2 z-[125] w-max max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
+          className="pointer-events-none fixed top-[calc(max(0.5rem,var(--safe-top))+3.5rem)] left-1/2 z-[125] w-max max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
         >
           <div className="flex flex-col items-start gap-1 border-2 border-[#2a170b] bg-[#3a2212] px-3 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20] sm:flex-row sm:items-center sm:gap-2">
             <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">

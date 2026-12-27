@@ -1386,7 +1386,7 @@ export function CharacterStudioModal({
                         已保存 {savedSlotCount}/{WARDROBE_SLOT_COUNT} · 本地持久
                       </span>
                     </div>
-                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2">
+                    <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 [[data-px-fullscreen=true]_&]:mt-2 [[data-px-fullscreen=true]_&]:gap-2">
                       {wardrobeSlots.map((slot, idx) => {
                         const isLastLoaded = lastLoadedSlot === idx && slot !== null;
                         return (
@@ -1434,7 +1434,7 @@ export function CharacterStudioModal({
                               </div>
                             )}
 
-                            <div className="flex items-center gap-1">
+                            <div className="flex flex-wrap items-center gap-1">
                               {slot ? (
                                 <>
                                   <button
@@ -1443,7 +1443,7 @@ export function CharacterStudioModal({
                                     className="px-btn px-btn-accent flex-1 !min-h-[24px] !px-1.5 !py-0.5 !text-[10px] whitespace-nowrap"
                                   >
                                     <PixelUiIcon name="dressup" size={11} />
-                                    <span>一键换装</span>
+                                    <span>换装</span>
                                   </button>
                                   <button
                                     type="button"

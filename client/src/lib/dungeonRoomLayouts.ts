@@ -470,7 +470,8 @@ function createBuildCtx(input: RoomLayoutInput, profile: ElevationProfile): Buil
       const surfaceY = opts?.bottomY ?? input.floorY;
       const bottomY = Math.round(surfaceY - h - 7);
       const rawTopY = opts?.topY ?? Math.round(clamp(surfaceY - 210, 64, surfaceY - 132));
-      const topY = Math.round(Math.min(rawTopY, bottomY - 48));
+      if (bottomY - rawTopY < 48) return;
+      const topY = Math.round(rawTopY);
       const periodMs = opts?.periodMs ?? (input.stage === 1 ? 3000 : input.stage === 2 ? 2650 : 2350);
       ctx.traps.push({
         id: `${input.roomId}_crush_${++ctx.trapSeq}`,
@@ -876,7 +877,7 @@ const COMBAT_ARCHETYPES: Record<CombatArchetypeName, CombatBuilderFn> = {
     chestOn(ctx, s3L);
     chestOn(ctx, s2L);
 
-    ctx.crusher(0.50, { topY: ctx.ty(2.2) + 14, bottomY: ctx.ty(1.1) - 4, w: 48, h: 32 });
+    ctx.crusher(0.45, { topY: 56, bottomY: ctx.ty(2.2) - 4, w: 48, h: 32 });
     ctx.flameVent(0.32, { jetHeight: 112 });
     ctx.flameVent(0.56, { jetHeight: 112, phaseMs: 1300 });
   },

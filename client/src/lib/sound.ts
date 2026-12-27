@@ -133,7 +133,9 @@ class PixelSoundEngine {
       if (!this.bgmPausedByVisibility) return;
       this.bgmPausedByVisibility = false;
       if (this.bgmPlaying) {
-        this.ensureContext();
+        if (this.isBgmAudible()) {
+          this.ensureContext();
+        }
         this.syncBgmBusGain(0.06);
         this.startBgmTimer();
       }
@@ -504,7 +506,7 @@ class PixelSoundEngine {
 
         const bgmBus = ctx.createGain();
         bgmBus.gain.setValueAtTime(this.isBgmAudible() ? this.bgmVolume : 0.0001, now);
-        bgmBus.connect(ctx.destination);
+        bgmBus.connect(compressor ?? ctx.destination);
 
         this.ctx = ctx;
         this.masterGain = master;

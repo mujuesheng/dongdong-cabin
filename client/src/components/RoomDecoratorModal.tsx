@@ -658,7 +658,7 @@ export function RoomDecoratorModal({
         {/* Compact Zero-Overflow Body at 1280×610 + Generous Fullscreen Breathing Room */}
         <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden bg-[#f6e6c4] p-1.5 text-[#3b210e] sm:p-2 [[data-px-fullscreen=true]_&]:space-y-3 [[data-px-fullscreen=true]_&]:p-4">
           {/* Strip 1: Compact Single-Row Live Swatch & BGM Linkage */}
-          <div className="px-card flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 lg:flex-nowrap [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
+          <div className="px-card flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 xl:flex-nowrap [[data-px-fullscreen=true]_&]:px-3.5 [[data-px-fullscreen=true]_&]:py-2">
             <div className="flex flex-wrap items-center gap-1" aria-label="当前 8 处家具配色预览">
               <span className="mr-0.5 hidden items-center gap-1 text-[10px] font-black text-[#3b210e] xl:inline-flex">
                 <PixelUiIcon name="decor" size={12} />
@@ -988,7 +988,7 @@ export function RoomDecoratorModal({
                           style={{ backgroundColor: activeMeta.dotColor }}
                         />
                       </div>
-                      <div className="grid grid-cols-3 gap-1 sm:flex sm:shrink-0 sm:flex-nowrap sm:gap-1 [[data-px-fullscreen=true]_&]:gap-1.5">
+                      <div className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:grid-cols-3 xl:flex xl:shrink-0 xl:flex-nowrap [[data-px-fullscreen=true]_&]:gap-1.5">
                         {THEME_SETS.map((t) => {
                           const isSelected = activeStyle === t.id;
                           const tMeta = THEME_VISUAL_META[t.id];

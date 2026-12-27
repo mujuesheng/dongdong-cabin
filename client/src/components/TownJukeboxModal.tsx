@@ -145,9 +145,21 @@ const SKY_OPTIONS: readonly {
   readonly label: string;
   readonly shortDesc: string;
 }[] = [
-  { id: 'day', label: '白昼', shortDesc: '晴朗通透 · 6.8kHz' },
-  { id: 'sunset', label: '黄昏', shortDesc: '暖阳回响 · 3.6kHz' },
-  { id: 'night', label: '星夜', shortDesc: '微风细雨 · 2.1kHz' },
+  {
+    id: 'day',
+    label: '白昼',
+    shortDesc: '100% 明亮原声增益 · 晴朗通透声场（仅点唱机内预览）',
+  },
+  {
+    id: 'sunset',
+    label: '黄昏',
+    shortDesc: '94% 暖阳柔润增益 · 轻柔温暖声场（仅点唱机内预览）',
+  },
+  {
+    id: 'night',
+    label: '星夜',
+    shortDesc: '86% 静谧增益 · 轻柔夜风底噪叠加（关闭点唱机自动恢复当前天色）',
+  },
 ];
 
 type TrackCategoryId = 'all' | 'cozy' | 'scenic' | 'jazz' | 'upbeat';
@@ -432,8 +444,21 @@ export function TownJukeboxModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bgmStatusRef = useRef<WorldBgmStatus>(bgmStatus);
   const bgmVolumeRef = useRef<number>(bgmVolume);
+  const skyPreviewOverriddenRef = useRef(false);
+  const currentSkyRef = useRef<SkyMode>(currentSky);
   const sfxPreviewIdxRef = useRef(0);
   const sfxHintTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    currentSkyRef.current = currentSky;
+  }, [currentSky]);
+
+  const restoreSkyPreviewIfNeeded = useCallback(() => {
+    if (skyPreviewOverriddenRef.current) {
+      skyPreviewOverriddenRef.current = false;
+      worldBgmEngine.setSky(currentSkyRef.current);
+    }
+  }, []);
 
   // Persistent animation state refs across frames
   const vinylAngleRef = useRef(0);
@@ -456,6 +481,7 @@ export function TownJukeboxModal({
   useEffect(() => {
     if (!open) {
       backdropDownRef.current = false;
+      restoreSkyPreviewIfNeeded();
       if (sfxHintTimerRef.current !== null) {
         window.clearTimeout(sfxHintTimerRef.current);
         sfxHintTimerRef.current = null;
@@ -472,6 +498,7 @@ export function TownJukeboxModal({
       setBgmStatus(next);
       setBgmVolume(next.volume);
       setAmbienceVolume(next.ambienceVolume);
+      setProgress(worldBgmEngine.getPlaybackProgress());
     });
     const onSfxChange = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
@@ -483,6 +510,8 @@ export function TownJukeboxModal({
     };
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     const progressTimer = window.setInterval(() => {
+      const latest = bgmStatusRef.current;
+      if (Boolean((latest as { paused?: boolean }).paused)) return;
       setProgress(worldBgmEngine.getPlaybackProgress());
     }, 500);
     return () => {
@@ -490,22 +519,24 @@ export function TownJukeboxModal({
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.clearInterval(progressTimer);
     };
-  }, [open]);
+  }, [open, restoreSkyPreviewIfNeeded]);
 
-  // Cleanup hint timer on unmount
+  // Cleanup hint timer & restore any Sky Tone preview on unmount
   useEffect(() => {
     return () => {
+      restoreSkyPreviewIfNeeded();
       if (sfxHintTimerRef.current !== null) {
         window.clearTimeout(sfxHintTimerRef.current);
         sfxHintTimerRef.current = null;
       }
     };
-  }, []);
+  }, [restoreSkyPreviewIfNeeded]);
 
   const handleClose = useCallback(() => {
+    restoreSkyPreviewIfNeeded();
     soundEngine.playClick();
     onClose();
-  }, [onClose]);
+  }, [onClose, restoreSkyPreviewIfNeeded]);
 
   const categoryCounts = useMemo<Record<TrackCategoryId, number>>(() => {
     const counts: Record<TrackCategoryId, number> = {
@@ -667,7 +698,12 @@ export function TownJukeboxModal({
 
       const status = bgmStatusRef.current;
       const vol = bgmVolumeRef.current;
-      const isSpinning = status.playing && !status.muted && vol > 0.001;
+      const isPaused = Boolean((status as { paused?: boolean }).paused);
+      const isSpinning =
+        status.playing &&
+        !(status.muted || isPaused) &&
+        !status.externalMuted &&
+        vol > 0.001;
       const activeZone: WorldBgmZone = status.zone ?? status.lockedZone ?? 'yard';
       const theme = ZONE_THEMES[activeZone];
       const trackMeta =
@@ -948,7 +984,9 @@ export function TownJukeboxModal({
             ? 'MUTED'
             : status.externalMuted
               ? 'EXT AUDIO'
-              : 'STANDBY',
+              : isPaused
+                ? 'PAUSED'
+                : 'STANDBY',
         ampX + 22,
         24
       );
@@ -1119,9 +1157,6 @@ export function TownJukeboxModal({
   const handleSelectAmbience = (id: TownAmbienceId) => {
     soundEngine.playClick();
     worldBgmEngine.unlock();
-    if (id !== 'off' && bgmStatus.muted) {
-      worldBgmEngine.setMuted(false);
-    }
     if (id !== 'off' && ambienceVolume <= 0.001) {
       setAmbienceVolume(0.45);
       worldBgmEngine.setAmbienceVolume(0.45);
@@ -1134,9 +1169,6 @@ export function TownJukeboxModal({
     setAmbienceVolume(clamped);
     worldBgmEngine.unlock();
     worldBgmEngine.setAmbienceVolume(clamped);
-    if (clamped > 0 && bgmStatus.muted && bgmStatus.ambience !== 'off') {
-      worldBgmEngine.setMuted(false);
-    }
   };
 
   const handlePreviewSfx = () => {
@@ -1177,6 +1209,9 @@ export function TownJukeboxModal({
     if (bgmStatus.muted) {
       worldBgmEngine.setMuted(false);
     }
+    if (worldBgmEngine.isPaused()) {
+      worldBgmEngine.resume();
+    }
     if (bgmVolume <= 0.001) {
       setBgmVolume(0.52);
       worldBgmEngine.setVolume(0.52);
@@ -1194,10 +1229,12 @@ export function TownJukeboxModal({
   const handleSelectSkyTone = (sky: WorldBgmSky) => {
     soundEngine.playClick();
     worldBgmEngine.unlock();
+    skyPreviewOverriddenRef.current = sky !== currentSkyRef.current;
     worldBgmEngine.setSky(sky);
   };
 
   const handleOpenMusicBoxWorkshop = () => {
+    restoreSkyPreviewIfNeeded();
     soundEngine.playClick();
     onClose();
     onOpenMusicBox?.();
@@ -1215,7 +1252,12 @@ export function TownJukeboxModal({
     PLAYBACK_MODE_OPTIONS[0];
   const isMutedOrSilent = bgmStatus.muted || bgmVolume <= 0.001;
   const isExternalMuted = Boolean(bgmStatus.externalMuted);
-  const isAudiblyPlaying = bgmStatus.playing && !isMutedOrSilent;
+  const isPaused = Boolean((bgmStatus as { paused?: boolean }).paused);
+  const isAudiblyPlaying =
+    bgmStatus.playing &&
+    !(bgmStatus.muted || isPaused) &&
+    !isExternalMuted &&
+    bgmVolume > 0.001;
 
   return (
     <div
@@ -1268,7 +1310,7 @@ export function TownJukeboxModal({
             <button
               type="button"
               onClick={
-                !isMutedOrSilent && !isExternalMuted && !bgmStatus.playing
+                !isMutedOrSilent && !isExternalMuted && (isPaused || !bgmStatus.playing)
                   ? handleTogglePlayPause
                   : handleToggleMute
               }
@@ -1288,7 +1330,7 @@ export function TownJukeboxModal({
                           'linear-gradient(180deg, #4f46e5 0%, #4f46e5 56%, #3730a3 56%, #3730a3 100%)',
                         color: '#eef2ff',
                       }
-                    : !bgmStatus.playing
+                    : isPaused || !bgmStatus.playing
                       ? {
                           backgroundColor: '#b45309',
                           backgroundImage:
@@ -1307,7 +1349,7 @@ export function TownJukeboxModal({
                   ? '取消静音'
                   : isExternalMuted
                     ? '外部场景音频接管中，点击静音背景音乐'
-                    : !bgmStatus.playing
+                    : isPaused || !bgmStatus.playing
                       ? '继续播放背景音乐'
                       : '静音背景音乐'
               }
@@ -1322,7 +1364,7 @@ export function TownJukeboxModal({
                   <PixelUiIcon name="music" size={15} />
                   <span>外音接管</span>
                 </>
-              ) : !bgmStatus.playing ? (
+              ) : isPaused || !bgmStatus.playing ? (
                 <>
                   <Pause className="h-3.5 w-3.5" />
                   <span>已暂停</span>
@@ -1561,7 +1603,7 @@ export function TownJukeboxModal({
                   min={0}
                   max={100}
                   step={1}
-                  value={Math.round(ambienceVolume * 100)}
+                  value={bgmStatus.muted ? 0 : Math.round(ambienceVolume * 100)}
                   onChange={(e) => handleAmbienceVolumeChange(Number(e.target.value) / 100)}
                   className="px-range flex-1 min-w-0"
                   aria-label="氛围白噪音音量滑块"
