@@ -288,7 +288,11 @@ export function setEquippedTrainSkin(skin: TrainSkinId): AnomalyTrainSave {
   return updated;
 }
 
-export function recordTrainEnding(endingId: TrainEndingId, finalSan: number): AnomalyTrainSave {
+export function recordTrainEnding(
+  endingId: TrainEndingId,
+  finalSan: number,
+  opts?: { skipRunsClearedIncrement?: boolean }
+): AnomalyTrainSave {
   const current = loadAnomalyTrainSave();
   const ending = TRAIN_ENDINGS[endingId];
   const unlockedEndings = current.unlockedEndings.includes(endingId)
@@ -302,9 +306,11 @@ export function recordTrainEnding(endingId: TrainEndingId, finalSan: number): An
     equippedTrainSkin: ending.unlocksRailway ? 'k404_express' : current.equippedTrainSkin,
     unlockedEndings,
     bestSan: ending.unlocksRailway ? Math.max(current.bestSan, clampedSan) : current.bestSan,
-    runsCleared: ending.unlocksRailway ? current.runsCleared + 1 : current.runsCleared,
-    totalRuns: current.totalRuns + 1,
-    checkpointCarriage: 0,
+    runsCleared:
+      ending.unlocksRailway && !opts?.skipRunsClearedIncrement
+        ? current.runsCleared + 1
+        : current.runsCleared,
+    checkpointCarriage: ending.unlocksRailway ? 0 : current.checkpointCarriage,
   };
   saveAnomalyTrainSave(updated);
   return updated;
@@ -323,7 +329,7 @@ export function discoverTrainAnomaly(id: string): AnomalyTrainSave {
 
 export function saveTrainCheckpoint(carriageIndex: number): AnomalyTrainSave {
   const current = loadAnomalyTrainSave();
-  const nextIdx = clampCarriage(carriageIndex);
+  const nextIdx = Math.max(current.checkpointCarriage, clampCarriage(carriageIndex));
   const updated: AnomalyTrainSave = {
     ...current,
     checkpointCarriage: nextIdx,

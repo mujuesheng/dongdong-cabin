@@ -29,6 +29,8 @@ export interface HorrorDeathSequenceModalProps {
   onExit?: () => void;
   /** Optional live protagonist appearance so the executed pixel character matches the player */
   character?: CharacterConfig;
+  /** Optional mute flag to suppress WebAudio death SFX when the host game is muted */
+  muted?: boolean;
 }
 
 const STAGE_W = 640;
@@ -1243,6 +1245,7 @@ export function HorrorDeathSequenceModal({
   onRetry,
   onExit,
   character,
+  muted = false,
 }: HorrorDeathSequenceModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageWrapRef = useRef<HTMLDivElement | null>(null);
@@ -1272,10 +1275,12 @@ export function HorrorDeathSequenceModal({
   const victimPalRef = useRef<VictimPalette>(victimPal);
   const allowShakeRef = useRef<boolean>(allowShake);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
+  const mutedRef = useRef<boolean>(muted);
   characterRef.current = character;
   victimPalRef.current = victimPal;
   allowShakeRef.current = allowShake;
   reducedMotionRef.current = reducedMotion;
+  mutedRef.current = muted;
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -1340,7 +1345,9 @@ export function HorrorDeathSequenceModal({
 
     if (lastRecordedRef.current !== deathId) {
       lastRecordedRef.current = deathId;
-      horrorAudio.playHeartbeat();
+      if (!mutedRef.current) {
+        horrorAudio.playHeartbeat();
+      }
       const rec = recordSeenHorrorDeath(deathId);
       setCodexCount(rec.deaths.length);
       setIsNewCodex(rec.isNew);
@@ -1350,16 +1357,18 @@ export function HorrorDeathSequenceModal({
     setTypedEpitaphLen(0);
     strikeTimerRef.current = window.setTimeout(() => {
       strikeTimerRef.current = null;
-      const kind = HORROR_DEATH_DEFS[deathId]?.visualKind;
-      if (kind === 'poison_shatter') {
-        horrorAudio.playGlassChime();
-      } else if (kind === 'gear_teeth' || kind === 'chimney_blade' || kind === 'seat44_conductor') {
-        horrorAudio.playMetalClank();
-      } else if (kind === 'abyssal_chains' || kind === 'sea_hatch_flood') {
-        horrorAudio.playMetalGateLift(0.9);
+      if (!mutedRef.current) {
+        const kind = HORROR_DEATH_DEFS[deathId]?.visualKind;
+        if (kind === 'poison_shatter') {
+          horrorAudio.playGlassChime();
+        } else if (kind === 'gear_teeth' || kind === 'chimney_blade' || kind === 'seat44_conductor') {
+          horrorAudio.playMetalClank();
+        } else if (kind === 'abyssal_chains' || kind === 'sea_hatch_flood') {
+          horrorAudio.playMetalGateLift(0.9);
+        }
+        horrorAudio.playBoneSnap();
+        horrorAudio.playStaticBurst(0.24);
       }
-      horrorAudio.playBoneSnap();
-      horrorAudio.playStaticBurst(0.24);
     }, 650);
 
     revealTimerRef.current = window.setTimeout(() => {

@@ -38,6 +38,7 @@ import {
   type FriendBondId,
 } from './friendBonding';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
+import { getPetBondBonus } from './petBonding';
 import { getAllAchievementStatuses } from './townAchievements';
 
 const MYSTERY_SAVE_KEYS = [
@@ -409,7 +410,7 @@ export const TOWN_PROSPERITY_PROJECTS: readonly ProsperityProjectDef[] = [
     name: '樱花温泉茶亭',
     baseCost: 950,
     visualEffect: '升级樱花温泉步进活水波纹与赏樱风铃特效',
-    bonusSummary: '烹饪料理自动附赠 1 份地牢行前便当配额',
+    bonusSummary: '装入便当盒时额外附赠 +1 份料理（1 份变 2 份）· 樱花茶亭每日可品茶领币',
   },
   {
     id: 'arcade_neon_arch',
@@ -1281,7 +1282,7 @@ export function equipDungeonMealFromPantry(recipeId: string): {
   st.equippedMealRecipeId = recipe.id;
   st.equippedMealRecipeName = recipe.name;
   st.equippedMealFromCookedPantry = nextFromCookedPantry;
-  if (!prevRecipeId) {
+  if (prevRecipeId !== recipe.id) {
     st.mealsEquippedCount = (st.mealsEquippedCount ?? 0) + 1;
   }
   if (!saveGameplayLoopState(st)) {
@@ -1938,6 +1939,22 @@ export function getActiveTownBonusesSummary(
       valueText: `0/${FRIEND_PASSIVE_PERKS.length} · Lv.3 起激活`,
       active: false,
     });
+  }
+
+  // 5. Pet Bond Luck Bonus (+2% at Lv.1 -> +20% at Lv.10)
+  try {
+    const petBonus = getPetBondBonus();
+    if (petBonus.bonusPercent > 0) {
+      items.push({
+        id: 'pet_bond_luck',
+        source: 'keepsake',
+        label: `萌宠幸运 +${petBonus.bonusPercent}%`,
+        valueText: '农场/钓鱼/海滨',
+        active: true,
+      });
+    }
+  } catch {
+    // ignore storage failures
   }
 
   // Present active bonuses first while preserving source order within each group

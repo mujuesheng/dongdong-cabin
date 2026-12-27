@@ -537,8 +537,15 @@ export function FurryGaokaoAcademyModal({
     [settlePendingBossKill],
   );
 
-  // Sync wallet & save on open + live coin updates
+  // Sync wallet & save on open + live coin updates; reset transient Blitz / Wrong-Battle state on close/reopen
   useEffect(() => {
+    blitzSettledRef.current = false;
+    setBlitzPhase('ready');
+    setBlitzStartTs(0);
+    setBlitzElapsedSec(0);
+    setBlitzSelectedOpt(null);
+    setWrongBattleActive(false);
+    setWrongBattleSelected(null);
     if (!open) return;
     const loaded = loadSave();
     saveRef.current = loaded;

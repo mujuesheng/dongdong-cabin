@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -127,6 +127,23 @@ const QUESTIONS_PER_MATCH = 10;
 const QUESTION_TIME_LIMIT_SEC = 20;
 const INITIAL_FIFTY_FIFTY_CHARGES = 2;
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+function renderInlineCodeText(text: string): ReactNode {
+  if (!text.includes('`')) return text;
+  const parts = text.split(/`([^`]+)`/g);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <code
+        key={idx}
+        className="rounded bg-amber-950/15 px-1 py-0.5 font-mono text-[0.92em]"
+      >
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
 
 const SUBJECTS: readonly SubjectMeta[] = [
   {
@@ -3212,7 +3229,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </div>
 
                     <h3 className="text-[15px] sm:text-base font-semibold leading-[1.75] text-[#1f1b16]">
-                      {currentQuestion.prompt}
+                      {renderInlineCodeText(currentQuestion.prompt)}
                     </h3>
                   </div>
 
@@ -3262,7 +3279,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                             {OPTION_LETTERS[idx]}
                           </span>
                           <span className="flex-1 text-[13.5px] sm:text-sm font-medium leading-relaxed">
-                            {optText}
+                            {renderInlineCodeText(optText)}
                           </span>
                           {revealed && isCorrectOpt && (
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1e6b52] mt-0.5" />
@@ -3322,7 +3339,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                           <strong className="font-semibold text-[#1f1b16] mr-1">
                             考点精析：
                           </strong>
-                          {currentQuestion.explanation}
+                          {renderInlineCodeText(currentQuestion.explanation)}
                         </p>
                       </div>
 
@@ -3516,25 +3533,30 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                               </span>
                             </div>
                             <p className="text-[13.5px] font-semibold text-[#1f1b16] leading-relaxed">
-                              {rec.question.prompt}
+                              {renderInlineCodeText(rec.question.prompt)}
                             </p>
                             <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-5 text-xs">
                               <span className="text-[#b83b3b]">
                                 你的选择：
                                 {rec.timedOut || rec.selectedIndex === null
                                   ? '超时未作答'
-                                  : `${OPTION_LETTERS[rec.selectedIndex]}. ${rec.question.options[rec.selectedIndex]}`}
+                                  : (
+                                      <>
+                                        {OPTION_LETTERS[rec.selectedIndex]}.{' '}
+                                        {renderInlineCodeText(rec.question.options[rec.selectedIndex])}
+                                      </>
+                                    )}
                               </span>
                               <span className="text-[#1e6b52] font-semibold">
                                 正确答案：{OPTION_LETTERS[rec.question.correctIndex]}.{' '}
-                                {rec.question.options[rec.question.correctIndex]}
+                                {renderInlineCodeText(rec.question.options[rec.question.correctIndex])}
                               </span>
                             </div>
                             <p className="border-l-2 border-[#b59c72] bg-[#f4eee2] px-3 py-2 text-xs leading-relaxed text-[#3a3126]">
                               <strong className="font-semibold text-[#1f1b16] mr-1">
                                 精析：
                               </strong>
-                              {rec.question.explanation}
+                              {renderInlineCodeText(rec.question.explanation)}
                             </p>
                           </div>
                         );

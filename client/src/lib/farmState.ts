@@ -24,6 +24,7 @@ import {
   loadGameplayLoopState,
   recordDailyLoopPillar,
 } from './townGameplayLoop';
+import { getPetBondBonus } from './petBonding';
 import { loadTownSeason } from './townSeason';
 
 function getFarmYieldMultiplier(): number {
@@ -564,7 +565,16 @@ function isCropInSeason(cropId: string, season?: string): boolean {
 function rollStarQualityCrop(plot: FarmPlotState, hasSprinkler: boolean): boolean {
   const watered = Boolean(plot.wasWatered || plot.manualBoostedStage !== undefined);
   const inSeason = isCropInSeason(plot.cropId);
-  const starChance = 0.2 + (watered || hasSprinkler ? 0.12 : 0) + (inSeason ? 0.08 : 0);
+  let petLuck = 0;
+  try {
+    petLuck = Math.max(0, getPetBondBonus().bonusPercent / 100);
+  } catch {
+    petLuck = 0;
+  }
+  const starChance = Math.min(
+    0.95,
+    0.2 + (watered || hasSprinkler ? 0.12 : 0) + (inSeason ? 0.08 : 0) + petLuck * 0.5
+  );
   return Math.random() < starChance;
 }
 

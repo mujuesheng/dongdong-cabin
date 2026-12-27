@@ -69,6 +69,8 @@ export interface ChaseStepOpts {
   sprinting?: boolean;
   /** Optional explicit stamina ratio (0..1) from host game */
   stamina?: number;
+  /** When true, suppresses proximity heartbeat, roar, and escape-slam WebAudio SFX */
+  muted?: boolean;
 }
 
 export interface ChaseRenderOpts {
@@ -432,6 +434,7 @@ export function spawnHorrorChaser(
     playerX: number;
     speed?: number;
     bannerText?: string;
+    muted?: boolean;
   }
 ): boolean {
   if (chase.phase === 'emerging' || chase.phase === 'chasing') {
@@ -462,7 +465,9 @@ export function spawnHorrorChaser(
   chase.isSprinting = false;
   chase.stamina = 1;
 
-  playMonsterSpawnRoar();
+  if (!opts.muted) {
+    playMonsterSpawnRoar();
+  }
   return true;
 }
 
@@ -510,7 +515,7 @@ export function stepHorrorChase(
 
   // Automatic escape safety check if room changed
   if (currentRoomId !== chase.roomId) {
-    resetHorrorChase(chase, true);
+    resetHorrorChase(chase, !opts?.muted);
     return 'idle';
   }
 
@@ -596,12 +601,16 @@ export function stepHorrorChase(
   // Accelerating heartbeat + occasional roar
   chase.heartbeatCd -= dt;
   if (chase.heartbeatCd <= 0) {
-    playProximityHeartbeat(chase.proximity);
+    if (!opts?.muted) {
+      playProximityHeartbeat(chase.proximity);
+    }
     chase.heartbeatCd = Math.max(0.24, 0.78 - chase.proximity * 0.52);
   }
   chase.roarCd -= dt;
   if (chase.roarCd <= 0) {
-    playMonsterSpawnRoar();
+    if (!opts?.muted) {
+      playMonsterSpawnRoar();
+    }
     chase.roarCd = 3.2;
   }
 

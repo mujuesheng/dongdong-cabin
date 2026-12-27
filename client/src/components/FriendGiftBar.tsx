@@ -15,7 +15,6 @@ import {
   GAMEPLAY_LOOP_CHANGED_EVENT,
   getPantryDishList,
   giftCookedDishToFriend,
-  recordDailyLoopPillar,
 } from '../lib/townGameplayLoop';
 import { getTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -132,8 +131,6 @@ export const FriendGiftBar: React.FC<FriendGiftBarProps> = ({
       flashNotice(res.error ?? '蜜罐币不足', 'warn');
       return;
     }
-
-    recordDailyLoopPillar('friend_gift');
 
     if (res.leveledUp) {
       soundEngine.playLevelUp();

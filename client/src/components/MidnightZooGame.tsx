@@ -83,6 +83,7 @@ import {
   approachMechanismProgress,
   cancelCinematicShot,
   createCinematicCameraState,
+  screenToCinematicWorld,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
@@ -335,75 +336,41 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
   if (clues.includes('midnight_projector_reel')) {
     return null;
   }
-  if (clues.includes('lion_pedestal_note')) {
-    const r = ZOO_PROP_RECTS.hs_midnight_projector_reel;
+  if (!clues.includes('visitor_rules_board')) {
+    const r = ZOO_PROP_RECTS.hs_visitor_rules_board;
     return {
-      key: 'midnight_projector_reel',
-      zoneId: 'staff_archive',
+      key: 'visitor_rules_board',
+      zoneId: 'gate_plaza',
       prop: {
         x: Math.round(r.x + r.w / 2),
         y: r.y,
-        label: '黄铜天幕放映机',
+        label: '矛盾守则告示牌',
         accentHex: '#fbbf24',
       },
       tier1Hint:
-        '线索提示：步入「五区 · 园长档案室」，装入黑匣子母带与原始台风总账，即可向滨海夜空公映真相！',
+        '线索提示：检票大厅雾气中立着一块被暴力划毁的告示牌，留心黑红印刷字与页边蓝墨批注的矛盾。',
       tier2Hint:
-        '精确位置：在「五区 · 园长档案室」中央点击《黄铜天幕放映机》，开启天幕破雾黎明终章！',
+        '精确位置：在「一区 · 午夜检票大厅」中央点击《矛盾守则告示牌》查验！',
     };
   }
-  if (clues.includes('aquarium_log')) {
-    const r = ZOO_PROP_RECTS.hs_lion_pedestal_note;
+  if (!clues.includes('altered_zoo_map')) {
+    const r = ZOO_PROP_RECTS.hs_altered_zoo_map;
     return {
-      key: 'lion_pedestal_note',
-      zoneId: 'lion_statue_square',
+      key: 'altered_zoo_map',
+      zoneId: 'rabbit_deer_lane',
       prop: {
         x: Math.round(r.x + r.w / 2),
         y: r.y,
-        label: '紫光验真 · 档案铜锁',
-        accentHex: '#a78bfa',
+        label: '被涂毁的园区地图',
+        accentHex: '#fbbf24',
       },
       tier1Hint:
-        '线索提示：四区白狮石像底座上的涂黑守则藏有紫外线暗纹，照穿伪令并拨开青铜密码锁即可破门！',
+        '线索提示：向右前往二区林荫小径，某块三区坐标被黑漆涂抹的木牌地图藏着两派守则暗战的内幕！',
       tier2Hint:
-        '精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出紫外线暗纹密码并拨开密码锁！',
+        '精确位置：在「二区 · 兔鹿林荫小径」左侧点击《被涂毁的园区地图》勘察！',
     };
   }
-  if (clues.includes('altered_zoo_map') && clues.includes('pinecone_badge')) {
-    const r = ZOO_PROP_RECTS.hs_aquarium_log;
-    return {
-      key: 'aquarium_log',
-      zoneId: 'whale_aquarium',
-      prop: {
-        x: Math.round(r.x + r.w / 2),
-        y: r.y,
-        label: '深海声呐黑匣子',
-        accentHex: '#38bdf8',
-      },
-      tier1Hint:
-        '线索提示：带着银松果徽章闯入地图上被抹去的三区，调谐深海声呐频率即可唤醒七年前的蓝鲸黑匣子！',
-      tier2Hint:
-        '精确位置：在「三区 · 幽蓝鲸鱼水族馆」中央点击《深海声呐黑匣子》，校准全息声呐波形！',
-    };
-  }
-  if (clues.includes('visitor_rules_board')) {
-    if (!clues.includes('altered_zoo_map')) {
-      const r = ZOO_PROP_RECTS.hs_altered_zoo_map;
-      return {
-        key: 'altered_zoo_map',
-        zoneId: 'rabbit_deer_lane',
-        prop: {
-          x: Math.round(r.x + r.w / 2),
-          y: r.y,
-          label: '被涂毁的园区地图',
-          accentHex: '#fbbf24',
-        },
-        tier1Hint:
-          '线索提示：向右前往二区林荫小径，某块三区坐标被黑漆涂抹的木牌地图藏着两派守则暗战的内幕！',
-        tier2Hint:
-          '精确位置：在「二区 · 兔鹿林荫小径」左侧点击《被涂毁的园区地图》勘察！',
-      };
-    }
+  if (!clues.includes('pinecone_badge')) {
     const r = ZOO_PROP_RECTS.hs_pinecone_badge;
     return {
       key: 'pinecone_badge',
@@ -420,20 +387,54 @@ function computeZooNextObjective(clues: readonly string[]): ZooWayfinderObjectiv
         '精确位置：在「二区 · 兔鹿林荫小径」中右侧草地点击发光的《银松果权限徽章》拾取！',
     };
   }
-  const r = ZOO_PROP_RECTS.hs_visitor_rules_board;
+  if (!clues.includes('aquarium_log')) {
+    const r = ZOO_PROP_RECTS.hs_aquarium_log;
+    return {
+      key: 'aquarium_log',
+      zoneId: 'whale_aquarium',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y,
+        label: '深海声呐黑匣子',
+        accentHex: '#38bdf8',
+      },
+      tier1Hint:
+        '线索提示：带着银松果徽章闯入地图上被抹去的三区，调谐深海声呐频率即可唤醒七年前的蓝鲸黑匣子！',
+      tier2Hint:
+        '精确位置：在「三区 · 幽蓝鲸鱼水族馆」中央点击《深海声呐黑匣子》，校准全息声呐波形！',
+    };
+  }
+  if (!clues.includes('lion_pedestal_note')) {
+    const r = ZOO_PROP_RECTS.hs_lion_pedestal_note;
+    return {
+      key: 'lion_pedestal_note',
+      zoneId: 'lion_statue_square',
+      prop: {
+        x: Math.round(r.x + r.w / 2),
+        y: r.y,
+        label: '紫光验真 · 档案铜锁',
+        accentHex: '#a78bfa',
+      },
+      tier1Hint:
+        '线索提示：四区白狮石像底座上的涂黑守则藏有紫外线暗纹，照穿伪令并拨开青铜密码锁即可破门！',
+      tier2Hint:
+        '精确位置：在「四区 · 白狮石雕广场」点击石像底座《紫光验真 · 档案铜锁》，扫出紫外线暗纹密码并拨开密码锁！',
+    };
+  }
+  const r = ZOO_PROP_RECTS.hs_midnight_projector_reel;
   return {
-    key: 'visitor_rules_board',
-    zoneId: 'gate_plaza',
+    key: 'midnight_projector_reel',
+    zoneId: 'staff_archive',
     prop: {
       x: Math.round(r.x + r.w / 2),
       y: r.y,
-      label: '矛盾守则告示牌',
+      label: '黄铜天幕放映机',
       accentHex: '#fbbf24',
     },
     tier1Hint:
-      '线索提示：检票大厅雾气中立着一块被暴力划毁的告示牌，留心黑红印刷字与页边蓝墨批注的矛盾。',
+      '线索提示：步入「五区 · 园长档案室」，装入黑匣子母带与原始台风总账，即可向滨海夜空公映真相！',
     tier2Hint:
-      '精确位置：在「一区 · 午夜检票大厅」中央点击《矛盾守则告示牌》查验！',
+      '精确位置：在「五区 · 园长档案室」中央点击《黄铜天幕放映机》，开启天幕破雾黎明终章！',
   };
 }
 
@@ -557,9 +558,7 @@ export function MidnightZooGame({
     () => OUTER_ZOO_CLUE_IDS.filter((id) => sessionClues.includes(id)).length,
     [sessionClues]
   );
-  const staffRoomUnlocked =
-    sessionClues.includes('lion_pedestal_note') ||
-    outerCluesFoundCount >= OUTER_ZOO_CLUE_IDS.length;
+  const staffRoomUnlocked = OUTER_ZOO_CLUE_IDS.every((id) => sessionClues.includes(id));
   const projectorUnlocked = sessionClues.includes('midnight_projector_reel');
   const allSixCluesFound = projectorUnlocked || ZOO_CLUES.every((c) => sessionClues.includes(c.id));
   const activeChapter = useMemo(() => getActiveZooChapter(sessionClues), [sessionClues]);
@@ -837,7 +836,7 @@ export function MidnightZooGame({
 
       const reelSeen = sessionCluesRef.current.includes('midnight_projector_reel');
       const preservedOtherworld = liveRef.current.otherworld;
-      const escapedChase = resetHorrorChase(liveRef.current.chase, !opts.silent);
+      const escapedChase = resetHorrorChase(liveRef.current.chase, !opts.silent && !mutedRef.current);
       cancelCinematicShot(liveRef.current.cinematicCam);
       liveRef.current = createZoneLiveState(
         target,
@@ -917,9 +916,7 @@ export function MidnightZooGame({
       setSessionTestimonies(initialTestimonies);
       sessionTestimoniesRef.current = initialTestimonies;
 
-      const outerAlreadyDone =
-        initialClues.includes('lion_pedestal_note') ||
-        OUTER_ZOO_CLUE_IDS.every((id) => initialClues.includes(id));
+      const outerAlreadyDone = OUTER_ZOO_CLUE_IDS.every((id) => initialClues.includes(id));
       const initialSonarOpen = !resetSession && initialClues.includes('aquarium_log');
       const initialLionOpen = !resetSession && initialClues.includes('lion_pedestal_note');
       setStaffUnlockPlayed(outerAlreadyDone);
@@ -1145,12 +1142,40 @@ export function MidnightZooGame({
     (hs: ZooHotspotDef) => {
       if (stageModeRef.current !== 'explore') return;
       const s = liveRef.current;
+      if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+        pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
+        return;
+      }
+
+      const hsRect = getHotspotRenderedRect(hs, s.actors, s.zoneId);
+      const hsCenterX = hsRect ? hsRect.x + hsRect.w / 2 : hs.x;
+      const hsCenterY = hsRect ? hsRect.y + hsRect.h / 2 : hs.y;
+
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitZone = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
-      s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = hsCenterX >= s.playerX ? 'right' : 'left';
+
+      // Strict Act progression gates: prevent skipping Acts 1-3 directly to sonar or UV keypad
+      if (
+        hs.id === 'hs_aquarium_log' &&
+        !sessionCluesRef.current.includes('pinecone_badge')
+      ) {
+        if (!muted) horrorAudio.playMetalClank();
+        pushToast('控制台需要二区「银松果权限徽章」才能接入声呐黑匣子！', 'info', 3600);
+        return;
+      }
+      if (
+        hs.id === 'hs_lion_pedestal_note' &&
+        !sessionCluesRef.current.includes('aquarium_log')
+      ) {
+        if (!muted) horrorAudio.playMetalClank();
+        pushToast('需要三区海豚馆员蔚蓝交予的「紫外线验真灯」才能照穿黑墨守则！', 'info', 3600);
+        return;
+      }
+
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
@@ -1176,8 +1201,8 @@ export function MidnightZooGame({
       }
 
       koiRef.current?.burst(
-        hs.x / ZOO_W,
-        Math.max(0.2, hs.y / ZOO_H),
+        hsCenterX / ZOO_W,
+        Math.max(0.2, hsCenterY / ZOO_H),
         hs.kind === 'staff' ? '#38bdf8' : '#fbbf24',
         { count: 16, speed: 110 }
       );
@@ -1208,7 +1233,7 @@ export function MidnightZooGame({
       setStageMode('cutscene');
       applyBeatChoreography(hs.beats[0] ?? null);
     },
-    [applyBeatChoreography, muted]
+    [applyBeatChoreography, muted, pushToast]
   );
 
   // ---- Interactive Physical Environmental Mechanisms (Strictly One-Shot Locked Open!) ----
@@ -1216,6 +1241,10 @@ export function MidnightZooGame({
     (forcePull?: boolean) => {
       const s = liveRef.current;
       if (s.zoneId !== 'whale_aquarium') return;
+      if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+        pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
+        return;
+      }
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitZone = null;
@@ -1267,6 +1296,10 @@ export function MidnightZooGame({
     (forceOpen?: boolean) => {
       const s = liveRef.current;
       if (s.zoneId !== 'lion_statue_square') return;
+      if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+        pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
+        return;
+      }
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitZone = null;
@@ -1453,19 +1486,24 @@ export function MidnightZooGame({
         pushToast('深海声呐共振成功！黑匣子解封，血藻深渊里世界降临！','clue', 4000);
       } else if (completedGameId === 'zoo_uv_keypad') {
         const s = liveRef.current;
+        const allOuterNow = OUTER_ZOO_CLUE_IDS.every((id) => nextClues.includes(id));
         const alreadyLifted = staffRoomUnlockedRef.current || s.archiveGateLift >= 0.92;
-        setStaffUnlockPlayed(true);
-        staffRoomUnlockedRef.current = true;
+        if (allOuterNow) {
+          setStaffUnlockPlayed(true);
+          staffRoomUnlockedRef.current = true;
+        }
         s.lionPedestalOpen = true;
         lionPedestalOpenRef.current = true;
         setLionPedestalOpenUI(true);
         if (!muted) {
           horrorAudio.playLockUnlock();
-          horrorAudio.playMetalGateLift(2.1);
+          if (allOuterNow) {
+            horrorAudio.playMetalGateLift(2.1);
+          }
         }
         if (hasRevealBeats) {
           cancelCinematicShot(s.cinematicCam);
-        } else if (!alreadyLifted) {
+        } else if (allOuterNow && !alreadyLifted) {
           triggerCinematicShot(s.cinematicCam, {
             focusX: 548,
             focusY: 208,
@@ -1484,7 +1522,13 @@ export function MidnightZooGame({
           bannerSub: '玻璃幕墙浮现裂纹，守则渗出红字，不存在的鲸影苏醒……',
         });
         koiRef.current?.burst(0.84, 0.52, '#fbbf24', { count: 32, speed: 145 });
-        pushToast('紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！','unlock', 4200);
+        pushToast(
+          allOuterNow
+            ? '紫外验真完成 & 0404 青铜锁开启！「五区 · 园长档案室」已解封！'
+            : '紫外验真完成 & 0404 密码已破译！请补齐前四区全部 5 条核心线索以开启五区档案室铁门！',
+          allOuterNow ? 'unlock' : 'clue',
+          4200
+        );
       }
 
       if (hasRevealBeats && revealBeats) {
@@ -1607,9 +1651,7 @@ export function MidnightZooGame({
       }
 
       // Check 2: Collected all 5 outer zoo clues? Unlock Staff Archive if not already unlocked!
-      const allOuterNow =
-        nextClues.includes('lion_pedestal_note') ||
-        OUTER_ZOO_CLUE_IDS.every((id) => nextClues.includes(id));
+      const allOuterNow = OUTER_ZOO_CLUE_IDS.every((id) => nextClues.includes(id));
       if (allOuterNow && !staffUnlockPlayed) {
         setStaffUnlockPlayed(true);
         staffRoomUnlockedRef.current = true;
@@ -1848,7 +1890,7 @@ export function MidnightZooGame({
         return;
       }
 
-      if (activeMinigameId !== null || activeDeathId !== null || liveRef.current.dawnAnimating) {
+      if (activeMinigameId !== null || activeDeathId !== null || finaleTimerRef.current !== null) {
         return;
       }
       if (phaseRef.current !== 'playing') return;
@@ -1880,7 +1922,8 @@ export function MidnightZooGame({
         (e.key === 'h' || e.key === 'H') &&
         !showNotebook &&
         !showBacklog &&
-        !mobileMenuOpen
+        !mobileMenuOpen &&
+        !liveRef.current.dawnAnimating
       ) {
         e.preventDefault();
         closeHeaderDetails();
@@ -1895,7 +1938,8 @@ export function MidnightZooGame({
         !e.altKey &&
         (e.key === 'l' || e.key === 'L') &&
         !showNotebook &&
-        !mobileMenuOpen
+        !mobileMenuOpen &&
+        !liveRef.current.dawnAnimating
       ) {
         e.preventDefault();
         closeHeaderDetails();
@@ -1904,7 +1948,7 @@ export function MidnightZooGame({
       }
 
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
-        if (showNotebook || showBacklog || mobileMenuOpen) return;
+        if (showNotebook || showBacklog || mobileMenuOpen || liveRef.current.dawnAnimating) return;
         e.preventDefault();
         closeHeaderDetails();
         setShowNotebook(true);
@@ -1941,6 +1985,7 @@ export function MidnightZooGame({
       }
 
       const s = liveRef.current;
+      if (s.dawnAnimating) return;
       if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
         s.keyLeft = true;
         s.walkTargetX = null;
@@ -1959,6 +2004,10 @@ export function MidnightZooGame({
           return;
         }
         e.preventDefault();
+        if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+          pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
+          return;
+        }
         const zone = ZOO_ZONES[s.zoneId];
         if (s.nearbyHotspotId) {
           const hs = zone.hotspots.find((h) => h.id === s.nearbyHotspotId);
@@ -1975,7 +2024,9 @@ export function MidnightZooGame({
               : false
         );
         if (nextHs) {
-          s.walkTargetX = Math.max(66, Math.min(574, nextHs.x));
+          const nextRect = getHotspotRenderedRect(nextHs, s.actors, s.zoneId);
+          const nextCenterX = nextRect ? nextRect.x + nextRect.w / 2 : nextHs.x;
+          s.walkTargetX = Math.max(66, Math.min(574, nextCenterX));
           s.pendingHotspotId = nextHs.id;
         }
       }
@@ -2025,6 +2076,7 @@ export function MidnightZooGame({
     handleRequestHint,
     mobileMenuOpen,
     muted,
+    pushToast,
     showBacklog,
     showNotebook,
     startHotspotCutscene,
@@ -2038,14 +2090,15 @@ export function MidnightZooGame({
 
     const tick = (now: number) => {
       const s = liveRef.current;
+      const dt = document.hidden
+        ? 0
+        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       const chaseActive =
         s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
       const chasePaused =
         document.hidden ||
         (chaseActive && (modalOpenRef.current || stageModeRef.current !== 'explore'));
-      const dt = chasePaused
-        ? 0
-        : Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const chaseDt = chasePaused ? 0 : dt;
       lastTime = now;
       const tSec = now / 1000;
       const zone = ZOO_ZONES[s.zoneId];
@@ -2151,7 +2204,9 @@ export function MidnightZooGame({
       if (stageModeRef.current === 'explore') {
         let bestDist = 76;
         for (const h of zone.hotspots) {
-          const d = Math.abs(s.playerX - h.x);
+          const r = getHotspotRenderedRect(h, s.actors, s.zoneId);
+          if (!r) continue;
+          const d = Math.abs(s.playerX - (r.x + r.w / 2));
           if (d < bestDist) {
             bestDist = d;
             closestId = h.id;
@@ -2170,8 +2225,10 @@ export function MidnightZooGame({
       stepCinematicCamera(s.cinematicCam, dt);
       stepOtherworldState(s.otherworld, dt);
       const chaseTargetY = getZooFloorY(s.zoneId) - 46;
-      if (!chasePaused && stageModeRef.current === 'explore' && !modalOpenRef.current) {
-        const chaseRes = stepHorrorChase(s.chase, dt, s.playerX, chaseTargetY, s.zoneId);
+      if (chaseDt > 0 && stageModeRef.current === 'explore' && !modalOpenRef.current) {
+        const chaseRes = stepHorrorChase(s.chase, chaseDt, s.playerX, chaseTargetY, s.zoneId, {
+          muted: mutedRef.current,
+        });
         if (chaseRes === 'caught') {
           cancelCinematicShot(s.cinematicCam);
           s.walkTargetX = null;
@@ -2385,10 +2442,9 @@ export function MidnightZooGame({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * ZOO_W,
-      y: ((e.clientY - rect.top) / rect.height) * ZOO_H,
-    };
+    const sx = ((e.clientX - rect.left) / rect.width) * ZOO_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * ZOO_H;
+    return screenToCinematicWorld(liveRef.current.cinematicCam, sx, sy, ZOO_W, ZOO_H);
   };
 
   // ---- Priority-Ranked Unified Canvas Hit-Testing (Unsolved Mechanisms & Mini-Games ALWAYS Win!) ----
@@ -2608,7 +2664,12 @@ export function MidnightZooGame({
     const zone = ZOO_ZONES[s.zoneId];
 
     const picked = pickCanvasTarget(pt, s, zone);
+    const chaseActive = s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
     if (picked) {
+      if (chaseActive && picked.kind !== 'exit') {
+        pushToast('血眼暗渠诡异正在逼近！快逃向左右通道出口！', 'info', 2400);
+        return;
+      }
       if (picked.kind === 'mechanism') {
         if (picked.mech === 'sonar_breaker') {
           toggleSonarBreakerMechanism();
@@ -2673,6 +2734,7 @@ export function MidnightZooGame({
           playerX: s.playerX,
           speed: 102,
           bannerText: '血眼暗渠诡异爬出水族长廊！快逃向左右通道出口！',
+          muted: mutedRef.current,
         });
         pushToast(
           '铜格栅剧烈震颤！血眼暗渠诡异正嘶吼着向你扑来——快跑向左右通道出口甩上铁门！',
@@ -4482,6 +4544,7 @@ export function MidnightZooGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={() => {
           const wasChaseDeath = activeDeathId === 'zoo_abyss_stalker';
           resetHorrorChase(liveRef.current.chase, false);

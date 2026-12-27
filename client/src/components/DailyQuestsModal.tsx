@@ -215,6 +215,50 @@ function QuestPixelBadge({
           <rect x="4" y="6" width="1" height="1" fill="#ef4444" />
         </>
       )}
+
+      {metric === 'arcadeExplore' && (
+        <>
+          {/* Exploration sparkle star */}
+          <rect x="12" y="1" width="1" height="5" fill="#fde047" />
+          <rect x="10" y="3" width="5" height="1" fill="#fde047" />
+          <rect x="12" y="3" width="1" height="1" fill="#ffffff" />
+          {/* Arcade joystick knob & shaft */}
+          <rect x="4" y="2" width="4" height="4" fill="#f43f5e" />
+          <rect x="5" y="3" width="1" height="1" fill="#fecdd3" />
+          <rect x="5" y="6" width="2" height="3" fill="#cbd5e1" />
+          {/* Control deck & buttons */}
+          <rect x="2" y="9" width="12" height="5" fill="#4338ca" />
+          <rect x="3" y="8" width="10" height="1" fill="#6366f1" />
+          <rect x="2" y="13" width="12" height="1" fill="#312e81" />
+          <rect x="4" y="10" width="4" height="2" fill="#1e1b4b" />
+          <rect x="9" y="10" width="2" height="2" fill="#facc15" />
+          <rect x="11" y="9" width="2" height="2" fill="#38bdf8" />
+        </>
+      )}
+
+      {metric === 'dungeon' && (
+        <>
+          {/* Diagonal sword behind kite shield */}
+          <rect x="2" y="2" width="2" height="2" fill="#f8fafc" />
+          <rect x="3" y="3" width="2" height="2" fill="#cbd5e1" />
+          <rect x="11" y="11" width="1" height="1" fill="#fbbf24" />
+          <rect x="12" y="10" width="1" height="1" fill="#fde047" />
+          <rect x="10" y="12" width="1" height="1" fill="#d97706" />
+          <rect x="12" y="12" width="1" height="1" fill="#92400e" />
+          <rect x="13" y="13" width="1" height="1" fill="#fde047" />
+          {/* Abyssal kite shield */}
+          <rect x="4" y="3" width="8" height="1" fill="#fde047" />
+          <rect x="4" y="4" width="1" height="6" fill="#fbbf24" />
+          <rect x="11" y="4" width="1" height="6" fill="#d97706" />
+          <rect x="5" y="4" width="6" height="6" fill="#7c3aed" />
+          <rect x="5" y="10" width="6" height="2" fill="#6d28d9" />
+          <rect x="6" y="12" width="4" height="2" fill="#5b21b6" />
+          <rect x="7" y="14" width="2" height="1" fill="#4c1d95" />
+          {/* Shield golden crest */}
+          <rect x="7" y="5" width="2" height="5" fill="#fef08a" />
+          <rect x="6" y="6" width="4" height="2" fill="#fde047" />
+        </>
+      )}
     </svg>
   );
 }

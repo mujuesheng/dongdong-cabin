@@ -10,17 +10,30 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
+type RichToken =
+  | { kind: 'html'; html: string }
+  | { kind: 'boldMarker' };
+
 /**
- * Safely render mixed Chinese prose + inline `$...$` / display `$$...$$` KaTeX formulas.
+ * Safely render mixed Chinese prose + inline `$...$` / display `$$...$$` KaTeX formulas
+ * + paired `**bold**` emphasis outside math blocks.
  * All non-math text is strictly HTML-escaped; KaTeX errors gracefully fall back to escaped code.
  */
 function renderMixedMathToHtml(text: string): string {
   if (!text) return '';
-  if (!text.includes('$')) {
+  if (!text.includes('$') && !text.includes('**')) {
     return escapeHtml(text).replace(/\n/g, '<br />');
   }
 
-  let out = '';
+  const tokens: RichToken[] = [];
+  let textBuf = '';
+  const flushTextBuf = () => {
+    if (textBuf.length > 0) {
+      tokens.push({ kind: 'html', html: textBuf });
+      textBuf = '';
+    }
+  };
+
   let i = 0;
   const n = text.length;
 
@@ -53,15 +66,19 @@ function renderMixedMathToHtml(text: string): string {
       if (found > i + delimLen) {
         const expr = text.slice(i + delimLen, found).trim();
         if (expr.length > 0) {
+          flushTextBuf();
           try {
-            out += katex.renderToString(expr, {
-              displayMode: isDisplay,
-              throwOnError: false,
-              strict: false,
-              trust: false,
+            tokens.push({
+              kind: 'html',
+              html: katex.renderToString(expr, {
+                displayMode: isDisplay,
+                throwOnError: false,
+                strict: false,
+                trust: false,
+              }),
             });
           } catch {
-            out += `<code>${escapeHtml(expr)}</code>`;
+            tokens.push({ kind: 'html', html: `<code>${escapeHtml(expr)}</code>` });
           }
           i = found + delimLen;
           continue;
@@ -69,23 +86,55 @@ function renderMixedMathToHtml(text: string): string {
       }
     }
 
+    if (text[i] === '*' && i + 1 < n && text[i + 1] === '*') {
+      flushTextBuf();
+      tokens.push({ kind: 'boldMarker' });
+      i += 2;
+      continue;
+    }
+
     const ch = text[i];
     if (ch === '\n') {
-      out += '<br />';
+      textBuf += '<br />';
     } else if (ch === '&') {
-      out += '&amp;';
+      textBuf += '&amp;';
     } else if (ch === '<') {
-      out += '&lt;';
+      textBuf += '&lt;';
     } else if (ch === '>') {
-      out += '&gt;';
+      textBuf += '&gt;';
     } else if (ch === '"') {
-      out += '&quot;';
+      textBuf += '&quot;';
     } else if (ch === "'") {
-      out += '&#39;';
+      textBuf += '&#39;';
     } else {
-      out += ch;
+      textBuf += ch;
     }
     i++;
+  }
+  flushTextBuf();
+
+  // Pair every complete open/close `**` outside math blocks; leave any trailing unpaired `**` literal.
+  const markerIndices: number[] = [];
+  for (let idx = 0; idx < tokens.length; idx++) {
+    if (tokens[idx].kind === 'boldMarker') {
+      markerIndices.push(idx);
+    }
+  }
+  const pairedTotal = markerIndices.length - (markerIndices.length % 2);
+  const markerTag = new Map<number, string>();
+  for (let k = 0; k < pairedTotal; k += 2) {
+    markerTag.set(markerIndices[k], '<strong class="font-bold text-inherit">');
+    markerTag.set(markerIndices[k + 1], '</strong>');
+  }
+
+  let out = '';
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx];
+    if (tok.kind === 'html') {
+      out += tok.html;
+    } else {
+      out += markerTag.get(idx) ?? '**';
+    }
   }
 
   return out;

@@ -59,6 +59,7 @@ import {
   approachMechanismProgress,
   cancelCinematicShot,
   createCinematicCameraState,
+  screenToCinematicWorld,
   stepCinematicCamera,
   triggerCinematicShot,
   type CinematicCameraState,
@@ -427,6 +428,8 @@ export function MidnightTrainGame({
   const dawnTimerRef = useRef<number | null>(null);
   const throttleBeatTimerRef = useRef<number | null>(null);
   const queuedPostMinigameClueRef = useRef<K404CluePoint | null>(null);
+  const runCoinRewardClaimedRef = useRef(false);
+  const runClearCountedRef = useRef(false);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -838,10 +841,18 @@ export function MidnightTrainGame({
       const clamped = Math.max(0, Math.min(K404_CARRIAGE_CHAPTERS.length - 1, nextIndex));
       const chapter = getK404Chapter(clamped);
       const fresh = createCarriageLiveState(chapter, liveRef.current.otherworld);
-      liveRef.current = fresh;
-
       const restoredInspected = inspectedByCarriageRef.current[clamped] ?? [];
       const alreadyCleared = clearedCarriagesRef.current.includes(clamped);
+      fresh.bulkheadDoorOpen = alreadyCleared;
+      fresh.bulkheadDoorSlide = alreadyCleared ? 1 : 0;
+      fresh.faucetRed =
+        Boolean(chapter.faucetRedInitial) && !restoredInspected.includes('red_faucet');
+      fresh.sealedBoxes = restoredInspected.includes('crate_inspect')
+        ? { crate_a: 'yellow', crate_b: 'blue', crate_c: 'blue' }
+        : {};
+      fresh.throttleOpen = solvedMinigamesRef.current.includes('k404_locomotive_breaker');
+      fresh.throttlePush = fresh.throttleOpen ? 1 : 0;
+      liveRef.current = fresh;
 
       setCarriageIndex(clamped);
       setInspectedClues(restoredInspected);
@@ -891,6 +902,8 @@ export function MidnightTrainGame({
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
       resetOtherworldState(liveRef.current.otherworld);
+      runCoinRewardClaimedRef.current = false;
+      runClearCountedRef.current = false;
       setOtherworldUnlocked(false);
       setInOtherworld(false);
       const current = loadAnomalyTrainSave();
@@ -1132,11 +1145,18 @@ export function MidnightTrainGame({
       const before = loadAnomalyTrainSave();
       const endingCfg = TRAIN_ENDINGS[endingId];
       const newlyUnlocked = !before.unlockedEndings.includes(endingId);
-      const reward = before.unlockedEndings.includes(endingId)
-        ? endingCfg.repeatClearCoins
-        : endingCfg.firstClearCoins;
+      const reward = newlyUnlocked
+        ? endingCfg.firstClearCoins
+        : !runCoinRewardClaimedRef.current
+          ? endingCfg.repeatClearCoins
+          : 0;
+      runCoinRewardClaimedRef.current = true;
 
-      const updated = recordTrainEnding(endingId, 100);
+      const skipRunsClearedIncrement = runClearCountedRef.current;
+      if (endingCfg.unlocksRailway) {
+        runClearCountedRef.current = true;
+      }
+      const updated = recordTrainEnding(endingId, 100, { skipRunsClearedIncrement });
       setSave(updated);
       const ch = getK404Chapter(s.carriageIndex);
       backlog.pushEntry({
@@ -1241,12 +1261,36 @@ export function MidnightTrainGame({
       if (stageModeRef.current !== 'explore') return;
       if (!skipPreMinigame && throttleBeatTimerRef.current !== null) return;
       const s = liveRef.current;
+      const cr = getClueHitRect(clue);
+      const clueCenterX = cr.x + cr.w / 2;
+      const clueCenterY = cr.y + cr.h / 2;
       s.walkTargetX = null;
       s.pendingClueId = null;
       s.pendingNextDoor = false;
       s.pendingSpecialId = null;
       s.playerWalking = false;
-      s.playerFacing = clue.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = clueCenterX >= s.playerX ? 'right' : 'left';
+
+      // Carriage 06 progression gate: confront impostor before conductor_log/dawn_brake, and inspect conductor_log before dawn_brake
+      if (!skipPreMinigame && s.carriageIndex === 5) {
+        if (
+          (clue.id === 'conductor_log' || clue.id === 'dawn_brake') &&
+          !inspectedCluesRef.current.includes('truth_confrontation')
+        ) {
+          if (!muted) horrorAudio.playMetalClank();
+          pushToast('伪装列车长孔雀先生正挡在控制台前，请先出示规则与批注将其戳穿！', 'anomaly', 3600);
+          return;
+        }
+        if (
+          clue.id === 'dawn_brake' &&
+          !inspectedCluesRef.current.includes('conductor_log')
+        ) {
+          if (!muted) horrorAudio.playMetalClank();
+          pushToast('请先检查压力表暗格，唤醒老列车长周爷爷并取出破晓黄铜哨！', 'info', 3600);
+          return;
+        }
+      }
+
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
@@ -1287,7 +1331,7 @@ export function MidnightTrainGame({
         clue.id === 'mist_vent' ||
         clue.id === 'truth_confrontation'
       ) {
-        enterTrainOtherworld(clue.x, clue.y);
+        enterTrainOtherworld(clueCenterX, clueCenterY);
       }
 
       // Material foley cues for specific props
@@ -1354,7 +1398,7 @@ export function MidnightTrainGame({
         }
       }
 
-      koiRef.current?.burst(clue.x / TRAIN_W, Math.max(0.2, clue.y / TRAIN_H), '#fbbf24', {
+      koiRef.current?.burst(clueCenterX / TRAIN_W, Math.max(0.2, clueCenterY / TRAIN_H), '#fbbf24', {
         count: 16,
         speed: 110,
       });
@@ -1391,7 +1435,11 @@ export function MidnightTrainGame({
       pendingMinigameClueRef.current = null;
 
       if (gameId === 'k404_pocketwatch_rewind') {
-        enterTrainOtherworld(pendingClue?.x ?? 320, pendingClue?.y ?? 186);
+        const pr = pendingClue ? getClueHitRect(pendingClue) : null;
+        enterTrainOtherworld(
+          pr ? pr.x + pr.w / 2 : 320,
+          pr ? pr.y + pr.h / 2 : 186
+        );
         if (!muted) {
           horrorAudio.playClockToll();
           horrorAudio.playLockUnlock();
@@ -2336,10 +2384,9 @@ export function MidnightTrainGame({
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * TRAIN_W,
-      y: ((e.clientY - rect.top) / rect.height) * TRAIN_H,
-    };
+    const sx = ((e.clientX - rect.left) / rect.width) * TRAIN_W;
+    const sy = ((e.clientY - rect.top) / rect.height) * TRAIN_H;
+    return screenToCinematicWorld(liveRef.current.cinematicCam, sx, sy, TRAIN_W, TRAIN_H);
   };
 
   // ---- Unified Priority-Ranked, Euclidean-Distance Hit Resolver ----
@@ -4611,6 +4658,7 @@ export function MidnightTrainGame({
       <HorrorDeathSequenceModal
         deathId={activeDeathId}
         character={character}
+        muted={muted}
         onRetry={handleDeathRetry}
         onExit={() => {
           setActiveDeathId(null);

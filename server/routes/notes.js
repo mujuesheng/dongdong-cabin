@@ -90,7 +90,7 @@ function bindAndSyncInlineAssets(noteId, content, isPublished, syncExisting = fa
   }
   if (syncExisting) {
     db.prepare(
-      'UPDATE resources SET is_public = ? WHERE note_id = ?'
+      'UPDATE resources SET is_public = ? WHERE note_id = ? AND is_inline_asset = 1'
     ).run(isPublicFlag, noteId);
   }
 }
@@ -245,10 +245,10 @@ router.get('/:id/download', (req, res) => {
   const tags = parseTags(row.tags);
   const metaHeader = [
     '---',
-    `title: "${String(row.title).replace(/"/g, '\\"')}"`,
-    row.category_name ? `category: "${row.category_name}"` : null,
-    tags.length ? `tags: [${tags.map((t) => `"${t}"`).join(', ')}]` : null,
-    `updated: "${row.updated_at}"`,
+    `title: ${JSON.stringify(String(row.title ?? ''))}`,
+    row.category_name ? `category: ${JSON.stringify(String(row.category_name))}` : null,
+    tags.length ? `tags: [${tags.map((t) => JSON.stringify(String(t))).join(', ')}]` : null,
+    `updated: ${JSON.stringify(String(row.updated_at ?? ''))}`,
     '---',
     '',
   ]

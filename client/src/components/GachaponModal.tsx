@@ -5,6 +5,8 @@ import {
   GACHA_PITY_EPIC_THRESHOLD,
   GACHA_PITY_LEGENDARY_THRESHOLD,
   TOWN_RARITY_META,
+  claimGachaCollectionSetBonus,
+  getGachaCollectionSetStatus,
   getTownHoneyCoins,
   loadTownMeta,
   spinGachapon,
@@ -270,14 +272,27 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   const [selectedShelfItem, setSelectedShelfItem] = useState<GachaItemDef | null>(null);
   const [filter, setFilter] = useState<ShelfFilter>('all');
   const [lowCoinNotice, setLowCoinNotice] = useState<string | null>(null);
+  const [setBonusToast, setSetBonusToast] = useState<{
+    id: number;
+    title: string;
+    reward: number;
+  } | null>(null);
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
+  const setBonusToastTimerRef = useRef<number | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const spinningRef = useRef(false);
   const backdropPointerDownRef = useRef(false);
+
+  const clearSetBonusToastTimer = useCallback(() => {
+    if (setBonusToastTimerRef.current !== null) {
+      window.clearTimeout(setBonusToastTimerRef.current);
+      setBonusToastTimerRef.current = null;
+    }
+  }, []);
 
   const clearAllTimers = useCallback(() => {
     for (const id of timersRef.current) {
@@ -304,10 +319,12 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
       setLowCoinNotice(null);
     } else {
       clearAllTimers();
+      clearSetBonusToastTimer();
+      setSetBonusToast(null);
       spinningRef.current = false;
       setIsSpinning(false);
     }
-  }, [open, clearAllTimers]);
+  }, [open, clearAllTimers, clearSetBonusToastTimer]);
 
   // Keep honey coin balance live while open
   useEffect(() => {
@@ -324,8 +341,11 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   }, [open]);
 
   useEffect(() => {
-    return () => clearAllTimers();
-  }, [clearAllTimers]);
+    return () => {
+      clearAllTimers();
+      clearSetBonusToastTimer();
+    };
+  }, [clearAllTimers, clearSetBonusToastTimer]);
 
   // Escape key closes modal (fullscreen-first, effective-z topmost check, bubble phase)
   useEffect(() => {
@@ -511,6 +531,28 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
   const ownedUniqueCount = useMemo(
     () => GACHA_ITEMS.filter((item) => (meta.gachaOwned[item.id] ?? 0) > 0).length,
     [meta.gachaOwned]
+  );
+
+  const collectionSetStatus = useMemo(
+    () => getGachaCollectionSetStatus(meta),
+    [meta]
+  );
+
+  const handleClaimCollectionSet = useCallback(
+    (setId: string, setTitle: string) => {
+      const res = claimGachaCollectionSetBonus(setId);
+      if (!res.ok) return;
+      soundEngine.playSecretUnlock();
+      setMeta(res.meta);
+      setCoins(res.coinsTotal);
+      clearSetBonusToastTimer();
+      setSetBonusToast({ id: Date.now(), title: setTitle, reward: res.reward });
+      setBonusToastTimerRef.current = window.setTimeout(() => {
+        setSetBonusToast(null);
+        setBonusToastTimerRef.current = null;
+      }, 3200);
+    },
+    [clearSetBonusToastTimer]
   );
 
   const filteredShelfItems = useMemo(() => {
@@ -1060,6 +1102,128 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                 className="px-bar-fill bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-300 transition-all duration-300"
                 style={{ width: `${(ownedUniqueCount / GACHA_ITEMS.length) * 100}%` }}
               />
+            </div>
+
+            {/* 4 Themed Gachapon Collection Sets Bonus Strip (+315 Coins Total) */}
+            <div className="mt-3 border-2 border-[var(--px-card-border)] bg-[#fff9ea] p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-black text-[var(--px-fg)]">
+                  <PixelUiIcon name="crown" size={14} />
+                  <span>主题手办套装赏金</span>
+                  <span className="px-plate text-[10px] tabular-nums">
+                    已集齐 {collectionSetStatus.completedCount}/{collectionSetStatus.totalSets}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--px-muted)]">
+                  {collectionSetStatus.claimableCount > 0 ? (
+                    <span className="px-badge border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
+                      <PixelUiIcon name="sparkle" size={10} />
+                      <span>{collectionSetStatus.claimableCount} 套可领赏</span>
+                    </span>
+                  ) : (
+                    <span>集齐 4 套最高共得 +315 蜜罐币</span>
+                  )}
+                </div>
+              </div>
+
+              {setBonusToast && (
+                <div
+                  key={setBonusToast.id}
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 flex items-center justify-between gap-2 border-2 border-[#166534] bg-[#dcfce7] px-2.5 py-1.5 text-xs font-black text-[#14532d]"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <PixelUiIcon name="check" size={13} />
+                    <span>已领取「{setBonusToast.title}」套装奖励！</span>
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                    <span>+{setBonusToast.reward}</span>
+                    <PixelUiIcon name="honey" size={12} />
+                  </span>
+                </div>
+              )}
+
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {collectionSetStatus.sets.map((entry) => {
+                  const pct =
+                    entry.totalCount > 0
+                      ? Math.round((entry.ownedCount / entry.totalCount) * 100)
+                      : 0;
+                  return (
+                    <div
+                      key={entry.set.id}
+                      title={`${entry.set.title}：${entry.set.subtitle}`}
+                      className={`flex min-w-0 flex-col justify-between gap-1.5 border-2 p-2 transition-colors ${
+                        entry.claimable
+                          ? 'border-[#b45309] bg-[#fef3c7] shadow-[2px_2px_0_0_#78350f]'
+                          : entry.claimed
+                            ? 'border-[#166534] bg-[#ecfdf5]'
+                            : 'border-[var(--px-card-border)] bg-[#fffdf8]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-1.5">
+                        <div className="min-w-0">
+                          <div className="truncate text-[11px] font-black text-[var(--px-fg)]">
+                            {entry.set.title}
+                          </div>
+                          <div className="mt-0.5 line-clamp-1 text-[10px] font-medium text-[var(--px-muted)]">
+                            {entry.set.subtitle}
+                          </div>
+                        </div>
+                        <span
+                          className="shrink-0 border border-[var(--px-ink)] px-1 py-0.5 font-mono text-[10px] font-black tabular-nums"
+                          style={{
+                            backgroundColor: entry.completed ? '#dcfce7' : '#f7e7c4',
+                            color: entry.completed ? '#14532d' : '#3b210e',
+                          }}
+                        >
+                          {entry.ownedCount}/{entry.totalCount}
+                        </span>
+                      </div>
+
+                      <div className="h-1.5 w-full overflow-hidden border border-[#2a170b]/40 bg-[#e7d6b5]">
+                        <div
+                          className="h-full transition-all duration-300"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: entry.claimed
+                              ? '#16a34a'
+                              : entry.set.accentColor,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between gap-1">
+                        {entry.claimed ? (
+                          <span className="inline-flex w-full items-center justify-center gap-1 border border-[#166534] bg-[#dcfce7] px-2 py-0.5 text-[10px] font-black text-[#14532d] tabular-nums">
+                            <PixelUiIcon name="check" size={11} />
+                            <span>已领 +{entry.set.rewardCoins}</span>
+                            <PixelUiIcon name="honey" size={10} />
+                          </span>
+                        ) : entry.claimable ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleClaimCollectionSet(entry.set.id, entry.set.title)
+                            }
+                            className="px-btn px-btn-accent w-full !py-1 text-[11px] tabular-nums"
+                          >
+                            <PixelUiIcon name="chest" size={12} />
+                            <span>领取 +{entry.set.rewardCoins}</span>
+                            <PixelUiIcon name="honey" size={11} />
+                          </button>
+                        ) : (
+                          <span className="inline-flex w-full items-center justify-center gap-1 border border-[#b89b6e] bg-[#f5e9ce] px-2 py-0.5 text-[10px] font-bold text-[#6b4a23] tabular-nums">
+                            <PixelUiIcon name="honey" size={10} />
+                            <span>集齐赏 +{entry.set.rewardCoins}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Selected Shelf Item Detail Banner */}

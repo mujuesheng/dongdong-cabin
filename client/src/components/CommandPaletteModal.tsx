@@ -161,7 +161,7 @@ const CATEGORY_STYLE: Record<
 const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }> = {
   pond: {
     badge: '户外',
-    keywords: 'pond fish fishing bottle diaoyu yutang rongxi chuidiao piaoliuping 鱼 钓鱼 垂钓 鱼塘 漂流瓶 绒谷 栈桥 水边 户外',
+    keywords: 'pond fish fishing bottle diaoyu yutang rongxi chuidiao piaoliuping tujian 鱼 钓鱼 垂钓 鱼塘 漂流瓶 图鉴 绒谷 栈桥 水边 户外',
   },
   farm: {
     badge: '户外',
@@ -215,7 +215,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   dungeon: {
     badge: '地下',
-    keywords: 'dungeon roguelike boss hollow adventure dilao maoxian dixiacheng shuaguai 地牢 肉鸽 冒险 刷怪 召唤 绒锋试炼 职业 地下城 战斗',
+    keywords: 'dungeon roguelike boss hollow adventure dilao maoxian dixiacheng shuaguai zhongshen wujinta 地牢 肉鸽 冒险 刷怪 召唤 绒锋试炼 众神殿堂 神居 无尽塔 职业 地下城 战斗',
   },
   dorm: {
     badge: '地下',
@@ -303,8 +303,14 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   tavern_interior: {
     badge: '酒馆',
-    keywords: 'tavern bar pub drink bounty board lingxun 0x dragon wind jiuguan fengyujiuguan weituoban xuanshang 风语酒馆 酒馆 喝酒 委托板 悬赏 凌巽 凌小龙 风系龙 夜市 室内',
+    keywords: 'tavern bar pub drink bounty board lingxun 0x dragon wind gacha niudan niudanji jiuguan fengyujiuguan weituoban xuanshang 风语酒馆 酒馆 喝酒 委托板 悬赏 凌巽 凌小龙 风系龙 扭蛋 扭蛋机 夜市 室内',
   },
+};
+
+const ZONE_PRIMARY_ALIASES: Partial<Record<WorldZone, readonly string[]>> = {
+  arcade: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
+  dorm: ['猛鬼', '猛鬼宿舍', '躺平', '躺平发育', 'menggui', 'tangping'],
+  tavern_interior: ['扭蛋', '扭蛋机', 'gacha', 'niudan', 'niudanji'],
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
@@ -323,11 +329,7 @@ const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
     category: '地区传送',
     badge: ZONE_EXTRA_KEYWORDS[z.id].badge,
     keywords: `${z.id} ${z.name} ${subtitle} ${z.group} ${ZONE_EXTRA_KEYWORDS[z.id].keywords}`,
-    ...(z.id === 'arcade'
-      ? {
-          primaryAliases: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
-        }
-      : {}),
+    ...(ZONE_PRIMARY_ALIASES[z.id] ? { primaryAliases: ZONE_PRIMARY_ALIASES[z.id] } : {}),
   };
 });
 
@@ -445,7 +447,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     subtitle: '360° 立体检视像素角色与 16 款限定收藏扭蛋手办',
     category: '特色玩法',
     badge: '3D',
-    keywords: '3d 3dview viewer gacha figurine avatar shouban niudan zhangui moxing shoucang 3D 展柜 手办 扭蛋 扭蛋机 模型 收藏 检视 人物 角色',
+    keywords: '3d 3dview viewer gacha figurine avatar shouban niudan zhangui moxing shoucang tujian 3D 展柜 手办 扭蛋 扭蛋机 模型 收藏 图鉴 检视 人物 角色',
   },
   {
     id: 'action:aquarium',
@@ -454,7 +456,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '活体像素水族箱',
     subtitle: '观赏绒溪鱼塘钓获的珍稀鱼群、投喂互动与水草造景',
     category: '特色玩法',
-    keywords: 'aquarium fish tank feed shuizuxiang yugang yangyu diaoyu guanshangyu 鱼 鱼缸 水族箱 养鱼 钓鱼 观赏鱼 鱼群 投喂 海洋',
+    keywords: 'aquarium fish tank feed shuizuxiang shuizuguan tujian yugang yangyu diaoyu guanshangyu 鱼 鱼缸 水族箱 水族馆 图鉴 养鱼 钓鱼 观赏鱼 鱼群 投喂 海洋',
   },
   {
     id: 'action:kitchen',
@@ -463,7 +465,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '像素料理厨房',
     subtitle: '用农场作物与渔获烹饪 12 道绒谷美味像素料理',
     category: '特色玩法',
-    keywords: 'kitchen cook food recipe dish chufang liaoli zuofan pengren meishi caipu 厨房 料理 做饭 烹饪 美食 菜谱 食材 餐厅 食物',
+    keywords: 'kitchen cook food recipe dish bento chufang liaoli zuofan pengren meishi caipu biandang 厨房 料理 做饭 烹饪 美食 菜谱 便当 铜锅 灶台 食材 餐厅 食物',
   },
   {
     id: 'action:pet',
@@ -490,7 +492,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '小镇立体点唱机',
     subtitle: '自由切换全镇场景专属 BGM 曲目与独立音量混音',
     category: '特色玩法',
-    keywords: 'jukebox bgm radio audio music sound dianchangji yinyue gequ yinliang yinxiao shezhi baizaoyin 点唱机 音乐 歌曲 歌单 播放 背景音乐 音量 音效 设置 音响',
+    keywords: 'jukebox bgm radio audio music sound dianchangji yinyue gequ yinliang yinxiao shezhi baizaoyin 点唱机 音乐 歌曲 歌单 播放 背景音乐 音量 音效 白噪音 设置 音响',
   },
   {
     id: 'action:fortune',
@@ -499,7 +501,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '每日神社抽签',
     subtitle: '每日一签测吉凶运势，领取幸运金币与今日运程签文',
     category: '特色玩法',
-    keywords: 'fortune draw luck daily shrine qiantong chouqian yunshi shenshe zhuanpan xingyun qifu 签筒 抽签 运势 神社 每日 签文 祈福 幸运 占卜 吉凶 转盘',
+    keywords: 'fortune draw luck daily shrine qiantong chouqian yunshi shenshe zhuanpan xingyun qifu yushenqian qiandao 签筒 抽签 御神签 签到 祝福 运势 神社 每日 签文 祈福 幸运 占卜 吉凶 转盘',
   },
   {
     id: 'action:quests',
@@ -527,7 +529,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     subtitle: `查看 ${TOWN_ACHIEVEMENTS.length} 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
     category: '特色玩法',
     badge: `${TOWN_ACHIEVEMENTS.length} 项`,
-    keywords: 'trophy achievement badge hall reward 45 chengjiu jiangbei rongyu xunzhang diantang 成就 奖杯 荣誉 勋章 殿堂 解锁 奖励 收集',
+    keywords: 'trophy achievement badge hall reward 45 chengjiu jiangbei rongyu xunzhang diantang tujian 成就 奖杯 荣誉 勋章 殿堂 图鉴 解锁 奖励 收集',
   },
   {
     id: 'action:passport',
@@ -536,7 +538,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: EDITION.isPureGame ? '福瑞小镇居民护照' : '东东小镇居民护照',
     subtitle: '佩戴专属居民称号、收藏区域印章与冒险履历档案卡',
     category: '特色玩法',
-    keywords: 'passport profile title stamp card huzhao jumin chenghao shouzhang dangan yinzhang 护照 手账 居民 称号 印章 名片 档案 履历 身份',
+    keywords: 'passport profile title stamp card huzhao jumin chenghao shouzhang dangan yinzhang qinyou jiban fanrong zhuxian xinwu jianshe 护照 手账 居民 称号 印章 亲友 羁绊 信物 繁荣 建设 主线 名片 档案 履历 身份',
   },
   {
     id: 'action:guestbook',
@@ -628,7 +630,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '角色与宠物捏脸工坊',
     subtitle: '自由定制角色与伙伴宠物，支持 256×256 像素头像导出 PNG 与随机盲盒造型',
     category: '系统工具',
-    keywords: 'studio character avatar dressup skin nielian huanzhuang touxiang gongfang manghe juese chuanda 头像 导出 PNG 盲盒 256 捏脸 换装 角色 外观 衣服 造型 工坊 皮肤 穿搭',
+    primaryAliases: ['穿衣镜', 'chuanyijing', '试衣间', '衣柜', '宠物工坊', '捏脸', '换装'],
+    keywords: 'studio character avatar dressup skin chuanyijing shiyijian yigui chongwugongfang nielian huanzhuang touxiang gongfang manghe juese chuanda 穿衣镜 试衣间 衣柜 宠物工坊 头像 导出 PNG 盲盒 256 捏脸 换装 角色 外观 衣服 造型 工坊 皮肤 穿搭',
   },
   {
     id: 'action:decorator',

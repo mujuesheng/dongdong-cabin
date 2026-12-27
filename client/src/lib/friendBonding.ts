@@ -8,6 +8,7 @@
 
 import { EDITION } from './editionConfig';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
+import { recordDailyLoopPillar } from './townGameplayLoop';
 import type { PixelUiIconName } from '../components/PixelUiIcons';
 
 export const FRIEND_BOND_STORAGE_KEY = 'dongdong_friend_bonding_v1';
@@ -947,6 +948,12 @@ export function giveFriendGift(
       };
     }
     coinsLeft = spendRes.coins;
+  }
+
+  try {
+    recordDailyLoopPillar('friend_gift');
+  } catch {
+    // ignore storage/loop errors
   }
 
   const nextLevelInfo = computeLevelFromXp(nextXp);

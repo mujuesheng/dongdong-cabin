@@ -77,6 +77,7 @@ import { MainStoryTrackerHud } from '../components/MainStoryTrackerHud';
 import { WorldLorePickupCard } from '../components/WorldLorePickupCard';
 import { tickAutoFarm } from '../lib/farmState';
 import { setActiveArcadeCoinScope } from '../lib/townEconomy';
+import { loadDailyQuestBoard } from '../lib/townQuests';
 import { worldBgmEngine, type WorldBgmZone } from '../lib/worldBgm';
 import {
   loadExplorationProgress,
@@ -697,6 +698,12 @@ export function CabinPage() {
       );
     }
   }, [showTitleScreen]);
+
+  // Snapshot today's Daily Quest baseline upon entering gameplay (never passively on Title Screen)
+  useEffect(() => {
+    if (showTitleScreen) return;
+    loadDailyQuestBoard();
+  }, [showTitleScreen, saveSlotEpoch]);
 
   // Listen for Main Story Floating Bubble launch, Side Quests, Lore Pickups & Story Wayfinding
   useEffect(() => {
@@ -2710,17 +2717,21 @@ export function CabinPage() {
           aria-live="polite"
           data-zone-lock-toast={zoneLockToast.kind === 'wayfind' ? undefined : 'true'}
           data-wayfind-hint-toast={zoneLockToast.kind === 'wayfind' ? 'true' : undefined}
-          className="pointer-events-none fixed top-16 left-1/2 z-[125] max-w-[92vw] -translate-x-1/2 select-none"
+          className="pointer-events-none fixed top-16 left-1/2 z-[125] w-max max-w-[calc(100vw-16px)] -translate-x-1/2 select-none"
         >
-          <div className="flex items-center gap-2 border-2 border-[#2a170b] bg-[#3a2212] px-3.5 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20]">
-            <PixelUiIcon name={zoneLockToast.kind === 'wayfind' ? 'compass' : 'lock'} size={14} />
-            <span className="whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">
-              {zoneLockToast.kind === 'wayfind'
-                ? zoneLockToast.label
-                : `${zoneLockToast.label}暂未解锁`}
+          <div className="flex flex-col items-start gap-1 border-2 border-[#2a170b] bg-[#3a2212] px-3 py-2 text-[#fef3c7] shadow-[0_3px_0_#1a0d05,inset_0_2px_0_#6b3f20] sm:flex-row sm:items-center sm:gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-black tracking-wide text-[#fde68a]">
+              <PixelUiIcon name={zoneLockToast.kind === 'wayfind' ? 'compass' : 'lock'} size={14} />
+              <span>
+                {zoneLockToast.kind === 'wayfind'
+                  ? zoneLockToast.label
+                  : `${zoneLockToast.label}暂未解锁`}
+              </span>
             </span>
-            <span className="text-[#c9a477]">·</span>
-            <span className="text-xs font-bold text-[#fef3c7]">
+            <span className="hidden text-[#c9a477] sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="min-w-0 break-words text-xs font-bold leading-snug text-[#fef3c7]">
               {zoneLockToast.reason}
             </span>
           </div>

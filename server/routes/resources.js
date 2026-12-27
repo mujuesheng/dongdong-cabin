@@ -169,6 +169,10 @@ router.get('/', (req, res) => {
       where.push("r.file_type IN ('word', 'document')");
     } else if (normalizedType === 'ppt') {
       where.push("r.file_type IN ('ppt', 'presentation')");
+    } else if (normalizedType === 'other') {
+      where.push(
+        "r.file_type NOT IN ('pdf', 'word', 'document', 'ppt', 'presentation', 'image', 'excel', 'archive')"
+      );
     } else {
       where.push('r.file_type = ?');
       params.push(normalizedType);

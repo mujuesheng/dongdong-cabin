@@ -229,6 +229,33 @@ export function beginCinematicCameraTransform(
 }
 
 /**
+ * Exact inverse of `beginCinematicCameraTransform`: converts logical screen coordinates `(sx, sy)`
+ * into unzoomed world coordinates when a close-up camera shot is active.
+ */
+export function screenToCinematicWorld(
+  cam: CinematicCameraState | undefined,
+  sx: number,
+  sy: number,
+  stageW = 640,
+  stageH = 360
+): { x: number; y: number } {
+  if (!cam || !cam.active || cam.currentZoom <= 1.001) {
+    return { x: sx, y: sy };
+  }
+
+  const z = cam.currentZoom;
+  const halfViewW = stageW / (2 * z);
+  const halfViewH = stageH / (2 * z);
+  const clampedX = Math.max(halfViewW, Math.min(stageW - halfViewW, cam.focusX));
+  const clampedY = Math.max(halfViewH, Math.min(stageH - halfViewH, cam.focusY));
+
+  return {
+    x: (sx - stageW / 2 - cam.shakeX) / z + clampedX,
+    y: (sy - stageH / 2 - cam.shakeY) / z + clampedY,
+  };
+}
+
+/**
  * Restore camera transform AND paint cinematic letterbox bars, trembling edge frame glow,
  * dust/spark burst motes, and caption subtitle cleanly on top of the 640x360 logical frame.
  */

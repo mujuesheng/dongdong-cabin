@@ -86,7 +86,7 @@ import {
 import { PixelFxManager } from '../lib/pixelfxEngine';
 import { lyingFlatBgm, type LyingFlatBgmStatus } from '../lib/lyingFlatBgm';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import {
   setInstanceAmbientMuted,
@@ -580,11 +580,10 @@ function createFreshSimulation(
 ): SimState {
   const map = createDormitoryMap(mapId);
   const isHunterMode = mode === 'hunter';
-  const doorArmorMult = isHunterMode ? 1 : 1 + shop.doorArmorLv * 0.1;
   const startGoldBonus = shop.startGoldLv * 25;
 
   for (const r of map.rooms) {
-    r.doorMaxHp = Math.round(DOOR_LEVELS[0].maxHp * doorArmorMult);
+    r.doorMaxHp = DOOR_LEVELS[0].maxHp;
     r.doorHp = r.doorMaxHp;
   }
 
@@ -1947,6 +1946,18 @@ export function LyingFlatGame({
     }
 
     if (occ.isPlayer) {
+      const doorArmorMult = sim.mode === 'hunter' ? 1 : 1 + shopRef.current.doorArmorLv * 0.1;
+      const baseDoorMaxHp = getDoorSpec(room.doorLevel).maxHp;
+      const nextDoorMaxHp = Math.round(baseDoorMaxHp * doorArmorMult);
+      if (nextDoorMaxHp !== room.doorMaxHp) {
+        const hpRatio =
+          room.doorMaxHp > 0 ? Math.min(1, Math.max(0, room.doorHp / room.doorMaxHp)) : 1;
+        room.doorMaxHp = nextDoorMaxHp;
+        room.doorHp =
+          room.doorHp > 0
+            ? Math.min(nextDoorMaxHp, Math.max(1, Math.round(nextDoorMaxHp * hpRatio)))
+            : 0;
+      }
       const bonus = 16 + shopRef.current.startGoldLv * 25;
       const bonusPower = shopRef.current.startPowerLv * 4;
       room.gold += bonus;
@@ -2520,9 +2531,31 @@ export function LyingFlatGame({
       honeyCoins: cur.honeyCoins - cost,
       [key]: curLv + 1,
     };
+    if (!saveLyingFlatSave(next)) {
+      showHotkeyToast('存档保存失败，请检查存储空间', 'warn');
+      return;
+    }
     shopRef.current = next;
     setShop(next);
-    saveLyingFlatSave(next);
+    if (key === 'doorArmorLv') {
+      const sim = simRef.current;
+      if (sim.phase === 'playing' && sim.mode !== 'hunter' && sim.playerRoomId) {
+        const pRoom = sim.rooms.find((r) => r.id === sim.playerRoomId);
+        if (pRoom && !pRoom.isBreached) {
+          const newArmorMult = 1 + next.doorArmorLv * 0.1;
+          const baseMaxHp = getDoorSpec(pRoom.doorLevel).maxHp;
+          const nextMaxHp = Math.round(baseMaxHp * newArmorMult);
+          const hpRatio =
+            pRoom.doorMaxHp > 0 ? Math.min(1, Math.max(0, pRoom.doorHp / pRoom.doorMaxHp)) : 1;
+          pRoom.doorMaxHp = nextMaxHp;
+          pRoom.doorHp =
+            pRoom.doorHp > 0
+              ? Math.min(nextMaxHp, Math.max(1, Math.round(nextMaxHp * hpRatio)))
+              : 0;
+          syncHudNow();
+        }
+      }
+    }
     window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: next.honeyCoins }));
     window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
@@ -2538,9 +2571,12 @@ export function LyingFlatGame({
         ...cur,
         equippedSkin: skinId,
       };
+      if (!saveLyingFlatSave(next)) {
+        showHotkeyToast('存档保存失败，请检查存储空间', 'warn');
+        return;
+      }
       shopRef.current = next;
       setShop(next);
-      saveLyingFlatSave(next);
       lyingFlatBgm.playBuild();
       return;
     }
@@ -2551,9 +2587,12 @@ export function LyingFlatGame({
       ownedSkins: [...cur.ownedSkins, skinId],
       equippedSkin: skinId,
     };
+    if (!saveLyingFlatSave(next)) {
+      showHotkeyToast('存档保存失败，请检查存储空间', 'warn');
+      return;
+    }
     shopRef.current = next;
     setShop(next);
-    saveLyingFlatSave(next);
     window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: next.honeyCoins }));
     window.dispatchEvent(new Event('dongdong:achievement-check'));
     lyingFlatBgm.playDoorUpgrade();
@@ -2593,6 +2632,38 @@ export function LyingFlatGame({
     }
   };
 
+  const tryTriggerRoomShield = (room: DormRoomState) => {
+    const sim = simRef.current;
+    if (
+      room.isBreached ||
+      !room.doorClosed ||
+      room.shieldCdMs > 0 ||
+      room.shieldActiveMs > 0 ||
+      room.doorHp <= 0 ||
+      room.doorMaxHp <= 0
+    ) {
+      return;
+    }
+    if (!room.buildings.some((b) => b.kind === 'shield')) return;
+    if (room.doorHp / room.doorMaxHp < (SPECIAL_BUILDINGS.shield.shieldTriggerHpRatio ?? 0.3)) {
+      room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3000;
+      room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
+      const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
+      if (room.id === sim.playerRoomId) {
+        lyingFlatBgm.playDoorUpgrade();
+      }
+      getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
+        scale: 0.54,
+        palette: 'cyber',
+        speed: 1.15,
+      });
+      spawnParticles(dPos.x, dPos.y, '#22d3ee', 16, 85, 'ring');
+      if (room.id === sim.playerRoomId) {
+        spawnPopup(dPos.x, dPos.y - 18, '能量罩激活！', '#67e8f9', 1.15);
+      }
+    }
+  };
+
   // ---- Shared Combat, Progression & Hunter Boss Skill Helpers ----
   const finishGame = (won: boolean, reason: string) => {
     const sim = simRef.current;
@@ -2629,14 +2700,18 @@ export function LyingFlatGame({
       wins: cur.wins + (won ? 1 : 0),
       bestWave: Math.max(cur.bestWave, sim.wave),
     };
-    saveLyingFlatSave(progressShop);
-    const coinsBefore = progressShop.honeyCoins;
-    const coinsAfter = addTownHoneyCoins(baseHoney, { forceArcadeMultiplier: true });
-    const awardedHoney = coinsAfter > coinsBefore ? coinsAfter - coinsBefore : baseHoney;
+    const progressSaved = saveLyingFlatSave(progressShop);
+    const coinsBefore = cur.honeyCoins;
+    const coinRes = tryAddTownHoneyCoins(baseHoney, { forceArcadeMultiplier: true });
+    const awardedHoney = coinRes.ok ? Math.max(0, coinRes.coins - coinsBefore) : 0;
     sim.rewardHoney = awardedHoney;
+    if (!progressSaved || !coinRes.ok) {
+      showHotkeyToast('存档保存失败，请检查存储空间', 'warn');
+    }
+    const baseShop = progressSaved ? progressShop : cur;
     const nextShop: LyingFlatShopState = {
-      ...progressShop,
-      honeyCoins: coinsAfter,
+      ...baseShop,
+      honeyCoins: coinRes.ok ? coinRes.coins : baseShop.honeyCoins,
     };
     shopRef.current = nextShop;
     setShop(nextShop);
@@ -2651,6 +2726,7 @@ export function LyingFlatGame({
           : Math.max(0, Math.round(sim.elapsedNightSec)),
         hunterLevel: sim.hunter.level,
         wave: sim.wave,
+        mode: sim.mode,
       });
       refreshMapMastery();
     }
@@ -2984,6 +3060,7 @@ export function LyingFlatGame({
         sim.totalPlayerDamage += h.atkDamage;
       }
       tryTriggerFirstShield(targetRoom);
+      tryTriggerRoomShield(targetRoom);
       const nowMs = performance.now();
       if (nowMs - fxThrottleRef.current.clawSwipe >= 140) {
         fxThrottleRef.current.clawSwipe = nowMs;
@@ -3042,22 +3119,24 @@ export function LyingFlatGame({
     const sim = simRef.current;
     if (sim.phase !== 'playing' || sim.mode !== 'hunter' || sim.countdownSec > 0) return false;
     const h = sim.hunter;
-    if (h.atkCdMs > 80) return false;
+    if (h.atkCdMs > 0) return false;
 
     let target: DormRoomState | null = null;
     if (preferredRoom && preferredRoom.ownerId && !preferredRoom.isBreached && preferredRoom.doorClosed) {
-      const dp = tileToWorldCenter(preferredRoom.doorTx, preferredRoom.doorTy);
-      if (Math.hypot(dp.x - h.x, dp.y - h.y) <= TILE_SIZE * 2.05) {
+      const outT = getDoorOutsideTile(preferredRoom);
+      const outPos = tileToWorldCenter(outT.tx, outT.ty);
+      if (Math.hypot(outPos.x - h.x, outPos.y - h.y) <= TILE_SIZE * 1.05) {
         target = preferredRoom;
       }
     }
     if (!target) {
-      let bestDist = TILE_SIZE * 2.05;
+      let bestDist = TILE_SIZE * 1.05;
       for (const r of sim.rooms) {
         if (!r.ownerId || r.isBreached || !r.doorClosed) continue;
-        const dp = tileToWorldCenter(r.doorTx, r.doorTy);
-        const d = Math.hypot(dp.x - h.x, dp.y - h.y);
-        if (d < bestDist) {
+        const outT = getDoorOutsideTile(r);
+        const outPos = tileToWorldCenter(outT.tx, outT.ty);
+        const d = Math.hypot(outPos.x - h.x, outPos.y - h.y);
+        if (d <= bestDist && (target === null || d < bestDist)) {
           bestDist = d;
           target = r;
         }
@@ -3144,6 +3223,7 @@ export function LyingFlatGame({
     h.y = fc.y;
     h.path = [];
     h.targetRoomId = null;
+    sim.projectiles = [];
     const healAmt = Math.round(h.maxHp * 0.42);
     h.hp = Math.min(h.maxHp, h.hp + healAmt);
     sim.hunterRecallCdMs = HUNTER_SKILL_R_CD_MS;
@@ -3790,12 +3870,13 @@ export function LyingFlatGame({
             // Auto-scratch any adjacent closed occupied door when cooldown is ready!
             if (h.atkCdMs <= 0) {
               let nearestDoorRoom: DormRoomState | null = null;
-              let bestD = TILE_SIZE * 1.48;
+              let bestD = TILE_SIZE * 0.85;
               for (const r of sim.rooms) {
                 if (!r.ownerId || r.isBreached || !r.doorClosed) continue;
-                const dp = tileToWorldCenter(r.doorTx, r.doorTy);
-                const d = Math.hypot(dp.x - h.x, dp.y - h.y);
-                if (d < bestD) {
+                const outT = getDoorOutsideTile(r);
+                const outPos = tileToWorldCenter(outT.tx, outT.ty);
+                const d = Math.hypot(outPos.x - h.x, outPos.y - h.y);
+                if (d <= bestD && (nearestDoorRoom === null || d < bestD)) {
                   bestD = d;
                   nearestDoorRoom = r;
                 }
@@ -4083,6 +4164,7 @@ export function LyingFlatGame({
                   if (targetRoom.shieldActiveMs <= 0) {
                     targetRoom.doorHp = Math.max(0, targetRoom.doorHp - minionDmg);
                     tryTriggerFirstShield(targetRoom);
+                    tryTriggerRoomShield(targetRoom);
                     sim.roomAttackMs[targetRoom.id] = 2200;
                     if (now - fxThrottleRef.current.clawSwipe >= 200) {
                       fxThrottleRef.current.clawSwipe = now;
@@ -4217,7 +4299,6 @@ export function LyingFlatGame({
           let gps = getBedSpec(room.bedLevel).goldPerSec;
           let pps = 0;
           let repairPctPerSec = 0;
-          let hasShieldUnit = false;
 
           for (const b of room.buildings) {
             if (b.recoil > 0) b.recoil = Math.max(0, b.recoil - dtSec * 6);
@@ -4229,8 +4310,6 @@ export function LyingFlatGame({
               pps += getConsoleSpec(b.level).powerPerSec * mult;
             } else if (b.kind === 'repair') {
               repairPctPerSec += (SPECIAL_BUILDINGS.repair.repairPctPerSec ?? 0.02) * b.level;
-            } else if (b.kind === 'shield') {
-              hasShieldUnit = true;
             }
           }
 
@@ -4279,26 +4358,7 @@ export function LyingFlatGame({
           tryTriggerFirstShield(room);
 
           // Energy Shield Auto-Trigger when door HP drops below configured threshold!
-          if (
-            hasShieldUnit &&
-            room.shieldCdMs <= 0 &&
-            room.shieldActiveMs <= 0 &&
-            room.doorHp > 0 &&
-            room.doorHp / room.doorMaxHp < (SPECIAL_BUILDINGS.shield.shieldTriggerHpRatio ?? 0.3)
-          ) {
-            room.shieldActiveMs = SPECIAL_BUILDINGS.shield.shieldDurationMs ?? 3000;
-            room.shieldCdMs = SPECIAL_BUILDINGS.shield.cooldownMs ?? 35000;
-            const dPos = tileToWorldCenter(room.doorTx, room.doorTy);
-            getPixelFx().spawn('shield_block', dPos.x, dPos.y + 14, {
-              scale: 0.54,
-              palette: 'cyber',
-              speed: 1.15,
-            });
-            spawnParticles(dPos.x, dPos.y, '#22d3ee', 16, 85, 'ring');
-            if (room.id === sim.playerRoomId) {
-              spawnPopup(dPos.x, dPos.y - 18, '能量罩激活！', '#67e8f9', 1.15);
-            }
-          }
+          tryTriggerRoomShield(room);
 
           // Defensive Turrets & Offense Towers Firing at Dream Hunter!
           if (sim.hunter.state !== 'waiting' && sim.turretStunMs <= 0) {
@@ -4638,6 +4698,13 @@ export function LyingFlatGame({
           const effSpeed =
             h.speed * (h.enragedMs > 0 ? 1.28 : 1) * (h.slowMs > 0 ? 1 - (h.slowPct ?? 0.35) : 1);
 
+          // Shared exposed-player catch check before state-specific branches
+          if (player && player.alive && !player.inBed && Math.hypot(player.x - h.x, player.y - h.y) < 22) {
+            player.alive = false;
+            finishGame(false, '未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
+            break simTick;
+          }
+
           if (h.state === 'retreatHeal') {
             const fc = tileToWorldCenter(sim.fountainCenter.tx, sim.fountainCenter.ty);
             if (h.path.length > 0) {
@@ -4709,70 +4776,65 @@ export function LyingFlatGame({
               }
             }
           } else if (h.state === 'patrol') {
-            // Pick a surviving occupied room to hunt!
-            const occupied = sim.rooms.filter((r) => r.ownerId && !r.isBreached);
-            if (occupied.length === 0) {
-              // Check if player is running around outside in hallway!
-              if (player && player.alive && !player.inBed) {
-                const dx = player.x - h.x;
-                const dy = player.y - h.y;
-                const d = Math.hypot(dx, dy);
-                if (d < 22) {
-                  player.alive = false;
-                  finishGame(false, '未能及时躺平进屋，在走廊被暗影猎梦者抓住了！');
-                  break simTick;
+            // Prioritize hunting an exposed unsheltered player even when AI rooms are occupied!
+            if (player && player.alive && !player.inBed) {
+              h.targetRoomId = null;
+              const dx = player.x - h.x;
+              const dy = player.y - h.y;
+              const d = Math.hypot(dx, dy);
+              const pTile = worldToTile(player.x, player.y);
+              const lastWp = h.path.length > 0 ? h.path[h.path.length - 1] : null;
+              if (
+                sim.hunterRepathCdMs <= 0 &&
+                (!lastWp || lastWp.tx !== pTile.tx || lastWp.ty !== pTile.ty || h.path.length === 0)
+              ) {
+                h.path = findHunterPath(sim, pTile.tx, pTile.ty);
+                sim.hunterRepathCdMs = 400;
+              }
+              if (h.path.length > 0) {
+                const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
+                const wdx = nxt.x - h.x;
+                const wdy = nxt.y - h.y;
+                const wd = Math.hypot(wdx, wdy);
+                if (wd < 8) {
+                  h.path.shift();
                 } else {
-                  const pTile = worldToTile(player.x, player.y);
-                  const lastWp = h.path.length > 0 ? h.path[h.path.length - 1] : null;
-                  if (
-                    sim.hunterRepathCdMs <= 0 &&
-                    (!lastWp || lastWp.tx !== pTile.tx || lastWp.ty !== pTile.ty || h.path.length === 0)
-                  ) {
-                    h.path = findHunterPath(sim, pTile.tx, pTile.ty);
-                    sim.hunterRepathCdMs = 400;
-                  }
-                  if (h.path.length > 0) {
-                    const nxt = tileToWorldCenter(h.path[0].tx, h.path[0].ty);
-                    const wdx = nxt.x - h.x;
-                    const wdy = nxt.y - h.y;
-                    const wd = Math.hypot(wdx, wdy);
-                    if (wd < 8) {
-                      h.path.shift();
-                    } else {
-                      const moved = stepHunterWithCollision(
-                        sim,
-                        (wdx / wd) * effSpeed,
-                        (wdy / wd) * effSpeed,
-                        dtSec
-                      );
-                      if (!moved) {
-                        steerHunterTowardAdjacentWalkable(sim, nxt.x, nxt.y, effSpeed, dtSec);
-                        if (sim.hunterRepathCdMs <= 0) {
-                          h.path = findHunterPath(sim, pTile.tx, pTile.ty);
-                          sim.hunterRepathCdMs = 400;
-                        }
-                      }
-                    }
-                  } else {
-                    const moved = stepHunterWithCollision(
-                      sim,
-                      (dx / d) * effSpeed,
-                      (dy / d) * effSpeed,
-                      dtSec
-                    );
-                    if (!moved) {
-                      steerHunterTowardAdjacentWalkable(sim, player.x, player.y, effSpeed, dtSec);
+                  const moved = stepHunterWithCollision(
+                    sim,
+                    (wdx / wd) * effSpeed,
+                    (wdy / wd) * effSpeed,
+                    dtSec
+                  );
+                  if (!moved) {
+                    steerHunterTowardAdjacentWalkable(sim, nxt.x, nxt.y, effSpeed, dtSec);
+                    if (sim.hunterRepathCdMs <= 0) {
+                      h.path = findHunterPath(sim, pTile.tx, pTile.ty);
+                      sim.hunterRepathCdMs = 400;
                     }
                   }
                 }
+              } else if (d > 0) {
+                const moved = stepHunterWithCollision(
+                  sim,
+                  (dx / d) * effSpeed,
+                  (dy / d) * effSpeed,
+                  dtSec
+                );
+                if (!moved) {
+                  steerHunterTowardAdjacentWalkable(sim, player.x, player.y, effSpeed, dtSec);
+                }
               }
             } else {
-              const chosen = occupied[Math.floor(Math.random() * occupied.length)];
-              h.targetRoomId = chosen.id;
-              const outT = getDoorOutsideTile(chosen);
-              h.path = findHunterPath(sim, outT.tx, outT.ty);
-              sim.hunterRepathCdMs = 400;
-              h.state = 'chaseRoom';
+              // Pick a surviving occupied room to hunt!
+              const occupied = sim.rooms.filter((r) => r.ownerId && !r.isBreached);
+              if (occupied.length > 0) {
+                const chosen = occupied[Math.floor(Math.random() * occupied.length)];
+                h.targetRoomId = chosen.id;
+                const outT = getDoorOutsideTile(chosen);
+                h.path = findHunterPath(sim, outT.tx, outT.ty);
+                sim.hunterRepathCdMs = 400;
+                h.state = 'chaseRoom';
+              }
             }
           } else if (h.state === 'chaseRoom') {
             const targetRoom = sim.rooms.find((r) => r.id === h.targetRoomId && r.ownerId && !r.isBreached);
@@ -5908,13 +5970,14 @@ export function LyingFlatGame({
             r.tiles.some((t) => t.tx === tile.tx && t.ty === tile.ty))
       );
       if (clickedRoom) {
-        const dPos = tileToWorldCenter(clickedRoom.doorTx, clickedRoom.doorTy);
-        if (Math.hypot(dPos.x - h.x, dPos.y - h.y) <= TILE_SIZE * 2.05) {
-          triggerHunterLungeScratch(clickedRoom);
-          return;
+        const outT = getDoorOutsideTile(clickedRoom);
+        const outPos = tileToWorldCenter(outT.tx, outT.ty);
+        if (Math.hypot(outPos.x - h.x, outPos.y - h.y) <= TILE_SIZE * 1.05) {
+          if (triggerHunterLungeScratch(clickedRoom)) {
+            return;
+          }
         }
         const curT = worldToTile(h.x, h.y);
-        const outT = getDoorOutsideTile(clickedRoom);
         const insideRm = findRoomContainingTile(sim.rooms, curT.tx, curT.ty);
         const allowDoor = insideRm ? { tx: insideRm.doorTx, ty: insideRm.doorTy } : undefined;
         h.path = findTilePath(sim.grid, curT.tx, curT.ty, outT.tx, outT.ty, allowDoor);

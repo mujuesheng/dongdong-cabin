@@ -20,6 +20,7 @@ import {
   getNextTurretSpec,
   getSpecialUpgradeCost,
   getTurretSpec,
+  type LyingFlatMode,
   type SpecialBuildingKind,
 } from './lyingFlatTypes';
 import { DORM_MAPS, type DormMapId } from './lyingFlatMap';
@@ -494,6 +495,7 @@ export interface RecordLyingFlatMatchParams {
   elapsedSec: number;
   hunterLevel?: number;
   wave?: number;
+  mode?: LyingFlatMode;
 }
 
 export function getMapMasteryParSec(mapId: string): number {
@@ -681,8 +683,11 @@ export function recordLyingFlatMatchResult(
 
   const plays = prev.plays + 1;
   const wins = params.won ? prev.wins + 1 : prev.wins;
+  // Speedrun par times are calibrated for Classic Defender mode only; Hunter/Endless wins
+  // must not overwrite Defender fastestWinSec or grant speedrun stars.
+  const isClassicMode = !params.mode || params.mode === 'classic';
   const fastestWinSec =
-    params.won && safeElapsedSec > 0
+    isClassicMode && params.won && safeElapsedSec > 0
       ? prev.fastestWinSec === null
         ? safeElapsedSec
         : Math.min(prev.fastestWinSec, safeElapsedSec)

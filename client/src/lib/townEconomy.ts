@@ -9,6 +9,7 @@
 
 import { EDITION } from './editionConfig';
 import { loadLyingFlatSave, saveLyingFlatSave } from './lyingFlatTypes';
+import { getPetBondBonus } from './petBonding';
 import { recordDailyLoopPillar } from './townGameplayLoop';
 
 // ---------------------------------------------------------------------------
@@ -1115,7 +1116,13 @@ function getFishingRarityBoostDirect(): number {
   const friendBoost = xp >= 260 ? 0.35 : xp >= 80 ? 0.15 : 0;
   const fountainBoost = hasBuiltProsperityProjectDirect('golden_fountain') ? 0.1 : 0;
   const fortuneBoost = readTodayDailyFortuneBlessingIdDirect() === 'fishing_tide' ? 0.15 : 0;
-  return friendBoost + fountainBoost + fortuneBoost;
+  let petLuck = 0;
+  try {
+    petLuck = Math.max(0, getPetBondBonus().bonusPercent / 100);
+  } catch {
+    petLuck = 0;
+  }
+  return friendBoost + fountainBoost + fortuneBoost + petLuck;
 }
 
 /**

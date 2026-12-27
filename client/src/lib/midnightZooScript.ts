@@ -289,22 +289,22 @@ export const ZOO_CHAPTERS: ZooChapterDef[] = [
 ];
 
 export function getActiveZooChapter(discoveredClues: string[]): ZooChapterDef {
-  if (discoveredClues.includes('lion_pedestal_note')) {
-    return ZOO_CHAPTERS[4];
-  }
-  if (discoveredClues.includes('aquarium_log')) {
-    return ZOO_CHAPTERS[3];
+  if (!discoveredClues.includes('visitor_rules_board')) {
+    return ZOO_CHAPTERS[0];
   }
   if (
-    discoveredClues.includes('altered_zoo_map') &&
-    discoveredClues.includes('pinecone_badge')
+    !discoveredClues.includes('altered_zoo_map') ||
+    !discoveredClues.includes('pinecone_badge')
   ) {
-    return ZOO_CHAPTERS[2];
-  }
-  if (discoveredClues.includes('visitor_rules_board')) {
     return ZOO_CHAPTERS[1];
   }
-  return ZOO_CHAPTERS[0];
+  if (!discoveredClues.includes('aquarium_log')) {
+    return ZOO_CHAPTERS[2];
+  }
+  if (!discoveredClues.includes('lion_pedestal_note')) {
+    return ZOO_CHAPTERS[3];
+  }
+  return ZOO_CHAPTERS[4];
 }
 
 // ============================================================================

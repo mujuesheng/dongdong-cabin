@@ -79,7 +79,9 @@ export type DailyQuestMetricKey =
   | 'hotSpringSoaks'
   | 'gachaSpins'
   | 'flowerDiscoveries'
-  | 'photoAlbum';
+  | 'photoAlbum'
+  | 'arcadeExplore'
+  | 'dungeon';
 
 export interface DailyQuestBaseline {
   fishCaught: number;
@@ -343,7 +345,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
   },
   {
     id: 'bounty_dungeon_bento',
-    metric: 'cookedDishes',
+    metric: 'dungeon',
     emoji: '◆',
     title: '行前便当 · 深渊整备',
     desc: '在厨房为地牢行囊备好一份战斗便当，或踏入星穹深渊完成 1 次首领讨伐与冒险出征。',
@@ -358,7 +360,7 @@ export const DAILY_QUEST_POOL: readonly DailyQuestDef[] = [
   },
   {
     id: 'bounty_arcade_explore',
-    metric: 'gachaSpins',
+    metric: 'arcadeExplore',
     emoji: '◆',
     title: '星穹游艺 · 外域巡游',
     desc: '去星穹游艺厅玩一局小游戏刷新纪录，或漫游外域、观星与庭院地标打卡 1 次。',
@@ -429,6 +431,30 @@ function readPhotoAlbumSnapshot(todayKey: string): PhotoAlbumSnapshot {
     };
   } catch {
     return { count: 0, latestCreatedAt: 0, todayPhotoCount: 0 };
+  }
+}
+
+function readDailyActivityCountById(todayKey: string, activityId: string): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    const raw = window.localStorage.getItem(DAILY_ACTIVITY_REWARDS_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as {
+      date?: unknown;
+      counts?: Record<string, unknown>;
+    } | null;
+    if (
+      !parsed ||
+      parsed.date !== todayKey ||
+      !parsed.counts ||
+      typeof parsed.counts !== 'object' ||
+      Array.isArray(parsed.counts)
+    ) {
+      return 0;
+    }
+    return toSafeNonNegInt(parsed.counts[activityId], 0);
+  } catch {
+    return 0;
   }
 }
 
@@ -624,12 +650,26 @@ export function pickDailyQuestIdsForDate(dateKey: string): string[] {
 // ---------------------------------------------------------------------------
 
 function createFreshDailyRecord(todayKey: string, now: Date = new Date()): StoredDailyQuestRecord {
-  const { baseline, todayBrushedAlready, todayPhotoCount } =
+  const { baseline, todayBrushedAlready, todayPhotoCount, todayLoopPillars } =
     readLiveCounters(todayKey, now);
+  const todayHotSpringSoaks = readDailyActivityCountById(todayKey, 'hotspring_soak');
 
   // Credit actions already completed earlier today before the board was opened
   const adjustedBaseline: DailyQuestBaseline = {
     ...baseline,
+    fishCaught: todayLoopPillars.includes('fishing')
+      ? Math.max(0, baseline.fishCaught - 1)
+      : baseline.fishCaught,
+    farmHarvests: todayLoopPillars.includes('flower')
+      ? Math.max(0, baseline.farmHarvests - 1)
+      : baseline.farmHarvests,
+    cookedDishes: todayLoopPillars.includes('cooking')
+      ? Math.max(0, baseline.cookedDishes - 1)
+      : baseline.cookedDishes,
+    hotSpringSoaks:
+      todayHotSpringSoaks > 0
+        ? Math.max(0, baseline.hotSpringSoaks - todayHotSpringSoaks)
+        : baseline.hotSpringSoaks,
     petCare: todayBrushedAlready
       ? Math.max(0, baseline.petCare - 1)
       : baseline.petCare,
@@ -954,6 +994,47 @@ function computeQuestDelta(
       const newerSnapshotTaken =
         live.latestPhotoCreatedAt > baseline.latestPhotoCreatedAt ? 1 : 0;
       return Math.max(countDelta, newerSnapshotTaken);
+    }
+    case 'dungeon': {
+      const clearDelta = Math.max(
+        0,
+        (live.dungeonClears ?? 0) - (baseline.dungeonClears ?? 0)
+      );
+      const mealEquippedNow =
+        (live.equippedMealSnapshot ?? 0) > (baseline.equippedMealSnapshot ?? 0)
+          ? 1
+          : 0;
+      const dungeonPillarToday = todayLoopPillars.includes('dungeon') ? 1 : 0;
+      return Math.max(clearDelta, mealEquippedNow, dungeonPillarToday);
+    }
+    case 'arcadeExplore': {
+      const arcadeDelta =
+        (live.arcadeRecordSignature ?? 0) !== (baseline.arcadeRecordSignature ?? 0)
+          ? 1
+          : 0;
+      const exploreDelta = Math.max(
+        0,
+        (live.explorationMarks ?? 0) - (baseline.explorationMarks ?? 0)
+      );
+      const starDelta = Math.max(
+        0,
+        (live.discoveredStars ?? 0) - (baseline.discoveredStars ?? 0)
+      );
+      const landmarkDelta = Math.max(
+        0,
+        (live.dailyActivityCount ?? 0) - (baseline.dailyActivityCount ?? 0)
+      );
+      const loopPillarToday =
+        todayLoopPillars.includes('arcade') || todayLoopPillars.includes('explore')
+          ? 1
+          : 0;
+      return Math.max(
+        arcadeDelta,
+        exploreDelta,
+        starDelta,
+        landmarkDelta,
+        loopPillarToday
+      );
     }
   }
 }

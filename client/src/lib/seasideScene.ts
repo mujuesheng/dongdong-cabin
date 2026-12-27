@@ -20,6 +20,7 @@ import { drawModularSpriteBottom } from './modularHdSprites';
 import { drawSteppedPixelWaterSurface } from './steppedPixelWater';
 import type { TownSeason } from './townSeason';
 import type { RarityTier } from './townEconomy';
+import { getPetBondBonus } from './petBonding';
 import { getActiveFriendPerks, loadGameplayLoopState } from './townGameplayLoop';
 import { drawWorldCharacter, drawWorldPet, hash2d } from './pixelRenderer';
 import { drawNb3Sprite } from './nb3SpriteEngine';
@@ -574,13 +575,20 @@ export function recordCafeTreat(dishId: string): {
 }
 
 export function rollSeasideTreasure(): SeasideTreasureDef {
+  let petLuck = 0;
+  try {
+    petLuck = Math.max(0, getPetBondBonus().bonusPercent / 100);
+  } catch {
+    petLuck = 0;
+  }
   const weights: Record<RarityTier, number> = {
     common: 48,
-    rare: 32,
-    epic: 15,
-    legendary: 5,
+    rare: 32 * (1 + petLuck),
+    epic: 15 * (1 + petLuck * 1.5),
+    legendary: 5 * (1 + petLuck * 2),
   };
-  let r = Math.random() * 100;
+  const totalWeight = weights.common + weights.rare + weights.epic + weights.legendary;
+  let r = Math.random() * totalWeight;
   let tier: RarityTier = 'common';
   for (const t of ['common', 'rare', 'epic', 'legendary'] as const) {
     r -= weights[t];
@@ -600,7 +608,8 @@ export function rollSeasideFish(): SeasideFishDef {
     const fountainBoost = loadGameplayLoopState().builtProjects.includes('golden_fountain')
       ? 0.1
       : 0;
-    boost = Math.max(0, friendBoost + fountainBoost);
+    const petLuck = Math.max(0, getPetBondBonus().bonusPercent / 100);
+    boost = Math.max(0, friendBoost + fountainBoost + petLuck);
   } catch {
     boost = 0;
   }

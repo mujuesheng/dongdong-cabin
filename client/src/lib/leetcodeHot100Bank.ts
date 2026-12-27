@@ -2539,7 +2539,7 @@ export const LEETCODE_HOT_100: readonly LeetCodeProblem[] = [
       complexity: '时间 O(log n) · 空间 O(1)',
       js: `function searchRange(nums, target) {\n  const lower = (t) => {\n    let l = 0, r = nums.length;\n    while (l < r) {\n      const m = (l + r) >> 1;\n      if (nums[m] < t) l = m + 1;\n      else r = m;\n    }\n    return l;\n  };\n  const left = lower(target);\n  if (left === nums.length || nums[left] !== target) return [-1, -1];\n  return [left, lower(target + 1) - 1];\n}`,
       cpp: `class Solution {\npublic:\n    vector<int> searchRange(vector<int>& nums, int target) {\n        int l = lower_bound(nums.begin(), nums.end(), target) - nums.begin();\n        if (l == (int)nums.size() || nums[l] != target) return {-1, -1};\n        int r = upper_bound(nums.begin(), nums.end(), target) - nums.begin() - 1;\n        return {l, r};\n    }\n};`,
-      py: `class Solution:\n    def searchRange(self, nums: List[int], target: int) -> List[int]:\n        l = bisect_left(nums, target)\n        if l == len(nums) or nums[l] != target: return [-1, -1]\n        return [l, bisect_right(nums, target) - 1]`,
+      py: `from bisect import bisect_left, bisect_right\nclass Solution:\n    def searchRange(self, nums: List[int], target: int) -> List[int]:\n        l = bisect_left(nums, target)\n        if l == len(nums) or nums[l] != target: return [-1, -1]\n        return [l, bisect_right(nums, target) - 1]`,
     },
     judgeKind: 'standard',
     testCases: [
@@ -3374,7 +3374,7 @@ export const LEETCODE_HOT_100: readonly LeetCodeProblem[] = [
       complexity: '时间 O(n log n) · 空间 O(n)',
       js: `function lengthOfLIS(nums) {\n  const tails = [];\n  for (const x of nums) {\n    let l = 0, r = tails.length;\n    while (l < r) {\n      const m = (l + r) >> 1;\n      if (tails[m] < x) l = m + 1;\n      else r = m;\n    }\n    tails[l] = x;\n  }\n  return tails.length;\n}`,
       cpp: `class Solution {\npublic:\n    int lengthOfLIS(vector<int>& nums) {\n        vector<int> tails;\n        for (int x : nums) {\n            auto it = lower_bound(tails.begin(), tails.end(), x);\n            if (it == tails.end()) tails.push_back(x); else *it = x;\n        }\n        return tails.size();\n    }\n};`,
-      py: `class Solution:\n    def lengthOfLIS(self, nums: List[int]) -> int:\n        tails = []\n        for x in nums:\n            i = bisect_left(tails, x)\n            if i == len(tails): tails.append(x)\n            else: tails[i] = x\n        return len(tails)`,
+      py: `from bisect import bisect_left\nclass Solution:\n    def lengthOfLIS(self, nums: List[int]) -> int:\n        tails = []\n        for x in nums:\n            i = bisect_left(tails, x)\n            if i == len(tails): tails.append(x)\n            else: tails[i] = x\n        return len(tails)`,
     },
     judgeKind: 'standard',
     testCases: [

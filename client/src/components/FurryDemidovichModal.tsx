@@ -1550,7 +1550,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
 
               {/* KaTeX Rendered Problem Statement */}
               <div
-                className="demi-katex-sheet border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 text-[14.5px] leading-[1.75] text-[#1f1b16] [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-4"
+                className="demi-katex-sheet overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8] px-3.5 py-2.5 text-[14.5px] leading-[1.75] text-[#1f1b16] [[data-px-fullscreen=true]_&]:lg:px-5 [[data-px-fullscreen=true]_&]:lg:py-4"
                 dangerouslySetInnerHTML={{ __html: statementRendered.html }}
               />
 
@@ -1582,7 +1582,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
               </div>
 
               {showHint && (
-                <div className="demi-katex-sheet border-l-[3px] border-[#8c5a14] bg-[#f6ebd4]/65 px-4 py-3 text-[13px] leading-[1.8] text-[#2a251f]">
+                <div className="demi-katex-sheet overflow-x-auto border-l-[3px] border-[#8c5a14] bg-[#f6ebd4]/65 px-4 py-3 text-[13px] leading-[1.8] text-[#2a251f]">
                   <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#6e450d]">
                     <HelpCircle className="h-3.5 w-3.5" />
                     <span>解题点拨</span>
@@ -2030,7 +2030,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                 </div>
 
                 <div
-                  className="demi-katex-sheet text-[14px] leading-[1.85] text-[#1f1b16]"
+                  className="demi-katex-sheet overflow-x-auto text-[14px] leading-[1.85] text-[#1f1b16]"
                   dangerouslySetInnerHTML={{ __html: solutionRendered.html }}
                 />
               </section>

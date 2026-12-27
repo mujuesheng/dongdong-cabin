@@ -45,6 +45,17 @@ const KNOWN_FILE_TYPES: ReadonlySet<string> = new Set([
   'audio',
 ]);
 
+const PRIMARY_FILTER_FILE_TYPES: ReadonlySet<string> = new Set([
+  'pdf',
+  'word',
+  'document',
+  'ppt',
+  'presentation',
+  'image',
+  'excel',
+  'archive',
+]);
+
 function inferEffectiveFileType(resource: ResourceItem): FileType {
   const rawType = String(resource.file_type || '').toLowerCase();
   if (rawType && rawType !== 'other' && KNOWN_FILE_TYPES.has(rawType)) {
@@ -343,11 +354,20 @@ export const staticApi = {
     const idx = await loadStaticIndex();
     const q = (params.q || '').trim().toLowerCase();
     const cat = params.category && params.category !== 'all' ? params.category : '';
-    const type = params.type && params.type !== 'all' ? params.type : '';
+    const rawType = params.type && params.type !== 'all' ? params.type.toLowerCase() : '';
+    const type =
+      rawType === 'document' ? 'word' : rawType === 'presentation' ? 'ppt' : rawType;
 
     return idx.resources.filter((r) => {
       if (cat && String(r.category_id) !== String(cat) && r.category_name !== cat) return false;
-      if (type && inferEffectiveFileType(r) !== type) return false;
+      if (type) {
+        const effectiveType = inferEffectiveFileType(r);
+        if (type === 'other') {
+          if (PRIMARY_FILTER_FILE_TYPES.has(effectiveType)) return false;
+        } else if (effectiveType !== type) {
+          return false;
+        }
+      }
       if (params.noteId && r.note_id !== params.noteId) return false;
       if (q) {
         const hay = `${r.title} ${r.description} ${r.original_name} ${r.category_name || ''}`.toLowerCase();

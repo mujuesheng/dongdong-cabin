@@ -34,10 +34,13 @@ router.post('/', requireAdmin, (req, res) => {
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '分类名称不能为空' });
   }
+  if (typeof description !== 'string') {
+    return res.status(400).json({ error: '分类描述格式无效' });
+  }
   try {
     const result = db
       .prepare('INSERT INTO categories (name, description, sort_order) VALUES (?, ?, ?)')
-      .run(name.trim(), String(description).trim(), Number(sort_order) || 0);
+      .run(name.trim(), description.trim(), Number(sort_order) || 0);
     const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(result.lastInsertRowid);
     return res.status(201).json(created);
   } catch (err) {
@@ -54,10 +57,13 @@ router.put('/:id', requireAdmin, (req, res) => {
   if (!name || typeof name !== 'string' || !name.trim()) {
     return res.status(400).json({ error: '分类名称不能为空' });
   }
+  if (typeof description !== 'string') {
+    return res.status(400).json({ error: '分类描述格式无效' });
+  }
   try {
     const result = db
       .prepare('UPDATE categories SET name = ?, description = ?, sort_order = ? WHERE id = ?')
-      .run(name.trim(), String(description).trim(), Number(sort_order) || 0, id);
+      .run(name.trim(), description.trim(), Number(sort_order) || 0, id);
     if (result.changes === 0) {
       return res.status(404).json({ error: '分类不存在' });
     }
