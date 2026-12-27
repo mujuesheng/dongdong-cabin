@@ -106,6 +106,39 @@ export function getFlameVentState(
   return { active: false, telegraph: false, ratio: 0 };
 }
 
+export interface FlameVentHitbox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  mouthY: number;
+}
+
+/**
+ * Returns the active lethal AABB of a FlameVentTrap anchored at its nozzle mouth
+ * (`mouthY = trap.dir === 'up' ? trap.y - 6 : trap.y + 6`) and matching the rendered
+ * flame column height, or `null` when the vent is inactive.
+ */
+export function getFlameVentHitbox(
+  trap: FlameVentTrap,
+  now: number
+): FlameVentHitbox | null {
+  const st = getFlameVentState(trap, now);
+  if (!st.active) return null;
+  const x = Math.round(trap.x);
+  const y = Math.round(trap.y);
+  const w = Math.max(10, Math.round(trap.width));
+  const mouthY = trap.dir === 'up' ? y - 6 : y + 6;
+  const colH = Math.max(8, Math.round(trap.jetHeight * st.ratio));
+  return {
+    x: x + 3,
+    y: trap.dir === 'up' ? mouthY - colH : mouthY,
+    w: Math.max(6, w - 6),
+    h: colH,
+    mouthY,
+  };
+}
+
 /**
  * Evaluates twin-emitter laser gate state with a crisp 600ms dotted warning telegraph line.
  */
@@ -234,16 +267,16 @@ function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; 
       if (trap.dir === 'up') {
         return {
           x: trap.x - 4,
-          y: trap.y - trap.jetHeight,
+          y: trap.y - 6 - trap.jetHeight,
           w: trap.width + 8,
-          h: trap.jetHeight + 10,
+          h: trap.jetHeight + 12,
         };
       }
       return {
         x: trap.x - 4,
         y: trap.y - 6,
         w: trap.width + 8,
-        h: trap.jetHeight + 10,
+        h: trap.jetHeight + 12,
       };
     }
     case 'laserGate': {
@@ -263,7 +296,7 @@ function getTrapFullBounds(trap: BiomeTrap): { x: number; y: number; w: number; 
         x: trap.x - 8,
         y: trap.topY,
         w: trap.w + 16,
-        h: trap.bottomY - trap.topY + trap.h,
+        h: trap.bottomY - trap.topY + trap.h + 7,
       };
     }
   }
@@ -1771,15 +1804,16 @@ function drawFlameVentTrap(
     }
   }
 
-  // 2. Active roaring elemental column
-  if (st.active) {
-    const colH = Math.max(8, Math.round(trap.jetHeight * st.ratio));
+  // 2. Active roaring elemental column (shares exact geometry with getFlameVentHitbox)
+  const hb = getFlameVentHitbox(trap, now);
+  if (hb) {
+    const colH = hb.h;
     const slices = Math.max(4, Math.ceil(colH / 8));
     const sliceH = colH / slices;
 
     // Outer translucent aura
     ctx.globalAlpha = 0.32;
-    const auraY = trap.dir === 'up' ? mouthY - colH : mouthY;
+    const auraY = hb.y;
     rect(ctx, x - 3, auraY, w + 6, colH, pal.outer);
 
     ctx.globalAlpha = 0.94;

@@ -130,7 +130,8 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   const cached = quirkCache.get(w.id);
   if (cached) return cached;
 
-  const key = `${w.id} ${w.name} ${w.enName}`.toLowerCase();
+  const splitId = w.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const key = `${splitId} ${w.name} ${w.enName}`.toLowerCase();
   const shape = w.weaponShape;
   let kind: WeaponQuirkKind = 'none';
 
@@ -138,7 +139,7 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
     key.includes('camera') ||
     key.includes('polaroid') ||
     key.includes('projector') ||
-    key.includes('flashlight') ||
+    /flash\s*light/.test(key) ||
     key.includes('相机') ||
     key.includes('拍立得') ||
     key.includes('闪光灯') ||
@@ -147,11 +148,11 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   ) {
     kind = 'cameraFlash';
   } else if (
-    key.includes('skateboard') ||
+    /skate\s*board/.test(key) ||
     key.includes('skate') ||
     key.includes('roller') ||
     key.includes('scooter') ||
-    key.includes('hoverboard') ||
+    /hover\s*board/.test(key) ||
     key.includes('滑板') ||
     key.includes('轮滑') ||
     key.includes('旱冰')
@@ -159,7 +160,7 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
     kind = 'skateboardBoost';
   } else if (
     key.includes('grapple') ||
-    key.includes('hook') ||
+    /\bhook\b/.test(key) ||
     key.includes('anchor') ||
     key.includes('钩爪') ||
     key.includes('抓钩') ||
@@ -195,9 +196,9 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
       key.includes('baseball') ||
       key.includes('racket') ||
       key.includes('tennis') ||
-      key.includes('pingpong') ||
+      /ping[\s-]*pong/.test(key) ||
       key.includes('badminton') ||
-      key.includes('golf') ||
+      /\bgolf\b/.test(key) ||
       key.includes('hockey') ||
       key.includes('棒球') ||
       key.includes('球拍') ||
@@ -211,7 +212,7 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
   } else if (
     shape === 'broom' ||
     key.includes('broom') ||
-    key.includes('mop') ||
+    /\bmop\b/.test(key) ||
     key.includes('扫把') ||
     key.includes('扫帚') ||
     key.includes('拖把')
@@ -223,13 +224,13 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
     shape === 'whistle' ||
     shape === 'trumpet' ||
     key.includes('trumpet') ||
-    key.includes('horn') ||
+    /\bhorn\b/.test(key) ||
     key.includes('flute') ||
     key.includes('violin') ||
     key.includes('piano') ||
-    key.includes('drum') ||
+    /\bdrum\b/.test(key) ||
     key.includes('ukulele') ||
-    key.includes('sax') ||
+    /\bsax/.test(key) ||
     key.includes('喇叭') ||
     key.includes('吉他') ||
     key.includes('哨') ||
@@ -255,7 +256,7 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
     shape === 'fruit' ||
     key.includes('fruit') ||
     key.includes('berry') ||
-    key.includes('apple') ||
+    /\bapple\b|pineapple/.test(key) ||
     key.includes('banana') ||
     key.includes('melon') ||
     key.includes('peach') ||
@@ -265,10 +266,10 @@ export function getWeaponQuirk(w: FurryWeaponDef): WeaponQuirkInfo {
     key.includes('donut') ||
     key.includes('candy') ||
     key.includes('lollipop') ||
-    key.includes('cake') ||
-    key.includes('milk') ||
+    /\bcake\b/.test(key) ||
+    /\bmilk\b/.test(key) ||
     key.includes('boba') ||
-    key.includes('tea') ||
+    /\btea(?:pot)?\b/.test(key) ||
     key.includes('果') ||
     key.includes('瓜') ||
     key.includes('莓') ||

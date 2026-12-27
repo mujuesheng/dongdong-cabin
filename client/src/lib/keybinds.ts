@@ -140,6 +140,7 @@ export function getKeybindPreset(presetId: KeybindPresetId): KeybindPreset {
 }
 
 const STORAGE_KEY = 'dongdong_dungeon_keybinds_v1';
+export const KEYBINDS_CHANGED_EVENT = 'dongdong:keybinds-changed';
 
 const RESERVED_INPUT_CODES = new Set<string>([
   '1',
@@ -278,10 +279,20 @@ export function loadKeybinds(): KeybindMap {
 }
 
 export function saveKeybinds(map: KeybindMap) {
+  const saved = cloneKeybinds(map);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   } catch {
     // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(
+        new CustomEvent<KeybindMap>(KEYBINDS_CHANGED_EVENT, { detail: saved }),
+      );
+    } catch {
+      // ignore event dispatch errors in restricted environments
+    }
   }
 }
 

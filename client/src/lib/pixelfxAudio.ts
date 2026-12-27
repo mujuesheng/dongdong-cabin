@@ -131,6 +131,7 @@ const CORE_PRELOAD_IDS: readonly PixelFxSfxId[] = [
 
 class PixelFxAudioEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private warmFilter: BiquadFilterNode | null = null;
   private buffers: Map<PixelFxSfxId, AudioBuffer> = new Map();
   private trimOffsets: Map<PixelFxSfxId, number> = new Map();
@@ -146,10 +147,51 @@ class PixelFxAudioEngine {
   private volumeListenerCleanup: (() => void) | null = null;
   private hiddenSuspendedCtx = false;
   private visibilityCleanup: (() => void) | null = null;
+  private warmListenersCleanup: (() => void) | null = null;
+  private generation = 0;
 
   constructor() {
     this.bindVolumeListener();
     this.bindVisibilityListener();
+    this.bindWarmListeners();
+  }
+
+  private bindWarmListeners(): void {
+    if (typeof window === 'undefined' || this.warmListenersCleanup) return;
+    const warmOnce = () => {
+      this.unbindWarmListeners();
+      this.preloadCore();
+    };
+    window.addEventListener('pointerdown', warmOnce, { passive: true, once: true });
+    window.addEventListener('keydown', warmOnce, { passive: true, once: true });
+    this.warmListenersCleanup = () => {
+      window.removeEventListener('pointerdown', warmOnce);
+      window.removeEventListener('keydown', warmOnce);
+    };
+  }
+
+  private unbindWarmListeners(): void {
+    if (this.warmListenersCleanup) {
+      this.warmListenersCleanup();
+      this.warmListenersCleanup = null;
+    }
+  }
+
+  private syncMasterGain(vol: number): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const safeVol = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0));
+    const now = this.ctx.currentTime;
+    const param = this.masterGain.gain;
+    try {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(safeVol, now);
+    } catch {
+      try {
+        param.value = safeVol;
+      } catch {
+        // Ignore closed AudioParam errors
+      }
+    }
   }
 
   private bindVolumeListener(): void {
@@ -159,12 +201,14 @@ class PixelFxAudioEngine {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       if (typeof detail === 'number' && Number.isFinite(detail)) {
         this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
+        this.syncMasterGain(this.cachedSfxVolume);
         return;
       }
       try {
         const v = soundEngine.getEffectiveSfxVolume();
         if (Number.isFinite(v)) {
           this.cachedSfxVolume = Math.max(0, Math.min(1, v));
+          this.syncMasterGain(this.cachedSfxVolume);
         }
       } catch {
         // Ignore if soundEngine is unavailable
@@ -221,6 +265,7 @@ class PixelFxAudioEngine {
     this.bindVisibilityListener();
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.masterGain = null;
       this.warmFilter = null;
       this.activeVoices = 0;
       this.hiddenSuspendedCtx = false;
@@ -241,13 +286,17 @@ class PixelFxAudioEngine {
         }
       }
       try {
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), ctx.currentTime);
+        masterGain.connect(ctx.destination);
         // Warm analog low-pass bus: removes shrill 3kHz-10kHz 8-bit fizz so combat SFX sit warmly below BGM
         const warmFilter = ctx.createBiquadFilter();
         warmFilter.type = 'lowpass';
         warmFilter.frequency.setValueAtTime(2050, ctx.currentTime);
         warmFilter.Q.setValueAtTime(0.65, ctx.currentTime);
-        warmFilter.connect(ctx.destination);
+        warmFilter.connect(masterGain);
         this.ctx = ctx;
+        this.masterGain = masterGain;
         this.warmFilter = warmFilter;
       } catch {
         try {
@@ -256,11 +305,15 @@ class PixelFxAudioEngine {
           // Ignore close errors
         }
         this.ctx = null;
+        this.masterGain = null;
         this.warmFilter = null;
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -304,12 +357,14 @@ class PixelFxAudioEngine {
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const retryAfter = this.retryAfterMs.get(id) ?? 0;
+    const retryAfter = this.retryAfterMs.get(id) ?? -Infinity;
     if (nowMs < retryAfter) return;
 
+    const gen = this.generation;
     this.loading.add(id);
     fetch(this.getAssetUrl(id))
       .then((res) => {
+        if (gen !== this.generation) return null;
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const contentType = (res.headers.get('content-type') ?? '').trim().toLowerCase();
         if (contentType.startsWith('text/html')) {
@@ -318,17 +373,20 @@ class PixelFxAudioEngine {
         return res.arrayBuffer();
       })
       .then((arr) => {
+        if (!arr || gen !== this.generation) return null;
         const ctx = this.ensureContext();
         if (!ctx) throw new Error('No AudioContext');
         return ctx.decodeAudioData(arr);
       })
       .then((decoded) => {
+        if (!decoded || gen !== this.generation) return;
         this.buffers.set(id, decoded);
         this.trimOffsets.set(id, this.computeTrimOffsetSec(decoded));
         this.failCounts.delete(id);
         this.retryAfterMs.delete(id);
       })
       .catch(() => {
+        if (gen !== this.generation) return;
         const nextFails = (this.failCounts.get(id) ?? 0) + 1;
         this.failCounts.set(id, nextFails);
         const backoffMs = nextFails >= 3 ? 30000 : 2500 * nextFails;
@@ -336,7 +394,9 @@ class PixelFxAudioEngine {
         this.retryAfterMs.set(id, failNow + backoffMs);
       })
       .finally(() => {
-        this.loading.delete(id);
+        if (gen === this.generation) {
+          this.loading.delete(id);
+        }
       });
   }
 
@@ -366,7 +426,7 @@ class PixelFxAudioEngine {
 
     const mix = SFX_MIX[id] ?? { gain: 0.34, cooldownMs: 80, detune: 0.05 };
     const nowMs = performance.now();
-    const prevMs = this.lastPlayedAt.get(id) ?? 0;
+    const prevMs = this.lastPlayedAt.get(id) ?? -Infinity;
     if (nowMs - prevMs < mix.cooldownMs) return false;
 
     // Trigger background warm-up on first interaction
@@ -384,6 +444,7 @@ class PixelFxAudioEngine {
 
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return false;
+    this.syncMasterGain(master);
 
     try {
       const src = ctx.createBufferSource();
@@ -395,7 +456,9 @@ class PixelFxAudioEngine {
 
       const gainNode = ctx.createGain();
       // Balanced slightly below BGM so repeated combat effects remain warm, dark & non-fatiguing
-      const targetGain = Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * master * volumeMultiplier));
+      const targetGain = this.masterGain
+        ? Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * volumeMultiplier))
+        : Math.min(0.36, Math.max(0.008, mix.gain * 0.44 * master * volumeMultiplier));
       const trimOffset = this.trimOffsets.get(id) ?? 0;
       const now = ctx.currentTime;
       if (trimOffset > 0.002) {
@@ -406,7 +469,7 @@ class PixelFxAudioEngine {
       }
 
       src.connect(gainNode);
-      gainNode.connect(this.warmFilter ?? ctx.destination);
+      gainNode.connect(this.warmFilter ?? this.masterGain ?? ctx.destination);
 
       src.onended = () => {
         this.activeVoices = Math.max(0, this.activeVoices - 1);
@@ -429,11 +492,14 @@ class PixelFxAudioEngine {
 
   /** Releases listeners, cached buffers, and closes the AudioContext cleanly. */
   public dispose(): void {
+    this.generation += 1;
+    this.unbindWarmListeners();
     if (this.volumeListenerCleanup) {
       this.volumeListenerCleanup();
       this.volumeListenerCleanup = null;
     }
     this.volumeListenerBound = false;
+    this.cachedSfxVolume = null;
     if (this.visibilityCleanup) {
       this.visibilityCleanup();
       this.visibilityCleanup = null;
@@ -455,6 +521,14 @@ class PixelFxAudioEngine {
       }
       this.warmFilter = null;
     }
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.masterGain = null;
+    }
     if (this.ctx) {
       const ctxToClose = this.ctx;
       this.ctx = null;
@@ -470,14 +544,3 @@ class PixelFxAudioEngine {
 }
 
 export const pixelfxAudio = new PixelFxAudioEngine();
-
-// Warm up core 8-bit OGG buffers automatically on first user gesture so combat SFX have 0ms latency!
-if (typeof window !== 'undefined') {
-  const warmOnce = () => {
-    pixelfxAudio.preloadCore();
-    window.removeEventListener('pointerdown', warmOnce);
-    window.removeEventListener('keydown', warmOnce);
-  };
-  window.addEventListener('pointerdown', warmOnce, { passive: true, once: true });
-  window.addEventListener('keydown', warmOnce, { passive: true, once: true });
-}

@@ -6,6 +6,7 @@
  */
 
 import {
+  KEYBINDS_CHANGED_EVENT,
   loadKeybinds,
   type InputCode,
   type KeybindMap,
@@ -685,6 +686,18 @@ class GamepadEngine {
 
   private handleStorageChange = (): void => {
     this.cachedKeybinds = null;
+    this.keybindsLoadedAt = 0;
+  };
+
+  private handleKeybindsChanged = (ev: Event): void => {
+    const detail = (ev as CustomEvent<KeybindMap> | undefined)?.detail;
+    if (detail && typeof detail === 'object') {
+      this.cachedKeybinds = detail;
+      this.keybindsLoadedAt = this.getNow();
+    } else {
+      this.cachedKeybinds = null;
+      this.keybindsLoadedAt = 0;
+    }
   };
 
   private stopSynthLoop(): void {
@@ -879,6 +892,7 @@ class GamepadEngine {
 
     if (!this.synthStorageBound) {
       window.addEventListener('storage', this.handleStorageChange);
+      window.addEventListener(KEYBINDS_CHANGED_EVENT, this.handleKeybindsChanged);
       this.synthStorageBound = true;
     }
 
@@ -904,6 +918,7 @@ class GamepadEngine {
 
     if (typeof window !== 'undefined' && this.synthStorageBound) {
       window.removeEventListener('storage', this.handleStorageChange);
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, this.handleKeybindsChanged);
       this.synthStorageBound = false;
     }
 

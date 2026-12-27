@@ -411,7 +411,11 @@ class InstanceAmbientAudioEngine {
       }
     }
 
-    if (this.isResumableState(this.ctx) && (this.userGestureSeen || allowCreateWithoutGesture)) {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      this.isResumableState(this.ctx) &&
+      (this.userGestureSeen || allowCreateWithoutGesture)
+    ) {
       this.ctx.resume().catch(() => {});
     }
 
@@ -475,7 +479,7 @@ class InstanceAmbientAudioEngine {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 
-    if (this.isResumableState(ctx)) {
+    if (!(typeof document !== 'undefined' && document.hidden) && this.isResumableState(ctx)) {
       ctx.resume().catch(() => {});
     }
 
@@ -532,6 +536,7 @@ class InstanceAmbientAudioEngine {
 
   public start(id: InstanceAmbientId, volumeScale?: number): void {
     this.bindVisibilityListener();
+    this.bindReloadAudioPrefsSync();
     if (typeof volumeScale === 'number' && Number.isFinite(volumeScale)) {
       this.volumeScale = clamp(volumeScale, 0, 1.5);
     }

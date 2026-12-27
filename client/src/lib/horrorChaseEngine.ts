@@ -170,8 +170,43 @@ export function createHorrorChaseState(): HorrorChaseState {
 // Zero-Latency Procedural Chase Audio (Roar, Proximity Heartbeat, Door Slam)
 // ----------------------------------------------------------------------------
 let chaseAudioCtx: AudioContext | null = null;
+let chaseMasterGain: GainNode | null = null;
 let chaseHiddenSuspended = false;
 let chaseVisibilityCleanup: (() => void) | null = null;
+let chaseVolumeListenerCleanup: (() => void) | null = null;
+
+function syncChaseMasterGain(vol: number): void {
+  if (!chaseAudioCtx || !chaseMasterGain || chaseAudioCtx.state === 'closed') return;
+  const safeVol = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0));
+  const now = chaseAudioCtx.currentTime;
+  const param = chaseMasterGain.gain;
+  try {
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(safeVol, now);
+  } catch {
+    try {
+      param.value = safeVol;
+    } catch {
+      // Ignore closed AudioParam errors
+    }
+  }
+}
+
+function bindChaseVolumeListener(): void {
+  if (typeof window === 'undefined' || chaseVolumeListenerCleanup) return;
+  const onVolumeChanged = (ev: Event) => {
+    const detail = (ev as CustomEvent<number> | undefined)?.detail;
+    const vol =
+      typeof detail === 'number' && Number.isFinite(detail)
+        ? Math.max(0, Math.min(1, detail))
+        : Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
+    syncChaseMasterGain(vol);
+  };
+  window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+  chaseVolumeListenerCleanup = () => {
+    window.removeEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+  };
+}
 
 function bindChaseVisibilityListener(): void {
   if (typeof document === 'undefined' || chaseVisibilityCleanup) return;
@@ -203,11 +238,14 @@ function bindChaseVisibilityListener(): void {
 
 function getChaseAudioCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+  const effVol = Math.max(0, Math.min(1, soundEngine.getEffectiveSfxVolume()));
+  if (effVol <= 0.001) return null;
   bindChaseVisibilityListener();
+  bindChaseVolumeListener();
   try {
     if (chaseAudioCtx && chaseAudioCtx.state === 'closed') {
       chaseAudioCtx = null;
+      chaseMasterGain = null;
       chaseHiddenSuspended = false;
     }
     if (!chaseAudioCtx) {
@@ -215,11 +253,19 @@ function getChaseAudioCtx(): AudioContext | null {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
-      chaseAudioCtx = new AC();
+      const ctx = new AC();
+      const masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(effVol, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+      chaseAudioCtx = ctx;
+      chaseMasterGain = masterGain;
+    } else {
+      syncChaseMasterGain(effVol);
     }
     if (
-      chaseAudioCtx.state === 'suspended' ||
-      (chaseAudioCtx.state as string) === 'interrupted'
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (chaseAudioCtx.state === 'suspended' ||
+        (chaseAudioCtx.state as string) === 'interrupted')
     ) {
       chaseAudioCtx.resume().catch(() => {});
     }
@@ -229,13 +275,25 @@ function getChaseAudioCtx(): AudioContext | null {
   }
 }
 
-/** Releases visibility listener and closes the horror chase AudioContext. */
+/** Releases listeners, master bus, and closes the horror chase AudioContext. */
 export function disposeHorrorChaseAudio(): void {
+  if (chaseVolumeListenerCleanup) {
+    chaseVolumeListenerCleanup();
+    chaseVolumeListenerCleanup = null;
+  }
   if (chaseVisibilityCleanup) {
     chaseVisibilityCleanup();
     chaseVisibilityCleanup = null;
   }
   chaseHiddenSuspended = false;
+  if (chaseMasterGain) {
+    try {
+      chaseMasterGain.disconnect();
+    } catch {
+      // Ignore teardown errors
+    }
+    chaseMasterGain = null;
+  }
   if (chaseAudioCtx) {
     const ctxToClose = chaseAudioCtx;
     chaseAudioCtx = null;
@@ -274,6 +332,8 @@ export function playMonsterSpawnRoar(): void {
   if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
+    const dest = chaseMasterGain ?? ctx.destination;
+    const scale = chaseMasterGain ? 1 : vol;
 
     // Waveshaper for raw monstrous vocal grit
     const shaper = ctx.createWaveShaper();
@@ -285,10 +345,10 @@ export function playMonsterSpawnRoar(): void {
     shaper.curve = curve;
 
     const master = ctx.createGain();
-    master.gain.setValueAtTime(vol * 0.48, now);
+    master.gain.setValueAtTime(scale * 0.48, now);
     master.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
     shaper.connect(master);
-    master.connect(ctx.destination);
+    master.connect(dest);
 
     // FM growl carrier + modulator
     const mod = ctx.createOscillator();
@@ -336,11 +396,11 @@ export function playMonsterSpawnRoar(): void {
     bp.frequency.setValueAtTime(980, now);
     bp.Q.setValueAtTime(1.8, now);
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(vol * 0.28, now);
+    ng.gain.setValueAtTime(scale * 0.28, now);
     ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
     n.connect(bp);
     bp.connect(ng);
-    ng.connect(ctx.destination);
+    ng.connect(dest);
     disconnectChaseNodesOnEnded(n, [n, bp, ng]);
     n.start(now);
   } catch {
@@ -356,7 +416,9 @@ function playProximityHeartbeat(proximity: number): void {
   if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
-    const vol = baseVol * (0.26 + proximity * 0.36);
+    const dest = chaseMasterGain ?? ctx.destination;
+    const scale = chaseMasterGain ? 1 : baseVol;
+    const vol = scale * (0.26 + proximity * 0.36);
 
     for (let i = 0; i < 2; i++) {
       const offset = i === 0 ? 0 : 0.14;
@@ -370,7 +432,7 @@ function playProximityHeartbeat(proximity: number): void {
       g.gain.linearRampToValueAtTime(amp, now + offset + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.16);
       osc.connect(g);
-      g.connect(ctx.destination);
+      g.connect(dest);
       disconnectChaseNodesOnEnded(osc, [osc, g]);
       osc.start(now + offset);
       osc.stop(now + offset + 0.18);
@@ -388,16 +450,18 @@ export function playChaseEscapeSlam(): void {
   if (!ctx || ctx.state !== 'running') return;
   try {
     const now = ctx.currentTime;
+    const dest = chaseMasterGain ?? ctx.destination;
+    const scale = chaseMasterGain ? 1 : vol;
 
     const thud = ctx.createOscillator();
     const g = ctx.createGain();
     thud.type = 'triangle';
     thud.frequency.setValueAtTime(118, now);
     thud.frequency.exponentialRampToValueAtTime(34, now + 0.22);
-    g.gain.setValueAtTime(vol * 0.55, now);
+    g.gain.setValueAtTime(scale * 0.55, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
     thud.connect(g);
-    g.connect(ctx.destination);
+    g.connect(dest);
     disconnectChaseNodesOnEnded(thud, [thud, g]);
     thud.start(now);
     thud.stop(now + 0.28);
@@ -408,10 +472,10 @@ export function playChaseEscapeSlam(): void {
     click.type = 'square';
     click.frequency.setValueAtTime(840, now + 0.06);
     click.frequency.exponentialRampToValueAtTime(280, now + 0.11);
-    cg.gain.setValueAtTime(vol * 0.22, now + 0.06);
+    cg.gain.setValueAtTime(scale * 0.22, now + 0.06);
     cg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
     click.connect(cg);
-    cg.connect(ctx.destination);
+    cg.connect(dest);
     disconnectChaseNodesOnEnded(click, [click, cg]);
     click.start(now + 0.06);
     click.stop(now + 0.13);

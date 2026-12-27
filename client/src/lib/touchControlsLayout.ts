@@ -311,10 +311,23 @@ export function clampControlCenterPx(
   const insets = normalizeSafeAreaInsets(safeArea);
   const halfW = widthPx * 0.5;
   const halfH = heightPx * 0.5;
-  const padLeft = Math.max(10, Math.min(vw * 0.3, halfW + 8 + insets.left));
-  const padRight = Math.max(10, Math.min(vw * 0.3, halfW + 8 + insets.right));
-  const padTop = Math.max(10, Math.min(vh * 0.3, halfH + 8 + insets.top));
-  const padBottom = Math.max(10, Math.min(vh * 0.3, halfH + 8 + insets.bottom));
+  let padLeft = Math.max(10, Math.min(vw * 0.45, halfW + 8 + insets.left));
+  let padRight = Math.max(10, Math.min(vw * 0.45, halfW + 8 + insets.right));
+  const maxTotalPadX = Math.max(20, vw - 24);
+  if (padLeft + padRight > maxTotalPadX) {
+    const ratio = maxTotalPadX / (padLeft + padRight);
+    padLeft *= ratio;
+    padRight *= ratio;
+  }
+
+  let padTop = Math.max(10, Math.min(vh * 0.45, halfH + 8 + insets.top));
+  let padBottom = Math.max(10, Math.min(vh * 0.45, halfH + 8 + insets.bottom));
+  const maxTotalPadY = Math.max(20, vh - 24);
+  if (padTop + padBottom > maxTotalPadY) {
+    const ratio = maxTotalPadY / (padTop + padBottom);
+    padTop *= ratio;
+    padBottom *= ratio;
+  }
   const clampedX = clampNumber(cx, padLeft, Math.max(padLeft, vw - padRight));
   const clampedY = clampNumber(cy, padTop, Math.max(padTop, vh - padBottom));
   return {

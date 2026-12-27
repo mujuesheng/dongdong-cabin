@@ -84,9 +84,12 @@ export type CommandActionId =
   | 'photo'
   | 'mural'
   | 'backup'
+  | 'settings'
+  | 'keybinds'
   | 'dailynews'
   | 'pomodoro'
   | 'csquiz'
+  | 'gaokao'
   | '3dview'
   | 'studio'
   | 'decorator'
@@ -177,11 +180,11 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   hotspring: {
     badge: '户外',
-    keywords: 'hotspring onsen sakura stargaze tea matcha lantern wenquan yinghua guanxing chating mocha shideng 温泉 樱花 泡澡 竹林 观星台 樱花茶亭 抹茶 石灯 户外',
+    keywords: 'hotspring onsen sakura stargaze tea matcha lantern wenquan yinghua guanxing chating mocha shideng paotang tangquan 温泉 泡汤 汤泉 樱花 泡澡 竹林 观星台 樱花茶亭 抹茶 石灯 户外',
   },
   market: {
     badge: '户外',
-    keywords: 'market night gacha ramen milktea arcade yeshi niudan niudanji lamian naicha jishi furui 夜市 福瑞 扭蛋 扭蛋机 手办 街机 拉面 奶茶 集市 户外',
+    keywords: 'market night gacha ramen milktea arcade tavern magic shop yeshi niudan niudanji lamian naicha jishi furui jiuguan mofapu 夜市 福瑞 扭蛋 扭蛋机 手办 街机 拉面 奶茶 集市 酒馆 魔法铺 户外',
   },
   zoo_plaza: {
     badge: '户外',
@@ -202,7 +205,7 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   arcade: {
     badge: '室内',
     keywords: EDITION.hasStudyFeatures
-      ? 'arcade hall cabinet pinball racer leetcode demidovich youyiting jiejiting dianwancheng dianwan saiche danzhu 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 力扣 室内'
+      ? 'arcade hall cabinet pinball racer gaokao leetcode demidovich youyiting jiejiting dianwancheng dianwan saiche danzhu jimidoweiqi likou 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 高考 吉米多维奇 力扣 室内'
       : 'arcade hall cabinet pinball racer youyiting jiejiting dianwancheng dianwan saiche danzhu 游艺厅 街机厅 像素游艺厅 电玩城 赛车 弹珠 牌桌 桌游 室内',
   },
   seaside: {
@@ -215,11 +218,11 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
   },
   dungeon: {
     badge: '地下',
-    keywords: 'dungeon roguelike boss hollow adventure dilao maoxian dixiacheng shuaguai zhongshen wujinta 地牢 肉鸽 冒险 刷怪 召唤 绒锋试炼 众神殿堂 神居 无尽塔 职业 地下城 战斗',
+    keywords: 'dungeon roguelike boss hollow adventure parkour training bossrush relic dilao maoxian dixiacheng shuaguai zhongshen wujinta paoku bachang chelunzhan yiwu 地牢 肉鸽 冒险 刷怪 召唤 绒锋试炼 跑酷 靶场 车轮战 遗物 boss 众神殿堂 神居 无尽塔 职业 地下城 战斗',
   },
   dorm: {
     badge: '地下',
-    keywords: 'dorm lyingflat tower defense ghost tangping menggui sushe tafang liemengzhe 躺平 躺平发育 猛鬼宿舍 宿舍 塔防 猎梦者 炮台 生存 地下',
+    keywords: 'dorm lyingflat tower defense ghost tangping menggui sushe tafang liemengzhe lingye qinshi fangxian 躺平 躺平发育 猛鬼宿舍 宿舍 寝室 灵夜 防线 塔防 猎梦者 炮台 生存 地下',
   },
   school: {
     badge: '副本',
@@ -309,8 +312,10 @@ const ZONE_EXTRA_KEYWORDS: Record<WorldZone, { badge: string; keywords: string }
 
 const ZONE_PRIMARY_ALIASES: Partial<Record<WorldZone, readonly string[]>> = {
   arcade: ['游艺厅', '像素游艺厅', '街机厅', '电玩城', 'youyiting', 'jiejiting'],
-  dorm: ['猛鬼', '猛鬼宿舍', '躺平', '躺平发育', 'menggui', 'tangping'],
-  tavern_interior: ['扭蛋', '扭蛋机', 'gacha', 'niudan', 'niudanji'],
+  dorm: ['猛鬼', '猛鬼宿舍', '躺平', '躺平发育', '灵夜', '寝室', '防线', 'menggui', 'tangping'],
+  hotspring: ['温泉', '泡汤', '汤泉', 'wenquan', 'paotang', 'tangquan'],
+  magic_shop_interior: ['魔法铺', '魔法商店', '星弦魔法铺', 'mofapu'],
+  tavern_interior: ['酒馆', '风语酒馆', '扭蛋', '扭蛋机', 'gacha', 'jiuguan', 'niudan', 'niudanji'],
 };
 
 const ZONE_ENTRIES: CommandEntry[] = WORLD_ZONES.map((z) => {
@@ -386,8 +391,11 @@ function resolveCommandIcon(entry: CommandEntry): PixelUiIconName {
     case 'photo': return 'camera';
     case 'mural': return 'decor';
     case 'backup': return 'backup';
+    case 'settings': return 'settings';
+    case 'keybinds': return 'keyboard';
     case 'pomodoro': return 'clock';
     case 'csquiz': return 'book';
+    case 'gaokao': return 'books';
     case 'studio': return 'dressup';
     case 'decorator': return 'decor';
     case 'map': return 'map';
@@ -411,7 +419,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
       : '查看今日主打游戏推荐、探险进度速报、每日打卡清单与小镇彩蛋',
     category: '特色玩法',
     badge: '日报',
-    keywords: 'daily news newspaper gazette zaobao ribao baozhi jinri daka 日报 早报 报纸 今日 推荐 打卡 精选 资讯',
+    primaryAliases: ['日报', '新闻', '头条', '鱼汛', 'ribao', 'xinwen', 'toutiao', 'yuxun'],
+    keywords: 'daily news newspaper gazette headline fishing forecast zaobao ribao baozhi jinri daka xinwen toutiao yuxun 日报 早报 报纸 新闻 头条 鱼汛 今日 推荐 打卡 精选 资讯',
   },
   {
     id: 'action:arcade',
@@ -436,7 +445,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
       'dianwanting',
     ],
     keywords: EDITION.hasStudyFeatures
-      ? 'arcade game hub cipher vault pinball bubble blackjack csquiz racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner youyiting dianwan dianwanting jieji xiaoyouxi 电玩 电玩厅 游艺厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌'
+      ? 'arcade game hub cipher vault pinball bubble blackjack gaokao csquiz demidovich leetcode100 racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner youyiting dianwan dianwanting jieji xiaoyouxi jimidoweiqi likou 电玩 电玩厅 游艺厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 刷题 高考 吉米多维奇 力扣 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌'
       : 'arcade game hub cipher vault pinball bubble blackjack racer monopoly landlord tetris snake breakout 2048 minesweeper gomoku mahjong archery rhythm invaders pacman 3d runner youyiting dianwan dianwanting jieji xiaoyouxi 电玩 电玩厅 游艺厅 街机 小游戏 密室 机关 解谜 激光 弹珠 弹珠台 泡泡龙 21点 赛车 大富翁 斗地主 骗子酒馆 麻将 俄罗斯方块 贪吃蛇 打砖块 扫雷 五子棋 射箭 音游 吃豆人 打地鼠 3D 跑酷 记忆翻牌',
   },
   {
@@ -465,7 +474,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '像素料理厨房',
     subtitle: '用农场作物与渔获烹饪 12 道绒谷美味像素料理',
     category: '特色玩法',
-    keywords: 'kitchen cook food recipe dish bento chufang liaoli zuofan pengren meishi caipu biandang 厨房 料理 做饭 烹饪 美食 菜谱 便当 铜锅 灶台 食材 餐厅 食物',
+    primaryAliases: ['厨房', '料理', '做菜', '下厨', '食谱', '做饭', 'chufang', 'zuocai', 'xiachu', 'shipu'],
+    keywords: 'kitchen cook food recipe dish bento chufang liaoli zuofan zuocai xiachu pengren meishi caipu shipu biandang 厨房 料理 做饭 做菜 下厨 烹饪 美食 菜谱 食谱 便当 铜锅 灶台 食材 餐厅 食物',
   },
   {
     id: 'action:pet',
@@ -492,7 +502,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '小镇立体点唱机',
     subtitle: '自由切换全镇场景专属 BGM 曲目与独立音量混音',
     category: '特色玩法',
-    keywords: 'jukebox bgm radio audio music sound dianchangji yinyue gequ yinliang yinxiao shezhi baizaoyin 点唱机 音乐 歌曲 歌单 播放 背景音乐 音量 音效 白噪音 设置 音响',
+    primaryAliases: ['点唱机', '黑胶', '电台', '唱片', '环境音', '雨声', '白噪音', 'jukebox', 'heijiao', 'diantai', 'yusheng'],
+    keywords: 'jukebox bgm radio vinyl record ambient rain audio music sound dianchangji heijiao diantai changpian huanjingyin yusheng yinyue gequ yinliang yinxiao baizaoyin 点唱机 黑胶 电台 唱片 环境音 雨声 音乐 歌曲 歌单 播放 背景音乐 音量 音效 白噪音 音响',
   },
   {
     id: 'action:fortune',
@@ -501,7 +512,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '每日神社抽签',
     subtitle: '每日一签测吉凶运势，领取幸运金币与今日运程签文',
     category: '特色玩法',
-    keywords: 'fortune draw luck daily shrine qiantong chouqian yunshi shenshe zhuanpan xingyun qifu yushenqian qiandao 签筒 抽签 御神签 签到 祝福 运势 神社 每日 签文 祈福 幸运 占卜 吉凶 转盘',
+    primaryAliases: ['抽签', '签筒', '大转盘', '抽奖', '上上签', 'fortune', 'chouqian', 'dazhuanpan', 'choujiang'],
+    keywords: 'fortune draw luck daily shrine wheel jackpot qiantong chouqian yunshi shenshe zhuanpan dazhuanpan choujiang shangshangqian xingyun qifu yushenqian qiandao 签筒 抽签 御神签 签到 祝福 运势 神社 每日 签文 祈福 幸运 占卜 吉凶 转盘 大转盘 抽奖 上上签',
   },
   {
     id: 'action:quests',
@@ -529,7 +541,7 @@ const ACTION_ENTRIES: CommandEntry[] = [
     subtitle: `查看 ${TOWN_ACHIEVEMENTS.length} 项全球成就（探索、垂钓、地牢、羁绊与 ${EDITION.hasStudyFeatures ? 29 : 25} 款街机）并一键领奖`,
     category: '特色玩法',
     badge: `${TOWN_ACHIEVEMENTS.length} 项`,
-    keywords: 'trophy achievement badge hall reward 45 chengjiu jiangbei rongyu xunzhang diantang tujian 成就 奖杯 荣誉 勋章 殿堂 图鉴 解锁 奖励 收集',
+    keywords: `trophy achievement badge hall reward ${TOWN_ACHIEVEMENTS.length} chengjiu jiangbei rongyu xunzhang diantang tujian 成就 奖杯 荣誉 勋章 殿堂 图鉴 解锁 奖励 收集`,
   },
   {
     id: 'action:passport',
@@ -538,7 +550,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: EDITION.isPureGame ? '福瑞小镇居民护照' : '东东小镇居民护照',
     subtitle: '佩戴专属居民称号、收藏区域印章与冒险履历档案卡',
     category: '特色玩法',
-    keywords: 'passport profile title stamp card huzhao jumin chenghao shouzhang dangan yinzhang qinyou jiban fanrong zhuxian xinwu jianshe 护照 手账 居民 称号 印章 亲友 羁绊 信物 繁荣 建设 主线 名片 档案 履历 身份',
+    primaryAliases: ['护照', '手账', '好感', '送礼', '六维', '羁绊', 'passport', 'huzhao', 'haogan', 'songli', 'liuwei'],
+    keywords: 'passport profile title stamp card affinity gift radar huzhao jumin chenghao shouzhang dangan yinzhang qinyou jiban haogan songli liuwei fanrong zhuxian xinwu jianshe 护照 手账 居民 称号 印章 亲友 羁绊 好感 送礼 六维 信物 繁荣 建设 主线 名片 档案 履历 身份',
   },
   {
     id: 'action:guestbook',
@@ -550,7 +563,19 @@ const ACTION_ENTRIES: CommandEntry[] = [
     keywords: 'guestbook message comment wall sign liuyan liuyanban liuyanqiang mingxinpian zhufu 留言 留言板 明信片 祝福 签名 涂鸦 访客 留言墙',
   },
 
-  // 学习与资料 (6)
+  // 学习与资料 (7)
+  {
+    id: 'action:gaokao',
+    kind: 'action',
+    actionId: 'gaokao',
+    title: '高考六科 · 零基础刷题学院',
+    subtitle: '数·物·化·生·英·语 6 科 85 讲速查卡 + 613 道母题精析（一数 / 黄夫人 / 一化 / 一生范式）',
+    category: '学习与资料',
+    badge: '6科·613题',
+    primaryAliases: ['高考', '高考六科', '刷题', '题库', '一数', 'gaokao', 'yishu', 'shuati'],
+    keywords:
+      'gaokao highschool study quiz exam math physics chemistry biology english chinese yishu huangfuren yihua yisheng demidovich leetcode jimidoweiqi likou shuati tiku 高考 六科 刷题 题库 一数 黄夫人 一化 一生 数学 物理 化学 生物 英语 语文 母题 速查卡 吉米多维奇 力扣',
+  },
   {
     id: 'action:csquiz',
     kind: 'action',
@@ -649,7 +674,52 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: '像素拍立得相馆',
     subtitle: '定格小镇此刻风景，套用复古拍立得相框与四季气候联动印章保存留念',
     category: '系统工具',
-    keywords: 'photo camera polaroid screenshot picture season paizhao pailide xiangguan xiangji jietu zhaopian 拍照 拍立得 相馆 截图 相机 相框 照片 留念 四季 印章',
+    primaryAliases: [
+      '拍照',
+      '拍立得',
+      '相馆',
+      '摄影',
+      '摄影棚',
+      '照相',
+      '照相馆',
+      '相册',
+      '合影',
+      '摆拍',
+      '暗房',
+      'photo',
+      'camera',
+      'sheying',
+      'sheyingpeng',
+      'zhaoxiang',
+      'zhaoxiangguan',
+      'xiangce',
+      'heying',
+      'baipai',
+      'anfang',
+    ],
+    keywords: 'photo camera polaroid screenshot picture studio album darkroom pose season paizhao pailide xiangguan xiangji jietu zhaopian sheying sheyingpeng zhaoxiang zhaoxiangguan xiangce heying baipai anfang 拍照 拍立得 相馆 摄影 摄影棚 照相 照相馆 相册 合影 摆拍 暗房 截图 相机 相框 照片 留念 四季 印章',
+  },
+  {
+    id: 'action:settings',
+    kind: 'action',
+    actionId: 'settings',
+    title: '系统设置',
+    subtitle: '调节 BGM / 音效音量、实时天色、画面显示与帧率偏好设置（快捷键 F1 / F2）',
+    category: '系统工具',
+    badge: 'F1/F2',
+    primaryAliases: ['系统设置', '设置', '游戏设置', '偏好设置', 'settings', 'shezhi', 'xitongshezhi'],
+    keywords: 'settings config options preferences volume audio display fps xitongshezhi shezhi youxishezhi yinliang xianshi 设置 系统设置 游戏设置 音量 显示 帧率 偏好 配置 选项',
+  },
+  {
+    id: 'action:keybinds',
+    kind: 'action',
+    actionId: 'keybinds',
+    title: '键位设置',
+    subtitle: '自定义地牢动作键位与一键切换 WASD / 方向键 / 右键冲刺预设方案',
+    category: '系统工具',
+    badge: '改键',
+    primaryAliases: ['键位设置', '键位', '改键', '按键设置', '键位绑定', 'keybinds', 'jianwei', 'gaijian'],
+    keywords: 'keybinds keybind controls hotkeys remap keyboard mouse jianwei jianweishezhi gaijian anjian kuaijiejian 键位 键位设置 键位绑定 改键 按键 快捷键 操作 预设 冲刺',
   },
   {
     id: 'action:backup',
@@ -658,7 +728,8 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: `${EDITION.isPureGame ? '全镇' : '全站'}存档备份与迁移舱`,
     subtitle: `一键导出 / 恢复${EDITION.isPureGame ? '全镇' : '全站'}角色、${TOWN_ACHIEVEMENTS.length} 项成就、蜜罐币、挂画与 ${EDITION.hasStudyFeatures ? 29 : 25} 款游戏存档 JSON`,
     category: '系统工具',
-    keywords: 'save backup export import json restore settings cundang beifen shezhi xitong daochu daoru qianyi 备份 存档 设置 系统设置 导出 导入 恢复 迁移 数据',
+    primaryAliases: ['存档', '备份', '云存档', '同步码', '存档槽', 'backup', 'cundang', 'yuncundang', 'tongbuma', 'cundangcao'],
+    keywords: 'save backup cloud sync code slot export import json restore cundang beifen yuncundang tongbuma cundangcao daochu daoru qianyi 备份 存档 云存档 同步码 存档槽 导出 导入 恢复 迁移 数据',
   },
   {
     id: 'action:mural',
@@ -676,11 +747,12 @@ const ACTION_ENTRIES: CommandEntry[] = [
     title: EDITION.isPureGame ? '福瑞小镇百科指南' : '东东小镇百科指南',
     subtitle: '全镇区域导览、快捷键操作说明与隐藏彩蛋速查手册',
     category: '系统工具',
-    keywords: 'guide help manual wiki tutorial shortcut settings zhinan gonglue baike bangzhu kuaijiejian shezhi caozuo 指南 攻略 帮助 百科 教程 说明书 操作 设置 快捷键',
+    keywords: 'guide help manual wiki tutorial shortcut zhinan gonglue baike bangzhu kuaijiejian caozuo 指南 攻略 帮助 百科 教程 说明书 操作 快捷键',
   },
 ];
 
 const STUDY_ONLY_ACTIONS: ReadonlySet<CommandActionId> = new Set([
+  'gaokao',
   'csquiz',
   'pomodoro',
   'route_resources',

@@ -626,6 +626,43 @@ function readArcadeBestChip(id: PixelArcadeIconId): string | null {
         const n = pickNum(readJson('dongdong_blackjack_best_v1'), ['handsWon']);
         return n > 0 ? `${Math.round(n)} 胜` : null;
       }
+      case 'gaokao': {
+        const rec = readJson('dongdong_gaokao_academy_v1') as Record<string, unknown> | null;
+        if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
+          const mastered = Array.isArray(rec.masteredQuestionIds)
+            ? rec.masteredQuestionIds.length
+            : 0;
+          const readCh = Array.isArray(rec.readChapterIds) ? rec.readChapterIds.length : 0;
+          if (mastered > 0) return `已掌握 ${mastered} 题`;
+          if (readCh > 0) return `已读 ${readCh} 讲`;
+        }
+        return null;
+      }
+      case 'demidovich': {
+        const rec = readJson('dongdong_demidovich_progress_v1') as Record<string, unknown> | null;
+        if (rec && typeof rec === 'object' && !Array.isArray(rec)) {
+          const records = rec.records;
+          if (records && typeof records === 'object' && !Array.isArray(records)) {
+            let passed = 0;
+            for (const entry of Object.values(records as Record<string, unknown>)) {
+              if (
+                entry &&
+                typeof entry === 'object' &&
+                (entry as { passed?: unknown }).passed === true
+              ) {
+                passed += 1;
+              }
+            }
+            if (passed > 0) return `已通 ${passed}/60`;
+          }
+        }
+        return null;
+      }
+      case 'leetcode100': {
+        const rec = readJson('dongdong_lc100_save_v1') as Record<string, unknown> | null;
+        const solved = Array.isArray(rec?.solvedIds) ? rec.solvedIds.length : 0;
+        return solved > 0 ? `已 AC ${solved}/100` : null;
+      }
       case 'csquiz': {
         const n = pickNum(readJson('dongdong_csquiz_best_v1'), ['bestScore']);
         return n > 0 ? `最高 ${Math.round(n)}` : null;

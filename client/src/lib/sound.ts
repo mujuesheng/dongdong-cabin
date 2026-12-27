@@ -26,6 +26,7 @@ class PixelSoundEngine {
   private bgmTimer: number | null = null;
   private bgmStep = 0;
   private bgmPausedByVisibility = false;
+  private ctxSuspendedByVisibility = false;
   private sfxVolume = DEFAULT_SFX_VOLUME;
   private sfxMuted = false;
   private bgmVolume = DEFAULT_BGM_VOLUME;
@@ -95,7 +96,35 @@ class PixelSoundEngine {
             this.smoothGainTo(this.bgmGain.gain, 0.0001, 0.032);
           }
         }
+        if (this.ctx && this.ctx.state === 'running') {
+          this.ctxSuspendedByVisibility = true;
+          try {
+            const res = this.ctx.suspend();
+            if (res && typeof res.catch === 'function') {
+              res.catch(() => {});
+            }
+          } catch {
+            // Ignore suspend errors
+          }
+        }
         return;
+      }
+      if (this.ctxSuspendedByVisibility) {
+        this.ctxSuspendedByVisibility = false;
+        if (
+          this.ctx &&
+          (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') &&
+          (this.isAudible() || this.isBgmAudible())
+        ) {
+          try {
+            const res = this.ctx.resume();
+            if (res && typeof res.catch === 'function') {
+              res.catch(() => {});
+            }
+          } catch {
+            // Ignore autoplay lock errors
+          }
+        }
       }
       if (!this.bgmPausedByVisibility) return;
       this.bgmPausedByVisibility = false;
@@ -390,6 +419,7 @@ class PixelSoundEngine {
       this.masterGain = null;
       this.bgmGain = null;
       this.noiseBuffer = null;
+      this.ctxSuspendedByVisibility = false;
     }
     if (!this.ctx) {
       let AudioCtx: typeof AudioContext | undefined;
@@ -434,7 +464,10 @@ class PixelSoundEngine {
         return null;
       }
     }
-    if (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted') {
+    if (
+      !(typeof document !== 'undefined' && document.hidden) &&
+      (this.ctx.state === 'suspended' || (this.ctx.state as string) === 'interrupted')
+    ) {
       try {
         const res = this.ctx.resume();
         if (res && typeof res.catch === 'function') {
@@ -1247,6 +1280,7 @@ class PixelSoundEngine {
       this.visibilityCleanup();
       this.visibilityCleanup = null;
     }
+    this.ctxSuspendedByVisibility = false;
     if (this.bgmPrefsCleanup) {
       this.bgmPrefsCleanup();
       this.bgmPrefsCleanup = null;

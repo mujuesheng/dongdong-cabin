@@ -318,7 +318,7 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     title: '躺平发育·猛鬼宿舍',
     genre: '塔防 / 扮演鬼',
     difficulty: '经典 / 无尽 / 猎梦者模式',
-    desc: '抢宿舍关门躺平建 11 种炮台与电塔，或切换【猎梦者模式】亲自扮演猛鬼释放 Q/E/R 技能破门！',
+    desc: '抢宿舍关门躺平建 15 种防御建筑，或切换【猎梦者模式】亲自扮演猛鬼释放 Q/E/R 技能破门！',
     tip: '前两波先升床铺与铁门再补双炮台，蜜罐商店的永久开局金币升级性价比最高。',
     accentBg: 'bg-violet-100/90',
     accentBorder: 'border-violet-700/40',
@@ -559,6 +559,17 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     accentText: 'text-rose-900',
   },
   {
+    id: 'gaokao',
+    title: '高考六科·零基础学院',
+    genre: '6 科 85 讲 · 613 题',
+    difficulty: '数·物·化·生·英·语 全 6 科母题精析',
+    desc: '参考一数/黄夫人/一化/一生讲解范式！85 张名师速查卡、KaTeX 公式讲义与 613 道四段详解母题，首通即赢蜜罐币与章节满星宝箱！',
+    tip: '先浏览每章名师速查卡抓核心母题模型，再切分栏或专注模式刷题，连续首通可触发满星宝箱！',
+    accentBg: 'bg-emerald-100/90',
+    accentBorder: 'border-emerald-700/40',
+    accentText: 'text-emerald-900',
+  },
+  {
     id: 'csquiz',
     title: '东东计科·刷题像素擂台',
     genre: '100 道期末真题',
@@ -569,6 +580,28 @@ const FEATURED_ARCADE_GAMES: readonly FeaturedArcadeGame[] = [
     accentBorder: 'border-blue-700/40',
     accentText: 'text-blue-900',
     isCSQuiz: true,
+  },
+  {
+    id: 'demidovich',
+    title: '吉米多维奇·LaTeX刷题',
+    genre: '数学分析 · AI 评阅',
+    difficulty: '全 8 章 60 道经典名题 · ★1 → ★5',
+    desc: '实时 KaTeX 公式排版 + 24 键快捷公式键盘 + 本地 12 点符号数值等价校验 / 大模型 AI 深度批改！',
+    tip: '不定积分别忘写常数 + C，善用快捷公式键盘输入分数、积分与极限符号效率翻倍！',
+    accentBg: 'bg-amber-100/90',
+    accentBorder: 'border-amber-700/40',
+    accentText: 'text-amber-900',
+  },
+  {
+    id: 'leetcode100',
+    title: '力扣热题 100·在线刷题',
+    genre: '算法 · 在线判题',
+    difficulty: '全 15 大算法专题 100 题 · 简单 / 中等 / 困难',
+    desc: '独立 Web Worker 沙箱自动判题 + 300+ 测试用例 + JS/C++/Python 三语言官方题解与 AI 代码点评，首通 AC 即赢蜜罐币！',
+    tip: '先用暴力法跑通样例验证题意边界，再优化时间复杂度到 O(n) 或 O(n log n) 冲刺一次 AC！',
+    accentBg: 'bg-cyan-100/90',
+    accentBorder: 'border-cyan-700/40',
+    accentText: 'text-cyan-900',
   },
   {
     id: 'blackjack',
@@ -921,6 +954,70 @@ function readLiveNewspaperSnapshot(): LiveNewspaperSnapshot {
   };
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+    )
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.hidden ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      continue;
+    }
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 // ---------------------------------------------------------------------------
 // 7. Crisp Pixel SVG Masthead Emblem (shapeRendering="crispEdges", zero blur)
 // ---------------------------------------------------------------------------
@@ -950,7 +1047,7 @@ export function TownDailyNewsModal({
   const activeFeaturedPool = useMemo(
     () =>
       EDITION.isPureGame || !EDITION.hasStudyFeatures
-        ? FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz && g.id !== 'csquiz')
+        ? FEATURED_ARCADE_GAMES.filter((g) => !g.isCSQuiz && !ARCADE_STUDY_IDS.has(g.id))
         : FEATURED_ARCADE_GAMES,
     []
   );
@@ -1016,61 +1113,23 @@ export function TownDailyNewsModal({
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.defaultPrevented) return;
-      if (e.key === 'Escape') {
-        if (e.repeat) {
-          e.preventDefault();
-          return;
-        }
-        const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-        if (ownDialog) {
-          const getEffectiveZ = (el: HTMLElement): number => {
-            let cur: HTMLElement | null = el;
-            let outerZ = 0;
-            while (cur && cur !== document.body && cur !== document.documentElement) {
-              const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-              if (Number.isFinite(z)) outerZ = z;
-              cur = cur.parentElement;
-            }
-            return outerZ;
-          };
-          const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-            (el) =>
-              el.isConnected &&
-              !el.hidden &&
-              el.getAttribute('aria-hidden') !== 'true' &&
-              window.getComputedStyle(el).display !== 'none' &&
-              window.getComputedStyle(el).visibility !== 'hidden' &&
-              el.getClientRects().length > 0
-          );
-          if (dialogs.length > 1) {
-            let topDialog = dialogs[0];
-            let topZ = getEffectiveZ(topDialog);
-            for (let i = 1; i < dialogs.length; i += 1) {
-              const z = getEffectiveZ(dialogs[i]);
-              if (z >= topZ) {
-                topZ = z;
-                topDialog = dialogs[i];
-              }
-            }
-            if (topDialog !== ownDialog) return;
-          }
-        }
-        if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
-          e.preventDefault();
-          e.stopPropagation();
-          modalRef.current.removeAttribute('data-px-fullscreen');
-          const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          soundEngine.playClick();
-          window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
-          return;
-        }
+      if (e.defaultPrevented || e.repeat) return;
+      if (e.key !== 'Escape') return;
+      if (!isTopmostDialog(modalRef.current)) return;
+      if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();
+        modalRef.current.removeAttribute('data-px-fullscreen');
+        const fsBtn = modalRef.current.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
+        fsBtn?.setAttribute('aria-pressed', 'false');
         soundEngine.playClick();
-        onClose();
+        window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+        return;
       }
+      e.preventDefault();
+      e.stopPropagation();
+      soundEngine.playClick();
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -1181,12 +1240,19 @@ export function TownDailyNewsModal({
       aria-modal="true"
       aria-label={EDITION.isPureGame ? '福瑞小镇日报 · 今日精选' : '东东小镇日报 · 今日精选'}
       onMouseDown={(e) => {
-        backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
+        backdropDownRef.current =
+          e.button === 0 &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const shouldClose = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (shouldClose && e.target === e.currentTarget) {
+        if (
+          shouldClose &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           soundEngine.playClick();
           onClose();
         }

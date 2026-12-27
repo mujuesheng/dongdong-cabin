@@ -305,7 +305,12 @@ export class PixelFxManager {
     if (typeof document === 'undefined') return null;
     const key = `${w}x${h}`;
     const cached = this.bufferPool.get(key);
-    if (cached) return cached;
+    if (cached) {
+      // Refresh LRU recency so active FX sizes remain hot without reallocation
+      this.bufferPool.delete(key);
+      this.bufferPool.set(key, cached);
+      return cached;
+    }
 
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -322,8 +327,8 @@ export class PixelFxManager {
       canvas,
       ctx,
     };
-    // Cap pool map to 16 distinct sizes to keep memory tightly bounded
-    if (this.bufferPool.size >= 16) {
+    // Cap pool map to 48 distinct sizes (covers all 38+ distinct FX [w, h] sizes without thrashing)
+    if (this.bufferPool.size >= 48) {
       const oldestKey = this.bufferPool.keys().next().value;
       if (oldestKey !== undefined) {
         const evicted = this.bufferPool.get(oldestKey);

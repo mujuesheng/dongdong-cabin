@@ -5,7 +5,9 @@ import { EDITION } from '../lib/editionConfig';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
   loadGameSettings,
+  resolveEffectiveInputPromptStyle,
   updateGameSettings,
+  type EffectiveInputPromptStyle,
   type GameSettings,
   type InputPromptMode,
   type TypewriterSpeedMode,
@@ -18,8 +20,10 @@ import {
 } from '../lib/gamepadEngine';
 import {
   DUNGEON_ACTIONS,
+  KEYBINDS_CHANGED_EVENT,
   KEYBIND_PRESETS,
   applyKeybindPreset,
+  cloneKeybinds,
   detectKeybindConflicts,
   formatInputCode,
   loadKeybinds,
@@ -170,18 +174,72 @@ const UNIVERSAL_SHORTCUTS: ReadonlyArray<{
   { keys: 'Ctrl + K', label: '小镇快捷指令', icon: 'sparkle' },
 ];
 
-const GAMEPAD_GLYPH_LEGEND: ReadonlyArray<{
-  glyph: string;
-  label: string;
-  toneClass: string;
-}> = [
-  { glyph: 'A', label: '确认', toneClass: 'bg-[#1e6b52] text-[#faf6ee] border-[#175440]' },
-  { glyph: 'B', label: '返回', toneClass: 'bg-[#b83b3b] text-[#faf6ee] border-[#992f2f]' },
-  { glyph: 'X·Y', label: '互动', toneClass: 'bg-[#2f5d7c] text-[#faf6ee] border-[#234760]' },
-  { glyph: 'LB·RB', label: '切页', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
-  { glyph: '十字键', label: '导航', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
-  { glyph: 'Start', label: '菜单', toneClass: 'bg-[#fdf7ea] text-[#7a4d10] border-[#d8be90]' },
-];
+const PROMPT_STYLE_META: Record<
+  EffectiveInputPromptStyle,
+  {
+    title: string;
+    subtitle: string;
+    badge: string;
+    glyphs: ReadonlyArray<{
+      glyph: string;
+      label: string;
+      toneClass: string;
+    }>;
+  }
+> = {
+  keyboard: {
+    title: '键鼠按键图例',
+    subtitle: 'Keyboard & Mouse',
+    badge: '当前生效：键鼠',
+    glyphs: [
+      { glyph: 'Space', label: '确认/跳跃', toneClass: 'bg-[#1e6b52] text-[#faf6ee] border-[#175440]' },
+      { glyph: 'Esc', label: '返回/暂停', toneClass: 'bg-[#b83b3b] text-[#faf6ee] border-[#992f2f]' },
+      { glyph: 'E·F', label: '互动', toneClass: 'bg-[#2f5d7c] text-[#faf6ee] border-[#234760]' },
+      { glyph: '1-6·滚轮', label: '切武', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: 'WASD', label: '导航', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: 'Ctrl+K', label: '快捷指令', toneClass: 'bg-[#fdf7ea] text-[#7a4d10] border-[#d8be90]' },
+    ],
+  },
+  xbox: {
+    title: 'Xbox 手柄图例',
+    subtitle: 'Xbox Layout',
+    badge: '当前生效：Xbox',
+    glyphs: [
+      { glyph: 'A', label: '确认', toneClass: 'bg-[#1e6b52] text-[#faf6ee] border-[#175440]' },
+      { glyph: 'B', label: '返回', toneClass: 'bg-[#b83b3b] text-[#faf6ee] border-[#992f2f]' },
+      { glyph: 'X·Y', label: '互动', toneClass: 'bg-[#2f5d7c] text-[#faf6ee] border-[#234760]' },
+      { glyph: 'LB·RB', label: '切页', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: '十字键', label: '导航', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: 'Start', label: '菜单', toneClass: 'bg-[#fdf7ea] text-[#7a4d10] border-[#d8be90]' },
+    ],
+  },
+  playstation: {
+    title: 'PlayStation 手柄图例',
+    subtitle: 'DualSense Layout',
+    badge: '当前生效：PlayStation',
+    glyphs: [
+      { glyph: '×', label: '确认', toneClass: 'bg-[#2f5d7c] text-[#faf6ee] border-[#234760]' },
+      { glyph: '○', label: '返回', toneClass: 'bg-[#b83b3b] text-[#faf6ee] border-[#992f2f]' },
+      { glyph: '□·△', label: '互动', toneClass: 'bg-[#1e6b52] text-[#faf6ee] border-[#175440]' },
+      { glyph: 'L1·R1', label: '切页', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: '方向键', label: '导航', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: 'Options', label: '菜单', toneClass: 'bg-[#fdf7ea] text-[#7a4d10] border-[#d8be90]' },
+    ],
+  },
+  switch: {
+    title: 'Switch 手柄图例',
+    subtitle: 'Switch Layout',
+    badge: '当前生效：Switch',
+    glyphs: [
+      { glyph: 'B', label: '确认', toneClass: 'bg-[#1e6b52] text-[#faf6ee] border-[#175440]' },
+      { glyph: 'A', label: '返回', toneClass: 'bg-[#b83b3b] text-[#faf6ee] border-[#992f2f]' },
+      { glyph: 'Y·X', label: '互动', toneClass: 'bg-[#2f5d7c] text-[#faf6ee] border-[#234760]' },
+      { glyph: 'L·R', label: '切页', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: '十字键', label: '导航', toneClass: 'bg-[#f1eadc] text-[#1f1b16] border-[#cfc4b0]' },
+      { glyph: '+', label: '菜单', toneClass: 'bg-[#fdf7ea] text-[#7a4d10] border-[#d8be90]' },
+    ],
+  },
+};
 
 const ACTION_SHORT_LABEL_MAP: Record<DungeonActionId, string> =
   DUNGEON_ACTIONS.reduce(
@@ -229,28 +287,45 @@ function formatKeybindConflictSummary(conflicts: KeybindConflict[]): string {
     .join('；');
 }
 
-function GamepadGlyphLegendStrip() {
+function GamepadGlyphLegendStrip({
+  effectiveStyle,
+  inputPromptMode,
+}: {
+  effectiveStyle: EffectiveInputPromptStyle;
+  inputPromptMode: InputPromptMode;
+}) {
+  const styleMeta = PROMPT_STYLE_META[effectiveStyle];
   return (
     <div
-      aria-label="手柄按键图例"
+      aria-label="按键提示图例"
+      data-prompt-style={effectiveStyle}
       className="border border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2.5"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1f1b16]">
-          <PixelUiIcon name="gamepad" size={13} />
-          <span>手柄按键图例</span>
+          <PixelUiIcon
+            name={effectiveStyle === 'keyboard' ? 'keyboard' : 'gamepad'}
+            size={13}
+          />
+          <span>{styleMeta.title}</span>
           <span className="font-mono text-[11px] font-medium text-[#786c5c]">
-            Gamepad Legend
+            {styleMeta.subtitle}
           </span>
         </div>
-        <span className="text-[11px] text-[#6b6052]">
-          即插即用 · 支持 Xbox / DualSense / Switch
+        <span className="inline-flex items-center gap-1.5 text-[11px]">
+          <span className="border border-[#b7d8c9] bg-[#e6f2ec] px-1.5 py-0.5 font-semibold text-[#175440]">
+            {styleMeta.badge}
+            {inputPromptMode === 'auto' ? '（自动）' : ''}
+          </span>
+          <span className="hidden text-[#6b6052] sm:inline">
+            支持键鼠 / Xbox / DualSense / Switch
+          </span>
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {GAMEPAD_GLYPH_LEGEND.map((item) => (
+        {styleMeta.glyphs.map((item) => (
           <div
-            key={item.glyph}
+            key={`${effectiveStyle}-${item.glyph}`}
             className="inline-flex items-center gap-1.5 border border-[#dfd6c5] bg-[#fffdf8] px-2 py-1"
           >
             <kbd
@@ -318,7 +393,7 @@ const UNIFIED_CONTROLS_TABLE: ReadonlyArray<{
   },
   {
     action: '切换武器 / 剧情回看',
-    keyboard: 'Q / E / 1-6',
+    keyboard: '1-6 / 滚轮 / L',
     xbox: 'LB / RB',
     playstation: 'L1 / R1',
   },
@@ -522,6 +597,11 @@ export function GameSettingsModal({
       setGameSettings(detail ?? loadGameSettings());
     };
 
+    const onKeybindsChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<KeybindMap> | undefined)?.detail;
+      setKeybinds(detail ? cloneKeybinds(detail) : loadKeybinds());
+    };
+
     const onStorageChange = (ev: StorageEvent) => {
       if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
         setKeybinds(loadKeybinds());
@@ -530,6 +610,7 @@ export function GameSettingsModal({
 
     window.addEventListener('dongdong:sfx-volume-changed', onSfxChange);
     window.addEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+    window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
     window.addEventListener('storage', onStorageChange);
 
     return () => {
@@ -538,6 +619,7 @@ export function GameSettingsModal({
       unsubFullscreen();
       window.removeEventListener('dongdong:sfx-volume-changed', onSfxChange);
       window.removeEventListener(GAME_SETTINGS_CHANGED_EVENT, onSettingsChange);
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChange);
       window.removeEventListener('storage', onStorageChange);
     };
   }, [open]);
@@ -642,11 +724,11 @@ export function GameSettingsModal({
       worldBgmEngine.unlock();
       worldBgmEngine.setAmbienceVolume(clamped);
       setAmbienceVolume(clamped);
-      if (clamped > 0 && bgmStatus.muted) {
+      if (clamped > 0 && bgmStatus.muted && bgmStatus.ambience !== 'off') {
         worldBgmEngine.setMuted(false);
       }
     },
-    [bgmStatus.muted],
+    [bgmStatus.muted, bgmStatus.ambience],
   );
 
   const handleSelectAmbience = useCallback(
@@ -740,6 +822,17 @@ export function GameSettingsModal({
   const activeInputPromptMeta =
     INPUT_PROMPT_OPTIONS.find((opt) => opt.id === gameSettings.inputPromptMode) ??
     INPUT_PROMPT_OPTIONS[0];
+  const effectiveInputPromptStyle = resolveEffectiveInputPromptStyle(
+    gameSettings,
+    gamepadInfo.connected,
+    gamepadInfo.layout,
+  );
+  const activeControlsColumn: 'keyboard' | 'xbox' | 'playstation' =
+    effectiveInputPromptStyle === 'keyboard'
+      ? 'keyboard'
+      : effectiveInputPromptStyle === 'playstation'
+      ? 'playstation'
+      : 'xbox';
 
   return (
     <div
@@ -1228,7 +1321,9 @@ export function GameSettingsModal({
                               按键提示风格
                             </span>
                             <span className="text-xs font-medium text-[#8c5a14]">
-                              {activeInputPromptMeta.label}
+                              {gameSettings.inputPromptMode === 'auto'
+                                ? `${activeInputPromptMeta.label} · ${PROMPT_STYLE_META[effectiveInputPromptStyle].badge}`
+                                : activeInputPromptMeta.label}
                             </span>
                           </div>
                           <div className="mt-0.5 text-xs text-[#6b6052]">
@@ -1351,7 +1446,10 @@ export function GameSettingsModal({
                     </div>
 
                     {/* Compact High-Contrast Gamepad Glyph Legend */}
-                    <GamepadGlyphLegendStrip />
+                    <GamepadGlyphLegendStrip
+                      effectiveStyle={effectiveInputPromptStyle}
+                      inputPromptMode={gameSettings.inputPromptMode}
+                    />
 
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                       <button
@@ -1447,40 +1545,128 @@ export function GameSettingsModal({
                       </span>
                     </div>
 
-                    <GamepadGlyphLegendStrip />
+                    <GamepadGlyphLegendStrip
+                      effectiveStyle={effectiveInputPromptStyle}
+                      inputPromptMode={gameSettings.inputPromptMode}
+                    />
 
-                    <div className="overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8]">
+                    <div
+                      data-effective-prompt-style={effectiveInputPromptStyle}
+                      data-active-controls-column={activeControlsColumn}
+                      className="overflow-x-auto border border-[#dfd6c5] bg-[#fffdf8]"
+                    >
                       <table className="w-full border-collapse text-left text-xs">
                         <thead>
                           <tr className="border-b border-[#dfd6c5] bg-[#f1eadc] text-[#1f1b16]">
                             <th className="px-3.5 py-2.5 font-semibold">操作功能</th>
-                            <th className="px-3.5 py-2.5 font-semibold">键鼠操作</th>
-                            <th className="px-3.5 py-2.5 font-semibold">Xbox</th>
-                            <th className="px-3.5 py-2.5 font-semibold">PlayStation</th>
+                            <th
+                              data-active-column={
+                                activeControlsColumn === 'keyboard' ? 'true' : undefined
+                              }
+                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
+                                activeControlsColumn === 'keyboard'
+                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                  : ''
+                              }`}
+                            >
+                              <span>键鼠操作</span>
+                              {activeControlsColumn === 'keyboard' && (
+                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                  当前
+                                </span>
+                              )}
+                            </th>
+                            <th
+                              data-active-column={
+                                activeControlsColumn === 'xbox' ? 'true' : undefined
+                              }
+                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
+                                activeControlsColumn === 'xbox'
+                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                  : ''
+                              }`}
+                            >
+                              <span>
+                                {effectiveInputPromptStyle === 'switch'
+                                  ? 'Xbox / Switch'
+                                  : 'Xbox'}
+                              </span>
+                              {activeControlsColumn === 'xbox' && (
+                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                  当前
+                                </span>
+                              )}
+                            </th>
+                            <th
+                              data-active-column={
+                                activeControlsColumn === 'playstation' ? 'true' : undefined
+                              }
+                              className={`px-3.5 py-2.5 font-semibold transition-colors ${
+                                activeControlsColumn === 'playstation'
+                                  ? 'border-x border-[#b7d8c9] border-b-2 border-b-[#1e6b52] bg-[#e6f2ec] text-[#175440]'
+                                  : ''
+                              }`}
+                            >
+                              <span>PlayStation</span>
+                              {activeControlsColumn === 'playstation' && (
+                                <span className="ml-1.5 inline-block bg-[#1e6b52] px-1 py-0.5 text-[10px] leading-none font-semibold text-[#faf6ee]">
+                                  当前
+                                </span>
+                              )}
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#ebe3d5]">
-                          {UNIFIED_CONTROLS_TABLE.map((row, idx) => (
-                            <tr
-                              key={row.action}
-                              className={
-                                idx % 2 === 1 ? 'bg-[#faf6ee]' : 'bg-[#fffdf8]'
-                              }
-                            >
-                              <td className="px-3.5 py-2 font-medium text-[#1f1b16]">
-                                {row.action}
-                              </td>
-                              <td className="px-3.5 py-2 font-mono text-xs text-[#4a4238]">
-                                {row.keyboard}
-                              </td>
-                              <td className="px-3.5 py-2 font-mono text-xs font-medium text-[#1e6b52]">
-                                {row.xbox}
-                              </td>
-                              <td className="px-3.5 py-2 font-mono text-xs font-medium text-[#2f5d7c]">
-                                {row.playstation}
-                              </td>
-                            </tr>
-                          ))}
+                          {UNIFIED_CONTROLS_TABLE.map((row, idx) => {
+                            const isOdd = idx % 2 === 1;
+                            const activeCellBg = isOdd ? 'bg-[#e6f2ec]' : 'bg-[#eef6f1]';
+                            return (
+                              <tr
+                                key={row.action}
+                                className={isOdd ? 'bg-[#faf6ee]' : 'bg-[#fffdf8]'}
+                              >
+                                <td className="px-3.5 py-2 font-medium text-[#1f1b16]">
+                                  {row.action}
+                                </td>
+                                <td
+                                  data-active-column={
+                                    activeControlsColumn === 'keyboard' ? 'true' : undefined
+                                  }
+                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    activeControlsColumn === 'keyboard'
+                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                      : 'text-[#4a4238]'
+                                  }`}
+                                >
+                                  {row.keyboard}
+                                </td>
+                                <td
+                                  data-active-column={
+                                    activeControlsColumn === 'xbox' ? 'true' : undefined
+                                  }
+                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    activeControlsColumn === 'xbox'
+                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                      : 'font-medium text-[#1e6b52]'
+                                  }`}
+                                >
+                                  {row.xbox}
+                                </td>
+                                <td
+                                  data-active-column={
+                                    activeControlsColumn === 'playstation' ? 'true' : undefined
+                                  }
+                                  className={`px-3.5 py-2 font-mono text-xs transition-colors ${
+                                    activeControlsColumn === 'playstation'
+                                      ? `${activeCellBg} border-x border-[#cfe3d8] font-semibold text-[#175440]`
+                                      : 'font-medium text-[#2f5d7c]'
+                                  }`}
+                                >
+                                  {row.playstation}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

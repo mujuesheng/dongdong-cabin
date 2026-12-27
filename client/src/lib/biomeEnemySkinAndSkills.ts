@@ -1942,6 +1942,12 @@ export function updateBiomeEnemySignatureSkill(params: BiomeSkillUpdateParams): 
     return;
   }
 
+  // Defer signature skills while enemy is mid-telegraph or mid-attack so active AI timers are never clobbered
+  if (en.aiState !== 'patrol' && en.aiState !== 'recover') {
+    en.biomeSkillTimer = 240;
+    return;
+  }
+
   const { skill, projColor, projKind, bulletCount, bulletSpeed } = spec.combat;
   const accent = spec.skin.accent;
   const glow = spec.skin.glow;

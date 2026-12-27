@@ -39,7 +39,12 @@ import {
   subscribeGamepadFrame,
   type GamepadLayout,
 } from '../lib/gamepadEngine';
-import { loadKeybinds, saveKeybinds, type KeybindMap } from '../lib/keybinds';
+import {
+  KEYBINDS_CHANGED_EVENT,
+  loadKeybinds,
+  saveKeybinds,
+  type KeybindMap,
+} from '../lib/keybinds';
 import {
   GAME_SETTINGS_CHANGED_EVENT,
   invalidateGameSettingsCache,
@@ -631,6 +636,18 @@ export function CabinPage() {
   const [keybindsOpen, setKeybindsOpen] = useState(false);
   const [dungeonKeybinds, setDungeonKeybinds] = useState<KeybindMap>(() => loadKeybinds());
 
+  useEffect(() => {
+    const syncKeybinds = () => {
+      setDungeonKeybinds(loadKeybinds());
+    };
+    window.addEventListener(KEYBINDS_CHANGED_EVENT, syncKeybinds);
+    window.addEventListener('storage', syncKeybinds);
+    return () => {
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, syncKeybinds);
+      window.removeEventListener('storage', syncKeybinds);
+    };
+  }, []);
+
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<'character' | 'pet'>('character');
   const [decoratorOpen, setDecoratorOpen] = useState(false);
@@ -974,14 +991,23 @@ export function CabinPage() {
           target.tagName === 'TEXTAREA' ||
           target.tagName === 'SELECT' ||
           target.isContentEditable);
-      if (e.key === 'F2' && !isTyping && !keybindsOpen) {
+      const hasExternalKeybindDialog =
+        typeof document !== 'undefined' &&
+        Boolean(document.querySelector('[aria-labelledby="keybind-settings-title"]'));
+      if (e.key === 'F2' && !isTyping && !keybindsOpen && !hasExternalKeybindDialog) {
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
         return;
       }
       if (showTitleScreen) return;
-      if (e.key === 'F1' && !isTyping && !keybindsOpen && !FULLSCREEN_MINIGAME_ZONES.has(zone)) {
+      if (
+        e.key === 'F1' &&
+        !isTyping &&
+        !keybindsOpen &&
+        !hasExternalKeybindDialog &&
+        !FULLSCREEN_MINIGAME_ZONES.has(zone)
+      ) {
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
@@ -1181,9 +1207,12 @@ export function CabinPage() {
       case 'photo': openPhotoStudio(null, EDITION.appTitle); break;
       case 'mural': setMuralOpen(true); break;
       case 'backup': setBackupOpen(true); break;
+      case 'settings': setShowGameSettings(true); break;
+      case 'keybinds': setKeybindsOpen(true); break;
       case 'dailynews': setDailyNewsOpen(true); break;
       case 'pomodoro': if (EDITION.hasStudyFeatures) setPomodoroOpen(true); break;
       case 'csquiz': if (EDITION.hasStudyFeatures) setCsQuizOpen(true); break;
+      case 'gaokao': if (EDITION.hasStudyFeatures) setGaokaoAcademyOpen(true); break;
       case '3dview': open3DViewer('avatar'); break;
       case 'studio': openStudio('character'); break;
       case 'decorator': setDecoratorOpen(true); break;

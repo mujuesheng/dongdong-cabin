@@ -9,7 +9,7 @@
 import { EDITION, requestDesktopAppQuit } from './editionConfig';
 import { invalidateGameSettingsCache } from './gameSettings';
 import { invalidateCustomMuralCache } from './pixelMural';
-import { hasAnyPopulatedSaveSlot } from './saveSlotManager';
+import { getActiveSaveSlotMeta, hasAnyPopulatedSaveSlot } from './saveSlotManager';
 import {
   applyCompactSyncData,
   exportCompactSyncCode,
@@ -391,7 +391,8 @@ export async function pushSteamCloudBackup(
     return false;
   }
 
-  if (!opts?.forceEmpty && !hasAnyPopulatedSaveSlot()) {
+  const allowEmpty = Boolean(opts?.forceEmpty) && !prepareQuitDispatching;
+  if (!allowEmpty && (getActiveSaveSlotMeta().empty || !hasAnyPopulatedSaveSlot())) {
     lastSteamCloudError = 'EMPTY_INSTALL';
     return false;
   }
@@ -401,8 +402,8 @@ export async function pushSteamCloudBackup(
   let opPromise!: Promise<boolean>;
   opPromise = (async () => {
     try {
-      const { code } = await exportCompactSyncCode();
-      if (!code) {
+      const { code, keyCount } = await exportCompactSyncCode();
+      if (!code || (!allowEmpty && keyCount === 0)) {
         lastSteamCloudError = 'EMPTY_INSTALL';
         return false;
       }

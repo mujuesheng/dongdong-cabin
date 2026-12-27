@@ -16,7 +16,7 @@ import { invalidateGameSettingsCache } from './gameSettings';
 import { instanceAmbientAudio } from './instanceAmbientAudio';
 import { lyingFlatBgm } from './lyingFlatBgm';
 import { invalidateCustomMuralCache } from './pixelMural';
-import { isManagedSaveKey } from '../utils/saveIntegrity';
+import { findCorruptedJsonEntries, isManagedSaveKey } from '../utils/saveIntegrity';
 import { saveActiveSlotSnapshot, SLOT_PRESERVED_PREF_KEYS } from './saveSlotManager';
 import { soundEngine } from './sound';
 import { worldBgmEngine } from './worldBgm';
@@ -75,6 +75,9 @@ const EXCLUDED_SECRET_KEYS: ReadonlySet<string> = new Set([
 export const DEVICE_CALIBRATED_PREF_KEYS: ReadonlySet<string> = new Set([
   'dongdong_rhythm_offset_ms_v1',
   'dongdong_touch_controls_layout_v1',
+  'dongdong_touch_controls_enabled_v1',
+  'dongdong_dungeon_touch_pref_v1',
+  'dongdong_dorm_touch_pref_v1',
   'dongdong_webgl2_prefs_v1',
   'dongdong_cmd_recent_v1',
 ]);
@@ -122,6 +125,7 @@ export interface ExportSyncCodeResult {
 export interface SyncCodePreviewResult {
   ok: boolean;
   error?: string;
+  corruptedKeys?: string[];
   keyCount?: number;
   exportedAt?: number;
   data?: Record<string, string>;
@@ -413,6 +417,19 @@ export async function previewCompactSyncCode(rawInput: string): Promise<SyncCode
       error: EDITION.isPureGame
         ? '未检测到有效的福瑞小镇存档键，请确认同步码内容完整。'
         : '该同步码中不包含任何合法的 dongdong_* / furry_town_* 存档条目。',
+    };
+  }
+
+  const corruptedKeys = findCorruptedJsonEntries(safeData);
+  if (corruptedKeys.length > 0) {
+    const previewList =
+      corruptedKeys.length <= 3
+        ? corruptedKeys.join('、')
+        : `${corruptedKeys.slice(0, 3).join('、')} 等 ${corruptedKeys.length} 项`;
+    return {
+      ok: false,
+      error: `同步码内部存档损坏：检测到 ${corruptedKeys.length} 项异常 JSON 条目（${previewList}），已拦截导入以保护当前存档。`,
+      corruptedKeys,
     };
   }
 

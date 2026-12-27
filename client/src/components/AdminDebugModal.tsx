@@ -413,6 +413,8 @@ export function AdminDebugModal({
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const grantTimerRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -447,6 +449,14 @@ export function AdminDebugModal({
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+      if (grantTimerRef.current) {
+        window.clearTimeout(grantTimerRef.current);
+        grantTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -471,15 +481,13 @@ export function AdminDebugModal({
       e.stopPropagation();
       e.stopImmediatePropagation();
       soundEngine.playClick();
-      onClose();
+      onCloseRef.current();
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
-      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      if (grantTimerRef.current) window.clearTimeout(grantTimerRef.current);
     };
-  }, [onClose]);
+  }, []);
 
   const handleClose = () => {
     soundEngine.playClick();

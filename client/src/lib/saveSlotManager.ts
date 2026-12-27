@@ -717,6 +717,8 @@ export function createNewSaveInSlot(
     }
   }
 
+  const prevLiveData = collectLiveDongdongData();
+
   setActiveSlotPointer(slotId);
   clearLiveDongdongData();
 
@@ -743,7 +745,18 @@ export function createNewSaveInSlot(
   const pet = loadOrCreatePet();
   savePet(pet);
 
-  return saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+  const snap = saveActiveSlotSnapshot({ allowCreateIfEmpty: true });
+  if (snap.persisted === false) {
+    setActiveSlotPointer(prevSlot);
+    if (Object.keys(prevLiveData).length > 0) {
+      applyDongdongDataToLive(prevLiveData, { clearExisting: true });
+    } else {
+      clearLiveDongdongData();
+    }
+    return snap;
+  }
+
+  return snap;
 }
 
 /**

@@ -10,6 +10,7 @@ export const GAME_SETTINGS_CHANGED_EVENT = 'furrytown:settings-changed';
 
 export type TypewriterSpeedMode = 'normal' | 'fast' | 'instant';
 export type InputPromptMode = 'auto' | 'keyboard' | 'xbox' | 'playstation';
+export type EffectiveInputPromptStyle = 'keyboard' | 'xbox' | 'playstation' | 'switch';
 
 export interface GameSettings {
   weatherParticlesEnabled: boolean;
@@ -18,6 +19,33 @@ export interface GameSettings {
   typewriterSpeed: TypewriterSpeedMode;
   inputPromptMode: InputPromptMode;
   autoRealTimeSky: boolean;
+}
+
+export function resolveEffectiveInputPromptStyle(
+  settings: Pick<GameSettings, 'inputPromptMode'>,
+  gamepadConnected: boolean,
+  gamepadFamily?: string,
+): EffectiveInputPromptStyle {
+  const mode = settings.inputPromptMode as string;
+  if (
+    mode === 'keyboard' ||
+    mode === 'xbox' ||
+    mode === 'playstation' ||
+    mode === 'switch'
+  ) {
+    return mode;
+  }
+  if (!gamepadConnected) {
+    return 'keyboard';
+  }
+  const family = (gamepadFamily ?? '').toLowerCase();
+  if (family === 'playstation' || family === 'ps') {
+    return 'playstation';
+  }
+  if (family === 'switch' || family === 'nintendo') {
+    return 'switch';
+  }
+  return 'xbox';
 }
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {

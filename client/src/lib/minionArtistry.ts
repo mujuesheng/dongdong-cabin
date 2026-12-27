@@ -533,7 +533,8 @@ export function resolveMinionSpeciesSkin(
 ): MinionSpeciesSkin {
   if (explicit) return explicit;
 
-  const nameText = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const splitId = weapon.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const nameText = `${splitId} ${weapon.name} ${weapon.enName}`.toLowerCase();
   const text = `${nameText} ${weapon.desc}`.toLowerCase();
 
   // 1. STRICT FIRST-PRIORITY OBJECT & CAMPUS SKINS (EVEN IF minionKind is terraprisma/stardustDragon!)
@@ -550,30 +551,35 @@ export function resolveMinionSpeciesSkin(
   if (/红蓝铅笔|铅笔|pencil/i.test(nameText)) return 'pencilMinion';
   if (/剪刀|scissor/i.test(nameText)) return 'scissorMinion';
   if (/扫把|broom/i.test(nameText)) return 'flyingBroom';
-  if (/煎蛋锅|平底锅|eggpan|\bpan\b/i.test(nameText)) return 'eggPan';
+  if (/煎蛋锅|平底锅|egg\s*pan|\bpan\b/i.test(nameText)) return 'eggPan';
   if (/雨伞|伞|umbrella/i.test(nameText)) return 'umbrellaSprite';
   if (/篮球|basketball/i.test(nameText)) return 'basketballSprite';
   if (/保龄球|bowling/i.test(nameText)) return 'bowlingSprite';
   if (/溜溜球|悠悠球|yoyo/i.test(nameText)) return 'yoyoSprite';
   if (/风车|竹蜻蜓|pinwheel|copter/i.test(nameText)) return 'pinwheelSprite';
   if (/扭蛋|盲盒|gacha/i.test(nameText)) return 'gachaCapsule';
-  if (/广播|雷云|radio|thundercloud/i.test(nameText)) return 'radioCloud';
+  if (
+    weapon.minionKind !== 'stardustDragon' &&
+    /广播|雷云|radio|thunder\s*cloud/i.test(nameText)
+  ) {
+    return 'radioCloud';
+  }
   if (/贝壳|飞轮|chakram|shell/i.test(nameText)) return 'shellChakram';
-  if (/错题本|试卷|考卷|作业|课本|书本|字典|exam|homework|book|grimoire|wrongnote/i.test(nameText)) {
+  if (/错题本|试卷|考卷|作业|课本|书本|字典|exam|homework|book|grimoire|wrong\s*note/i.test(nameText)) {
     return 'examSheet';
   }
   if (/奶茶|波霸|咖啡|boba|\btea\b|coffee/i.test(nameText)) return 'bobaCup';
-  if (/飞碟|外星|星舰|ufo|alien|saucer|starship/i.test(nameText)) return 'miniUFO';
-  if (/闹钟|钟|齿轮|发条|蒸汽|clock|gear|steam/i.test(nameText)) {
-    if (/鸭|duck/i.test(nameText)) return 'rubberDuck';
+  if (/飞碟|外星|星舰|\bufo\b|alien|saucer|starship/i.test(nameText)) return 'miniUFO';
+  if (/闹钟|钟|齿轮|发条|蒸汽|clock|\bgear\b|steam/i.test(nameText)) {
+    if (/鸭|\bduck/i.test(nameText)) return 'rubberDuck';
     return 'clockGear';
   }
   if (/火灯|仙灯|灵灯|图腾|lantern|totem/i.test(nameText)) {
-    if (/狐火|foxfire/i.test(nameText)) return 'foxSpirit';
+    if (/狐火|fox\s*fire/i.test(nameText)) return 'foxSpirit';
     return 'paperLantern';
   }
   if (/音符|音乐|喇叭|music|\bnote\b|trumpet/i.test(nameText)) return 'musicNote';
-  if (/原子|物理|量子|无人机|机甲|积木|电子宠物|炮台|atom|quantum|drone|robot|mech|cyberpet|turret/i.test(nameText)) {
+  if (/原子|物理|量子|无人机|机甲|积木|电子宠物|炮台|\batom\b|quantum|drone|robot|mech|cyber\s*pet|turret/i.test(nameText)) {
     if (/龙猫|totoro/i.test(nameText)) return 'bearPlush';
     return 'atomDrone';
   }
@@ -588,20 +594,20 @@ export function resolveMinionSpeciesSkin(
   }
 
   // 3. Specific animal & creature species
-  if (/猫头鹰|夜枭|鸮|owl/i.test(text)) return 'owl';
+  if (/猫头鹰|夜枭|鸮|\bowl\b/i.test(text)) return 'owl';
   if (/蜂鸟|humming/i.test(text)) return 'hummingbird';
-  if (/凤|凰|火鸟|朱雀|phoenix|firebird|焰鸟/i.test(text)) return 'phoenix';
-  if (/鸭|duck/i.test(nameText)) return 'rubberDuck';
+  if (/凤|凰|火鸟|朱雀|phoenix|fire\s*bird|焰鸟/i.test(text)) return 'phoenix';
+  if (/鸭|\bduck/i.test(nameText)) return 'rubberDuck';
   if (/企鹅|海鸥|penguin/i.test(nameText)) return 'penguin';
   if (/兔|bunny|rabbit/i.test(nameText)) return 'bunnySprite';
-  if (/熊|龙猫|bear|teddy|totoro/i.test(nameText)) return 'bearPlush';
-  if (/蝶|蛾|butterfly|moth/i.test(nameText)) return 'butterfly';
+  if (/熊|龙猫|\bbear\b|teddy|totoro/i.test(nameText)) return 'bearPlush';
+  if (/蝶|蛾|butterfly|\bmoth\b/i.test(nameText)) return 'butterfly';
   if (/蜜蜂|蜂|蜜|\bbee\b|wasp|hornet/i.test(nameText)) return 'bee';
   if (/蝙蝠|血蝠|果蝠|吸血|\bbat\b/i.test(nameText)) return 'bat';
-  if (/雀|麻雀|蓝鹊|鹊|暗鸦|鸦|finch|jay|raven|鸟|燕|鸽|鹦鹉/i.test(nameText)) return 'finch';
-  if (/狐|九尾|kitsune|fox/i.test(nameText)) return 'foxSpirit';
-  if (/柯基|柴犬|幼犬|狗|犬|狼|dog|pup|corgi|shiba|wolf/i.test(nameText)) return 'corgiPup';
-  if (/猫|喵|豹|cat|kitten|meow|leopard/i.test(nameText)) return 'catSpirit';
+  if (/雀|麻雀|蓝鹊|鹊|暗鸦|鸦|finch|\bjay\b|raven|鸟|燕|鸽|鹦鹉/i.test(nameText)) return 'finch';
+  if (/狐|九尾|kitsune|\bfox/i.test(nameText)) return 'foxSpirit';
+  if (/柯基|柴犬|幼犬|狗|犬|狼|\bdog\b|\bpup\b|\bpuppy\b|corgi|shiba|\bwolf\b/i.test(nameText)) return 'corgiPup';
+  if (/猫|喵|豹|\bcat\b|kitten|meow|leopard/i.test(nameText)) return 'catSpirit';
   if (/史莱姆|果冻|布丁|slime|jelly|pudding/i.test(nameText)) return 'slime';
   if (/果|瓜|苹果|草莓|桃|蕉|柠檬|榴莲|菠萝|fruit|melon|apple|berry|banana|lemon|peach|durian|pineapple/i.test(nameText)) {
     return 'fruitSprite';

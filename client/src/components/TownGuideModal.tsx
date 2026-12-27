@@ -684,7 +684,12 @@ const DUNGEON_CONTROLS: readonly ControlRow[] = [
   { keys: ['S', '+', '空格'], action: '下穿平台', tip: '站在薄木板/单向平台上快速下落' },
   { keys: ['鼠标瞄准', '左键'], action: '方向攻击', tip: '随指针方向挥砍、射击或施放法术' },
   { keys: ['空中 S', '+', '左键'], action: '下劈弹刀', tip: '劈中怪物或尖刺可借力弹起，绒锋试炼神技！' },
-  { keys: ['右键'], action: '冲刺闪避', tip: '高速位移穿行并规避敌人伤害' },
+  {
+    keys: ['Shift / K'],
+    action: '冲刺闪避',
+    tip: '高速无敌位移穿行并规避敌人伤害（右键默认为灵魂冲击波，可在键位设置中切换方案）',
+  },
+  { keys: ['右键', '或', 'U'], action: '灵魂冲击波', tip: '消耗灵魂向光标方向发射强力穿透法术波' },
   { keys: ['M'], action: '地牢地图', tip: '一键查看已探索房间与首领方位' },
 ];
 
@@ -726,6 +731,70 @@ function KbdChip({ label }: { label: ControlKeySpec }) {
   );
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+    )
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.hidden ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      continue;
+    }
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 export function TownGuideModal({
   open,
   onClose,
@@ -754,7 +823,7 @@ export function TownGuideModal({
     };
   }, [open]);
 
-  // Fullscreen-first Escape dismissal (only when topmost visible dialog by effective-z + DOM order)
+  // Fullscreen-first Escape dismissal (only when topmost visible dialog)
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -762,40 +831,7 @@ export function TownGuideModal({
       if (e.defaultPrevented) return;
       if (e.key !== 'Escape') return;
       if (e.repeat) return;
-      const ownDialog = modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
-      if (ownDialog) {
-        const getEffectiveZ = (el: HTMLElement): number => {
-          let cur: HTMLElement | null = el;
-          let outerZ = 0;
-          while (cur && cur !== document.body && cur !== document.documentElement) {
-            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z)) outerZ = z;
-            cur = cur.parentElement;
-          }
-          return outerZ;
-        };
-        const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) =>
-            el.isConnected &&
-            !el.hidden &&
-            el.getAttribute('aria-hidden') !== 'true' &&
-            window.getComputedStyle(el).display !== 'none' &&
-            window.getComputedStyle(el).visibility !== 'hidden' &&
-            el.getClientRects().length > 0
-        );
-        if (dialogs.length > 1) {
-          let topDialog = dialogs[0];
-          let topZ = getEffectiveZ(topDialog);
-          for (let i = 1; i < dialogs.length; i += 1) {
-            const z = getEffectiveZ(dialogs[i]);
-            if (z >= topZ) {
-              topZ = z;
-              topDialog = dialogs[i];
-            }
-          }
-          if (topDialog !== ownDialog) return;
-        }
-      }
+      if (!isTopmostDialog(modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();

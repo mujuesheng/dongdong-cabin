@@ -136,6 +136,7 @@ const CORE_PRELOAD: readonly EarshotSfxId[] = [
 
 class EarshotAudioEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private buffers = new Map<EarshotSfxId, AudioBuffer>();
   private loading = new Set<EarshotSfxId>();
   private retryAfterMs = new Map<EarshotSfxId, number>();
@@ -155,18 +156,37 @@ class EarshotAudioEngine {
     this.bindVisibilityListener();
   }
 
+  private syncMasterGain(vol: number): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const safeVol = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0));
+    const now = this.ctx.currentTime;
+    const param = this.masterGain.gain;
+    try {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(safeVol, now);
+    } catch {
+      try {
+        param.value = safeVol;
+      } catch {
+        // Ignore closed AudioParam errors
+      }
+    }
+  }
+
   private bindVolumeListener(): void {
     if (this.disposed || typeof window === 'undefined' || this.volumeListenerCleanup) return;
     const onVolumeChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<number> | undefined)?.detail;
       if (typeof detail === 'number' && Number.isFinite(detail)) {
         this.cachedSfxVolume = Math.max(0, Math.min(1, detail));
+        this.syncMasterGain(this.cachedSfxVolume);
         return;
       }
       try {
         const v = soundEngine.getEffectiveSfxVolume();
         if (Number.isFinite(v)) {
           this.cachedSfxVolume = Math.max(0, Math.min(1, v));
+          this.syncMasterGain(this.cachedSfxVolume);
         }
       } catch {
         // Ignore if soundEngine is unavailable
@@ -219,6 +239,14 @@ class EarshotAudioEngine {
     this.lastPlayedAt.clear();
     this.activeVoices = 0;
     this.preloaded = false;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.masterGain = null;
+    }
     const ctxToClose = this.ctx;
     this.ctx = null;
     if (ctxToClose && ctxToClose.state !== 'closed') {
@@ -247,16 +275,33 @@ class EarshotAudioEngine {
     if (this.disposed || typeof window === 'undefined') return null;
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
+      this.masterGain = null;
     }
     if (!this.ctx) {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
+      let ctx: AudioContext;
       try {
-        this.ctx = new AudioCtx();
+        ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+      try {
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(this.getEffectiveSfxVolume(), ctx.currentTime);
+        masterGain.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = masterGain;
       } catch {
         this.ctx = null;
+        this.masterGain = null;
+        try {
+          void ctx.close().catch(() => {});
+        } catch {
+          // Ignore close errors
+        }
         return null;
       }
     }
@@ -280,7 +325,7 @@ class EarshotAudioEngine {
   private loadBuffer(id: EarshotSfxId): void {
     if (this.disposed || this.buffers.has(id) || this.loading.has(id)) return;
     const nowMs = Date.now();
-    const retryAt = this.retryAfterMs.get(id) ?? 0;
+    const retryAt = this.retryAfterMs.get(id) ?? -Infinity;
     if (retryAt > nowMs) return;
     if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
     this.loading.add(id);
@@ -338,14 +383,17 @@ class EarshotAudioEngine {
 
     const mix = SFX_MIX[id];
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const last = this.lastPlayedAt.get(id) ?? 0;
+    const last = this.lastPlayedAt.get(id) ?? -Infinity;
     if (nowMs - last < mix.cooldownMs) return true;
     if (this.activeVoices >= this.maxVoices) return true;
 
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return false;
+    this.syncMasterGain(userVol);
 
-    const finalGain = Math.min(1, mix.gain * volumeMultiplier * userVol);
+    const finalGain = this.masterGain
+      ? Math.min(1, mix.gain * volumeMultiplier)
+      : Math.min(1, mix.gain * volumeMultiplier * userVol);
     if (!Number.isFinite(finalGain) || finalGain <= 0.001) return false;
 
     try {
@@ -358,7 +406,7 @@ class EarshotAudioEngine {
       const gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(finalGain, ctx.currentTime);
       src.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(this.masterGain ?? ctx.destination);
 
       src.onended = () => {
         this.activeVoices = Math.max(0, this.activeVoices - 1);

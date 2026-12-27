@@ -229,6 +229,70 @@ function readTownDungeonBonuses() {
   };
 }
 
+function getEffectiveDialogZIndex(el: Element): number {
+  let maxZ = 0;
+  let cur: Element | null = el;
+  while (cur && cur !== document.documentElement) {
+    const zStr = window.getComputedStyle(cur).zIndex;
+    if (zStr && zStr !== 'auto') {
+      const parsed = Number.parseInt(zStr, 10);
+      if (Number.isFinite(parsed) && parsed > maxZ) {
+        maxZ = parsed;
+      }
+    }
+    cur = cur.parentElement;
+  }
+  return maxZ;
+}
+
+function isTopmostDialog(modalEl: HTMLElement | null): boolean {
+  if (!modalEl || typeof document === 'undefined' || typeof window === 'undefined') {
+    return true;
+  }
+  const selfDialog =
+    modalEl.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ??
+    modalEl;
+  const rawDialogs = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"], [aria-modal="true"], .px-modal'
+    )
+  );
+  const seen = new Set<HTMLElement>();
+  const dialogs: HTMLElement[] = [];
+  for (const el of rawDialogs) {
+    const canonical =
+      el.closest<HTMLElement>('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') ?? el;
+    if (!seen.has(canonical)) {
+      seen.add(canonical);
+      dialogs.push(canonical);
+    }
+  }
+  if (dialogs.length <= 1) return true;
+  let topDialog: HTMLElement | null = null;
+  let topZ = -Infinity;
+  for (const dlg of dialogs) {
+    if (
+      !dlg.isConnected ||
+      dlg.hidden ||
+      dlg.getAttribute('aria-hidden') === 'true' ||
+      dlg.closest('[aria-hidden="true"], [hidden], [inert]') ||
+      dlg.getClientRects().length === 0
+    ) {
+      continue;
+    }
+    const style = window.getComputedStyle(dlg);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse') {
+      continue;
+    }
+    const z = getEffectiveDialogZIndex(dlg);
+    if (z >= topZ) {
+      topZ = z;
+      topDialog = dlg;
+    }
+  }
+  return !topDialog || topDialog === selfDialog;
+}
+
 export function FurryClassSelectModal({
   initialClass = 'summoner',
   savedRunSummary = null,
@@ -252,7 +316,11 @@ export function FurryClassSelectModal({
     () => loadSavedBindingPrefs().length > 0
   );
   const bindingRules = resolveBindingRules(selectedBindings);
-  const telemetry = useMemo(() => computeDungeonLifetimeTelemetry(), []);
+  const [statsRev, setStatsRev] = useState(0);
+  const telemetry = useMemo(() => {
+    void statsRev;
+    return computeDungeonLifetimeTelemetry();
+  }, [statsRev]);
   const [careerStats, setCareerStats] = useState<AbyssCareerStats>(() => readAbyssCareerStats());
   const [townBonuses, setTownBonuses] = useState(() => readTownDungeonBonuses());
 
@@ -266,42 +334,31 @@ export function FurryClassSelectModal({
   onExitRef.current = onExitToCabin;
   const suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
+  const prevSuspendedRef = useRef(suspended);
+
+  useEffect(() => {
+    const wasSuspended = prevSuspendedRef.current;
+    prevSuspendedRef.current = suspended;
+    if (wasSuspended && !suspended) {
+      setCareerStats(readAbyssCareerStats());
+      setTownBonuses(readTownDungeonBonuses());
+      setStatsRev((v) => v + 1);
+      modalRef.current?.focus({ preventScroll: true });
+    }
+  }, [suspended]);
 
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
     const refreshStats = () => {
       setCareerStats(readAbyssCareerStats());
       setTownBonuses(readTownDungeonBonuses());
+      setStatsRev((v) => v + 1);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (suspendedRef.current) return;
+      if (e.repeat) return;
       if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-      const ownDialog = dialogRootRef.current;
-      if (ownDialog) {
-        const getEffectiveZ = (el: HTMLElement): number => {
-          let cur: HTMLElement | null = el;
-          let maxZ = 0;
-          while (cur && cur !== document.body && cur !== document.documentElement) {
-            const z = Number.parseInt(window.getComputedStyle(cur).zIndex, 10);
-            if (Number.isFinite(z) && z > maxZ) maxZ = z;
-            cur = cur.parentElement;
-          }
-          return maxZ;
-        };
-        const allDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).filter(
-          (el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0
-        );
-        const ownIdx = allDialogs.indexOf(ownDialog);
-        if (ownIdx >= 0) {
-          const ownZ = getEffectiveZ(ownDialog);
-          const hasHigherOrLater = allDialogs.some((other, idx) => {
-            if (other === ownDialog) return false;
-            const otherZ = getEffectiveZ(other);
-            return otherZ > ownZ || (otherZ === ownZ && idx > ownIdx);
-          });
-          if (hasHigherOrLater) return;
-        }
-      }
+      if (!isTopmostDialog(dialogRootRef.current ?? modalRef.current)) return;
       if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
         e.stopPropagation();

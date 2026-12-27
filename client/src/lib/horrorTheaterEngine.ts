@@ -259,11 +259,47 @@ export function recordHorrorDeath(id: HorrorDeathId): { deaths: HorrorDeathId[];
 
 class HorrorAudioEngine {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
   private hiddenSuspendedCtx = false;
   private visibilityCleanup: (() => void) | null = null;
+  private volumeListenerCleanup: (() => void) | null = null;
 
   constructor() {
     this.bindVisibilityListener();
+    this.bindVolumeListener();
+  }
+
+  private syncMasterGain(vol: number): void {
+    if (!this.ctx || !this.masterGain || this.ctx.state === 'closed') return;
+    const safeVol = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0));
+    const now = this.ctx.currentTime;
+    const param = this.masterGain.gain;
+    try {
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(safeVol, now);
+    } catch {
+      try {
+        param.value = safeVol;
+      } catch {
+        // Ignore closed AudioParam errors
+      }
+    }
+  }
+
+  private bindVolumeListener(): void {
+    if (typeof window === 'undefined' || this.volumeListenerCleanup) return;
+    const onVolumeChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<number> | undefined)?.detail;
+      const vol =
+        typeof detail === 'number' && Number.isFinite(detail)
+          ? Math.max(0, Math.min(1, detail))
+          : this.vol();
+      this.syncMasterGain(vol);
+    };
+    window.addEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    this.volumeListenerCleanup = () => {
+      window.removeEventListener('dongdong:sfx-volume-changed', onVolumeChanged);
+    };
   }
 
   private bindVisibilityListener(): void {
@@ -295,21 +331,32 @@ class HorrorAudioEngine {
 
   private getCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    if (soundEngine.getEffectiveSfxVolume() <= 0.001) return null;
+    const effVol = this.vol();
+    if (effVol <= 0.001) return null;
     this.bindVisibilityListener();
+    this.bindVolumeListener();
     try {
       if (this.ctx && this.ctx.state === 'closed') {
         this.ctx = null;
+        this.masterGain = null;
         this.hiddenSuspendedCtx = false;
       }
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
-        this.ctx = new AudioCtx();
+        const ctx = new AudioCtx();
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(effVol, ctx.currentTime);
+        masterGain.connect(ctx.destination);
+        this.ctx = ctx;
+        this.masterGain = masterGain;
+      } else {
+        this.syncMasterGain(effVol);
       }
       if (
-        this.ctx.state === 'suspended' ||
-        (this.ctx.state as string) === 'interrupted'
+        !(typeof document !== 'undefined' && document.hidden) &&
+        (this.ctx.state === 'suspended' ||
+          (this.ctx.state as string) === 'interrupted')
       ) {
         this.ctx.resume().catch(() => {});
       }
@@ -319,13 +366,29 @@ class HorrorAudioEngine {
     }
   }
 
-  /** Releases visibility listener and closes the horror theater AudioContext. */
+  private getOutputNode(ctx: AudioContext): AudioNode {
+    return this.masterGain ?? ctx.destination;
+  }
+
+  /** Releases listeners, master bus, and closes the horror theater AudioContext. */
   public dispose(): void {
+    if (this.volumeListenerCleanup) {
+      this.volumeListenerCleanup();
+      this.volumeListenerCleanup = null;
+    }
     if (this.visibilityCleanup) {
       this.visibilityCleanup();
       this.visibilityCleanup = null;
     }
     this.hiddenSuspendedCtx = false;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.masterGain = null;
+    }
     if (this.ctx) {
       const ctxToClose = this.ctx;
       this.ctx = null;
@@ -363,7 +426,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.34;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.34;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
@@ -372,7 +437,7 @@ class HorrorAudioEngine {
       gain.gain.setValueAtTime(v, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(dest);
       this.disconnectOnEnded(osc, [osc, gain]);
       osc.start(now);
       osc.stop(now + 0.07);
@@ -389,6 +454,8 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
       const dur = 0.16;
       const count = Math.floor(ctx.sampleRate * dur);
       const buf = ctx.createBuffer(1, count, ctx.sampleRate);
@@ -404,11 +471,11 @@ class HorrorAudioEngine {
       hp.frequency.setValueAtTime(2800, now);
       hp.Q.setValueAtTime(1.1, now);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(baseVol * 0.24, now);
+      gain.gain.setValueAtTime(scale * 0.24, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       src.connect(hp);
       hp.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(dest);
       this.disconnectOnEnded(src, [src, hp, gain]);
       src.start(now);
     } catch {
@@ -424,7 +491,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.22;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.22;
       for (const [freq, decay] of [
         [1760, 0.36],
         [2637, 0.24],
@@ -436,7 +505,7 @@ class HorrorAudioEngine {
         gain.gain.setValueAtTime(v, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + decay + 0.02);
@@ -454,7 +523,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.28;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.28;
       for (const [freq, amp, decay] of [
         [440, 0.7, 0.42],
         [662, 0.45, 0.34],
@@ -467,7 +538,7 @@ class HorrorAudioEngine {
         gain.gain.setValueAtTime(v * amp, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + decay + 0.03);
@@ -485,7 +556,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.34;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.34;
       for (const [offset, freq] of [
         [0, 920],
         [0.09, 1080],
@@ -499,7 +572,7 @@ class HorrorAudioEngine {
         gain.gain.setValueAtTime(v * (offset > 0.15 ? 0.85 : 0.42), now + offset);
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.075);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now + offset);
         osc.stop(now + offset + 0.085);
@@ -523,7 +596,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.42;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.42;
 
       // 1. Initial brass ratchet release tick
       const tick = ctx.createOscillator();
@@ -534,7 +609,7 @@ class HorrorAudioEngine {
       tickGain.gain.setValueAtTime(v * 0.45, now);
       tickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
       tick.connect(tickGain);
-      tickGain.connect(ctx.destination);
+      tickGain.connect(dest);
       this.disconnectOnEnded(tick, [tick, tickGain]);
       tick.start(now);
       tick.stop(now + 0.05);
@@ -553,7 +628,7 @@ class HorrorAudioEngine {
       clunkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
       clunk.connect(lp);
       lp.connect(clunkGain);
-      clunkGain.connect(ctx.destination);
+      clunkGain.connect(dest);
       this.disconnectOnEnded(clunk, [clunk, lp, clunkGain]);
       clunk.start(now + 0.14);
       clunk.stop(now + 0.38);
@@ -573,7 +648,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.44;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.44;
       const dur = Math.max(0.8, Math.min(3.2, durationSec));
 
       // 1. Filtered rolling noise bed (stone-on-stone grinding rumble)
@@ -600,7 +677,7 @@ class HorrorAudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       noise.connect(lp);
       lp.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(dest);
       this.disconnectOnEnded(noise, [noise, lp, gain]);
       noise.start(now);
 
@@ -614,7 +691,7 @@ class HorrorAudioEngine {
       subGain.gain.linearRampToValueAtTime(v * 0.55, now + 0.15);
       subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
       sub.connect(subGain);
-      subGain.connect(ctx.destination);
+      subGain.connect(dest);
       this.disconnectOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + dur + 0.05);
@@ -629,7 +706,7 @@ class HorrorAudioEngine {
       thudGain.gain.setValueAtTime(v * 0.8, thudTime);
       thudGain.gain.exponentialRampToValueAtTime(0.001, thudTime + 0.22);
       thud.connect(thudGain);
-      thudGain.connect(ctx.destination);
+      thudGain.connect(dest);
       this.disconnectOnEnded(thud, [thud, thudGain]);
       thud.start(thudTime);
       thud.stop(thudTime + 0.24);
@@ -647,7 +724,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.18;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.18;
       // Periodic iron chain link clinks while lifting
       for (let i = 0; i < 6; i++) {
         const t0 = now + 0.12 + i * (durationSec * 0.13);
@@ -659,7 +738,7 @@ class HorrorAudioEngine {
         gain.gain.setValueAtTime(v, t0);
         gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.075);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(t0);
         osc.stop(t0 + 0.08);
@@ -677,7 +756,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.45;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.45;
       for (const [offset, peak] of [
         [0, v],
         [0.22, v * 0.72],
@@ -691,7 +772,7 @@ class HorrorAudioEngine {
         gain.gain.linearRampToValueAtTime(peak, now + offset + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.19);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now + offset);
         osc.stop(now + offset + 0.21);
@@ -709,7 +790,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.22;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.22;
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
@@ -729,7 +812,7 @@ class HorrorAudioEngine {
       osc1.connect(filter);
       osc2.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(dest);
       this.disconnectOnEnded(osc2, [osc2]);
       this.disconnectOnEnded(osc1, [osc1, osc2, filter, gain]);
       osc1.start(now);
@@ -749,7 +832,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.28;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.28;
       const partials = [146.8, 293.6, 311.1, 466.2];
       partials.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -759,7 +844,7 @@ class HorrorAudioEngine {
         gain.gain.setValueAtTime(v / (idx + 1.2), now);
         gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4 - idx * 0.18);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, gain]);
         osc.start(now);
         osc.stop(now + 1.45);
@@ -777,6 +862,8 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
       const sampleCount = Math.max(1024, Math.floor(ctx.sampleRate * durationSec));
       const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -790,11 +877,11 @@ class HorrorAudioEngine {
       filter.frequency.setValueAtTime(1600, now);
       filter.Q.setValueAtTime(2.2, now);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(baseVol * 0.26, now);
+      gain.gain.setValueAtTime(scale * 0.26, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(dest);
       this.disconnectOnEnded(src, [src, filter, gain]);
       src.start(now);
     } catch {
@@ -810,7 +897,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.24;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.24;
       for (const freq of [92, 98.5, 130.8]) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -825,7 +914,7 @@ class HorrorAudioEngine {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
         osc.connect(lp);
         lp.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(dest);
         this.disconnectOnEnded(osc, [osc, lp, gain]);
         osc.start(now);
         osc.stop(now + 0.6);
@@ -846,7 +935,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.36;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.36;
 
       // 1. Suffocating 38Hz sub-room pressure hum
       const hum = ctx.createOscillator();
@@ -859,7 +950,7 @@ class HorrorAudioEngine {
       humGain.gain.setValueAtTime(v * 0.72, now + 0.76);
       humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.84);
       hum.connect(humGain);
-      humGain.connect(ctx.destination);
+      humGain.connect(dest);
       this.disconnectOnEnded(hum, [hum, humGain]);
       hum.start(now);
       hum.stop(now + 0.86);
@@ -874,7 +965,7 @@ class HorrorAudioEngine {
       beatGain.gain.linearRampToValueAtTime(v * 0.9, now + 0.25);
       beatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
       beat.connect(beatGain);
-      beatGain.connect(ctx.destination);
+      beatGain.connect(dest);
       this.disconnectOnEnded(beat, [beat, beatGain]);
       beat.start(now + 0.22);
       beat.stop(now + 0.48);
@@ -889,7 +980,7 @@ class HorrorAudioEngine {
       boxGain.gain.linearRampToValueAtTime(v * 0.24, now + 0.11);
       boxGain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
       box.connect(boxGain);
-      boxGain.connect(ctx.destination);
+      boxGain.connect(dest);
       this.disconnectOnEnded(box, [box, boxGain]);
       box.start(now + 0.08);
       box.stop(now + 0.75);
@@ -906,7 +997,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.56;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.56;
 
       // 1. Crisp snapping bone crack (two ultra-short bandpass impulses 48ms apart)
       for (const [offset, freq] of [
@@ -931,7 +1024,7 @@ class HorrorAudioEngine {
         g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
         src.connect(bp);
         bp.connect(g);
-        g.connect(ctx.destination);
+        g.connect(dest);
         this.disconnectOnEnded(src, [src, bp, g]);
         src.start(now + offset);
       }
@@ -945,7 +1038,7 @@ class HorrorAudioEngine {
       tg.gain.setValueAtTime(v * 0.9, now + 0.08);
       tg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       thud.connect(tg);
-      tg.connect(ctx.destination);
+      tg.connect(dest);
       this.disconnectOnEnded(thud, [thud, tg]);
       thud.start(now + 0.08);
       thud.stop(now + 0.48);
@@ -966,7 +1059,9 @@ class HorrorAudioEngine {
     if (!ctx || ctx.state !== 'running') return;
     try {
       const now = ctx.currentTime;
-      const v = baseVol * 0.52;
+      const dest = this.getOutputNode(ctx);
+      const scale = this.masterGain ? 1 : baseVol;
+      const v = scale * 0.52;
 
       // Shared soft-clipping distortion curve for terrifying analog VHS shriek bite
       const shaper = ctx.createWaveShaper();
@@ -980,7 +1075,7 @@ class HorrorAudioEngine {
       masterLim.gain.setValueAtTime(v * 0.72, now);
       masterLim.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
       shaper.connect(masterLim);
-      masterLim.connect(ctx.destination);
+      masterLim.connect(dest);
 
       // 1. Violent 34Hz chest-slam impact
       const sub = ctx.createOscillator();
@@ -991,7 +1086,7 @@ class HorrorAudioEngine {
       subGain.gain.setValueAtTime(v * 1.25, now);
       subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
       sub.connect(subGain);
-      subGain.connect(ctx.destination);
+      subGain.connect(dest);
       this.disconnectOnEnded(sub, [sub, subGain]);
       sub.start(now);
       sub.stop(now + 0.58);
@@ -1063,7 +1158,7 @@ class HorrorAudioEngine {
       ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
       noise.connect(hp);
       hp.connect(ng);
-      ng.connect(ctx.destination);
+      ng.connect(dest);
       this.disconnectOnEnded(noise, [noise, hp, ng]);
       noise.start(now);
     } catch {

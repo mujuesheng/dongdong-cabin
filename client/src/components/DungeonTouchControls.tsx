@@ -6,6 +6,8 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
   Move,
   RotateCcw,
   SlidersHorizontal,
@@ -806,6 +808,7 @@ export function DungeonTouchControls({
     presetOverride ?? null
   );
   const [toolbarAtBottom, setToolbarAtBottom] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [editorNotice, setEditorNotice] = useState<string | null>(null);
 
   // Sync container viewport size (via ResizeObserver on rootRef), CSS safe-area insets & recalculate layout
@@ -873,6 +876,7 @@ export function DungeonTouchControls({
       setSelectedId('joystick');
       setActivePresetId(presetOverride ?? null);
       setToolbarAtBottom(false);
+      setPanelCollapsed(false);
       setEditorNotice(null);
     }
   }, [editMode, loadLayoutForViewport, measureContainerViewport, presetOverride]);
@@ -1711,6 +1715,7 @@ export function DungeonTouchControls({
       {editMode && (
         <div
           data-touch-layout-editor="true"
+          data-collapsed={panelCollapsed ? 'true' : 'false'}
           data-px-theme="cabin"
           role="dialog"
           aria-modal="true"
@@ -1719,251 +1724,309 @@ export function DungeonTouchControls({
           style={{
             top: toolbarAtBottom ? undefined : 'calc(8px + env(safe-area-inset-top, 0px))',
             bottom: toolbarAtBottom ? 'calc(8px + env(safe-area-inset-bottom, 0px))' : undefined,
-            width: 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
+            width: panelCollapsed
+              ? 'min(540px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))'
+              : 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
             maxHeight: 'calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           }}
-          className="stardew-wood pointer-events-auto absolute left-1/2 z-[86] -translate-x-1/2 overflow-y-auto p-3 [@media(max-height:460px)]:p-2"
+          className={`stardew-wood pointer-events-auto absolute left-1/2 z-[86] -translate-x-1/2 overflow-y-auto ${
+            panelCollapsed
+              ? 'px-2.5 py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1'
+              : 'p-3 [@media(max-height:460px)]:p-1.5'
+          }`}
         >
           {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] text-[#fde59c] [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 [@media(max-height:460px)]:gap-1.5 ${
+              panelCollapsed ? '' : 'border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2 [@media(max-height:460px)]:gap-1.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] text-[#fde59c] [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </div>
-              <div>
-                <div className="text-xs font-black tracking-wide text-[#2a170b] sm:text-sm">
-                  自定义摇杆与触控按键布局
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 truncate text-xs font-black tracking-wide text-[#2a170b] sm:text-sm [@media(max-height:460px)]:text-xs">
+                  <span className="truncate">
+                    {panelCollapsed ? '布局编辑' : '自定义摇杆与触控按键布局'}
+                  </span>
+                  {panelCollapsed && (
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                      {selectedMeta.shortLabel} {Math.round(selectedSlot.scale * 100)}%
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10px] font-bold text-[#754a26] [@media(max-height:460px)]:hidden">
-                  直接拖动画面中任意摇杆/按键调整位置 · 选中后调节缩放大小与透明度
-                </div>
+                {!panelCollapsed && (
+                  <div className="text-[10px] font-bold text-[#754a26] [@media(max-height:460px)]:hidden">
+                    直接拖动画面中任意摇杆/按键调整位置 · 选中后调节缩放大小与透明度
+                  </div>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:460px)]:gap-1">
               <button
                 type="button"
-                onClick={() => setToolbarAtBottom((v) => !v)}
+                data-touch-editor-collapse="true"
+                aria-expanded={!panelCollapsed}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPanelCollapsed((v) => !v);
+                }}
+                title={
+                  panelCollapsed
+                    ? '展开完整布局工具面板'
+                    : '收起面板以露出更多画面区域自由拖动按键'
+                }
+                className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
+              >
+                {panelCollapsed ? (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                )}
+                <span>{panelCollapsed ? '展开面板' : '收起面板'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setToolbarAtBottom((v) => !v);
+                }}
                 title="切换工具栏停靠在顶部或底部，避免遮挡目标区域"
-                className="px-btn !min-h-[36px] !px-2.5 text-[11px]"
+                className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
               >
                 <Move className="h-3.5 w-3.5" />
-                {toolbarAtBottom ? '移至顶部' : '移至底部'}
+                <span>{toolbarAtBottom ? '移至顶部' : '移至底部'}</span>
               </button>
+              {panelCollapsed && (
+                <button
+                  type="button"
+                  onClick={handleSaveLayout}
+                  className="px-touch-pill px-touch-herb !min-h-[36px] !px-3 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2.5"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  <span>保存布局</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleCancelEdit}
                 aria-label="取消并退出布局编辑"
-                className="px-btn px-btn-icon !min-h-[36px] !min-w-[36px] !w-[36px] !h-[36px]"
+                className="px-btn px-btn-icon !min-h-[36px] !min-w-[36px] !w-[36px] !h-[36px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!min-w-[30px] [@media(max-height:460px)]:!w-[30px] [@media(max-height:460px)]:!h-[30px]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Control Selection Strip */}
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {controlOrder.map((cid) => {
-              const meta =
-                mode === 'dorm'
-                  ? DORM_CONTROL_META[cid as DormTouchControlId]
-                  : DUNGEON_CONTROL_META[cid as DungeonTouchControlId];
-              const active = selectedMeta.id === cid;
-              return (
-                <button
-                  key={cid}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setSelectedId(cid);
-                  }}
-                  data-active={active ? 'true' : undefined}
-                  className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] ${
-                    active ? 'px-btn-accent' : ''
-                  }`}
-                >
-                  <span>{meta.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
+          {!panelCollapsed && (
+            <>
+              {/* Control Selection Strip */}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
+                {controlOrder.map((cid) => {
+                  const meta =
+                    mode === 'dorm'
+                      ? DORM_CONTROL_META[cid as DormTouchControlId]
+                      : DUNGEON_CONTROL_META[cid as DungeonTouchControlId];
+                  const active = selectedMeta.id === cid;
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSelectedId(cid);
+                      }}
+                      data-active={active ? 'true' : undefined}
+                      className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                        active ? 'px-btn-accent' : ''
+                      }`}
+                    >
+                      <span>{meta.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-          {/* Sliders + Fine Position Nudge */}
-          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {/* Selected Control Scale */}
-            <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2">
-              <div className="flex items-center justify-between text-[11px] font-black">
-                <span className="text-[#3b210e]">{selectedMeta.label}大小</span>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  {Math.round(selectedSlot.scale * 100)}%
-                </span>
-              </div>
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
-                  className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs"
-                >
-                  −
-                </button>
-                <input
-                  type="range"
-                  aria-label="当前按键大小缩放"
-                  min={Math.round(TOUCH_CONTROL_SCALE_MIN * 100)}
-                  max={Math.round(TOUCH_CONTROL_SCALE_MAX * 100)}
-                  step={5}
-                  value={Math.round(selectedSlot.scale * 100)}
-                  onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
-                  className="h-2 flex-1 cursor-pointer accent-[#b47822]"
-                />
-                <button
-                  type="button"
-                  onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
-                  className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetSingle}
-                  title="仅重置当前选中按键的位置与大小"
-                  className="px-btn !min-h-[36px] !px-2.5 !py-0 text-[11px]"
-                >
-                  复原
-                </button>
-              </div>
-            </div>
+              {/* Sliders + Fine Position Nudge */}
+              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
+                {/* Selected Control Scale */}
+                <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                  <div className="flex items-center justify-between text-[11px] font-black">
+                    <span className="truncate text-[#3b210e]">{selectedMeta.label}大小</span>
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                      {Math.round(selectedSlot.scale * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
+                      className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="range"
+                      aria-label="当前按键大小缩放"
+                      min={Math.round(TOUCH_CONTROL_SCALE_MIN * 100)}
+                      max={Math.round(TOUCH_CONTROL_SCALE_MAX * 100)}
+                      step={5}
+                      value={Math.round(selectedSlot.scale * 100)}
+                      onChange={(e) => updateSelectedScale(Number(e.target.value) / 100)}
+                      className="h-2 flex-1 cursor-pointer accent-[#b47822]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
+                      className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                    >
+                      +
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetSingle}
+                      title="仅重置当前选中按键的位置与大小"
+                      className="px-btn !min-h-[36px] !px-2.5 !py-0 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                    >
+                      复原
+                    </button>
+                  </div>
+                </div>
 
-            {/* Opacity + Micro Nudge */}
-            <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2">
-              <div className="flex items-center justify-between text-[11px] font-black">
-                <span className="text-[#3b210e]">按键整体透明度</span>
-                <span className="px-plate !py-0.5 text-[10px]">
-                  {Math.round(draftLayout.opacity * 100)}%
-                </span>
+                {/* Opacity + Micro Nudge */}
+                <div className="border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                  <div className="flex items-center justify-between text-[11px] font-black">
+                    <span className="truncate text-[#3b210e]">按键整体透明度</span>
+                    <span className="px-plate shrink-0 !py-0.5 text-[10px]">
+                      {Math.round(draftLayout.opacity * 100)}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                    <input
+                      type="range"
+                      aria-label="按键整体透明度"
+                      min={Math.round(TOUCH_CONTROL_OPACITY_MIN * 100)}
+                      max={Math.round(TOUCH_CONTROL_OPACITY_MAX * 100)}
+                      step={5}
+                      value={Math.round(draftLayout.opacity * 100)}
+                      onChange={(e) =>
+                        setDraftLayout((prev) => ({
+                          ...prev,
+                          customized: true,
+                          opacity: clampNumber(
+                            Number(e.target.value) / 100,
+                            TOUCH_CONTROL_OPACITY_MIN,
+                            TOUCH_CONTROL_OPACITY_MAX
+                          ),
+                        }))
+                      }
+                      className="h-2 flex-1 cursor-pointer accent-[#248f55]"
+                    />
+                    {/* Fine 1% D-pad nudge */}
+                    <div className="flex items-center gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">
+                      <button
+                        type="button"
+                        aria-label="微调左移"
+                        onClick={() => nudgeSelectedPos(-0.01, 0)}
+                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="微调上移"
+                        onClick={() => nudgeSelectedPos(0, -0.01)}
+                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="微调下移"
+                        onClick={() => nudgeSelectedPos(0, 0.01)}
+                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="微调右移"
+                        onClick={() => nudgeSelectedPos(0.01, 0)}
+                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="mt-1.5 flex items-center gap-2">
-                <input
-                  type="range"
-                  aria-label="按键整体透明度"
-                  min={Math.round(TOUCH_CONTROL_OPACITY_MIN * 100)}
-                  max={Math.round(TOUCH_CONTROL_OPACITY_MAX * 100)}
-                  step={5}
-                  value={Math.round(draftLayout.opacity * 100)}
-                  onChange={(e) =>
-                    setDraftLayout((prev) => ({
-                      ...prev,
-                      customized: true,
-                      opacity: clampNumber(
-                        Number(e.target.value) / 100,
-                        TOUCH_CONTROL_OPACITY_MIN,
-                        TOUCH_CONTROL_OPACITY_MAX
-                      ),
-                    }))
-                  }
-                  className="h-2 flex-1 cursor-pointer accent-[#248f55]"
-                />
-                {/* Fine 1% D-pad nudge */}
-                <div className="flex items-center gap-1" title="微调当前按键位置">
+
+              {/* Preset Bar + Save/Reset Footer */}
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:pt-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:gap-1">
+                  <span className="text-[10px] font-black text-[#754a26]">快捷预设:</span>
+                  {TOUCH_LAYOUT_PRESETS.map((preset) => {
+                    const isActive = activePresetId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        title={preset.desc}
+                        data-active={isActive ? 'true' : undefined}
+                        onClick={() => handleApplyPreset(preset.id)}
+                        className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                          isActive ? 'px-btn-accent' : ''
+                        }`}
+                      >
+                        <span>{preset.label}</span>
+                      </button>
+                    );
+                  })}
                   <button
                     type="button"
-                    aria-label="微调左移"
-                    onClick={() => nudgeSelectedPos(-0.01, 0)}
-                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
+                    title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
+                    onClick={handleMirrorHorizontally}
+                    className="px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    <span>左右镜像</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 [@media(max-height:460px)]:gap-1">
+                  <button
+                    type="button"
+                    onClick={handleResetAll}
+                    className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    全部重置
                   </button>
                   <button
                     type="button"
-                    aria-label="微调上移"
-                    onClick={() => nudgeSelectedPos(0, -0.01)}
-                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
+                    onClick={handleCancelEdit}
+                    className="px-btn !min-h-[36px] !px-3 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                   >
-                    <ArrowUp className="h-3.5 w-3.5" />
+                    取消
                   </button>
                   <button
                     type="button"
-                    aria-label="微调下移"
-                    onClick={() => nudgeSelectedPos(0, 0.01)}
-                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
+                    onClick={handleSaveLayout}
+                    className="px-touch-pill px-touch-herb !min-h-[36px] !px-3.5 !py-1.5 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5"
                   >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="微调右移"
-                    onClick={() => nudgeSelectedPos(0.01, 0)}
-                    className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0"
-                  >
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <Check className="h-3.5 w-3.5" />
+                    保存布局
                   </button>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Preset Bar + Save/Reset Footer */}
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black text-[#754a26]">快捷预设:</span>
-              {TOUCH_LAYOUT_PRESETS.map((preset) => {
-                const isActive = activePresetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    title={preset.desc}
-                    data-active={isActive ? 'true' : undefined}
-                    onClick={() => handleApplyPreset(preset.id)}
-                    className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] ${
-                      isActive ? 'px-btn-accent' : ''
-                    }`}
-                  >
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
-                onClick={handleMirrorHorizontally}
-                className="px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px]"
-              >
-                <ArrowLeftRight className="h-3.5 w-3.5" />
-                <span>左右镜像</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleResetAll}
-                className="px-btn !min-h-[36px] !px-2.5 text-[11px]"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                全部重置
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelEdit}
-                className="px-btn !min-h-[36px] !px-3 text-[11px]"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveLayout}
-                className="px-touch-pill px-touch-herb !min-h-[36px] !px-3.5 !py-1.5 text-[11px]"
-              >
-                <Check className="h-3.5 w-3.5" />
-                保存布局
-              </button>
-            </div>
-          </div>
-
-          {editorNotice && (
-            <div className="stardew-tag mt-2 px-2.5 py-1 text-[10px] font-black">
-              {editorNotice}
-            </div>
+              {editorNotice && (
+                <div className="stardew-tag mt-2 px-2.5 py-1 text-[10px] font-black [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:py-0.5">
+                  {editorNotice}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

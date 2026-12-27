@@ -468,7 +468,7 @@ function createBuildCtx(input: RoomLayoutInput, profile: ElevationProfile): Buil
       const w = opts?.w ?? 52;
       const h = opts?.h ?? 40;
       const surfaceY = opts?.bottomY ?? input.floorY;
-      const bottomY = Math.round(surfaceY - h);
+      const bottomY = Math.round(surfaceY - h - 7);
       const rawTopY = opts?.topY ?? Math.round(clamp(surfaceY - 210, 64, surfaceY - 132));
       const topY = Math.round(Math.min(rawTopY, bottomY - 48));
       const periodMs = opts?.periodMs ?? (input.stage === 1 ? 3000 : input.stage === 2 ? 2650 : 2350);
@@ -2644,7 +2644,7 @@ export function generateVariedRoomLayout(input: RoomLayoutInput): RoomLayoutOutp
         );
         if (overlapping.length > 0) {
           const minTopY = Math.min(...overlapping.map((ft) => ft.y));
-          const clampedBottomY = Math.min(t.bottomY, minTopY - t.h);
+          const clampedBottomY = Math.min(t.bottomY, minTopY - t.h - 7);
           if (clampedBottomY - t.topY >= 48) {
             terrainAdjustedTraps.push({ ...t, bottomY: clampedBottomY });
           }

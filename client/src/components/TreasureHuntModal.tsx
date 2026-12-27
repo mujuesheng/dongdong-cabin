@@ -162,6 +162,8 @@ export function TreasureHuntModal({
     setWalletCoins(getTownHoneyCoins());
     if (next.solved) {
       setDialIndices(getSolvedDialIndices());
+    } else {
+      setDialIndices([...DEFAULT_UNSOLVED_DIAL]);
     }
   }, []);
 
@@ -193,7 +195,7 @@ export function TreasureHuntModal({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.defaultPrevented) return;
+      if (e.defaultPrevented || e.repeat) return;
       if (!isTopmostDialog(modalRef.current ?? dialogRootRef.current)) return;
       if (e.key === 'Escape') {
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {

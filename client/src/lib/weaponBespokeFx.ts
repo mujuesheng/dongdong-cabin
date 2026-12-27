@@ -934,12 +934,17 @@ export function drawWhipStyleOrnament(
 // 4. INTELLIGENT PER-WEAPON DETAIL RESOLVERS (Pairs with Explicit Profiles!)
 // ============================================================================
 
+function buildWeaponMatchText(weapon: FurryWeaponDef): string {
+  const splitId = weapon.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  return `${splitId} ${weapon.name} ${weapon.enName}`.toLowerCase();
+}
+
 export function resolveWeaponImpactStyle(
   weapon: FurryWeaponDef,
   explicit?: ImpactBurstStyle
 ): ImpactBurstStyle {
   if (explicit) return explicit;
-  const txt = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const txt = buildWeaponMatchText(weapon);
 
   if (/chalk|粉笔|黑板/.test(txt)) return 'chalkPuff';
   if (/math|calc|\bpi\b|matrix|\bgeo\b|微积分|几何|公式|数学|三角|方程|圆规|直尺|尺/.test(txt)) return 'mathMatrix';
@@ -947,16 +952,24 @@ export function resolveWeaponImpactStyle(
   if (/ink|pen|callig|poem|liter|墨|钢笔|毛笔|语文|诗词|作文|字典|书|试卷|考卷|英语/.test(txt)) return 'inkBlot';
   if (/paper|origami|plane|card|纸|折纸|卡片|牌/.test(txt)) return 'paperFold';
   if (/yoyo|悠悠/.test(txt)) return 'yoyoSnap';
-  if (/paint|brush|palette|art|画|颜料|调色|美术|彩笔|蜡笔/.test(txt)) return 'paintSplatter';
-  if (/trumpet|horn|music|flute|guitar|bell|drum|whistle|mega|sonic|喇叭|号|音|笛|吉他|哨|铃|鼓|歌/.test(txt)) return 'sonicBoom';
-  if (/bat|ball|soccer|basket|tennis|badminton|bowling|racket|home|棒|球|网球|羽毛球|保龄/.test(txt)) return 'homeRun';
-  if (/pan|wok|chili|pizza|fry|bbq|kitchen|锅|平底|辣椒|披萨|烤|厨|灶/.test(txt)) return 'sizzleFry';
-  if (/melon|banana|apple|berry|orange|lemon|mango|grape|peach|fruit|carrot|boba|tea|donut|candy|西瓜|香蕉|苹果|草莓|橘|柠檬|芒果|葡萄|桃|果|胡萝卜|奶茶|波霸|甜甜圈|糖/.test(txt)) return 'juiceSplash';
+  if (/paint|brush|palette|\bart\b|crayon|画|颜料|调色|美术|彩笔|蜡笔/.test(txt)) return 'paintSplatter';
+  if (/trumpet|\bhorn\b|music|flute|guitar|bell|\bdrum\b|whistle|megaphone|sonic|喇叭|号|音|笛|吉他|哨|铃|鼓|歌/.test(txt)) return 'sonicBoom';
+  if (
+    weapon.weaponShape === 'bat' ||
+    weapon.weaponShape === 'racket' ||
+    (/\bbat\b/.test(txt) && !/血蝠|夜蝠|蝙蝠|blood\s*bat|vampire|crimson\s*bat|night\s*bat/.test(txt)) ||
+    /baseball|basketball|volleyball|dodgeball|soccer|rugby|billiard|tennis|badminton|bowling|racket|ping[\s-]*pong|homerun|home[\s-]*run|slugger|grand[\s-]*slam|eight[\s-]*ball|8-ball|nine[\s-]*ball|棒球|球棒|球棍|全垒|满贯|篮球|足球|排球|橄榄球|榄球|躲避球|乒乓|台球|网球|羽毛球|羽球|保龄|球拍/.test(txt)
+  ) {
+    return 'homeRun';
+  }
+  if (/\bpan\b|wok|chili|pizza|\bfry\b|bbq|kitchen|锅|平底|辣椒|披萨|烤|厨|灶/.test(txt)) return 'sizzleFry';
+  if (/melon|banana|\bapple\b|pineapple|berry|orange|lemon|mango|grape|peach|fruit|carrot|boba|\btea(?:pot)?\b|donut|candy|西瓜|香蕉|苹果|草莓|橘|柠檬|芒果|葡萄|桃|果|胡萝卜|奶茶|波霸|甜甜圈|糖/.test(txt)) return 'juiceSplash';
   if (/thunder|volt|spark|lightning|static|magnet|rail|plasma|cyber|雷|电|磁|离子|激光/.test(txt)) return 'staticArc';
+  if (/万花筒|kaleido|prism|rainbow|棱镜|彩虹/.test(txt)) return 'prismShatter';
   if (/sakura|petal|flower|rose|bloom|leaf|bamboo|樱|花|瓣|叶|竹/.test(txt)) return 'petalWhirl';
   if (/confetti|party|balloon|toy|dice|firework|礼花|派对|气球|玩具|骰|烟花/.test(txt)) return 'confettiPop';
-  if (/prism|crystal|diamond|ice|frost|snow|glass|棱镜|晶|钻|冰|霜|雪/.test(txt)) return 'prismShatter';
-  if (/void|blackhole|abyss|eclipse|shadow|gravity|黑洞|虚空|深渊|影|引力/.test(txt)) return 'voidImplode';
+  if (/crystal|diamond|ice|frost|snow|glass|晶|钻|冰|霜|雪/.test(txt)) return 'prismShatter';
+  if (/void|black\s*hole|abyss|eclipse|shadow|gravity|黑洞|虚空|深渊|影|引力/.test(txt)) return 'voidImplode';
   if (/holy|star|solar|angel|zenith|crown|celestial|圣|星|太阳|光|苍穹|王冠/.test(txt)) return 'holyHalo';
   return 'clawRend';
 }
@@ -966,24 +979,24 @@ export function resolveMinionSkin(
   explicit?: MinionVisualSkin
 ): MinionVisualSkin {
   if (explicit && explicit !== 'default') return explicit;
-  const txt = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const txt = buildWeaponMatchText(weapon);
 
   if (/chalk|粉笔/.test(txt)) return 'chalkPiece';
   if (/eraser|橡皮|板擦/.test(txt)) return 'eraserBuddy';
   if (/crane|千纸鹤|纸鹤/.test(txt)) return 'paperCrane';
-  if (/plane|jet|纸飞机/.test(txt)) return 'paperJet';
+  if (/plane|\bjet\b|纸飞机/.test(txt)) return 'paperJet';
   if (/compass|ruler|triangle|圆规|尺|三角/.test(txt)) return 'compassBlade';
   if (/exam|paper|book|test|homework|试卷|考卷|作业|课本|字典/.test(txt)) return 'examSheet';
   if (/flask|chem|potion|acid|烧瓶|化学|试管|试剂/.test(txt)) return 'chemFlask';
-  if (/music|note|violin|piano|flute|音符|音乐|乐|笛|琴/.test(txt)) return 'musicNote';
-  if (/atom|physics|quantum|drone|robot|mech|原子|物理|量子|无人机|机甲/.test(txt)) return 'atomDrone';
-  if (/bee|wasp|honey|蜂|蜜/.test(txt)) return 'beeSwarm';
-  if (/corgi|shiba|puppy|dog|wolf|柯基|柴犬|小狗|汪/.test(txt)) return 'corgiPup';
-  if (/boba|milk|tea|coffee|奶茶|波霸|咖啡/.test(txt)) return 'bobaCup';
-  if (/ufo|alien|saucer|飞碟|外星/.test(txt)) return 'miniUFO';
-  if (/clock|gear|steam|watch|钟|齿轮|发条|蒸汽/.test(txt)) return 'clockGear';
-  if (/fruit|melon|apple|berry|lemon|peach|banana|果|瓜|苹果|草莓|桃|蕉/.test(txt)) return 'fruitSprite';
-  if (/duck|鸭/.test(txt)) return 'rubberDuck';
+  if (/music|\bnote\b|violin|piano|flute|音符|音乐|乐|笛|琴/.test(txt)) return 'musicNote';
+  if (/\batom\b|physics|quantum|drone|robot|mech|原子|物理|量子|无人机|机甲/.test(txt)) return 'atomDrone';
+  if (/\bbee\b|wasp|honey|蜂|蜜/.test(txt)) return 'beeSwarm';
+  if (/corgi|shiba|puppy|\bdog\b|\bwolf\b|柯基|柴犬|小狗|汪/.test(txt)) return 'corgiPup';
+  if (/boba|\bmilk\b|\btea\b|coffee|奶茶|波霸|咖啡/.test(txt)) return 'bobaCup';
+  if (/\bufo\b|alien|saucer|飞碟|外星/.test(txt)) return 'miniUFO';
+  if (/clock|\bgear\b|steam|watch|钟|齿轮|发条|蒸汽/.test(txt)) return 'clockGear';
+  if (/fruit|melon|\bapple\b|pineapple|berry|lemon|peach|banana|果|瓜|苹果|草莓|桃|蕉/.test(txt)) return 'fruitSprite';
+  if (/\bduck|鸭/.test(txt)) return 'rubberDuck';
   return 'default';
 }
 
@@ -992,16 +1005,16 @@ export function resolveWhipStyle(
   explicit?: WhipVisualStyle
 ): WhipVisualStyle {
   if (explicit) return explicit;
-  const txt = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const txt = buildWeaponMatchText(weapon);
 
   if (/chalk|粉笔|黑板/.test(txt)) return 'chalkLine';
   if (/tape|ruler|measure|卷尺|直尺|戒尺|尺/.test(txt)) return 'tapeMeasure';
   if (/jump|rope|跳绳|绳/.test(txt)) return 'jumpRope';
   if (/rubber|band|橡皮筋|皮筋/.test(txt)) return 'rubberBand';
-  if (/vine|thorn|leaf|rose|藤|荆棘|叶|花/.test(txt)) return 'vineThorns';
+  if (/万花筒|kaleido|prism|rainbow|neon|彩虹|棱镜|霓虹/.test(txt)) return 'rainbowRibbon';
+  if (/vine|\bthorn\b|leaf|rose|藤|荆棘|叶|花/.test(txt)) return 'vineThorns';
   if (/fire|flame|cracker|magma|lava|火|焰|爆竹|熔/.test(txt)) return 'fireChain';
-  if (/prism|rainbow|kaleido|neon|万花筒|彩虹|棱镜|霓虹/.test(txt)) return 'rainbowRibbon';
   if (/laser|volt|thunder|plasma|cyber|雷|电|激光|磁/.test(txt)) return 'laserTether';
-  if (/music|note|string|violin|音|弦|乐/.test(txt)) return 'musicStaff';
+  if (/music|\bnote\b|string|violin|音|弦|乐/.test(txt)) return 'musicStaff';
   return 'leather';
 }

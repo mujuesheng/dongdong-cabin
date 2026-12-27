@@ -592,12 +592,14 @@ export function TownJukeboxModal({
       }
 
       if (e.key === 'ArrowLeft') {
+        if (e.repeat) return;
         e.preventDefault();
         handlePrevTrack();
         return;
       }
 
       if (e.key === 'ArrowRight') {
+        if (e.repeat) return;
         e.preventDefault();
         handleNextTrack();
       }
@@ -904,7 +906,9 @@ export function TownJukeboxModal({
           ? `HI-FI · ${modeOpt.lcdTag}`
           : status.muted
             ? 'MUTED'
-            : 'STANDBY',
+            : status.externalMuted
+              ? 'EXT AUDIO'
+              : 'STANDBY',
         ampX + 22,
         24
       );
@@ -1038,8 +1042,16 @@ export function TownJukeboxModal({
 
   const handleSfxVolumeChange = (nextVal: number) => {
     const clamped = Math.max(0, Math.min(1, nextVal));
-    soundEngine.setSfxMuted(clamped <= 0.001);
+    if (clamped <= 0.001) {
+      // Mute cleanly without wiping saved sfxVolume so unmuting restores the previous non-zero volume
+      soundEngine.setSfxMuted(true);
+      setSfxVolume(soundEngine.getEffectiveSfxVolume());
+      return;
+    }
     soundEngine.setSfxVolume(clamped);
+    if (soundEngine.isSfxMuted()) {
+      soundEngine.setSfxMuted(false);
+    }
     setSfxVolume(soundEngine.getEffectiveSfxVolume());
   };
 
@@ -1061,7 +1073,7 @@ export function TownJukeboxModal({
     setAmbienceVolume(clamped);
     worldBgmEngine.unlock();
     worldBgmEngine.setAmbienceVolume(clamped);
-    if (clamped > 0 && bgmStatus.muted) {
+    if (clamped > 0 && bgmStatus.muted && bgmStatus.ambience !== 'off') {
       worldBgmEngine.setMuted(false);
     }
   };
@@ -1139,6 +1151,7 @@ export function TownJukeboxModal({
     PLAYBACK_MODE_OPTIONS.find((m) => m.id === bgmStatus.playbackMode) ??
     PLAYBACK_MODE_OPTIONS[0];
   const isMutedOrSilent = bgmStatus.muted || bgmVolume <= 0.001;
+  const isExternalMuted = Boolean(bgmStatus.externalMuted);
   const isAudiblyPlaying = bgmStatus.playing && !isMutedOrSilent;
 
   return (
@@ -1192,7 +1205,7 @@ export function TownJukeboxModal({
             <button
               type="button"
               onClick={
-                !isMutedOrSilent && !bgmStatus.playing
+                !isMutedOrSilent && !isExternalMuted && !bgmStatus.playing
                   ? handleTogglePlayPause
                   : handleToggleMute
               }
@@ -1205,32 +1218,46 @@ export function TownJukeboxModal({
                         'linear-gradient(180deg, #dc2626 0%, #dc2626 56%, #991b1b 56%, #991b1b 100%)',
                       color: '#fff1f2',
                     }
-                  : !bgmStatus.playing
+                  : isExternalMuted
                     ? {
-                        backgroundColor: '#b45309',
+                        backgroundColor: '#4338ca',
                         backgroundImage:
-                          'linear-gradient(180deg, #d97706 0%, #d97706 56%, #92400e 56%, #92400e 100%)',
-                        color: '#fffbeb',
+                          'linear-gradient(180deg, #4f46e5 0%, #4f46e5 56%, #3730a3 56%, #3730a3 100%)',
+                        color: '#eef2ff',
                       }
-                    : {
-                        backgroundColor: '#15803d',
-                        backgroundImage:
-                          'linear-gradient(180deg, #22c55e 0%, #22c55e 56%, #15803d 56%, #15803d 100%)',
-                        color: '#f0fdf4',
-                      }
+                    : !bgmStatus.playing
+                      ? {
+                          backgroundColor: '#b45309',
+                          backgroundImage:
+                            'linear-gradient(180deg, #d97706 0%, #d97706 56%, #92400e 56%, #92400e 100%)',
+                          color: '#fffbeb',
+                        }
+                      : {
+                          backgroundColor: '#15803d',
+                          backgroundImage:
+                            'linear-gradient(180deg, #22c55e 0%, #22c55e 56%, #15803d 56%, #15803d 100%)',
+                          color: '#f0fdf4',
+                        }
               }
               title={
                 isMutedOrSilent
                   ? '取消静音'
-                  : !bgmStatus.playing
-                    ? '继续播放背景音乐'
-                    : '静音背景音乐'
+                  : isExternalMuted
+                    ? '外部场景音频接管中，点击静音背景音乐'
+                    : !bgmStatus.playing
+                      ? '继续播放背景音乐'
+                      : '静音背景音乐'
               }
             >
               {isMutedOrSilent ? (
                 <>
                   <PixelUiIcon name="mute" size={15} />
                   <span>已静音</span>
+                </>
+              ) : isExternalMuted ? (
+                <>
+                  <PixelUiIcon name="music" size={15} />
+                  <span>外音接管</span>
                 </>
               ) : !bgmStatus.playing ? (
                 <>

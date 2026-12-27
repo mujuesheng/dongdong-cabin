@@ -594,14 +594,31 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return;
       if (!isTopmostDialog(modalRef.current)) return;
       const target = e.target as HTMLElement | null;
-      const inInput =
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
+      const active = document.activeElement as HTMLElement | null;
+      const isEditable = (el: HTMLElement | null) =>
+        Boolean(
+          el &&
+            (el.tagName === 'INPUT' ||
+              el.tagName === 'TEXTAREA' ||
+              el.tagName === 'SELECT' ||
+              el.isContentEditable),
+        );
+      const inInput = isEditable(target) || isEditable(active);
 
       if (e.key === 'Escape') {
+        if (inInput) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          const editable = isEditable(target) ? target : active;
+          if (editable instanceof HTMLInputElement && editable.value.length > 0) {
+            setQuery('');
+          } else {
+            editable?.blur();
+          }
+          soundEngine.playClick();
+          return;
+        }
         if (modalRef.current?.getAttribute('data-px-fullscreen') === 'true') {
           e.preventDefault();
           e.stopPropagation();
@@ -715,12 +732,19 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
       data-px-theme={isWarm ? 'cabin' : 'mystery'}
       className="pointer-events-auto fixed inset-0 z-[75] flex items-center justify-center bg-black/75 p-2 sm:p-4"
       onMouseDown={(e) => {
-        backdropDownRef.current = e.target === e.currentTarget && e.button === 0;
+        backdropDownRef.current =
+          e.target === e.currentTarget &&
+          e.button === 0 &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true';
       }}
       onClick={(e) => {
         const startedOnBackdrop = backdropDownRef.current;
         backdropDownRef.current = false;
-        if (startedOnBackdrop && e.target === e.currentTarget) {
+        if (
+          startedOnBackdrop &&
+          e.target === e.currentTarget &&
+          modalRef.current?.getAttribute('data-px-fullscreen') !== 'true'
+        ) {
           e.stopPropagation();
           soundEngine.playClick();
           onClose();

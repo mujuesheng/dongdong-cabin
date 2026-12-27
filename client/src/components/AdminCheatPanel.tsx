@@ -61,11 +61,14 @@ import {
   loadAnomalyTrainSave,
   saveAnomalyTrainSave,
 } from '../lib/anomalyTrainData';
+import { invalidateGameSettingsCache } from '../lib/gameSettings';
 import { MAIN_STORY_CHANGED_EVENT, MAIN_STORY_STORAGE_KEY } from '../lib/mainStoryScript';
+import { SIDE_QUESTS_CHANGED_EVENT, SIDE_QUESTS_STORAGE_KEY } from '../lib/storyArcs/sideQuests';
 import { WORLD_LORE_CHANGED_EVENT, WORLD_LORE_STORAGE_KEY } from '../lib/storyArcs/worldLoreEggs';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
 import { invalidateCustomMuralCache, MURAL_STORAGE_KEY } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
+import { isManagedSaveKey } from '../utils/saveIntegrity';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 interface AdminCheatPanelProps {
@@ -85,10 +88,8 @@ function readAllDongdongSaves(): RawSaveItem[] {
     const items: RawSaveItem[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
-      if (!k) continue;
-      if (k.startsWith('dongdong_') || k.includes('hollow') || k.includes('cabin')) {
-        items.push({ key: k, value: window.localStorage.getItem(k) ?? '' });
-      }
+      if (!k || !isManagedSaveKey(k)) continue;
+      items.push({ key: k, value: window.localStorage.getItem(k) ?? '' });
     }
     items.sort((a, b) => a.key.localeCompare(b.key));
     return items;
@@ -326,10 +327,14 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
         window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
       } else if (selectedKey === MAIN_STORY_STORAGE_KEY) {
         window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT));
+      } else if (selectedKey === SIDE_QUESTS_STORAGE_KEY) {
+        window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT));
       } else if (selectedKey === WORLD_LORE_STORAGE_KEY) {
         window.dispatchEvent(new CustomEvent(WORLD_LORE_CHANGED_EVENT));
       } else if (selectedKey === ANOMALY_TRAIN_STORAGE_KEY) {
         invalidateAnomalyTrainSaveCache();
+      } else if (selectedKey === 'furry_town_settings_v1') {
+        invalidateGameSettingsCache();
       }
       soundEngine.playSecretUnlock();
       refreshAll();
@@ -558,7 +563,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
                 data-active={selectedKey === item.key}
                 className="px-btn font-mono text-[10px]"
               >
-                {item.key.replace(/^dongdong_/, '')}
+                {item.key.replace(/^(dongdong_|furry_town_)/, '')}
               </button>
             ))}
           </div>

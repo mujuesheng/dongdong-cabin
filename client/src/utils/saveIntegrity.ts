@@ -128,6 +128,7 @@ export type SaveBackupValidationResult =
   | {
       ok: false;
       error: string;
+      corruptedKeys?: string[];
     };
 
 export function isDangerousSaveKey(key: string): boolean {
@@ -138,9 +139,7 @@ export function isManagedSaveKey(key: string): boolean {
   if (isDangerousSaveKey(key)) return false;
   if (
     key === 'dongdong_demidovich_ai_cfg_v1' ||
-    key === 'dongdong_static_guestbook_v1' ||
-    key === 'dongdong_static_guestbook_likes_v1' ||
-    key === 'dongdong_static_note_views_v1' ||
+    key.startsWith('dongdong_static_') ||
     key.startsWith('furry_town_slot_data_') ||
     key.startsWith('furry_town_slot_backup_') ||
     key === 'furry_town_active_slot_v1' ||
@@ -273,6 +272,11 @@ const STRUCTURED_SAVE_KEY_SHAPES: Readonly<Record<string, 'object' | 'array'>> =
   furry_town_gameplay_loop_v1: 'object',
   dongdong_cabin_character_v1: 'object',
   dongdong_cabin_pet_v1: 'object',
+  furry_town_side_quests_v1: 'object',
+  furry_town_world_lore_v1: 'object',
+  dongdong_hollow_save_v1: 'object',
+  dongdong_pet_bond_v1: 'object',
+  dongdong_cabin_decor_v2: 'object',
 };
 
 /**
@@ -616,6 +620,19 @@ export function validateSaveBackupJson(rawText: string): SaveBackupValidationRes
     return {
       ok: false,
       error: '该备份文件为空或不含任何合法的 dongdong_* / furry_town_* 存档条目，已取消写入以保护当前进度。',
+    };
+  }
+
+  const corruptedKeys = findCorruptedJsonEntries(managedEntries);
+  if (corruptedKeys.length > 0) {
+    const previewList =
+      corruptedKeys.length <= 3
+        ? corruptedKeys.join('、')
+        : `${corruptedKeys.slice(0, 3).join('、')} 等 ${corruptedKeys.length} 项`;
+    return {
+      ok: false,
+      error: `存档内容校验失败：检测到 ${corruptedKeys.length} 项损坏或结构异常的 JSON 条目（${previewList}），已拒绝导入以保护当前存档。`,
+      corruptedKeys,
     };
   }
 

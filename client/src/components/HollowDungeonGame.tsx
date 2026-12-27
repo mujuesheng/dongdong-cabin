@@ -45,6 +45,7 @@ import { weaponSfx, playRelicSynergyProcSfx } from '../lib/weaponSfx';
 import { dungeonBgmEngine, type ActiveBgmStatus } from '../lib/dungeonBgm';
 import type { BgmMood } from '../lib/dungeonBgmTracks';
 import {
+  KEYBINDS_CHANGED_EVENT,
   getActionPrimaryLabel,
   getActionShortLabel,
   isActionInSet,
@@ -278,7 +279,7 @@ import {
   drawBiomeSpikes,
   drawBiomeTrap,
   getCrusherRect,
-  getFlameVentState,
+  getFlameVentHitbox,
   getLaserGateState,
   getPendulumBallPos,
 } from '../lib/dungeonTraps';
@@ -2549,6 +2550,21 @@ export function HollowDungeonGame({
   activeSlotRef.current = activeSlot;
   const keybindsRef = useRef(keybinds);
   keybindsRef.current = keybinds;
+  useEffect(() => {
+    const onKeybindsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<KeybindMap | undefined>).detail;
+      const next =
+        detail && typeof detail === 'object' && Array.isArray(detail.moveLeft)
+          ? detail
+          : loadKeybinds();
+      keybindsRef.current = next;
+      setKeybinds(next);
+    };
+    window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+    return () => {
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+    };
+  }, []);
   const showKeybindsRef = useRef(showKeybinds);
   showKeybindsRef.current = showKeybinds;
   const editingTouchLayoutRef = useRef(editingTouchLayout);
@@ -3006,6 +3022,7 @@ export function HollowDungeonGame({
   }, [roomId, getPrimaryActionCode]);
 
   const handleKeybindsChange = (next: KeybindMap) => {
+    keybindsRef.current = next;
     setKeybinds(next);
     saveKeybinds(next);
   };
@@ -8168,7 +8185,9 @@ export function HollowDungeonGame({
             deadSpec,
             (proj) => sim.enemyProjectiles.push(proj),
             (rx, ry, rr, rc, rl) => spawnRing(rx, ry, rr, rc, rl),
-            map.floorDepth
+            endlessTowerRef.current.active
+              ? Math.min(15, endlessTowerRef.current.floor)
+              : map.floorDepth
           );
         }
       }
@@ -8421,7 +8440,7 @@ export function HollowDungeonGame({
     };
 
     const hitDestructible = (d: RoomDestructible) => {
-      if (d.broken || d.hp <= 0) return;
+      if (d.broken || d.hp <= 0 || d.hurtFlash > 20) return;
       const sim = simRef.current;
       const biome = floorMapRef.current.biome;
       d.hp -= 1;
@@ -8572,7 +8591,7 @@ export function HollowDungeonGame({
       const sim = simRef.current;
       for (const d of sim.destructibles) {
         if (d.broken || d.hp <= 0) continue;
-        if (Math.hypot(d.x - cx, d.y - d.h * 0.5 - cy) <= radius + d.w * 0.5) {
+        if (Math.hypot(d.x - cx, d.y - d.h * 0.5 - cy) <= radius + Math.max(d.w, d.h) * 0.5) {
           hitDestructible(d);
         }
       }
@@ -11983,15 +12002,41 @@ export function HollowDungeonGame({
             const kind = curWeapon.minionKind;
             const slotCap = sim.maxSummonSlots;
             const used = getUsedSummonSlots(sim.minions);
+            const evictOneSummonSlot = (excludeId?: string): boolean => {
+              const targetIdx = sim.minions.findIndex((m) => m.id !== excludeId);
+              if (targetIdx < 0) return false;
+              const target = sim.minions[targetIdx];
+              if (target.kind === 'stardustDragon' && target.slotCost > 1) {
+                target.slotCost -= 1;
+                const nextSegs = Math.min(10, Math.max(2, target.slotCost));
+                target.segmentCount = nextSegs;
+                const dragonWeapon = target.weaponId
+                  ? getFurryWeaponDef(target.weaponId as FurryWeaponId)
+                  : null;
+                if (dragonWeapon) {
+                  const dragonForgeMult = 1 + (upgradesRef.current[dragonWeapon.id] ?? 0) * 0.2;
+                  const baseDragonDmg = Math.round(dragonWeapon.damage * dragonForgeMult * 10) / 10;
+                  target.damage =
+                    Math.round((baseDragonDmg + (target.slotCost - 1) * 0.9) * 10) / 10;
+                } else {
+                  target.damage = Math.max(1, Math.round((target.damage - 0.9) * 10) / 10);
+                }
+                if (target.segments && target.segments.length > nextSegs) {
+                  target.segments.length = nextSegs;
+                }
+              } else {
+                sim.minions.splice(targetIdx, 1);
+              }
+              return true;
+            };
 
             if (kind === 'stardustDragon') {
               const existingDragon = sim.minions.find(
-                (m) => m.kind === 'stardustDragon' && m.colorA === curWeapon.minionColorA
+                (m) => m.kind === 'stardustDragon' && m.weaponId === curWeapon.id
               );
               if (existingDragon) {
                 if (used >= slotCap) {
-                  const otherIdx = sim.minions.findIndex((m) => m.id !== existingDragon.id);
-                  if (otherIdx >= 0) sim.minions.splice(otherIdx, 1);
+                  evictOneSummonSlot(existingDragon.id);
                 }
                 if (getUsedSummonSlots(sim.minions) < slotCap) {
                   existingDragon.slotCost += 1;
@@ -12022,7 +12067,9 @@ export function HollowDungeonGame({
                   );
                 }
               } else {
-                if (used >= slotCap && sim.minions.length > 0) sim.minions.shift();
+                if (used >= slotCap) {
+                  evictOneSummonSlot();
+                }
                 const sx = sim.px;
                 const sy = sim.py - 34;
                 const dragUid = nextEntityUid++;
@@ -12058,29 +12105,8 @@ export function HollowDungeonGame({
                 spawnRing(sx, sy, 36, curWeapon.colorOuter, 280);
               }
             } else {
-              if (used >= slotCap && sim.minions.length > 0) {
-                const oldest = sim.minions[0];
-                if (oldest.kind === 'stardustDragon' && oldest.slotCost > 1) {
-                  oldest.slotCost -= 1;
-                  const nextSegs = Math.min(10, Math.max(2, oldest.slotCost));
-                  oldest.segmentCount = nextSegs;
-                  const dragonWeapon = oldest.weaponId
-                    ? getFurryWeaponDef(oldest.weaponId as FurryWeaponId)
-                    : null;
-                  if (dragonWeapon) {
-                    const dragonForgeMult = 1 + (upgradesRef.current[dragonWeapon.id] ?? 0) * 0.2;
-                    const baseDragonDmg = Math.round(dragonWeapon.damage * dragonForgeMult * 10) / 10;
-                    oldest.damage =
-                      Math.round((baseDragonDmg + (oldest.slotCost - 1) * 0.9) * 10) / 10;
-                  } else {
-                    oldest.damage = Math.max(1, Math.round((oldest.damage - 0.9) * 10) / 10);
-                  }
-                  if (oldest.segments && oldest.segments.length > nextSegs) {
-                    oldest.segments.length = nextSegs;
-                  }
-                } else {
-                  sim.minions.shift();
-                }
+              if (used >= slotCap) {
+                evictOneSummonSlot();
               }
               const sx = sim.px + aimCos * 14;
               const sy = sim.py - 28 + aimSin * 10;
@@ -12174,13 +12200,13 @@ export function HollowDungeonGame({
         const sigilX =
           beh === 'summonWhip'
             ? handOriginX + aimCos * (curWeapon.range || 135)
-            : curWeapon.classId === 'warrior'
+            : curWeapon.attackStyle === 'melee'
             ? handOriginX + aimCos * 24
             : barrelX;
         const sigilY =
           beh === 'summonWhip'
             ? handOriginY + aimSin * (curWeapon.range || 135)
-            : curWeapon.classId === 'warrior'
+            : curWeapon.attackStyle === 'melee'
             ? handOriginY + aimSin * 24
             : barrelY;
         const sigilScale =
@@ -12188,7 +12214,7 @@ export function HollowDungeonGame({
             ? Math.min(2.2, 0.85 + getWarriorRarityRangeMult(curWeapon.rarity) * 0.28)
             : 1 + releaseChargeT * 0.65;
         spawnCastSigil(sigilX, sigilY, aimAng, curWeapon, sigilScale);
-        if (curWeapon.classId === 'mage' || releaseChargeT >= 0.45) {
+        if (curWeapon.classId === 'mage' || curWeapon.attackStyle === 'mage' || releaseChargeT >= 0.45) {
           spawnPixelfx(
             'magicNova',
             sigilX,
@@ -14524,13 +14550,9 @@ export function HollowDungeonGame({
               hurtPlayer(bpos.x, true, undefined, '重锤摆斧');
             }
           } else if (trap.kind === 'flameVent') {
-            const vst = getFlameVentState(trap, now);
-            if (vst.active) {
-              const jh = trap.jetHeight * vst.ratio;
-              const jy = trap.dir === 'up' ? trap.y - jh : trap.y;
-              if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, trap.x + 3, jy, Math.max(6, trap.width - 6), jh)) {
-                hurtPlayer(trap.x + trap.width / 2, true, undefined, '喷火机关');
-              }
+            const vhb = getFlameVentHitbox(trap, now);
+            if (vhb && aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, vhb.x, vhb.y, vhb.w, vhb.h)) {
+              hurtPlayer(trap.x + trap.width / 2, true, undefined, '喷火机关');
             }
           } else if (trap.kind === 'laserGate') {
             const lst = getLaserGateState(trap, now);
@@ -14541,7 +14563,7 @@ export function HollowDungeonGame({
             }
           } else if (trap.kind === 'crusher') {
             const cr = getCrusherRect(trap, now);
-            if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, cr.x + 2, cr.y + 4, cr.w - 4, cr.h - 2)) {
+            if (aabbOverlap(sim.px - 6, sim.py - 26, 12, 25, cr.x + 2, cr.y + 4, cr.w - 4, cr.h + 2)) {
               hurtPlayer(cr.x + cr.w / 2, true, undefined, '落石压机');
             }
           }
@@ -18713,7 +18735,9 @@ export function HollowDungeonGame({
               const wRangeMult = w.classId === 'warrior' ? getWarriorRarityRangeMult(w.rarity) : 1;
               const wQuirk = getWeaponQuirk(w);
               const isChainChannel = w.behavior === 'mageChain';
-              const isChargeable = w.weaponShape === 'bow' || (w.classId === 'mage' && !isChainChannel);
+              const isChargeable =
+                w.weaponShape === 'bow' ||
+                ((w.classId === 'mage' || w.attackStyle === 'mage') && !isChainChannel);
               const isTrialRelic = trialWeaponIds.includes(w.id);
               return (
                 <button
@@ -18783,7 +18807,9 @@ export function HollowDungeonGame({
             const wRangeMult = w.classId === 'warrior' ? getWarriorRarityRangeMult(w.rarity) : 1;
             const wQuirk = getWeaponQuirk(w);
             const isChainChannel = w.behavior === 'mageChain';
-            const isChargeable = w.weaponShape === 'bow' || (w.classId === 'mage' && !isChainChannel);
+            const isChargeable =
+              w.weaponShape === 'bow' ||
+              ((w.classId === 'mage' || w.attackStyle === 'mage') && !isChainChannel);
             const talentMult = 1 + (talents.weaponPower ?? 0) * 0.15;
             const effDmgVal = Math.round(w.damage * (1 + lv * 0.22) * talentMult * 10) / 10;
             const aps = (1000 / Math.max(80, w.cooldown)).toFixed(1);

@@ -10,6 +10,7 @@ import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import {
   applyCompactSyncData,
+  DEVICE_CALIBRATED_PREF_KEYS,
   exportCompactSyncCode,
   previewCompactSyncCode,
   reloadAllAudioPersistence,
@@ -119,25 +120,53 @@ const CATEGORY_META: Record<
 const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCategoryId }> = {
   // 角色与装修
   dongdong_cabin_character_v1: { label: '冒险者形象与昵称', category: 'character_decor' },
+  dongdong_world_character_v1: { label: '大世界冒险者形象缓存', category: 'character_decor' },
+  dongdong_character_wardrobe_slots_v1: { label: '衣橱套装预设方案', category: 'character_decor' },
   dongdong_cabin_pet_v1: { label: '伙伴宠物形象与名字', category: 'character_decor' },
+  dongdong_world_pet_v1: { label: '大世界伙伴宠物缓存', category: 'character_decor' },
   dongdong_pet_bond_v1: { label: '宠物亲密度与等级', category: 'character_decor' },
+  dongdong_pet_tricks_v1: { label: '宠物才艺与互动技能', category: 'character_decor' },
   dongdong_cabin_decor_v2: { label: '小屋装修与家具摆放', category: 'character_decor' },
   dongdong_cabin_explore_v1: { label: '小屋探索与交互记录', category: 'character_decor' },
   dongdong_equipped_title_v1: { label: '护照当前佩戴称号', category: 'character_decor' },
   dongdong_custom_mural_v1: { label: '自定义像素壁画作品', category: 'character_decor' },
   dongdong_mural_rewarded_v1: { label: '像素壁画奖励状态', category: 'character_decor' },
+  dongdong_aquarium_theme_v1: { label: '水族馆主题背景设置', category: 'character_decor' },
   dongdong_audio_prefs_v1: { label: `${EDITION.isPureGame ? '全镇' : '全站'}音效与音量偏好`, category: 'character_decor' },
   dongdong_world_bgm_v1: { label: '世界背景音乐配置', category: 'character_decor' },
+  dongdong_jukebox_mode_v1: { label: '留声机点播模式偏好', category: 'character_decor' },
+  dongdong_rf_bard_song_v1: { label: '星弦魔法铺吟游曲目偏好', category: 'character_decor' },
   dongdong_dungeon_bgm_muted: { label: '地牢音乐静音开关', category: 'character_decor' },
   dongdong_dungeon_bgm_vol: { label: '地牢音乐音量设置', category: 'character_decor' },
   lying_flat_bgm_muted: { label: '猛鬼宿舍音乐静音开关', category: 'character_decor' },
   lying_flat_bgm_volume: { label: '猛鬼宿舍音乐音量设置', category: 'character_decor' },
   dongdong_dungeon_keybinds_v1: { label: '地牢自定义键位方案', category: 'character_decor' },
+  dongdong_dungeon_feel_v1: { label: '地牢打击感与震动偏好', category: 'character_decor' },
+  dongdong_dungeon_bottombar_collapsed_v1: { label: '地牢底栏折叠状态', category: 'character_decor' },
+  dongdong_dungeon_touch_pref_v1: { label: '地牢触屏操控偏好', category: 'character_decor' },
+  dongdong_dorm_touch_pref_v1: { label: '猛鬼宿舍触屏操控偏好', category: 'character_decor' },
+  dongdong_touch_controls_enabled_v1: { label: '通用虚拟摇杆开关', category: 'character_decor' },
+  dongdong_touch_controls_layout_v1: { label: '虚拟摇杆布局校准', category: 'character_decor' },
+  dongdong_webgl2_prefs_v1: { label: 'WebGL2 像素画质与滤镜偏好', category: 'character_decor' },
+  dongdong_vn_auto_speed_v1: { label: '剧情自动播放速度偏好', category: 'character_decor' },
+  dongdong_gacha_lighting_v1: { label: '扭蛋机灯光氛围偏好', category: 'character_decor' },
+  dongdong_monopoly_speed_v1: { label: '大富翁棋盘动画速度', category: 'character_decor' },
+  dongdong_rhythm_offset_ms_v1: { label: '节奏大师音频延迟校准', category: 'character_decor' },
+  dongdong_cmd_recent_v1: { label: '快捷指令最近使用记录', category: 'character_decor' },
+  dongdong_menu_badge_dismissed_v1: { label: '菜单红点已读状态', category: 'character_decor' },
+  dongdong_courtyard_hint_dismissed_v1: { label: '庭院新手提示已读状态', category: 'character_decor' },
   ...(EDITION.hasStudyFeatures
-    ? { dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' as const } }
+    ? {
+        dongdong_pomodoro_v1: { label: '番茄钟学习专注记录', category: 'character_decor' as const },
+        dongdong_pomodoro_stats_v1: { label: '番茄钟累计专注统计', category: 'character_decor' as const },
+        dongdong_demidovich_progress_v1: { label: '吉米多维奇数学刷题进度', category: 'character_decor' as const },
+        dongdong_gaokao_academy_v1: { label: '学园知识复习进度', category: 'character_decor' as const },
+      }
     : {}),
   furry_town_settings_v1: { label: '画面、字幕与操控偏好设置', category: 'character_decor' },
   furry_town_welcome_seen_v1: { label: '新手欢迎引导完成状态', category: 'character_decor' },
+  furry_town_tracker_collapsed_v1: { label: '任务追踪栏折叠状态', category: 'character_decor' },
+  furry_town_outdoor_show_tags_v1: { label: '大世界地标标签显示开关', category: 'character_decor' },
 
   // 田园生活与收藏
   furry_town_main_story_v1: { label: '星穹归航 36 幕主线剧情与三结局档案', category: 'pastoral_collection' },
@@ -146,20 +175,65 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   furry_town_gameplay_loop_v1: { label: '小镇繁荣建设与便当盒状态', category: 'pastoral_collection' },
   furry_town_cameo_eggs_v1: { label: '小镇彩蛋与访客偶遇记录', category: 'pastoral_collection' },
   furry_town_friend_memories_v1: { label: '亲友回忆相簿与剧情节点', category: 'pastoral_collection' },
+  dongdong_story_theater_save_v1: { label: '星穹剧场番外副本进度', category: 'pastoral_collection' },
+  dongdong_story_bookmarks_v1: { label: '剧情回看与对话书签收藏', category: 'pastoral_collection' },
   dongdong_town_meta_v1: { label: '小镇蜜罐币经济与扭蛋图鉴', category: 'pastoral_collection' },
+  dongdong_town_honey_coins_v1: { label: '历史蜜罐币钱包余额', category: 'pastoral_collection' },
+  dongdong_town_season_v1: { label: '小镇当前季节设定', category: 'pastoral_collection' },
   dongdong_farm_v1: { label: '像素农场与作物成长', category: 'pastoral_collection' },
   dongdong_cooking_v1: { label: '像素厨房料理与食谱', category: 'pastoral_collection' },
+  dongdong_kitchen_mastery_v1: { label: '像素厨房料理精通等级', category: 'pastoral_collection' },
+  dongdong_aquarium_daily_feed_v1: { label: '水族馆每日喂鱼互动', category: 'pastoral_collection' },
+  dongdong_sunroom_tea_v1: { label: '观星展馆品茶与每日茶叙', category: 'pastoral_collection' },
+  dongdong_rf_magic_shop_v1: { label: '星弦魔法杂货铺购买记录', category: 'pastoral_collection' },
+  dongdong_tavern_comm_v1: { label: '风语酒馆每日冒险委托', category: 'pastoral_collection' },
   dongdong_claimed_ach_v1: { label: '已领取成就奖杯记录', category: 'pastoral_collection' },
+  dongdong_seen_unlocked_ach_v1: { label: '已查看解锁成就通知', category: 'pastoral_collection' },
   dongdong_daily_quests_v1: { label: '每日小镇委托任务', category: 'pastoral_collection' },
   dongdong_daily_fortune_v1: { label: '每日神龛占卜运势', category: 'pastoral_collection' },
+  dongdong_daily_activity_rewards_v1: { label: '每日活跃度奖励领取记录', category: 'pastoral_collection' },
+  dongdong_daily_easter_aurora_bell_v1: { label: '极光雪松镇每日钟楼彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_cabin_cozy_v1: { label: '小屋暖炉每日温馨彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_coral_pearl_v1: { label: '珊瑚珍珠岛每日珍珠彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_maple_shrine_v1: { label: '赤枫古镇每日神社彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_seaside_bell_v1: { label: '海滨灯塔镇每日海风彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_yard_charm_v1: { label: '小屋庭院每日风铃彩蛋', category: 'pastoral_collection' },
+  dongdong_daily_easter_zoo_ticket_v1: { label: '404 动物园每日纪念票彩蛋', category: 'pastoral_collection' },
   dongdong_treasure_hunt_v1: { label: '小镇寻宝探险进度', category: 'pastoral_collection' },
   dongdong_photo_album_v1: { label: '像素照相馆珍藏相册', category: 'pastoral_collection' },
   dongdong_musicbox_v1: { label: '像素八音盒自编乐谱', category: 'pastoral_collection' },
   dongdong_guestbook_liked_v1: { label: '小镇留言板点赞记录', category: 'pastoral_collection' },
+  dongdong_local_guestbook_v1: { label: '本地离线留言板记录', category: 'pastoral_collection' },
   dongdong_friend_bonding_v1: { label: '亲友赠礼与羁绊好感度', category: 'pastoral_collection' },
+  dongdong_npc_gift_v1: { label: '大世界 NPC 赠礼互动记录', category: 'pastoral_collection' },
+  dongdong_interior_npc_gift_v1: { label: '室内场景 NPC 赠礼记录', category: 'pastoral_collection' },
+  dongdong_seaside_unlocked_v1: { label: '潮汐灯塔海滨镇解锁状态', category: 'pastoral_collection' },
+  dongdong_seaside_save_v1: { label: '潮汐灯塔海滨镇游玩进度', category: 'pastoral_collection' },
+  dongdong_coral_island_v1: { label: '珊瑚珍珠岛探索与收集', category: 'pastoral_collection' },
+  dongdong_maple_town_v1: { label: '赤枫古镇游览与祈愿记录', category: 'pastoral_collection' },
+  dongdong_aurora_town_v1: { label: '极光雪松镇探索与冰湖记录', category: 'pastoral_collection' },
+  dongdong_outer_explore_seaside_v1: { label: '海滨镇全境探索点图鉴', category: 'pastoral_collection' },
+  dongdong_outer_explore_coral_v1: { label: '珊瑚岛全境探索点图鉴', category: 'pastoral_collection' },
+  dongdong_outer_explore_maple_v1: { label: '赤枫镇全境探索点图鉴', category: 'pastoral_collection' },
+  dongdong_outer_explore_aurora_v1: { label: '极光镇全境探索点图鉴', category: 'pastoral_collection' },
+  dongdong_outer_explore_hub_v1: { label: '外域地标枢纽探索记录', category: 'pastoral_collection' },
 
-  // 游艺厅与地牢战绩
+  // 游艺厅与地牢战绩（含 6 大推理怪谈副本）
+  dongdong_anomaly_train_v1: { label: 'K404 午夜怪谈列车通关进度', category: 'arcade_dungeon' },
+  dongdong_k404_completed_minigames_v1: { label: 'K404 列车解谜机关完成记录', category: 'arcade_dungeon' },
+  dongdong_lighthouse_mystery_v1: { label: '雾海灯塔推理副本进度', category: 'arcade_dungeon' },
+  dongdong_lighthouse_last_floor_v1: { label: '雾海灯塔上次探索楼层', category: 'arcade_dungeon' },
+  dongdong_snowstorm_manor_v1: { label: '暴风雪山庄密室推理进度', category: 'arcade_dungeon' },
+  dongdong_maple_parade_v1: { label: '赤枫百鬼夜行规则副本进度', category: 'arcade_dungeon' },
+  dongdong_maple_talisman_seal_v1: { label: '赤枫符咒封印解谜记录', category: 'arcade_dungeon' },
+  dongdong_midnight_zoo_v1: { label: '404 午夜动物园怪谈进度', category: 'arcade_dungeon' },
+  dongdong_zoo_mirror_maze_v1: { label: '动物园镜面迷宫破解记录', category: 'arcade_dungeon' },
+  dongdong_ghost_ship_v1: { label: '星潮幽灵船探秘副本进度', category: 'arcade_dungeon' },
+  dongdong_ghost_ship_morse_lamp_v1: { label: '幽灵船摩斯信号灯解谜记录', category: 'arcade_dungeon' },
+  dongdong_horror_death_codex_v1: { label: '怪谈副本异常结局图鉴', category: 'arcade_dungeon' },
+  dongdong_horror_deaths_seen_v1: { label: '已触发怪谈异常演出记录', category: 'arcade_dungeon' },
   dongdong_hollow_save_v1: { label: '空洞地牢冒险进度存档', category: 'arcade_dungeon' },
+  dongdong_hollow_active_run_v1: { label: '空洞地牢进行中冒险中断存档', category: 'arcade_dungeon' },
   dongdong_dungeon_relics_v1: { label: '地牢已发现遗物图鉴', category: 'arcade_dungeon' },
   dongdong_dungeon_clear_records_v1: { label: '地牢通关与束缚战绩碑', category: 'arcade_dungeon' },
   dongdong_dungeon_selected_bindings_v1: { label: '深渊束缚契约预设', category: 'arcade_dungeon' },
@@ -169,9 +243,11 @@ const KNOWN_KEY_DIRECTORY: Record<string, { label: string; category: BackupCateg
   dongdong_lying_flat_v1: { label: '躺平发育 / 蜜罐币与猛鬼宿舍存档', category: 'arcade_dungeon' },
   dongdong_lying_flat_map_mastery_v1: { label: '猛鬼宿舍地图精通进度', category: 'arcade_dungeon' },
   dongdong_arcade_meta_v1: { label: '游艺厅街机星数与每日挑战', category: 'arcade_dungeon' },
+  dongdong_pending_arcade_game: { label: '游艺厅待启动街机状态', category: 'arcade_dungeon' },
   dongdong_archery_best_v1: { label: '森林射箭最高纪录', category: 'arcade_dungeon' },
   dongdong_blackjack_best_v1: { label: '森林二十一点最佳战绩', category: 'arcade_dungeon' },
   dongdong_breakout_best_v1: { label: '霓虹打砖块最高纪录', category: 'arcade_dungeon' },
+  dongdong_bubble_best_v1: { label: '森林泡泡龙最高纪录', category: 'arcade_dungeon' },
   dongdong_cipher_vault_v1: { label: '密码金库破解纪录', category: 'arcade_dungeon' },
   ...(EDITION.hasStudyFeatures
     ? {
@@ -239,7 +315,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
 
   const lower = key.toLowerCase();
   if (
-    /(_best(?:_|$)|_stats_|dungeon|hollow|lying_flat|tower|relic|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|2048|quiz)/.test(
+    /(_best(?:_|$)|_stats_|dungeon|hollow|lying_flat|tower|relic|hall_of_gods|boss_rush|arcade|game|landlord|liar|poker|chess|pacman|tetris|snake|racer|rhythm|breakout|archery|mahjong|memory|minesweeper|monopoly|gomoku|galaga|whack|skyrunner|bubble|pinball|blackjack|cipher|2048|quiz|lc100|anomaly_train|k404|lighthouse|snowstorm_manor|maple_parade|talisman|midnight_zoo|mirror_maze|ghost_ship|morse_lamp|horror_death)/.test(
       lower
     )
   ) {
@@ -247,7 +323,7 @@ function classifySaveKey(key: string): { label: string; category: BackupCategory
   }
 
   if (
-    /(farm|cook|kitchen|fish|aquarium|town|ach|quest|fortune|treasure|photo|album|music|gacha|guestbook|trophy|passport)/.test(
+    /(farm|cook|kitchen|fish|aquarium|town|ach|quest|fortune|treasure|photo|album|music|gacha|guestbook|trophy|passport|outer_explore|seaside|coral_island|maple_town|aurora_town|daily_easter|daily_activity|story|lore|memories|cameo|bonding|npc_gift|sunroom|tavern_comm|magic_shop|season|honey_coins|gameplay_loop|bookmark)/.test(
       lower
     )
   ) {
@@ -270,6 +346,7 @@ function isStudyOnlySaveKey(key: string): boolean {
 
 const PRESERVED_IMPORT_PREF_KEYS: ReadonlySet<string> = new Set<string>([
   ...SLOT_PRESERVED_PREF_KEYS,
+  ...DEVICE_CALIBRATED_PREF_KEYS,
   'furry_town_settings_v1',
   'furry_town_tracker_collapsed_v1',
   'lying_flat_bgm_muted',
@@ -832,7 +909,6 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         );
         return;
       }
-      const incomingKeySet = new Set(safeEntries.map(([key]) => key));
       let storage: Storage;
       const previousSnapshot = new Map<string, string>();
       try {
@@ -858,6 +934,19 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         return;
       }
 
+      // Preserve current device's calibrated preferences when already configured locally
+      const entriesToWrite = safeEntries.filter(
+        ([key]) => !(DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null)
+      );
+      if (entriesToWrite.length === 0) {
+        soundEngine.playHurt();
+        setImportError(
+          '该备份仅包含当前设备已校准的本地偏好项，已保留本机设置且未改动现有存档。'
+        );
+        return;
+      }
+      const incomingKeySet = new Set(entriesToWrite.map(([key]) => key));
+
       const writtenKeys: string[] = [];
       let restoredBytes = 0;
       try {
@@ -866,9 +955,10 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
             storage.removeItem(existingKey);
           }
         }
-        for (const [key, value] of safeEntries) {
+        for (const [key, value] of entriesToWrite) {
           // Double guard: strictly only write managed non-secret live save keys
           if (!isManagedSaveKey(key) || EXCLUDED_SECRET_KEYS.has(key)) continue;
+          if (DEVICE_CALIBRATED_PREF_KEYS.has(key) && storage.getItem(key) !== null) continue;
           storage.setItem(key, value);
           writtenKeys.push(key);
           restoredBytes += getUtf8ByteLength(key) + getUtf8ByteLength(value);

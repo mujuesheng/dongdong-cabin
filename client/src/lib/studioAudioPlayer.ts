@@ -150,6 +150,16 @@ export class StudioAudioPlayer {
           ) {
             return;
           }
+          if (typeof document !== 'undefined' && document.hidden) {
+            try {
+              active.audio.pause();
+            } catch {
+              // Ignore media pause errors
+            }
+            active.audio.volume = 0;
+            this.pausedByVisibility = !this.muted && this.volume > 0.001;
+            return;
+          }
           this.pendingUnlock = false;
           this.fadeDeck(active, this.getTargetVolume(), 0.25, false);
           this.notify();
@@ -352,31 +362,42 @@ export class StudioAudioPlayer {
     }
 
     const activeDeck = decks[this.activeIdx];
+    const isHidden = typeof document !== 'undefined' && document.hidden;
     if (
       this.isPlaying &&
       this.currentTrackId === source.id &&
       activeDeck.trackId === source.id &&
       !this.pendingUnlock
     ) {
+      if (isHidden) {
+        if (!this.muted && this.volume > 0.001) {
+          this.pausedByVisibility = true;
+        }
+        this.notify();
+        return;
+      }
       // Already playing this exact track; ensure audio is unpaused & at target gain
       if (!this.muted && activeDeck.audio.paused) {
         const token = activeDeck.loadToken;
-        activeDeck.audio.play().catch((err: unknown) => {
-          if (
-            !this.isPlaying ||
-            !this.decks ||
-            this.decks[this.activeIdx] !== activeDeck ||
-            activeDeck.loadToken !== token
-          ) {
-            return;
-          }
-          const name = (err as { name?: string } | null)?.name ?? '';
-          if (name === 'NotAllowedError') {
-            this.pendingUnlock = true;
-            this.hookFirstUserGesture();
-            this.notify();
-          }
-        });
+        const p = activeDeck.audio.play();
+        if (p && typeof p.then === 'function') {
+          p.catch((err: unknown) => {
+            if (
+              !this.isPlaying ||
+              !this.decks ||
+              this.decks[this.activeIdx] !== activeDeck ||
+              activeDeck.loadToken !== token
+            ) {
+              return;
+            }
+            const name = (err as { name?: string } | null)?.name ?? '';
+            if (name === 'NotAllowedError') {
+              this.pendingUnlock = true;
+              this.hookFirstUserGesture();
+              this.notify();
+            }
+          });
+        }
       }
       this.fadeDeck(activeDeck, this.getTargetVolume(), 0.25, false);
       this.notify();
@@ -480,6 +501,11 @@ export class StudioAudioPlayer {
       return;
     }
 
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.pausedByVisibility = !this.muted && this.volume > 0.001;
+      return;
+    }
+
     const playPromise = deck.audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
@@ -493,6 +519,16 @@ export class StudioAudioPlayer {
             if (deck.loadToken === token) {
               this.resetDeck(deck);
             }
+            return;
+          }
+          if (typeof document !== 'undefined' && document.hidden) {
+            try {
+              deck.audio.pause();
+            } catch {
+              // Ignore media pause errors
+            }
+            deck.audio.volume = 0;
+            this.pausedByVisibility = !this.muted && this.volume > 0.001;
             return;
           }
           this.pendingUnlock = false;
@@ -528,6 +564,12 @@ export class StudioAudioPlayer {
 
   public unlock(): void {
     if (this.disposed) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      if (this.isPlaying && !this.muted && this.volume > 0.001) {
+        this.pausedByVisibility = true;
+      }
+      return;
+    }
     const decks = this.ensureDecks();
     if (!decks) return;
 
@@ -546,6 +588,16 @@ export class StudioAudioPlayer {
             if (active.loadToken === token) {
               this.resetDeck(active);
             }
+            return;
+          }
+          if (typeof document !== 'undefined' && document.hidden) {
+            try {
+              active.audio.pause();
+            } catch {
+              // Ignore media pause errors
+            }
+            active.audio.volume = 0;
+            this.pausedByVisibility = !this.muted && this.volume > 0.001;
             return;
           }
           this.pendingUnlock = false;
@@ -611,6 +663,17 @@ export class StudioAudioPlayer {
     if (this.decks) {
       for (const deck of this.decks) {
         this.resetDeck(deck);
+        try {
+          deck.audio.pause();
+          if (typeof deck.audio.removeAttribute === 'function') {
+            deck.audio.removeAttribute('src');
+          }
+          if (typeof deck.audio.load === 'function') {
+            deck.audio.load();
+          }
+        } catch {
+          // Ignore media element release errors
+        }
       }
       this.decks = null;
     }
@@ -622,37 +685,55 @@ export class StudioAudioPlayer {
     this.muted = Boolean(muted);
     const isHidden = typeof document !== 'undefined' && document.hidden;
     const decks = this.decks;
-    if (decks && this.isPlaying) {
-      const active = decks[this.activeIdx];
-      if (active.trackId) {
-        if (isHidden) {
-          if (!this.muted && this.volume > 0.001) {
-            this.pausedByVisibility = true;
+    if (decks) {
+      if (this.muted) {
+        this.pausedByVisibility = false;
+        for (const deck of decks) {
+          const isInactive = !this.isPlaying || decks[this.activeIdx] !== deck;
+          if (
+            deck.trackId !== null ||
+            !deck.audio.paused ||
+            deck.fadeTimer !== null ||
+            deck.audio.volume > 0.001
+          ) {
+            this.fadeDeck(deck, 0, rampSec, isInactive);
+          }
+        }
+      } else if (this.isPlaying) {
+        const active = decks[this.activeIdx];
+        if (active.trackId) {
+          if (isHidden) {
+            if (this.volume > 0.001) {
+              this.pausedByVisibility = true;
+            } else {
+              this.pausedByVisibility = false;
+              this.fadeDeck(active, 0, rampSec, false);
+            }
           } else {
-            this.pausedByVisibility = false;
-            this.fadeDeck(active, 0, rampSec, false);
-          }
-        } else {
-          if (!this.muted && this.volume > 0.001 && active.audio.paused) {
-            const token = active.loadToken;
-            active.audio.play().catch((err: unknown) => {
-              if (
-                !this.isPlaying ||
-                !this.decks ||
-                this.decks[this.activeIdx] !== active ||
-                active.loadToken !== token
-              ) {
-                return;
+            if (this.volume > 0.001 && active.audio.paused) {
+              const token = active.loadToken;
+              const p = active.audio.play();
+              if (p && typeof p.then === 'function') {
+                p.catch((err: unknown) => {
+                  if (
+                    !this.isPlaying ||
+                    !this.decks ||
+                    this.decks[this.activeIdx] !== active ||
+                    active.loadToken !== token
+                  ) {
+                    return;
+                  }
+                  const name = (err as { name?: string } | null)?.name ?? '';
+                  if (name === 'NotAllowedError') {
+                    this.pendingUnlock = true;
+                    this.hookFirstUserGesture();
+                    this.notify();
+                  }
+                });
               }
-              const name = (err as { name?: string } | null)?.name ?? '';
-              if (name === 'NotAllowedError') {
-                this.pendingUnlock = true;
-                this.hookFirstUserGesture();
-                this.notify();
-              }
-            });
+            }
+            this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
           }
-          this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
         }
       }
     }
@@ -664,36 +745,50 @@ export class StudioAudioPlayer {
     this.volume = clamp(vol, 0, 1);
     const isHidden = typeof document !== 'undefined' && document.hidden;
     const decks = this.decks;
-    if (decks && this.isPlaying) {
-      const active = decks[this.activeIdx];
-      if (active.trackId) {
-        if (isHidden) {
-          if (!this.muted && this.volume > 0.001) {
+    if (decks) {
+      if (this.volume <= 0.001 || this.muted) {
+        this.pausedByVisibility = false;
+        for (const deck of decks) {
+          const isInactive = !this.isPlaying || decks[this.activeIdx] !== deck;
+          if (
+            deck.trackId !== null ||
+            !deck.audio.paused ||
+            deck.fadeTimer !== null ||
+            deck.audio.volume > 0.001
+          ) {
+            this.fadeDeck(deck, 0, rampSec, isInactive);
+          }
+        }
+      } else if (this.isPlaying) {
+        const active = decks[this.activeIdx];
+        if (active.trackId) {
+          if (isHidden) {
             this.pausedByVisibility = true;
           } else {
-            this.pausedByVisibility = false;
-          }
-        } else {
-          if (!this.muted && this.volume > 0.001 && active.audio.paused) {
-            const token = active.loadToken;
-            active.audio.play().catch((err: unknown) => {
-              if (
-                !this.isPlaying ||
-                !this.decks ||
-                this.decks[this.activeIdx] !== active ||
-                active.loadToken !== token
-              ) {
-                return;
+            if (active.audio.paused) {
+              const token = active.loadToken;
+              const p = active.audio.play();
+              if (p && typeof p.then === 'function') {
+                p.catch((err: unknown) => {
+                  if (
+                    !this.isPlaying ||
+                    !this.decks ||
+                    this.decks[this.activeIdx] !== active ||
+                    active.loadToken !== token
+                  ) {
+                    return;
+                  }
+                  const name = (err as { name?: string } | null)?.name ?? '';
+                  if (name === 'NotAllowedError') {
+                    this.pendingUnlock = true;
+                    this.hookFirstUserGesture();
+                    this.notify();
+                  }
+                });
               }
-              const name = (err as { name?: string } | null)?.name ?? '';
-              if (name === 'NotAllowedError') {
-                this.pendingUnlock = true;
-                this.hookFirstUserGesture();
-                this.notify();
-              }
-            });
+            }
+            this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
           }
-          this.fadeDeck(active, this.getTargetVolume(), rampSec, false);
         }
       }
     }

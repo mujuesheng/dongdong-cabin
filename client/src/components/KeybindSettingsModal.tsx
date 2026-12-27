@@ -5,9 +5,11 @@ import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import {
   DEFAULT_KEYBINDS,
   DUNGEON_ACTIONS,
+  KEYBINDS_CHANGED_EVENT,
   PRESET_RIGHT_CLICK_DASH,
   cloneKeybinds,
   formatInputCode,
+  loadKeybinds,
   normalizeKeyboardEvent,
   normalizeMouseButton,
   rebindAction,
@@ -39,6 +41,41 @@ const RESERVED_CONTROL_KEYS = new Set([
   'Help',
 ]);
 
+const STANDALONE_MODIFIER_CODES = new Set([
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'MetaLeft',
+  'MetaRight',
+]);
+
+function isStandaloneBlockedModifier(e: KeyboardEvent): boolean {
+  return (
+    e.key === 'Control' ||
+    e.key === 'Alt' ||
+    e.key === 'Meta' ||
+    e.key === 'OS' ||
+    STANDALONE_MODIFIER_CODES.has(e.code)
+  );
+}
+
+function areKeybindsEqual(a: KeybindMap, b: KeybindMap): boolean {
+  for (const action of DUNGEON_ACTIONS) {
+    const slotsA = a[action.id];
+    const slotsB = b[action.id];
+    if (
+      !slotsA ||
+      !slotsB ||
+      slotsA[0] !== slotsB[0] ||
+      slotsA[1] !== slotsB[1]
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function getReservedKeyReason(e: KeyboardEvent): string | null {
   if (['1', '2', '3', '4', '5', '6'].includes(e.key)) {
     return '数字键 1-6 固定用于切换武器栏，请选择其他键盘按键或鼠标按键';
@@ -54,6 +91,9 @@ function getReservedKeyReason(e: KeyboardEvent): string | null {
   }
   if (e.key === 'Meta' || e.key === 'OS') {
     return 'Win / Command 系统键为保留按键，无法绑定';
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey) {
+    return '暂不支持组合键绑定，请松开 Ctrl / Alt / 系统键后直接按下单个按键';
   }
   if (RESERVED_CONTROL_KEYS.has(e.key)) {
     return '系统锁定与功能键（如 CapsLock / PrintScreen）为保留按键，请选择其他按键';
@@ -132,6 +172,9 @@ export function KeybindSettingsModal({
   dungeonInternal = false,
   onClose,
 }: KeybindSettingsModalProps) {
+  const [syncedKeybinds, setSyncedKeybinds] = useState<KeybindMap>(() =>
+    cloneKeybinds(keybinds)
+  );
   const [listening, setListening] = useState<{
     actionId: DungeonActionId;
     slotIndex: 0 | 1;
@@ -143,6 +186,53 @@ export function KeybindSettingsModal({
   const modalRef = useRef<HTMLDivElement>(null);
   const backdropDownRef = useRef(false);
   const clickSuppressCleanupRef = useRef<(() => void) | null>(null);
+  const latestKeybindsRef = useRef<KeybindMap>(syncedKeybinds);
+  latestKeybindsRef.current = syncedKeybinds;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    const cloned = cloneKeybinds(keybinds);
+    if (!areKeybindsEqual(latestKeybindsRef.current, cloned)) {
+      latestKeybindsRef.current = cloned;
+      setSyncedKeybinds(cloned);
+    }
+  }, [keybinds]);
+
+  useEffect(() => {
+    const syncExternal = (incoming: KeybindMap) => {
+      const cloned = cloneKeybinds(incoming);
+      if (areKeybindsEqual(latestKeybindsRef.current, cloned)) return;
+      latestKeybindsRef.current = cloned;
+      setSyncedKeybinds(cloned);
+      onChangeRef.current(cloned);
+    };
+
+    const onKeybindsChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<KeybindMap> | undefined)?.detail;
+      syncExternal(detail ?? loadKeybinds());
+    };
+
+    const onStorage = (ev: StorageEvent) => {
+      if (!ev.key || ev.key === 'dongdong_dungeon_keybinds_v1') {
+        syncExternal(loadKeybinds());
+      }
+    };
+
+    window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const commitKeybinds = useCallback((next: KeybindMap) => {
+    const cloned = cloneKeybinds(next);
+    latestKeybindsRef.current = cloned;
+    setSyncedKeybinds(cloned);
+    onChangeRef.current(cloned);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -230,7 +320,7 @@ export function KeybindSettingsModal({
 
     const applyBind = (code: string) => {
       const { next, conflictLabel, blockedBy } = rebindAction(
-        keybinds,
+        syncedKeybinds,
         listening.actionId,
         listening.slotIndex,
         code
@@ -247,7 +337,7 @@ export function KeybindSettingsModal({
         return;
       }
       const targetMeta = DUNGEON_ACTIONS.find((a) => a.id === listening.actionId);
-      onChange(next);
+      commitKeybinds(next);
       setListening(null);
       playTactileSwitch(true);
       if (conflictLabel) {
@@ -264,6 +354,24 @@ export function KeybindSettingsModal({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Never immediately bind standalone Control / Alt / Meta on keydown so OS/app chords
+      // like Alt+Tab, Alt+Enter, and Ctrl+K are never hijacked (Shift remains bindable for Dash).
+      if (isStandaloneBlockedModifier(e)) {
+        if (e.key === 'Meta' || e.key === 'OS' || e.code === 'MetaLeft' || e.code === 'MetaRight') {
+          playTactileSwitch(false);
+          setNotice({
+            tone: 'warning',
+            text: 'Win / Command 系统键为保留按键，无法绑定',
+          });
+        }
+        return;
+      }
+
+      // Let OS task-switching shortcuts (Alt+Tab) pass through untouched
+      if (e.altKey && e.key === 'Tab') {
+        return;
+      }
+
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -303,6 +411,17 @@ export function KeybindSettingsModal({
       applyBind(code);
     };
 
+    const cancelCaptureOnFocusLoss = () => {
+      setListening(null);
+      setNotice({ tone: 'info', text: '窗口失焦，已自动取消本次按键录制' });
+    };
+
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        cancelCaptureOnFocusLoss();
+      }
+    };
+
     const onMouseDown = (e: MouseEvent) => {
       if (!armed) return;
       const target = e.target as HTMLElement | null;
@@ -338,17 +457,21 @@ export function KeybindSettingsModal({
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('contextmenu', onContextMenu, true);
+    window.addEventListener('blur', cancelCaptureOnFocusLoss);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
       window.clearTimeout(armTimer);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('contextmenu', onContextMenu, true);
+      window.removeEventListener('blur', cancelCaptureOnFocusLoss);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [listening, keybinds, onChange, onClose, playTactileClick, playTactileSwitch]);
+  }, [listening, syncedKeybinds, commitKeybinds, onClose, playTactileClick, playTactileSwitch]);
 
   const handleClearSlot = (actionId: DungeonActionId, slotIndex: 0 | 1) => {
-    const slots = keybinds[actionId];
+    const slots = syncedKeybinds[actionId];
     // Prevent clearing the only remaining binding on an action
     const otherSlot = slots[slotIndex === 0 ? 1 : 0];
     if (!otherSlot) {
@@ -359,15 +482,15 @@ export function KeybindSettingsModal({
       });
       return;
     }
-    const { next } = rebindAction(keybinds, actionId, slotIndex, null);
-    onChange(next);
+    const { next } = rebindAction(syncedKeybinds, actionId, slotIndex, null);
+    commitKeybinds(next);
     playTactileSwitch(false);
     setNotice({ tone: 'info', text: '已清除该备用键位' });
   };
 
   const applyPreset = (preset: KeybindMap, message: string) => {
     setListening(null);
-    onChange(cloneKeybinds(preset));
+    commitKeybinds(cloneKeybinds(preset));
     playTactileSwitch(true);
     setNotice({ tone: 'success', text: message });
   };
@@ -566,7 +689,7 @@ export function KeybindSettingsModal({
 
             <div className="grid grid-cols-1 gap-1.5 md:grid-cols-2 md:gap-x-2.5">
               {DUNGEON_ACTIONS.map((action) => {
-                const slots = keybinds[action.id];
+                const slots = syncedKeybinds[action.id];
                 const isRowActive = listening?.actionId === action.id;
                 return (
                   <div
