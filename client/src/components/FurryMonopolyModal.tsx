@@ -19,7 +19,7 @@ import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { StorySpeakerPortrait, resolvePlayerPortraitSpeakerId } from './PixelPortrait';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryMonopolyModalProps {
@@ -169,6 +169,7 @@ interface MonopolyGameState {
   logs: LogEntry[];
   bankruptCounter: number;
   rewardEarned: number;
+  rewardStorageFailed?: boolean;
   placement: number; // 1 | 2 | 3
 }
 
@@ -1248,6 +1249,27 @@ export function FurryMonopolyModal({
     }
   }, [open, character, selectedDifficulty]);
 
+  // Reset active board & reload wallet/save cleanly when active save slot changes while modal is open
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      runIdRef.current += 1;
+      clearAllTimers();
+      rewardGrantedRef.current = false;
+      suspendedMonopolyState = null;
+      setHoneyCoins(getTownHoneyCoins());
+      setSaveData(loadMonopolySave());
+      setInspectedTile(null);
+      const freshLobby = createLobbyState(characterRef.current, selectedDifficultyRef.current);
+      stateRef.current = freshLobby;
+      setGame(freshLobby);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, clearAllTimers]);
+
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
@@ -1423,19 +1445,30 @@ export function FurryMonopolyModal({
       const human = current.players.find((p) => p.id === 'player')!;
       const humanNetWorth = getPlayerNetWorth(human, current.properties);
 
-      if (!rewardGrantedRef.current) {
-        rewardGrantedRef.current = true;
-        const newTotalCoins = addTownHoneyCoins(reward);
-        setHoneyCoins(newTotalCoins);
+      let earned = current.rewardEarned;
+      let storageFailed = Boolean(current.rewardStorageFailed);
 
-        const prevSave = loadMonopolySave();
-        const nextSave: MonopolySaveData = {
-          wins: prevSave.wins + (placement === 1 ? 1 : 0),
-          gamesPlayed: prevSave.gamesPlayed + 1,
-          bestNetWorth: Math.max(prevSave.bestNetWorth, humanNetWorth),
-        };
-        saveMonopolySave(nextSave);
-        setSaveData(nextSave);
+      if (!rewardGrantedRef.current) {
+        const credit = tryAddTownHoneyCoins(reward);
+        setHoneyCoins(credit.coins);
+        if (credit.ok) {
+          rewardGrantedRef.current = true;
+          earned = credit.appliedDelta;
+          storageFailed = false;
+
+          const prevSave = loadMonopolySave();
+          const nextSave: MonopolySaveData = {
+            wins: prevSave.wins + (placement === 1 ? 1 : 0),
+            gamesPlayed: prevSave.gamesPlayed + 1,
+            bestNetWorth: Math.max(prevSave.bestNetWorth, humanNetWorth),
+          };
+          saveMonopolySave(nextSave);
+          setSaveData(nextSave);
+        } else {
+          rewardGrantedRef.current = false;
+          earned = 0;
+          storageFailed = true;
+        }
       }
 
       if (placement === 1) {
@@ -1447,24 +1480,37 @@ export function FurryMonopolyModal({
 
       gameOverAtPerfMsRef.current = performance.now();
 
+      const rewardSubtitle = storageFailed
+        ? `${reasonText} · 本地存档写入失败，奖励暂未入账`
+        : earned > 0
+          ? `${reasonText} · 获得 +${earned} 蜜罐币`
+          : `${reasonText} · 蜜罐钱包已达上限`;
+
+      const rewardLogText = storageFailed
+        ? `${reasonText}！你获得第 ${placement} 名（本地存档写入失败，蜜罐币暂未入账）。`
+        : earned > 0
+          ? `${reasonText}！你获得第 ${placement} 名，奖励 +${earned} 蜜罐币！`
+          : `${reasonText}！你获得第 ${placement} 名（蜜罐钱包已达上限）。`;
+
       commitState((prev) => ({
         ...prev,
         phase: 'gameover',
         pendingDecision: null,
-        rewardEarned: reward,
+        rewardEarned: earned,
+        rewardStorageFailed: storageFailed,
         placement,
         banner: makeBanner(
           placement === 1 ? 'trophy' : 'star',
           placement === 1 ? `恭喜荣登${EDITION.isPureGame ? '福瑞小镇' : '东东小镇'}首富！` : `环游赛结束 · 第 ${placement} 名`,
-          `${reasonText} · 获得 +${reward} 蜜罐币`,
-          placement === 1 ? 'gold' : 'sky'
+          rewardSubtitle,
+          storageFailed ? 'rose' : placement === 1 ? 'gold' : 'sky'
         ),
         logs: pushLogEntry(
           prev.logs,
           prev.round,
           'trophy',
-          `${reasonText}！你获得第 ${placement} 名，奖励 +${reward} 蜜罐币！`,
-          'gold'
+          rewardLogText,
+          storageFailed ? 'bad' : 'gold'
         ),
       }));
     },
@@ -3068,9 +3114,19 @@ export function FurryMonopolyModal({
                             : `环游商战结算 · 第 ${game.placement} 名`}
                         </h3>
                       </div>
-                      <div className="mt-1 inline-flex items-center gap-1 border-2 border-amber-300 bg-[#362208] px-2.5 py-0.5 text-[11px] font-extrabold text-amber-200">
+                      <div
+                        className={`mt-1 inline-flex items-center gap-1 border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${
+                          game.rewardStorageFailed
+                            ? 'border-rose-400 bg-[#3a1218] text-rose-200'
+                            : 'border-amber-300 bg-[#362208] text-amber-200'
+                        }`}
+                      >
                         <PixelUiIcon name="honey" size={12} />
-                        <span>结算奖励 +{game.rewardEarned} 蜜罐币</span>
+                        <span>
+                          {game.rewardStorageFailed
+                            ? '本地存档写入失败，奖励未入账'
+                            : `结算奖励 +${game.rewardEarned} 蜜罐币`}
+                        </span>
                       </div>
                     </div>
 

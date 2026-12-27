@@ -16,6 +16,7 @@ import {
   type TownMetaState,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import {
   emitKoiBurst,
   emitKoiSplash,
@@ -62,6 +63,58 @@ interface WaterBubble {
 const TANK_WIDTH = 96;
 const TANK_HEIGHT = 260;
 const FISH_HALF_H = 12;
+
+interface FishingCanvasGradients {
+  idleWater: CanvasGradient;
+  reelWater: CanvasGradient;
+  catchBarLocked: CanvasGradient;
+  catchBarIdle: CanvasGradient;
+}
+
+const fishingGradientCache = new WeakMap<
+  CanvasRenderingContext2D,
+  FishingCanvasGradients
+>();
+
+function getFishingCanvasGradients(
+  ctx: CanvasRenderingContext2D
+): FishingCanvasGradients {
+  const existing = fishingGradientCache.get(ctx);
+  if (existing) return existing;
+
+  const idleWater = ctx.createLinearGradient(0, 0, 0, TANK_HEIGHT);
+  idleWater.addColorStop(0, '#38bdf8');
+  idleWater.addColorStop(0.28, '#0284c7');
+  idleWater.addColorStop(0.75, '#075985');
+  idleWater.addColorStop(1, '#082f49');
+
+  const reelWater = ctx.createLinearGradient(0, 0, 0, TANK_HEIGHT);
+  reelWater.addColorStop(0, '#38bdf8');
+  reelWater.addColorStop(0.26, '#0284c7');
+  reelWater.addColorStop(0.74, '#075985');
+  reelWater.addColorStop(1, '#082f49');
+
+  const bx = 12;
+  const bw = TANK_WIDTH - 24;
+  const catchBarLocked = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+  catchBarLocked.addColorStop(0, '#34d399');
+  catchBarLocked.addColorStop(0.5, '#10b981');
+  catchBarLocked.addColorStop(1, '#059669');
+
+  const catchBarIdle = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+  catchBarIdle.addColorStop(0, 'rgba(163, 230, 53, 0.72)');
+  catchBarIdle.addColorStop(0.5, 'rgba(132, 204, 22, 0.62)');
+  catchBarIdle.addColorStop(1, 'rgba(101, 163, 13, 0.72)');
+
+  const created: FishingCanvasGradients = {
+    idleWater,
+    reelWater,
+    catchBarLocked,
+    catchBarIdle,
+  };
+  fishingGradientCache.set(ctx, created);
+  return created;
+}
 
 function getBarHeightForDifficulty(difficulty: 1 | 2 | 3 | 4 | 5): number {
   switch (difficulty) {
@@ -887,26 +940,24 @@ export function FishingMiniGameModal({
       updateKoiParticles(koiParticlesRef.current, dt);
       ctx.clearRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
 
-      // Water column gradient
-      const grad = ctx.createLinearGradient(0, 0, 0, TANK_HEIGHT);
-      grad.addColorStop(0, '#38bdf8');
-      grad.addColorStop(0.28, '#0284c7');
-      grad.addColorStop(0.75, '#075985');
-      grad.addColorStop(1, '#082f49');
-      ctx.fillStyle = grad;
+      const fxT = isPixelcoreReducedMotion() ? 0 : t;
+      const grads = getFishingCanvasGradients(ctx);
+
+      // Water column gradient (cached per ctx)
+      ctx.fillStyle = grads.idleWater;
       ctx.fillRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
 
       // Sunbeams
       ctx.fillStyle = 'rgba(186, 230, 253, 0.12)';
       for (let i = 0; i < 3; i++) {
-        const bx = 14 + i * 28 + Math.sin(t * 0.9 + i) * 4;
+        const bx = 14 + i * 28 + Math.sin(fxT * 0.9 + i) * 4;
         ctx.fillRect(bx, 0, 10, 120 - i * 18);
       }
 
       // Surface foam
       ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
       for (let x = 0; x < TANK_WIDTH; x += 8) {
-        const wy = Math.round(Math.sin(t * 3 + x * 0.14) * 2);
+        const wy = Math.round(Math.sin(fxT * 3 + x * 0.14) * 2);
         ctx.fillRect(x, 4 + wy, 6, 3);
       }
 
@@ -922,7 +973,7 @@ export function FishingMiniGameModal({
         const kx = kelpXs[k];
         const segs = 4 + (k % 2);
         for (let s = 0; s < segs; s++) {
-          const sway = Math.round(Math.sin(t * 2.2 + k + s * 0.6) * 2);
+          const sway = Math.round(Math.sin(fxT * 2.2 + k + s * 0.6) * 2);
           ctx.fillStyle = s % 2 === 0 ? '#15803d' : '#22c55e';
           ctx.fillRect(kx + sway, TANK_HEIGHT - 18 - s * 9, 4, 8);
         }
@@ -1291,19 +1342,17 @@ export function FishingMiniGameModal({
       // 4. Render water column at crisp 60 FPS
       ctx.clearRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
 
-      // Water backdrop
-      const grad = ctx.createLinearGradient(0, 0, 0, TANK_HEIGHT);
-      grad.addColorStop(0, '#38bdf8');
-      grad.addColorStop(0.26, '#0284c7');
-      grad.addColorStop(0.74, '#075985');
-      grad.addColorStop(1, '#082f49');
-      ctx.fillStyle = grad;
+      const fxT = isPixelcoreReducedMotion() ? 0 : t;
+      const grads = getFishingCanvasGradients(ctx);
+
+      // Water backdrop (cached per ctx)
+      ctx.fillStyle = grads.reelWater;
       ctx.fillRect(0, 0, TANK_WIDTH, TANK_HEIGHT);
 
       // Caustic shafts
       ctx.fillStyle = 'rgba(186, 230, 253, 0.11)';
       for (let i = 0; i < 3; i++) {
-        const bx = 12 + i * 28 + Math.sin(t * 1.1 + i) * 4;
+        const bx = 12 + i * 28 + Math.sin(fxT * 1.1 + i) * 4;
         ctx.fillRect(bx, 0, 10, 125 - i * 16);
       }
 
@@ -1317,7 +1366,7 @@ export function FishingMiniGameModal({
       // Water surface ripple
       ctx.fillStyle = 'rgba(224, 242, 254, 0.5)';
       for (let x = 0; x < TANK_WIDTH; x += 8) {
-        const wy = Math.round(Math.sin(t * 4.5 + x * 0.16) * 1.5);
+        const wy = Math.round(Math.sin(fxT * 4.5 + x * 0.16) * 1.5);
         ctx.fillRect(x, 4 + wy, 6, 3);
       }
 
@@ -1328,7 +1377,7 @@ export function FishingMiniGameModal({
       for (let k = 0; k < kelpXs.length; k++) {
         const kx = kelpXs[k];
         for (let s = 0; s < 4; s++) {
-          const sway = Math.round(Math.sin(t * 2.8 + k + s * 0.7) * 2);
+          const sway = Math.round(Math.sin(fxT * 2.8 + k + s * 0.7) * 2);
           ctx.fillStyle = s % 2 === 0 ? '#15803d' : '#22c55e';
           ctx.fillRect(kx + sway, bottomLimit - 6 - s * 8, 3, 7);
         }
@@ -1345,23 +1394,15 @@ export function FishingMiniGameModal({
         ctx.fillRect(bx - 3, by - 3, bw + 6, barH + 6);
       }
 
-      const barGrad = ctx.createLinearGradient(bx, by, bx + bw, by);
-      if (overlapping) {
-        barGrad.addColorStop(0, '#34d399');
-        barGrad.addColorStop(0.5, '#10b981');
-        barGrad.addColorStop(1, '#059669');
-      } else {
-        barGrad.addColorStop(0, 'rgba(163, 230, 53, 0.72)');
-        barGrad.addColorStop(0.5, 'rgba(132, 204, 22, 0.62)');
-        barGrad.addColorStop(1, 'rgba(101, 163, 13, 0.72)');
-      }
-      ctx.fillStyle = barGrad;
+      ctx.fillStyle = overlapping ? grads.catchBarLocked : grads.catchBarIdle;
       ctx.fillRect(bx, by, bw, barH);
 
-      // Pixel bevel border on green catch bar
-      ctx.strokeStyle = overlapping ? '#ecfdf5' : '#fef08a';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bx + 1, by + 1, bw - 2, barH - 2);
+      // Pixel bevel border on green catch bar (4 crisp integer 2px fillRects, zero strokeRect)
+      ctx.fillStyle = overlapping ? '#ecfdf5' : '#fef08a';
+      ctx.fillRect(bx, by, bw, 2);
+      ctx.fillRect(bx, by + barH - 2, bw, 2);
+      ctx.fillRect(bx, by + 2, 2, Math.max(0, barH - 4));
+      ctx.fillRect(bx + bw - 2, by + 2, 2, Math.max(0, barH - 4));
 
       // Inner grip lines on bar
       ctx.fillStyle = overlapping ? 'rgba(236,253,245,0.45)' : 'rgba(255,255,255,0.22)';
@@ -1655,9 +1696,41 @@ export function FishingMiniGameModal({
 
         {/* Tabs */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
-          <div className="flex gap-2">
+          <div
+            role="tablist"
+            aria-label="垂钓弹窗分页"
+            onKeyDown={(e) => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const order: readonly ModalTab[] = ['play', 'codex'];
+              const tabs = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              );
+              const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+              const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(tab);
+              let nextIdx: number | null = null;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (curIdx + 1) % order.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (curIdx - 1 + order.length) % order.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = order.length - 1;
+              }
+              if (nextIdx === null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              switchTab(order[nextIdx]);
+              tabs[nextIdx]?.focus({ preventScroll: true });
+            }}
+            className="flex gap-2"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'play'}
+              tabIndex={tab === 'play' ? 0 : -1}
               data-active={tab === 'play' ? 'true' : undefined}
               onClick={() => switchTab('play')}
               className="px-tab px-3 py-1 text-xs sm:text-sm"
@@ -1667,6 +1740,9 @@ export function FishingMiniGameModal({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'codex'}
+              tabIndex={tab === 'codex' ? 0 : -1}
               data-active={tab === 'codex' ? 'true' : undefined}
               onClick={() => switchTab('codex')}
               className="px-tab px-3 py-1 text-xs sm:text-sm"

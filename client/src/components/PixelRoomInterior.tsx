@@ -54,7 +54,6 @@ import {
 } from '../lib/playerEmotes';
 import { discoverTreasureClue } from '../lib/townTreasureHunt';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   FISH_SPECIES,
   getTownHoneyCoins,
@@ -63,6 +62,7 @@ import {
   recordStarDiscovery,
   STAR_CONSTELLATIONS,
   TOWN_RARITY_META,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { getAchievementSummary } from '../lib/townAchievements';
@@ -81,6 +81,7 @@ import {
 import { renderIndoorScene, WORLD_H, WORLD_W } from '../lib/terrariaScenes';
 import {
   applyPixelcoreSceneLighting,
+  isPixelcoreReducedMotion,
   type PixelcoreLightingPreset,
 } from '../lib/pixelcoreLighting2D';
 import {
@@ -216,15 +217,33 @@ function getCabinTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function claimDailyCabinCozyWarmth(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyCabinCozyWarmth(): {
+  claimed: boolean;
+  prevVal: string | null;
+  storageFailed?: boolean;
+} {
+  if (typeof window === 'undefined') return { claimed: false, prevVal: null };
   try {
     const today = getCabinTodayKey();
-    if (window.localStorage.getItem(CABIN_COZY_DAILY_KEY) === today) return false;
+    const prevVal = window.localStorage.getItem(CABIN_COZY_DAILY_KEY);
+    if (prevVal === today) return { claimed: false, prevVal };
     window.localStorage.setItem(CABIN_COZY_DAILY_KEY, today);
-    return true;
+    return { claimed: true, prevVal };
   } catch {
-    return false;
+    return { claimed: false, prevVal: null, storageFailed: true };
+  }
+}
+
+function rollbackDailyCabinCozyWarmth(prevVal: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (prevVal === null) {
+      window.localStorage.removeItem(CABIN_COZY_DAILY_KEY);
+    } else {
+      window.localStorage.setItem(CABIN_COZY_DAILY_KEY, prevVal);
+    }
+  } catch {
+    // ignore storage rollback errors
   }
 }
 
@@ -779,13 +798,27 @@ export function PixelRoomInterior({
   }, []);
 
   const triggerDailyCabinWarmth = (source: 'fireplace' | 'lamp'): boolean => {
-    if (!claimDailyCabinCozyWarmth()) return false;
-    const total = addTownHoneyCoins(CABIN_COZY_DAILY_COINS);
+    const claim = claimDailyCabinCozyWarmth();
+    if (!claim.claimed) {
+      if (claim.storageFailed) {
+        showCozyToast('本地存储空间已满，今日小屋暖意彩蛋未能写入，请清理存储后重试');
+      }
+      return false;
+    }
+    const credit = tryAddTownHoneyCoins(CABIN_COZY_DAILY_COINS, { skipArcadeMultiplier: true });
+    if (!credit.ok) {
+      rollbackDailyCabinCozyWarmth(claim.prevVal);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('dongdong:coins-changed', { detail: credit.coins }));
+      }
+      showCozyToast('本地存储空间已满，蜜罐币入账失败，已自动回滚今日暖意彩蛋');
+      return false;
+    }
     soundEngine.playEasterEggChime();
     showCozyToast(
       source === 'fireplace'
-        ? `炉火噼啪暖进心窝！每日小屋暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币（当前 ${total}）`
-        : `暖黄台灯光晕温柔洒满小屋！每日小屋暖意彩蛋 +${CABIN_COZY_DAILY_COINS} 蜜罐币（当前 ${total}）`
+        ? `炉火噼啪暖进心窝！每日小屋暖意彩蛋 +${credit.appliedDelta} 蜜罐币（当前 ${credit.coins}）`
+        : `暖黄台灯光晕温柔洒满小屋！每日小屋暖意彩蛋 +${credit.appliedDelta} 蜜罐币（当前 ${credit.coins}）`
     );
     return true;
   };
@@ -1048,14 +1081,37 @@ export function PixelRoomInterior({
   useEffect(() => {
     const syncSeason = () => setSeason(loadTownSeason());
     const syncBlessing = () => setActiveBlessing(getActiveDailyFortuneBlessing());
+    const handleSaveSlotChanged = () => {
+      setDiscoveredStars(loadTownMeta().discoveredStars);
+      setWishClaimedToday(
+        hasClaimedDailyActivityToday('observatory_wish' as DailyCozyActivityId, 1)
+      );
+      setSeason(loadTownSeason());
+      setActiveBlessing(getActiveDailyFortuneBlessing());
+      setChestCode(['0', '0', '0']);
+      setCatPets(0);
+      setWishMessage(null);
+      setCsCuddleNote(null);
+      setDdCuddleNote(null);
+      setObservatoryOpen(false);
+      setChestModalOpen(false);
+      setJournalOpen(false);
+      setCsDialogOpen(false);
+      setDdDialogOpen(false);
+      setDialogue(null);
+      setActiveModal(null);
+      setEmotePickerOpen(false);
+    };
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     window.addEventListener('storage', syncSeason);
     window.addEventListener('storage', syncBlessing);
     window.addEventListener('focus', syncBlessing);
     return () => {
       window.removeEventListener('dongdong:season-changed', syncSeason);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, syncBlessing);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.removeEventListener('storage', syncSeason);
       window.removeEventListener('storage', syncBlessing);
       window.removeEventListener('focus', syncBlessing);
@@ -2556,12 +2612,14 @@ export function PixelRoomInterior({
               : undefined,
         });
 
+        const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
+
         // Room-specific interactive pixel details (pure crisp layered pixel rects)
         if (s.room === 'loft') {
           // Hover/proximity-reactive outer rim, floor threshold spill & arcane border runes for the 404 Door
           // (Base pulsing violet/crimson backdrop aura & rising embers are rendered once inside hiResIndoorProps.ts)
-          const dormPulse = 0.55 + 0.45 * Math.sin(timeMs / 380);
-          const crimsonPulse = 0.5 + 0.5 * Math.sin(timeMs / 280 + 1.35);
+          const dormPulse = 0.55 + 0.45 * Math.sin(fxTimeMs / 380);
+          const crimsonPulse = 0.5 + 0.5 * Math.sin(fxTimeMs / 280 + 1.35);
           const isDormActive = s.hoveredId === 'toDorm' || s.nearbyId === 'toDorm';
           const dormBoost = isDormActive ? 1.35 : 0.78;
 
@@ -2592,10 +2650,10 @@ export function PixelRoomInterior({
           // Hover/nearby-reactive floating arcane pixel runes flanking outside the doorframe
           if (isDormActive) {
             for (let ri = 0; ri < 4; ri++) {
-              const p = (timeMs * 0.00042 + ri * 0.25) % 1;
+              const p = (fxTimeMs * 0.00042 + ri * 0.25) % 1;
               const ry = Math.round(188 - p * 92);
               const rx = Math.round(
-                (ri % 2 === 0 ? 531 : 597) + Math.sin(timeMs / 300 + ri * 2.1) * 2
+                (ri % 2 === 0 ? 531 : 597) + Math.sin(fxTimeMs / 300 + ri * 2.1) * 2
               );
               const a = Math.sin(p * Math.PI);
               ctx.globalAlpha = a * 0.9;
@@ -2610,7 +2668,7 @@ export function PixelRoomInterior({
           ctx.restore();
         } else if (s.room === 'living' && (s.hoveredId === 'mural' || s.nearbyId === 'mural')) {
           // Subtle golden pixel gallery highlight around the custom 16x16 mural frame (fx=548)
-          const mPulse = 0.6 + 0.4 * Math.sin(timeMs / 260);
+          const mPulse = 0.6 + 0.4 * Math.sin(fxTimeMs / 260);
           ctx.save();
           ctx.globalAlpha = 0.22 * mPulse;
           ctx.fillStyle = '#fde047';
@@ -2646,7 +2704,7 @@ export function PixelRoomInterior({
         // Draw floating Zzz above the tucked-in sleeper if resting in living room
         // (The sleeper head + clothed upper body itself renders directly UNDER the themed bed quilt inside renderIndoorScene!)
         if (!shot && s.resting && s.room === 'living') {
-          const zFloat = (timeMs / 45) % 24;
+          const zFloat = (fxTimeMs / 45) % 24;
           ctx.fillStyle = '#fef08a';
           ctx.font = 'bold 14px monospace';
           ctx.fillText('Z', 604, Math.round(154 - zFloat));

@@ -38,7 +38,7 @@ import {
   shadeHex,
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1886,16 +1886,25 @@ export function FurryArcheryModal({
     syncHudFromEngine(st);
   }, [playSfx, syncHudFromEngine]);
 
-  // Reset cleanly whenever modal opens
+  // Reset cleanly whenever modal opens or save slot changes
   useEffect(() => {
     if (!open) {
       keysRef.current = { up: false, down: false, space: false };
       return;
     }
-    const fresh = createInitialEngine();
-    engineRef.current = fresh;
-    setBest(loadBestRecord());
-    syncHudFromEngine(fresh);
+    const resetForActiveSlot = () => {
+      keysRef.current = { up: false, down: false, space: false };
+      activePointerIdRef.current = null;
+      const fresh = createInitialEngine();
+      engineRef.current = fresh;
+      setBest(loadBestRecord());
+      syncHudFromEngine(fresh);
+    };
+    resetForActiveSlot();
+    window.addEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetForActiveSlot);
+    };
   }, [open, syncHudFromEngine]);
 
   useEffect(() => {
@@ -2116,10 +2125,14 @@ export function FurryArcheryModal({
       const medal = computeMedalAndCoins(st.score, st.bullseyes, st.totalHits);
       const settlementCoins = st.totalHits === 0 || st.score < 100 ? 0 : medal.coins;
       let grantedSettlementCoins = 0;
+      let storageFailed = false;
       if (settlementCoins > 0) {
-        const beforeCoins = getTownHoneyCoins();
-        const afterCoins = addTownHoneyCoins(settlementCoins);
-        grantedSettlementCoins = Math.max(0, afterCoins - beforeCoins);
+        const credit = tryAddTownHoneyCoins(settlementCoins);
+        if (!credit.ok) {
+          storageFailed = true;
+        } else {
+          grantedSettlementCoins = credit.appliedDelta;
+        }
       }
       st.matchCoins = grantedSettlementCoins;
 
@@ -2137,9 +2150,11 @@ export function FurryArcheryModal({
       st.lastCallout =
         grantedSettlementCoins > 0
           ? `${medal.title} · 奖励 +${grantedSettlementCoins} 蜜罐币`
-          : settlementCoins > 0
-            ? `${medal.title} · 蜜罐钱包已达上限`
-            : `${medal.title} · 命中不足，未获结算奖励`;
+          : storageFailed
+            ? `${medal.title} · 本地存档写入失败，奖励暂未入账`
+            : settlementCoins > 0
+              ? `${medal.title} · 蜜罐钱包已达上限`
+              : `${medal.title} · 命中不足，未获结算奖励`;
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.3, CANVAS_H * 0.45, 24);
       emitKoiVictoryShower(st.koiParticles, CANVAS_W * 0.7, CANVAS_H * 0.45, 24);
       playSfx(() => soundEngine.playSecretUnlock());
@@ -2329,11 +2344,12 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               let grantedInstant = 0;
               if (coinGrant > 0) {
-                p.coinAwarded = true;
-                const beforeCoins = getTownHoneyCoins();
-                const afterCoins = addTownHoneyCoins(coinGrant);
-                grantedInstant = Math.max(0, afterCoins - beforeCoins);
-                st.instantCoins += grantedInstant;
+                const credit = tryAddTownHoneyCoins(coinGrant);
+                if (credit.ok) {
+                  p.coinAwarded = true;
+                  grantedInstant = credit.appliedDelta;
+                  st.instantCoins += grantedInstant;
+                }
               }
               st.lastCallout =
                 grantedInstant > 0
@@ -2366,11 +2382,12 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               let grantedInstant = 0;
               if (coinGrant > 0) {
-                p.coinAwarded = true;
-                const beforeCoins = getTownHoneyCoins();
-                const afterCoins = addTownHoneyCoins(coinGrant);
-                grantedInstant = Math.max(0, afterCoins - beforeCoins);
-                st.instantCoins += grantedInstant;
+                const credit = tryAddTownHoneyCoins(coinGrant);
+                if (credit.ok) {
+                  p.coinAwarded = true;
+                  grantedInstant = credit.appliedDelta;
+                  st.instantCoins += grantedInstant;
+                }
               }
               st.shakeTimer = 0.22;
               st.shakeIntensity = 4;
@@ -2407,11 +2424,12 @@ export function FurryArcheryModal({
               st.roundScore += pts;
               let grantedInstant = 0;
               if (coinGrant > 0) {
-                p.coinAwarded = true;
-                const beforeCoins = getTownHoneyCoins();
-                const afterCoins = addTownHoneyCoins(coinGrant);
-                grantedInstant = Math.max(0, afterCoins - beforeCoins);
-                st.instantCoins += grantedInstant;
+                const credit = tryAddTownHoneyCoins(coinGrant);
+                if (credit.ok) {
+                  p.coinAwarded = true;
+                  grantedInstant = credit.appliedDelta;
+                  st.instantCoins += grantedInstant;
+                }
               }
               st.lastCallout =
                 grantedInstant > 0

@@ -1336,8 +1336,8 @@ export function GameSettingsModal({
                           <PixelUiIcon name="gamepad" size={14} />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[13px] font-semibold text-[#1f1b16]">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[#1f1b16]">
                               按键提示风格
                             </span>
                             <span className="text-xs font-medium text-[#8c5a14]">
@@ -1366,7 +1366,7 @@ export function GameSettingsModal({
                               handlePatchSettings({ inputPromptMode: opt.id }),
                           )
                         }
-                        className="grid shrink-0 grid-cols-3 border border-[#d8cebc] bg-[#f8f3e8] sm:grid-cols-5"
+                        className="grid shrink-0 grid-cols-3 border border-[#d8cebc] bg-[#f8f3e8] sm:inline-flex"
                       >
                         {INPUT_PROMPT_OPTIONS.map((opt) => {
                           const active = gameSettings.inputPromptMode === opt.id;

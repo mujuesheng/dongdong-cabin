@@ -14,11 +14,11 @@ import {
 import {
   FISH_SPECIES,
   GACHA_ITEMS,
-  addTownHoneyCoins,
   getTownHoneyCoins,
   loadTownMeta,
   saveTownMeta,
   setTownHoneyCoins,
+  tryAddTownHoneyCoins,
 } from '../lib/townEconomy';
 import {
   DORM_SKINS,
@@ -187,17 +187,26 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
   };
 
   const handleAddCoins = (delta: number) => {
-    const next = addTownHoneyCoins(delta);
+    const res = tryAddTownHoneyCoins(delta, { skipArcadeMultiplier: true });
+    if (!res.ok) {
+      soundEngine.playHurt();
+      flash('写入蜜罐币失败，本地存储空间不足或受限');
+      return;
+    }
     soundEngine.playSecretUnlock();
     refreshAll();
-    flash(`蜜罐币 ${delta >= 0 ? '+' : ''}${delta.toLocaleString()}，当前 ${next.toLocaleString()} 蜜罐币`);
+    flash(`蜜罐币 ${delta >= 0 ? '+' : ''}${delta.toLocaleString()}，当前 ${res.coins.toLocaleString()} 蜜罐币`);
   };
 
   const handleSaveDormStats = () => {
     const cur = loadLyingFlatSave();
     const wins = Math.max(0, Math.floor(Number(dormWins) || 0));
     const bestWave = Math.max(0, Math.floor(Number(dormWave) || 0));
-    saveLyingFlatSave({ ...cur, wins, bestWave });
+    if (!saveLyingFlatSave({ ...cur, wins, bestWave })) {
+      soundEngine.playHurt();
+      flash('写入猛鬼宿舍战绩失败，本地存储空间不足或受限');
+      return;
+    }
     soundEngine.playSecretUnlock();
     refreshAll();
     flash(`猛鬼宿舍战绩已更新：胜场 ${wins} / 最高波次 ${bestWave}`);
@@ -210,7 +219,11 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       next[spec.key] = spec.maxLevel;
     }
     next.ownedSkins = DORM_SKINS.map((s) => s.id) as DormSkinId[];
-    saveLyingFlatSave(next);
+    if (!saveLyingFlatSave(next)) {
+      soundEngine.playHurt();
+      flash('写入猛鬼宿舍天赋与皮肤失败，本地存储空间不足或受限');
+      return;
+    }
     soundEngine.playSecretUnlock();
     refreshAll();
     flash('已解锁全部猛鬼宿舍皮肤并拉满所有永久天赋！');
@@ -322,35 +335,43 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
 
   const handleApplyRawJson = () => {
     if (!selectedKey) return;
-    try {
-      // Validate JSON if value starts with { or [
-      const trimmed = rawDraft.trim();
-      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    // Validate JSON if value starts with { or [
+    const trimmed = rawDraft.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
         JSON.parse(trimmed);
+      } catch {
+        soundEngine.playHurt();
+        flash('JSON 格式有误，请检查括号与引号！');
+        return;
       }
-      window.localStorage.setItem(selectedKey, rawDraft);
-      lastLoadedRawRef.current = rawDraft;
-      rawDraftRef.current = rawDraft;
-      if (selectedKey === MURAL_STORAGE_KEY) {
-        invalidateCustomMuralCache();
-        window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
-      } else if (selectedKey === MAIN_STORY_STORAGE_KEY) {
-        window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT));
-      } else if (selectedKey === SIDE_QUESTS_STORAGE_KEY) {
-        window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT));
-      } else if (selectedKey === WORLD_LORE_STORAGE_KEY) {
-        window.dispatchEvent(new CustomEvent(WORLD_LORE_CHANGED_EVENT));
-      } else if (selectedKey === ANOMALY_TRAIN_STORAGE_KEY) {
-        invalidateAnomalyTrainSaveCache();
-      } else if (selectedKey === 'furry_town_settings_v1') {
-        invalidateGameSettingsCache();
-      }
-      soundEngine.playSecretUnlock();
-      refreshAll();
-      flash(`已写入存档项「${selectedKey}」`);
-    } catch {
-      flash('JSON 格式有误，请检查括号与引号！');
     }
+    try {
+      window.localStorage.setItem(selectedKey, rawDraft);
+    } catch {
+      soundEngine.playHurt();
+      flash('写入失败，本地存储空间不足或受限！');
+      return;
+    }
+    lastLoadedRawRef.current = rawDraft;
+    rawDraftRef.current = rawDraft;
+    if (selectedKey === MURAL_STORAGE_KEY) {
+      invalidateCustomMuralCache();
+      window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+    } else if (selectedKey === MAIN_STORY_STORAGE_KEY) {
+      window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT));
+    } else if (selectedKey === SIDE_QUESTS_STORAGE_KEY) {
+      window.dispatchEvent(new CustomEvent(SIDE_QUESTS_CHANGED_EVENT));
+    } else if (selectedKey === WORLD_LORE_STORAGE_KEY) {
+      window.dispatchEvent(new CustomEvent(WORLD_LORE_CHANGED_EVENT));
+    } else if (selectedKey === ANOMALY_TRAIN_STORAGE_KEY) {
+      invalidateAnomalyTrainSaveCache();
+    } else if (selectedKey === 'furry_town_settings_v1') {
+      invalidateGameSettingsCache();
+    }
+    soundEngine.playSecretUnlock();
+    refreshAll();
+    flash(`已写入存档项「${selectedKey}」`);
   };
 
   const MYSTERY_ITEMS: { key: keyof typeof clears; icon: PixelUiIconName; label: string }[] = [

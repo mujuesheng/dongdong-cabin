@@ -36,7 +36,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1012,6 +1012,20 @@ export function FurryTetrisModal({
     window.requestAnimationFrame(() => {
       modalRef.current?.focus({ preventScroll: true });
     });
+
+    const handleSaveSlotChanged = () => {
+      suspendedTetrisState = null;
+      const freshBest = loadTetrisBest();
+      bestRef.current = freshBest;
+      setBestRecord(freshBest);
+      setWalletCoins(getTownHoneyCoins());
+      stateRef.current = createInitialEngineState(stateRef.current.startLevel);
+      syncHud();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
   }, [open, createInitialEngineState, syncHud]);
 
   // Explicitly measure stage container so the 10x20 playfield canvas ALWAYS has positive visible size
@@ -1087,14 +1101,16 @@ export function FurryTetrisModal({
     []
   );
 
-  const awardHoneyCoins = useCallback((amount: number) => {
-    if (amount <= 0) return;
-    const total = addTownHoneyCoins(amount);
-    setWalletCoins(total);
+  const awardHoneyCoins = useCallback((amount: number): number => {
+    if (amount <= 0) return 0;
+    const credit = tryAddTownHoneyCoins(amount);
+    setWalletCoins(credit.coins);
+    return credit.ok ? credit.appliedDelta : 0;
   }, []);
 
   const commitBestIfNeeded = useCallback((st: EngineState) => {
-    const prev = bestRef.current;
+    const prev = loadTetrisBest();
+    bestRef.current = prev;
     const nextScore = Math.max(prev.bestScore, st.score);
     const nextLines = Math.max(prev.maxLines, st.lines);
     const nextLevel = Math.max(prev.bestLevel, st.level);
@@ -1223,9 +1239,9 @@ export function FurryTetrisModal({
       if (st.lines >= 1) {
         const settle = Math.min(90, Math.floor(st.lines * 2 + st.score / 500));
         if (settle > 0) {
-          st.settlementCoins = settle;
-          st.sessionCoins += settle;
-          awardHoneyCoins(settle);
+          const earned = awardHoneyCoins(settle);
+          st.settlementCoins = earned;
+          st.sessionCoins += earned;
         }
       }
 
@@ -1383,9 +1399,9 @@ export function FurryTetrisModal({
 
       if (isTetris) {
         st.tetrisCount += 1;
-        st.tetrisBonusCoins += TETRIS_INSTANT_COINS;
-        st.sessionCoins += TETRIS_INSTANT_COINS;
-        awardHoneyCoins(TETRIS_INSTANT_COINS);
+        const earned = awardHoneyCoins(TETRIS_INSTANT_COINS);
+        st.tetrisBonusCoins += earned;
+        st.sessionCoins += earned;
 
         st.shakeTimer = 0.34;
         st.shakeIntensity = 7.5;
@@ -1424,11 +1440,19 @@ export function FurryTetrisModal({
           ? `★ B2B FURRY TETRIS!! +${clearScore}`
           : `★ FURRY TETRIS!! +${clearScore}`;
         const bannerSub =
-          st.combo >= 2
-            ? `+${TETRIS_INSTANT_COINS} 蜜罐币直发 · ${st.combo}连消 +${comboBonus}`
-            : `+${TETRIS_INSTANT_COINS} 蜜罐币立即到账!`;
+          earned > 0
+            ? st.combo >= 2
+              ? `+${earned} 蜜罐币直发 · ${st.combo}连消 +${comboBonus}`
+              : `+${earned} 蜜罐币立即到账!`
+            : st.combo >= 2
+              ? `${st.combo}连消 +${comboBonus}`
+              : '四行清屏成功！';
         showBanner(bannerTitle, bannerSub, '#fef08a', '#f59e0b', true, 1.85);
-        spawnFloater(centerX, midY - 18, `+${TETRIS_INSTANT_COINS} 蜜罐币`, '#fde047');
+        if (earned > 0) {
+          spawnFloater(centerX, midY - 18, `+${earned} 蜜罐币`, '#fde047');
+        } else {
+          spawnFloater(centerX, midY - 18, `+${clearScore + comboBonus}`, '#fde047');
+        }
         playSfx('tetris');
       } else {
         st.shakeTimer = 0.14;

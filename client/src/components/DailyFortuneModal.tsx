@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { soundEngine } from '../lib/sound';
 import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
@@ -1147,6 +1148,7 @@ function renderLuckyWheelCanvas(
   ctx.stroke();
 
   // 4. 8 Colored Stardew-Wood / Gem Wedges
+  const reducedMotion = isPixelcoreReducedMotion();
   for (let i = 0; i < WHEEL_WEDGES.length; i++) {
     const wedge = WHEEL_WEDGES[i];
     const a0 = wheelAngle + i * SLICE_ARC;
@@ -1167,13 +1169,18 @@ function renderLuckyWheelCanvas(
     ctx.lineWidth = wedge.isJackpot ? 5 : 3;
     ctx.stroke();
 
-    // Crisp flashing celebration overlay on winning wedge
-    if (highlightWedgeIdx === i && Math.floor(now / 150) % 2 === 0) {
+    // Crisp celebration overlay on winning wedge (steady tint under reduced motion)
+    if (
+      highlightWedgeIdx === i &&
+      (reducedMotion || Math.floor(now / 150) % 2 === 0)
+    ) {
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, WHEEL_INNER_RADIUS, a0, a1);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(254, 249, 195, 0.34)';
+      ctx.fillStyle = reducedMotion
+        ? 'rgba(254, 249, 195, 0.28)'
+        : 'rgba(254, 249, 195, 0.34)';
       ctx.fill();
     }
 
@@ -1500,6 +1507,7 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
   }, []);
 
   const spawnCelebrationBurst = useCallback((isBigWin: boolean, isJackpot: boolean) => {
+    if (isPixelcoreReducedMotion()) return;
     const count = isJackpot ? 56 : isBigWin ? 40 : 28;
     const spawned: PixelConfetti[] = [];
     for (let i = 0; i < count; i++) {
@@ -1769,9 +1777,13 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
       return;
     }
 
-    lastFrameTimeRef.current = performance.now();
+    let disposed = false;
 
     const loop = (now: number) => {
+      rafRef.current = null;
+      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTimeRef.current) / 1000));
       lastFrameTimeRef.current = now;
 
@@ -1809,31 +1821,38 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         flapperAngleRef.current = 0;
       }
 
-      // Update confetti particles
-      if (confettiRef.current.length > 0) {
-        const alive: PixelConfetti[] = [];
-        for (let i = 0; i < confettiRef.current.length; i++) {
-          const p = confettiRef.current[i];
-          p.life -= dt;
-          if (p.life <= 0) continue;
-          p.vy += 260 * dt;
-          p.vx *= Math.pow(0.42, dt);
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          alive.push(p);
-        }
-        confettiRef.current = alive;
-      }
+      const reducedMotion = isPixelcoreReducedMotion();
 
-      // Update Pixelfx kinetic bursts
-      if (vfxRef.current.length > 0) {
-        const aliveVfx: PixelfxEffectEntity[] = [];
-        for (let i = 0; i < vfxRef.current.length; i++) {
-          const fx = vfxRef.current[i];
-          fx.life -= dt;
-          if (fx.life > 0) aliveVfx.push(fx);
+      // Update confetti particles (skipped under reduced motion)
+      if (reducedMotion) {
+        if (confettiRef.current.length > 0) confettiRef.current = [];
+        if (vfxRef.current.length > 0) vfxRef.current = [];
+      } else {
+        if (confettiRef.current.length > 0) {
+          const alive: PixelConfetti[] = [];
+          for (let i = 0; i < confettiRef.current.length; i++) {
+            const p = confettiRef.current[i];
+            p.life -= dt;
+            if (p.life <= 0) continue;
+            p.vy += 260 * dt;
+            p.vx *= Math.pow(0.42, dt);
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            alive.push(p);
+          }
+          confettiRef.current = alive;
         }
-        vfxRef.current = aliveVfx;
+
+        // Update Pixelfx kinetic bursts
+        if (vfxRef.current.length > 0) {
+          const aliveVfx: PixelfxEffectEntity[] = [];
+          for (let i = 0; i < vfxRef.current.length; i++) {
+            const fx = vfxRef.current[i];
+            fx.life -= dt;
+            if (fx.life > 0) aliveVfx.push(fx);
+          }
+          vfxRef.current = aliveVfx;
+        }
       }
 
       const activeHighlight =
@@ -1857,15 +1876,43 @@ export function DailyFortuneModal({ open, onClose }: DailyFortuneModalProps) {
         }
       }
 
+      if (!disposed && !(typeof document !== 'undefined' && document.hidden)) {
+        rafRef.current = window.requestAnimationFrame(loop);
+      }
+    };
+
+    const startLoop = () => {
+      if (disposed || rafRef.current !== null) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastFrameTimeRef.current = performance.now();
       rafRef.current = window.requestAnimationFrame(loop);
     };
 
-    rafRef.current = window.requestAnimationFrame(loop);
-
-    return () => {
+    const stopLoop = () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+    startLoop();
+
+    return () => {
+      disposed = true;
+      stopLoop();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
       }
       if (pendingSpinRef.current) {
         settlePendingSpin(false);

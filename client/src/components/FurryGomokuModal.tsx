@@ -6,7 +6,7 @@ import { EDITION } from '../lib/editionConfig';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
 import { PixelUiIcon } from './PixelUiIcons';
 import { StorySpeakerPortrait } from './PixelPortrait';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 
 export interface FurryGomokuModalProps {
@@ -1030,6 +1030,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const [hintCell, setHintCell] = useState<Coord | null>(null);
   const [speech, setSpeech] = useState<string>(() => pickRandom(OPPONENT_MAP.puppy.speech.opening));
   const [lastRewardEarned, setLastRewardEarned] = useState<number>(0);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [honeyCoins, setHoneyCoins] = useState<number>(() => getTownHoneyCoins());
   const [stats, setStats] = useState<GomokuStats>(() => loadGomokuStats());
   const [lastAiMs, setLastAiMs] = useState<number | null>(null);
@@ -1039,6 +1040,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
   const turnTokenRef = useRef<number>(0);
+  const turnLockRef = useRef<boolean>(false);
+  const opponentIdRef = useRef<OpponentId>(opponentId);
+  opponentIdRef.current = opponentId;
   const aiTimerRef = useRef<number | null>(null);
   const rewardGrantedRef = useRef<boolean>(false);
   const hoverCellRef = useRef<Coord | null>(null);
@@ -1102,37 +1106,49 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       rewardGrantedRef.current = true;
 
       const oppCfg = OPPONENT_MAP[oppId];
-      setStats((prev) => {
-        const next: GomokuStats = {
-          ...prev,
-          winsByOpponent: { ...prev.winsByOpponent },
-        };
-        if (outcome === 'player_won') {
-          next.totalWins += 1;
-          next.currentStreak += 1;
-          next.bestStreak = Math.max(next.bestStreak, next.currentStreak);
-          next.winsByOpponent[oppId] = (next.winsByOpponent[oppId] ?? 0) + 1;
-        } else if (outcome === 'ai_won') {
-          next.totalLosses += 1;
-          next.currentStreak = 0;
-        } else {
-          next.totalDraws += 1;
-        }
-        saveGomokuStats(next);
-        return next;
-      });
+      const prevStats = loadGomokuStats();
+      const nextStats: GomokuStats = {
+        ...prevStats,
+        winsByOpponent: { ...prevStats.winsByOpponent },
+      };
+      if (outcome === 'player_won') {
+        nextStats.totalWins += 1;
+        nextStats.currentStreak += 1;
+        nextStats.bestStreak = Math.max(nextStats.bestStreak, nextStats.currentStreak);
+        nextStats.winsByOpponent[oppId] = (nextStats.winsByOpponent[oppId] ?? 0) + 1;
+      } else if (outcome === 'ai_won') {
+        nextStats.totalLosses += 1;
+        nextStats.currentStreak = 0;
+      } else {
+        nextStats.totalDraws += 1;
+      }
+      saveGomokuStats(nextStats);
+      setStats(nextStats);
 
       if (outcome === 'player_won') {
-        const updatedCoins = addTownHoneyCoins(oppCfg.reward);
-        setHoneyCoins(updatedCoins);
-        setLastRewardEarned(oppCfg.reward);
+        const credit = tryAddTownHoneyCoins(oppCfg.reward);
+        setHoneyCoins(credit.coins);
+        if (!credit.ok) {
+          rewardGrantedRef.current = false;
+          saveGomokuStats(prevStats);
+          setStats(prevStats);
+          setLastRewardEarned(0);
+          setStorageError('本地存档写入失败，胜场与蜜罐币奖励未入账，请清理存储空间后重试。');
+          setSpeech('唔，本地存档写入失败了，这次奖励没能存进蜜罐里，请清理存储空间后再试！');
+          soundEngine.playSleepChime();
+          return;
+        }
+        setStorageError(null);
+        setLastRewardEarned(credit.appliedDelta);
         setSpeech(pickRandom(oppCfg.speech.playerWon));
         soundEngine.playSecretUnlock();
       } else if (outcome === 'ai_won') {
+        setStorageError(null);
         setLastRewardEarned(0);
         setSpeech(pickRandom(oppCfg.speech.aiWon));
         soundEngine.playSleepChime();
       } else {
+        setStorageError(null);
         setLastRewardEarned(0);
         setSpeech(pickRandom(oppCfg.speech.draw));
         soundEngine.playHeal();
@@ -1171,6 +1187,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
         const updatedMoves = [...currentMoves, nextMove];
         setMoves(updatedMoves);
         setAiThinking(false);
+        turnLockRef.current = false;
         setHintCell(null);
         soundEngine.playLampSwitch(false);
         emitStoneBurst(
@@ -1214,6 +1231,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     (nextOppId: OpponentId, nextSide: PlayerSide, playSound = true) => {
       clearAiTimer();
       turnTokenRef.current += 1;
+      turnLockRef.current = nextSide === 'white';
       rewardGrantedRef.current = false;
 
       setOpponentId(nextOppId);
@@ -1225,6 +1243,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
       setHintCell(null);
       hoverCellRef.current = null;
       setLastRewardEarned(0);
+      setStorageError(null);
       setLastAiMs(null);
       setAiThinking(false);
       setHoneyCoins(getTownHoneyCoins());
@@ -1242,17 +1261,44 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     [clearAiTimer, scheduleAiMove]
   );
 
-  // Sync wallet & clean up timers when modal opens/closes
+  // Sync wallet & clean up timers when modal opens/closes; reset board & reload on save-slot change
   useEffect(() => {
     if (open) {
       setHoneyCoins(getTownHoneyCoins());
       setStats(loadGomokuStats());
       if (status === 'playing' && currentTurnStone === aiStone && !aiThinking) {
+        turnLockRef.current = true;
         scheduleAiMove(moves, opponentId, aiStone);
       }
+      const handleSaveSlotChanged = () => {
+        clearAiTimer();
+        turnTokenRef.current += 1;
+        turnLockRef.current = false;
+        rewardGrantedRef.current = false;
+        setPlayerSide('black');
+        setMoves([]);
+        setStatus('playing');
+        setWinningLine(null);
+        setWinAnimStart(0);
+        setHintCell(null);
+        hoverCellRef.current = null;
+        setLastRewardEarned(0);
+        setStorageError(null);
+        setLastAiMs(null);
+        setAiThinking(false);
+        setStats(loadGomokuStats());
+        setHoneyCoins(getTownHoneyCoins());
+        setSpeech(pickRandom(OPPONENT_MAP[opponentIdRef.current].speech.opening));
+      };
+      window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+      return () => {
+        window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+        clearAiTimer();
+      };
     } else {
       clearAiTimer();
       turnTokenRef.current += 1;
+      turnLockRef.current = false;
       setAiThinking(false);
     }
     return () => {
@@ -1299,8 +1345,9 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
 
   const handlePlayerMove = useCallback(
     (row: number, col: number) => {
-      if (!isPlayerTurn) return;
+      if (turnLockRef.current || !isPlayerTurn) return;
       if (!inBounds(row, col) || board[idx(row, col)] !== 0) return;
+      turnLockRef.current = true;
 
       // Evaluate player threat before placing so opponent reacts naturally!
       const threatProfile = evaluatePoint(board, row, col, playerStone);
@@ -1371,6 +1418,7 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
     if (!canUndo) return;
     clearAiTimer();
     turnTokenRef.current += 1;
+    turnLockRef.current = false;
 
     // Pop back until we remove the player's latest move (usually 2 moves: AI reply + player move)
     const nextMoves = [...moves];
@@ -2211,11 +2259,18 @@ export function FurryGomokuModal({ open, character, onClose }: FurryGomokuModalP
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-extrabold text-amber-100">
                     {status === 'player_won' ? (
-                      <span className="inline-flex items-center gap-1">
-                        <PixelUiIcon name="trophy" size={14} />
-                        <span>胜利！+{lastRewardEarned}</span>
-                        <PixelUiIcon name="honey" size={12} />
-                      </span>
+                      storageError ? (
+                        <span className="inline-flex items-center gap-1 text-rose-200">
+                          <PixelUiIcon name="trophy" size={14} />
+                          <span>胜利（本地存储受限，奖励未入账）</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <PixelUiIcon name="trophy" size={14} />
+                          <span>胜利！+{lastRewardEarned}</span>
+                          <PixelUiIcon name="honey" size={12} />
+                        </span>
+                      )
                     ) : status === 'ai_won' ? (
                       <span className="inline-flex items-center gap-1">
                         <PixelUiIcon name="star" size={13} />

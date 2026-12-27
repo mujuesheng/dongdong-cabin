@@ -1110,7 +1110,42 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex flex-wrap gap-1.5">
+              <div
+                role="tablist"
+                aria-label="扭蛋收藏筛选"
+                onKeyDown={(e) => {
+                  if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const order: readonly ('all' | 'owned' | 'missing' | 'high')[] = [
+                    'all',
+                    'owned',
+                    'missing',
+                    'high',
+                  ];
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  );
+                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(filter);
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % order.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx = (curIdx - 1 + order.length) % order.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = order.length - 1;
+                  }
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  setFilter(order[nextIdx]);
+                  tabs[nextIdx]?.focus({ preventScroll: true });
+                }}
+                className="flex flex-wrap gap-1.5"
+              >
                 {(
                   [
                     { id: 'all', label: '全部' },
@@ -1122,6 +1157,9 @@ export function GachaponModal({ open, onClose, onOpen3DViewer }: GachaponModalPr
                   <button
                     key={f.id}
                     type="button"
+                    role="tab"
+                    aria-selected={filter === f.id}
+                    tabIndex={filter === f.id ? 0 : -1}
                     data-active={filter === f.id ? 'true' : undefined}
                     onClick={() => {
                       soundEngine.playClick();

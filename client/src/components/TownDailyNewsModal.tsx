@@ -2120,20 +2120,54 @@ export function TownDailyNewsModal({
                       小镇彩蛋风物志
                     </h3>
                   </div>
-                  <div className="inline-flex items-center border border-[#d8cebc] bg-[#f8f3e8]">
+                  <div
+                    role="tablist"
+                    aria-label="小镇彩蛋风物志条目切换"
+                    onKeyDown={(e) => {
+                      if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                      if (e.altKey || e.ctrlKey || e.metaKey) return;
+                      const count = TOWN_SECRET_ENTRIES.length;
+                      if (count === 0) return;
+                      const tabs = Array.from(
+                        e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                      );
+                      const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                      const curIdx = focusedIdx >= 0 ? focusedIdx : currentSecretIndex;
+                      let nextIdx: number | null = null;
+                      if (e.key === 'ArrowRight') {
+                        nextIdx = (curIdx + 1) % count;
+                      } else if (e.key === 'ArrowLeft') {
+                        nextIdx = (curIdx - 1 + count) % count;
+                      } else if (e.key === 'Home') {
+                        nextIdx = 0;
+                      } else if (e.key === 'End') {
+                        nextIdx = count - 1;
+                      }
+                      if (nextIdx === null) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleSelectSecret(nextIdx);
+                      tabs[nextIdx]?.focus({ preventScroll: true });
+                    }}
+                    className="inline-flex flex-wrap items-center gap-1"
+                  >
                     {TOWN_SECRET_ENTRIES.map((entry, idx) => {
                       const active = idx === currentSecretIndex;
                       return (
                         <button
                           key={entry.id}
                           type="button"
+                          role="tab"
+                          aria-selected={active}
+                          aria-label={entry.title}
+                          tabIndex={active ? 0 : -1}
                           data-active={active ? 'true' : undefined}
                           onClick={() => handleSelectSecret(idx)}
                           title={entry.title}
-                          className={`inline-flex h-7 w-8 cursor-pointer items-center justify-center transition-colors ${
+                          className={`px-tab !px-2 !py-1 transition-colors ${
                             active
-                              ? 'bg-[#1e6b52] text-[#faf6ee]'
-                              : 'text-[#5c5346] hover:bg-[#efe8da]'
+                              ? '!bg-[#1e6b52] !bg-none !text-[#faf6ee]'
+                              : '!bg-[#f8f3e8] !bg-none !text-[#5c5346] hover:!bg-[#efe8da]'
                           }`}
                         >
                           <PixelUiIcon name={entry.icon} size={13} />

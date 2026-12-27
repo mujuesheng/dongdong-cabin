@@ -510,9 +510,11 @@ function readCipherVaultClears(): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem(CIPHER_VAULT_STORAGE_KEY);
     if (!raw) return 0;
-    const parsed = JSON.parse(raw) as { clearedIds?: unknown } | null;
-    if (parsed && Array.isArray(parsed.clearedIds)) {
-      return parsed.clearedIds.length;
+    const parsed = JSON.parse(raw) as { cleared?: unknown; clearedIds?: unknown } | null;
+    if (parsed && Array.isArray(parsed.clearedIds)) return parsed.clearedIds.length;
+    if (parsed && Array.isArray(parsed.cleared)) return parsed.cleared.length;
+    if (parsed && typeof parsed.cleared === 'object' && parsed.cleared !== null) {
+      return Object.keys(parsed.cleared as Record<string, unknown>).length;
     }
     return 0;
   } catch {
@@ -1100,13 +1102,23 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     target: 1,
     getProgress: () => readRacerFinishedTracks(),
   },
+  {
+    id: 'arcade_cipher_solver',
+    category: 'arcade',
+    emoji: '◆',
+    title: '星穹密室初探',
+    desc: '在《福瑞星穹机关密室》中首次破解任意 1 座机关密室。',
+    rewardCoins: 30,
+    target: 1,
+    getProgress: () => readCipherVaultClears(),
+  },
   EDITION.isPureGame
     ? {
         id: 'arcade_cipher_master',
         category: 'arcade',
         emoji: '◆',
-        title: '星穹密室破译师',
-        desc: '在《福瑞星穹机关密室》中成功破解至少 2 间密码机关密室。',
+        title: '星穹密室破译大师',
+        desc: '在《福瑞星穹机关密室》中累计破解至少 2 间密码机关密室。',
         rewardCoins: 35,
         target: 2,
         getProgress: () => readCipherVaultClears(),
@@ -1151,16 +1163,6 @@ export const TOWN_ACHIEVEMENTS: readonly TownAchievementDef[] = [
     target: 1,
     getProgress: () => readNpcGreetedCount(),
   },
-  {
-    id: 'arcade_cipher_solver',
-    category: 'arcade',
-    emoji: '◆',
-    title: '星穹密室破解师',
-    desc: '在《福瑞星穹机关密室》中成功破解至少 1 座机关密室。',
-    rewardCoins: 30,
-    target: 1,
-    getProgress: () => readCipherClearedChambers(),
-  },
 ] as const;
 
 function readPinballBestScore(): number {
@@ -1185,23 +1187,6 @@ function readNpcGreetedCount(): number {
     if (typeof window === 'undefined' || !window.localStorage) return 0;
     const raw = window.localStorage.getItem('dongdong_npc_gift_v1');
     return raw ? 1 : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function readCipherClearedChambers(): number {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return 0;
-    const raw = window.localStorage.getItem('dongdong_cipher_vault_v1');
-    if (!raw) return 0;
-    const parsed = JSON.parse(raw) as { cleared?: unknown; clearedIds?: unknown } | null;
-    if (parsed && Array.isArray(parsed.cleared)) return parsed.cleared.length;
-    if (parsed && Array.isArray(parsed.clearedIds)) return parsed.clearedIds.length;
-    if (parsed && typeof parsed.cleared === 'object' && parsed.cleared !== null) {
-      return Object.keys(parsed.cleared as Record<string, unknown>).length;
-    }
-    return 0;
   } catch {
     return 0;
   }

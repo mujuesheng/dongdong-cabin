@@ -1200,6 +1200,8 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     >
       {panelOpen && (
         <div
+          role="dialog"
+          aria-label="画质管线设置"
           data-webgl2-panel="true"
           data-no-fullscreen="true"
           className="px-modal absolute right-full top-1/2 mr-1.5 w-[256px] max-w-[calc(100vw-3.25rem)] -translate-y-1/2"

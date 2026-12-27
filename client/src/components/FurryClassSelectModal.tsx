@@ -963,7 +963,7 @@ export function FurryClassSelectModal({
 
         {/* Sticky Compact Bottom Mode Selector & Primary Start Bar */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t-[3px] border-[var(--px-ink)] bg-[var(--px-head-bg)] px-3.5 py-2 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5">
-          <div className="no-scrollbar flex min-w-0 items-center gap-1.5 overflow-x-auto py-0.5">
+          <div className="no-scrollbar flex min-w-0 flex-wrap items-center gap-1.5 py-0.5 [@media(max-height:540px)]:flex-nowrap [@media(max-height:540px)]:overflow-x-auto">
             <button
               type="button"
               onClick={handleRandomClass}

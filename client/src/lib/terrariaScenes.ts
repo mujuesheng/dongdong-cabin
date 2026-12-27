@@ -469,7 +469,7 @@ const SEASONAL_PALETTES: Record<TownSeason, Record<SkyMode, OutdoorHiResPalette>
 export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRenderState) {
   ctx.imageSmoothingEnabled = false;
   const season: TownSeason = s.season ?? 'spring';
-  const reducedMotion = Boolean(s.reducedMotion);
+  const reducedMotion = s.reducedMotion ?? isPixelcoreReducedMotion();
   const fxTimeMs = reducedMotion ? 0 : s.timeMs;
   const weatherParticlesEnabled = loadGameSettings().weatherParticlesEnabled;
   const outdoorSceneId: HdSceneId = resolveSeasonalOutdoorSceneId(s.zone, season);

@@ -435,17 +435,31 @@ export function PixelArcadeHall({
       setCoins(getTownHoneyCoins());
       setHasTrophyKiosk(loadGameplayLoopState().builtProjects.includes('arcade_neon_arch'));
     };
+    const handleSaveSlotChanged = () => {
+      refresh();
+      if (kioskToastTimerRef.current !== null) {
+        window.clearTimeout(kioskToastTimerRef.current);
+        kioskToastTimerRef.current = null;
+      }
+      setKioskToast(null);
+      setPickerStation(null);
+      setMoreMenuOpen(false);
+      setEmotePickerOpen(false);
+    };
     const id = window.setInterval(refresh, 2500);
     window.addEventListener('focus', refresh);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
     window.addEventListener('dongdong:coins-changed', refresh);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     return () => {
       window.clearInterval(id);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refresh);
       window.removeEventListener('dongdong:coins-changed', refresh);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       if (kioskToastTimerRef.current !== null) {
         window.clearTimeout(kioskToastTimerRef.current);
+        kioskToastTimerRef.current = null;
       }
     };
   }, []);

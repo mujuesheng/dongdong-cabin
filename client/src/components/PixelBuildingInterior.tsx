@@ -29,9 +29,9 @@ import {
   type InteriorSpecialTriggerId,
 } from '../lib/buildingInteriorScenes';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import {
@@ -603,23 +603,40 @@ export function PixelBuildingInterior({
     };
   }, [buildingId, showToast, clearPendingDialogTimer]);
 
-  // Sync unified Honey Coins & BGM state
+  // Sync unified Honey Coins, save-slot changes & BGM state
   useEffect(() => {
     const unsubBgm = worldBgmEngine.subscribe((st) => setBgmStatus(st));
     const syncBard = () => setBardBgmStatus(getMagicShopBardStatus());
     const syncCoins = () => setCoins(getTownHoneyCoins());
+    const handleSaveSlotChanged = () => {
+      sessionClaimedCommissions.clear();
+      claimingCommissionIdsRef.current.clear();
+      npcLineCursorRef.current = {};
+      clearPendingDialogTimer();
+      setClaimedCommissions(readClaimedCommissionsForDay(getLocalDateKey()));
+      setCoins(getTownHoneyCoins());
+      setActiveNpcDialog(null);
+      setActiveCameo(null);
+      setTavernBoardOpen(false);
+      setTavernGachaOpen(false);
+      setLogbookModalOpen(false);
+      setMagicShopModalTab(null);
+      setEmoteBarOpen(false);
+    };
     window.addEventListener(BARD_BGM_EVENT, syncBard);
     window.addEventListener('dongdong:coins-changed', syncCoins);
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
     const timer = window.setInterval(syncCoins, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener(BARD_BGM_EVENT, syncBard);
       window.removeEventListener('dongdong:coins-changed', syncCoins);
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
       window.clearInterval(timer);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (pendingDialogTimerRef.current !== null) window.clearTimeout(pendingDialogTimerRef.current);
     };
-  }, []);
+  }, [clearPendingDialogTimer]);
 
   // Trigger physical interaction or NPC dialogue when arriving at a hotspot
   const activateHotspot = useCallback(
@@ -2725,27 +2742,54 @@ export function PixelBuildingInterior({
                             }
                             claimingCommissionIdsRef.current.add(c.id);
                             const nextMap = { ...freshMap, [c.id]: true };
+                            let prevRaw: string | null = null;
+                            try {
+                              prevRaw = localStorage.getItem(TAVERN_COMM_STORAGE_KEY);
+                            } catch {
+                              prevRaw = null;
+                            }
                             let persisted = false;
                             try {
                               localStorage.setItem(
                                 TAVERN_COMM_STORAGE_KEY,
                                 JSON.stringify({ date: todayKey, claimed: nextMap })
                               );
-                              cleanupLegacyTavernCommKeys();
                               persisted = true;
                             } catch {
                               persisted = false;
                             }
-                            setClaimedCommissions(nextMap);
                             if (!persisted) {
-                              sessionClaimedCommissions.add(sessionKey);
-                              showToast('本地存储空间已满，今日委托状态未能写入，已阻止重复领赏');
+                              claimingCommissionIdsRef.current.delete(c.id);
+                              setClaimedCommissions(freshMap);
+                              showToast('本地存储空间已满，今日委托状态未能写入，请清理存储后重试');
                               return;
                             }
+                            const credit = tryAddTownHoneyCoins(c.reward, {
+                              skipArcadeMultiplier: true,
+                            });
+                            if (!credit.ok) {
+                              try {
+                                if (prevRaw === null) {
+                                  localStorage.removeItem(TAVERN_COMM_STORAGE_KEY);
+                                } else {
+                                  localStorage.setItem(TAVERN_COMM_STORAGE_KEY, prevRaw);
+                                }
+                              } catch {
+                                // ignore storage rollback error
+                              }
+                              claimingCommissionIdsRef.current.delete(c.id);
+                              sessionClaimedCommissions.delete(sessionKey);
+                              setClaimedCommissions(freshMap);
+                              setCoins(credit.coins);
+                              showToast('本地存储空间已满，蜜罐币入账失败，已自动回滚今日委托领赏状态');
+                              return;
+                            }
+                            cleanupLegacyTavernCommKeys();
+                            sessionClaimedCommissions.add(sessionKey);
+                            setClaimedCommissions(nextMap);
                             soundEngine.playBountyStamp();
-                            const nextCoins = addTownHoneyCoins(c.reward);
-                            setCoins(nextCoins);
-                            vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${c.reward} 蜜罐币！`);
+                            setCoins(credit.coins);
+                            vfxRef.current.spawnSparkBurst(548, 166, '#fde047', 16, `完成委托 +${credit.appliedDelta} 蜜罐币！`);
                           }}
                           className={`px-btn inline-flex w-full items-center justify-center gap-1 py-1 text-[10px] font-black tabular-nums ${
                             done ? 'opacity-55' : 'px-btn-accent'

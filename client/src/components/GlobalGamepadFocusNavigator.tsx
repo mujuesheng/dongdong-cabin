@@ -38,7 +38,8 @@ function activateFocusTarget(el: FocusableEl): void {
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), .px-fullscreen-btn:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), [role="button"]:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), a[href]:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), summary:not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), select:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), textarea:not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert]), input:not([type="hidden"]):not([disabled]):not([aria-disabled="true"]):not([aria-hidden="true"]):not([inert])';
 
-const MODAL_SCOPE_SELECTOR = '.px-modal, [role="dialog"], [data-gamepad-scope="modal"]';
+const MODAL_SCOPE_SELECTOR =
+  '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-gamepad-scope="modal"]';
 
 function isEditableElement(el: Element | null): boolean {
   if (!(el instanceof HTMLElement)) return false;

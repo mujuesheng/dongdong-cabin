@@ -1793,7 +1793,7 @@ export function DungeonTouchControls({
           {!panelCollapsed && (
             <>
               {/* Control Selection Strip */}
-              <div className="mt-1.5 flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:mt-2 sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:pb-0 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1 overflow-visible pb-0.5 sm:mt-2 sm:gap-1.5 sm:pb-0 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
                 {controlOrder.map((cid) => {
                   const meta =
                     mode === 'dorm'
@@ -1938,7 +1938,7 @@ export function DungeonTouchControls({
 
               {/* Preset Bar + Save/Reset Footer */}
               <div className="mt-1.5 flex flex-col gap-1.5 border-t-2 border-[#b88246] pt-1.5 sm:mt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:pt-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:pt-1.5">
-                <div className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:pb-0 [@media(max-height:460px)]:gap-1">
+                <div className="flex w-full flex-wrap items-center gap-1 overflow-visible pb-0.5 sm:w-auto sm:gap-1.5 sm:pb-0 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
                   <span className="shrink-0 text-[10px] font-black text-[#754a26]">快捷预设:</span>
                   {TOUCH_LAYOUT_PRESETS.map((preset) => {
                     const isActive = activePresetId === preset.id;
@@ -1949,7 +1949,7 @@ export function DungeonTouchControls({
                         title={preset.desc}
                         data-active={isActive ? 'true' : undefined}
                         onClick={() => handleApplyPreset(preset.id)}
-                        className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                        className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                           isActive ? 'px-btn-accent' : ''
                         }`}
                       >
@@ -1961,7 +1961,7 @@ export function DungeonTouchControls({
                     type="button"
                     title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
                     onClick={handleMirrorHorizontally}
-                    className="px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
+                    className="px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                     <span>左右镜像</span>

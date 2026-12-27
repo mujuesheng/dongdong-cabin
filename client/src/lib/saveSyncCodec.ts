@@ -14,7 +14,9 @@ import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { dungeonBgmEngine } from './dungeonBgm';
 import { EDITION } from './editionConfig';
 import { invalidateGameSettingsCache } from './gameSettings';
+import { invalidateIndoorPropsStoryCache } from './hiResIndoorProps';
 import { instanceAmbientAudio } from './instanceAmbientAudio';
+import { invalidateLivingWorldSnapshotCache } from './livingNpcSchedule';
 import { lyingFlatBgm } from './lyingFlatBgm';
 import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
@@ -545,6 +547,8 @@ export function applyCompactSyncData(
     invalidateAnomalyTrainSaveCache();
     invalidateMainStoryCache();
     invalidateWorldLoreCache();
+    invalidateIndoorPropsStoryCache();
+    invalidateLivingWorldSnapshotCache();
     reloadAllAudioPersistence();
     return writtenKeys.length;
   } catch (err) {

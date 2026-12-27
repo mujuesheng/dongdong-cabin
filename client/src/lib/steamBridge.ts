@@ -554,7 +554,12 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
         };
       }
 
-      const keyCount = applyCompactSyncData(preview.data);
+      let slotWarning: string | null = null;
+      const keyCount = applyCompactSyncData(preview.data, {
+        onWarning: (w) => {
+          slotWarning = w;
+        },
+      });
       if (keyCount <= 0) {
         lastSteamCloudError = 'WRITE_FAILED';
         return {
@@ -567,11 +572,12 @@ export async function pullSteamCloudBackup(): Promise<SteamCloudPullResult> {
       reloadAllAudioPersistence();
       writeStoredCloudSyncedAt(Date.now());
       lastSteamCloudError = null;
+      const baseMessage = viaSteamCloud
+        ? `已从 Steam Cloud 拉取并恢复 ${keyCount} 项存档`
+        : `已从桌面云备份恢复 ${keyCount} 项存档`;
       return {
         ok: true,
-        message: viaSteamCloud
-          ? `已从 Steam Cloud 拉取并恢复 ${keyCount} 项存档`
-          : `已从桌面云备份恢复 ${keyCount} 项存档`,
+        message: slotWarning ? `${baseMessage}（${slotWarning}）` : baseMessage,
         keyCount,
         exportedAt: preview.exportedAt,
         viaSteamCloud,

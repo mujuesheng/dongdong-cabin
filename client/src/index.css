@@ -619,7 +619,12 @@
 
 /* Use the letterbox space around the 16:9 stage on narrow portrait screens. */
 @media (max-width: 639px) and (orientation: portrait) {
-  .dungeon-tools { margin-top: 132px; gap: 6px; }
+  .dungeon-tools {
+    top: auto !important;
+    bottom: calc(50dvh + 28.125vw + 6px);
+    margin-top: 0;
+    gap: 6px;
+  }
   [data-weapon-inspector] {
     position: fixed;
     left: 8px;
@@ -627,7 +632,7 @@
     max-height: max(74px, calc(50dvh - 28.125vw - 195px));
     overflow-y: auto;
   }
-  .dungeon-room-title { top: auto; bottom: calc(50dvh + 28.125vw + 4px); }
+  .dungeon-room-title { top: calc(50dvh - 28.125vw + 6px); bottom: auto; }
 }
 
 /* Warm-Paper Editorial Reading Surface:

@@ -806,7 +806,12 @@ export function getCustomizedNb3CharacterCanvas(
   config: CharacterConfig,
   variant: 'walk' | 'actions'
 ): HTMLCanvasElement | null {
-  if (typeof document === 'undefined' || !baseImg.complete || baseImg.naturalWidth <= 0) {
+  if (
+    typeof document === 'undefined' ||
+    !baseImg.complete ||
+    baseImg.naturalWidth <= 0 ||
+    baseImg.naturalHeight <= 0
+  ) {
     return null;
   }
   if (!needsCharacterCustomization(config)) return null;
@@ -1640,7 +1645,12 @@ export function getCustomizedNb3PetCanvas(
   config: PetConfig,
   options?: { bespokeOutfitBaked?: boolean }
 ): HTMLCanvasElement | null {
-  if (typeof document === 'undefined' || !baseImg.complete || baseImg.naturalWidth <= 0) {
+  if (
+    typeof document === 'undefined' ||
+    !baseImg.complete ||
+    baseImg.naturalWidth <= 0 ||
+    baseImg.naturalHeight <= 0
+  ) {
     return null;
   }
   const bespokeBaked = Boolean(options?.bespokeOutfitBaked && config.outfit !== 'none');

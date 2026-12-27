@@ -1,6 +1,7 @@
 import { bevelRect, hash2d, px, rect, shadeHex } from './pixelRenderer';
 import { loadStoryTheaterSave, type StoryBookId } from './storyTheaterTypes';
 import { drawModularSpriteBottom } from './modularHdSprites';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 let cachedStoryCleared: StoryBookId[] = [];
 let cachedStoryAtMs = -9999;
@@ -524,6 +525,7 @@ function drawPlushFloorPillow(
 // ===========================================================================
 
 export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: number): void {
+  const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
@@ -554,7 +556,7 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     pRect(ctx, mx + 4, my + 8, mw, mh - 4, '#1c0f07', 0.25);
 
     if (drawModularSpriteBottom(ctx, 'props', 'prop_dressing_mirror', mx + mw / 2, my + mh + 2, 92, 112)) {
-      const sp1 = 0.45 + 0.55 * Math.sin(timeMs / 340);
+      const sp1 = 0.45 + 0.55 * Math.sin(fxTimeMs / 340);
       if (sp1 > 0.35) drawSparkle4(ctx, mx + 50, my + 58, sp1 > 0.75 ? 4 : 3, '#fde047', '#ffffff', sp1);
     } else {
 
@@ -630,9 +632,9 @@ export function drawHiResLivingWallProps(ctx: CanvasRenderingContext2D, timeMs: 
     }
 
     // Twinkling golden magic star sparkles inside the mirror
-    const sp1 = 0.45 + 0.55 * Math.sin(timeMs / 340);
-    const sp2 = 0.45 + 0.55 * Math.sin(timeMs / 460 + 2.1);
-    const sp3 = 0.45 + 0.55 * Math.sin(timeMs / 520 + 4.0);
+    const sp1 = 0.45 + 0.55 * Math.sin(fxTimeMs / 340);
+    const sp2 = 0.45 + 0.55 * Math.sin(fxTimeMs / 460 + 2.1);
+    const sp3 = 0.45 + 0.55 * Math.sin(fxTimeMs / 520 + 4.0);
     if (sp1 > 0.35) drawSparkle4(ctx, gx + 42, gy + 48, sp1 > 0.75 ? 4 : 3, '#fde047', '#ffffff', sp1);
     if (sp2 > 0.4) drawSparkle4(ctx, gx + 16, gy + 20, sp2 > 0.78 ? 3 : 2, '#fef08a', '#ffffff', sp2);
     if (sp3 > 0.45) drawSparkle4(ctx, gx + 38, gy + 16, 2, '#e0f2fe', '#ffffff', sp3);
@@ -949,6 +951,7 @@ export function drawHiResLivingForegroundProps(
   }
 ): void {
   const { musicOn, chestUnlocked, timeMs, customMural, muralSize } = opts;
+  const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
 
   ctx.save();
   ctx.scale(0.5, 0.5);
@@ -1067,8 +1070,8 @@ export function drawHiResLivingForegroundProps(
     if (drawModularSpriteBottom(ctx, 'props', 'prop_vinyl_player', cx + 64, 638, 132, 134)) {
       if (musicOn) {
         for (let ni = 0; ni < 3; ni++) {
-          const phase = ((timeMs * 0.032 + ni * 28) % 80) / 80;
-          const nx = cx + 32 + ni * 26 + Math.sin(timeMs / 360 + ni * 2.1) * 10;
+          const phase = ((fxTimeMs * 0.032 + ni * 28) % 80) / 80;
+          const nx = cx + 32 + ni * 26 + Math.sin(fxTimeMs / 360 + ni * 2.1) * 10;
           const ny = 516 - phase * 68;
           const alpha = phase < 0.15 ? phase / 0.15 : phase > 0.78 ? (1 - phase) / 0.22 : 1;
           ctx.save();
@@ -1134,7 +1137,7 @@ export function drawHiResLivingForegroundProps(
       const mvx = cx + 30 + m * 24;
       rect(ctx, mvx, cy + 12, 20, 8, '#09090b');
       const level = musicOn
-        ? 3 + Math.floor((0.5 + 0.5 * Math.sin(timeMs / 130 + m * 1.9)) * 13)
+        ? 3 + Math.floor((0.5 + 0.5 * Math.sin(fxTimeMs / 130 + m * 1.9)) * 13)
         : 2;
       for (let seg = 0; seg < 16; seg += 2) {
         const lit = seg < level;
@@ -1190,7 +1193,7 @@ export function drawHiResLivingForegroundProps(
     drawPixelEllipse(ctx, pcx, pcy, 20, 7, '#27272a');
     drawPixelEllipse(ctx, pcx, pcy, 16, 6, '#18181b');
     // Animated rotating specular vinyl glint
-    const spinAngle = musicOn ? timeMs * 0.006 : 0.7;
+    const spinAngle = musicOn ? fxTimeMs * 0.006 : 0.7;
     const gx1 = pcx + Math.cos(spinAngle) * 18;
     const gy1 = pcy + Math.sin(spinAngle) * 6.5;
     const gx2 = pcx - Math.cos(spinAngle) * 18;
@@ -1208,7 +1211,7 @@ export function drawHiResLivingForegroundProps(
     rect(ctx, gimbX - 5, gimbY - 4, 11, 10, '#334155');
     rect(ctx, gimbX - 4, gimbY - 3, 9, 8, '#cbd5e1');
     rect(ctx, gimbX - 2, gimbY - 1, 4, 4, '#64748b');
-    const armBob = musicOn ? Math.round(Math.sin(timeMs / 220) * 0.6) : 0;
+    const armBob = musicOn ? Math.round(Math.sin(fxTimeMs / 220) * 0.6) : 0;
     // S-curve segments from gimbal down-left to stylus headshell
     drawPixelLine(ctx, gimbX, gimbY + 1, gimbX - 10, gimbY + 9, '#475569', 3);
     drawPixelLine(ctx, gimbX, gimbY, gimbX - 10, gimbY + 8, '#f8fafc', 1);
@@ -1227,8 +1230,8 @@ export function drawHiResLivingForegroundProps(
     // Animated floating crisp pixel musical notes when musicOn === true
     if (musicOn) {
       for (let ni = 0; ni < 3; ni++) {
-        const phase = ((timeMs * 0.032 + ni * 28) % 80) / 80;
-        const nx = dx + 24 + ni * 26 + Math.sin(timeMs / 360 + ni * 2.1) * 10;
+        const phase = ((fxTimeMs * 0.032 + ni * 28) % 80) / 80;
+        const nx = dx + 24 + ni * 26 + Math.sin(fxTimeMs / 360 + ni * 2.1) * 10;
         const ny = dy - 10 - phase * 68;
         const alpha = phase < 0.15 ? phase / 0.15 : phase > 0.78 ? (1 - phase) / 0.22 : 1;
         ctx.save();
@@ -1246,7 +1249,7 @@ export function drawHiResLivingForegroundProps(
   {
     const tx = 264;
     const ty = 564;
-    const runePulse = 0.55 + 0.45 * Math.sin(timeMs / 420);
+    const runePulse = 0.55 + 0.45 * Math.sin(fxTimeMs / 420);
 
     // Subtle layered abyssal aura bleeding onto floor planks (pure stepped pixel layers)
     pRect(ctx, tx, ty, 112, 76, '#7c3aed', 0.18 + runePulse * 0.16);
@@ -1313,8 +1316,8 @@ export function drawHiResLivingForegroundProps(
 
     // Tiny rising abyssal spark motes
     for (let si = 0; si < 3; si++) {
-      const lift = ((timeMs * 0.024 + si * 19) % 36);
-      const sx = tx + 52 + si * 3 + Math.sin(timeMs / 280 + si * 2) * 5;
+      const lift = ((fxTimeMs * 0.024 + si * 19) % 36);
+      const sx = tx + 52 + si * 3 + Math.sin(fxTimeMs / 280 + si * 2) * 5;
       const sy = ty + 48 - lift;
       pRect(ctx, sx, sy, 2, 2, si % 2 === 0 ? '#67e8f9' : '#d8b4fe', 1 - lift / 38);
     }
@@ -1359,8 +1362,8 @@ export function drawHiResLivingForegroundProps(
       )
     ) {
       if (chestUnlocked) {
-        const spA = 0.5 + 0.5 * Math.sin(timeMs / 280);
-        const spB = 0.5 + 0.5 * Math.sin(timeMs / 340 + 2.1);
+        const spA = 0.5 + 0.5 * Math.sin(fxTimeMs / 280);
+        const spB = 0.5 + 0.5 * Math.sin(fxTimeMs / 340 + 2.1);
         drawSparkle4(ctx, cx + 34, cy + 6, spA > 0.7 ? 4 : 3, '#fde047', '#ffffff', spA);
         drawSparkle4(ctx, cx + 60, cy + 4, spB > 0.7 ? 4 : 3, '#6ee7b7', '#ffffff', spB);
       }
@@ -1481,8 +1484,8 @@ export function drawHiResLivingForegroundProps(
       rect(ctx, kx + 9, ky + 7, 2, 2, '#d1fae5');
       px(ctx, kx + 9, ky + 7, '#ffffff');
       // Animated golden sparkles rising from open treasure
-      const spA = 0.5 + 0.5 * Math.sin(timeMs / 280);
-      const spB = 0.5 + 0.5 * Math.sin(timeMs / 340 + 2.1);
+      const spA = 0.5 + 0.5 * Math.sin(fxTimeMs / 280);
+      const spB = 0.5 + 0.5 * Math.sin(fxTimeMs / 340 + 2.1);
       drawSparkle4(ctx, cx + 34, cy + 6, spA > 0.7 ? 4 : 3, '#fde047', '#ffffff', spA);
       drawSparkle4(ctx, cx + 60, cy + 4, spB > 0.7 ? 4 : 3, '#6ee7b7', '#ffffff', spB);
     } else {
@@ -1569,6 +1572,7 @@ export function drawHiResLoftScene(
   winSky: { s1: string; s2: string },
   timeMs: number
 ): void {
+  const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
@@ -1591,7 +1595,7 @@ export function drawHiResLoftScene(
     const sy = 214;
     const sw = 132;
     const sh = 186;
-    const sconcePulse = 0.86 + 0.14 * Math.sin(timeMs / 260);
+    const sconcePulse = 0.86 + 0.14 * Math.sin(fxTimeMs / 260);
     pRect(ctx, sx + 4, sy + 4, sw, sh, '#1c0f07', 0.28);
     bevelRect(ctx, sx, sy, sw, sh, '#6b3c1c', '#241108');
     // Outer stairwell frame timber grain trim
@@ -1745,8 +1749,8 @@ export function drawHiResLoftScene(
     const ay = 150;
     const aw = 134;
     const ah = 254;
-    const neonPulse = 0.72 + 0.28 * Math.sin(timeMs / 360);
-    const chaseStep = Math.floor(timeMs / 160);
+    const neonPulse = 0.72 + 0.28 * Math.sin(fxTimeMs / 360);
+    const chaseStep = Math.floor(fxTimeMs / 160);
 
     // Subtle warm neon carpet light spill onto Loft wood floor right in front of the archway
     pRect(ctx, ax - 6, ay + ah - 4, aw + 12, 26, '#c084fc', 0.14 * neonPulse);
@@ -1832,7 +1836,7 @@ export function drawHiResLoftScene(
       rect(ctx, cx0 + 3, dy + 52, 18, 6, '#facc15');
       rect(ctx, cx0 + 3, dy + 62, 18, 22, '#090d24');
       // Animated tiny attract-mode pixels inside each peeking cabinet
-      const animOff = Math.floor(timeMs / 240 + ci * 2) % 3;
+      const animOff = Math.floor(fxTimeMs / 240 + ci * 2) % 3;
       rect(ctx, cx0 + 6 + animOff * 3, dy + 68, 5, 5, scrCol);
       rect(ctx, cx0 + 13 - animOff * 2, dy + 75, 4, 4, '#fef08a');
       rect(ctx, cx0 + 4, dy + 88, 16, 4, '#334155');
@@ -1861,7 +1865,7 @@ export function drawHiResLoftScene(
     rect(ctx, dx + 65, floorY, 2, floorH, '#facc15');
 
     // Warm animated floorlight arrow chevrons inviting the player inside!
-    const arrowIdx = Math.floor(timeMs / 280) % 3;
+    const arrowIdx = Math.floor(fxTimeMs / 280) % 3;
     for (let ai = 0; ai < 3; ai++) {
       const ay0 = floorY + 62 - ai * 18;
       const bright = ai === arrowIdx;
@@ -1973,7 +1977,7 @@ export function drawHiResLoftScene(
     rect(ctx, scx, scy, scw, sch, '#0284c7');
     rect(ctx, scx, scy + 24, scw, 28, '#38bdf8');
     // Drifting pixel cloud
-    const clX = scx + ((Math.floor(timeMs / 90) % 72) + 4);
+    const clX = scx + ((Math.floor(fxTimeMs / 90) % 72) + 4);
     rect(ctx, clX, scy + 10, 18, 6, '#ffffff');
     rect(ctx, clX + 4, scy + 7, 10, 4, '#ffffff');
     // Rolling pixel meadow & tiny pixel tree
@@ -1982,15 +1986,15 @@ export function drawHiResLoftScene(
     rect(ctx, scx + 12, scy + sch - 28, 4, 12, '#78350f');
     rect(ctx, scx + 7, scy + sch - 38, 14, 12, '#16a34a');
     // Animated hopping blue adventurer + bobbing gold star
-    const hopY = Math.round(Math.abs(Math.sin(timeMs / 260)) * 10);
-    const pHeroX = scx + 34 + Math.round(Math.sin(timeMs / 800) * 8);
+    const hopY = Math.round(Math.abs(Math.sin(fxTimeMs / 260)) * 10);
+    const pHeroX = scx + 34 + Math.round(Math.sin(fxTimeMs / 800) * 8);
     const pHeroY = scy + sch - 30 - hopY;
     rect(ctx, pHeroX, pHeroY, 10, 14, '#0f172a');
     rect(ctx, pHeroX + 1, pHeroY + 1, 8, 6, '#fde68a');
     rect(ctx, pHeroX + 1, pHeroY + 7, 8, 6, '#38bdf8');
     rect(ctx, pHeroX + 2, pHeroY - 2, 8, 3, '#ef4444');
     // Sparkling golden star target
-    drawSparkle4(ctx, scx + 76, scy + 30 + Math.round(Math.sin(timeMs / 320) * 3), 5, '#facc15', '#ffffff');
+    drawSparkle4(ctx, scx + 76, scy + 30 + Math.round(Math.sin(fxTimeMs / 320) * 3), 5, '#facc15', '#ffffff');
 
     // Subtle scanlines & curved corner screen glint
     for (let ly = scy + 2; ly < scy + sch; ly += 4) {
@@ -2055,7 +2059,7 @@ export function drawHiResLoftScene(
       [28, 76, 2.1], [62, 86, 3.4], [108, 92, 1.1], [152, 98, 2.9],
     ];
     for (const [ox, oy, ph] of skyStars) {
-      const tw = 0.4 + 0.6 * Math.sin(timeMs / 420 + ph);
+      const tw = 0.4 + 0.6 * Math.sin(fxTimeMs / 420 + ph);
       if (tw > 0.72) {
         drawSparkle4(ctx, gx + ox, gy + oy, 3, '#fef08a', '#ffffff', tw);
       } else {
@@ -2064,7 +2068,7 @@ export function drawHiResLoftScene(
     }
 
     // Periodic shooting star glint streaking diagonally across the skylight
-    const meteorCycle = (timeMs % 5200) / 5200;
+    const meteorCycle = (fxTimeMs % 5200) / 5200;
     if (meteorCycle < 0.22) {
       const p = meteorCycle / 0.22;
       const mx0 = gx + 148 - p * 96;
@@ -2191,7 +2195,7 @@ export function drawHiResLoftScene(
     // Subtle violet anti-reflective coating tint on lower lens meniscus
     rect(ctx, 840, 252, 4, 4, '#818cf8');
     // Animated star reflection twinkling right on the optical objective lens!
-    const lensTw = 0.55 + 0.45 * Math.sin(timeMs / 380);
+    const lensTw = 0.55 + 0.45 * Math.sin(fxTimeMs / 380);
     if (lensTw > 0.6) {
       drawSparkle4(ctx, 843, 243, lensTw > 0.85 ? 4 : 3, '#bae6fd', '#ffffff', lensTw);
     }
@@ -2259,7 +2263,7 @@ export function drawHiResLoftScene(
       rect(ctx, cx - 13, baseY - 52, 26, 4, '#ca8a04');
       rect(ctx, cx - 12, baseY - 51, 24, 2, '#fef08a');
       // Animated glint
-      const gA = 0.5 + 0.5 * Math.sin(timeMs / 360);
+      const gA = 0.5 + 0.5 * Math.sin(fxTimeMs / 360);
       if (gA > 0.65) drawSparkle4(ctx, cx - 6, baseY - 46, 3, '#fef08a', '#ffffff', gA);
     }
 
@@ -2315,7 +2319,7 @@ export function drawHiResLoftScene(
       rect(ctx, cx - 6, baseY - 40, 6, 8, '#bae6fd');
       rect(ctx, cx - 2, baseY - 46, 3, 12, '#e0f2fe');
       rect(ctx, cx - 2, baseY - 36, 4, 4, '#ffffff');
-      const spC = 0.5 + 0.5 * Math.sin(timeMs / 410 + 1.4);
+      const spC = 0.5 + 0.5 * Math.sin(fxTimeMs / 410 + 1.4);
       if (spC > 0.6) drawSparkle4(ctx, cx + 10, baseY - 44, 3, '#7dd3fc', '#ffffff', spC);
     }
 
@@ -2379,7 +2383,7 @@ export function drawHiResLoftScene(
   // 3F. Spooky "404" Midnight Dormitory Door (x=1064..1196, y=160..400)
   // -------------------------------------------------------------------------
   {
-    const dormPulse = 0.55 + 0.45 * Math.sin(timeMs / 460);
+    const dormPulse = 0.55 + 0.45 * Math.sin(fxTimeMs / 460);
 
     // Pulsing eerie violet/crimson aura around the doorway (pure stepped pixel layers)
     pRect(ctx, 1064, 172, 132, 228, '#a855f7', 0.18 * dormPulse);
@@ -2430,8 +2434,8 @@ export function drawHiResLoftScene(
     rect(ctx, 1120, 220, 2, 26, '#2e1650');
     rect(ctx, 1138, 220, 2, 26, '#2e1650');
     // Blinking glowing crimson eyes peeking through
-    if (Math.sin(timeMs / 900) > -0.76) {
-      const glance = Math.round(Math.sin(timeMs / 1800) * 2);
+    if (Math.sin(fxTimeMs / 900) > -0.76) {
+      const glance = Math.round(Math.sin(fxTimeMs / 1800) * 2);
       for (const ex of [1114 + glance, 1138 + glance]) {
         pRect(ctx, ex - 2, 228, 12, 9, '#be123c', 0.45);
         rect(ctx, ex, 230, 8, 5, '#f43f5e');
@@ -2441,7 +2445,7 @@ export function drawHiResLoftScene(
     }
 
     // Fluttering yellow Daoist paper talisman with red cinnabar seal calligraphy
-    const flutter = Math.round(Math.sin(timeMs / 380) * 1.5);
+    const flutter = Math.round(Math.sin(fxTimeMs / 380) * 1.5);
     const talX = 1142;
     const talY = 264;
     pRect(ctx, talX + 2, talY + 2, 18, 46, '#090414', 0.4);
@@ -2470,9 +2474,9 @@ export function drawHiResLoftScene(
 
     // Rising violet & rose ghostly embers around the door
     for (let wi = 0; wi < 5; wi++) {
-      const lift = (timeMs * 0.052 + wi * 44) % 196;
+      const lift = (fxTimeMs * 0.052 + wi * 44) % 196;
       const wy = 382 - lift;
-      const wx = 1078 + wi * 24 + Math.sin(timeMs / 420 + wi * 1.9) * 8;
+      const wx = 1078 + wi * 24 + Math.sin(fxTimeMs / 420 + wi * 1.9) * 8;
       const col = wi % 2 === 0 ? '#e879f9' : '#fda4af';
       const a = Math.sin((lift / 196) * Math.PI);
       pRect(ctx, wx, wy, 4, 4, col, a * 0.85);
@@ -3741,6 +3745,7 @@ export function drawHiResSunroomScene(
   _flowerBloom: number,
   timeMs: number
 ): void {
+  const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   ctx.save();
   ctx.scale(0.5, 0.5);
   ctx.imageSmoothingEnabled = false;
@@ -3787,12 +3792,12 @@ export function drawHiResSunroomScene(
       // Early twilight stars twinkling at top of sunset dome
       for (let i = 0; i < 12; i++) {
         const [sx, sy, ph] = OBSERVATORY_NIGHT_STARS[i];
-        const tw = 0.25 + 0.55 * Math.sin(timeMs / 520 + ph);
+        const tw = 0.25 + 0.55 * Math.sin(fxTimeMs / 520 + ph);
         pRect(ctx, sx, sy, 2, 2, '#fef9c3', tw);
       }
     }
-    const c1x = ((timeMs * 0.014) % (HIRES_W + 260)) - 130;
-    const c2x = (((timeMs * 0.01) + 640) % (HIRES_W + 260)) - 130;
+    const c1x = ((fxTimeMs * 0.014) % (HIRES_W + 260)) - 130;
+    const c2x = (((fxTimeMs * 0.01) + 640) % (HIRES_W + 260)) - 130;
     drawObservatoryCloud(ctx, c1x, 82, 1.05, cTint, cSh);
     drawObservatoryCloud(ctx, c2x, 124, 0.82, cTint, cSh);
   } else {
@@ -3821,14 +3826,14 @@ export function drawHiResSunroomScene(
       }
       for (let i = 0; i < poly.length; i++) {
         const [sx, sy] = poly[i];
-        const tw = 0.6 + 0.4 * Math.sin(timeMs / 460 + sx * 0.05);
+        const tw = 0.6 + 0.4 * Math.sin(fxTimeMs / 460 + sx * 0.05);
         drawSparkle4(ctx, sx, sy, 3, '#bae6fd', '#ffffff', tw);
       }
     }
 
     // Dense twinkling background starfield
     for (const [sx, sy, ph] of OBSERVATORY_NIGHT_STARS) {
-      const tw = 0.35 + 0.65 * Math.sin(timeMs / 430 + ph);
+      const tw = 0.35 + 0.65 * Math.sin(fxTimeMs / 430 + ph);
       if (tw > 0.8) {
         drawSparkle4(ctx, sx, sy, 3, '#fef08a', '#ffffff', tw);
       } else {
@@ -3837,7 +3842,7 @@ export function drawHiResSunroomScene(
     }
 
     // Occasional Animated Shooting Star streaking across the dome every 6.5s!
-    const cycle = (timeMs % 6500) / 6500;
+    const cycle = (fxTimeMs % 6500) / 6500;
     if (cycle < 0.16) {
       const p = cycle / 0.16;
       const sx = Math.round(880 - p * 420);
@@ -3963,7 +3968,7 @@ export function drawHiResSunroomScene(
     [1242, 5.7],
   ];
   for (const [sx, sph] of sconceXs) {
-    drawBrassWallSconce(ctx, sx, 224, skyMode, timeMs, sph);
+    drawBrassWallSconce(ctx, sx, 224, skyMode, fxTimeMs, sph);
   }
 
   // -------------------------------------------------------------------------
@@ -4009,7 +4014,7 @@ export function drawHiResSunroomScene(
   }
 
   // Grand Circular Gold-Inlaid Zodiac Star Compass Rug centered under Hero Telescope!
-  drawZodiacCompassRug(ctx, 648, 526, 228, 78, timeMs);
+  drawZodiacCompassRug(ctx, 648, 526, 228, 78, fxTimeMs);
 
   // -------------------------------------------------------------------------
   // 4D. Carved Mahogany & Brass Doorway Back to Living Room (x=24..136)
@@ -4033,19 +4038,19 @@ export function drawHiResSunroomScene(
   // 4E. Five Handcrafted Koi-Fish-Density Exhibition Landmarks
   // -------------------------------------------------------------------------
   // Landmark 1 (Left x=148..388): 传奇兵器与奖杯红丝绒展柜
-  drawTrophyVelvetCabinet(ctx, 148, 168, 240, 230, timeMs);
+  drawTrophyVelvetCabinet(ctx, 148, 168, 240, 230, fxTimeMs);
 
   // Landmark 2 (Center-Left x=400..582): 海洋贝壳与水族标本展柜
-  drawMarineSpecimenCabinet(ctx, 400, 182, 182, 216, timeMs);
+  drawMarineSpecimenCabinet(ctx, 400, 182, 182, 216, fxTimeMs);
 
   // Landmark 4 (Center-Right x=792..992): 怪谈密封档案柜与像素画廊墙
-  drawArchiveAndGalleryWall(ctx, 792, 156, 200, timeMs);
+  drawArchiveAndGalleryWall(ctx, 792, 156, 200, fxTimeMs);
 
   // Landmark 5 (Far-Right x=1010..1224): 星夜观星茶座与天象古籍架
-  drawStarTeaAndBookcase(ctx, timeMs);
+  drawStarTeaAndBookcase(ctx, fxTimeMs);
 
   // Landmark 3 (Hero Foreground-Center x=572..776): 穹顶黄铜天文望远镜与旋转星象仪
-  drawHeroTelescopeAndOrrery(ctx, timeMs);
+  drawHeroTelescopeAndOrrery(ctx, fxTimeMs);
 
   // -------------------------------------------------------------------------
   // 4F. Foreground Museum Gallery Finishing Touches (Zero Empty Space!)

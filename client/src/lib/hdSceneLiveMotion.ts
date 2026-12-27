@@ -6,6 +6,7 @@ import { drawModularSpriteBottom, getModularImage } from './modularHdSprites';
 import { SINGLE_HD_BBOXES } from './modularHdBboxes';
 import { hash2d, px, rect } from './pixelRenderer';
 import { loadGameSettings } from './gameSettings';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 /**
  * Pure-Integer Live Motion Engine for Unified 1280×720 HD Pixel-Art Scenes.
@@ -100,7 +101,9 @@ export function drawSwayingIndependentTree(
   const speed = opts?.speed ?? 0.0015;
   const swayAmp = opts?.swayAmp ?? 0.032;
   // Compound gentle breeze wave so neighboring trees feel organic rather than robotic
-  const skewX = (Math.sin(timeMs * speed + phase) * 0.72 + Math.sin(timeMs * speed * 2.1 + phase * 1.7) * 0.28) * swayAmp;
+  const skewX = isPixelcoreReducedMotion()
+    ? 0
+    : (Math.sin(timeMs * speed + phase) * 0.72 + Math.sin(timeMs * speed * 2.1 + phase * 1.7) * 0.28) * swayAmp;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -134,11 +137,12 @@ export function drawIndependentBobbingBoat(
     waterlineY?: number;
   }
 ): void {
+  const reducedMotion = isPixelcoreReducedMotion();
   const phase = opts?.phase ?? 0;
   const bobAmp = opts?.bobAmp ?? 1.6;
   const tiltAmp = opts?.tiltAmp ?? 0.016;
-  const bobY = Math.round(Math.sin(timeMs * 0.0021 + phase) * bobAmp);
-  const tilt = Math.sin(timeMs * 0.0014 + phase + 0.9) * tiltAmp;
+  const bobY = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0021 + phase) * bobAmp);
+  const tilt = reducedMotion ? 0 : Math.sin(timeMs * 0.0014 + phase + 0.9) * tiltAmp;
 
   const waterY = Math.round(opts?.waterlineY ?? opts?.clipBottomY ?? baseBottomY);
   const clipY = Math.round(opts?.clipBottomY ?? waterY);
@@ -158,7 +162,7 @@ export function drawIndependentBobbingBoat(
 
   // Crisp pixel waterline foam ripples kissing the submerged hull seam (zero 1px air gap!)
   const foamW = Math.round(opts?.foamWidth ?? maxW * 0.68);
-  const rippleShift = Math.round(Math.sin(timeMs * 0.0036 + phase) * 2.5);
+  const rippleShift = reducedMotion ? 0 : Math.round(Math.sin(timeMs * 0.0036 + phase) * 2.5);
   ctx.save();
   ctx.fillStyle = opts?.foamColor ?? 'rgba(224, 247, 255, 0.72)';
   ctx.fillRect(Math.round(cx - foamW / 2 + rippleShift), waterY - 1, foamW, 1);
@@ -317,7 +321,7 @@ export function drawAmbientSceneParticles(
   timeMs: number,
   skyMode: SkyMode
 ): void {
-  if (!loadGameSettings().weatherParticlesEnabled) return;
+  if (isPixelcoreReducedMotion() || !loadGameSettings().weatherParticlesEnabled) return;
   for (let i = 0; i < count; i++) {
     const h1 = hash2d(i, 101);
     const h2 = hash2d(i, 211);
@@ -363,6 +367,7 @@ export function drawHdSceneLiveMotion(
   skyMode: SkyMode,
   opts?: { fireOn?: boolean; livingTheme?: string; cursed?: boolean; season?: TownSeason }
 ): void {
+  const fxMs = isPixelcoreReducedMotion() ? 0 : timeMs;
   const season: TownSeason =
     opts?.season ??
     (sceneId.endsWith('_winter')
@@ -378,16 +383,16 @@ export function drawHdSceneLiveMotion(
     const firePalette =
       opts?.livingTheme === 'magic' ? 'magic' : opts?.livingTheme === 'cyber' ? 'cyber' : 'warm';
     if (opts?.fireOn !== false) {
-      drawDancingPixelFire(ctx, 389, 179, 1.12, timeMs, firePalette);
+      drawDancingPixelFire(ctx, 389, 179, 1.12, fxMs, firePalette);
     }
-    drawFlickeringCandlePoints(ctx, [[411, 86], [418, 84], [424, 88]], timeMs, 5);
+    drawFlickeringCandlePoints(ctx, [[411, 86], [418, 84], [424, 88]], fxMs, 5);
     return;
   }
 
   // --- TOWN YARD (All 4 Seasons!) ---
   // Evening lantern pools & seasonal weather particles are rendered once by terrariaScenes.ts.
   if (sceneId.startsWith('outdoor_yard')) {
-    drawRisingSteamPlumes(ctx, [{ x: 378, y: 78, spreadX: 6, riseH: 48, count: 5, color: '#f1f5f9' }], timeMs);
+    drawRisingSteamPlumes(ctx, [{ x: 378, y: 78, spreadX: 6, riseH: 48, count: 5, color: '#f1f5f9' }], fxMs);
     return;
   }
 
@@ -395,8 +400,8 @@ export function drawHdSceneLiveMotion(
   if (sceneId.startsWith('outdoor_pond')) {
     const pondSparkleColor = season === 'winter' ? '#f0f9ff' : '#e0f2fe';
     // Split water sparkles cleanly around the dry wooden pier so glints NEVER blink on dry planks
-    drawWaterSparkles(ctx, { x: 44, y: 196, w: 296, h: 98 }, 17, timeMs, pondSparkleColor, 11);
-    drawWaterSparkles(ctx, { x: 340, y: 274, w: 134, h: 20 }, 5, timeMs, pondSparkleColor, 31);
+    drawWaterSparkles(ctx, { x: 44, y: 196, w: 296, h: 98 }, 17, fxMs, pondSparkleColor, 11);
+    drawWaterSparkles(ctx, { x: 340, y: 274, w: 134, h: 20 }, 5, fxMs, pondSparkleColor, 31);
     return;
   }
 
@@ -412,17 +417,17 @@ export function drawHdSceneLiveMotion(
 
   // --- SAKURA HOT SPRING (All 4 Seasons!) ---
   if (sceneId.startsWith('outdoor_hotspring')) {
-    drawWaterSparkles(ctx, { x: 114, y: 204, w: 206, h: 66 }, 16, timeMs, '#ccfbf1', 33);
+    drawWaterSparkles(ctx, { x: 114, y: 204, w: 206, h: 66 }, 16, fxMs, '#ccfbf1', 33);
     drawRisingSteamPlumes(
       ctx,
       [
         { x: 156, y: 214, spreadX: 16, riseH: season === 'winter' ? 48 : 38, count: season === 'winter' ? 6 : 4, color: '#ffffff', speed: 0.00032 },
         { x: 248, y: 222, spreadX: 22, riseH: season === 'winter' ? 52 : 42, count: season === 'winter' ? 7 : 5, color: '#ffffff', speed: 0.00028 },
       ],
-      timeMs
+      fxMs
     );
     for (let i = 0; i < 4; i++) {
-      const dp = (timeMs * 0.0032 + i * 0.25) % 1;
+      const dp = (fxMs * 0.0032 + i * 0.25) % 1;
       px(ctx, 144 + (i % 2), Math.round(182 + dp * 24), '#e0f2fe');
     }
     return;
@@ -436,18 +441,18 @@ export function drawHdSceneLiveMotion(
         { x: 96, y: 186, spreadX: 10, riseH: 26, count: 4, color: '#fef9c3', speed: 0.0005 },
         { x: 146, y: 184, spreadX: 10, riseH: 24, count: 3, color: '#ffffff', speed: 0.00046 },
       ],
-      timeMs
+      fxMs
     );
-    drawAmbientSceneParticles(ctx, 'magic', 8, timeMs, 'night');
+    drawAmbientSceneParticles(ctx, 'magic', 8, fxMs, 'night');
     return;
   }
 
   // --- OUTER SEASIDE TOWN ---
   if (sceneId === 'outer_seaside' || sceneId === 'outer_seaside_cursed') {
     // Split open ocean sparkles cleanly above wooden pier (y<=212) and west of pier
-    drawWaterSparkles(ctx, { x: 148, y: 162, w: 184, h: 64 }, 14, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 51);
-    drawWaterSparkles(ctx, { x: 332, y: 162, w: 144, h: 48 }, 8, timeMs, opts?.cursed ? '#67e8f9' : '#ffffff', 59);
-    drawWaterSparkles(ctx, { x: 166, y: 244, w: 156, h: 40 }, 8, timeMs, '#bae6fd', 77);
+    drawWaterSparkles(ctx, { x: 148, y: 162, w: 184, h: 64 }, 14, fxMs, opts?.cursed ? '#67e8f9' : '#ffffff', 51);
+    drawWaterSparkles(ctx, { x: 332, y: 162, w: 144, h: 48 }, 8, fxMs, opts?.cursed ? '#67e8f9' : '#ffffff', 59);
+    drawWaterSparkles(ctx, { x: 166, y: 244, w: 156, h: 40 }, 8, fxMs, '#bae6fd', 77);
     return;
   }
 
@@ -455,30 +460,30 @@ export function drawHdSceneLiveMotion(
   if (sceneId === 'outer_aurora' || sceneId === 'outer_aurora_cursed') {
     ctx.save();
     for (let i = 0; i < 6; i++) {
-      const ax = Math.round(60 + i * 96 + Math.sin(timeMs * 0.0007 + i) * 18);
-      const ah = Math.round(48 + Math.sin(timeMs * 0.0011 + i * 1.4) * 14);
-      ctx.globalAlpha = 0.07 + 0.04 * Math.sin(timeMs * 0.0018 + i);
+      const ax = Math.round(60 + i * 96 + Math.sin(fxMs * 0.0007 + i) * 18);
+      const ah = Math.round(48 + Math.sin(fxMs * 0.0011 + i * 1.4) * 14);
+      ctx.globalAlpha = 0.07 + 0.04 * Math.sin(fxMs * 0.0018 + i);
       rect(ctx, ax, 4, 28, ah, i % 2 === 0 ? '#34d399' : '#a855f7');
     }
     ctx.restore();
-    drawRisingSteamPlumes(ctx, [{ x: 212, y: 148, spreadX: 8, riseH: 40, count: 5, color: '#e2e8f0' }], timeMs);
-    drawWaterSparkles(ctx, { x: 266, y: 218, w: 120, h: 44 }, 12, timeMs, '#bae6fd', 91);
-    drawAmbientSceneParticles(ctx, 'snow', 22, timeMs, skyMode);
+    drawRisingSteamPlumes(ctx, [{ x: 212, y: 148, spreadX: 8, riseH: 40, count: 5, color: '#e2e8f0' }], fxMs);
+    drawWaterSparkles(ctx, { x: 266, y: 218, w: 120, h: 44 }, 12, fxMs, '#bae6fd', 91);
+    drawAmbientSceneParticles(ctx, 'snow', 22, fxMs, skyMode);
     return;
   }
 
   // --- OUTER MAPLE TOWN ---
   if (sceneId === 'outer_maple' || sceneId === 'outer_maple_cursed') {
     // Split koi creek sparkles cleanly above and below the Vermilion Drum Bridge (y=244..308 dry!)
-    drawWaterSparkles(ctx, { x: 288, y: 206, w: 54, h: 36 }, 7, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 61);
-    drawWaterSparkles(ctx, { x: 288, y: 312, w: 54, h: 42 }, 7, timeMs, opts?.cursed ? '#67e8f9' : '#fde68a', 67);
-    drawAmbientSceneParticles(ctx, 'maple', 16, timeMs, skyMode);
+    drawWaterSparkles(ctx, { x: 288, y: 206, w: 54, h: 36 }, 7, fxMs, opts?.cursed ? '#67e8f9' : '#fde68a', 61);
+    drawWaterSparkles(ctx, { x: 288, y: 312, w: 54, h: 42 }, 7, fxMs, opts?.cursed ? '#67e8f9' : '#fde68a', 67);
+    drawAmbientSceneParticles(ctx, 'maple', 16, fxMs, skyMode);
     return;
   }
 
   // --- OUTER CORAL ISLAND ---
   if (sceneId === 'outer_coral' || sceneId === 'outer_coral_cursed') {
-    drawWaterSparkles(ctx, { x: 100, y: 138, w: 420, h: 92 }, 22, timeMs, opts?.cursed ? '#67e8f9' : '#e0f2fe', 83);
+    drawWaterSparkles(ctx, { x: 100, y: 138, w: 420, h: 92 }, 22, fxMs, opts?.cursed ? '#67e8f9' : '#e0f2fe', 83);
     return;
   }
 
@@ -490,9 +495,9 @@ export function drawHdSceneLiveMotion(
   }
 
   if (sceneId === 'landmark_zhaosheng') {
-    drawWaterSparkles(ctx, { x: 218, y: 232, w: 106, h: 50 }, 16, timeMs, '#7dd3fc', 121);
+    drawWaterSparkles(ctx, { x: 218, y: 232, w: 106, h: 50 }, 16, fxMs, '#7dd3fc', 121);
     for (let i = 0; i < 6; i++) {
-      const p = (timeMs * 0.0024 + i / 6) % 1;
+      const p = (fxMs * 0.0024 + i / 6) % 1;
       const dir = i % 2 === 0 ? -1 : 1;
       const fx = Math.round(271 + dir * p * 34);
       const fy = Math.round(234 - Math.sin(p * Math.PI) * 18 + p * 30);
@@ -503,19 +508,19 @@ export function drawHdSceneLiveMotion(
 
   if (sceneId === 'landmark_fortress') {
     // Live dancing fire on the 2 distant castle bridge braziers (foreground campfire at (540, 272) is Y-sorted at y=292 in renderFortressPlaza)
-    drawDancingPixelFire(ctx, 465, 134, 0.44, timeMs + 310, 'warm');
-    drawDancingPixelFire(ctx, 559, 134, 0.44, timeMs + 770, 'warm');
-    drawRisingSteamPlumes(ctx, [{ x: 364, y: 38, spreadX: 9, riseH: 36, count: 5, color: '#e2e8f0' }], timeMs);
+    drawDancingPixelFire(ctx, 465, 134, 0.44, fxMs + 310, 'warm');
+    drawDancingPixelFire(ctx, 559, 134, 0.44, fxMs + 770, 'warm');
+    drawRisingSteamPlumes(ctx, [{ x: 364, y: 38, spreadX: 9, riseH: 36, count: 5, color: '#e2e8f0' }], fxMs);
     return;
   }
 
   // --- BUILDING INTERIORS ---
   if (sceneId === 'building_tavern_interior') {
-    drawDancingPixelFire(ctx, 79, 206, 1.05, timeMs, 'warm');
+    drawDancingPixelFire(ctx, 79, 206, 1.05, fxMs, 'warm');
     drawFlickeringCandlePoints(
       ctx,
       [[180, 32], [202, 29], [224, 32], [412, 32], [434, 29], [456, 32], [116, 266], [129, 263], [378, 266], [391, 263]],
-      timeMs,
+      fxMs,
       6
     );
     return;
@@ -528,14 +533,14 @@ export function drawHdSceneLiveMotion(
         { x: 176, y: 154, spreadX: 14, riseH: 38, count: 5, color: '#ffffff', speed: 0.00052 },
         { x: 108, y: 174, spreadX: 6, riseH: 20, count: 2, color: '#fef9c3', speed: 0.00048 },
       ],
-      timeMs
+      fxMs
     );
-    drawFlickeringCandlePoints(ctx, [[90, 52], [224, 52], [406, 52], [546, 52]], timeMs, 8);
+    drawFlickeringCandlePoints(ctx, [[90, 52], [224, 52], [406, 52], [546, 52]], fxMs, 8);
     return;
   }
 
   if (sceneId === 'building_magic_shop_interior') {
-    drawFlickeringCandlePoints(ctx, [[276, 36], [312, 34], [354, 36], [186, 174]], timeMs, 7);
-    drawAmbientSceneParticles(ctx, 'magic', 14, timeMs, 'night');
+    drawFlickeringCandlePoints(ctx, [[276, 36], [312, 34], [354, 36], [186, 174]], fxMs, 7);
+    drawAmbientSceneParticles(ctx, 'magic', 14, fxMs, 'night');
   }
 }

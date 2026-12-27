@@ -648,15 +648,24 @@ export function GamePauseModal({
   };
 
   const handleDuplicateSlot = (fromSlot: SaveSlotId) => {
-    if (!firstEmptySlotId) return;
-    soundEngine.playClick();
-    setConfirmDeleteSlot(null);
-    const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
-    if (copied) {
+    const targetSlotId =
+      listSaveSlots({ readOnly: true }).find((s) => s.empty)?.slotId ?? null;
+    if (!targetSlotId) {
       refreshSlots();
-      onSaveSlotChanged();
-      showToast(`已将 存档 ${fromSlot} 复制到 存档 ${firstEmptySlotId}`);
+      return;
     }
+    setConfirmDeleteSlot(null);
+    const copied = duplicateSaveSlot(fromSlot, targetSlotId);
+    if (!copied || copied.persisted === false) {
+      soundEngine.playHurt();
+      refreshSlots();
+      showToast('存储空间不足，存档复制未能写入，请先清理浏览器空间');
+      return;
+    }
+    soundEngine.playClick();
+    refreshSlots();
+    onSaveSlotChanged();
+    showToast(`已将 存档 ${fromSlot} 复制到 存档 ${targetSlotId}`);
   };
 
   const handleConfirmDeleteSlot = (slotId: SaveSlotId) => {

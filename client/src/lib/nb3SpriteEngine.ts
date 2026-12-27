@@ -427,7 +427,7 @@ function createCachedSpriteEntry(src: string, retries: number): CachedSprite {
   img.decoding = 'async';
   const entry: CachedSprite = { img, status: 'loading', retries };
   img.onload = () => {
-    if (img.naturalWidth > 0) {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
       entry.status = 'ready';
     } else {
       entry.status = 'error';
@@ -779,8 +779,15 @@ export function drawNb3ActionPose(
     characterConfig?: CharacterConfig;
   }
 ): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
+
+  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) ? opts.scale : 1;
+  const offsetY = typeof opts.offsetY === 'number' && Number.isFinite(opts.offsetY) ? opts.offsetY : 0;
+  const safeTimeMs =
+    typeof opts.timeMs === 'number' && Number.isFinite(opts.timeMs) ? opts.timeMs : undefined;
+  const tMs = safeTimeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
   // 1. Prefer true 8-frame bespoke animation strip when registered & loaded!
   const skinKey = resolveAction8fSkinKey(id, opts.characterConfig);
@@ -792,15 +799,13 @@ export function drawNb3ActionPose(
       if (cached8f && cached8f.status === 'ready') {
         const cell8 = Math.max(1, cached8f.img.naturalHeight);
         const cols8 = Math.max(1, Math.floor(cached8f.img.naturalWidth / cell8));
-        const tMs = opts.timeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
         const fIdx = resolveAction8fFrame(act8, tMs, cols8);
-        const scale = opts.scale ?? 1;
         const drawSize = Math.round(meta.worldSize * scale);
         const footRatio = meta.footY / meta.cell;
         const footOffset = Math.round(drawSize * footRatio);
         const drawX = Math.round(x);
         const shadowY = Math.round(y);
-        const drawY = Math.round(y + (opts.offsetY ?? 0));
+        const drawY = Math.round(y + offsetY);
         const needFlip = opts.facing !== meta.nativeFacing;
         const squash = computeActionEntrySquash(`${id}_${skinKey}`, pose, tMs);
 
@@ -856,20 +861,18 @@ export function drawNb3ActionPose(
     ? (getCustomizedNb3CharacterCanvas(cached.img, opts.characterConfig, 'actions') ?? cached.img)
     : cached.img;
 
-  const scale = opts.scale ?? 1;
   const drawSize = Math.round(meta.worldSize * scale);
   const footRatio = meta.footY / meta.cell;
   const footOffset = Math.round(drawSize * footRatio);
   const breathBob =
-    opts.timeMs !== undefined && opts.breathe !== false
-      ? (Math.floor(opts.timeMs / 460) % 2 === 1 ? -1 : 0)
+    safeTimeMs !== undefined && opts.breathe !== false
+      ? (Math.floor(safeTimeMs / 460) % 2 === 1 ? -1 : 0)
       : 0;
   const drawX = Math.round(x);
   const shadowY = Math.round(y);
-  const drawY = Math.round(y + (opts.offsetY ?? 0) + breathBob);
+  const drawY = Math.round(y + offsetY + breathBob);
   const srcX = frameIdx * meta.cell;
   const needFlip = opts.facing !== meta.nativeFacing;
-  const tMs = opts.timeMs ?? (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const squash = computeActionEntrySquash(`${id}_static`, pose, tMs);
 
   ctx.save();
@@ -919,11 +922,12 @@ export function drawNb3SleepingHead(
     characterConfig?: CharacterConfig;
   } = {}
 ): boolean {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
   const meta = NB3_SPRITE_MANIFEST[id];
   if (!meta) return false;
 
-  const scale = opts.scale ?? 1.0;
-  const tMs = opts.timeMs ?? 0;
+  const scale = typeof opts.scale === 'number' && Number.isFinite(opts.scale) ? opts.scale : 1.0;
+  const tMs = typeof opts.timeMs === 'number' && Number.isFinite(opts.timeMs) ? opts.timeMs : 0;
   const breathe = Math.sin(tMs / 920) * 1.1;
   const facing = opts.facing ?? 'right';
   const needFlip = facing !== meta.nativeFacing;
@@ -1005,7 +1009,7 @@ export function drawNb3SleepingHead(
 
   const drawW = Math.round(meta.worldSize * scale);
   const drawH = Math.round((srcCropH / meta.cell) * drawW);
-  const tilt = opts.tiltRad ?? 0.08;
+  const tilt = typeof opts.tiltRad === 'number' && Number.isFinite(opts.tiltRad) ? opts.tiltRad : 0.08;
 
   ctx.save();
   applySpriteSmoothing(ctx, meta.cell, drawW);

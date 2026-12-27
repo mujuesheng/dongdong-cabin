@@ -2321,7 +2321,7 @@ export function TownPassportModal({
                   </div>
 
                   {/* Region Selector Strip */}
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {STORY_REGION_ARCS.map((arc) => {
                       const unlocked = isStoryRegionUnlocked(
                         arc.regionId,
@@ -2363,7 +2363,10 @@ export function TownPassportModal({
                               size={11}
                             />
                           </div>
-                          <span className="w-full truncate text-xs font-bold">
+                          <span
+                            title={arc.regionName}
+                            className="w-full truncate text-xs font-bold"
+                          >
                             {arc.regionName}
                           </span>
                           <span className="font-mono text-[11px] opacity-80 tabular-nums">

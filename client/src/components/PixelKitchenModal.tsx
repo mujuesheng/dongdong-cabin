@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { EDITION } from '../lib/editionConfig';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
   FISH_SPECIES,
@@ -1351,26 +1352,30 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
         needlePosRef.current = Math.max(0.015, Math.min(0.985, nextPos));
       }
 
-      // Ambient cozy steam wisps from copper pot (dt accumulator for consistent rate across 60/120/240Hz)
-      steamAccum += dt;
-      const steamIntervalSec = currentPhase === 'cooking' ? 10 / 60 : 28 / 60;
-      if (steamAccum >= steamIntervalSec) {
-        steamAccum -= steamIntervalSec;
-        if (steamAccum > steamIntervalSec) steamAccum = 0;
-        const list = particlesRef.current;
-        list.push({
-          x: CANVAS_W / 2 + (Math.random() - 0.5) * 58,
-          y: 84,
-          vx: (Math.random() - 0.5) * 0.25,
-          vy: currentPhase === 'cooking' ? -0.95 : -0.5,
-          kind: 'steam',
-          color: currentPhase === 'cooking' ? '#fff7ed' : '#fed7aa',
-          life: 0,
-          maxLife: currentPhase === 'cooking' ? 38 : 48,
-          size: currentPhase === 'cooking' ? 6 : 4,
-        });
-        if (list.length > 80) {
-          list.splice(0, list.length - 80);
+      const reducedMotion = isPixelcoreReducedMotion();
+
+      // Ambient cozy steam wisps from copper pot (skipped under reduced motion)
+      if (!reducedMotion) {
+        steamAccum += dt;
+        const steamIntervalSec = currentPhase === 'cooking' ? 10 / 60 : 28 / 60;
+        if (steamAccum >= steamIntervalSec) {
+          steamAccum -= steamIntervalSec;
+          if (steamAccum > steamIntervalSec) steamAccum = 0;
+          const list = particlesRef.current;
+          list.push({
+            x: CANVAS_W / 2 + (Math.random() - 0.5) * 58,
+            y: 84,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: currentPhase === 'cooking' ? -0.95 : -0.5,
+            kind: 'steam',
+            color: currentPhase === 'cooking' ? '#fff7ed' : '#fed7aa',
+            life: 0,
+            maxLife: currentPhase === 'cooking' ? 38 : 48,
+            size: currentPhase === 'cooking' ? 6 : 4,
+          });
+          if (list.length > 80) {
+            list.splice(0, list.length - 80);
+          }
         }
       }
 
@@ -1398,7 +1403,7 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
               : currentRecipe.goldZoneWidth;
           drawBrickHearthScene(
             ctx,
-            now,
+            reducedMotion ? 0 : now,
             currentRecipe,
             currentPhase,
             lockedGradeRef.current,
@@ -1423,6 +1428,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
             }
             if (p.life >= p.maxLife) {
               list.splice(i, 1);
+              continue;
+            }
+            if (reducedMotion && p.kind === 'steam') {
               continue;
             }
             const alpha = Math.max(0, 1 - p.life / p.maxLife);
@@ -1793,7 +1801,43 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1">
+              <div
+                role="tablist"
+                aria-label="料理稀有度筛选"
+                onKeyDown={(e) => {
+                  if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const order: readonly ('all' | RarityTier)[] = [
+                    'all',
+                    'common',
+                    'rare',
+                    'epic',
+                    'legendary',
+                  ];
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  );
+                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(rarityFilter);
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % order.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx = (curIdx - 1 + order.length) % order.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = order.length - 1;
+                  }
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  setRarityFilter(order[nextIdx]);
+                  tabs[nextIdx]?.focus({ preventScroll: true });
+                }}
+                className="flex flex-wrap items-center gap-1"
+              >
                 {(
                   [
                     { id: 'all', label: '全部' },
@@ -1808,6 +1852,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       key={tab.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       data-kitchen-control="true"
                       data-active={active}
                       onClick={() => {
@@ -1825,7 +1872,42 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
 
             {/* Compact Recipe Search + Mastery Filter Pills */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap items-center gap-1">
+              <div
+                role="tablist"
+                aria-label="料理熟练度筛选"
+                onKeyDown={(e) => {
+                  if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.altKey || e.ctrlKey || e.metaKey) return;
+                  const order: readonly ('all' | 'freshFree' | 'threeStar' | 'uncooked')[] = [
+                    'all',
+                    'freshFree',
+                    'threeStar',
+                    'uncooked',
+                  ];
+                  const tabs = Array.from(
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  );
+                  const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+                  const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(masteryFilter);
+                  let nextIdx: number | null = null;
+                  if (e.key === 'ArrowRight') {
+                    nextIdx = (curIdx + 1) % order.length;
+                  } else if (e.key === 'ArrowLeft') {
+                    nextIdx = (curIdx - 1 + order.length) % order.length;
+                  } else if (e.key === 'Home') {
+                    nextIdx = 0;
+                  } else if (e.key === 'End') {
+                    nextIdx = order.length - 1;
+                  }
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  soundEngine.playClick();
+                  setMasteryFilter(order[nextIdx]);
+                  tabs[nextIdx]?.focus({ preventScroll: true });
+                }}
+                className="flex flex-wrap items-center gap-1"
+              >
                 {(
                   [
                     { id: 'all', label: '全部食谱', count: masteryFilterCounts.all },
@@ -1839,6 +1921,9 @@ export function PixelKitchenModal({ open, onClose }: PixelKitchenModalProps) {
                     <button
                       key={pill.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      tabIndex={active ? 0 : -1}
                       data-kitchen-control="true"
                       data-active={active}
                       onClick={() => {

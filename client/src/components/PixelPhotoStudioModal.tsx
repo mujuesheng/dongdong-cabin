@@ -12,6 +12,7 @@ import {
 import { resolvePlayerNb3ActionId, resolvePlayerNb3SpriteId } from '../lib/nb3Customization';
 import { drawWorldCharacter } from '../lib/pixelRenderer';
 import { EDITION } from '../lib/editionConfig';
+import { isPixelcoreReducedMotion } from '../lib/pixelcoreLighting2D';
 import { soundEngine } from '../lib/sound';
 import {
   getTownSeasonMeta,
@@ -1727,17 +1728,30 @@ export function PixelPhotoStudioModal({
     };
   }, [open, activeTab]);
 
-  // Keep live season stamp synced if season changes elsewhere
+  // Keep live season stamp & album synced if season or save slot changes elsewhere
   useEffect(() => {
     if (!open) return;
     const syncSeason = () => {
       setTownSeason(loadTownSeason());
     };
+    const onSaveSlotChanged = () => {
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+      setAlbum(loadPhotoAlbum());
+      setTownSeason(loadTownSeason());
+      setLightboxPhoto(null);
+      setIsSavedCurrent(false);
+      setSavedNotice(null);
+    };
     window.addEventListener('dongdong:season-changed', syncSeason);
     window.addEventListener('storage', syncSeason);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener('dongdong:season-changed', syncSeason);
       window.removeEventListener('storage', syncSeason);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [open]);
 
@@ -1839,13 +1853,14 @@ export function PixelPhotoStudioModal({
   }, [redrawPolaroidCanvas, imageVersion]);
 
   // Smoothly animate live 8-frame studio poses at ~12Hz directly onto canvas without React re-renders,
-  // paused cleanly when document.hidden or poseFrozen
+  // paused cleanly when document.hidden, poseFrozen, or reduced motion is enabled
   useEffect(() => {
     if (
       !open ||
       activeTab !== 'studio' ||
       (studioPose === 'none' && coStars.length === 0) ||
-      poseFrozen
+      poseFrozen ||
+      isPixelcoreReducedMotion()
     ) {
       return;
     }
@@ -1855,7 +1870,11 @@ export function PixelPhotoStudioModal({
     let lastDrawMs = -Infinity;
 
     const tick = (t: number) => {
-      if (disposed || (typeof document !== 'undefined' && document.hidden)) {
+      if (
+        disposed ||
+        (typeof document !== 'undefined' && document.hidden) ||
+        isPixelcoreReducedMotion()
+      ) {
         raf = 0;
         return;
       }
@@ -1870,6 +1889,7 @@ export function PixelPhotoStudioModal({
     const startLoop = () => {
       if (disposed || raf !== 0) return;
       if (typeof document !== 'undefined' && document.hidden) return;
+      if (isPixelcoreReducedMotion()) return;
       lastDrawMs = -Infinity;
       raf = window.requestAnimationFrame(tick);
     };
@@ -2124,7 +2144,7 @@ export function PixelPhotoStudioModal({
     <div
       ref={dialogRootRef}
       data-px-theme="cabin"
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-3 bg-black/60"
+      className="safe-modal-pad fixed inset-0 z-50 flex items-center justify-center bg-black/60"
       onMouseDown={(e) => {
         backdropDownRef.current = e.button === 0 && e.target === e.currentTarget;
       }}
@@ -2165,37 +2185,8 @@ export function PixelPhotoStudioModal({
             </div>
           </div>
 
-          {/* Tab Switcher + Close */}
+          {/* Close (fullscreen button is auto-injected beside .px-close) */}
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                data-active={activeTab === 'studio'}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveTab('studio');
-                }}
-                className="px-tab"
-              >
-                <PixelUiIcon name="camera" size={14} />
-                <span>刚拍的留念</span>
-              </button>
-              <button
-                type="button"
-                data-active={activeTab === 'album'}
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveTab('album');
-                }}
-                className="px-tab"
-              >
-                <PixelUiIcon name="decor" size={14} />
-                <span className="tabular-nums">
-                  小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
-                </span>
-              </button>
-            </div>
-
             <button
               type="button"
               onClick={() => {
@@ -2206,6 +2197,74 @@ export function PixelPhotoStudioModal({
               aria-label="关闭拍立得相册"
             >
               <X className="w-4 h-4 stroke-[3]" />
+            </button>
+          </div>
+        </div>
+
+        {/* Dedicated Tab Strip directly under header (prevents 375px portrait header clipping) */}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-1.5 sm:px-4">
+          <div
+            role="tablist"
+            aria-label="像素拍立得分页切换"
+            onKeyDown={(e) => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const order: readonly ('studio' | 'album')[] = ['studio', 'album'];
+              const tabs = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              );
+              const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+              const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(activeTab);
+              let nextIdx: number | null = null;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (curIdx + 1) % order.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (curIdx - 1 + order.length) % order.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = order.length - 1;
+              }
+              if (nextIdx === null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              soundEngine.playClick();
+              setActiveTab(order[nextIdx]);
+              tabs[nextIdx]?.focus({ preventScroll: true });
+            }}
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'studio'}
+              tabIndex={activeTab === 'studio' ? 0 : -1}
+              data-active={activeTab === 'studio'}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('studio');
+              }}
+              className="px-tab"
+            >
+              <PixelUiIcon name="camera" size={14} />
+              <span>刚拍的留念</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'album'}
+              tabIndex={activeTab === 'album' ? 0 : -1}
+              data-active={activeTab === 'album'}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveTab('album');
+              }}
+              className="px-tab"
+            >
+              <PixelUiIcon name="decor" size={14} />
+              <span className="tabular-nums">
+                小镇相册 ({album.length}/{MAX_ALBUM_PHOTOS})
+              </span>
             </button>
           </div>
         </div>

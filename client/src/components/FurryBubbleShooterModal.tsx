@@ -33,7 +33,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1121,16 +1121,15 @@ export function FurryBubbleShooterModal({
   }, []);
 
   const persistProgress = useCallback((score: number, reachedStage: number) => {
-    setBest((prev) => {
-      const next: BubbleBestRecord = {
-        bestScore: Math.max(prev.bestScore, score),
-        maxStage: Math.max(prev.maxStage, reachedStage),
-      };
-      if (next.bestScore !== prev.bestScore || next.maxStage !== prev.maxStage) {
-        saveBestRecord(next);
-      }
-      return next;
-    });
+    const freshPrev = loadBestRecord();
+    const next: BubbleBestRecord = {
+      bestScore: Math.max(freshPrev.bestScore, score),
+      maxStage: Math.max(freshPrev.maxStage, reachedStage),
+    };
+    if (next.bestScore !== freshPrev.bestScore || next.maxStage !== freshPrev.maxStage) {
+      saveBestRecord(next);
+    }
+    setBest(next);
   }, []);
 
   const grantCoins = useCallback((amount: number) => {
@@ -1141,14 +1140,18 @@ export function FurryBubbleShooterModal({
       safe = Math.min(safe, remainingCap);
     }
     if (safe <= 0) return 0;
-    const total = addTownHoneyCoins(safe);
-    setWalletCoins(total);
-    if (s.mode === 'endless') {
-      s.endlessCoinsEarned += safe;
+    const credit = tryAddTownHoneyCoins(safe);
+    setWalletCoins(credit.coins);
+    if (!credit.ok) {
+      s.lastRewardCoins = 0;
+      return 0;
     }
-    s.sessionCoins += safe;
-    s.lastRewardCoins = safe;
-    return safe;
+    if (s.mode === 'endless') {
+      s.endlessCoinsEarned = Math.min(90, s.endlessCoinsEarned + safe);
+    }
+    s.sessionCoins += credit.appliedDelta;
+    s.lastRewardCoins = credit.appliedDelta;
+    return credit.appliedDelta;
   }, []);
 
   const spawnVfx = useCallback(
@@ -1410,59 +1413,71 @@ export function FurryBubbleShooterModal({
     stateRef.current.aimAngle = clamp(Math.atan2(dy, dx), MIN_AIM_ANGLE, MAX_AIM_ANGLE);
   }, []);
 
-  // Reset to ready preview board when opened
+  // Reset to ready preview board when opened or when save slot changes
   useEffect(() => {
     if (!open) return;
-    setWalletCoins(getTownHoneyCoins());
-    setBest(loadBestRecord());
 
-    const s = stateRef.current;
-    const previewGrid = createEmptyGrid();
-    const stage0 = STAGES[0];
-    for (let r = 0; r < stage0.pattern.length; r++) {
-      const line = stage0.pattern[r];
-      const maxC = colsForRow(r, 0);
-      for (let c = 0; c < Math.min(line.length, maxC); c++) {
-        const ch = line[c];
-        if (ch >= '0' && ch <= '5') {
-          previewGrid[r][c] = Number(ch) as BubbleColorId;
+    const resetToReadyPreview = () => {
+      const loadedBest = loadBestRecord();
+      setWalletCoins(getTownHoneyCoins());
+      setBest(loadedBest);
+      activePointerIdRef.current = null;
+
+      const s = stateRef.current;
+      const previewGrid = createEmptyGrid();
+      const stage0 = STAGES[0];
+      for (let r = 0; r < stage0.pattern.length; r++) {
+        const line = stage0.pattern[r];
+        const maxC = colsForRow(r, 0);
+        for (let c = 0; c < Math.min(line.length, maxC); c++) {
+          const ch = line[c];
+          if (ch >= '0' && ch <= '5') {
+            previewGrid[r][c] = Number(ch) as BubbleColorId;
+          }
         }
       }
-    }
-    s.phase = 'ready';
-    s.mode = 'stages';
-    s.stageIndex = 0;
-    s.grid = previewGrid;
-    s.parityOffset = 0;
-    s.dropSteps = 0;
-    s.ceilingY = BASE_CEILING_Y;
-    s.targetCeilingY = BASE_CEILING_Y;
-    s.shotsSinceClear = 0;
-    s.shotsPerDrop = stage0.shotsPerDrop;
-    s.shot = null;
-    s.falling = [];
-    s.vfx = [];
-    s.rings = [];
-    s.sparks = [];
-    s.koiParticles = [];
-    s.shotTrailAccum = 0;
-    s.labels = [];
-    s.aimAngle = -Math.PI / 2;
-    s.currentColor = 0;
-    s.nextColor = 1;
-    s.score = 0;
-    s.previousBest = loadBestRecord().bestScore;
-    s.combo = 0;
-    s.maxCombo = 0;
-    s.poppedTotal = 0;
-    s.droppedTotal = 0;
-    s.endlessMilestoneCoinsGiven = 0;
-    s.endlessCoinsEarned = 0;
-    s.sessionCoins = 0;
-    s.lastRewardCoins = 0;
-    s.phaseEnteredAt = 0;
-    s.keys = { left: false, right: false };
-    syncHud();
+      s.phase = 'ready';
+      s.mode = 'stages';
+      s.stageIndex = 0;
+      s.endlessWave = 1;
+      s.grid = previewGrid;
+      s.parityOffset = 0;
+      s.dropSteps = 0;
+      s.ceilingY = BASE_CEILING_Y;
+      s.targetCeilingY = BASE_CEILING_Y;
+      s.shotsSinceClear = 0;
+      s.shotsPerDrop = stage0.shotsPerDrop;
+      s.shot = null;
+      s.falling = [];
+      s.vfx = [];
+      s.rings = [];
+      s.sparks = [];
+      s.koiParticles = [];
+      s.shotTrailAccum = 0;
+      s.labels = [];
+      s.aimAngle = -Math.PI / 2;
+      s.currentColor = 0;
+      s.nextColor = 1;
+      s.score = 0;
+      s.previousBest = loadedBest.bestScore;
+      s.combo = 0;
+      s.maxCombo = 0;
+      s.poppedTotal = 0;
+      s.droppedTotal = 0;
+      s.endlessMilestoneCoinsGiven = 0;
+      s.endlessCoinsEarned = 0;
+      s.sessionCoins = 0;
+      s.lastRewardCoins = 0;
+      s.phaseEnteredAt = 0;
+      s.keys = { left: false, right: false };
+      syncHud();
+    };
+
+    resetToReadyPreview();
+    window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    };
   }, [open, syncHud]);
 
   useEffect(() => {

@@ -21,6 +21,7 @@ import { invalidateAnomalyTrainSaveCache } from './anomalyTrainData';
 import { loadDungeonClearRecords } from './dungeonClearRecords';
 import { EDITION } from './editionConfig';
 import { invalidateIndoorPropsStoryCache } from './hiResIndoorProps';
+import { invalidateLivingWorldSnapshotCache } from './livingNpcSchedule';
 import { invalidateMainStoryCache } from './mainStoryScript';
 import { invalidateCustomMuralCache } from './pixelMural';
 import { invalidateWorldLoreCache } from './storyArcs/worldLoreEggs';
@@ -213,6 +214,7 @@ function clearLiveDongdongData(): void {
     invalidateMainStoryCache();
     invalidateWorldLoreCache();
     invalidateIndoorPropsStoryCache();
+    invalidateLivingWorldSnapshotCache();
   }
 }
 
@@ -278,6 +280,7 @@ function applyDongdongDataToLive(
     invalidateMainStoryCache();
     invalidateWorldLoreCache();
     invalidateIndoorPropsStoryCache();
+    invalidateLivingWorldSnapshotCache();
   }
 }
 
@@ -602,9 +605,9 @@ export function saveActiveSlotSnapshot(options?: { allowCreateIfEmpty?: boolean 
   if (Object.keys(liveData).length === 0) {
     return { ...createEmptySlotSummary(slotId), persisted: false };
   }
-  // When creating a new slot envelope from empty, require meaningful save data so
-  // passive boot keys can never ghost-resurrect a deleted slot.
-  if (existingEnvelope === null && !hasMeaningfulLegacySaveData(liveData)) {
+  // Always require meaningful save data so passive boot-only keys can never
+  // overwrite an intact slot envelope or ghost-resurrect a deleted slot.
+  if (!hasMeaningfulLegacySaveData(liveData)) {
     return { ...createEmptySlotSummary(slotId), persisted: false };
   }
 
@@ -631,7 +634,7 @@ export function listSaveSlots(options?: {
     const activeSlot = getActiveSlotId();
     if (readSlotEnvelope(activeSlot) !== null) {
       const liveData = collectLiveDongdongData();
-      if (Object.keys(liveData).length > 0) {
+      if (hasMeaningfulLegacySaveData(liveData)) {
         saveActiveSlotSnapshot();
       }
     }
@@ -652,7 +655,7 @@ export function switchToSaveSlot(slotId: SaveSlotId): SaveSlotSummary {
   ensureSlotsInitialized();
   const currentSlot = getActiveSlotId();
   const liveData = collectLiveDongdongData();
-  const hasLiveData = Object.keys(liveData).length > 0;
+  const hasLiveData = hasMeaningfulLegacySaveData(liveData);
 
   if (currentSlot === slotId) {
     if (hasLiveData) {
@@ -728,7 +731,7 @@ export function createNewSaveInSlot(
   if (
     prevSlot !== slotId &&
     readSlotEnvelope(prevSlot) !== null &&
-    Object.keys(collectLiveDongdongData()).length > 0
+    hasMeaningfulLegacySaveData(collectLiveDongdongData())
   ) {
     const outgoingSnap = saveActiveSlotSnapshot();
     if (outgoingSnap.persisted === false) {
@@ -789,7 +792,7 @@ export function duplicateSaveSlot(
   ensureSlotsInitialized();
   const activeSlot = getActiveSlotId();
 
-  if (fromSlot === activeSlot && Object.keys(collectLiveDongdongData()).length > 0) {
+  if (fromSlot === activeSlot && hasMeaningfulLegacySaveData(collectLiveDongdongData())) {
     const snap = saveActiveSlotSnapshot();
     if (!snap || snap.persisted === false) {
       return null;
@@ -817,6 +820,19 @@ export function duplicateSaveSlot(
     ...(source.meta.pet ? { pet: { ...source.meta.pet } } : {}),
   };
 
+  const targetPrimaryKey = getSlotStorageKey(toSlot);
+  const targetBackupKey = getSlotBackupStorageKey(toSlot);
+  let prevTargetPrimaryRaw: string | null = null;
+  let prevTargetBackupRaw: string | null = null;
+  if (hasLocalStorage()) {
+    try {
+      prevTargetPrimaryRaw = window.localStorage.getItem(targetPrimaryKey);
+      prevTargetBackupRaw = window.localStorage.getItem(targetBackupKey);
+    } catch {
+      // Ignore storage read errors
+    }
+  }
+
   const wrote = writeSlotEnvelope(toSlot, {
     version: 1,
     updatedAt,
@@ -830,6 +846,29 @@ export function duplicateSaveSlot(
   let applied = true;
   if (toSlot === activeSlot) {
     applied = applyDongdongDataToLive(clonedData, { clearExisting: true });
+    if (!applied) {
+      if (hasLocalStorage()) {
+        try {
+          if (prevTargetPrimaryRaw !== null) {
+            window.localStorage.setItem(targetPrimaryKey, prevTargetPrimaryRaw);
+          } else {
+            window.localStorage.removeItem(targetPrimaryKey);
+          }
+        } catch {
+          // Best-effort rollback of target slot primary envelope
+        }
+        try {
+          if (prevTargetBackupRaw !== null) {
+            window.localStorage.setItem(targetBackupKey, prevTargetBackupRaw);
+          } else {
+            window.localStorage.removeItem(targetBackupKey);
+          }
+        } catch {
+          // Best-effort rollback of target slot backup envelope
+        }
+      }
+      return { ...clonedMeta, persisted: false };
+    }
   }
 
   return { ...clonedMeta, persisted: applied };

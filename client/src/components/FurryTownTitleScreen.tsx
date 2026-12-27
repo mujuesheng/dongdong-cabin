@@ -843,6 +843,8 @@ export function FurryTownTitleScreen({
   const handleCreateSlot = useCallback(
     (slotId: SaveSlotId) => {
       if (enteringRef.current || cloudBusyRef.current) return;
+      const liveSlot = listSaveSlots({ readOnly: true })[slotId - 1];
+      if (liveSlot && !liveSlot.empty) return;
       const draft = newSlotNames[slotId]?.trim() || undefined;
       const res = createNewSaveInSlot(slotId, draft);
       if (res.persisted === false) {
@@ -863,17 +865,27 @@ export function FurryTownTitleScreen({
 
   const handleDuplicateSlot = useCallback(
     (fromSlot: SaveSlotId) => {
-      if (enteringRef.current || cloudBusyRef.current || !firstEmptySlotId) return;
-      soundEngine.playClick();
-      setConfirmDeleteSlot(null);
-      const copied = duplicateSaveSlot(fromSlot, firstEmptySlotId);
-      if (copied) {
+      if (enteringRef.current || cloudBusyRef.current) return;
+      const targetSlotId =
+        listSaveSlots({ readOnly: true }).find((s) => s.empty)?.slotId ?? null;
+      if (!targetSlotId) {
         refreshSlots();
-        onSaveSlotChanged?.();
-        showToast(`已将 存档 ${fromSlot} 复制到 存档 ${firstEmptySlotId}`);
+        return;
       }
+      setConfirmDeleteSlot(null);
+      const copied = duplicateSaveSlot(fromSlot, targetSlotId);
+      if (!copied || copied.persisted === false) {
+        soundEngine.playHurt();
+        refreshSlots();
+        showToast('存储空间不足，存档复制未能写入，请先清理浏览器空间');
+        return;
+      }
+      soundEngine.playClick();
+      refreshSlots();
+      onSaveSlotChanged?.();
+      showToast(`已将 存档 ${fromSlot} 复制到 存档 ${targetSlotId}`);
     },
-    [firstEmptySlotId, refreshSlots, onSaveSlotChanged, showToast]
+    [refreshSlots, onSaveSlotChanged, showToast]
   );
 
   const handleConfirmDeleteSlot = useCallback(
@@ -1891,7 +1903,15 @@ export function FurryTownTitleScreen({
                   <button
                     type="button"
                     disabled={entering || cloudSyncing || cloudPulling}
-                    onClick={() => handleCreateSlot(firstEmptySlotId)}
+                    onClick={() => {
+                      const targetSlotId =
+                        listSaveSlots({ readOnly: true }).find((s) => s.empty)?.slotId ?? null;
+                      if (targetSlotId !== null) {
+                        handleCreateSlot(targetSlotId);
+                      } else {
+                        refreshSlots();
+                      }
+                    }}
                     className="px-touch-pill px-touch-herb inline-flex items-center justify-center gap-1.5 !px-3 !py-1.5 text-xs font-black"
                     title={`在 存档 ${firstEmptySlotId} 新建冒险存档`}
                   >

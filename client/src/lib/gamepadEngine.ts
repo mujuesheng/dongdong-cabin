@@ -132,7 +132,7 @@ function isOverlayElementVisible(el: HTMLElement): boolean {
 function isUiOverlayActive(): boolean {
   if (typeof document === 'undefined') return false;
   const overlays = document.querySelectorAll<HTMLElement>(
-    '.px-modal, [role="dialog"], [data-gamepad-scope="modal"], [data-title-screen]',
+    '.px-modal, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-gamepad-scope="modal"], [data-title-screen]',
   );
   for (const el of overlays) {
     if (isOverlayElementVisible(el)) return true;
@@ -360,6 +360,8 @@ class GamepadEngine {
   private heldSynthKeys = new Map<string, KeyDescriptor>();
   private directInputConsumerCount = 0;
   private suppressedUntilRelease = new Set<number>();
+  private suppressedActionsUntilRelease = new Set<GamepadButtonAction>();
+  private suppressEdgesOnNextResume = false;
 
   private lastConnected = false;
   private lastConnectedPadName = '';
@@ -440,6 +442,8 @@ class GamepadEngine {
       this.resetNavRepeats();
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      this.suppressedActionsUntilRelease.clear();
+      this.suppressEdgesOnNextResume = false;
       if (connected) {
         this.lastConnectedPadName = padName;
         this.lastConnectedPadIndex = padIndex;
@@ -479,6 +483,8 @@ class GamepadEngine {
       this.resetNavRepeats();
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      this.suppressedActionsUntilRelease.clear();
+      this.suppressEdgesOnNextResume = false;
       if (this.synthStarted) {
         this.startSynthLoopIfNeeded();
       }
@@ -588,8 +594,21 @@ class GamepadEngine {
 
   private handleWindowBlur = (): void => {
     this.releaseAllSynthKeys();
-    this.clearPrevHeld();
-    this.resetNavRepeats();
+    const pad = readNativeGamepad();
+    if (pad) {
+      for (let i = 0; i <= 15; i++) {
+        if (isRawButtonDown(pad, i)) {
+          this.suppressedUntilRelease.add(i);
+        }
+      }
+    }
+    this.suppressEdgesOnNextResume = true;
+    if (this.latestSnapshot.connected) {
+      this.emitDisconnectedIdleSnapshot();
+    } else {
+      this.clearPrevHeld();
+      this.resetNavRepeats();
+    }
   };
 
   private handleVisibilityChange = (): void => {
@@ -597,6 +616,7 @@ class GamepadEngine {
     if (document.visibilityState !== 'visible') {
       this.releaseAllSynthKeys();
       this.suppressedUntilRelease.clear();
+      this.suppressEdgesOnNextResume = true;
       if (this.latestSnapshot.connected) {
         this.emitDisconnectedIdleSnapshot();
       } else {
@@ -843,6 +863,7 @@ class GamepadEngine {
     const virtual = readVirtualGamepad();
 
     if (this.shouldSuppressPolling()) {
+      this.suppressEdgesOnNextResume = true;
       this.clearPrevHeld();
       this.resetNavRepeats();
       const idleSnapshot = createEmptySnapshot();
@@ -890,15 +911,6 @@ class GamepadEngine {
       }
     }
 
-    // Fold D-pad cleanly into moveX / moveY when pressed
-    if (connected) {
-      if (held.dpadLeft && !held.dpadRight) moveX = -1;
-      else if (held.dpadRight && !held.dpadLeft) moveX = 1;
-
-      if (held.dpadUp && !held.dpadDown) moveY = -1;
-      else if (held.dpadDown && !held.dpadUp) moveY = 1;
-    }
-
     this.checkConnectionTransition(connected, padName, padIndex);
 
     const justPressed = createButtonRecord(false);
@@ -908,10 +920,36 @@ class GamepadEngine {
     let navRight = false;
 
     if (connected) {
+      if (this.suppressEdgesOnNextResume) {
+        this.suppressEdgesOnNextResume = false;
+        for (const action of ALL_BUTTON_ACTIONS) {
+          if (held[action]) {
+            this.suppressedActionsUntilRelease.add(action);
+          }
+        }
+      }
+
       for (const action of ALL_BUTTON_ACTIONS) {
+        if (this.suppressedActionsUntilRelease.has(action)) {
+          if (!held[action]) {
+            this.suppressedActionsUntilRelease.delete(action);
+          } else {
+            held[action] = false;
+            justPressed[action] = false;
+            this.prevHeld[action] = false;
+            continue;
+          }
+        }
         justPressed[action] = held[action] && !this.prevHeld[action];
         this.prevHeld[action] = held[action];
       }
+
+      // Fold D-pad cleanly into moveX / moveY when pressed
+      if (held.dpadLeft && !held.dpadRight) moveX = -1;
+      else if (held.dpadRight && !held.dpadLeft) moveX = 1;
+
+      if (held.dpadUp && !held.dpadDown) moveY = -1;
+      else if (held.dpadDown && !held.dpadUp) moveY = 1;
 
       const activeUp = held.dpadUp || moveY <= -NAV_AXIS_THRESHOLD;
       const activeDown = held.dpadDown || moveY >= NAV_AXIS_THRESHOLD;
@@ -962,6 +1000,7 @@ class GamepadEngine {
 
     if (this.shouldSuppressPolling()) {
       const wasConnectedSnap = this.latestSnapshot.connected;
+      this.suppressEdgesOnNextResume = true;
       this.clearPrevHeld();
       this.resetNavRepeats();
       const idleSnap = createEmptySnapshot();

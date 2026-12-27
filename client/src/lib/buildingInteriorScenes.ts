@@ -33,7 +33,7 @@ import {
 } from './worldInteractions';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
-import { addTownHoneyCoins, getTownHoneyCoins } from './townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from './townEconomy';
 import { drawNb3ActionPose, drawNb3Sprite } from './nb3SpriteEngine';
 import {
   resolveTavernPatronActionPose,
@@ -1745,11 +1745,12 @@ export function claimInteriorNpcDailyGift(
 ): { granted: boolean; coinsEarned: number; coinsTotal: number } {
   const today = getTodayStr();
   const claimed: Record<string, boolean> = Object.create(null);
+  let prevRaw: string | null = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
-      const raw = window.localStorage.getItem(INTERIOR_NPC_GIFT_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { date?: unknown; claimed?: unknown };
+      prevRaw = window.localStorage.getItem(INTERIOR_NPC_GIFT_KEY);
+      if (prevRaw) {
+        const parsed = JSON.parse(prevRaw) as { date?: unknown; claimed?: unknown };
         if (
           parsed &&
           typeof parsed === 'object' &&
@@ -1795,8 +1796,23 @@ export function claimInteriorNpcDailyGift(
     return { granted: false, coinsEarned: 0, coinsTotal: getTownHoneyCoins() };
   }
 
-  const coinsTotal = addTownHoneyCoins(coins);
-  return { granted: true, coinsEarned: coins, coinsTotal };
+  const credit = tryAddTownHoneyCoins(coins, { skipArcadeMultiplier: true });
+  if (!credit.ok) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        if (prevRaw === null) {
+          window.localStorage.removeItem(INTERIOR_NPC_GIFT_KEY);
+        } else {
+          window.localStorage.setItem(INTERIOR_NPC_GIFT_KEY, prevRaw);
+        }
+      }
+    } catch {
+      // ignore storage rollback error
+    }
+    return { granted: false, coinsEarned: 0, coinsTotal: credit.coins };
+  }
+
+  return { granted: true, coinsEarned: credit.appliedDelta, coinsTotal: credit.coins };
 }
 
 // ============================================================================
@@ -6807,7 +6823,6 @@ export function renderBuildingInteriorScene(
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   const fxTimeMs = isPixelcoreReducedMotion() ? 0 : timeMs;
-  const tSec = timeMs / 1000;
   const fxTSec = fxTimeMs / 1000;
 
   // 1. Draw HD remastered backdrop if installed, otherwise bespoke procedural interior architecture
@@ -6824,33 +6839,33 @@ export function renderBuildingInteriorScene(
     // Restore live animated farm animals cleanly inside the HD Barn stalls & nest boxes
     // (falls back to crisp procedural pixel-art livestock whenever NB3 animal sprites are absent)!
     if (buildingId === 'barn') {
-      const cowBob = Math.round(Math.sin(tSec * 2.1) * 1);
-      const sheepBounce = Math.abs(Math.round(Math.sin(tSec * 3.4) * 2));
-      const henBob = Math.round(Math.sin(tSec * 5.0) * 1);
+      const cowBob = Math.round(Math.sin(fxTSec * 2.1) * 1);
+      const sheepBounce = Math.abs(Math.round(Math.sin(fxTSec * 3.4) * 2));
+      const henBob = Math.round(Math.sin(fxTSec * 5.0) * 1);
       if (
         !drawNb3Sprite(ctx, 'animal_cow', 206, 204 + cowBob, {
           facing: 'right',
-          timeMs,
+          timeMs: fxTimeMs,
           scale: 1.32,
           drawShadow: false,
         })
       ) {
-        drawProceduralBarnCow(ctx, 206, 192 + cowBob, tSec);
+        drawProceduralBarnCow(ctx, 206, 192 + cowBob, fxTSec);
       }
       if (
         !drawNb3Sprite(ctx, 'animal_sheep', 304, 204 - sheepBounce, {
           facing: 'right',
-          timeMs,
+          timeMs: fxTimeMs,
           scale: 1.08,
           drawShadow: false,
         })
       ) {
-        drawProceduralBarnSheep(ctx, 304, 196 - sheepBounce, tSec);
+        drawProceduralBarnSheep(ctx, 304, 196 - sheepBounce, fxTSec);
       }
       if (
         !drawNb3Sprite(ctx, 'animal_hen', 474, 166 + henBob, {
           facing: 'left',
-          timeMs,
+          timeMs: fxTimeMs,
           scale: 0.78,
           drawShadow: false,
         })
@@ -6864,34 +6879,34 @@ export function renderBuildingInteriorScene(
   } else {
     switch (buildingId) {
       case 'barn':
-        drawBarnScene(ctx, tSec, skyMode, hoveredId);
+        drawBarnScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'windmill':
-        drawWindmillScene(ctx, tSec, skyMode, hoveredId);
+        drawWindmillScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'school_interior':
-        drawSchoolInteriorScene(ctx, tSec, skyMode, hoveredId, chalkFoxDrawn);
+        drawSchoolInteriorScene(ctx, fxTSec, skyMode, hoveredId, chalkFoxDrawn);
         break;
       case 'zhaosheng_interior':
-        drawZhaoshengInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawZhaoshengInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'seaside_cafe':
-        drawSeasideCafeScene(ctx, tSec, skyMode, hoveredId);
+        drawSeasideCafeScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'lighthouse_interior':
-        drawLighthouseInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawLighthouseInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'fortress_interior':
-        drawFortressInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawFortressInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'ramen_interior':
-        drawRamenInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawRamenInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'magic_shop_interior':
-        drawMagicShopInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawMagicShopInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
       case 'tavern_interior':
-        drawTavernInteriorScene(ctx, tSec, skyMode, hoveredId);
+        drawTavernInteriorScene(ctx, fxTSec, skyMode, hoveredId);
         break;
     }
   }
