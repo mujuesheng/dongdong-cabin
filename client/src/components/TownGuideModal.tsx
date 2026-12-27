@@ -1064,9 +1064,9 @@ export function TownGuideModal({
 
         {/* Warm Editorial Handbook Interior */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
-          {/* Clean Editorial Underline Navigation Tabs */}
+          {/* Clean Pixel Navigation Tabs */}
           <nav
-            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 sm:gap-2 sm:px-5"
+            className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-3.5 py-2 sm:gap-2 sm:px-5"
             role="tablist"
             aria-label="百科指南栏目切换"
             onKeyDown={(e) => {
@@ -1111,11 +1111,7 @@ export function TownGuideModal({
                     setActiveTab(tab.id);
                     e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                   }}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-xs transition-colors sm:px-3 ${
-                    active
-                      ? 'border-[#1e6b52] font-semibold text-[#175440]'
-                      : 'border-transparent font-medium text-[#5c5346] hover:border-[#cbbda6] hover:text-[#1f1b16]'
-                  }`}
+                  className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs sm:!px-3"
                 >
                   <PixelUiIcon name={tab.icon} size={13} />
                   <span className="truncate md:hidden">{tab.shortLabel}</span>

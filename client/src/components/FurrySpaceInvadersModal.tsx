@@ -35,7 +35,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -1347,15 +1347,21 @@ export function FurrySpaceInvadersModal({
   }, []);
 
   const updateBestIfNeeded = useCallback((score: number, waveNumber: number) => {
-    const prev = bestRef.current;
-    if (score > prev.bestScore || waveNumber > prev.maxWave) {
+    const fresh = loadBestRecord();
+    if (score > fresh.bestScore || waveNumber > fresh.maxWave) {
       const next: GalagaBestRecord = {
-        bestScore: Math.max(prev.bestScore, score),
-        maxWave: Math.max(prev.maxWave, waveNumber),
+        bestScore: Math.max(fresh.bestScore, score),
+        maxWave: Math.max(fresh.maxWave, waveNumber),
       };
       bestRef.current = next;
       setBest(next);
       saveBestRecord(next);
+    } else if (
+      fresh.bestScore !== bestRef.current.bestScore ||
+      fresh.maxWave !== bestRef.current.maxWave
+    ) {
+      bestRef.current = fresh;
+      setBest(fresh);
     }
   }, []);
 
@@ -1642,7 +1648,7 @@ export function FurrySpaceInvadersModal({
 
   const triggerSmartBomb = useCallback(() => {
     const s = stateRef.current;
-    if (s.phase !== 'playing' || s.bombs <= 0) return;
+    if (s.phase !== 'playing' || s.waveClearPending || s.bombs <= 0) return;
 
     s.bombs -= 1;
     s.invulnTimer = Math.max(s.invulnTimer, 1.35);
@@ -1706,40 +1712,59 @@ export function FurrySpaceInvadersModal({
     syncHudNow();
   }, [handleEnemyDefeated, playSfx, spawnFloater, spawnPixelfx, spawnSparks, syncHudNow, triggerShake, updateBestIfNeeded]);
 
-  // Reset modal preview whenever opened
+  // Reset modal preview whenever opened or save slot changes
   useEffect(() => {
     if (!open) return;
-    setWalletCoins(getTownHoneyCoins());
-    const fresh = loadBestRecord();
-    bestRef.current = fresh;
-    setBest(fresh);
 
-    const s = stateRef.current;
-    s.previousBest = fresh.bestScore;
-    s.score = 0;
-    s.lives = STARTING_LIVES;
-    s.bombs = STARTING_BOMBS;
-    s.combo = 0;
-    s.maxCombo = 0;
-    s.shotLevel = 1;
-    s.laserTimer = 0;
-    s.hasShield = false;
-    s.wingmen = 0;
-    s.sessionCoins = 0;
-    s.lastRewardCoins = 0;
-    s.playerX = PLAYER_START_X;
-    s.playerY = PLAYER_START_Y;
-    s.playerBullets = [];
-    s.enemyBullets = [];
-    s.drops = [];
-    s.particles = [];
-    s.koiParticles = [];
-    s.trailTick = 0;
-    s.trailAccum = 0;
-    s.fxList = [];
-    s.shockwaves = [];
-    s.floaters = [];
-    loadWave(1, 'ready');
+    const resetToReadyPreview = () => {
+      setWalletCoins(getTownHoneyCoins());
+      const fresh = loadBestRecord();
+      bestRef.current = fresh;
+      setBest(fresh);
+
+      const s = stateRef.current;
+      s.previousBest = fresh.bestScore;
+      s.score = 0;
+      s.lives = STARTING_LIVES;
+      s.bombs = STARTING_BOMBS;
+      s.combo = 0;
+      s.maxCombo = 0;
+      s.comboDecayTimer = 0;
+      s.shotLevel = 1;
+      s.laserTimer = 0;
+      s.hasShield = false;
+      s.wingmen = 0;
+      s.sessionCoins = 0;
+      s.lastRewardCoins = 0;
+      s.playerX = PLAYER_START_X;
+      s.playerY = PLAYER_START_Y;
+      s.invulnTimer = 0;
+      s.fireCooldown = 0;
+      s.wingmanCooldown = 0;
+      s.mouseDown = false;
+      s.keys.up = false;
+      s.keys.down = false;
+      s.keys.left = false;
+      s.keys.right = false;
+      s.keys.fire = false;
+      s.playerBullets = [];
+      s.enemyBullets = [];
+      s.drops = [];
+      s.particles = [];
+      s.koiParticles = [];
+      s.trailTick = 0;
+      s.trailAccum = 0;
+      s.fxList = [];
+      s.shockwaves = [];
+      s.floaters = [];
+      loadWave(1, 'ready');
+    };
+
+    resetToReadyPreview();
+    window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    };
   }, [open, loadWave]);
 
   useEffect(() => {
@@ -2029,10 +2054,14 @@ export function FurrySpaceInvadersModal({
         // Consolation honey coins if player scored well on Wave 1 before clearing
         if (s.sessionCoins === 0 && s.score >= 400) {
           const bonus = Math.min(15, Math.max(5, Math.floor(s.score / 250)));
-          const nextWallet = addTownHoneyCoins(bonus);
-          s.sessionCoins += bonus;
-          s.lastRewardCoins = bonus;
-          setWalletCoins(nextWallet);
+          const credit = tryAddTownHoneyCoins(bonus);
+          setWalletCoins(credit.coins);
+          if (credit.ok && credit.appliedDelta > 0) {
+            s.sessionCoins += credit.appliedDelta;
+            s.lastRewardCoins = credit.appliedDelta;
+          } else {
+            s.lastRewardCoins = 0;
+          }
         }
         updateBestIfNeeded(s.score, s.waveNumber);
       }
@@ -2697,10 +2726,13 @@ export function FurrySpaceInvadersModal({
         s.waveClearDelay = 1.9;
         const clearedWave = s.waveNumber;
         const reward = getWaveClearCoins(clearedWave);
-        const nextWallet = addTownHoneyCoins(reward);
-        setWalletCoins(nextWallet);
-        s.sessionCoins += reward;
-        s.lastRewardCoins = reward;
+        const credit = tryAddTownHoneyCoins(reward);
+        setWalletCoins(credit.coins);
+        const awardedCoins = credit.ok ? credit.appliedDelta : 0;
+        if (awardedCoins > 0) {
+          s.sessionCoins += awardedCoins;
+        }
+        s.lastRewardCoins = awardedCoins;
         s.score += clearedWave * 250;
 
         // Gain +1 Smart Bomb every 2 waves!
@@ -2727,9 +2759,30 @@ export function FurrySpaceInvadersModal({
           playSfx('heal');
           s.waveBannerTimer = 1.9;
           s.waveBannerTitle = `★ WAVE ${clearedWave} CLEAR!`;
-          s.waveBannerSub = `获得 +${reward} 蜜罐币${bombMsg}`;
+          s.waveBannerSub =
+            awardedCoins > 0
+              ? `获得 +${awardedCoins} 蜜罐币${bombMsg}`
+              : bombMsg
+                ? bombMsg.replace(/^ · /, '')
+                : '整备进入下一波！';
           emitKoiVictoryShower(s.koiParticles, CANVAS_W / 2, CANVAS_H * 0.44, 26);
-          spawnFloater(CANVAS_W / 2, CANVAS_H * 0.44, `+${reward} 蜜罐币${bombMsg}`, '#fde047', 1.2);
+          if (awardedCoins > 0) {
+            spawnFloater(
+              CANVAS_W / 2,
+              CANVAS_H * 0.44,
+              `+${awardedCoins} 蜜罐币${bombMsg}`,
+              '#fde047',
+              1.2
+            );
+          } else if (bombMsg) {
+            spawnFloater(
+              CANVAS_W / 2,
+              CANVAS_H * 0.44,
+              bombMsg.replace(/^ · /, ''),
+              '#fde047',
+              1.2
+            );
+          }
           syncHudNow();
         }
       }
@@ -2962,10 +3015,12 @@ export function FurrySpaceInvadersModal({
     };
 
     const tick = (nowMs: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastTime) / 1000));
+      const dt = Math.min(0.05, Math.max(0, (nowMs - lastTime) / 1000));
       lastTime = nowMs;
 
-      updateSimulation(dt, nowMs / 1000);
+      if (dt > 0) {
+        updateSimulation(dt, nowMs / 1000);
+      }
       renderScene(nowMs);
 
       const s = stateRef.current;

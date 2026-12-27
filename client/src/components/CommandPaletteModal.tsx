@@ -3,7 +3,11 @@ import { WORLD_ZONES, type WorldZone } from '../lib/world';
 import { soundEngine } from '../lib/sound';
 import { EDITION } from '../lib/editionConfig';
 import { TOWN_ACHIEVEMENTS } from '../lib/townAchievements';
-import { getWorldZoneLockInfo, loadMainStoryState } from '../lib/mainStoryScript';
+import {
+  MAIN_STORY_CHANGED_EVENT,
+  getWorldZoneLockInfo,
+  loadMainStoryState,
+} from '../lib/mainStoryScript';
 import { isElementTopmostDialog } from '../lib/externalDialogTracker';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -866,6 +870,7 @@ export function CommandPaletteModal({
   const [categoryFilter, setCategoryFilter] = useState<'all' | CommandCategory>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentCommandIds());
+  const [liveRevision, setLiveRevision] = useState(0);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -886,10 +891,25 @@ export function CommandPaletteModal({
     [availableEntries]
   );
 
-  // Refresh story unlock state whenever the palette opens so locked Outer Towns & Mystery Instances show accurate lock badges
+  // Refresh story unlock state whenever the palette opens or slot/story changes live
   const storyState = useMemo(() => {
     void open;
+    void liveRevision;
     return loadMainStoryState();
+  }, [open, liveRevision]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleLiveRefresh = () => {
+      setLiveRevision((rev) => rev + 1);
+      setRecentIds(loadRecentCommandIds());
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleLiveRefresh);
+    window.addEventListener(MAIN_STORY_CHANGED_EVENT, handleLiveRefresh);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleLiveRefresh);
+      window.removeEventListener(MAIN_STORY_CHANGED_EVENT, handleLiveRefresh);
+    };
   }, [open]);
 
   // Reset state, capture previous opener focus, refresh recent history & autofocus input whenever the palette opens

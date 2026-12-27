@@ -1821,17 +1821,35 @@ export function LyingFlatGame({
       shopRef.current = fresh;
       setShop(fresh);
       refreshMapMastery();
-      if (simRef.current.phase === 'lobby') {
-        resetPixelFx();
-        simRef.current = createFreshSimulation(
-          characterRef.current,
-          fresh,
-          modeRef.current,
-          'lobby',
-          selectedMapIdRef.current
-        );
-        syncHudNow();
+      clearTouchMovementKeys();
+      simRef.current.keys.clear();
+      const ds = dragStateRef.current;
+      ds.activePointers.clear();
+      ds.primaryPointerId = null;
+      ds.isDragging = false;
+      ds.wasPinching = false;
+      setIsPanningCanvas(false);
+      matchRecordedRef.current = false;
+      matchEndedAtMsRef.current = 0;
+      setHoveredBuildKind(null);
+      setShopOpen(false);
+      setCodexOpen(false);
+      setTopMenuOpen(false);
+      setEditingTouchLayout(false);
+      setHotkeyToast(null);
+      if (hotkeyToastTimerRef.current !== null) {
+        window.clearTimeout(hotkeyToastTimerRef.current);
+        hotkeyToastTimerRef.current = null;
       }
+      resetPixelFx();
+      simRef.current = createFreshSimulation(
+        characterRef.current,
+        fresh,
+        modeRef.current,
+        'lobby',
+        selectedMapIdRef.current
+      );
+      syncHudNow();
     };
     window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
@@ -3083,10 +3101,13 @@ export function LyingFlatGame({
             ...cur,
             bestWave: sim.wave,
           };
-          shopRef.current = nextShop;
-          setShop(nextShop);
-          saveLyingFlatSave(nextShop);
-          window.dispatchEvent(new Event('dongdong:achievement-check'));
+          if (saveLyingFlatSave(nextShop)) {
+            shopRef.current = nextShop;
+            setShop(nextShop);
+            window.dispatchEvent(new Event('dongdong:achievement-check'));
+          } else {
+            showHotkeyToast('存档保存失败，请检查存储空间', 'warn');
+          }
         }
         const nextLv = Math.max(h.level + 2, sim.wave * 2);
         const st = getHunterLevelStats(nextLv);

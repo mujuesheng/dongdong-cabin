@@ -41,7 +41,7 @@ import {
   type JudgeResult,
 } from '../lib/leetcodeRunner';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -310,12 +310,13 @@ function loadSave(): LC100SaveData {
   }
 }
 
-function persistSave(data: LC100SaveData): void {
-  if (typeof window === 'undefined') return;
+function persistSave(data: LC100SaveData): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
-    // Ignore storage quota / private mode errors
+    return false;
   }
 }
 
@@ -359,6 +360,7 @@ export function FurryLeetCode100Modal({
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
   const [acCoinReward, setAcCoinReward] = useState<CoinRewardBreakdown | null>(null);
   const [reviewCoinReward, setReviewCoinReward] = useState<number | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [lastCoachEvent, setLastCoachEvent] = useState<'idle' | 'judge' | 'review'>('idle');
   const [nonJsNotice, setNonJsNotice] = useState(false);
 
@@ -369,6 +371,7 @@ export function FurryLeetCode100Modal({
 
   const saveRef = useRef(save);
   saveRef.current = save;
+  const lastPersistedSaveRef = useRef<LC100SaveData>(save);
   const modalRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
   const koiRef = useRef<KoiOverlayHandle | null>(null);
@@ -477,8 +480,10 @@ export function FurryLeetCode100Modal({
     if (open) {
       const loaded = loadSave();
       saveRef.current = loaded;
+      lastPersistedSaveRef.current = loaded;
       setSave(loaded);
       setHoneyCoins(getTownHoneyCoins());
+      setStorageError(null);
       setSessionAttempts(0);
       setSessionAcCount(0);
       setSidebarOpenMobile(false);
@@ -495,6 +500,7 @@ export function FurryLeetCode100Modal({
         setReviewing(false);
         const reloaded = loadSave();
         saveRef.current = reloaded;
+        lastPersistedSaveRef.current = reloaded;
         setSave(reloaded);
         setHoneyCoins(getTownHoneyCoins());
         setJudgeResult(null);
@@ -502,6 +508,7 @@ export function FurryLeetCode100Modal({
         setAcCoinReward(null);
         setAiReview(null);
         setReviewCoinReward(null);
+        setStorageError(null);
         setNonJsNotice(false);
         setLastCoachEvent('idle');
         setSessionAttempts(0);
@@ -583,9 +590,12 @@ export function FurryLeetCode100Modal({
     };
   }, [abortJudge, abortReview]);
 
-  // Persist save state
+  // Persist save state (skip states already persisted or rolled back synchronously)
   useEffect(() => {
-    persistSave(save);
+    if (save === lastPersistedSaveRef.current) return;
+    if (persistSave(save)) {
+      lastPersistedSaveRef.current = save;
+    }
   }, [save]);
 
   const handleLanguageChange = useCallback(
@@ -604,6 +614,7 @@ export function FurryLeetCode100Modal({
       setAcCoinReward(null);
       setAiReview(null);
       setReviewCoinReward(null);
+      setStorageError(null);
       setNonJsNotice(false);
       setLastCoachEvent('idle');
     },
@@ -628,6 +639,7 @@ export function FurryLeetCode100Modal({
       setSelectedCaseIdx(0);
       setAcCoinReward(null);
       setReviewCoinReward(null);
+      setStorageError(null);
       setLastCoachEvent('idle');
       setAiReview(null);
       setNonJsNotice(false);
@@ -679,6 +691,7 @@ export function FurryLeetCode100Modal({
     setAiReview(null);
     setAcCoinReward(null);
     setReviewCoinReward(null);
+    setStorageError(null);
     setLastCoachEvent('idle');
   }, [currentProblem.id, language, abortJudge, abortReview]);
 
@@ -697,6 +710,7 @@ export function FurryLeetCode100Modal({
     setAiReview(null);
     setAcCoinReward(null);
     setReviewCoinReward(null);
+    setStorageError(null);
     setLastCoachEvent('idle');
   }, [currentProblem, language, updateCode, abortJudge, abortReview]);
 
@@ -715,6 +729,7 @@ export function FurryLeetCode100Modal({
     setNonJsNotice(false);
     setRunning(true);
     setAcCoinReward(null);
+    setStorageError(null);
     soundEngine.playClick();
 
     try {
@@ -803,15 +818,38 @@ export function FurryLeetCode100Modal({
           dailySolvedDate: todayKey,
           dailySolvedProblemIds: nextDailySolvedIds,
         };
-        saveRef.current = nextSave;
-        persistSave(nextSave);
-        setSave(nextSave);
-
         const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
-        if (totalEarned > 0) {
-          const updatedCoins = addTownHoneyCoins(totalEarned);
-          setHoneyCoins(updatedCoins);
-          setAcCoinReward({ total: totalEarned, items: rewardItems });
+        if (!persistSave(nextSave)) {
+          saveRef.current = prev;
+          lastPersistedSaveRef.current = prev;
+          setSave(prev);
+          setStorageError(
+            totalEarned > 0
+              ? '本地存档写入失败，AC 蜜罐币奖励未发放，请检查浏览器存储空间'
+              : '本地存档写入失败，本次 AC 记录未能保存，请检查浏览器存储空间',
+          );
+        } else if (totalEarned > 0) {
+          const credit = tryAddTownHoneyCoins(totalEarned, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            saveRef.current = prev;
+            persistSave(prev);
+            lastPersistedSaveRef.current = prev;
+            setSave(prev);
+            setHoneyCoins(credit.coins);
+            setStorageError('全镇钱包写入失败，本次 AC 进度与蜜罐币奖励已回滚，请检查浏览器存储空间');
+          } else {
+            saveRef.current = nextSave;
+            lastPersistedSaveRef.current = nextSave;
+            setSave(nextSave);
+            setHoneyCoins(credit.coins);
+            setAcCoinReward({ total: credit.appliedDelta, items: rewardItems });
+            setStorageError(null);
+          }
+        } else {
+          saveRef.current = nextSave;
+          lastPersistedSaveRef.current = nextSave;
+          setSave(nextSave);
+          setStorageError(null);
         }
       } else {
         soundEngine.playHurt();
@@ -820,9 +858,11 @@ export function FurryLeetCode100Modal({
             ...prev,
             acStreak: 0,
           };
-          saveRef.current = nextSave;
-          persistSave(nextSave);
-          setSave(nextSave);
+          if (persistSave(nextSave)) {
+            saveRef.current = nextSave;
+            lastPersistedSaveRef.current = nextSave;
+            setSave(nextSave);
+          }
         }
       }
     } catch (err) {
@@ -853,6 +893,7 @@ export function FurryLeetCode100Modal({
     soundEngine.playClick();
     setReviewing(true);
     setReviewCoinReward(null);
+    setStorageError(null);
     try {
       const review = await reviewLeetCodeSolution(
         currentProblem,
@@ -878,13 +919,32 @@ export function FurryLeetCode100Modal({
           ...prev,
           reviewedIds: [...prevReviewed, currentProblem.id],
         };
-        saveRef.current = nextSave;
-        persistSave(nextSave);
-        setSave(nextSave);
-        const updatedCoins = addTownHoneyCoins(AI_REVIEW_BONUS_COIN);
-        setHoneyCoins(updatedCoins);
-        setReviewCoinReward(AI_REVIEW_BONUS_COIN);
-        soundEngine.playHeal();
+        if (!persistSave(nextSave)) {
+          saveRef.current = prev;
+          lastPersistedSaveRef.current = prev;
+          setSave(prev);
+          setStorageError('本地存档写入失败，AI 点评蜜罐币奖励未发放，请检查浏览器存储空间');
+        } else {
+          const credit = tryAddTownHoneyCoins(AI_REVIEW_BONUS_COIN, {
+            skipArcadeMultiplier: true,
+          });
+          if (!credit.ok) {
+            saveRef.current = prev;
+            persistSave(prev);
+            lastPersistedSaveRef.current = prev;
+            setSave(prev);
+            setHoneyCoins(credit.coins);
+            setStorageError('全镇钱包写入失败，AI 点评进度与蜜罐币奖励已回滚，请检查浏览器存储空间');
+          } else {
+            saveRef.current = nextSave;
+            lastPersistedSaveRef.current = nextSave;
+            setSave(nextSave);
+            setHoneyCoins(credit.coins);
+            setReviewCoinReward(credit.appliedDelta);
+            setStorageError(null);
+            soundEngine.playHeal();
+          }
+        }
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -904,10 +964,40 @@ export function FurryLeetCode100Modal({
     }
   }, [reviewing, currentProblem, language, currentCode, judgeResult, abortReview]);
 
-  const handleCopySolution = useCallback(() => {
+  const handleCopySolution = useCallback(async () => {
     const txt = currentProblem.solution[solutionLang];
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(txt).catch(() => {});
+    let copied = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(txt);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied && typeof document !== 'undefined') {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      try {
+        ta.focus();
+        ta.select();
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+    if (!mountedRef.current) return;
+    if (!copied) {
+      soundEngine.playHurt();
+      return;
     }
     setCopiedSolution(true);
     soundEngine.playClick();
@@ -915,7 +1005,9 @@ export function FurryLeetCode100Modal({
       window.clearTimeout(copyResetTimerRef.current);
     }
     copyResetTimerRef.current = window.setTimeout(() => {
-      setCopiedSolution(false);
+      if (mountedRef.current) {
+        setCopiedSolution(false);
+      }
       copyResetTimerRef.current = null;
     }, 1600);
   }, [currentProblem, solutionLang]);
@@ -1835,7 +1927,7 @@ export function FurryLeetCode100Modal({
                             </div>
                             <button
                               type="button"
-                              onClick={handleCopySolution}
+                              onClick={() => void handleCopySolution()}
                               className="inline-flex items-center gap-1 border border-[#cfc4b0] bg-[#fffdf8] px-2.5 py-1 text-[11px] font-medium text-[#2a251f] hover:border-[#1e6b52] transition-colors cursor-pointer"
                             >
                               {copiedSolution ? (
@@ -2024,6 +2116,20 @@ export function FurryLeetCode100Modal({
                             </div>
                           </div>
 
+                          {storageError && (
+                            <div className="mt-2 flex items-center justify-between gap-2 border border-[#e0b8b5] bg-[#fbeceb] px-2.5 py-1.5 text-xs font-medium text-[#8f2d2d]">
+                              <span>{storageError}</span>
+                              <button
+                                type="button"
+                                onClick={() => setStorageError(null)}
+                                className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
+                                aria-label="关闭存储提示"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          )}
+
                           {acCoinReward !== null && acCoinReward.total > 0 && (
                             <div className="mt-2 border-t border-[#c4dfd1] pt-2 space-y-1 text-xs tabular-nums text-[#6e450d]">
                               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2189,6 +2295,20 @@ export function FurryLeetCode100Modal({
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
+
+                        {storageError && !judgeResult && (
+                          <div className="flex items-center justify-between gap-2 border border-[#e0b8b5] bg-[#fbeceb] px-2.5 py-1.5 text-xs font-medium text-[#8f2d2d]">
+                            <span>{storageError}</span>
+                            <button
+                              type="button"
+                              onClick={() => setStorageError(null)}
+                              className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
+                              aria-label="关闭存储提示"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
 
                         <p className="text-xs text-[#2a251f] leading-relaxed">{aiReview.summary}</p>
                         <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1e6b52]">

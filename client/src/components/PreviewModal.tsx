@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Download, ExternalLink, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, Download, ExternalLink, RefreshCw, X } from 'lucide-react';
 import type { ResourceItem } from '../types';
 import { formatBytes } from '../lib/api';
 import { inferEffectiveFileType } from './ResourceCard';
@@ -32,7 +32,11 @@ function sanitizePreviewUrl(raw: string | null | undefined): string {
   if (trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
     return trimmed;
   }
-  if (/^https?:\/\//i.test(trimmed) || /^blob:/i.test(trimmed)) {
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    /^blob:/i.test(trimmed) ||
+    /^data:image\/(png|jpe?g|gif|webp|avif|bmp);base64,/i.test(trimmed)
+  ) {
     return trimmed;
   }
   if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
@@ -51,6 +55,15 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
   const isOpen = Boolean(resource || imageUrl);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const backdropDownRef = useRef(false);
+  const [imgError, setImgError] = useState(false);
+  const [imgRetryKey, setImgRetryKey] = useState(0);
+
+  const viewUrl = sanitizePreviewUrl(resource?.view_url || imageUrl?.src);
+
+  useEffect(() => {
+    setImgError(false);
+    setImgRetryKey(0);
+  }, [viewUrl]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -97,7 +110,6 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
 
   const effectiveType = resource ? inferEffectiveFileType(resource) : null;
   const title = resource?.title || imageUrl?.alt || '图片预览';
-  const viewUrl = sanitizePreviewUrl(resource?.view_url || imageUrl?.src);
   const downloadUrl = sanitizePreviewUrl(resource?.download_url || imageUrl?.src);
   const hasViewUrl = Boolean(viewUrl);
   const hasDownloadUrl = Boolean(downloadUrl);
@@ -179,13 +191,68 @@ export function PreviewModal({ resource, imageUrl, onClose }: PreviewModalProps)
               className="h-[78dvh] w-full border-0"
             />
           ) : isImage ? (
-            <div className="flex min-h-[50vh] items-center justify-center p-6">
-              <img
-                src={viewUrl}
-                alt={title}
-                className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md"
-              />
-            </div>
+            imgError ? (
+              <div
+                role="alert"
+                className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-10 text-center"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                  <AlertCircle className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-100">
+                    图片加载失败
+                  </p>
+                  <p className="max-w-md text-xs text-zinc-500 dark:text-zinc-400">
+                    图片文件可能不存在、链接已失效，或被目标站点防盗链限制。你可以尝试重新加载、在新窗口打开或下载原文件查看。
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImgError(false);
+                      setImgRetryKey((k) => k + 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    重试加载
+                  </button>
+                  {hasViewUrl && (
+                    <a
+                      href={viewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      新窗口打开
+                    </a>
+                  )}
+                  {hasDownloadUrl && (
+                    <a
+                      href={downloadUrl}
+                      download={downloadFilename}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      下载原文件
+                    </a>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex min-h-[50vh] items-center justify-center p-6">
+                <img
+                  key={imgRetryKey}
+                  src={viewUrl}
+                  alt={title}
+                  onError={() => setImgError(true)}
+                  className="max-h-[76dvh] max-w-full rounded-lg object-contain shadow-md"
+                />
+              </div>
+            )
           ) : !hasViewUrl && !hasDownloadUrl ? (
             <div className="flex flex-col items-center justify-center gap-3 p-12 text-center">
               <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">

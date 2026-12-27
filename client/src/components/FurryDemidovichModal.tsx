@@ -54,7 +54,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 export interface FurryDemidovichModalProps {
@@ -297,12 +297,13 @@ function loadProgressSave(): DemidovichProgressSave {
   }
 }
 
-function saveProgressSave(data: DemidovichProgressSave): void {
-  if (typeof window === 'undefined') return;
+function saveProgressSave(data: DemidovichProgressSave): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
-    // Ignore restricted storage
+    return false;
   }
 }
 
@@ -382,6 +383,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
   const [grading, setGrading] = useState(false);
   const [report, setReport] = useState<DemidovichGradeReport | null>(null);
   const [coinReward, setCoinReward] = useState<CoinRewardBreakdown | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [sessionGraded, setSessionGraded] = useState(0);
   const [sessionPassed, setSessionPassed] = useState(0);
 
@@ -413,6 +415,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setProgress(loadedProgress);
       setAiConfig(loadAiGraderConfig());
       setHoneyCoins(getTownHoneyCoins());
+      setStorageError(null);
       setSessionGraded(0);
       setSessionPassed(0);
       const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
@@ -427,6 +430,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         setHoneyCoins(getTownHoneyCoins());
         setReport(null);
         setCoinReward(null);
+        setStorageError(null);
         setSessionGraded(0);
         setSessionPassed(0);
       };
@@ -593,6 +597,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
       setShowSolution(false);
       setReport(null);
       setCoinReward(null);
+      setStorageError(null);
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
         setSidebarOpen(false);
       }
@@ -646,6 +651,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
     soundEngine.playClick();
     setGrading(true);
     setCoinReward(null);
+    setStorageError(null);
     try {
       const res = await gradeDemidovichSubmission(
         currentProblem,
@@ -759,15 +765,32 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         dailySolvedDate: nextDailySolvedDate,
         dailySolvedProblemIds: nextDailySolvedIds,
       };
-      progressRef.current = nextSave;
-      saveProgressSave(nextSave);
-      setProgress(nextSave);
-
       const totalEarned = rewardItems.reduce((sum, item) => sum + item.amount, 0);
-      if (totalEarned > 0) {
-        const updatedCoins = addTownHoneyCoins(totalEarned);
-        setHoneyCoins(updatedCoins);
-        setCoinReward({ total: totalEarned, items: rewardItems });
+      if (!saveProgressSave(nextSave)) {
+        progressRef.current = prev;
+        setProgress(prev);
+        setStorageError(
+          totalEarned > 0
+            ? '本地存档写入失败，蜜罐币奖励未发放，请检查浏览器存储空间'
+            : '本地存档写入失败，本次作答记录未能保存，请检查浏览器存储空间'
+        );
+      } else {
+        progressRef.current = nextSave;
+        setProgress(nextSave);
+        if (totalEarned > 0) {
+          const credit = tryAddTownHoneyCoins(totalEarned, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            progressRef.current = prev;
+            saveProgressSave(prev);
+            setProgress(prev);
+            setHoneyCoins(credit.coins);
+            setStorageError('全镇钱包写入失败，本次通关进度与蜜罐币奖励已回滚，请检查浏览器存储空间');
+          } else {
+            setHoneyCoins(credit.coins);
+            setCoinReward({ total: credit.appliedDelta, items: rewardItems });
+            setStorageError(null);
+          }
+        }
       }
 
       if (res.totalScore >= 85) {
@@ -845,7 +868,7 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
         modalRef.current?.closest<HTMLElement>('[role="dialog"]') ?? modalRef.current;
       if (!isTopmostDialog(ownDialog)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (e.repeat) return;
+        if (e.repeat || settingsOpen) return;
         e.preventDefault();
         void handleGrade();
         return;
@@ -1951,6 +1974,23 @@ export function FurryDemidovichModal({ open, character, onClose }: FurryDemidovi
                   report.passed ? 'border-[#1e6b52]/65' : 'border-[#c86b6b]/75'
                 }`}
               >
+                {storageError && (
+                  <div className="flex items-center justify-between gap-2 border border-[#c86b6b] bg-[#fbeeed] px-3.5 py-2.5 text-xs font-medium text-[#8c2626]">
+                    <span className="inline-flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 shrink-0" />
+                      <span>{storageError}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStorageError(null)}
+                      className="shrink-0 text-[#8c2626] hover:opacity-75 cursor-pointer"
+                      aria-label="关闭存储提示"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {/* Honey Coin Reward Breakdown Banner */}
                 {coinReward !== null && coinReward.total > 0 && (
                   <div className="border border-[#d6b981] bg-[#f6ebd4] px-4 py-3 tabular-nums">

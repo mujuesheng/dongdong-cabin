@@ -35,7 +35,7 @@ import {
   type KoiParticle,
 } from '../lib/koiParticleEngine';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
 // ---------------------------------------------------------------------------
@@ -229,6 +229,7 @@ interface HudSnapshot {
   afkNoInputPenalty: boolean;
   rankCoinsBonus: number;
   totalCoinsEarned: number;
+  creditFailed: boolean;
   isNewBestTime: boolean;
 }
 
@@ -287,6 +288,7 @@ interface EngineState {
   nitroUses: number;
   rankCoinsBonus: number;
   totalCoinsEarned: number;
+  creditFailed: boolean;
   isNewBestTime: boolean;
   nitroBurstTimer: number;
   finishCelebrationTimer: number;
@@ -827,6 +829,7 @@ function createInitialEngine(trackId: TrackId): EngineState {
     nitroUses: 0,
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
+    creditFailed: false,
     isNewBestTime: false,
     nitroBurstTimer: 0,
     finishCelebrationTimer: 0,
@@ -1758,6 +1761,7 @@ export function FurryPixelRacerModal({
     afkNoInputPenalty: false,
     rankCoinsBonus: 0,
     totalCoinsEarned: 0,
+    creditFailed: false,
     isNewBestTime: false,
   }));
 
@@ -1793,6 +1797,7 @@ export function FurryPixelRacerModal({
       afkNoInputPenalty: eng.afkNoInputPenalty,
       rankCoinsBonus: eng.rankCoinsBonus,
       totalCoinsEarned: eng.totalCoinsEarned,
+      creditFailed: eng.creditFailed,
       isNewBestTime: eng.isNewBestTime,
     });
   }, []);
@@ -1941,35 +1946,57 @@ export function FurryPixelRacerModal({
       (rank === 'S' ? 1200 : rank === 'A' ? 600 : rank === 'B' ? 250 : 120);
 
     // Honey Coin reward (track base prize + rank bonus + collected road honey orbs)
-    // Gate basePrize to 0 if player stayed completely AFK on auto-cruise with zero manual input
+    // Zero all payouts and skip record saving if player stayed AFK on auto-cruise with zero manual input
     const isAfkZeroInput = eng.manualInputTicks < 12 && eng.nitroUses === 0;
     const basePrizeAwarded = isAfkZeroInput ? 0 : cfg.basePrize;
-    const totalEarned = basePrizeAwarded + rankBonus + eng.coinsCollected;
-    const updatedWallet = totalEarned > 0 ? addTownHoneyCoins(totalEarned) : getTownHoneyCoins();
-    setWalletCoins(updatedWallet);
+    if (isAfkZeroInput) {
+      rankBonus = 0;
+    }
+    const plannedEarned = isAfkZeroInput ? 0 : basePrizeAwarded + rankBonus + eng.coinsCollected;
+    let totalEarned = 0;
+    let creditFailed = false;
+    if (plannedEarned > 0) {
+      const credit = tryAddTownHoneyCoins(plannedEarned);
+      if (credit.ok) {
+        totalEarned = credit.appliedDelta;
+        setWalletCoins(credit.coins);
+      } else {
+        creditFailed = true;
+        totalEarned = 0;
+        setWalletCoins(credit.coins);
+      }
+    } else {
+      setWalletCoins(getTownHoneyCoins());
+    }
 
-    // Persist best time & rank under 'dongdong_racer_best_v1'
-    const currentRecords = loadRacerBest();
-    const prev = currentRecords[eng.trackId];
-    const finalScore = Math.floor(eng.score);
-    const isNewBestTime = !prev || eng.elapsedSec < prev.bestTimeSec || finalScore > prev.bestScore;
-    const nextEntry: TrackBestEntry = {
-      bestTimeSec: prev ? Math.min(prev.bestTimeSec, eng.elapsedSec) : eng.elapsedSec,
-      bestScore: prev ? Math.max(prev.bestScore, finalScore) : finalScore,
-      bestRank: prev && rankOrder(prev.bestRank) > rankOrder(rank) ? prev.bestRank : rank,
-    };
-    const nextRecords: RacerBestRecords = { ...currentRecords, [eng.trackId]: nextEntry };
-    saveRacerBest(nextRecords);
-    setBestRecords(nextRecords);
+    // Persist best time & rank under 'dongdong_racer_best_v1' (skip on AFK zero-input runs)
+    let isNewBestTime = false;
+    if (!isAfkZeroInput) {
+      const currentRecords = loadRacerBest();
+      const prev = currentRecords[eng.trackId];
+      const finalScore = Math.floor(eng.score);
+      isNewBestTime = !prev || eng.elapsedSec < prev.bestTimeSec || finalScore > prev.bestScore;
+      const nextEntry: TrackBestEntry = {
+        bestTimeSec: prev ? Math.min(prev.bestTimeSec, eng.elapsedSec) : eng.elapsedSec,
+        bestScore: prev ? Math.max(prev.bestScore, finalScore) : finalScore,
+        bestRank: prev && rankOrder(prev.bestRank) > rankOrder(rank) ? prev.bestRank : rank,
+      };
+      const nextRecords: RacerBestRecords = { ...currentRecords, [eng.trackId]: nextEntry };
+      saveRacerBest(nextRecords);
+      setBestRecords(nextRecords);
+    }
 
     eng.finalRank = rank;
-    eng.basePrizeAwarded = basePrizeAwarded;
+    eng.basePrizeAwarded = creditFailed ? 0 : basePrizeAwarded;
     eng.afkNoInputPenalty = isAfkZeroInput;
-    eng.rankCoinsBonus = rankBonus;
+    eng.rankCoinsBonus = creditFailed ? 0 : rankBonus;
     eng.totalCoinsEarned = totalEarned;
+    eng.creditFailed = creditFailed;
     eng.isNewBestTime = isNewBestTime;
     eng.lastCallout = isAfkZeroInput
-      ? `自动巡航全程未操作，本局不发放完赛底薪 · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`
+      ? `自动巡航全程未操作，本局不发放蜜罐币且不计入纪录 · 用时 ${formatRaceTime(eng.elapsedSec)}`
+      : creditFailed
+      ? `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · 账本写入失败，蜜罐币暂未入账`
       : `冲线完赛！评级 ${rank} · 用时 ${formatRaceTime(eng.elapsedSec)} · +${totalEarned} 蜜罐币`;
 
     // Celebration confetti & starburst VFX!
@@ -2012,6 +2039,24 @@ export function FurryPixelRacerModal({
     engineRef.current = fresh;
     inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
     syncHudFromEngine();
+  }, [open, syncHudFromEngine]);
+
+  // Reload wallet & best records and reset active race cleanly on save-slot switch
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      setWalletCoins(getTownHoneyCoins());
+      setBestRecords(loadRacerBest());
+      const fresh = createInitialEngine(engineRef.current.trackId);
+      fresh.lastCallout = '已切换存档槽位，赛道纪录与账本已刷新！';
+      engineRef.current = fresh;
+      inputRef.current = { left: false, right: false, up: false, down: false, nitro: false };
+      syncHudFromEngine();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
   }, [open, syncHudFromEngine]);
 
   // Keyboard Listeners (A/D, Arrows, W/S, Space/Shift Nitro, P pause, Esc close)
@@ -3249,18 +3294,26 @@ export function FurryPixelRacerModal({
                       <strong className="text-amber-300">{hud.coinsCollected}</strong>
                     </span>
                   </div>
-                  <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1.5 text-xs text-amber-200">
-                    <PixelUiIcon name="honey" size={14} />
-                    <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
-                    <span className="ml-1 text-[11px] text-amber-300/90">
-                      (赛道 +{hud.basePrizeAwarded}
-                      {hud.rankCoinsBonus > 0 ? ` · ${hud.finalRank}级 +${hud.rankCoinsBonus}` : ''}
-                      {hud.coinsCollected > 0 ? ` · 拾取 +${hud.coinsCollected}` : ''})
-                    </span>
-                  </div>
+                  {hud.creditFailed ? (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-rose-400 px-3.5 py-1.5 text-xs text-rose-200">
+                      <span>× 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试</span>
+                    </div>
+                  ) : (
+                    <div className="px-plate mt-2 inline-flex flex-wrap items-center justify-center gap-1 border-amber-400 px-3.5 py-1.5 text-xs text-amber-200">
+                      <PixelUiIcon name="honey" size={14} />
+                      <span>完赛奖励 +{hud.totalCoinsEarned} 蜜罐币</span>
+                      {!hud.afkNoInputPenalty && (
+                        <span className="ml-1 text-[11px] text-amber-300/90">
+                          (赛道 +{hud.basePrizeAwarded}
+                          {hud.rankCoinsBonus > 0 ? ` · ${hud.finalRank}级 +${hud.rankCoinsBonus}` : ''}
+                          {hud.coinsCollected > 0 ? ` · 拾取 +${hud.coinsCollected}` : ''})
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {hud.afkNoInputPenalty && (
                     <p className="mt-1 text-[11px] font-bold text-amber-300/90">
-                      自动巡航全程未操作，本局不发放完赛底薪
+                      自动巡航全程未操作，本局不发放蜜罐币且不计入赛道纪录
                     </p>
                   )}
                   <div className="mt-3 flex gap-2.5">

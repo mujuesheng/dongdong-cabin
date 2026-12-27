@@ -22,6 +22,7 @@ import {
   type FoliageStyle,
 } from './pixelFoliageEngine';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+import { loadGameSettings } from './gameSettings';
 
 export const NEW_SCENE_W = 640;
 export const NEW_SCENE_H = 360;
@@ -39,6 +40,7 @@ export interface HotSpringSceneOptions {
   timeMs: number;
   season?: TownSeason;
   reducedMotion?: boolean;
+  weatherParticlesEnabled?: boolean;
 }
 
 export interface NightMarketSceneOptions {
@@ -47,6 +49,7 @@ export interface NightMarketSceneOptions {
   timeMs: number;
   season?: TownSeason;
   reducedMotion?: boolean;
+  weatherParticlesEnabled?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -2407,7 +2410,9 @@ export function drawHotSpringScene(
   const { skyMode, soaking, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const particleTimeMs = reducedMotion ? 0 : timeMs;
+  const animTimeMs = reducedMotion ? 0 : timeMs;
+  const weatherParticlesEnabled =
+    opts.weatherParticlesEnabled ?? loadGameSettings().weatherParticlesEnabled;
   const sp = getSnowPalette(skyMode);
 
   const waterPal = {
@@ -2451,7 +2456,7 @@ export function drawHotSpringScene(
     for (let i = 0; i < starCount; i++) {
       const sx = Math.floor(hash2d(i, 101) * W);
       const sy = Math.floor(hash2d(i, 102) * 236);
-      const tw = Math.sin(timeMs / 440 + i * 1.9);
+      const tw = Math.sin(animTimeMs / 440 + i * 1.9);
       if (tw > -0.2) {
         const col = i % 5 === 0 ? '#fef08a' : i % 7 === 0 ? '#bae6fd' : '#ffffff';
         if (skyMode === 'night' && i % 9 === 0 && tw > 0.3) {
@@ -2485,9 +2490,9 @@ export function drawHotSpringScene(
   const cTop = skyMode === 'sunset' ? '#fff7ed' : '#ffffff';
   const cMid = skyMode === 'sunset' ? '#fed7aa' : '#f1f5f9';
   const cSh = skyMode === 'sunset' ? '#c2695b' : '#cbd5e1';
-  const c1 = ((timeMs * 0.014 + 130) % (W + 300)) - 150;
-  const c2 = ((timeMs * 0.009 + 760) % (W + 300)) - 150;
-  const c3 = ((timeMs * 0.011 + 420) % (W + 300)) - 150;
+  const c1 = ((animTimeMs * 0.014 + 130) % (W + 300)) - 150;
+  const c2 = ((animTimeMs * 0.009 + 760) % (W + 300)) - 150;
+  const c3 = ((animTimeMs * 0.011 + 420) % (W + 300)) - 150;
   drawHiResCloud(ctx, c1, 78, 1.35, cAlpha, cTop, cMid, cSh);
   drawHiResCloud(ctx, c2, 134, 1.05, cAlpha * 0.85, cTop, cMid, cSh);
   drawHiResCloud(ctx, c3, 104, 0.8, cAlpha * 0.72, cTop, cMid, cSh);
@@ -2498,10 +2503,10 @@ export function drawHotSpringScene(
   );
 
   // 4. Sculpted 4-Season Trees (Sakura Spring / Emerald Hazakura Summer / Crimson Maple Autumn / Snow-Capped Branches Winter)
-  drawHiResSakuraTree(ctx, 96, 430, 134, 1.06, timeMs, 1, skyMode, season);
-  drawHiResSakuraTree(ctx, 324, 376, 114, 0.92, timeMs, 2, skyMode, season);
-  drawHiResSakuraTree(ctx, 648, 372, 110, 0.9, timeMs, 3, skyMode, season);
-  drawHiResSakuraTree(ctx, 1192, 414, 128, 1.02, timeMs, 4, skyMode, season);
+  drawHiResSakuraTree(ctx, 96, 430, 134, 1.06, animTimeMs, 1, skyMode, season);
+  drawHiResSakuraTree(ctx, 324, 376, 114, 0.92, animTimeMs, 2, skyMode, season);
+  drawHiResSakuraTree(ctx, 648, 372, 110, 0.9, animTimeMs, 3, skyMode, season);
+  drawHiResSakuraTree(ctx, 1192, 414, 128, 1.02, animTimeMs, 4, skyMode, season);
 
   // 5. Steaming Granite Onsen Pool & Seasonal Bamboo Fence (hitbox x: 184..696, y: 372..588)
   // 5a. Vertical Bamboo Privacy Fence (Takegaki) behind the pool (x: 188..692, y: 298..388)
@@ -2585,7 +2590,7 @@ export function drawHotSpringScene(
   drawPixelGlow(ctx, 604, 434, 44, 16, '#fde047', waterGlowA);
 
   // Undulating thermal water shimmer ripples
-  const waveShift = Math.round(Math.sin(timeMs / 640) * 16);
+  const waveShift = Math.round(Math.sin(animTimeMs / 640) * 16);
   for (let i = 0; i < 18; i++) {
     const rx = 232 + ((i * 87 + waveShift + 440) % 384);
     const ry = 414 + (i % 5) * 29;
@@ -2597,23 +2602,23 @@ export function drawHotSpringScene(
   // Seasonal floating items on the thermal mineral water
   if (season === 'spring') {
     for (let i = 0; i < 6; i++) {
-      const px0 = 260 + i * 68 + Math.round(Math.sin(timeMs / 900 + i * 1.4) * 6);
-      const py0 = 432 + (i % 3) * 42 + Math.round(Math.cos(timeMs / 750 + i) * 2);
+      const px0 = 260 + i * 68 + Math.round(Math.sin(animTimeMs / 900 + i * 1.4) * 6);
+      const py0 = 432 + (i % 3) * 42 + Math.round(Math.cos(animTimeMs / 750 + i) * 2);
       rect(ctx, px0, py0, 4, 2, '#f9a8d4');
       px(ctx, px0 + 1, py0, '#fff1f2');
     }
   } else if (season === 'summer') {
     for (let i = 0; i < 4; i++) {
-      const lx0 = 276 + i * 94 + Math.round(Math.sin(timeMs / 950 + i * 1.6) * 6);
-      const ly0 = 436 + (i % 2) * 58 + Math.round(Math.cos(timeMs / 820 + i) * 2);
+      const lx0 = 276 + i * 94 + Math.round(Math.sin(animTimeMs / 950 + i * 1.6) * 6);
+      const ly0 = 436 + (i % 2) * 58 + Math.round(Math.cos(animTimeMs / 820 + i) * 2);
       rect(ctx, lx0, ly0, 6, 2, '#16a34a');
       rect(ctx, lx0 + 1, ly0 - 1, 4, 2, '#4ade80');
     }
   } else if (season === 'autumn') {
     const floatLeafCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047'];
     for (let i = 0; i < 9; i++) {
-      const lx0 = 248 + i * 48 + Math.round(Math.sin(timeMs / 860 + i * 1.3) * 7);
-      const ly0 = 426 + (i % 3) * 46 + Math.round(Math.cos(timeMs / 720 + i) * 2);
+      const lx0 = 248 + i * 48 + Math.round(Math.sin(animTimeMs / 860 + i * 1.3) * 7);
+      const ly0 = 426 + (i % 3) * 46 + Math.round(Math.cos(animTimeMs / 720 + i) * 2);
       rect(ctx, lx0, ly0, 6, 3, floatLeafCols[i % floatLeafCols.length]);
       rect(ctx, lx0 + 1, ly0 - 1, 4, 2, floatLeafCols[(i + 1) % floatLeafCols.length]);
       px(ctx, lx0 + 2, ly0, '#fef08a');
@@ -2621,8 +2626,8 @@ export function drawHotSpringScene(
   } else {
     // Winter: iconic golden yuzu citrus fruits (冬至柚子汤) bobbing warmly in the steaming snow onsen!
     for (let i = 0; i < 4; i++) {
-      const yx = 266 + i * 102 + Math.round(Math.sin(timeMs / 980 + i * 1.9) * 8);
-      const yy = 438 + (i % 2) * 66 + Math.round(Math.cos(timeMs / 620 + i) * 2);
+      const yx = 266 + i * 102 + Math.round(Math.sin(animTimeMs / 980 + i * 1.9) * 8);
+      const yy = 438 + (i % 2) * 66 + Math.round(Math.cos(animTimeMs / 620 + i) * 2);
       drawOutlinedEllipse(ctx, yx, yy, 6, 5, '#facc15', '#854d0e');
       fillPixelEllipse(ctx, yx - 1, yy - 1, 4, 3, '#fef08a');
       px(ctx, yx, yy - 4, '#16a34a');
@@ -2630,20 +2635,20 @@ export function drawHotSpringScene(
   }
 
   // Adorable Hi-Res Floating Rubber Ducky & Hinoki Sake Tray
-  drawOnsenRubberDuck(ctx, 314, 504, timeMs);
-  drawFloatingSakeTray(ctx, 540, 486, timeMs, season);
+  drawOnsenRubberDuck(ctx, 314, 504, animTimeMs);
+  drawFloatingSakeTray(ctx, 540, 486, animTimeMs, season);
 
   // Interactive Soaking State: expanding crisp stepped pixel water rings & rising cozy pixel hearts!
   if (soaking) {
     for (let ring = 0; ring < 2; ring++) {
-      const pulse = ((timeMs / 1200 + ring * 0.5) % 1);
+      const pulse = ((animTimeMs / 1200 + ring * 0.5) % 1);
       const rx = Math.round(24 + pulse * 58);
       const ry = Math.round(10 + pulse * 24);
       drawSteppedPixelEllipseRing(ctx, 440, 488, rx, ry, waterPal.spec, (1 - pulse) * 0.72);
     }
     // Floating pixel hearts rising above soaking spot
     for (let h = 0; h < 2; h++) {
-      const hp = ((timeMs / 1300 + h * 0.5) % 1);
+      const hp = ((animTimeMs / 1300 + h * 0.5) % 1);
       const hx = 434 + h * 18 + Math.round(Math.sin(hp * 6 + h) * 8);
       const hy = Math.round(438 - hp * 46);
       ctx.save();
@@ -2782,7 +2787,7 @@ export function drawHotSpringScene(
   rect(ctx, 245, 366, 10, 2, '#291a0c');
 
   // Smooth 4.0s physics cycle: fills slowly -> tilts forward to pour sparkling cascade -> rocks back & taps anvil stone
-  const shishiT = timeMs * 0.001;
+  const shishiT = animTimeMs * 0.001;
   const cyc = (shishiT % 4.0) / 4.0;
   let tipAngle = -0.15;
   let pouring = 0;
@@ -2840,7 +2845,7 @@ export function drawHotSpringScene(
   // Mineral waterfall stream flowing seamlessly from the exact spout mouth into the pool (y ~ 419)
   const basinY = 419;
   const streamH = Math.max(8, basinY - tipY);
-  const streamOff = Math.floor(timeMs / 70) % 10;
+  const streamOff = Math.floor(animTimeMs / 70) % 10;
   // Gentle continuous trickle while filling, bursting into a lush frothy cascade when tilting forward!
   const streamW = pouring > 0.05 ? Math.round(6 + pouring * 6) : 4;
   const streamX = tipX - Math.floor(streamW * 0.5) + 2;
@@ -2855,7 +2860,7 @@ export function drawHotSpringScene(
 
   // Dynamic splash foam rings & airborne pixel droplets right at water impact point
   const impactX = streamX + Math.floor(streamW * 0.5);
-  const spPhase = Math.floor(timeMs / 95) % 4;
+  const spPhase = Math.floor(animTimeMs / 95) % 4;
   const splashScale = pouring > 0.05 ? 1 + pouring * 0.8 : 0.72;
   fillPixelEllipse(
     ctx,
@@ -3030,9 +3035,9 @@ export function drawHotSpringScene(
 
   const lanternGlow = skyMode === 'night' ? 0.36 : skyMode === 'sunset' ? 0.28 : 0.16;
   const winterLanternSnow = season === 'winter';
-  drawChochinLantern(ctx, 276, 266, '#ef4444', '#fde047', timeMs, 0.2, lanternGlow, 1.05, winterLanternSnow);
-  drawChochinLantern(ctx, 440, 270, '#f97316', '#fef08a', timeMs, 1.4, lanternGlow, 1.12, winterLanternSnow);
-  drawChochinLantern(ctx, 604, 266, '#ef4444', '#fde047', timeMs, 2.7, lanternGlow, 1.05, winterLanternSnow);
+  drawChochinLantern(ctx, 276, 266, '#ef4444', '#fde047', animTimeMs, 0.2, lanternGlow, 1.05, winterLanternSnow);
+  drawChochinLantern(ctx, 440, 270, '#f97316', '#fef08a', animTimeMs, 1.4, lanternGlow, 1.12, winterLanternSnow);
+  drawChochinLantern(ctx, 604, 266, '#ef4444', '#fde047', animTimeMs, 2.7, lanternGlow, 1.05, winterLanternSnow);
 
   // 6. Mountain Starlight Observatory Deck & Brass Telescope (hitbox x: 836..1040, y: 284..456)
   {
@@ -3293,7 +3298,7 @@ export function drawHotSpringScene(
     px(ctx, 1019, 289, '#ffffff');
 
     // Live twinkling star glint off the brass objective lens
-    const glint = Math.sin(timeMs / 420);
+    const glint = Math.sin(animTimeMs / 420);
     if (glint > 0.35) {
       drawPixelSparkle(ctx, 1024, 284, 5, '#fde047', '#ffffff', (glint - 0.35) * 1.5);
     }
@@ -3317,93 +3322,97 @@ export function drawHotSpringScene(
   }
 
   // 8. 4-Season Drifting Valley Particles (Sakura Petals / Summer Fireflies & Leaves / Autumn Maple Leaves / Winter Snowflakes)
-  if (season === 'spring') {
-    for (let p = 0; p < 34; p++) {
-      const speedX = 28 + (p % 5) * 9;
-      const speedY = 20 + (p % 4) * 7;
-      const px0 = (hash2d(p, 201) * W + (particleTimeMs / 1000) * speedX) % W;
-      const py0 = (hash2d(p, 202) * H + (particleTimeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(particleTimeMs / 350 + p * 1.3) * 6);
-      const col = p % 3 === 0 ? '#fbcfe8' : p % 5 === 0 ? '#fff1f2' : '#f472b6';
-      const x = Math.round(px0 + flutter);
-      const y = Math.round(py0);
-      if (p % 2 === 0) {
-        rect(ctx, x, y, 5, 3, col);
-        rect(ctx, x + 1, y - 1, 3, 2, '#fff1f2');
-      } else {
-        rect(ctx, x, y, 3, 2, col);
+  if (weatherParticlesEnabled) {
+    if (season === 'spring') {
+      for (let p = 0; p < 34; p++) {
+        const speedX = 28 + (p % 5) * 9;
+        const speedY = 20 + (p % 4) * 7;
+        const px0 = (hash2d(p, 201) * W + (animTimeMs / 1000) * speedX) % W;
+        const py0 = (hash2d(p, 202) * H + (animTimeMs / 1000) * speedY) % H;
+        const flutter = Math.round(Math.sin(animTimeMs / 350 + p * 1.3) * 6);
+        const col = p % 3 === 0 ? '#fbcfe8' : p % 5 === 0 ? '#fff1f2' : '#f472b6';
+        const x = Math.round(px0 + flutter);
+        const y = Math.round(py0);
+        if (p % 2 === 0) {
+          rect(ctx, x, y, 5, 3, col);
+          rect(ctx, x + 1, y - 1, 3, 2, '#fff1f2');
+        } else {
+          rect(ctx, x, y, 3, 2, col);
+        }
       }
-    }
-  } else if (season === 'summer') {
-    // ZERO pink petals in summer! Warm glowing emerald-gold fireflies + tiny sunlit emerald hazakura leaves
-    for (let p = 0; p < 12; p++) {
-      const speedX = 22 + (p % 4) * 8;
-      const speedY = 14 + (p % 3) * 6;
-      const lx0 = (hash2d(p, 221) * W + (particleTimeMs / 1000) * speedX) % W;
-      const ly0 = (hash2d(p, 222) * H + (particleTimeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(particleTimeMs / 390 + p * 1.4) * 6);
-      const x = Math.round(lx0 + flutter);
-      const y = Math.round(ly0);
-      rect(ctx, x, y, 4, 2, p % 2 === 0 ? '#22c55e' : '#4ade80');
-      px(ctx, x + 1, y, '#bbf7d0');
-    }
-    const ffCount = skyMode === 'day' ? 10 : 24;
-    for (let f = 0; f < ffCount; f++) {
-      const bx = 48 + hash2d(f, 225) * (W - 96);
-      const by = 290 + hash2d(f, 226) * 330;
-      const fx = Math.round(bx + Math.sin(particleTimeMs / 900 + f * 1.7) * 26);
-      const fy = Math.round(by + Math.cos(particleTimeMs / 1050 + f * 2.1) * 16);
-      const pulse = reducedMotion ? 0.72 : 0.35 + 0.65 * Math.sin(particleTimeMs / 340 + f * 1.9);
-      if (skyMode !== 'day') {
-        drawPixelGlow(ctx, fx, fy, 10, 10, f % 2 === 0 ? '#a3e635' : '#fde047', 0.3 * pulse);
+    } else if (season === 'summer') {
+      // ZERO pink petals in summer! Warm glowing emerald-gold fireflies + tiny sunlit emerald hazakura leaves
+      for (let p = 0; p < 12; p++) {
+        const speedX = 22 + (p % 4) * 8;
+        const speedY = 14 + (p % 3) * 6;
+        const lx0 = (hash2d(p, 221) * W + (animTimeMs / 1000) * speedX) % W;
+        const ly0 = (hash2d(p, 222) * H + (animTimeMs / 1000) * speedY) % H;
+        const flutter = Math.round(Math.sin(animTimeMs / 390 + p * 1.4) * 6);
+        const x = Math.round(lx0 + flutter);
+        const y = Math.round(ly0);
+        rect(ctx, x, y, 4, 2, p % 2 === 0 ? '#22c55e' : '#4ade80');
+        px(ctx, x + 1, y, '#bbf7d0');
       }
-      rect(ctx, fx - 1, fy - 1, 3, 3, f % 2 === 0 ? '#bef264' : '#fef08a');
-      px(ctx, fx, fy, '#ffffff');
-    }
-  } else if (season === 'autumn') {
-    // Rich tumbling crimson, scarlet, burnt-orange & golden maple leaves!
-    const mapleCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047', '#b91c1c'];
-    for (let p = 0; p < 34; p++) {
-      const speedX = 30 + (p % 5) * 10;
-      const speedY = 22 + (p % 4) * 8;
-      const px0 = (hash2d(p, 231) * W + (particleTimeMs / 1000) * speedX) % W;
-      const py0 = (hash2d(p, 232) * H + (particleTimeMs / 1000) * speedY) % H;
-      const flutter = Math.round(Math.sin(particleTimeMs / 320 + p * 1.4) * 9);
-      const col = mapleCols[p % mapleCols.length];
-      const x = Math.round(px0 + flutter);
-      const y = Math.round(py0);
-      rect(ctx, x, y, 6, 3, col);
-      rect(ctx, x + 2, y - 1, 2, 5, col);
-      px(ctx, x + 2, y, '#fef08a');
-    }
-  } else {
-    // Winter: crisp multi-size falling pixel snowflakes across the snowy onsen valley!
-    for (let p = 0; p < 48; p++) {
-      const speedX = 14 + (p % 5) * 5;
-      const speedY = 24 + (p % 4) * 9;
-      const rawX = hash2d(p, 241) * W - (particleTimeMs / 1000) * speedX;
-      const sx0 = ((rawX % W) + W) % W;
-      const rawY = hash2d(p, 242) * H + (particleTimeMs / 1000) * speedY;
-      const sy0 = ((rawY % H) + H) % H;
-      const drift = Math.round(Math.sin(particleTimeMs / 460 + p * 1.2) * 7);
-      const x = Math.round(sx0 + drift);
-      const y = Math.round(sy0);
-      if (p % 5 === 0) {
-        // Crisp 3x3 cross snowflake
-        rect(ctx, x - 1, y, 3, 1, '#e0f2fe');
-        rect(ctx, x, y - 1, 1, 3, '#e0f2fe');
-        px(ctx, x, y, '#ffffff');
-      } else if (p % 2 === 0) {
-        rect(ctx, x, y, 2, 2, '#ffffff');
-      } else {
-        rect(ctx, x, y, 1, 1, '#cfe2f2');
+      const ffCount = skyMode === 'day' ? 10 : 24;
+      for (let f = 0; f < ffCount; f++) {
+        const bx = 48 + hash2d(f, 225) * (W - 96);
+        const by = 290 + hash2d(f, 226) * 330;
+        const fx = Math.round(bx + Math.sin(animTimeMs / 900 + f * 1.7) * 26);
+        const fy = Math.round(by + Math.cos(animTimeMs / 1050 + f * 2.1) * 16);
+        const pulse = reducedMotion ? 0.72 : 0.35 + 0.65 * Math.sin(animTimeMs / 340 + f * 1.9);
+        if (skyMode !== 'day') {
+          drawPixelGlow(ctx, fx, fy, 10, 10, f % 2 === 0 ? '#a3e635' : '#fde047', 0.3 * pulse);
+        }
+        rect(ctx, fx - 1, fy - 1, 3, 3, f % 2 === 0 ? '#bef264' : '#fef08a');
+        px(ctx, fx, fy, '#ffffff');
+      }
+    } else if (season === 'autumn') {
+      // Rich tumbling crimson, scarlet, burnt-orange & golden maple leaves!
+      const mapleCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047', '#b91c1c'];
+      for (let p = 0; p < 34; p++) {
+        const speedX = 30 + (p % 5) * 10;
+        const speedY = 22 + (p % 4) * 8;
+        const px0 = (hash2d(p, 231) * W + (animTimeMs / 1000) * speedX) % W;
+        const py0 = (hash2d(p, 232) * H + (animTimeMs / 1000) * speedY) % H;
+        const flutter = Math.round(Math.sin(animTimeMs / 320 + p * 1.4) * 9);
+        const col = mapleCols[p % mapleCols.length];
+        const x = Math.round(px0 + flutter);
+        const y = Math.round(py0);
+        rect(ctx, x, y, 6, 3, col);
+        rect(ctx, x + 2, y - 1, 2, 5, col);
+        px(ctx, x + 2, y, '#fef08a');
+      }
+    } else {
+      // Winter: crisp multi-size falling pixel snowflakes across the snowy onsen valley!
+      for (let p = 0; p < 48; p++) {
+        const speedX = 14 + (p % 5) * 5;
+        const speedY = 24 + (p % 4) * 9;
+        const rawX = hash2d(p, 241) * W - (animTimeMs / 1000) * speedX;
+        const sx0 = ((rawX % W) + W) % W;
+        const rawY = hash2d(p, 242) * H + (animTimeMs / 1000) * speedY;
+        const sy0 = ((rawY % H) + H) % H;
+        const drift = Math.round(Math.sin(animTimeMs / 460 + p * 1.2) * 7);
+        const x = Math.round(sx0 + drift);
+        const y = Math.round(sy0);
+        if (p % 5 === 0) {
+          // Crisp 3x3 cross snowflake
+          rect(ctx, x - 1, y, 3, 1, '#e0f2fe');
+          rect(ctx, x, y - 1, 1, 3, '#e0f2fe');
+          px(ctx, x, y, '#ffffff');
+        } else if (p % 2 === 0) {
+          rect(ctx, x, y, 2, 2, '#ffffff');
+        } else {
+          rect(ctx, x, y, 1, 1, '#cfe2f2');
+        }
       }
     }
   }
 
   // 8b. Golden-Hour Rim Accents, Stepped Evening Warm Lantern/Deck Pools & Subtle Valley Ambient Motes
-  drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, particleTimeMs);
-  drawHotSpringAmbientMotes(ctx, skyMode, season, particleTimeMs);
+  drawHotSpringGoldenHourAndEveningLighting(ctx, skyMode, season, animTimeMs);
+  if (weatherParticlesEnabled) {
+    drawHotSpringAmbientMotes(ctx, skyMode, season, animTimeMs);
+  }
 
   // 9. Subtle Sky Ambient Wash (Interactive edge signposts are rendered cleanly by PixelOutdoorWorld)
   if (waterPal.ambA > 0) {
@@ -4056,7 +4065,9 @@ export function drawNightMarketScene(
   const { skyMode, timeMs } = opts;
   const season: TownSeason = opts.season ?? 'spring';
   const reducedMotion = opts.reducedMotion ?? isPixelcoreReducedMotion();
-  const particleTimeMs = reducedMotion ? 0 : timeMs;
+  const animTimeMs = reducedMotion ? 0 : timeMs;
+  const weatherParticlesEnabled =
+    opts.weatherParticlesEnabled ?? loadGameSettings().weatherParticlesEnabled;
 
   const glowMult =
     (skyMode === 'night' ? 1.0 : skyMode === 'sunset' ? 0.88 : 0.64) *
@@ -4075,7 +4086,7 @@ export function drawNightMarketScene(
     for (let i = 0; i < sCount; i++) {
       const sx = Math.floor(hash2d(i, 301) * W);
       const sy = Math.floor(hash2d(i, 302) * 184);
-      const tw = Math.sin(timeMs / 460 + i * 1.6);
+      const tw = Math.sin(animTimeMs / 460 + i * 1.6);
       if (tw > 0) {
         const col = i % 4 === 0 ? '#fde047' : i % 7 === 0 ? '#bae6fd' : '#ffffff';
         if (skyMode === 'night' && i % 10 === 0 && tw > 0.45) {
@@ -4119,7 +4130,7 @@ export function drawNightMarketScene(
   drawPixelGlow(ctx, 628, 514, 96, 26, '#fde047', (season === 'winter' ? 0.24 : 0.16) * glowMult);
   drawPixelGlow(ctx, 926, 528, 96, 42, '#22d3ee', 0.24 * glowMult);
   drawPixelGlow(ctx, 1074, 528, 96, 42, '#f472b6', 0.22 * glowMult);
-  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, timeMs, 'ground');
+  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, animTimeMs, 'ground');
 
   // 5. Festive Criss-Crossing Overhead Lantern Garlands, Pennants & Fairy-Light Bulbs
   const garlandY = (x: number, sag: number) =>
@@ -4133,7 +4144,7 @@ export function drawNightMarketScene(
   for (let gx = 32; gx < W - 20; gx += 44) {
     const gy = garlandY(gx, 92) + 36;
     const col = pennantCols[Math.floor(gx / 44) % pennantCols.length];
-    const flut = Math.round(Math.sin(timeMs / 500 + gx * 0.04) * 1.5);
+    const flut = Math.round(Math.sin(animTimeMs / 500 + gx * 0.04) * 1.5);
     rect(ctx, gx + flut, gy, 14, 5, col);
     rect(ctx, gx + 2 + flut, gy + 5, 10, 5, col);
     rect(ctx, gx + 4 + flut, gy + 10, 6, 4, shadeHex(col, -0.15));
@@ -4141,7 +4152,7 @@ export function drawNightMarketScene(
     // Twinkling fairy bulb between pennants
     const bx = gx + 22;
     const by = garlandY(bx, 92) + 37;
-    const pulse = 0.6 + 0.4 * Math.sin(timeMs / 280 + gx * 0.08);
+    const pulse = 0.6 + 0.4 * Math.sin(animTimeMs / 280 + gx * 0.08);
     drawPixelGlow(ctx, bx, by, 10, 10, '#fef08a', 0.24 * pulse * glowMult);
     rect(ctx, bx - 2, by - 2, 4, 4, '#fffbeb');
   }
@@ -4165,7 +4176,7 @@ export function drawNightMarketScene(
         : season === 'summer'
         ? i % 3 === 1 ? '#e0f2fe' : '#fef08a'
         : i % 3 === 1 ? '#fef9c3' : i % 3 === 2 ? '#fbcfe8' : '#fde047';
-    drawChochinLantern(ctx, lx, ly, body, core, timeMs, i * 0.85, 0.28 * glowMult, 1.0, season === 'winter');
+    drawChochinLantern(ctx, lx, ly, body, core, animTimeMs, i * 0.85, 0.28 * glowMult, 1.0, season === 'winter');
   }
 
   // =========================================================================
@@ -4224,7 +4235,7 @@ export function drawNightMarketScene(
       drawNb3Sprite(ctx, 'town_ramian_bluepanda', sx + 178, 434, {
         facing: 'right',
         moving: false,
-        timeMs,
+        timeMs: animTimeMs,
         scale: 1.72,
         drawShadow: false,
         entityKey: 'night_market_ramian_stall',
@@ -4232,14 +4243,14 @@ export function drawNightMarketScene(
     const drewNb3Ayan = drawNb3Sprite(ctx, 'interior_npc_ayan', sx + 246, 436, {
       facing: 'left',
       moving: false,
-      timeMs,
+      timeMs: animTimeMs,
       scale: 1.66,
       drawShadow: false,
       entityKey: 'night_market_ayan_stall',
     });
     ctx.restore();
     if (!drewNb3Ramian && !drewNb3Ayan) {
-      drawHiResFoxChef(ctx, sx + 178, 388, timeMs);
+      drawHiResFoxChef(ctx, sx + 178, 388, animTimeMs);
     }
 
     // Sturdy carved cedar structural pillars
@@ -4316,7 +4327,7 @@ export function drawNightMarketScene(
     // Horizontal wooden noren rod
     rect(ctx, sx + 26, 302, sw - 52, 4, '#3b1d0c');
     for (const np of norenPanels) {
-      const fl = Math.round(Math.sin(timeMs / 650 + np.ph) * 2.2);
+      const fl = Math.round(Math.sin(animTimeMs / 650 + np.ph) * 2.2);
       const nx = sx + np.ox + fl;
       const ny = 305;
       bevelRect(ctx, nx, ny, np.w, 36, np.bg, '#23140e');
@@ -4370,14 +4381,14 @@ export function drawNightMarketScene(
       drawSnowCap(ctx, sx + 54, 253, sw - 108, 6, skyMode, 203);
       drawIcicleRow(ctx, sx + 4, 300, sw - 8, 20, skyMode, 204);
     } else if (season === 'summer') {
-      drawSummerWindChime(ctx, sx + 26, 302, timeMs, 0.3, 'cyan');
-      drawSummerWindChime(ctx, sx + 178, 302, timeMs, 1.6, 'gold');
-      drawSummerWindChime(ctx, sx + sw - 26, 302, timeMs, 2.9, 'aqua');
+      drawSummerWindChime(ctx, sx + 26, 302, animTimeMs, 0.3, 'cyan');
+      drawSummerWindChime(ctx, sx + 178, 302, animTimeMs, 1.6, 'gold');
+      drawSummerWindChime(ctx, sx + sw - 26, 302, animTimeMs, 2.9, 'aqua');
     }
 
     // Two Glowing Corner Chochin Lanterns hanging from stall eaves
-    drawChochinLantern(ctx, sx + 8, 304, '#ef4444', '#fde047', timeMs, 0.4, 0.3 * glowMult, 1.05, season === 'winter');
-    drawChochinLantern(ctx, sx + sw - 8, 304, '#ef4444', '#fde047', timeMs, 2.2, 0.3 * glowMult, 1.05, season === 'winter');
+    drawChochinLantern(ctx, sx + 8, 304, '#ef4444', '#fde047', animTimeMs, 0.4, 0.3 * glowMult, 1.05, season === 'winter');
+    drawChochinLantern(ctx, sx + sw - 8, 304, '#ef4444', '#fde047', animTimeMs, 2.2, 0.3 * glowMult, 1.05, season === 'winter');
 
     // 3 Rustic Wooden Counter Stools in front of counter
     for (const stoolX of [sx + 66, sx + 166, sx + 266]) {
@@ -4409,7 +4420,7 @@ export function drawNightMarketScene(
     }
     bevelRect(ctx, gx + 24, 194, 36, 8, '#64748b', '#0f172a');
     for (let s = 0; s < 3; s++) {
-      const sp = ((timeMs / 1600) + s * 0.33) % 1;
+      const sp = ((animTimeMs / 1600) + s * 0.33) % 1;
       const sx = Math.round(gx + 42 + Math.sin(sp * Math.PI * 2 + s) * 7 + sp * 10);
       const sy = Math.round(188 - sp * 28);
       const sr = Math.round(4 + sp * 5);
@@ -4557,8 +4568,8 @@ export function drawNightMarketScene(
     ctx.fillText('风语酒馆', midX + 10, 334);
 
     // 8. Swaying Cyan-Gold Wind-Chimes along Tavern Eaves + Seasonal Dressing
-    drawSummerWindChime(ctx, gx + 48, 298, timeMs, 0.7, 'cyan');
-    drawSummerWindChime(ctx, gx + gw - 48, 298, timeMs, 2.3, 'gold');
+    drawSummerWindChime(ctx, gx + 48, 298, animTimeMs, 0.7, 'cyan');
+    drawSummerWindChime(ctx, gx + gw - 48, 298, animTimeMs, 2.3, 'gold');
     if (season === 'winter') {
       drawSnowCap(ctx, gx + 36, 206, gw - 72, 10, skyMode, 211);
       drawSnowCap(ctx, gx + 4, 288, gw - 8, 8, skyMode, 212);
@@ -4644,7 +4655,7 @@ export function drawNightMarketScene(
       rect(ctx, midX - half + 2, 220 - sy, Math.max(2, half - 3), 2, '#4338ca');
     }
     // Rotating/shimmering golden celestial crescent + floating star crystal at spire tip!
-    const spirePulse = 0.65 + 0.35 * Math.sin(timeMs / 420);
+    const spirePulse = 0.65 + 0.35 * Math.sin(animTimeMs / 420);
     drawPixelGlow(ctx, midX, 186, 26, 24, '#facc15', 0.34 * glowMult * spirePulse);
     rect(ctx, midX - 2, 188, 4, 12, '#f59e0b');
     fillPixelEllipse(ctx, midX, 182, 9, 9, '#facc15');
@@ -4679,7 +4690,7 @@ export function drawNightMarketScene(
       [ax + 2, 0.4, '#38bdf8'],
       [ax + aw - 2, 2.1, '#facc15'],
     ] as const) {
-      const sw = Math.round(Math.sin(timeMs / 620 + phase) * 3);
+      const sw = Math.round(Math.sin(animTimeMs / 620 + phase) * 3);
       // Curved wrought-iron bracket
       rect(ctx, lx - 6, 294, 12, 3, '#334155');
       rect(ctx, lx - 1, 296, 2, 16, '#94a3b8');
@@ -4711,7 +4722,7 @@ export function drawNightMarketScene(
     // Glowing lavender crystal orb on velvet cushion in lower bay
     rect(ctx, lwX + 24, lwY + 60, 34, 8, '#4c1d95');
     rect(ctx, lwX + 26, lwY + 60, 30, 2, '#facc15');
-    const orbGlow = 0.65 + 0.35 * Math.sin(timeMs / 340);
+    const orbGlow = 0.65 + 0.35 * Math.sin(animTimeMs / 340);
     drawPixelGlow(ctx, lwX + 41, lwY + 52, 18, 18, '#c084fc', 0.45 * orbGlow);
     fillPixelEllipse(ctx, lwX + 41, lwY + 52, 10, 10, '#7c3aed');
     fillPixelEllipse(ctx, lwX + 40, lwY + 50, 7, 7, '#c4b5fd');
@@ -4796,7 +4807,7 @@ export function drawNightMarketScene(
     rect(ctx, rwX + 32, rwY + 22, 8, 6, '#facc15'); // headstock
     rect(ctx, rwX + 35, rwY + 28, 1, 38, '#fef3c7'); // gleaming lute string
     // Floating open enchanted spellbook beside lute
-    const bFloat = Math.round(Math.sin(timeMs / 440) * 4);
+    const bFloat = Math.round(Math.sin(animTimeMs / 440) * 4);
     drawPixelGlow(ctx, rwX + 64, rwY + 48 + bFloat, 16, 14, '#60a5fa', 0.38);
     rect(ctx, rwX + 52, rwY + 44 + bFloat, 24, 12, '#1e3a8a');
     rect(ctx, rwX + 54, rwY + 42 + bFloat, 9, 10, '#fef3c7');
@@ -4811,8 +4822,8 @@ export function drawNightMarketScene(
     // Window sill + glowing emerald-gold music notes drifting out of the Bard Window!
     bevelRect(ctx, rwX - 8, rwY + lwH + 2, lwW + 16, 14, '#78350f', '#1c0f08');
     for (let ni = 0; ni < 3; ni++) {
-      const np = ((timeMs / 1600) + ni * 0.33) % 1;
-      const nx = Math.round(rwX + 20 + ni * 22 + Math.sin(timeMs / 420 + ni) * 5);
+      const np = ((animTimeMs / 1600) + ni * 0.33) % 1;
+      const nx = Math.round(rwX + 20 + ni * 22 + Math.sin(animTimeMs / 420 + ni) * 5);
       const ny = Math.round(rwY + 34 - np * 52);
       ctx.save();
       ctx.globalAlpha = Math.sin(np * Math.PI) * 0.92;
@@ -4838,78 +4849,82 @@ export function drawNightMarketScene(
       drawSnowCap(ctx, ax - 14, 271, aw + 28, 9, skyMode, 223);
       drawIcicleRow(ctx, ax - 6, 294, aw + 12, 20, skyMode, 224);
     } else if (season === 'summer') {
-      drawSummerWindChime(ctx, ax + 24, 294, timeMs, 1.1, 'aqua');
-      drawSummerWindChime(ctx, ax + aw - 24, 294, timeMs, 2.6, 'cyan');
+      drawSummerWindChime(ctx, ax + 24, 294, animTimeMs, 1.1, 'aqua');
+      drawSummerWindChime(ctx, ax + aw - 24, 294, animTimeMs, 2.6, 'cyan');
     }
     }
   }
 
   // 6. 4-Season Market Air Particles (Spring Petals / Summer Fireflies & Sparks / Autumn Maple Leaves / Winter Snowflakes)
-  if (season === 'winter') {
-    for (let i = 0; i < 42; i++) {
-      const speedX = 12 + (i % 5) * 5;
-      const speedY = 22 + (i % 4) * 8;
-      const rawX = hash2d(i, 311) * W - (particleTimeMs / 1000) * speedX;
-      const sx0 = ((rawX % W) + W) % W;
-      const rawY = hash2d(i, 312) * H + (particleTimeMs / 1000) * speedY;
-      const sy0 = ((rawY % H) + H) % H;
-      const drift = Math.round(Math.sin(particleTimeMs / 440 + i * 1.4) * 7);
-      const x = Math.round(sx0 + drift);
-      const y = Math.round(sy0);
-      if (i % 5 === 0) {
-        rect(ctx, x - 1, y, 3, 1, '#e0f2fe');
-        rect(ctx, x, y - 1, 1, 3, '#e0f2fe');
-        px(ctx, x, y, '#ffffff');
-      } else if (i % 2 === 0) {
-        rect(ctx, x, y, 2, 2, '#ffffff');
-      } else {
-        rect(ctx, x, y, 1, 1, '#cfe2f2');
+  if (weatherParticlesEnabled) {
+    if (season === 'winter') {
+      for (let i = 0; i < 42; i++) {
+        const speedX = 12 + (i % 5) * 5;
+        const speedY = 22 + (i % 4) * 8;
+        const rawX = hash2d(i, 311) * W - (animTimeMs / 1000) * speedX;
+        const sx0 = ((rawX % W) + W) % W;
+        const rawY = hash2d(i, 312) * H + (animTimeMs / 1000) * speedY;
+        const sy0 = ((rawY % H) + H) % H;
+        const drift = Math.round(Math.sin(animTimeMs / 440 + i * 1.4) * 7);
+        const x = Math.round(sx0 + drift);
+        const y = Math.round(sy0);
+        if (i % 5 === 0) {
+          rect(ctx, x - 1, y, 3, 1, '#e0f2fe');
+          rect(ctx, x, y - 1, 1, 3, '#e0f2fe');
+          px(ctx, x, y, '#ffffff');
+        } else if (i % 2 === 0) {
+          rect(ctx, x, y, 2, 2, '#ffffff');
+        } else {
+          rect(ctx, x, y, 1, 1, '#cfe2f2');
+        }
       }
-    }
-  } else {
-    if (season === 'spring') {
-      for (let i = 0; i < 20; i++) {
-        const px0 = (hash2d(i, 321) * W + (particleTimeMs / 1000) * (24 + (i % 4) * 7)) % W;
-        const py0 = (hash2d(i, 322) * H + (particleTimeMs / 1000) * (16 + (i % 3) * 6)) % H;
-        const fl = Math.round(Math.sin(particleTimeMs / 360 + i * 1.3) * 6);
-        rect(ctx, Math.round(px0 + fl), Math.round(py0), 4, 2, i % 2 === 0 ? '#f9a8d4' : '#fbcfe8');
-        px(ctx, Math.round(px0 + fl) + 1, Math.round(py0), '#fff1f2');
+    } else {
+      if (season === 'spring') {
+        for (let i = 0; i < 20; i++) {
+          const px0 = (hash2d(i, 321) * W + (animTimeMs / 1000) * (24 + (i % 4) * 7)) % W;
+          const py0 = (hash2d(i, 322) * H + (animTimeMs / 1000) * (16 + (i % 3) * 6)) % H;
+          const fl = Math.round(Math.sin(animTimeMs / 360 + i * 1.3) * 6);
+          rect(ctx, Math.round(px0 + fl), Math.round(py0), 4, 2, i % 2 === 0 ? '#f9a8d4' : '#fbcfe8');
+          px(ctx, Math.round(px0 + fl) + 1, Math.round(py0), '#fff1f2');
+        }
+      } else if (season === 'autumn') {
+        const aCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047'];
+        for (let i = 0; i < 24; i++) {
+          const lx0 = (hash2d(i, 323) * W + (animTimeMs / 1000) * (26 + (i % 4) * 8)) % W;
+          const ly0 = (hash2d(i, 324) * H + (animTimeMs / 1000) * (18 + (i % 3) * 7)) % H;
+          const fl = Math.round(Math.sin(animTimeMs / 340 + i * 1.5) * 8);
+          const x = Math.round(lx0 + fl);
+          const y = Math.round(ly0);
+          rect(ctx, x, y, 5, 3, aCols[i % aCols.length]);
+          px(ctx, x + 2, y, '#fef08a');
+        }
       }
-    } else if (season === 'autumn') {
-      const aCols = ['#dc2626', '#ea580c', '#f59e0b', '#fde047'];
-      for (let i = 0; i < 24; i++) {
-        const lx0 = (hash2d(i, 323) * W + (particleTimeMs / 1000) * (26 + (i % 4) * 8)) % W;
-        const ly0 = (hash2d(i, 324) * H + (particleTimeMs / 1000) * (18 + (i % 3) * 7)) % H;
-        const fl = Math.round(Math.sin(particleTimeMs / 340 + i * 1.5) * 8);
-        const x = Math.round(lx0 + fl);
-        const y = Math.round(ly0);
-        rect(ctx, x, y, 5, 3, aCols[i % aCols.length]);
-        px(ctx, x + 2, y, '#fef08a');
-      }
-    }
 
-    if (skyMode !== 'day') {
-      const sparkCount = season === 'summer' ? 24 : 18;
-      for (let i = 0; i < sparkCount; i++) {
-        const fx = Math.round(50 + i * 52 + Math.sin(particleTimeMs / 920 + i * 1.4) * 28);
-        const fy = Math.round(436 + Math.cos(particleTimeMs / 1060 + i * 2.1) * 48);
-        const pulse = reducedMotion ? 0.72 : 0.45 + 0.55 * Math.sin(particleTimeMs / 340 + i * 1.7);
-        const col =
-          season === 'autumn'
-            ? i % 2 === 0 ? '#fb923c' : '#fde047'
-            : season === 'summer'
-            ? i % 3 === 0 ? '#a3e635' : i % 5 === 0 ? '#38bdf8' : '#fde047'
-            : i % 3 === 0 ? '#f472b6' : i % 5 === 0 ? '#38bdf8' : '#fde047';
-        drawPixelGlow(ctx, fx, fy, 8, 8, col, 0.25 * pulse);
-        rect(ctx, fx - 1, fy - 1, 3, 3, col);
-        px(ctx, fx, fy, '#ffffff');
+      if (skyMode !== 'day') {
+        const sparkCount = season === 'summer' ? 24 : 18;
+        for (let i = 0; i < sparkCount; i++) {
+          const fx = Math.round(50 + i * 52 + Math.sin(animTimeMs / 920 + i * 1.4) * 28);
+          const fy = Math.round(436 + Math.cos(animTimeMs / 1060 + i * 2.1) * 48);
+          const pulse = reducedMotion ? 0.72 : 0.45 + 0.55 * Math.sin(animTimeMs / 340 + i * 1.7);
+          const col =
+            season === 'autumn'
+              ? i % 2 === 0 ? '#fb923c' : '#fde047'
+              : season === 'summer'
+              ? i % 3 === 0 ? '#a3e635' : i % 5 === 0 ? '#38bdf8' : '#fde047'
+              : i % 3 === 0 ? '#f472b6' : i % 5 === 0 ? '#38bdf8' : '#fde047';
+          drawPixelGlow(ctx, fx, fy, 8, 8, col, 0.25 * pulse);
+          rect(ctx, fx - 1, fy - 1, 3, 3, col);
+          px(ctx, fx, fy, '#ffffff');
+        }
       }
     }
   }
 
   // 6b. Upper Golden-Hour Eave Rims, Evening Pagoda/Alley Lamp Pools & Subtle Ambient Motes
-  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, particleTimeMs, 'rims');
-  drawNightMarketAmbientMotes(ctx, skyMode, season, particleTimeMs);
+  drawNightMarketGoldenHourAndEveningLighting(ctx, skyMode, season, animTimeMs, 'rims');
+  if (weatherParticlesEnabled) {
+    drawNightMarketAmbientMotes(ctx, skyMode, season, animTimeMs);
+  }
 
   // 7. Subtle Sky Ambient Wash (Interactive edge signposts rendered cleanly by PixelOutdoorWorld)
   if (ambA > 0) {

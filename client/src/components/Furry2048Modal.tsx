@@ -829,14 +829,72 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         discoveredTiers: mergedDiscovered,
       };
       persistSaveData(updated);
+      stateRef.current = {
+        ...stateRef.current,
+        saveData: updated,
+      };
       setSaveData(updated);
     } else {
+      stateRef.current = {
+        ...stateRef.current,
+        saveData: freshSave,
+      };
       setSaveData(freshSave);
     }
     return () => {
       clearAllTimers();
     };
   }, [open, clearAllTimers]);
+
+  // Reload fresh slot save + wallet and reset board whenever the active save slot changes
+  useEffect(() => {
+    const onSaveSlotChanged = () => {
+      clearAllTimers();
+      setToasts([]);
+      setBoardShake(false);
+      const slotSave = loadSaveData();
+      const freshTiles = createInitialTiles();
+      const maxInit = freshTiles.reduce((m, t) => Math.max(m, t.value), 2);
+      stateRef.current = {
+        ...stateRef.current,
+        tiles: freshTiles,
+        score: 0,
+        moves: 0,
+        highestTileInRun: maxInit,
+        history: [],
+        undosLeft: MAX_UNDOS,
+        claimedMilestones: [],
+        gameOver: false,
+        gameOverRewardClaimed: false,
+        showVictoryOverlay: false,
+        reached2048InRun: false,
+        reached4096InRun: false,
+        saveData: slotSave,
+      };
+      setHoneyCoins(getTownHoneyCoins());
+      setSaveData(slotSave);
+      setTiles(freshTiles);
+      setScore(0);
+      setMoves(0);
+      setHighestTileInRun(maxInit);
+      setHistory([]);
+      setUndosLeft(MAX_UNDOS);
+      setClaimedMilestones([]);
+      setRunCoinsEarned(0);
+      setGameOver(false);
+      setGameOverPerfCoins(0);
+      setGameOverRewardClaimed(false);
+      setShowVictoryOverlay(false);
+      setReached2048InRun(false);
+      setReached4096InRun(false);
+      setLastScoreGain(null);
+    };
+
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [clearAllTimers, createInitialTiles]);
 
   const handleRestart = useCallback(() => {
     clearAllTimers();
@@ -845,7 +903,7 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
     soundEngine.playClick();
     const freshTiles = createInitialTiles();
     const maxInit = freshTiles.reduce((m, t) => Math.max(m, t.value), 2);
-    const prevSave = stateRef.current.saveData;
+    const prevSave = loadSaveData();
     const nextDiscovered = Array.from(
       new Set([...prevSave.discoveredTiers, ...freshTiles.map((t) => t.value)])
     ).sort((a, b) => a - b);
@@ -1131,43 +1189,56 @@ export function Furry2048Modal({ open, character, onClose }: Furry2048ModalProps
         koiRef.current?.victoryShower(0.5, 0.72, 34);
       }
 
-      // Persist best score & discovered tiers
+      // Persist best score & discovered tiers (reload fresh storage before merging to avoid cross-slot overwrite)
       const allSeenValues = [...result.mergedValues, spawnedVal];
-      setSaveData((prev) => {
-        const nextDiscoveredSet = new Set<number>(prev.discoveredTiers);
-        for (const v of allSeenValues) {
-          if (v >= 2) nextDiscoveredSet.add(v);
-        }
-        const nextSave: Furry2048SaveData = {
-          bestScore: Math.max(prev.bestScore, nextScore),
-          highestTile: Math.max(prev.highestTile, nextHighestInRun),
-          discoveredTiers: Array.from(nextDiscoveredSet).sort((a, b) => a - b),
-          gamesPlayed: prev.gamesPlayed,
-          wins2048: prev.wins2048 + (newlyWon2048 ? 1 : 0),
-        };
-        persistSaveData(nextSave);
-        return nextSave;
-      });
+      const freshSave = loadSaveData();
+      const nextDiscoveredSet = new Set<number>(freshSave.discoveredTiers);
+      for (const v of allSeenValues) {
+        if (v >= 2) nextDiscoveredSet.add(v);
+      }
+      const nextSave: Furry2048SaveData = {
+        bestScore: Math.max(freshSave.bestScore, nextScore),
+        highestTile: Math.max(freshSave.highestTile, nextHighestInRun),
+        discoveredTiers: Array.from(nextDiscoveredSet).sort((a, b) => a - b),
+        gamesPlayed: freshSave.gamesPlayed,
+        wins2048: freshSave.wins2048 + (newlyWon2048 ? 1 : 0),
+      };
+      persistSaveData(nextSave);
+      stateRef.current = {
+        ...stateRef.current,
+        saveData: nextSave,
+      };
+      setSaveData(nextSave);
 
       // Check Game Over
       if (isNowGameOver) {
         setGameOver(true);
         if (willClaimGameOverReward) {
           const perfCoins = nextScore >= 400 ? Math.min(30, Math.floor(nextScore / 400)) : 0;
-          setGameOverRewardClaimed(true);
           if (perfCoins > 0) {
             const credit = tryAddTownHoneyCoins(perfCoins);
-            const awardedPerfCoins = credit.ok ? credit.appliedDelta : 0;
-            setGameOverPerfCoins(awardedPerfCoins);
             setHoneyCoins(credit.coins);
-            if (awardedPerfCoins > 0) {
-              setRunCoinsEarned((prev) => prev + awardedPerfCoins);
-              soundEngine.playHeal();
-              pushToast('honey', '本局结算表现奖励', awardedPerfCoins, 'emerald');
-            } else {
+            if (!credit.ok) {
+              stateRef.current = {
+                ...stateRef.current,
+                gameOverRewardClaimed: false,
+              };
+              setGameOverPerfCoins(0);
               soundEngine.playSleepChime();
+            } else {
+              setGameOverRewardClaimed(true);
+              const awardedPerfCoins = credit.appliedDelta;
+              setGameOverPerfCoins(awardedPerfCoins);
+              if (awardedPerfCoins > 0) {
+                setRunCoinsEarned((prev) => prev + awardedPerfCoins);
+                soundEngine.playHeal();
+                pushToast('honey', '本局结算表现奖励', awardedPerfCoins, 'emerald');
+              } else {
+                soundEngine.playSleepChime();
+              }
             }
           } else {
+            setGameOverRewardClaimed(true);
             setGameOverPerfCoins(0);
             soundEngine.playSleepChime();
           }

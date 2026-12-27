@@ -37,7 +37,7 @@ import {
   type GaokaoSubjectId,
 } from '../lib/gaokaoQuizBank';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { GaokaoRichText } from './GaokaoRichText';
 import { GaokaoCheatCardBanner, GaokaoDeepExplanationCard } from './GaokaoStudyWidgets';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
@@ -236,12 +236,13 @@ function loadSave(): GaokaoAcademySave {
   }
 }
 
-function persistSave(save: GaokaoAcademySave): void {
-  if (typeof window === 'undefined') return;
+function persistSave(save: GaokaoAcademySave): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) return false;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    return true;
   } catch {
-    // Ignore restricted storage
+    return false;
   }
 }
 
@@ -461,6 +462,51 @@ export function FurryGaokaoAcademyModal({
     setSave(next);
   }, []);
 
+  const commitRewardedSave = useCallback(
+    (
+      updater: (prev: GaokaoAcademySave) => GaokaoAcademySave,
+      coinsToAdd: number,
+    ): { ok: boolean; coins: number; appliedDelta: number } => {
+      const prev = saveRef.current;
+      const today = getTodayKey();
+      const base: GaokaoAcademySave =
+        prev.dailyDate === today
+          ? prev
+          : {
+              ...prev,
+              dailyDate: today,
+              dailyReadCount: 0,
+              dailyQuizCount: 0,
+              dailyReviewCount: 0,
+              dailyRewardedRunCount: 0,
+              dailyReviewXpQuestionIds: [],
+            };
+      const next = updater(base);
+      if (!persistSave(next)) {
+        showToast('本地存档写入失败，蜜罐币奖励未发放，请检查浏览器存储空间');
+        return { ok: false, coins: getTownHoneyCoins(), appliedDelta: 0 };
+      }
+      saveRef.current = next;
+      setSave(next);
+
+      if (coinsToAdd > 0) {
+        const credit = tryAddTownHoneyCoins(coinsToAdd, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          saveRef.current = prev;
+          persistSave(prev);
+          setSave(prev);
+          showToast('全镇钱包写入失败，本次进度与奖励已回滚，请检查浏览器存储空间');
+          return { ok: false, coins: credit.coins, appliedDelta: 0 };
+        }
+        setCoins(credit.coins);
+        return credit;
+      }
+
+      return { ok: true, coins: getTownHoneyCoins(), appliedDelta: 0 };
+    },
+    [showToast],
+  );
+
   const settlePendingBossKill = useCallback(
     (showSummary: boolean) => {
       const pending = pendingBossKillRef.current;
@@ -473,21 +519,25 @@ export function FurryGaokaoAcademyModal({
         ? Math.min(36, 18 + pending.correct * 3 + (pending.isCrit ? 6 : 0))
         : 0;
       const bonusXp = canEarnRunReward ? 35 : 0;
-      updateSave((prev) => ({
-        ...prev,
-        xp: prev.xp + bonusXp,
-        bossesDefeated: prev.bossesDefeated + 1,
-        dailyQuizCount: prev.dailyQuizCount + 1,
-        dailyRewardedRunCount: canEarnRunReward
-          ? prev.dailyRewardedRunCount + 1
-          : prev.dailyRewardedRunCount,
-      }));
-      if (reward > 0) {
-        const updated = addTownHoneyCoins(reward);
-        setCoins(updated);
+      const res = commitRewardedSave(
+        (prev) => ({
+          ...prev,
+          xp: prev.xp + bonusXp,
+          bossesDefeated: prev.bossesDefeated + 1,
+          dailyQuizCount: prev.dailyQuizCount + 1,
+          dailyRewardedRunCount: canEarnRunReward
+            ? prev.dailyRewardedRunCount + 1
+            : prev.dailyRewardedRunCount,
+        }),
+        reward,
+      );
+      if (!res.ok) {
+        battleSettledRef.current = false;
+        pendingBossKillRef.current = pending;
+        return false;
       }
       if (showSummary) {
-        setBattleVictoryCoins(reward);
+        setBattleVictoryCoins(res.appliedDelta);
         setBattleVictoryXp(bonusXp);
         setBattleBossDefeated(true);
         setBattleRewardCapped(!canEarnRunReward);
@@ -501,7 +551,7 @@ export function FurryGaokaoAcademyModal({
       }
       return true;
     },
-    [updateSave],
+    [commitRewardedSave],
   );
 
   const handleRequestClose = useCallback(() => {
@@ -747,21 +797,23 @@ export function FurryGaokaoAcademyModal({
       const allDone = chQs.length > 0 && chQs.every((q) => mSet.has(q.id));
       if (!isRead || !allDone || s.claimedChapterChestIds.includes(chapId)) return;
 
-      // Synchronously record claim in saveRef BEFORE awarding coins to prevent double-claim
-      updateSave((prev) => ({
-        ...prev,
-        xp: prev.xp + CHAPTER_CHEST_XP,
-        claimedChapterChestIds: prev.claimedChapterChestIds.includes(chapId)
-          ? prev.claimedChapterChestIds
-          : [...prev.claimedChapterChestIds, chapId],
-      }));
+      // Synchronously persist claim & credit wallet transactionally to prevent double-claim
+      const res = commitRewardedSave(
+        (prev) => ({
+          ...prev,
+          xp: prev.xp + CHAPTER_CHEST_XP,
+          claimedChapterChestIds: prev.claimedChapterChestIds.includes(chapId)
+            ? prev.claimedChapterChestIds
+            : [...prev.claimedChapterChestIds, chapId],
+        }),
+        CHAPTER_CHEST_COINS,
+      );
+      if (!res.ok) return;
       soundEngine.playSecretUnlock();
-      const updated = addTownHoneyCoins(CHAPTER_CHEST_COINS);
-      setCoins(updated);
       koiRef.current?.victoryShower(0.5, 0.35, 52);
-      showToast(`章节满星宝箱已领取：+${CHAPTER_CHEST_COINS} 蜜罐币 · +${CHAPTER_CHEST_XP} XP`);
+      showToast(`章节满星宝箱已领取：+${res.appliedDelta} 蜜罐币 · +${CHAPTER_CHEST_XP} XP`);
     },
-    [chapterQuestionsMap, showToast, updateSave],
+    [chapterQuestionsMap, commitRewardedSave, showToast],
   );
 
   const handleSelectSubject = useCallback(
@@ -845,24 +897,26 @@ export function FurryGaokaoAcademyModal({
     const effectiveDailyRead =
       saveRef.current.dailyDate === today ? saveRef.current.dailyReadCount : 0;
     if (!alreadyRead) {
-      // Synchronously record lesson check-in in saveRef BEFORE awarding coins
-      updateSave((prev) => ({
-        ...prev,
-        readChapterIds: prev.readChapterIds.includes(chapId)
-          ? prev.readChapterIds
-          : [...prev.readChapterIds, chapId],
-        xp: prev.xp + LESSON_CHECKIN_XP,
-        dailyReadCount: prev.dailyReadCount + 1,
-      }));
+      // Synchronously persist lesson check-in & credit wallet transactionally
+      const res = commitRewardedSave(
+        (prev) => ({
+          ...prev,
+          readChapterIds: prev.readChapterIds.includes(chapId)
+            ? prev.readChapterIds
+            : [...prev.readChapterIds, chapId],
+          xp: prev.xp + LESSON_CHECKIN_XP,
+          dailyReadCount: prev.dailyReadCount + 1,
+        }),
+        LESSON_CHECKIN_COINS,
+      );
+      if (!res.ok) return;
       soundEngine.playSecretUnlock();
-      const updatedCoins = addTownHoneyCoins(LESSON_CHECKIN_COINS);
-      setCoins(updatedCoins);
       koiRef.current?.burst(0.35, 0.72, '#1e6b52', {
         count: 18,
         kind: 'starGlint',
         withPaw: false,
       });
-      showToast(`讲义已打卡：+${LESSON_CHECKIN_COINS} 蜜罐币 · +${LESSON_CHECKIN_XP} XP`);
+      showToast(`讲义已打卡：+${res.appliedDelta} 蜜罐币 · +${LESSON_CHECKIN_XP} XP`);
     } else if (effectiveDailyRead < 1) {
       updateSave((prev) => ({
         ...prev,
@@ -877,7 +931,7 @@ export function FurryGaokaoAcademyModal({
     if (viewMode === 'lesson') {
       setViewMode('split');
     }
-  }, [currentChapter.id, showToast, updateSave, viewMode]);
+  }, [commitRewardedSave, currentChapter.id, showToast, updateSave, viewMode]);
 
   const handleGoPrevChapter = useCallback(() => {
     const idx = currentSubject.chapters.findIndex((c) => c.id === currentChapter.id);
@@ -943,28 +997,41 @@ export function FurryGaokaoAcademyModal({
               : 0;
         }
 
-        // Persist mastery before awarding coins to prevent double-claim
-        updateSave((prev) => {
-          const fresh = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
-          return {
+        // Persist mastery transactionally with coin payout to prevent double-claim
+        if (isNewMastery) {
+          const res = commitRewardedSave(
+            (prev) => {
+              const fresh = !prev.masteredQuestionIds.includes(currentBattleQuestion.id);
+              return {
+                ...prev,
+                xp: prev.xp + instantXp,
+                streak: prev.streak + 1,
+                bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
+                masteredQuestionIds: fresh
+                  ? [...prev.masteredQuestionIds, currentBattleQuestion.id]
+                  : prev.masteredQuestionIds,
+                wrongQuestionIds: prev.wrongQuestionIds.filter(
+                  (id) => id !== currentBattleQuestion.id,
+                ),
+              };
+            },
+            instantCoins,
+          );
+          if (res.ok && res.appliedDelta > 0) {
+            setBattleInstantBonus({ coins: res.appliedDelta, xp: instantXp });
+          } else {
+            setBattleInstantBonus(null);
+          }
+        } else {
+          updateSave((prev) => ({
             ...prev,
             xp: prev.xp + instantXp,
             streak: prev.streak + 1,
             bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            masteredQuestionIds: fresh
-              ? [...prev.masteredQuestionIds, currentBattleQuestion.id]
-              : prev.masteredQuestionIds,
             wrongQuestionIds: prev.wrongQuestionIds.filter(
               (id) => id !== currentBattleQuestion.id,
             ),
-          };
-        });
-
-        if (isNewMastery) {
-          const updated = addTownHoneyCoins(instantCoins);
-          setCoins(updated);
-          setBattleInstantBonus({ coins: instantCoins, xp: instantXp });
-        } else {
+          }));
           setBattleInstantBonus(null);
         }
 
@@ -997,6 +1064,7 @@ export function FurryGaokaoAcademyModal({
       battleCorrect,
       battleSelectedOpt,
       bossHp,
+      commitRewardedSave,
       currentBattleQuestion,
       isBattleFinished,
       updateSave,
@@ -1029,23 +1097,28 @@ export function FurryGaokaoAcademyModal({
           : 0;
         const bonusXp = canEarnReward ? (defeated ? 30 : battleCorrect * 6) : 0;
 
+        let paidCoins = 0;
         if (defeated || canEarnReward) {
-          updateSave((prev) => ({
-            ...prev,
-            xp: prev.xp + bonusXp,
-            bossesDefeated: defeated ? prev.bossesDefeated + 1 : prev.bossesDefeated,
-            dailyQuizCount: defeated ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
-            dailyRewardedRunCount: canEarnReward
-              ? prev.dailyRewardedRunCount + 1
-              : prev.dailyRewardedRunCount,
-          }));
+          const res = commitRewardedSave(
+            (prev) => ({
+              ...prev,
+              xp: prev.xp + bonusXp,
+              bossesDefeated: defeated ? prev.bossesDefeated + 1 : prev.bossesDefeated,
+              dailyQuizCount: defeated ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
+              dailyRewardedRunCount: canEarnReward
+                ? prev.dailyRewardedRunCount + 1
+                : prev.dailyRewardedRunCount,
+            }),
+            reward,
+          );
+          if (!res.ok) {
+            battleSettledRef.current = false;
+            return;
+          }
+          paidCoins = res.appliedDelta;
         }
 
-        if (reward > 0) {
-          const updated = addTownHoneyCoins(reward);
-          setCoins(updated);
-        }
-        setBattleVictoryCoins(reward);
+        setBattleVictoryCoins(paidCoins);
         setBattleVictoryXp(bonusXp);
         setBattleBossDefeated(defeated);
         setBattleRewardCapped(battleCorrect > 0 && !underDailyCap);
@@ -1069,9 +1142,9 @@ export function FurryGaokaoAcademyModal({
     battleDeck.length,
     battleIdx,
     bossHp,
+    commitRewardedSave,
     isBattleFinished,
     settlePendingBossKill,
-    updateSave,
   ]);
 
   const handleBattleFiftyFifty = useCallback(() => {
@@ -1147,25 +1220,36 @@ export function FurryGaokaoAcademyModal({
             ? 10
             : 0;
 
-        updateSave((prev) => {
-          const fresh = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
-          return {
+        if (firstMasteryReward) {
+          const res = commitRewardedSave(
+            (prev) => {
+              const fresh = !prev.masteredQuestionIds.includes(currentBlitzQ.id);
+              return {
+                ...prev,
+                xp: prev.xp + instantXp,
+                streak: prev.streak + 1,
+                bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
+                masteredQuestionIds: fresh
+                  ? [...prev.masteredQuestionIds, currentBlitzQ.id]
+                  : prev.masteredQuestionIds,
+                wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
+              };
+            },
+            firstMasteryReward.coins,
+          );
+          if (res.ok && res.appliedDelta > 0) {
+            setBlitzInstantBonus({ coins: res.appliedDelta, xp: firstMasteryReward.xp });
+          } else {
+            setBlitzInstantBonus(null);
+          }
+        } else {
+          updateSave((prev) => ({
             ...prev,
             xp: prev.xp + instantXp,
             streak: prev.streak + 1,
             bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-            masteredQuestionIds: fresh
-              ? [...prev.masteredQuestionIds, currentBlitzQ.id]
-              : prev.masteredQuestionIds,
             wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentBlitzQ.id),
-          };
-        });
-
-        if (firstMasteryReward) {
-          const updated = addTownHoneyCoins(firstMasteryReward.coins);
-          setCoins(updated);
-          setBlitzInstantBonus(firstMasteryReward);
-        } else {
+          }));
           setBlitzInstantBonus(null);
         }
 
@@ -1184,7 +1268,7 @@ export function FurryGaokaoAcademyModal({
         }));
       }
     },
-    [blitzCombo, blitzSelectedOpt, currentBlitzQ, updateSave],
+    [blitzCombo, blitzSelectedOpt, commitRewardedSave, currentBlitzQ, updateSave],
   );
 
   const handleBlitzNext = useCallback(() => {
@@ -1202,23 +1286,28 @@ export function FurryGaokaoAcademyModal({
       const baseClear = accuracy >= 0.5 ? 15 : 0;
       const reward = canEarnReward ? baseClear + blitzCorrect * 4 + speedBonus : 0;
       const bonusXp = canEarnReward ? (accuracy >= 0.5 ? 45 : blitzCorrect * 8) : 0;
+      let paidCoins = 0;
       if (blitzCorrect > 0) {
-        updateSave((prev) => ({
-          ...prev,
-          xp: prev.xp + bonusXp,
-          blitzCompleted: accuracy >= 0.5 ? prev.blitzCompleted + 1 : prev.blitzCompleted,
-          dailyQuizCount: accuracy >= 0.5 ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
-          dailyReviewCount: accuracy >= 0.5 ? prev.dailyReviewCount + 1 : prev.dailyReviewCount,
-          dailyRewardedRunCount: canEarnReward
-            ? prev.dailyRewardedRunCount + 1
-            : prev.dailyRewardedRunCount,
-        }));
+        const res = commitRewardedSave(
+          (prev) => ({
+            ...prev,
+            xp: prev.xp + bonusXp,
+            blitzCompleted: accuracy >= 0.5 ? prev.blitzCompleted + 1 : prev.blitzCompleted,
+            dailyQuizCount: accuracy >= 0.5 ? prev.dailyQuizCount + 1 : prev.dailyQuizCount,
+            dailyReviewCount: accuracy >= 0.5 ? prev.dailyReviewCount + 1 : prev.dailyReviewCount,
+            dailyRewardedRunCount: canEarnReward
+              ? prev.dailyRewardedRunCount + 1
+              : prev.dailyRewardedRunCount,
+          }),
+          reward,
+        );
+        if (!res.ok) {
+          blitzSettledRef.current = false;
+          return;
+        }
+        paidCoins = res.appliedDelta;
       }
-      if (reward > 0) {
-        const updated = addTownHoneyCoins(reward);
-        setCoins(updated);
-      }
-      setBlitzRewardCoins(reward);
+      setBlitzRewardCoins(paidCoins);
       setBlitzRewardXp(bonusXp);
       setBlitzRewardCapped(blitzCorrect > 0 && !underDailyCap);
       setBlitzPhase('done');
@@ -1232,7 +1321,7 @@ export function FurryGaokaoAcademyModal({
     setBlitzInstantBonus(null);
     setBlitzEliminated([]);
     setBlitzShowHint(false);
-  }, [blitzCorrect, blitzDeck.length, blitzIdx, blitzStartTs, updateSave]);
+  }, [blitzCorrect, blitzDeck.length, blitzIdx, blitzStartTs, commitRewardedSave]);
 
   const handleBlitzFifty = useCallback(() => {
     if (
@@ -1291,41 +1380,63 @@ export function FurryGaokaoAcademyModal({
       setSessionAnswered((n) => n + 1);
       if (isCorrect) setSessionCorrect((n) => n + 1);
       if (isCorrect) {
-        soundEngine.playSecretUnlock();
         const isFirstMastery = !saveRef.current.masteredQuestionIds.includes(currentWrongQ.id);
         const reward = isFirstMastery ? getFirstMasteryReward(currentWrongQ.difficulty) : null;
-        updateSave((prev) => {
-          const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
-          const canGrantRepeatXp =
-            !reward &&
-            getTodayRewardedRuns(prev) < DAILY_REWARDED_RUN_CAP &&
-            !prev.dailyReviewXpQuestionIds.includes(currentWrongQ.id);
-          const xpGain = reward ? reward.xp : canGrantRepeatXp ? 6 : 0;
-          return {
-            ...prev,
-            xp: prev.xp + xpGain,
-            dailyReviewCount: prev.dailyReviewCount + 1,
-            dailyReviewXpQuestionIds: canGrantRepeatXp
-              ? [...prev.dailyReviewXpQuestionIds, currentWrongQ.id]
-              : prev.dailyReviewXpQuestionIds,
-            wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
-            masteredQuestionIds: fresh
-              ? [...prev.masteredQuestionIds, currentWrongQ.id]
-              : prev.masteredQuestionIds,
-          };
-        });
         if (reward) {
-          const updated = addTownHoneyCoins(reward.coins);
-          setCoins(updated);
+          const res = commitRewardedSave(
+            (prev) => {
+              const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
+              return {
+                ...prev,
+                xp: prev.xp + reward.xp,
+                dailyReviewCount: prev.dailyReviewCount + 1,
+                wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
+                masteredQuestionIds: fresh
+                  ? [...prev.masteredQuestionIds, currentWrongQ.id]
+                  : prev.masteredQuestionIds,
+              };
+            },
+            reward.coins,
+          );
+          if (res.ok) {
+            soundEngine.playSecretUnlock();
+            setWrongBattleBonus(
+              res.appliedDelta > 0 ? { coins: res.appliedDelta, xp: reward.xp } : null,
+            );
+            setWrongBattleCleared((c) => c + 1);
+          } else {
+            setWrongBattleBonus(null);
+          }
+        } else {
+          soundEngine.playSecretUnlock();
+          updateSave((prev) => {
+            const fresh = !prev.masteredQuestionIds.includes(currentWrongQ.id);
+            const canGrantRepeatXp =
+              getTodayRewardedRuns(prev) < DAILY_REWARDED_RUN_CAP &&
+              !prev.dailyReviewXpQuestionIds.includes(currentWrongQ.id);
+            const xpGain = canGrantRepeatXp ? 6 : 0;
+            return {
+              ...prev,
+              xp: prev.xp + xpGain,
+              dailyReviewCount: prev.dailyReviewCount + 1,
+              dailyReviewXpQuestionIds: canGrantRepeatXp
+                ? [...prev.dailyReviewXpQuestionIds, currentWrongQ.id]
+                : prev.dailyReviewXpQuestionIds,
+              wrongQuestionIds: prev.wrongQuestionIds.filter((id) => id !== currentWrongQ.id),
+              masteredQuestionIds: fresh
+                ? [...prev.masteredQuestionIds, currentWrongQ.id]
+                : prev.masteredQuestionIds,
+            };
+          });
+          setWrongBattleBonus(null);
+          setWrongBattleCleared((c) => c + 1);
         }
-        setWrongBattleBonus(reward);
-        setWrongBattleCleared((c) => c + 1);
       } else {
         setWrongBattleBonus(null);
         soundEngine.playHurt();
       }
     },
-    [currentWrongQ, updateSave, wrongBattleSelected],
+    [commitRewardedSave, currentWrongQ, updateSave, wrongBattleSelected],
   );
 
   const handleWrongBattleNext = useCallback(() => {
@@ -1368,18 +1479,20 @@ export function FurryGaokaoAcademyModal({
       s.dailyRewardClaimedDate !== today;
     if (!canClaim) return;
 
-    // Synchronously mark daily chest claimed in saveRef BEFORE awarding coins
-    updateSave((prev) => ({
-      ...prev,
-      xp: prev.xp + DAILY_CHEST_XP,
-      dailyRewardClaimedDate: today,
-    }));
+    // Synchronously persist daily chest claim & credit wallet transactionally
+    const res = commitRewardedSave(
+      (prev) => ({
+        ...prev,
+        xp: prev.xp + DAILY_CHEST_XP,
+        dailyRewardClaimedDate: today,
+      }),
+      DAILY_CHEST_COINS,
+    );
+    if (!res.ok) return;
     soundEngine.playSecretUnlock();
-    const updated = addTownHoneyCoins(DAILY_CHEST_COINS);
-    setCoins(updated);
     koiRef.current?.victoryShower(0.5, 0.35, 44);
-    showToast(`今日打卡宝箱已领取：+${DAILY_CHEST_COINS} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
-  }, [showToast, updateSave]);
+    showToast(`今日打卡宝箱已领取：+${res.appliedDelta} 蜜罐币 · +${DAILY_CHEST_XP} XP`);
+  }, [commitRewardedSave, showToast]);
 
   // Keyboard Shortcuts (bubble phase + topmost effective-z dialog guard)
   useEffect(() => {

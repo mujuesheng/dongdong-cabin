@@ -38,9 +38,9 @@ import {
   type MapleUmbrellaArt,
 } from '../lib/mapleTownScene';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import {
@@ -133,13 +133,15 @@ function loadMapleExploreState(): MapleExploreState {
   }
 }
 
-function saveMapleExploreState(state: MapleExploreState): void {
-  if (typeof window === 'undefined') return;
+function saveMapleExploreState(state: MapleExploreState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(MAPLE_EXPLORE_KEY, JSON.stringify(state));
     window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+    return true;
   } catch {
     // ignore storage quota / private mode
+    return false;
   }
 }
 
@@ -148,15 +150,32 @@ function getMapleTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function claimDailyMapleShrineGift(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyMapleShrineGift(): {
+  status: 'claimed' | 'already' | 'failed';
+  rollback: () => void;
+} {
+  if (typeof window === 'undefined') return { status: 'failed', rollback: () => {} };
   try {
     const today = getMapleTodayKey();
-    if (window.localStorage.getItem(MAPLE_SHRINE_DAILY_KEY) === today) return false;
+    const prev = window.localStorage.getItem(MAPLE_SHRINE_DAILY_KEY);
+    if (prev === today) return { status: 'already', rollback: () => {} };
     window.localStorage.setItem(MAPLE_SHRINE_DAILY_KEY, today);
-    return true;
+    return {
+      status: 'claimed',
+      rollback: () => {
+        try {
+          if (prev === null) {
+            window.localStorage.removeItem(MAPLE_SHRINE_DAILY_KEY);
+          } else {
+            window.localStorage.setItem(MAPLE_SHRINE_DAILY_KEY, prev);
+          }
+        } catch {
+          // ignore storage cleanup errors
+        }
+      },
+    };
   } catch {
-    return false;
+    return { status: 'failed', rollback: () => {} };
   }
 }
 
@@ -487,12 +506,29 @@ export function PixelMapleTown({
         visited: nextVisited,
         rewarded: prev.rewarded || justCompleted,
       };
+      if (!saveMapleExploreState(nextState)) {
+        exploreStateRef.current = prev;
+        setExploreState(prev);
+        if (justCompleted) {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，赤枫镇探索圆满奖励未能写入存档，请先清理浏览器存储后重试。');
+        }
+        return;
+      }
       exploreStateRef.current = nextState;
-      saveMapleExploreState(nextState);
       setExploreState(nextState);
       if (justCompleted) {
-        const nextCoins = addTownHoneyCoins(20);
-        setCoins(nextCoins);
+        const credit = tryAddTownHoneyCoins(20, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          exploreStateRef.current = prev;
+          setExploreState(prev);
+          saveMapleExploreState(prev);
+          setCoins(credit.coins);
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，赤枫镇探索圆满 +20 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+          return;
+        }
+        setCoins(credit.coins);
         soundEngine.playSecretUnlock();
         const av = avatarRef.current;
         vfxRef.current.spawnFeedbackPill(av.x, av.y - 34, '★ 赤枫镇探索圆满！+20 蜜罐币', '#fde047');
@@ -617,6 +653,15 @@ export function PixelMapleTown({
     const onCoinsChanged = () => {
       setCoins(getTownHoneyCoins());
       setMapleParadeCleared(isMapleParadeCleared());
+      const nextExplore = loadMapleExploreState();
+      exploreStateRef.current = nextExplore;
+      setExploreState((prev) =>
+        prev.rewarded === nextExplore.rewarded &&
+        prev.visited.length === nextExplore.visited.length &&
+        prev.visited.every((id, idx) => id === nextExplore.visited[idx])
+          ? prev
+          : nextExplore
+      );
     };
     const syncGameSettings = () => {
       weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
@@ -737,7 +782,7 @@ export function PixelMapleTown({
         // 古社绘马祈愿架: gentle wind-chime SFX + autumn fortune + once-per-day +8 蜜罐币 maple leaf fortune!
         soundEngine.playBellChime();
         emaWishAtRef.current = now;
-        const claimedDailyMaple = claimDailyMapleShrineGift();
+        const dailyClaim = claimDailyMapleShrineGift();
         startPlayerAction({
           kind: 'bell_ring',
           x: 476,
@@ -748,16 +793,29 @@ export function PixelMapleTown({
           label: '挂上心愿绘马祈福中',
           propId: 'emaRack',
         });
-        vfxRef.current.spawnBellWave(476, 218, '挂上心愿绘马！好运常伴');
-        vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
         const wish = MAPLE_EMA_WISHES[Math.floor(Math.random() * MAPLE_EMA_WISHES.length)];
-        if (claimedDailyMaple) {
-          const nextCoins = addTownHoneyCoins(8);
-          setCoins(nextCoins);
+        if (dailyClaim.status === 'claimed') {
+          const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            dailyClaim.rollback();
+            setCoins(credit.coins);
+            soundEngine.playHurt();
+            showToast('本地存储空间不足，今日赤枫落叶签赠礼 +8 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+            recordMapleExploreSpot('emaRack');
+            return;
+          }
+          setCoins(credit.coins);
+          vfxRef.current.spawnBellWave(476, 218, '挂上心愿绘马！好运常伴');
+          vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
           vfxRef.current.spawnFeedbackPill(476, 196, '赤枫祈愿赠礼 +8 蜜罐币！', '#fde047');
           koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 26, withPaw: true });
           showToast(`✦ ${wish}（今日赤枫落叶签赠礼 +8 蜜罐币！）`);
+        } else if (dailyClaim.status === 'failed') {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，无法记录今日赤枫落叶签赠礼状态，请先清理浏览器存储后重试。');
         } else {
+          vfxRef.current.spawnBellWave(476, 218, '挂上心愿绘马！好运常伴');
+          vfxRef.current.spawnSparkBurst(476, 212, '#fde047', 16);
           koiRef.current?.burst(0.74, 0.58, '#fde047', { count: 22 });
           showToast(`✦ ${wish}`);
         }
@@ -1408,7 +1466,9 @@ export function PixelMapleTown({
                     }
                   } else if (pendingNpcRef.current === 'fox_miko') {
                     pendingNpcRef.current = null;
-                    openFoxMikoDialogRef.current();
+                    if (Math.hypot(av.x - 518, av.y - 282) < 95) {
+                      openFoxMikoDialogRef.current();
+                    }
                   } else if (pendingCameoRef.current) {
                     const cameo = pendingCameoRef.current;
                     pendingCameoRef.current = null;
@@ -1502,6 +1562,7 @@ export function PixelMapleTown({
           // 1. Backdrop autumn sky, rising sky lanterns, hills, koi stream + stepped ripples, drum bridge back & buildings
           const reducedMotion = isPixelcoreReducedMotion();
           const tSec = now / 1000;
+          const fxSec = reducedMotion ? 0 : tSec;
           renderMapleTownScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
@@ -1520,14 +1581,14 @@ export function PixelMapleTown({
             {
               y: 260,
               draw: () => {
-                drawNPC_RaccoonArtisan(ctx, 418, 260, tSec);
+                drawNPC_RaccoonArtisan(ctx, 418, 260, fxSec);
               },
             },
             // Exclusive NPC #1: 赤狐巫女「绯樱」 standing beside the Grand Vermilion Torii
             {
               y: 266,
               draw: () => {
-                drawNPC_FoxMiko(ctx, 520, 266, tSec, skyModeRef.current);
+                drawNPC_FoxMiko(ctx, 520, 266, fxSec, skyModeRef.current);
               },
             },
             // Wooden stool beside Taiyaki & Matcha Stall
@@ -1542,7 +1603,7 @@ export function PixelMapleTown({
             // Front vermilion drum bridge railing (players crossing at y=274..300 stand authentically behind!)
             {
               y: 303,
-              draw: () => drawMapleBridgeFrontRail(ctx, tSec, skyModeRef.current),
+              draw: () => drawMapleBridgeFrontRail(ctx, fxSec, skyModeRef.current),
             },
             // Red-cloth Chaya Maple Viewing Bench beside the koi bridge
             {

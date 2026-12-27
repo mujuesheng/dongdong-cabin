@@ -4830,18 +4830,18 @@ export function renderMapleTownScene(
   beginHiRes(ctx);
 
   // 1. Native 1280×720 Bayer-Dithered Autumn Sky, Sculpted Clouds, Sun/Moon & Rising Sky Lanterns
-  drawAutumnSkyAndLanterns(ctx, t, skyMode);
+  drawAutumnSkyAndLanterns(ctx, fxT, skyMode);
 
   // 2. Faceted Autumn Mountains, Distant 5-Tier Wooden Pagoda & Crimson/Gold Treeline Silhouette
-  drawAutumnHillsAndTreeline(ctx, t, skyMode);
+  drawAutumnHillsAndTreeline(ctx, fxT, skyMode);
 
   // 3. Far drifting maple leaves behind trees & curved roofs
   if (loadGameSettings().weatherParticlesEnabled) {
-    drawFarMapleLeavesLayer(ctx, t);
+    drawFarMapleLeavesLayer(ctx, fxT);
   }
 
   // 4. Continuous Mossy Flagstone Street, Koi Stream, Animated Pixel Koi & Vermilion Drum Bridge Back
-  drawTerrainStreamAndBridgeBack(ctx, t, skyMode);
+  drawTerrainStreamAndBridgeBack(ctx, fxT, skyMode);
 
   // 4b. Stepped pixel koi creek ripples right over the stream plate & strictly before trees/lanterns
   endHiRes(ctx);
@@ -4860,7 +4860,7 @@ export function renderMapleTownScene(
     [1246, 416, 1.08, 6.8, 'crimson'],
   ];
   for (const [mx, my, sc, sd, vr] of bgMaples) {
-    drawAutumnMapleTreeHiRes(ctx, mx, my, sc, t, sd, skyMode, vr);
+    drawAutumnMapleTreeHiRes(ctx, mx, my, sc, fxT, sd, skyMode, vr);
   }
 
   // 6. Hand-Crafted 1280×720 Eastern Autumn Town Buildings & Sacred Landmarks
@@ -4871,7 +4871,7 @@ export function renderMapleTownScene(
   drawLanternParadeToriiGate(ctx, fxT, skyMode, hoveredId === 'lanternParadeGate', mapleParadeCleared);
 
   // 7. Overhead Swaying Crimson Paper Lantern Garlands
-  drawLanternGarlands(ctx, t, skyMode);
+  drawLanternGarlands(ctx, fxT, skyMode);
 
   // 8. Warm Glowing Carved Stone Tōrō Garden Lanterns Lining the Flagstone Street!
   const toroSpots: readonly [number, number, number][] = [
@@ -4881,7 +4881,7 @@ export function renderMapleTownScene(
   ];
   for (let i = 0; i < toroSpots.length; i++) {
     const [lx, ly, sc] = toroSpots[i]!;
-    drawHiResStoneToro(ctx, lx, ly, sc, t, skyMode, i * 19 + 5);
+    drawHiResStoneToro(ctx, lx, ly, sc, fxT, skyMode, i * 19 + 5);
   }
 
   endHiRes(ctx);

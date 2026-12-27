@@ -27,6 +27,7 @@ import { drawNb3Sprite } from './nb3SpriteEngine';
 import { drawPetSpeechBubble } from './petEmotes';
 import { drawPlayerEmote, type ActivePlayerEmote } from './playerEmotes';
 import { getEquippedTrainSkin } from './anomalyTrainData';
+import { loadGameSettings } from './gameSettings';
 import {
   applyPixelcoreSceneLighting,
   isPixelcoreReducedMotion,
@@ -564,7 +565,7 @@ export function recordBeachcombFind(treasureId: string): {
 export function recordSeasideFishCatch(
   fishId: string,
   sizeCm: number
-): { save: SeasideSaveState; isNew: boolean; isRecord: boolean } {
+): { save: SeasideSaveState; saved: boolean; isNew: boolean; isRecord: boolean } {
   const cur = loadSeasideSave();
   const prev = cur.caughtFish[fishId];
   const rounded = Math.max(1, Math.round(sizeCm));
@@ -581,11 +582,15 @@ export function recordSeasideFishCatch(
     },
     totalCatches: cur.totalCatches + 1,
   };
-  saveSeasideSave(next);
-  return { save: next, isNew, isRecord };
+  if (!saveSeasideSave(next)) {
+    return { save: cur, saved: false, isNew: false, isRecord: false };
+  }
+  return { save: next, saved: true, isNew, isRecord };
 }
 
-export function recordDailySeasideWish(fortune: string): { save: SeasideSaveState; rewarded: boolean } {
+export function recordDailySeasideWish(
+  fortune: string
+): { save: SeasideSaveState; saved: boolean; rewarded: boolean } {
   const cur = loadSeasideSave();
   const today = getSeasideTodayKey();
   const rewarded = cur.lastWishDate !== today;
@@ -595,13 +600,14 @@ export function recordDailySeasideWish(fortune: string): { save: SeasideSaveStat
     lastWishFortune: fortune,
   };
   if (!saveSeasideSave(next)) {
-    return { save: cur, rewarded: false };
+    return { save: cur, saved: false, rewarded: false };
   }
-  return { save: next, rewarded };
+  return { save: next, saved: true, rewarded };
 }
 
 export function recordCafeTreat(dishId: string): {
   save: SeasideSaveState;
+  saved: boolean;
   rewarded: boolean;
   remainingRewardedToday: number;
 } {
@@ -622,12 +628,14 @@ export function recordCafeTreat(dishId: string): {
   if (!saveSeasideSave(next)) {
     return {
       save: cur,
+      saved: false,
       rewarded: false,
       remainingRewardedToday: Math.max(0, SEASIDE_CAFE_MAX_REWARDED_PER_DAY - countToday),
     };
   }
   return {
     save: next,
+    saved: true,
     rewarded,
     remainingRewardedToday: Math.max(0, SEASIDE_CAFE_MAX_REWARDED_PER_DAY - nextCount),
   };
@@ -4311,6 +4319,7 @@ function drawSeagullsAndSeasonParticles(
   }
 
   // Seasonal atmospheric particles
+  if (!loadGameSettings().weatherParticlesEnabled) return;
   if (season === 'spring') {
     for (let i = 0; i < 20; i++) {
       const px = ((hash2d(i, 401) * SEASIDE_W + t * (14 + (i % 4) * 3)) % (SEASIDE_W + 20)) - 10;
@@ -4593,11 +4602,11 @@ export function renderSeasideTownScene(ctx: CanvasRenderingContext2D, state: Sea
   const actors: Array<{ y: number; draw: () => void }> = [
     {
       y: 294,
-      draw: () => drawNPC_SurfShiba(ctx, 174, 294, t),
+      draw: () => drawNPC_SurfShiba(ctx, 174, 294, fxT),
     },
     {
       y: 290,
-      draw: () => drawNPC_BabySeal(ctx, 234, 290, t),
+      draw: () => drawNPC_BabySeal(ctx, 234, 290, fxT),
     },
   ];
   if (state.playerX > -100) {

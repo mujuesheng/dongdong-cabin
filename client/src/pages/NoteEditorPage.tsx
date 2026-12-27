@@ -45,6 +45,7 @@ export function NoteEditorPage() {
   const [savedSnapshot, setSavedSnapshot] = useState<EditorSnapshot>(EMPTY_NEW_SNAPSHOT);
   const [saving, setSaving] = useState(false);
   const [uploadingInlineImage, setUploadingInlineImage] = useState(false);
+  const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [loadingNote, setLoadingNote] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -446,12 +447,19 @@ export function NoteEditorPage() {
             </label>
 
             {isEdit && id && (
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              <label
+                className={`inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 ${
+                  uploadingAttachments
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                }`}
+              >
                 <Paperclip className="h-3.5 w-3.5" />
-                挂接附件
+                {uploadingAttachments ? '上传中...' : '挂接附件'}
                 <input
                   type="file"
                   multiple
+                  disabled={uploadingAttachments}
                   className="hidden"
                   onChange={async (e) => {
                     const files = Array.from(e.target.files || []);
@@ -459,6 +467,7 @@ export function NoteEditorPage() {
                     if (!files.length || uploadingAttachmentsRef.current) return;
                     const session = editorSessionRef.current;
                     uploadingAttachmentsRef.current = true;
+                    setUploadingAttachments(true);
                     try {
                       await api.uploadResources(files, {
                         note_id: Number(id),
@@ -474,6 +483,9 @@ export function NoteEditorPage() {
                       notify('附件上传失败', 'error');
                     } finally {
                       uploadingAttachmentsRef.current = false;
+                      if (mountedRef.current) {
+                        setUploadingAttachments(false);
+                      }
                     }
                   }}
                 />

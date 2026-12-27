@@ -26,7 +26,7 @@ import {
   updateKoiParticles,
   type KoiParticle,
 } from '../lib/koiParticleEngine';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine } from '../lib/worldBgm';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
@@ -345,6 +345,7 @@ interface RunResults {
   baseCoins: number;
   bonusCoins: number;
   totalCoinsEarned: number;
+  creditFailed?: boolean;
 }
 
 interface LiveHudSnapshot {
@@ -1043,6 +1044,7 @@ class RhythmAudioController {
   private noiseBuffer: AudioBuffer | null = null;
   private songStartAudioTime = 0;
   private needsClockSync = false;
+  private paused = false;
   private muted = false;
 
   private isExternallyMuted(st: ReturnType<typeof worldBgmEngine.getStatus>): boolean {
@@ -1089,6 +1091,7 @@ class RhythmAudioController {
     this.ctx = ctx;
     this.masterGain = master;
     this.noiseBuffer = buffer;
+    this.paused = false;
     this.needsClockSync = ctx.state !== 'running';
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -1114,13 +1117,23 @@ class RhythmAudioController {
   }
 
   public pause(): void {
+    this.paused = true;
     this.needsClockSync = true;
-    if (this.ctx && this.ctx.state === 'running') {
-      this.ctx.suspend().catch(() => {});
+    const ctx = this.ctx;
+    if (ctx && ctx.state === 'running') {
+      ctx
+        .suspend()
+        .then(() => {
+          if (!this.paused && this.ctx === ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+        })
+        .catch(() => {});
     }
   }
 
   public resume(currentSongTimeMs?: number): void {
+    this.paused = false;
     this.needsClockSync = true;
     if (
       this.ctx &&
@@ -1137,8 +1150,15 @@ class RhythmAudioController {
   }
 
   public getSongTimeMs(fallbackSongTimeMs?: number): number | null {
-    if (!this.ctx || this.ctx.state !== 'running') {
+    if (!this.ctx) {
       this.needsClockSync = true;
+      return null;
+    }
+    if (this.ctx.state !== 'running') {
+      this.needsClockSync = true;
+      if (!this.paused && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
       return null;
     }
     if (this.needsClockSync) {
@@ -1378,6 +1398,7 @@ class RhythmAudioController {
   }
 
   public dispose(): void {
+    this.paused = false;
     if (this.ctx) {
       const old = this.ctx;
       this.ctx = null;
@@ -2416,11 +2437,20 @@ export function FurryRhythmModal({
       const rankBonus = rank === 'S' ? 15 : rank === 'A' ? 8 : 0;
       const fcBonus = isFullCombo ? 12 : 0;
       const bonusCoins = hitCount === 0 ? 0 : rankBonus + fcBonus;
-      const totalCoinsEarned = baseCoins + bonusCoins;
+      const plannedCoins = baseCoins + bonusCoins;
+      let totalCoinsEarned = 0;
+      let creditFailed = false;
 
-      if (totalCoinsEarned > 0) {
-        const updatedWallet = addTownHoneyCoins(totalCoinsEarned);
-        setHoneyCoins(updatedWallet);
+      if (plannedCoins > 0) {
+        const credit = tryAddTownHoneyCoins(plannedCoins);
+        if (credit.ok) {
+          totalCoinsEarned = credit.appliedDelta;
+          setHoneyCoins(credit.coins);
+        } else {
+          creditFailed = true;
+          totalCoinsEarned = 0;
+          setHoneyCoins(credit.coins);
+        }
       } else {
         setHoneyCoins(getTownHoneyCoins());
       }
@@ -2466,9 +2496,10 @@ export function FurryRhythmModal({
         totalNotes,
         isFullCombo,
         isNewBest,
-        baseCoins,
-        bonusCoins,
+        baseCoins: creditFailed ? 0 : baseCoins,
+        bonusCoins: creditFailed ? 0 : bonusCoins,
         totalCoinsEarned,
+        creditFailed,
       });
       syncHudFromRuntime(rt);
     },
@@ -2691,6 +2722,8 @@ export function FurryRhythmModal({
   const handleLanePress = useCallback(
     (lane: LaneIndex) => {
       const rt = runtimeRef.current;
+      if (rt.phase !== 'playing') return;
+
       rt.laneDown[lane] = true;
       rt.laneFlash[lane] = Math.max(rt.laneFlash[lane], 0.55);
       setActivePadVisual((prev) => {
@@ -2700,10 +2733,10 @@ export function FurryRhythmModal({
         return next;
       });
 
-      if (rt.phase !== 'playing') return;
-
-      // Find earliest unjudged note in this lane within the hit window (applying audio latency offset)
-      const judgeTimeMs = rt.songTimeMs - rt.audioOffsetMs;
+      // Find earliest unjudged note in this lane within the hit window (live song clock + audio latency offset)
+      const fallbackMs = performance.now() - fallbackStartPerfRef.current;
+      const liveSongTimeMs = audioRef.current?.getSongTimeMs(fallbackMs) ?? fallbackMs;
+      const judgeTimeMs = liveSongTimeMs - rt.audioOffsetMs;
       let candidate: BeatNote | null = null;
       let bestAbsDelta = Infinity;
       let bestSignedDelta = 0;
@@ -2923,6 +2956,34 @@ export function FurryRhythmModal({
     });
   }, [open]);
 
+  // Reload wallet & records and reset cleanly to song-select on save-slot switch
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      pointerReleaseTimersRef.current.forEach((tid) => window.clearTimeout(tid));
+      pointerReleaseTimersRef.current.clear();
+      stopAudioEngine();
+      releaseRhythmBgmLock();
+      pausedAtPerfRef.current = 0;
+      pausedRenderNowRef.current = 0;
+      setActivePadVisual([false, false, false, false]);
+      const nextOffset = loadAudioOffsetMs();
+      setAudioOffsetMs(nextOffset);
+      audioOffsetMsRef.current = nextOffset;
+      setHoneyCoins(getTownHoneyCoins());
+      setBestRecords(loadBestRecords());
+      setResults(null);
+      const songDef = SONGS.find((s) => s.id === selectedSongIdRef.current) ?? SONGS[0];
+      const previewRt = createInitialRuntime(songDef, 'select', nextOffset);
+      runtimeRef.current = previewRt;
+      syncHudFromRuntime(previewRt);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, releaseRhythmBgmLock, stopAudioEngine, syncHudFromRuntime]);
+
   // Update preview backdrop when changing selected song on the select screen
   useEffect(() => {
     if (!open) return;
@@ -3064,10 +3125,8 @@ export function FurryRhythmModal({
       }
 
       const lane = keyToLane(e.code, e.key);
-      if (lane !== null) {
-        if (runtimeRef.current.phase === 'playing') {
-          e.preventDefault();
-        }
+      if (lane !== null && runtimeRef.current.phase === 'playing') {
+        e.preventDefault();
         if (!e.repeat) {
           handleLanePress(lane);
         }
@@ -3752,18 +3811,30 @@ export function FurryRhythmModal({
                     </div>
                   </div>
 
-                  {results.totalCoinsEarned > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-1 text-center text-[11px] text-amber-200/90">
-                      <span>通关奖励 +{results.baseCoins}</span>
-                      <PixelUiIcon name="honey" size={12} />
-                      {results.bonusCoins > 0 && (
-                        <>
-                          <span>· 评级/全连额外奖励 +{results.bonusCoins}</span>
-                          <PixelUiIcon name="honey" size={12} />
-                        </>
-                      )}
-                      <span>（已自动存入小镇钱包）</span>
+                  {results.creditFailed ? (
+                    <div className="mt-2 border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-center text-[11px] font-bold text-rose-200">
+                      × 账本存储写入失败，本局蜜罐币暂未入账，请释放存储空间后重试。
                     </div>
+                  ) : (
+                    results.totalCoinsEarned > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1 text-center text-[11px] text-amber-200/90">
+                        <span>通关奖励 +{results.baseCoins}</span>
+                        <PixelUiIcon name="honey" size={12} />
+                        {results.bonusCoins > 0 && (
+                          <>
+                            <span>· 评级/全连额外奖励 +{results.bonusCoins}</span>
+                            <PixelUiIcon name="honey" size={12} />
+                          </>
+                        )}
+                        {results.totalCoinsEarned > results.baseCoins + results.bonusCoins && (
+                          <>
+                            <span>· 加成后实得 +{results.totalCoinsEarned}</span>
+                            <PixelUiIcon name="honey" size={12} />
+                          </>
+                        )}
+                        <span>（已自动存入小镇钱包）</span>
+                      </div>
+                    )
                   )}
 
                   {/* Actions */}

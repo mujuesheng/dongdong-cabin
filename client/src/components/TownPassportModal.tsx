@@ -1087,7 +1087,7 @@ export function TownPassportModal({
             }}
             className="no-scrollbar touch-pan-x-smooth flex shrink-0 flex-row flex-nowrap gap-1 overflow-x-auto border-b border-[#dfd6c5] bg-[#f1eadc] px-2.5 py-1.5 lg:w-[192px] lg:flex-col lg:justify-between lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:p-3 [[data-px-fullscreen=true]_&]:lg:w-[216px] [[data-px-fullscreen=true]_&]:lg:p-3.5"
           >
-            <div className="flex w-max flex-row flex-nowrap gap-1 lg:w-full lg:flex-col lg:gap-0.5">
+            <div className="flex w-max flex-row flex-nowrap gap-1.5 lg:w-full lg:flex-col lg:gap-1.5">
               <div className="hidden px-2 pt-0.5 pb-1 text-[11px] font-semibold tracking-wider text-[#786c5c] lg:block">
                 剧情手账
               </div>
@@ -1155,17 +1155,14 @@ export function TownPassportModal({
                     role="tab"
                     aria-selected={isSelected}
                     tabIndex={isSelected ? 0 : -1}
+                    data-active={isSelected ? 'true' : 'false'}
                     onClick={(e) => {
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                       setStorySubTab(item.sub);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
-                      isSelected
-                        ? 'border-[#1e6b52] bg-[#fffdf8] font-semibold text-[#175440]'
-                        : 'border-transparent bg-transparent font-medium text-[#5c5346] hover:bg-[#e7dfd0] hover:text-[#1f1b16]'
-                    }`}
+                    className="px-tab shrink-0 !justify-between gap-1.5 !px-2.5 !py-1.5 text-left text-xs lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1176,8 +1173,8 @@ export function TownPassportModal({
                         item.highlight
                           ? 'bg-[#b83b3b] px-1.5 py-0.5 text-[#faf6ee]'
                           : isSelected
-                            ? 'text-[#1e6b52]'
-                            : 'text-[#786c5c]'
+                            ? 'text-[#381e0c]'
+                            : 'text-[#fde5a0]/90'
                       }`}
                     >
                       {item.count}
@@ -1217,16 +1214,13 @@ export function TownPassportModal({
                     role="tab"
                     aria-selected={isSelected}
                     tabIndex={isSelected ? 0 : -1}
+                    data-active={isSelected ? 'true' : 'false'}
                     onClick={(e) => {
                       soundEngine.playPageTurn();
                       setActiveTab(item.tab);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
-                    className={`flex shrink-0 cursor-pointer items-center justify-between gap-1.5 border-b-2 px-2.5 py-1.5 text-left text-xs transition-colors lg:w-full lg:border-b-0 lg:border-l-[3px] lg:px-2.5 lg:py-2 ${
-                      isSelected
-                        ? 'border-[#1e6b52] bg-[#fffdf8] font-semibold text-[#175440]'
-                        : 'border-transparent bg-transparent font-medium text-[#5c5346] hover:bg-[#e7dfd0] hover:text-[#1f1b16]'
-                    }`}
+                    className="px-tab shrink-0 !justify-between gap-1.5 !px-2.5 !py-1.5 text-left text-xs lg:w-full lg:!py-2"
                   >
                     <span className="inline-flex items-center gap-1.5 whitespace-nowrap lg:min-w-0">
                       <PixelUiIcon name={item.icon} size={13} className="shrink-0" />
@@ -1234,7 +1228,7 @@ export function TownPassportModal({
                     </span>
                     <span
                       className={`shrink-0 font-mono text-[11px] font-semibold tabular-nums ${
-                        isSelected ? 'text-[#1e6b52]' : 'text-[#786c5c]'
+                        isSelected ? 'text-[#381e0c]' : 'text-[#fde5a0]/90'
                       }`}
                     >
                       {item.count}

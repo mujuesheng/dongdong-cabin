@@ -962,7 +962,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
         >
           <div className="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[336px_minmax(0,1fr)] group-data-[px-fullscreen=true]/modal:gap-4 group-data-[px-fullscreen=true]/modal:lg:grid-cols-[364px_minmax(0,1fr)]">
             {/* ==================== Left Column: Compact Postcard Composer ==================== */}
-            <div className="lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
+            <div className="pt-2 lg:min-h-0 lg:overflow-y-auto lg:pt-2.5 lg:pr-1">
               <form
                 onSubmit={handleSubmit}
                 className="relative border-[3px] p-3"
@@ -1306,7 +1306,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
               </div>
 
               {/* Scrollable Postcard Gallery */}
-              <div className="min-h-0 flex-1 pt-1.5 lg:overflow-y-auto lg:pr-1">
+              <div className="min-h-0 flex-1 pt-3.5 lg:overflow-y-auto lg:pr-2">
                 {loading && entries.length === 0 ? (
                   <div className="px-card flex flex-col items-center justify-center py-10 text-[var(--px-muted)]">
                     <PixelUiIcon name="clock" size={24} className="mb-2 animate-pulse" />
@@ -1391,7 +1391,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                           {/* Freshly Pinned Ribbon */}
                           {isFresh && (
-                            <span className="px-badge absolute -right-1.5 -top-2.5 border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
+                            <span className="px-badge absolute -top-2 right-1 border-[#2a170b] bg-[#fde047] text-[10px] text-[#3b210e]">
                               <PixelUiIcon name="sparkle" size={10} />
                               <span>刚钉上！</span>
                             </span>

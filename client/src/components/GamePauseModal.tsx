@@ -924,9 +924,7 @@ export function GamePauseModal({
                   setConfirmDeleteSlot(null);
                   setView(tab.id);
                 }}
-                className={`px-btn justify-center !min-h-[28px] !px-1.5 text-[11px] ${
-                  active ? 'px-btn-accent' : ''
-                }`}
+                className="px-tab justify-center !px-1.5 !py-1.5 text-[11px]"
               >
                 <PixelUiIcon name={tab.icon} size={13} />
                 <span className="truncate">{tab.label}</span>

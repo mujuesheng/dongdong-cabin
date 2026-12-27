@@ -843,6 +843,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       season,
       timeMs: s.timeMs,
       reducedMotion: s.reducedMotion,
+      weatherParticlesEnabled,
     });
     return;
   }
@@ -853,6 +854,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
       season,
       timeMs: s.timeMs,
       reducedMotion: s.reducedMotion,
+      weatherParticlesEnabled,
     });
     return;
   }
@@ -871,7 +873,7 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
     for (let i = 0; i < 36; i++) {
       const sx = Math.floor(hash2d(i, 1) * WORLD_W);
       const sy = Math.floor(hash2d(i, 2) * 110);
-      const blink = Math.sin(s.timeMs / 480 + i * 1.7) > 0.1;
+      const blink = Math.sin(fxTimeMs / 480 + i * 1.7) > 0.1;
       if (blink) {
         px(ctx, sx, sy, i % 4 === 0 ? '#fef08a' : '#ffffff');
         if (i % 5 === 0) {
@@ -925,23 +927,23 @@ export function renderOutdoorScene(ctx: CanvasRenderingContext2D, s: OutdoorRend
 
   // Drifting Shaded Hi-Res Pixel Clouds (integer-snapped)
   const cAlpha = s.skyMode === 'night' ? 0.22 : 0.92;
-  const c1 = Math.round(((s.timeMs * 0.008) % (WORLD_W + 120)) - 60);
-  const c2 = Math.round(((s.timeMs * 0.005 + 340) % (WORLD_W + 120)) - 60);
+  const c1 = Math.round(((fxTimeMs * 0.008) % (WORLD_W + 120)) - 60);
+  const c2 = Math.round(((fxTimeMs * 0.005 + 340) % (WORLD_W + 120)) - 60);
   drawShadedCloud(ctx, c1, 44, 1.3, cAlpha);
   drawShadedCloud(ctx, c2, 74, 1.0, cAlpha * 0.9);
 
   // 2. Native 1280×720 Painterly Mountains, Seasonal Foothills, Meadow & Cobblestone Footpath
-  drawHiResOutdoorBackdrop(ctx, s.skyMode, pal, s.timeMs, season);
+  drawHiResOutdoorBackdrop(ctx, s.skyMode, pal, fxTimeMs, season);
 
   // 3. Native 1280×720 Zone-Specific Hi-Res Pixel Architecture & Props
   if (s.zone === 'yard') {
-    drawHiResYardScene(ctx, pal, s.siteTitle, s.hovered, s.timeMs, season);
+    drawHiResYardScene(ctx, pal, s.siteTitle, s.hovered, fxTimeMs, season);
   } else if (s.zone === 'farm') {
-    drawHiResFarmScene(ctx, s.crops, s.timeMs, Boolean(s.autoManaged), season);
+    drawHiResFarmScene(ctx, s.crops, fxTimeMs, Boolean(s.autoManaged), season);
   } else if (s.zone === 'pond') {
-    drawHiResPondScene(ctx, pal, s.fishing, s.timeMs, season);
+    drawHiResPondScene(ctx, pal, s.fishing, fxTimeMs, season);
   } else if (s.zone === 'station') {
-    drawHiResStationScene(ctx, pal, s.trainProgress, s.timeMs, season, s.skyMode, Boolean(s.trainDocked));
+    drawHiResStationScene(ctx, pal, s.trainProgress, fxTimeMs, season, s.skyMode, Boolean(s.trainDocked));
   }
 
   // 4. Ambient sky tint + crisp golden-hour rim warmth, evening lantern pools & layered seasonal weather particles

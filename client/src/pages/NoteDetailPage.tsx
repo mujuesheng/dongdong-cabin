@@ -359,7 +359,9 @@ const StudyMarkdownRenderer = React.memo(function StudyMarkdownRenderer({
                     decodedId = rawId;
                   }
                   const targetEl =
-                    document.getElementById(decodedId) || document.getElementById(rawId);
+                    document.getElementById(decodedId) ||
+                    document.getElementById(rawId) ||
+                    document.getElementById(slugifyHeading(decodedId));
                   targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
                 {...props}
@@ -549,7 +551,7 @@ export function NoteDetailPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileDrawerOpen, previewResource, previewImage]);
 
-  const handleTocClick = useCallback((e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
+  const handleTocClick = useCallback((e: React.MouseEvent<HTMLButtonElement>, targetId: string) => {
     e.preventDefault();
     const el = document.getElementById(targetId);
     if (el) {
@@ -752,11 +754,11 @@ export function NoteDetailPage() {
                   {headings.map((h) => {
                     const isActive = activeHeadingId === h.id;
                     return (
-                      <a
+                      <button
                         key={h.id}
-                        href={`#${h.id}`}
+                        type="button"
                         onClick={(e) => handleTocClick(e, h.id)}
-                        className={`block truncate rounded-md py-1.5 transition-colors ${
+                        className={`block w-full truncate rounded-md py-1.5 text-left transition-colors ${
                           h.level === 1
                             ? 'px-2.5 font-semibold'
                             : h.level === 2
@@ -769,7 +771,7 @@ export function NoteDetailPage() {
                         }`}
                       >
                         {h.text}
-                      </a>
+                      </button>
                     );
                   })}
                 </nav>
@@ -972,12 +974,12 @@ export function NoteDetailPage() {
                     {headings.map((h) => {
                       const isActive = activeHeadingId === h.id;
                       return (
-                        <a
+                        <button
                           key={h.id}
-                          href={`#${h.id}`}
+                          type="button"
                           onClick={(e) => handleTocClick(e, h.id)}
                           title={h.text}
-                          className={`block truncate rounded-r-md border-l-2 py-1.5 transition-all ${
+                          className={`block w-full truncate rounded-r-md border-l-2 py-1.5 text-left transition-all ${
                             h.level === 1
                               ? 'px-2.5 font-semibold'
                               : h.level === 2
@@ -990,7 +992,7 @@ export function NoteDetailPage() {
                           }`}
                         >
                           {h.text}
-                        </a>
+                        </button>
                       );
                     })}
                   </nav>
@@ -1097,11 +1099,11 @@ export function NoteDetailPage() {
                 {headings.map((h) => {
                   const isActive = activeHeadingId === h.id;
                   return (
-                    <a
+                    <button
                       key={h.id}
-                      href={`#${h.id}`}
+                      type="button"
                       onClick={(e) => handleTocClick(e, h.id)}
-                      className={`flex min-h-[42px] items-center rounded-xl border-l-2 py-2 transition-colors ${
+                      className={`flex min-h-[42px] w-full items-center rounded-xl border-l-2 py-2 text-left transition-colors ${
                         h.level === 1
                           ? 'px-3 font-bold'
                           : h.level === 2
@@ -1114,7 +1116,7 @@ export function NoteDetailPage() {
                       }`}
                     >
                       <span className="truncate">{h.text}</span>
-                    </a>
+                    </button>
                   );
                 })}
               </nav>

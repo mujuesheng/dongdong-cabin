@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CharacterConfig } from '../lib/character';
-import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1220,6 +1220,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   const winPayoutRef = useRef(0);
   const phaseRef = useRef<GamePhase>(phase);
   const seatsRef = useRef<SeatState[]>(seats);
+  const currentTurnRef = useRef<number>(currentTurn);
   const lastPlayRef = useRef<TablePlay | null>(lastPlay);
   const targetRankRef = useRef<TargetRank>(targetRank);
   const roundNumberRef = useRef<number>(roundNumber);
@@ -1235,6 +1236,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   }, []);
 
   seatsRef.current = seats;
+  currentTurnRef.current = currentTurn;
   lastPlayRef.current = lastPlay;
   targetRankRef.current = targetRank;
   roundNumberRef.current = roundNumber;
@@ -1293,11 +1295,50 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       matchStatsRecordedRef.current = false;
       entryCostPaidRef.current = 0;
       winPayoutRef.current = 0;
+      currentTurnRef.current = 0;
     } else {
       setConfirmExitTarget(null);
       clearAllTimers();
       matchTokenRef.current += 1;
     }
+  }, [open, clearAllTimers, setPhaseSync]);
+
+  // Reload wallet & career stats and reset active match cleanly on save-slot switch
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      clearAllTimers();
+      matchTokenRef.current += 1;
+      winSettledRef.current = false;
+      matchStatsRecordedRef.current = false;
+      entryCostPaidRef.current = 0;
+      winPayoutRef.current = 0;
+      seatsRef.current = [];
+      lastPlayRef.current = null;
+      currentTurnRef.current = 0;
+      setCoins(getTownHoneyCoins());
+      setCareerStats(loadLiarsBarStats());
+      setSessionWins(0);
+      setSessionProfit(0);
+      setPhaseSync('lobby');
+      setShowRules(false);
+      setConfirmExitTarget(null);
+      setChallengeState(null);
+      setRouletteState(null);
+      setIsAutoResolving(false);
+      setSelectedCardIds([]);
+      setSeats([]);
+      setLastPlay(null);
+      setCurrentTurn(0);
+      setTableHistory([]);
+      setMatchWinnerIdx(null);
+      setRewardJustWon(0);
+      setTableNotice('已切换存档槽位，已返回牌桌大厅并刷新账本与战绩！');
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
   }, [open, clearAllTimers, setPhaseSync]);
 
   // Cleanup on unmount
@@ -1438,6 +1479,13 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       const resolvedStarter = dealtSeats[starterIdx]?.eliminated
         ? getNextAliveSeat(dealtSeats, starterIdx)
         : starterIdx;
+
+      seatsRef.current = dealtSeats;
+      lastPlayRef.current = null;
+      targetRankRef.current = nextTarget;
+      roundNumberRef.current = nextRoundNum;
+      totalPlayedRef.current = 0;
+      currentTurnRef.current = resolvedStarter;
 
       setRoundNumber(nextRoundNum);
       setTargetRank(nextTarget);
@@ -1657,10 +1705,15 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           const prize = isFreePracticeRef.current ? 0 : table.winReward;
           let actualPayout = 0;
           if (prize > 0) {
-            const coinsBefore = getTownHoneyCoins();
-            const nextBalance = addTownHoneyCoins(prize, { skipArcadeMultiplier: true });
-            actualPayout = nextBalance - coinsBefore;
-            setCoins(nextBalance);
+            const credit = tryAddTownHoneyCoins(prize, { skipArcadeMultiplier: true });
+            if (!credit.ok) {
+              winSettledRef.current = false;
+              setCoins(credit.coins);
+              setTableNotice('× 账本写入失败，胜利蜜罐币暂未入账，请释放存储空间后重试！');
+              return 0;
+            }
+            actualPayout = credit.appliedDelta;
+            setCoins(credit.coins);
             setSessionProfit((p) => p + actualPayout);
           }
           winPayoutRef.current = actualPayout;
@@ -1720,13 +1773,16 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
           if (alive.length <= 1) {
             // Player is the Last Furry Standing!
             const actualPayout = settlePlayerWin();
+            const payoutFailed = !isFreePracticeRef.current && !winSettledRef.current;
             setMatchWinnerIdx(0);
             setPhaseSync('match_over');
             soundEngine.playSecretUnlock();
             triggerBurst('confetti');
             koiRef.current?.victoryShower(0.5, 0.7, 32);
             setTableNotice(
-              actualPayout > 0
+              payoutFailed
+                ? '× 账本写入失败，胜利蜜罐币暂未入账，请释放存储空间后重试！'
+                : actualPayout > 0
                 ? `★ 大获全胜！你是最后的幸存福瑞，赢得 ${actualPayout} 蜜罐币！`
                 : '★ 大获全胜！你是免费体验桌的最终赢家！'
             );
@@ -1752,6 +1808,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
       const play = lastPlayRef.current;
       const currentSeats = seatsRef.current;
       if (!play) return;
+      if (phaseRef.current !== 'playing' || play.seatIndex === challengerIdx) return;
 
       const accusedIdx = play.seatIndex;
       const challenger = currentSeats[challengerIdx];
@@ -1839,6 +1896,7 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
   /** Commit a face-down play (from Player or AI) */
   const executePlayCards = useCallback(
     (seatIdx: number, cardsToPlay: DeckCard[]) => {
+      if (phaseRef.current !== 'playing' || currentTurnRef.current !== seatIdx) return;
       if (cardsToPlay.length < 1 || cardsToPlay.length > 3) return;
       const currentTarget = targetRankRef.current;
       const currentSeats = seatsRef.current;
@@ -1915,9 +1973,16 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         wasBluff,
       };
 
+      const aliveWithCards = nextSeats.filter((s) => !s.eliminated && s.hand.length > 0);
+      const nextTurnIdx = getNextAliveSeatWithCards(nextSeats, seatIdx);
+      const isForced =
+        aliveWithCards.length === 0 || nextTurnIdx === null || nextTurnIdx === seatIdx;
+
       soundEngine.playSlash();
-      setSeats(nextSeats);
+      seatsRef.current = nextSeats;
       lastPlayRef.current = nextPlay;
+      currentTurnRef.current = isForced ? -1 : nextTurnIdx;
+      setSeats(nextSeats);
       setLastPlay(nextPlay);
       setTotalPlayedThisRound((c) => c + cardsToPlay.length);
       setSelectedCardIds([]);
@@ -1928,12 +1993,10 @@ export function FurryLiarsBarModal({ open, character, onClose }: FurryLiarsBarMo
         summary: `扣${cardsToPlay.length}张『${currentTarget}』`,
       });
 
-      const aliveWithCards = nextSeats.filter((s) => !s.eliminated && s.hand.length > 0);
-      const nextTurnIdx = getNextAliveSeatWithCards(nextSeats, seatIdx);
-
       // Edge-case safety: if nobody has cards left or only the actor itself somehow has cards left
-      if (aliveWithCards.length === 0 || nextTurnIdx === null || nextTurnIdx === seatIdx) {
+      if (isForced) {
         const autoChallenger = getNextAliveSeat(nextSeats, seatIdx);
+        setCurrentTurn(-1);
         setIsAutoResolving(true);
         setTableNotice(
           `${actor.shortName} 扣下了 ${claimText}！全桌已无余牌，立即自动翻牌结算！`

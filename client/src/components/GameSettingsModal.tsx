@@ -902,23 +902,20 @@ export function GameSettingsModal({
                 },
               )
             }
-            className="flex shrink-0 items-center gap-5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 sm:px-5"
+            className="flex shrink-0 items-center gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 sm:px-5"
           >
             <button
               type="button"
               role="tab"
               id="settings-tab-settings"
               aria-selected={activeTab === 'settings'}
+              tabIndex={activeTab === 'settings' ? 0 : -1}
               data-active={activeTab === 'settings' ? 'true' : 'false'}
               onClick={() => {
                 playTactileClick();
                 setActiveTab('settings');
               }}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
-                activeTab === 'settings'
-                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-              }`}
+              className="px-tab !px-3 !py-1.5 text-xs"
             >
               <PixelUiIcon name="settings" size={14} />
               <span>音画与操控</span>
@@ -929,16 +926,13 @@ export function GameSettingsModal({
               role="tab"
               id="settings-tab-guide"
               aria-selected={activeTab === 'guide'}
+              tabIndex={activeTab === 'guide' ? 0 : -1}
               data-active={activeTab === 'guide' ? 'true' : 'false'}
               onClick={() => {
                 playTactileClick();
                 setActiveTab('guide');
               }}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
-                activeTab === 'guide'
-                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-              }`}
+              className="px-tab !px-3 !py-1.5 text-xs"
             >
               <PixelUiIcon name="keyboard" size={14} />
               <span>键位速查</span>
@@ -969,7 +963,14 @@ export function GameSettingsModal({
                             name={bgmStatus.muted ? 'mute' : 'music'}
                             size={11}
                           />
-                          <span className="max-w-[180px] truncate">
+                          <span
+                            title={
+                              bgmStatus.muted
+                                ? 'BGM 已静音'
+                                : `正在播放：${bgmStatus.title}`
+                            }
+                            className="max-w-[min(100%,260px)] truncate sm:max-w-[420px]"
+                          >
                             {bgmStatus.muted
                               ? 'BGM 已静音'
                               : `正在播放：${bgmStatus.title}`}
@@ -1300,7 +1301,14 @@ export function GameSettingsModal({
                             }`}
                           />
                           <PixelUiIcon name="gamepad" size={12} />
-                          <span className="max-w-[200px] truncate">
+                          <span
+                            title={
+                              gamepadInfo.connected
+                                ? `${formatGamepadName(gamepadInfo.name)} · ${LAYOUT_DISPLAY_LABELS[gamepadInfo.layout]}`
+                                : '未检测到手柄'
+                            }
+                            className="max-w-[min(100%,240px)] truncate sm:max-w-[360px]"
+                          >
                             {gamepadInfo.connected
                               ? `${formatGamepadName(gamepadInfo.name)} · ${LAYOUT_DISPLAY_LABELS[gamepadInfo.layout]}`
                               : '未检测到手柄'}

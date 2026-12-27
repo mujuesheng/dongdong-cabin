@@ -39,6 +39,7 @@ import {
   rollFishSizeCm,
   rollSeasideFish,
   rollSeasideTreasure,
+  saveSeasideSave,
   type SeasideDishDef,
   type SeasideFishDef,
   type SeasideHotspotDef,
@@ -47,8 +48,8 @@ import {
 } from '../lib/seasideScene';
 import {
   TOWN_RARITY_META,
-  addTownHoneyCoins,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
 } from '../lib/townEconomy';
 import { addFreshFishStock, recordDailyLoopPillar } from '../lib/townGameplayLoop';
 import {
@@ -148,13 +149,15 @@ function loadSeasideExploreState(): SeasideOuterExploreState {
   }
 }
 
-function saveSeasideExploreState(state: SeasideOuterExploreState): void {
-  if (typeof window === 'undefined') return;
+function saveSeasideExploreState(state: SeasideOuterExploreState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(SEASIDE_EXPLORE_STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+    return true;
   } catch {
     // Ignore storage errors gracefully
+    return false;
   }
 }
 const SEASIDE_BELL_BREEZE_LINES = [
@@ -180,15 +183,32 @@ function getSeasideDishIcon(dishId: string): PixelUiIconName {
   return 'honey';
 }
 
-function claimDailySeasideBellBlessing(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailySeasideBellBlessing(): {
+  status: 'claimed' | 'already' | 'failed';
+  rollback: () => void;
+} {
+  if (typeof window === 'undefined') return { status: 'failed', rollback: () => {} };
   try {
     const today = getSeasideTodayKey();
-    if (window.localStorage.getItem(SEASIDE_BELL_DAILY_KEY) === today) return false;
+    const prev = window.localStorage.getItem(SEASIDE_BELL_DAILY_KEY);
+    if (prev === today) return { status: 'already', rollback: () => {} };
     window.localStorage.setItem(SEASIDE_BELL_DAILY_KEY, today);
-    return true;
+    return {
+      status: 'claimed',
+      rollback: () => {
+        try {
+          if (prev === null) {
+            window.localStorage.removeItem(SEASIDE_BELL_DAILY_KEY);
+          } else {
+            window.localStorage.setItem(SEASIDE_BELL_DAILY_KEY, prev);
+          }
+        } catch {
+          // ignore storage cleanup errors
+        }
+      },
+    };
   } catch {
-    return false;
+    return { status: 'failed', rollback: () => {} };
   }
 }
 
@@ -752,13 +772,30 @@ export function PixelSeasideTown({
         discoveredIds: nextIds,
         completedRewardClaimed: prev.completedRewardClaimed || justCompleted,
       };
+      if (!saveSeasideExploreState(next)) {
+        exploreStateRef.current = prev;
+        setExploreState(prev);
+        if (justCompleted) {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，海滨镇探索圆满奖励未能写入存档，请先清理浏览器存储后重试。');
+        }
+        return;
+      }
       exploreStateRef.current = next;
-      saveSeasideExploreState(next);
       setExploreState(next);
 
       if (justCompleted) {
-        const nextCoins = addTownHoneyCoins(20);
-        setCoins(nextCoins);
+        const credit = tryAddTownHoneyCoins(20, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          exploreStateRef.current = prev;
+          setExploreState(prev);
+          saveSeasideExploreState(prev);
+          setCoins(credit.coins);
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，海滨镇探索圆满 +20 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+          return;
+        }
+        setCoins(credit.coins);
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.25, 36);
         showToast(
@@ -889,16 +926,31 @@ export function PixelSeasideTown({
       setRailwayUnlocked(isRailwayUnlocked());
       setTrainSkin(getEquippedTrainSkin());
       setLighthouseCleared(isLighthouseMysteryCleared());
+      const nextSave = loadSeasideSave();
+      setSeasideSave((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextSave) ? prev : nextSave
+      );
+      const nextExplore = loadSeasideExploreState();
+      exploreStateRef.current = nextExplore;
+      setExploreState((prev) =>
+        prev.completedRewardClaimed === nextExplore.completedRewardClaimed &&
+        prev.discoveredIds.length === nextExplore.discoveredIds.length &&
+        prev.discoveredIds.every((id, idx) => id === nextExplore.discoveredIds[idx])
+          ? prev
+          : nextExplore
+      );
     };
     const onSeasonChanged = () => setSeason(loadTownSeason());
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     window.addEventListener('dongdong:season-changed', onSeasonChanged);
+    window.addEventListener('storage', onCoinsChanged);
     window.addEventListener('focus', onCoinsChanged);
     const interval = window.setInterval(onCoinsChanged, 2500);
     return () => {
       unsubBgm();
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       window.removeEventListener('dongdong:season-changed', onSeasonChanged);
+      window.removeEventListener('storage', onCoinsChanged);
       window.removeEventListener('focus', onCoinsChanged);
       window.clearInterval(interval);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -980,19 +1032,30 @@ export function PixelSeasideTown({
       }
       poolDigTimerRef.current = window.setTimeout(() => {
         poolDigTimerRef.current = null;
+        const prevSave = loadSeasideSave();
         const found = rollSeasideTreasure();
         const res = recordBeachcombFind(found.id);
-        setSeasideSave(res.save);
         if (!res.saved) {
+          setSeasideSave(res.save);
           setDiggingPool(null);
           soundEngine.playHurt();
           showToast('本地存储空间不足，本次赶海未能写入存档，请先清理浏览器存储后重试。');
           return;
         }
-        const coinsEarned = res.coinRewarded ? found.coins : 0;
+        let coinsEarned = 0;
         if (res.coinRewarded) {
-          const nextCoins = addTownHoneyCoins(found.coins);
-          setCoins(nextCoins);
+          const credit = tryAddTownHoneyCoins(found.coins, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            saveSeasideSave(prevSave);
+            setSeasideSave(prevSave);
+            setCoins(credit.coins);
+            setDiggingPool(null);
+            soundEngine.playHurt();
+            showToast('本地存储空间不足，蜜罐币入账失败，本次赶海已回滚，请先清理浏览器存储后重试。');
+            return;
+          }
+          coinsEarned = credit.appliedDelta;
+          setCoins(credit.coins);
         } else if (res.dailyCapped) {
           showToast(
             res.isNew
@@ -1000,6 +1063,7 @@ export function PixelSeasideTown({
               : `✦ 今日 ${MAX_DAILY_BEACHCOMB_REWARDS} 次潮池宝藏币已收集完毕，继续赶海仍可点亮未收集的新图鉴物种～`
           );
         }
+        setSeasideSave(res.save);
         setLastTreasure({
           item: found,
           isNew: res.isNew,
@@ -1076,8 +1140,7 @@ export function PixelSeasideTown({
           vfxRef.current.spawnFeedbackPill(416, 214, '栈桥吹海风，听浪花拍岸～', '#7dd3fc');
         } else if (spot.action === 'lighthouse') {
           // 星穹古灯塔 · 海港铜钟: Physically ring the coastal brass bell + daily +8 蜜罐币 harbor blessing!
-          soundEngine.playBellChime();
-          const claimedDailyBell = claimDailySeasideBellBlessing();
+          const dailyClaim = claimDailySeasideBellBlessing();
           startPlayerAction({
             kind: 'bell_ring',
             x: 582,
@@ -1088,14 +1151,26 @@ export function PixelSeasideTown({
             label: '敲响星穹灯塔海滨铜钟',
             propId: 'lighthouse',
           });
-          if (claimedDailyBell) {
-            const nextCoins = addTownHoneyCoins(8);
-            setCoins(nextCoins);
-            vfxRef.current.spawnBellWave(581, 244, '叮当——海港铜钟祝福 +8 蜜罐币！');
-            vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 18);
-            koiRef.current?.burst(0.91, 0.68, '#fde047', { count: 20, withPaw: true });
-            showToast('✦ 叮当——海港铜钟在海风中清鸣！潮汐送来今日海港祝福 +8 蜜罐币～');
+          if (dailyClaim.status === 'claimed') {
+            const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+            if (!credit.ok) {
+              dailyClaim.rollback();
+              setCoins(credit.coins);
+              soundEngine.playHurt();
+              showToast('本地存储空间不足，今日海港铜钟祝福 +8 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+            } else {
+              soundEngine.playBellChime();
+              setCoins(credit.coins);
+              vfxRef.current.spawnBellWave(581, 244, '叮当——海港铜钟祝福 +8 蜜罐币！');
+              vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 18);
+              koiRef.current?.burst(0.91, 0.68, '#fde047', { count: 20, withPaw: true });
+              showToast('✦ 叮当——海港铜钟在海风中清鸣！潮汐送来今日海港祝福 +8 蜜罐币～');
+            }
+          } else if (dailyClaim.status === 'failed') {
+            soundEngine.playHurt();
+            showToast('本地存储空间不足，无法记录今日海港铜钟祝福状态，请先清理浏览器存储后重试。');
           } else {
+            soundEngine.playBellChime();
             vfxRef.current.spawnBellWave(581, 244, '叮当——星穹铜钟响彻海湾！');
             vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 14);
             const breezeLine =
@@ -2093,9 +2168,27 @@ export function PixelSeasideTown({
     const pos = barCursorRef.current;
     const hit = pos >= sweetZone.start - 2.5 && pos <= sweetZone.start + sweetZone.width + 2.5;
     if (hit) {
+      const prevSave = loadSeasideSave();
       const sizeCm = rollFishSizeCm(hookedFish);
-      const { save, isNew, isRecord } = recordSeasideFishCatch(hookedFish.id, sizeCm);
-      setSeasideSave(save);
+      const res = recordSeasideFishCatch(hookedFish.id, sizeCm);
+      if (!res.saved) {
+        setSeasideSave(res.save);
+        setFishPhase('idle');
+        soundEngine.playHurt();
+        showToast('本地存储空间不足，本次渔获未能写入存档，请先清理浏览器存储后重试。');
+        return;
+      }
+      const credit = tryAddTownHoneyCoins(hookedFish.coins, { skipArcadeMultiplier: true });
+      if (!credit.ok) {
+        saveSeasideSave(prevSave);
+        setSeasideSave(prevSave);
+        setCoins(credit.coins);
+        setFishPhase('idle');
+        soundEngine.playHurt();
+        showToast('本地存储空间不足，蜜罐币入账失败，本次渔获已回滚，请先清理浏览器存储后重试。');
+        return;
+      }
+      setSeasideSave(res.save);
       try {
         addFreshFishStock(
           hookedFish.rarity === 'legendary' || hookedFish.rarity === 'epic' ? 2 : 1
@@ -2104,13 +2197,12 @@ export function PixelSeasideTown({
       } catch {
         // ignore storage/loop errors
       }
-      const nextCoins = addTownHoneyCoins(hookedFish.coins);
-      setCoins(nextCoins);
-      setLastCatch({ fish: hookedFish, sizeCm, isNew, isRecord });
+      setCoins(credit.coins);
+      setLastCatch({ fish: hookedFish, sizeCm, isNew: res.isNew, isRecord: res.isRecord });
       setFishPhase('caught');
       soundEngine.playSecretUnlock();
       koiRef.current?.splash(0.5, 0.55, '#38bdf8', 24);
-      koiRef.current?.burst(0.5, 0.45, hookedFish.bodyColor, { count: 26, withPaw: isNew });
+      koiRef.current?.burst(0.5, 0.45, hookedFish.bodyColor, { count: 26, withPaw: res.isNew });
       if (hookedFish.rarity !== 'common') {
         koiRef.current?.victoryShower(0.5, 0.3, 36);
       }
@@ -2118,7 +2210,7 @@ export function PixelSeasideTown({
       soundEngine.playHurt();
       setFishPhase('missed');
     }
-  }, [fishPhase, hookedFish, sweetZone]);
+  }, [fishPhase, hookedFish, sweetZone, showToast]);
 
   // Allow Space/Enter to cast or reel inside fishing modal (ignoring Alt+Enter fullscreen hotkey & focused controls)
   useEffect(() => {
@@ -2194,18 +2286,36 @@ export function PixelSeasideTown({
 
   // Lighthouse daily starry wish
   const handleMakeSeasideWish = () => {
+    const prevSave = loadSeasideSave();
     const fortune =
       SEASIDE_WISH_FORTUNES[Math.floor(Math.random() * SEASIDE_WISH_FORTUNES.length)];
-    const { save, rewarded } = recordDailySeasideWish(fortune);
-    setSeasideSave(save);
-    vfxRef.current.spawnBellWave(581, 244,'星愿随灯塔光束起航！');
-    vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 16);
+    const { save, saved, rewarded } = recordDailySeasideWish(fortune);
+    if (!saved) {
+      setSeasideSave(save);
+      soundEngine.playHurt();
+      showToast('本地存储空间不足，本次灯塔祈愿未能写入存档，请先清理浏览器存储后重试。');
+      return;
+    }
     if (rewarded) {
-      const nextCoins = addTownHoneyCoins(15);
-      setCoins(nextCoins);
+      const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+      if (!credit.ok) {
+        saveSeasideSave(prevSave);
+        setSeasideSave(prevSave);
+        setCoins(credit.coins);
+        soundEngine.playHurt();
+        showToast('本地存储空间不足，蜜罐币入账失败，本次灯塔祈愿已回滚，请先清理浏览器存储后重试。');
+        return;
+      }
+      setSeasideSave(save);
+      setCoins(credit.coins);
+      vfxRef.current.spawnBellWave(581, 244,'星愿随灯塔光束起航！');
+      vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 16);
       soundEngine.playSecretUnlock();
       koiRef.current?.victoryShower(0.5, 0.28, 38);
     } else {
+      setSeasideSave(save);
+      vfxRef.current.spawnBellWave(581, 244,'星愿随灯塔光束起航！');
+      vfxRef.current.spawnSparkBurst(582, 72, '#fef08a', 16);
       soundEngine.playHeal();
       koiRef.current?.burst(0.5, 0.35, '#fef08a', { count: 22 });
     }
@@ -2214,14 +2324,30 @@ export function PixelSeasideTown({
 
   // Sea-Otter Chef 阿浪 café dish tasting
   const handleTasteDish = (dish: SeasideDishDef) => {
-    const { save, rewarded } = recordCafeTreat(dish.id);
-    setSeasideSave(save);
+    const prevSave = loadSeasideSave();
+    const { save, saved, rewarded } = recordCafeTreat(dish.id);
+    if (!saved) {
+      setSeasideSave(save);
+      soundEngine.playHurt();
+      showToast('本地存储空间不足，本次品尝记录未能写入存档，请先清理浏览器存储后重试。');
+      return;
+    }
     if (rewarded) {
-      const nextCoins = addTownHoneyCoins(10);
-      setCoins(nextCoins);
+      const credit = tryAddTownHoneyCoins(10, { skipArcadeMultiplier: true });
+      if (!credit.ok) {
+        saveSeasideSave(prevSave);
+        setSeasideSave(prevSave);
+        setCoins(credit.coins);
+        soundEngine.playHurt();
+        showToast('本地存储空间不足，蜜罐币入账失败，本次品尝记录已回滚，请先清理浏览器存储后重试。');
+        return;
+      }
+      setSeasideSave(save);
+      setCoins(credit.coins);
       soundEngine.playSecretUnlock();
       koiRef.current?.burst(0.5, 0.45, dish.accent, { count: 24, withPaw: true });
     } else {
+      setSeasideSave(save);
       soundEngine.playHeal();
       koiRef.current?.burst(0.5, 0.45, dish.accent, { count: 14 });
     }

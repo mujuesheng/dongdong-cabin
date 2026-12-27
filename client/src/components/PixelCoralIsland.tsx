@@ -35,9 +35,9 @@ import {
   type CoralShipwrightCraft,
 } from '../lib/coralIslandScene';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import {
@@ -139,13 +139,15 @@ function loadCoralExploreState(): CoralOuterExploreState {
   }
 }
 
-function saveCoralExploreState(state: CoralOuterExploreState): void {
-  if (typeof window === 'undefined') return;
+function saveCoralExploreState(state: CoralOuterExploreState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(CORAL_EXPLORE_STORAGE_KEY, JSON.stringify(state));
     window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+    return true;
   } catch {
     // Ignore storage errors gracefully
+    return false;
   }
 }
 
@@ -154,15 +156,32 @@ function getCoralTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function claimDailyCoralPearlGift(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyCoralPearlGift(): {
+  status: 'claimed' | 'already' | 'failed';
+  rollback: () => void;
+} {
+  if (typeof window === 'undefined') return { status: 'failed', rollback: () => {} };
   try {
     const today = getCoralTodayKey();
-    if (window.localStorage.getItem(CORAL_PEARL_DAILY_KEY) === today) return false;
+    const prev = window.localStorage.getItem(CORAL_PEARL_DAILY_KEY);
+    if (prev === today) return { status: 'already', rollback: () => {} };
     window.localStorage.setItem(CORAL_PEARL_DAILY_KEY, today);
-    return true;
+    return {
+      status: 'claimed',
+      rollback: () => {
+        try {
+          if (prev === null) {
+            window.localStorage.removeItem(CORAL_PEARL_DAILY_KEY);
+          } else {
+            window.localStorage.setItem(CORAL_PEARL_DAILY_KEY, prev);
+          }
+        } catch {
+          // ignore storage cleanup errors
+        }
+      },
+    };
   } catch {
-    return false;
+    return { status: 'failed', rollback: () => {} };
   }
 }
 
@@ -499,13 +518,30 @@ export function PixelCoralIsland({
         discoveredIds: nextIds,
         completedRewardClaimed: prev.completedRewardClaimed || justCompleted,
       };
+      if (!saveCoralExploreState(next)) {
+        exploreStateRef.current = prev;
+        setExploreState(prev);
+        if (justCompleted) {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，珊瑚岛探索圆满奖励未能写入存档，请先清理浏览器存储后重试。');
+        }
+        return;
+      }
       exploreStateRef.current = next;
-      saveCoralExploreState(next);
       setExploreState(next);
 
       if (justCompleted) {
-        const nextCoins = addTownHoneyCoins(20);
-        setCoins(nextCoins);
+        const credit = tryAddTownHoneyCoins(20, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          exploreStateRef.current = prev;
+          setExploreState(prev);
+          saveCoralExploreState(prev);
+          setCoins(credit.coins);
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，珊瑚岛探索圆满 +20 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+          return;
+        }
+        setCoins(credit.coins);
         soundEngine.playSecretUnlock();
         koiRef.current?.victoryShower(0.5, 0.25, 36);
         showToast(
@@ -630,6 +666,15 @@ export function PixelCoralIsland({
     const onCoinsChanged = () => {
       setCoins(getTownHoneyCoins());
       setGhostShipCleared(isGhostShipCleared());
+      const nextExplore = loadCoralExploreState();
+      exploreStateRef.current = nextExplore;
+      setExploreState((prev) =>
+        prev.completedRewardClaimed === nextExplore.completedRewardClaimed &&
+        prev.discoveredIds.length === nextExplore.discoveredIds.length &&
+        prev.discoveredIds.every((id, idx) => id === nextExplore.discoveredIds[idx])
+          ? prev
+          : nextExplore
+      );
     };
     const syncGameSettings = () => {
       weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
@@ -729,9 +774,8 @@ export function PixelCoralIsland({
 
         if (spot.id === 'pearlArch') {
           // 巨型珍珠贝壳拱门: bell_ring + iridescent pearl shimmer burst + once-per-day +8 蜜罐币 pearl tide gift!
-          soundEngine.playMagicSparkle();
           pearlGlowAtRef.current = now;
-          const claimedDailyPearl = claimDailyCoralPearlGift();
+          const dailyClaim = claimDailyCoralPearlGift();
           startPlayerAction({
             kind: 'bell_ring',
             x: 384,
@@ -742,17 +786,31 @@ export function PixelCoralIsland({
             label: '聆听珍珠贝壳星海回音',
             propId: 'pearlArch',
           });
-          vfxRef.current.spawnBellWave(384, 208, '珍珠贝壳洒下星海微光！');
-          vfxRef.current.spawnSparkBurst(384, 206, '#f472b6', 18);
           const blessing =
             CORAL_PEARL_BLESSINGS[Math.floor(Math.random() * CORAL_PEARL_BLESSINGS.length)];
-          if (claimedDailyPearl) {
-            const nextCoins = addTownHoneyCoins(8);
-            setCoins(nextCoins);
+          if (dailyClaim.status === 'claimed') {
+            const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+            if (!credit.ok) {
+              dailyClaim.rollback();
+              setCoins(credit.coins);
+              soundEngine.playHurt();
+              showToast('本地存储空间不足，今日珍珠潮汐赠礼 +8 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+              return;
+            }
+            soundEngine.playMagicSparkle();
+            setCoins(credit.coins);
+            vfxRef.current.spawnBellWave(384, 208, '珍珠贝壳洒下星海微光！');
+            vfxRef.current.spawnSparkBurst(384, 206, '#f472b6', 18);
             vfxRef.current.spawnFeedbackPill(384, 188, '珍珠潮汐赠礼 +8 蜜罐币！', '#fde047');
             koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 28, withPaw: true });
             showToast(`✦ ${blessing}（今日珍珠潮汐赠礼 +8 蜜罐币！）`);
+          } else if (dailyClaim.status === 'failed') {
+            soundEngine.playHurt();
+            showToast('本地存储空间不足，无法记录今日珍珠潮汐赠礼状态，请先清理浏览器存储后重试。');
           } else {
+            soundEngine.playMagicSparkle();
+            vfxRef.current.spawnBellWave(384, 208, '珍珠贝壳洒下星海微光！');
+            vfxRef.current.spawnSparkBurst(384, 206, '#f472b6', 18);
             koiRef.current?.burst(0.6, 0.56, '#fde047', { count: 24 });
             showToast(`✦ ${blessing}`);
           }
@@ -1422,10 +1480,14 @@ export function PixelCoralIsland({
                     }
                   } else if (pendingNpcRef.current === 'turtle') {
                     pendingNpcRef.current = null;
-                    openTurtleDialogRef.current();
+                    if (Math.hypot(av.x - 472, av.y - 282) < 95) {
+                      openTurtleDialogRef.current();
+                    }
                   } else if (pendingNpcRef.current === 'dolphin') {
                     pendingNpcRef.current = null;
-                    openDolphinDialogRef.current();
+                    if (Math.hypot(av.x - 318, av.y - 280) < 95) {
+                      openDolphinDialogRef.current();
+                    }
                   } else if (pendingCameoRef.current) {
                     const cameo = pendingCameoRef.current;
                     pendingCameoRef.current = null;
@@ -1534,6 +1596,7 @@ export function PixelCoralIsland({
           });
 
           const tSec = now / 1000;
+          const fxSec = reducedMotion ? 0 : tSec;
 
           // 2. Y-sorted foreground props, Sea-Turtle Shipwright 「青壳」, pet & player!
           const playerSortY = activeAction ? activeAction.y + 0.5 : av.y;
@@ -1543,7 +1606,7 @@ export function PixelCoralIsland({
             {
               y: 266,
               draw: () => {
-                drawNPC_TurtleShipwright(ctx, 472, 266, tSec, skyModeRef.current);
+                drawNPC_TurtleShipwright(ctx, 472, 266, fxSec, skyModeRef.current);
               },
             },
             // Bamboo barstool beside 「彩羽椰汁吧」

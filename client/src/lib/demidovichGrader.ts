@@ -220,6 +220,11 @@ export function renderMixedLatexToHtml(text: string): { html: string; errors: st
         }
         i = end + 2;
         continue;
+      } else {
+        errors.push('存在未闭合的 $$ 块级公式定界符');
+        proseBuf += '$$';
+        i += 2;
+        continue;
       }
     }
 

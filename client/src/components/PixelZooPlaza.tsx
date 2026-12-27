@@ -26,7 +26,7 @@ import {
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { getFreshVisibleDialogs, hasCachedVisibleDialog } from '../lib/externalDialogTracker';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { isMidnightZooCleared } from '../lib/midnightZooScript';
 import {
   matchActiveMainStoryNpc,
@@ -42,6 +42,26 @@ import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
 
 const EMPTY_CUTSCENE_STAGE_ENTITIES: readonly CutsceneStageEntity[] = [];
+
+const zooPlazaGradientCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedZooPlazaGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  factory: () => CanvasGradient
+): CanvasGradient {
+  let ctxMap = zooPlazaGradientCache.get(ctx);
+  if (!ctxMap) {
+    ctxMap = new Map<string, CanvasGradient>();
+    zooPlazaGradientCache.set(ctx, ctxMap);
+  }
+  let grad = ctxMap.get(key);
+  if (!grad) {
+    grad = factory();
+    ctxMap.set(key, grad);
+  }
+  return grad;
+}
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
   deep: '#071718',
@@ -379,28 +399,35 @@ function drawMonumentalZooPlaza(
     }
   } else {
   // 1. Atmospheric Sky Vault
-  const sky = ctx.createLinearGradient(0, 0, 0, 220);
-  if (!zooCleared) {
-    // Oppressive cursed 00:04 midnight indigo sky
-    sky.addColorStop(0, '#040612');
-    sky.addColorStop(0.55, '#0b1228');
-    sky.addColorStop(1, '#141d38');
-  } else if (isNight) {
-    // Clear warm starlit park evening
-    sky.addColorStop(0, '#0e1b3d');
-    sky.addColorStop(0.55, '#1b3563');
-    sky.addColorStop(1, '#2b4f82');
-  } else if (isSunset) {
-    // Golden peach sunset
-    sky.addColorStop(0, '#3b2d6b');
-    sky.addColorStop(0.48, '#e87954');
-    sky.addColorStop(1, '#fde68a');
-  } else {
-    // Bright joyful azure daylight sky
-    sky.addColorStop(0, '#0284c7');
-    sky.addColorStop(0.55, '#38bdf8');
-    sky.addColorStop(1, '#e0f2fe');
-  }
+  const sky = getCachedZooPlazaGradient(
+    ctx,
+    `sky|${zooCleared ? 1 : 0}|${effectiveSky}|${gateHover ? 1 : 0}`,
+    () => {
+      const g = ctx.createLinearGradient(0, 0, 0, 220);
+      if (!zooCleared) {
+        // Oppressive cursed 00:04 midnight indigo sky
+        g.addColorStop(0, '#040612');
+        g.addColorStop(0.55, '#0b1228');
+        g.addColorStop(1, '#141d38');
+      } else if (isNight) {
+        // Clear warm starlit park evening
+        g.addColorStop(0, '#0e1b3d');
+        g.addColorStop(0.55, '#1b3563');
+        g.addColorStop(1, '#2b4f82');
+      } else if (isSunset) {
+        // Golden peach sunset
+        g.addColorStop(0, '#3b2d6b');
+        g.addColorStop(0.48, '#e87954');
+        g.addColorStop(1, '#fde68a');
+      } else {
+        // Bright joyful azure daylight sky
+        g.addColorStop(0, '#0284c7');
+        g.addColorStop(0.55, '#38bdf8');
+        g.addColorStop(1, '#e0f2fe');
+      }
+      return g;
+    }
+  );
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, 220);
 
@@ -409,7 +436,7 @@ function drawMonumentalZooPlaza(
     for (let i = 0; i < 32; i++) {
       const sx = (i * 73 + 19) % W;
       const sy = 10 + ((i * 37) % 105);
-      const a = 0.22 + 0.45 * Math.abs(Math.sin(t * 1.7 + i));
+      const a = 0.22 + 0.45 * Math.abs(Math.sin(animT * 1.7 + i));
       p(ctx, sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1, `rgba(186,230,253,${a.toFixed(2)})`);
     }
     p(ctx, 540, 24, 20, 20, '#cbd5e1');
@@ -417,7 +444,7 @@ function drawMonumentalZooPlaza(
 
     // Dark ominous clouds drifting slowly across the sky & conservatory dome!
     for (let c = 0; c < 5; c++) {
-      const cx = Math.round(((c * 148 + t * (6 + (c % 2) * 3)) % (W + 140)) - 70);
+      const cx = Math.round(((c * 148 + animT * (6 + (c % 2) * 3)) % (W + 140)) - 70);
       const cy = 28 + (c % 3) * 28;
       const cw = 66 + (c % 3) * 24;
       p(ctx, cx, cy, cw, 12, 'rgba(13, 19, 40, 0.82)');
@@ -431,7 +458,7 @@ function drawMonumentalZooPlaza(
     p(ctx, 543, 29, 12, 12, '#fef9c3');
     // Fluffy white pixel clouds drifting cheerfully!
     for (let c = 0; c < 5; c++) {
-      const cx = Math.round(((c * 145 + t * (8 + (c % 2) * 3)) % (W + 120)) - 60);
+      const cx = Math.round(((c * 145 + animT * (8 + (c % 2) * 3)) % (W + 120)) - 60);
       const cy = 22 + (c % 3) * 24;
       const cw = 46 + (c % 3) * 16;
       p(ctx, cx, cy + 4, cw, 10, '#e0f2fe');
@@ -443,7 +470,7 @@ function drawMonumentalZooPlaza(
     p(ctx, 534, 44, 28, 28, 'rgba(253, 224, 71, 0.3)');
     p(ctx, 539, 49, 18, 18, '#fde047');
     for (let c = 0; c < 4; c++) {
-      const cx = Math.round(((c * 168 + t * 7) % (W + 120)) - 60);
+      const cx = Math.round(((c * 168 + animT * 7) % (W + 120)) - 60);
       const cy = 26 + (c % 3) * 22;
       const cw = 52 + (c % 2) * 18;
       p(ctx, cx, cy + 4, cw, 9, '#fdba74');
@@ -454,7 +481,7 @@ function drawMonumentalZooPlaza(
     for (let i = 0; i < 42; i++) {
       const sx = (i * 73 + 19) % W;
       const sy = 10 + ((i * 37) % 105);
-      const a = 0.45 + 0.55 * Math.abs(Math.sin(t * 2.1 + i));
+      const a = 0.45 + 0.55 * Math.abs(Math.sin(animT * 2.1 + i));
       p(ctx, sx, sy, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1, `rgba(254,249,195,${a.toFixed(2)})`);
     }
     p(ctx, 540, 26, 20, 20, '#fef08a');
@@ -494,23 +521,23 @@ function drawMonumentalZooPlaza(
   // Sunlit turquoise water shimmer & rising bubbles inside purified dome!
   if (zooCleared) {
     for (let s = 0; s < 6; s++) {
-      const shX = domeCx - 66 + s * 26 + Math.round(Math.sin(t * 2.2 + s) * 6);
+      const shX = domeCx - 66 + s * 26 + Math.round(Math.sin(animT * 2.2 + s) * 6);
       const shY = 122 + (s % 3) * 24;
       p(ctx, shX, shY, 16, 2, 'rgba(255, 255, 255, 0.55)');
       p(ctx, shX + 4, shY + 3, 10, 1, 'rgba(165, 243, 252, 0.5)');
     }
     for (let b = 0; b < 7; b++) {
-      const bp = (t * 0.45 + b * 0.17) % 1;
-      const bx = domeCx - 58 + b * 20 + Math.round(Math.sin(t * 2.6 + b) * 4);
+      const bp = (animT * 0.45 + b * 0.17) % 1;
+      const bx = domeCx - 58 + b * 20 + Math.round(Math.sin(animT * 2.6 + b) * 4);
       const by = Math.round(196 - bp * 76);
       p(ctx, bx, by, 3, 3, 'rgba(255, 255, 255, 0.65)');
     }
   }
 
   // The Blue Whale gliding inside the Conservatory!
-  const whaleDrift = Math.round(Math.sin(t * (zooCleared ? 0.85 : 0.55)) * 26);
+  const whaleDrift = Math.round(Math.sin(animT * (zooCleared ? 0.85 : 0.55)) * 26);
   const wx = domeCx + whaleDrift;
-  const wy = 158 + Math.round(Math.cos(t * 1.1) * 5);
+  const wy = 158 + Math.round(Math.cos(animT * 1.1) * 5);
   if (!zooCleared) {
     // Shadowy eerie spectral whale silhouette
     p(ctx, wx - 28, wy - 7, 56, 14, 'rgba(125, 211, 252, 0.2)');
@@ -531,7 +558,7 @@ function drawMonumentalZooPlaza(
 
   // Dark ominous storm cloud drift hugging the top of the dome when corrupted
   if (!zooCleared) {
-    const dcX = Math.round(448 + Math.sin(t * 0.28) * 24);
+    const dcX = Math.round(448 + Math.sin(animT * 0.28) * 24);
     p(ctx, dcX, 92, 128, 14, 'rgba(10, 15, 34, 0.72)');
     p(ctx, dcX + 18, 84, 92, 10, 'rgba(18, 25, 50, 0.65)');
   }
@@ -840,9 +867,16 @@ function drawMonumentalZooPlaza(
   if (!zooCleared) {
     // Deep eerie dark archway interior
     p(ctx, 212, 112, 216, 134, '#040610');
-    const mistGrad = ctx.createLinearGradient(0, 120, 0, 246);
-    mistGrad.addColorStop(0, gateHover ? 'rgba(56,189,248,0.28)' : 'rgba(14,116,144,0.18)');
-    mistGrad.addColorStop(1, 'rgba(67,56,202,0.14)');
+    const mistGrad = getCachedZooPlazaGradient(
+      ctx,
+      `mist|${zooCleared ? 1 : 0}|${effectiveSky}|${gateHover ? 1 : 0}`,
+      () => {
+        const g = ctx.createLinearGradient(0, 120, 0, 246);
+        g.addColorStop(0, gateHover ? 'rgba(56,189,248,0.28)' : 'rgba(14,116,144,0.18)');
+        g.addColorStop(1, 'rgba(67,56,202,0.14)');
+        return g;
+      }
+    );
     ctx.fillStyle = mistGrad;
     ctx.fillRect(212, 112, 216, 134);
 
@@ -878,20 +912,27 @@ function drawMonumentalZooPlaza(
     }
   } else {
     // Wide-open welcoming archway revealing bright sunlit lush zoo park vista inside!
-    const parkGrad = ctx.createLinearGradient(0, 112, 0, 244);
-    if (isDay) {
-      parkGrad.addColorStop(0, '#7dd3fc');
-      parkGrad.addColorStop(0.55, '#bae6fd');
-      parkGrad.addColorStop(1, '#86efac');
-    } else if (isSunset) {
-      parkGrad.addColorStop(0, '#fb923c');
-      parkGrad.addColorStop(0.55, '#fde68a');
-      parkGrad.addColorStop(1, '#86efac');
-    } else {
-      parkGrad.addColorStop(0, '#1e3a6e');
-      parkGrad.addColorStop(0.6, '#2b558a');
-      parkGrad.addColorStop(1, '#155e4d');
-    }
+    const parkGrad = getCachedZooPlazaGradient(
+      ctx,
+      `park|${zooCleared ? 1 : 0}|${effectiveSky}|${gateHover ? 1 : 0}`,
+      () => {
+        const g = ctx.createLinearGradient(0, 112, 0, 244);
+        if (isDay) {
+          g.addColorStop(0, '#7dd3fc');
+          g.addColorStop(0.55, '#bae6fd');
+          g.addColorStop(1, '#86efac');
+        } else if (isSunset) {
+          g.addColorStop(0, '#fb923c');
+          g.addColorStop(0.55, '#fde68a');
+          g.addColorStop(1, '#86efac');
+        } else {
+          g.addColorStop(0, '#1e3a6e');
+          g.addColorStop(0.6, '#2b558a');
+          g.addColorStop(1, '#155e4d');
+        }
+        return g;
+      }
+    );
     ctx.fillStyle = parkGrad;
     ctx.fillRect(212, 112, 216, 134);
     // Lush park trees (cached botanical pixel canopies!) & carved warm garden walkway glimpsed through open gate!
@@ -1381,15 +1422,32 @@ function getZooTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function claimDailyZooTicketSouvenir(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyZooTicketSouvenir(): {
+  status: 'claimed' | 'already' | 'failed';
+  rollback: () => void;
+} {
+  if (typeof window === 'undefined') return { status: 'failed', rollback: () => {} };
   try {
     const today = getZooTodayKey();
-    if (window.localStorage.getItem(ZOO_TICKET_DAILY_KEY) === today) return false;
+    const prev = window.localStorage.getItem(ZOO_TICKET_DAILY_KEY);
+    if (prev === today) return { status: 'already', rollback: () => {} };
     window.localStorage.setItem(ZOO_TICKET_DAILY_KEY, today);
-    return true;
+    return {
+      status: 'claimed',
+      rollback: () => {
+        try {
+          if (prev === null) {
+            window.localStorage.removeItem(ZOO_TICKET_DAILY_KEY);
+          } else {
+            window.localStorage.setItem(ZOO_TICKET_DAILY_KEY, prev);
+          }
+        } catch {
+          // ignore storage cleanup errors
+        }
+      },
+    };
   } catch {
-    return false;
+    return { status: 'failed', rollback: () => {} };
   }
 }
 
@@ -1513,11 +1571,22 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
     const pool = zooClearedRef.current ? ZOO_CLEARED_TRIVIA : ZOO_MYSTERY_TRIVIA;
     const line = pool[triviaIdxRef.current % pool.length]!;
     triviaIdxRef.current += 1;
-    if (claimDailyZooTicketSouvenir()) {
+    const dailyClaim = claimDailyZooTicketSouvenir();
+    if (dailyClaim.status === 'claimed') {
+      const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+      if (!credit.ok) {
+        dailyClaim.rollback();
+        setCoins(credit.coins);
+        soundEngine.playHurt();
+        showNotice('本地存储空间不足，今日游客纪念币 +8 蜜罐币未能写入存档，请清理浏览器存储后重试。');
+        return;
+      }
       soundEngine.playBellChime();
-      const nextCoins = addTownHoneyCoins(8);
-      setCoins(nextCoins);
+      setCoins(credit.coins);
       showNotice(`✦ ${line}（领取今日游客纪念币 +8 蜜罐币！）`);
+    } else if (dailyClaim.status === 'failed') {
+      soundEngine.playHurt();
+      showNotice('本地存储空间不足，无法记录今日游客纪念币领取状态，请清理浏览器存储后重试。');
     } else {
       soundEngine.playClick();
       showNotice(`✦ ${line}`);

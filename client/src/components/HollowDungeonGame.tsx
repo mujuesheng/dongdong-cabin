@@ -20684,8 +20684,8 @@ export function HollowDungeonGame({
       )}
 
       {/* Narrow Portrait Touch Hint Banner (Handcrafted Pixel Plaque) */}
-      {showTouchGamepad && isNarrowPortrait && inspectedWeaponIdx === null && !portraitHintDismissed && (
-        <div className="fixed top-[calc(50dvh+28.125vw+6px)] left-1/2 z-30 hidden max-w-[92vw] -translate-x-1/2 max-sm:block">
+      {showTouchGamepad && isNarrowPortrait && inspectedWeaponIdx === null && !portraitHintDismissed && !editingTouchLayout && (
+        <div className="fixed left-1/2 z-[35] hidden max-w-[92vw] -translate-x-1/2 max-sm:top-auto max-sm:bottom-[calc(50dvh+28.125vw+8px)] max-sm:block">
           <div className="stardew-tag flex items-center gap-2 px-2.5 py-1 text-[10px] font-black">
             <span className="truncate">已开启福瑞触控摇杆 · 横屏视野更佳</span>
             <button

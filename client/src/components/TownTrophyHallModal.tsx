@@ -720,7 +720,7 @@ export function TownTrophyHallModal({
                   target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }
               }}
-              className="flex items-center gap-4 overflow-x-auto overflow-y-hidden no-scrollbar"
+              className="flex items-center gap-1.5 overflow-x-auto overflow-y-hidden py-1.5 no-scrollbar"
             >
               {/* All Tab */}
               <button
@@ -732,12 +732,8 @@ export function TownTrophyHallModal({
                   handleSelectTab('all');
                   e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 }}
-                data-active={activeTab === 'all' ? 'true' : undefined}
-                className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-xs transition-colors ${
-                  activeTab === 'all'
-                    ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                    : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-                }`}
+                data-active={activeTab === 'all' ? 'true' : 'false'}
+                className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs"
               >
                 <PixelUiIcon name="trophy" size={13} />
                 <span>全部</span>
@@ -766,12 +762,8 @@ export function TownTrophyHallModal({
                       handleSelectTab(cat.id);
                       e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                     }}
-                    data-active={isActive ? 'true' : undefined}
-                    className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-xs transition-colors ${
-                      isActive
-                        ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                        : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-                    }`}
+                    data-active={isActive ? 'true' : 'false'}
+                    className="px-tab shrink-0 !px-2.5 !py-1.5 text-xs"
                   >
                     <PixelUiIcon name={CATEGORY_ICON_MAP[cat.id]} size={13} />
                     <span>{cat.label}</span>

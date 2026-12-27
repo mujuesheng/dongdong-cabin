@@ -516,6 +516,25 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
   }, [open, refreshScan, refreshHonorCard]);
 
   useEffect(() => {
+    if (!open) return;
+    const handleSlotChanged = () => {
+      refreshScan();
+      setImportError(null);
+      setRestoreResult(null);
+      setPendingJsonImport(null);
+      setSyncExport(null);
+      setSyncPreview(null);
+      setConfirmSyncRestore(false);
+      setExportNotice(null);
+      refreshHonorCard();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
+    };
+  }, [open, refreshScan, refreshHonorCard]);
+
+  useEffect(() => {
     if (open && activeTab === 'card' && !honorCardUrl && !honorCardError) {
       refreshHonorCard();
     }
@@ -1167,9 +1186,9 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
 
         {/* ==================== Editorial Cream Paper Interior ==================== */}
         <div className="editorial-surface flex min-h-0 flex-1 flex-col overflow-hidden bg-[#f8f3e8] text-[#1f1b16]">
-          {/* Clean Underline Tab Rail */}
+          {/* Clean Pixel Tab Rail */}
           <div
-            className="flex shrink-0 items-center gap-5 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 sm:px-5"
+            className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#dfd6c5] bg-[#f1eadc] px-4 py-2 sm:px-5"
             role="tablist"
             aria-label="存档工具切换"
             onKeyDown={(e) => {
@@ -1210,11 +1229,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('json');
               }}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
-                activeTab === 'json'
-                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-              }`}
+              className="px-tab !px-3 !py-1.5 text-xs"
             >
               <PixelUiIcon name="save" size={14} />
               <span className="truncate">JSON 存档</span>
@@ -1230,11 +1245,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 soundEngine.playClick();
                 setActiveTab('sync');
               }}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
-                activeTab === 'sync'
-                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-              }`}
+              className="px-tab !px-3 !py-1.5 text-xs"
             >
               <PixelUiIcon name="backup" size={14} />
               <span className="truncate">跨设备同步码</span>
@@ -1251,11 +1262,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
                 setActiveTab('card');
                 refreshHonorCard();
               }}
-              className={`-mb-px inline-flex cursor-pointer items-center gap-1.5 border-b-2 py-2.5 text-[13px] transition-colors ${
-                activeTab === 'card'
-                  ? 'border-[#1e6b52] font-semibold text-[#1e6b52]'
-                  : 'border-transparent font-medium text-[#5c5346] hover:text-[#1f1b16]'
-              }`}
+              className="px-tab !px-3 !py-1.5 text-xs"
             >
               <PixelUiIcon name="passport" size={14} />
               <span className="truncate">荣耀名片 PNG</span>

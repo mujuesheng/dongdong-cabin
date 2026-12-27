@@ -31,7 +31,7 @@ import {
   updateKoiParticles,
   type KoiParticle,
 } from '../lib/koiParticleEngine';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 
@@ -1128,15 +1128,21 @@ export function FurryNeonBreakoutModal({
     if (score > 0 && score > s.runStartBestScore) {
       s.isNewBest = true;
     }
-    const prev = bestRef.current;
-    if (score > prev.bestScore || reachedStageNumber > prev.maxStage) {
+    const fresh = loadBestRecord();
+    if (score > fresh.bestScore || reachedStageNumber > fresh.maxStage) {
       const next: BreakoutBestRecord = {
-        bestScore: Math.max(prev.bestScore, score),
-        maxStage: Math.max(prev.maxStage, reachedStageNumber),
+        bestScore: Math.max(fresh.bestScore, score),
+        maxStage: Math.max(fresh.maxStage, reachedStageNumber),
       };
       bestRef.current = next;
       setBest(next);
       saveBestRecord(next);
+    } else if (
+      fresh.bestScore !== bestRef.current.bestScore ||
+      fresh.maxStage !== bestRef.current.maxStage
+    ) {
+      bestRef.current = fresh;
+      setBest(fresh);
     }
   }, []);
 
@@ -1421,23 +1427,37 @@ export function FurryNeonBreakoutModal({
     }
   }, [advanceNextStage, fireLasers, launchStuckBalls, startEndlessLoop, startFreshRun]);
 
-  // Reset to ready preview whenever modal opens
+  // Reset to ready preview whenever modal opens or save slot changes
   useEffect(() => {
     backdropDownRef.current = false;
     if (!open) return;
-    setWalletCoins(getTownHoneyCoins());
-    const freshBest = loadBestRecord();
-    bestRef.current = freshBest;
-    setBest(freshBest);
-    const s = stateRef.current;
-    s.score = 0;
-    s.lives = STARTING_LIVES;
-    s.totalSessionCoins = 0;
-    s.lastRewardCoins = 0;
-    s.runStartBestScore = freshBest.bestScore;
-    s.isNewBest = false;
-    s.gameOverRewardPaid = false;
-    loadStage(0, 0, 'ready');
+
+    const resetToReadyPreview = () => {
+      setWalletCoins(getTownHoneyCoins());
+      const freshBest = loadBestRecord();
+      bestRef.current = freshBest;
+      setBest(freshBest);
+      const s = stateRef.current;
+      s.score = 0;
+      s.lives = STARTING_LIVES;
+      s.maxCombo = 0;
+      s.bricksBrokenRun = 0;
+      s.totalSessionCoins = 0;
+      s.lastRewardCoins = 0;
+      s.runStartBestScore = freshBest.bestScore;
+      s.isNewBest = false;
+      s.gameOverRewardPaid = false;
+      s.keys.left = false;
+      s.keys.right = false;
+      s.keys.space = false;
+      loadStage(0, 0, 'ready');
+    };
+
+    resetToReadyPreview();
+    window.addEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetToReadyPreview);
+    };
   }, [open, loadStage]);
 
   // Keyboard Listeners (A/D, Left/Right, Space, P, R, Esc)
@@ -1743,10 +1763,13 @@ export function FurryNeonBreakoutModal({
         15,
         80
       );
-      const updatedCoins = addTownHoneyCoins(coinReward);
-      setWalletCoins(updatedCoins);
-      s.lastRewardCoins = coinReward;
-      s.totalSessionCoins += coinReward;
+      const credit = tryAddTownHoneyCoins(coinReward);
+      setWalletCoins(credit.coins);
+      const awardedCoins = credit.ok ? credit.appliedDelta : 0;
+      s.lastRewardCoins = awardedCoins;
+      if (awardedCoins > 0) {
+        s.totalSessionCoins += awardedCoins;
+      }
 
       // Clear bonus score
       const stageBonus = 500 + s.stageIndex * 250 + s.lives * 150;
@@ -2084,10 +2107,18 @@ export function FurryNeonBreakoutModal({
         if (!s.gameOverRewardPaid && (s.bricksBrokenRun >= 10 || s.score >= 600)) {
           s.gameOverRewardPaid = true;
           const consolation = clamp(Math.floor(s.score / 180), 3, 45);
-          const nextCoins = addTownHoneyCoins(consolation);
-          setWalletCoins(nextCoins);
-          s.lastRewardCoins = consolation;
-          s.totalSessionCoins += consolation;
+          const credit = tryAddTownHoneyCoins(consolation);
+          setWalletCoins(credit.coins);
+          if (!credit.ok) {
+            s.gameOverRewardPaid = false;
+            s.lastRewardCoins = 0;
+          } else {
+            const awardedCoins = credit.appliedDelta;
+            s.lastRewardCoins = awardedCoins;
+            if (awardedCoins > 0) {
+              s.totalSessionCoins += awardedCoins;
+            }
+          }
         } else {
           s.lastRewardCoins = 0;
         }

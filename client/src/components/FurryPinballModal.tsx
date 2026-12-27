@@ -11,7 +11,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
 import { PixelArcadeCartridgeIcon } from './PixelArcadeIcons';
@@ -1455,9 +1455,12 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
       const mult = MULTIPLIER_STEPS[s.multIndex];
       const gained = basePoints * mult;
       s.score += gained;
-      if (s.score > s.bestScore) {
+      const storedBest = loadBestScore();
+      if (s.score > storedBest) {
         s.bestScore = s.score;
         saveBestScore(s.bestScore);
+      } else if (storedBest !== s.bestScore) {
+        s.bestScore = storedBest;
       }
 
       // Progressive difficulty tier every 3,000 pts (up to Tier 5)
@@ -1603,8 +1606,7 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
   }, [spawnPopup, syncHud]);
 
   const restartGame = useCallback(() => {
-    const best = Math.max(loadBestScore(), stateRef.current.bestScore);
-    stateRef.current = createInitialState(best);
+    stateRef.current = createInitialState(loadBestScore());
     setWalletCoins(getTownHoneyCoins());
     if (!muted) soundEngine.playClick();
     syncHud();
@@ -1653,11 +1655,17 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
     synth.muted = muted;
     synthRef.current = synth;
 
-    stateRef.current = createInitialState(loadBestScore());
-    setWalletCoins(getTownHoneyCoins());
-    syncHud();
+    const resetForActiveSlot = () => {
+      stateRef.current = createInitialState(loadBestScore());
+      setWalletCoins(getTownHoneyCoins());
+      syncHud();
+    };
+
+    resetForActiveSlot();
+    window.addEventListener('furrytown:save-slot-changed', resetForActiveSlot);
 
     return () => {
+      window.removeEventListener('furrytown:save-slot-changed', resetForActiveSlot);
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -2554,13 +2562,23 @@ export function FurryPinballModal({ open, onClose }: FurryPinballModalProps) {
               if (!s.lastRewardedScore) {
                 const earned =
                   s.score < 200 ? 0 : Math.min(60, Math.max(3, Math.floor(s.score / 400)));
-                s.sessionCoinsAwarded = earned;
                 s.lastRewardedScore = true;
                 if (earned > 0) {
-                  addTownHoneyCoins(earned);
-                  if (!mutedRef.current) soundEngine.playSecretUnlock();
+                  const credit = tryAddTownHoneyCoins(earned);
+                  setWalletCoins(credit.coins);
+                  if (!credit.ok) {
+                    s.lastRewardedScore = false;
+                    s.sessionCoinsAwarded = 0;
+                  } else {
+                    s.sessionCoinsAwarded = credit.appliedDelta;
+                    if (credit.appliedDelta > 0 && !mutedRef.current) {
+                      soundEngine.playSecretUnlock();
+                    }
+                  }
+                } else {
+                  s.sessionCoinsAwarded = 0;
+                  setWalletCoins(getTownHoneyCoins());
                 }
-                setWalletCoins(getTownHoneyCoins());
               }
             }
             syncHud();

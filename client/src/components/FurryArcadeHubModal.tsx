@@ -773,7 +773,7 @@ export function FurryArcadeHubModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [coins, setCoins] = useState<number>(() => getTownHoneyCoins());
   const [recordRev, setRecordRev] = useState(0);
-  const [claimFlash, setClaimFlash] = useState(false);
+  const [claimFlash, setClaimFlash] = useState<number | null>(null);
   const [canScrollToolbarLeft, setCanScrollToolbarLeft] = useState(false);
   const [canScrollToolbarRight, setCanScrollToolbarRight] = useState(false);
   const directLaunchRef = useRef(false);
@@ -795,7 +795,7 @@ export function FurryArcadeHubModal({
     backdropDownRef.current = false;
     if (!open) {
       setActiveMini(null);
-      setClaimFlash(false);
+      setClaimFlash(null);
       directLaunchRef.current = false;
       return;
     }
@@ -823,11 +823,20 @@ export function FurryArcadeHubModal({
     if (!open) return;
     const onMetaUpdated = () => setRecordRev((v) => v + 1);
     const onCoinsChanged = () => setCoins(getTownHoneyCoins());
+    const onSaveSlotChanged = () => {
+      setActiveMini(null);
+      setClaimFlash(null);
+      directLaunchRef.current = false;
+      setCoins(getTownHoneyCoins());
+      setRecordRev((v) => v + 1);
+    };
     window.addEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
     window.addEventListener('dongdong:coins-changed', onCoinsChanged);
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, onMetaUpdated);
       window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, [open]);
 
@@ -879,8 +888,8 @@ export function FurryArcadeHubModal({
   }, [open, activeMini]);
 
   useEffect(() => {
-    if (!claimFlash) return;
-    const timer = window.setTimeout(() => setClaimFlash(false), 2600);
+    if (claimFlash === null) return;
+    const timer = window.setTimeout(() => setClaimFlash(null), 2600);
     return () => window.clearTimeout(timer);
   }, [claimFlash]);
 
@@ -1025,7 +1034,7 @@ export function FurryArcadeHubModal({
       soundEngine.playMagicSparkle();
       refreshCoins();
       setRecordRev((v) => v + 1);
-      setClaimFlash(true);
+      setClaimFlash(res.reward);
       window.dispatchEvent(new Event('dongdong:achievement-check'));
     } else {
       soundEngine.playClick();
@@ -1216,7 +1225,7 @@ export function FurryArcadeHubModal({
                         </button>
                       ) : (
                         <span className="shrink-0 text-[11px] font-semibold text-[#1e6b52] tabular-nums">
-                          {claimFlash ? `+${DAILY_ARCADE_CHALLENGE_REWARD} 已入账` : '今日已领'}
+                          {claimFlash !== null ? `+${claimFlash} 已入账` : '今日已领'}
                         </span>
                       )}
                     </div>

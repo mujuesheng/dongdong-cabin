@@ -172,7 +172,7 @@ function CodeBlockWrapper({ children }: { children: React.ReactNode }) {
           </>
         )}
       </button>
-      <pre className="!my-0 !bg-transparent !p-4 text-sm leading-relaxed">{children}</pre>
+      <pre className="!my-0 max-w-full overflow-x-auto !bg-transparent !p-4 text-sm leading-relaxed">{children}</pre>
     </div>
   );
 }
@@ -212,7 +212,7 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
   };
 
   return (
-    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:overflow-hidden prose-table:rounded-lg">
+    <div className="prose prose-zinc max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-headings:font-bold prose-a:text-indigo-600 dark:prose-a:text-indigo-400 prose-img:rounded-xl prose-img:border prose-img:border-zinc-200 dark:prose-img:border-zinc-800 prose-blockquote:border-l-indigo-500 prose-blockquote:bg-indigo-50/40 dark:prose-blockquote:bg-indigo-950/20 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-lg prose-table:rounded-lg">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[
@@ -235,14 +235,23 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
               {children}
             </h3>
           ),
+          table: ({ children, ...props }) => (
+            <div className="my-5 max-w-full overflow-x-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800">
+              <table className="!my-0 w-full" {...props}>
+                {children}
+              </table>
+            </div>
+          ),
           pre: ({ children }) => <CodeBlockWrapper>{children}</CodeBlockWrapper>,
           img: ({ src, alt, ...props }) => (
             <img
               src={src}
               alt={alt || ''}
               loading="lazy"
-              onClick={() => src && onImageClick?.(src, alt)}
-              className="cursor-zoom-in transition-opacity hover:opacity-95"
+              onClick={onImageClick ? () => src && onImageClick(src, alt) : undefined}
+              className={
+                onImageClick ? 'cursor-zoom-in transition-opacity hover:opacity-95' : undefined
+              }
               {...props}
             />
           ),
@@ -267,7 +276,9 @@ export function MarkdownRenderer({ content, onImageClick }: MarkdownRendererProp
                     decodedId = rawId;
                   }
                   const targetEl =
-                    document.getElementById(decodedId) || document.getElementById(rawId);
+                    document.getElementById(decodedId) ||
+                    document.getElementById(rawId) ||
+                    document.getElementById(slugifyHeading(decodedId));
                   targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
                 {...props}

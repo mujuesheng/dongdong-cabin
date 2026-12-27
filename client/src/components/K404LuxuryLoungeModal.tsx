@@ -1297,17 +1297,30 @@ export function K404LuxuryLoungeModal({
     };
   }, []);
 
-  // Keep honey coin balance live while open
+  // Keep honey coin balance & slot-scoped state live while open
   useEffect(() => {
     if (!open) return;
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
+    const handleSlotChanged = () => {
+      setCoins(getTownHoneyCoins());
+      setDailyRewardClaimed(hasClaimedDailyActivityToday('k404_lounge_drink'));
+      setActiveDrink(null);
+      setDrinkBanner(null);
+      setLoungeToast(null);
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncCoins);
+    window.addEventListener('furrytown:save-slot-changed', handleSlotChanged);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('storage', syncCoins);
+      window.removeEventListener('furrytown:save-slot-changed', handleSlotChanged);
     };
   }, [open]);
 

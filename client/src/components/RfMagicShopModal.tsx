@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import { soundEngine } from '../lib/sound';
@@ -699,11 +699,23 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const syncCoins = () => {
       setCoins(getTownHoneyCoins());
     };
+    const syncSlot = () => {
+      const freshSave = loadMagicShopSave();
+      saveRef.current = freshSave;
+      setSave(freshSave);
+      setCoins(getTownHoneyCoins());
+      setActiveSongIdx(getSavedMagicShopSongIdx());
+      const st = getMagicShopBardStatus();
+      setPlayingSongIdx(st.playing ? st.songIdx : null);
+      setFeedback('欢迎来到星弦魔法杂货铺！挑些好玩的魔法小玩意，或者坐下听我弹一首治愈吟游曲吧～');
+    };
     window.addEventListener('dongdong:coins-changed', syncCoins);
     window.addEventListener('storage', syncCoins);
+    window.addEventListener('furrytown:save-slot-changed', syncSlot);
     return () => {
       window.removeEventListener('dongdong:coins-changed', syncCoins);
       window.removeEventListener('storage', syncCoins);
+      window.removeEventListener('furrytown:save-slot-changed', syncSlot);
     };
   }, []);
 
@@ -802,11 +814,7 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
   }, [onClose]);
 
   const handleBuyOrUse = (item: RfMagicTrinket) => {
-    const diskSave = loadMagicShopSave();
-    const latest: RfMagicShopSave = {
-      ownedIds: Array.from(new Set([...saveRef.current.ownedIds, ...diskSave.ownedIds])),
-      healsCount: Math.max(saveRef.current.healsCount, diskSave.healsCount),
-    };
+    const latest = loadMagicShopSave();
     const owned = latest.ownedIds.includes(item.id);
     if (owned) {
       saveRef.current = latest;
@@ -818,6 +826,8 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     }
     const curCoins = getTownHoneyCoins();
     if (curCoins < item.price) {
+      saveRef.current = latest;
+      setSave(latest);
       setCoins(curCoins);
       soundEngine.playClick();
       setFeedback(`蜜罐币还差 ${item.price - curCoins} 枚喔！可以先去听我唱治愈歌领每日赏金，或逛逛农场/夜市～`);
@@ -832,23 +842,22 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
       setFeedback('本地存档写入失败（空间已满或无痕受限），未扣除蜜罐币，请清理空间后重试。');
       return;
     }
-    let nextCoins: number;
-    try {
-      nextCoins = addTownHoneyCoins(-item.price);
-      const persistedCoins = getTownHoneyCoins();
-      if (
-        !Number.isFinite(nextCoins) ||
-        (item.price > 0 && persistedCoins > curCoins - item.price)
-      ) {
-        throw new Error('Coin deduction failed');
-      }
-    } catch {
+    const credit = tryAddTownHoneyCoins(-item.price, { skipArcadeMultiplier: true });
+    const persistedCoins = getTownHoneyCoins();
+    if (
+      !credit.ok ||
+      !Number.isFinite(credit.coins) ||
+      (item.price > 0 && persistedCoins > curCoins - item.price)
+    ) {
       saveMagicShopSave(latest);
+      saveRef.current = latest;
+      setSave(latest);
       soundEngine.playHurt();
-      setCoins(getTownHoneyCoins());
+      setCoins(persistedCoins);
       setFeedback('蜜罐币扣款同步失败，本次购买已取消且未扣除费用，请重试。');
       return;
     }
+    const nextCoins = credit.coins;
     saveRef.current = nextSave;
     setSave(nextSave);
     setCoins(nextCoins);
@@ -866,15 +875,15 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
     const res = claimDailyActivityReward('rf_bard_heal' as DailyCozyActivityId, 10, 2);
     setCoins(res.coinsTotal);
     onCoinsChange(res.coinsTotal);
-    const diskSave = loadMagicShopSave();
-    const latest: RfMagicShopSave = {
-      ownedIds: Array.from(new Set([...saveRef.current.ownedIds, ...diskSave.ownedIds])),
-      healsCount: Math.max(saveRef.current.healsCount, diskSave.healsCount),
-    };
+    const latest = loadMagicShopSave();
     const nextSave: RfMagicShopSave = { ...latest, healsCount: latest.healsCount + 1 };
-    saveRef.current = nextSave;
-    saveMagicShopSave(nextSave);
-    setSave(nextSave);
+    if (saveMagicShopSave(nextSave)) {
+      saveRef.current = nextSave;
+      setSave(nextSave);
+    } else {
+      saveRef.current = latest;
+      setSave(latest);
+    }
     const rewardSuffix = res.granted
       ? `（每日吟游治愈礼 +${res.coinsEarned} 蜜罐币 · ${res.usedToday}/${res.dailyLimit}）`
       : '（已切换为当前星弦魔法铺背景吟唱曲！）';
@@ -945,27 +954,67 @@ export const RfMagicShopModal: React.FC<RfMagicShopModalProps> = ({
 
         {/* Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-1.5 border-b-2 border-[var(--px-ink)] bg-[var(--px-bg-2)] px-3.5 py-2 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="tablist"
+            aria-label="星弦魔法铺分页"
+            onKeyDown={(e) => {
+              if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const order: readonly ('shop' | 'bard')[] = ['shop', 'bard'];
+              const tabs = Array.from(
+                e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+              );
+              const focusedIdx = tabs.findIndex((btn) => btn === document.activeElement);
+              const curIdx = focusedIdx >= 0 ? focusedIdx : order.indexOf(tab);
+              let nextIdx: number | null = null;
+              if (e.key === 'ArrowRight') {
+                nextIdx = (curIdx + 1) % order.length;
+              } else if (e.key === 'ArrowLeft') {
+                nextIdx = (curIdx - 1 + order.length) % order.length;
+              } else if (e.key === 'Home') {
+                nextIdx = 0;
+              } else if (e.key === 'End') {
+                nextIdx = order.length - 1;
+              }
+              if (nextIdx === null) return;
+              e.preventDefault();
+              e.stopPropagation();
+              soundEngine.playClick();
+              setTab(order[nextIdx]);
+              tabs[nextIdx]?.focus({ preventScroll: true });
+            }}
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'shop'}
+              tabIndex={tab === 'shop' ? 0 : -1}
               onClick={() => {
                 soundEngine.playClick();
                 setTab('shop');
               }}
-              data-active={tab === 'shop' ? 'true' : undefined}
-              className={`px-btn text-xs ${tab === 'shop' ? 'px-btn-accent' : ''}`}
+              data-active={tab === 'shop' ? 'true' : 'false'}
+              className={`px-tab text-xs ${
+                tab === 'shop' ? '!bg-[var(--px-accent)] !bg-none !text-[var(--px-accent-fg)]' : ''
+              }`}
             >
               <PixelUiIcon name="chest" size={14} />
               魔法小玩意 ({save.ownedIds.length}/{RF_MAGIC_TRINKETS.length})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={tab === 'bard'}
+              tabIndex={tab === 'bard' ? 0 : -1}
               onClick={() => {
                 soundEngine.playClick();
                 setTab('bard');
               }}
-              data-active={tab === 'bard' ? 'true' : undefined}
-              className={`px-btn text-xs ${tab === 'bard' ? 'px-btn-accent' : ''}`}
+              data-active={tab === 'bard' ? 'true' : 'false'}
+              className={`px-tab text-xs ${
+                tab === 'bard' ? '!bg-[var(--px-accent)] !bg-none !text-[var(--px-accent-fg)]' : ''
+              }`}
             >
               <PixelUiIcon name="music" size={14} />
               吟游诗人治愈演出

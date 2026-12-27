@@ -44,6 +44,7 @@ export function AdminPage() {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [games, setGames] = useState<GameItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [guestbook, setGuestbook] = useState<GuestbookEntry[]>([]);
   const [guestbookLoading, setGuestbookLoading] = useState(false);
   const [guestbookQuery, setGuestbookQuery] = useState('');
@@ -124,6 +125,7 @@ export function AdminPage() {
   const loadAll = async () => {
     const seq = ++loadAllSeqRef.current;
     const gbSeq = ++loadGuestbookSeqRef.current;
+    setLoadError(null);
     try {
       const [n, r, g, c] = await Promise.all([
         api.getNotes({ status: 'all' }),
@@ -136,8 +138,12 @@ export function AdminPage() {
       setResources(r);
       setGames(g);
       setCategories(c);
-    } catch {
-      // ignore
+      setLoadError(null);
+    } catch (err: unknown) {
+      if (!mountedRef.current || seq !== loadAllSeqRef.current) return;
+      const message = err instanceof Error ? err.message : '加载后台数据失败';
+      setLoadError(message);
+      notify(message, 'error');
     }
     api
       .getGuestbook()
@@ -158,6 +164,7 @@ export function AdminPage() {
       setResources([]);
       setGames([]);
       setCategories([]);
+      setLoadError(null);
       setGuestbook([]);
       setGuestbookLoading(false);
     }
@@ -634,6 +641,23 @@ export function AdminPage() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+        >
+          <span>后台数据加载失败：{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200 dark:hover:bg-rose-900"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            重试
+          </button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="mt-6 flex flex-wrap gap-2">

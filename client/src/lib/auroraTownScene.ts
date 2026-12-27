@@ -4433,11 +4433,11 @@ export function renderAuroraTownScene(
   beginHiRes(ctx);
 
   // 1. Bayer 4×4 Dithered Alpine Sky, Stars, Aurora Borealis, Pixel Clouds, Faceted Peaks & Pine Ridge
-  drawAuroraSkyAndPeaks(ctx, t, skyMode);
+  drawAuroraSkyAndPeaks(ctx, fxT, skyMode);
 
   // 2. Far snowfall drifting gently behind buildings & pines
   if (loadGameSettings().weatherParticlesEnabled) {
-    drawFarSnowLayer(ctx, t);
+    drawFarSnowLayer(ctx, fxT);
   }
 
   // 3. Cached Multi-Tone Sculpted Snowdrifts, Holly Shrubs & Continuous Cobblestone Promenade
@@ -4452,7 +4452,7 @@ export function renderAuroraTownScene(
     const fy = 368 + Math.floor(hash2d(i, 612) * 336);
     if (Math.abs(fy - getPromenadeCenterY(fx)) < 32) continue;
     if (fx > 510 && fx < 820 && fy > 430 && fy < 556) continue;
-    const gl = Math.sin(t * 2.5 + i * 1.9);
+    const gl = Math.sin(fxT * 2.5 + i * 1.9);
     if (gl > 0.45) {
       rect(ctx, fx, fy, 2, 2, '#ffffff');
       if (i % 3 === 0) {
@@ -4463,11 +4463,11 @@ export function renderAuroraTownScene(
   }
 
   // 4. Wooden Split-Rail Alpine Fences with Snow Caps & Twinkling Fairy Bulbs!
-  drawAlpineSplitRailFence(ctx, 456, 536, 424, t, skyMode, 11);
-  drawAlpineSplitRailFence(ctx, 780, 860, 424, t, skyMode, 29);
+  drawAlpineSplitRailFence(ctx, 456, 536, 424, fxT, skyMode, 11);
+  drawAlpineSplitRailFence(ctx, 780, 860, 424, fxT, skyMode, 29);
 
   // 5. Boulder-Rimmed Crystal Ice Lake with Aurora Reflections & Buried Starlight Crystals
-  drawBoulderRimmedCrystalLake(ctx, t, skyMode, hoveredId === 'frozenLake');
+  drawBoulderRimmedCrystalLake(ctx, fxT, skyMode, hoveredId === 'frozenLake');
 
   // 5b. Stepped pixel icy lake shimmer right over the lake basin & strictly before trees/buildings/lamps
   endHiRes(ctx);
@@ -4487,7 +4487,7 @@ export function renderAuroraTownScene(
     [1248, 406, 1.04, 7.2],
   ];
   for (const [px0, py0, sc, sd] of bgPines) {
-    drawHiResSprucePine(ctx, px0, py0, sc, t, sd, skyMode);
+    drawHiResSprucePine(ctx, px0, py0, sc, fxT, sd, skyMode);
   }
 
   // 7. Four Hand-Crafted 1280×720 Alpine Landmarks (Station, Cocoa Chalet, Bell Tower, Manor)
@@ -4503,7 +4503,7 @@ export function renderAuroraTownScene(
     [884, 526],
     [1066, 524],
   ];
-  lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, t, skyMode, i));
+  lampSpots.forEach(([lx, ly], i) => drawHiResAlpineStreetLamp(ctx, lx, ly, fxT, skyMode, i));
 
   endHiRes(ctx);
 

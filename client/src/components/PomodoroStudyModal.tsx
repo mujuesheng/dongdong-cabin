@@ -17,7 +17,7 @@ import {
   rect,
   shadeHex,
 } from '../lib/pixelRenderer';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
@@ -142,6 +142,7 @@ interface CelebrationInfo {
   title: string;
   detail: string;
   coinsAwarded: number;
+  isError?: boolean;
 }
 
 interface DeskParticle {
@@ -364,9 +365,9 @@ function loadPomodoroState(): PomodoroPersistState {
   }
 }
 
-function savePomodoroState(state: PomodoroPersistState): void {
+function savePomodoroState(state: PomodoroPersistState): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const statsPayload: PomodoroStatsPersist = {
       totalMinutes: state.totalMinutes,
@@ -376,8 +377,9 @@ function savePomodoroState(state: PomodoroPersistState): void {
       quickDemoRewardedDate: state.quickDemoRewardedDate,
     };
     window.localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(statsPayload));
+    return true;
   } catch {
-    // Ignore storage quota or privacy-mode errors gracefully
+    return false;
   }
 }
 
@@ -1082,6 +1084,7 @@ export function PomodoroStudyModal({
 
   const persistedRef = useRef<PomodoroPersistState>(persisted);
   persistedRef.current = persisted;
+  const lastPersistedRef = useRef<PomodoroPersistState>(persisted);
   const secondsLeftRef = useRef<number>(secondsLeft);
   secondsLeftRef.current = secondsLeft;
   const remainingMsRef = useRef<number>(getPresetById('focus25').durationSec * 1000);
@@ -1130,9 +1133,12 @@ export function PomodoroStudyModal({
     return () => window.clearTimeout(tid);
   }, [templateNotice]);
 
-  // Persist stats + todos + ambientVolume whenever updated
+  // Persist stats + todos + ambientVolume whenever updated (skip states already persisted/rolled back)
   useEffect(() => {
-    savePomodoroState(persisted);
+    if (persisted === lastPersistedRef.current) return;
+    if (savePomodoroState(persisted)) {
+      lastPersistedRef.current = persisted;
+    }
   }, [persisted]);
 
   // Subscribe to worldBgmEngine status for optional quick mute/unmute pill
@@ -1148,6 +1154,7 @@ export function PomodoroStudyModal({
       setCoins(getTownHoneyCoins());
       const loaded = loadPomodoroState();
       persistedRef.current = loaded;
+      lastPersistedRef.current = loaded;
       setPersisted(loaded);
       setCelebration(null);
       if (secondsLeftRef.current <= 0) {
@@ -1167,6 +1174,7 @@ export function PomodoroStudyModal({
         setSecondsLeft(resetSec);
         const reloaded = loadPomodoroState();
         persistedRef.current = reloaded;
+        lastPersistedRef.current = reloaded;
         setPersisted(reloaded);
         setCoins(getTownHoneyCoins());
         setCelebration(null);
@@ -1246,10 +1254,6 @@ export function PomodoroStudyModal({
   // Session completion handler (quick10s demo grants coins & session credit once per calendar day)
   const handleSessionComplete = useCallback(
     (completedPreset: TimerPresetDef) => {
-      soundEngine.playSecretUnlock();
-      celebrateUntilRef.current = performance.now() + 7000;
-      spawnCelebrationBurst(28);
-
       const todayKey = getTodayDateKey();
       const isQuickDemo = completedPreset.id === 'quick10s';
       const prev = persistedRef.current;
@@ -1269,16 +1273,56 @@ export function PomodoroStudyModal({
           todaySessions: (prev.todayDate === todayKey ? prev.todaySessions : 0) + 1,
           quickDemoRewardedDate: isQuickDemo ? todayKey : prev.quickDemoRewardedDate,
         };
+        if (!savePomodoroState(next)) {
+          soundEngine.playHurt();
+          setCelebration({
+            presetId: completedPreset.id,
+            title: '本地存档写入失败 · 奖学金未入账',
+            detail: '浏览器存储空间不足或已受限，本次专注进度与蜜罐币奖励未能保存，请清理空间后重试。',
+            coinsAwarded: 0,
+            isError: true,
+          });
+          return;
+        }
         persistedRef.current = next;
-        savePomodoroState(next);
+        lastPersistedRef.current = next;
         setPersisted(next);
+
+        if (coinsAwarded > 0) {
+          const credit = tryAddTownHoneyCoins(coinsAwarded, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            persistedRef.current = prev;
+            savePomodoroState(prev);
+            lastPersistedRef.current = prev;
+            setPersisted(prev);
+            setCoins(credit.coins);
+            soundEngine.playHurt();
+            setCelebration({
+              presetId: completedPreset.id,
+              title: '全镇钱包写入失败 · 奖学金未入账',
+              detail: '钱包本地存档写入失败，本次专注进度与蜜罐币奖励已回滚，请检查浏览器存储空间。',
+              coinsAwarded: 0,
+              isError: true,
+            });
+            return;
+          }
+          setCoins(credit.coins);
+          soundEngine.playSecretUnlock();
+          celebrateUntilRef.current = performance.now() + 7000;
+          spawnCelebrationBurst(28);
+          setCelebration({
+            presetId: completedPreset.id,
+            title: `★ 专注通关！+${credit.appliedDelta} 蜜罐币奖学金已入账`,
+            detail: `完成「${completedPreset.shortLabel}」，钱包余额更新为 ${credit.coins} 蜜罐币，${pet.name}正在为你欢呼！`,
+            coinsAwarded: credit.appliedDelta,
+          });
+          return;
+        }
       }
 
-      let updatedCoins = getTownHoneyCoins();
-      if (coinsAwarded > 0) {
-        updatedCoins = addTownHoneyCoins(coinsAwarded);
-        setCoins(updatedCoins);
-      }
+      soundEngine.playSecretUnlock();
+      celebrateUntilRef.current = performance.now() + 7000;
+      spawnCelebrationBurst(28);
 
       if (completedPreset.isBreak) {
         setCelebration({
@@ -1295,11 +1339,13 @@ export function PomodoroStudyModal({
           coinsAwarded: 0,
         });
       } else {
+        const updatedCoins = getTownHoneyCoins();
+        setCoins(updatedCoins);
         setCelebration({
           presetId: completedPreset.id,
-          title: `★ 专注通关！+${coinsAwarded} 蜜罐币奖学金已入账`,
-          detail: `完成「${completedPreset.shortLabel}」，钱包余额更新为 ${updatedCoins} 蜜罐币，${pet.name}正在为你欢呼！`,
-          coinsAwarded,
+          title: `★ 专注通关！完成「${completedPreset.shortLabel}」`,
+          detail: `钱包余额 ${updatedCoins} 蜜罐币，${pet.name}正在为你欢呼！`,
+          coinsAwarded: 0,
         });
       }
     },
@@ -2145,24 +2191,44 @@ export function PomodoroStudyModal({
               </div>
             </div>
 
-            {/* Celebration Banner */}
+            {/* Celebration / Storage Error Banner */}
             {celebration && (
-              <div className="px-card flex items-center gap-2 !bg-[#fef3c7] px-2.5 py-1.5 text-[#451a03]">
+              <div
+                className={`px-card flex items-center gap-2 px-2.5 py-1.5 ${
+                  celebration.isError
+                    ? '!bg-[#fee2e2] text-[#7f1d1d]'
+                    : '!bg-[#fef3c7] text-[#451a03]'
+                }`}
+              >
                 <PixelUiIcon
-                  name={celebration.coinsAwarded > 0 ? 'trophy' : 'heart'}
+                  name={
+                    celebration.isError
+                      ? 'settings'
+                      : celebration.coinsAwarded > 0
+                        ? 'trophy'
+                        : 'heart'
+                  }
                   size={15}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-black">{celebration.title}</div>
-                  <div className="truncate text-[10px] font-semibold text-[#78350f]">
+                  <div
+                    className={`truncate text-[10px] font-semibold ${
+                      celebration.isError ? 'text-[#991b1b]' : 'text-[#78350f]'
+                    }`}
+                  >
                     {celebration.detail}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setCelebration(null)}
-                  className="border border-[var(--px-ink)] bg-[#fae094] p-0.5 text-[#381e0c] hover:brightness-105"
-                  aria-label="收起庆祝提示"
+                  className={`border border-[var(--px-ink)] p-0.5 hover:brightness-105 ${
+                    celebration.isError
+                      ? 'bg-[#fecaca] text-[#7f1d1d]'
+                      : 'bg-[#fae094] text-[#381e0c]'
+                  }`}
+                  aria-label="收起提示"
                 >
                   <X className="h-3 w-3" />
                 </button>

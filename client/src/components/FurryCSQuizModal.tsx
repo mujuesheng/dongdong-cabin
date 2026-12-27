@@ -17,7 +17,7 @@ import {
 import { type CharacterConfig } from '../lib/character';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { KoiParticleOverlay, type KoiOverlayHandle } from './KoiParticleOverlay';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
@@ -1852,12 +1852,13 @@ function loadQuizSave(): CSQuizBestSave {
   }
 }
 
-function saveQuizSave(data: CSQuizBestSave): void {
+function saveQuizSave(data: CSQuizBestSave): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined' || !window.localStorage) return false;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch {
-    // Ignore restricted/quota storage errors
+    return false;
   }
 }
 
@@ -2121,6 +2122,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
   const [bossBonusCoins, setBossBonusCoins] = useState<number>(0);
   const [earnedCoins, setEarnedCoins] = useState<number>(0);
   const [matchRewardCapped, setMatchRewardCapped] = useState<boolean>(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [isNewBestScore, setIsNewBestScore] = useState<boolean>(false);
   const [sessionAnswered, setSessionAnswered] = useState<number>(0);
   const [sessionCorrect, setSessionCorrect] = useState<number>(0);
@@ -2152,6 +2154,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setHoneyCoins(getTownHoneyCoins());
     setLobbyFilter('all');
     setPhase('lobby');
+    setStorageError(null);
     setSessionAnswered(0);
     setSessionCorrect(0);
     const onCoinsChanged = () => setHoneyCoins(getTownHoneyCoins());
@@ -2182,6 +2185,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
       setBossBonusCoins(0);
       setEarnedCoins(0);
       setMatchRewardCapped(false);
+      setStorageError(null);
       setIsNewBestScore(false);
       setSessionAnswered(0);
       setSessionCorrect(0);
@@ -2225,6 +2229,7 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
     setBossBonusCoins(0);
     setEarnedCoins(0);
     setMatchRewardCapped(!eligibleForReward);
+    setStorageError(null);
     setIsNewBestScore(false);
     setPhase('playing');
   }, []);
@@ -2254,7 +2259,6 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         // Grant end-of-match chest bonus: remaining scholarship + Boss Defeat bonus (+20 if slain)
         chestBonus = Math.max(0, baseScholarship - instantAlreadyPaid) + (bossSlain ? 20 : 0);
       }
-      const totalCoinsEarned = canGrantReward ? instantAlreadyPaid + chestBonus : 0;
 
       const beatBest = finalScore > prev.bestScore;
 
@@ -2297,17 +2301,33 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
         subjectMastery: nextMastery,
       };
       // Persist match state BEFORE awarding coins to prevent double-claim on reload/crash
-      saveQuizSave(nextSave);
-      setSaveData(nextSave);
-
-      if (chestBonus > 0) {
-        const updatedWallet = addTownHoneyCoins(chestBonus);
-        setHoneyCoins(updatedWallet);
-      } else {
+      let paidChestBonus = 0;
+      if (!saveQuizSave(nextSave)) {
+        setSaveData(prev);
         setHoneyCoins(getTownHoneyCoins());
+        if (chestBonus > 0) {
+          setStorageError('本地存档写入失败，本轮结算蜜罐币未发放，请检查浏览器存储空间');
+        }
+      } else {
+        setSaveData(nextSave);
+        if (chestBonus > 0) {
+          const credit = tryAddTownHoneyCoins(chestBonus, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            saveQuizSave(prev);
+            setSaveData(prev);
+            setHoneyCoins(credit.coins);
+            setStorageError('全镇钱包写入失败，本轮结算进度与宝箱奖励已回滚，请检查浏览器存储空间');
+          } else {
+            paidChestBonus = credit.appliedDelta;
+            setHoneyCoins(credit.coins);
+            setStorageError(null);
+          }
+        } else {
+          setHoneyCoins(getTownHoneyCoins());
+        }
       }
-      setBossBonusCoins(chestBonus);
-      setEarnedCoins(totalCoinsEarned);
+      setBossBonusCoins(paidChestBonus);
+      setEarnedCoins(instantAlreadyPaid + paidChestBonus);
       setMatchRewardCapped(!underCap);
       setIsNewBestScore(beatBest);
       setPhase('result');
@@ -2347,6 +2367,9 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
 
         // Instant per-question Honey Coin drop directly into town wallet (when daily rewarded cap not reached)
         let instantDrop = matchRewardEligibleRef.current ? 4 + (isCrit ? 2 : 0) : 0;
+        let paidInstantDrop = 0;
+        let slotConsumedThisAnswer = false;
+        let prevSaveBeforeSlot: CSQuizBestSave | null = null;
         if (instantDrop > 0 && !runSlotConsumedRef.current) {
           const curSave = loadQuizSave();
           const todayKey = getLocalDateKey();
@@ -2356,23 +2379,41 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
             setMatchRewardCapped(true);
             instantDrop = 0;
           } else {
-            runSlotConsumedRef.current = true;
             const consumedSave: CSQuizBestSave = {
               ...curSave,
               rewardedDate: todayKey,
               rewardedRunsToday: runsToday + 1,
             };
-            saveQuizSave(consumedSave);
-            setSaveData(consumedSave);
+            if (!saveQuizSave(consumedSave)) {
+              instantDrop = 0;
+              setStorageError('本地存档写入失败，本题蜜罐币奖励未发放，请检查浏览器存储空间');
+            } else {
+              prevSaveBeforeSlot = curSave;
+              slotConsumedThisAnswer = true;
+              runSlotConsumedRef.current = true;
+              setSaveData(consumedSave);
+            }
           }
         }
         if (instantDrop > 0) {
-          liveCoinsEarnedRef.current += instantDrop;
-          setLiveCoinsEarned(liveCoinsEarnedRef.current);
-          const nextWallet = addTownHoneyCoins(instantDrop);
-          setHoneyCoins(nextWallet);
+          const credit = tryAddTownHoneyCoins(instantDrop, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            if (slotConsumedThisAnswer && prevSaveBeforeSlot) {
+              saveQuizSave(prevSaveBeforeSlot);
+              runSlotConsumedRef.current = false;
+              setSaveData(prevSaveBeforeSlot);
+            }
+            setHoneyCoins(credit.coins);
+            setStorageError('全镇钱包写入失败，本题蜜罐币未入账，请检查浏览器存储空间');
+          } else {
+            paidInstantDrop = credit.appliedDelta;
+            liveCoinsEarnedRef.current += paidInstantDrop;
+            setLiveCoinsEarned(liveCoinsEarnedRef.current);
+            setHoneyCoins(credit.coins);
+            setStorageError(null);
+          }
         }
-        setLastBossHit({ dmg, crit: isCrit, coins: instantDrop });
+        setLastBossHit({ dmg, crit: isCrit, coins: paidInstantDrop });
 
         if (isCrit) {
           soundEngine.playSecretUnlock();
@@ -3211,6 +3252,20 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                     </div>
                   </div>
 
+                  {storageError && (
+                    <div className="flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]">
+                      <span>{storageError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setStorageError(null)}
+                        className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
+                        aria-label="关闭存储提示"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+
                   {/* Countdown Progress / Quiet Untimed Indicator */}
                   {untimedMode ? (
                     <div className="flex items-center justify-between border-b border-[#dfd6c5] pb-2 text-xs text-[#5c5346]">
@@ -3457,6 +3512,20 @@ export function FurryCSQuizModal({ open, character, onClose }: FurryCSQuizModalP
                       </div>
                     </div>
                   </div>
+
+                  {storageError && (
+                    <div className="mt-3 flex items-center justify-between gap-2 border border-[#dfb8b8] bg-[#fbeceb] px-3 py-2 text-xs font-medium text-[#8f2d2d]">
+                      <span>{storageError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setStorageError(null)}
+                        className="shrink-0 text-[#8f2d2d] hover:opacity-75 cursor-pointer"
+                        aria-label="关闭存储提示"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
 
                   {/* 4 Key Metrics (Open Typographic Columns, Zero Nested Boxes) */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3.5 border-t border-[#dfd6c5] tabular-nums">

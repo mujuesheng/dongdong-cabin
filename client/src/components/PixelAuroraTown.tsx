@@ -35,9 +35,9 @@ import {
   type AuroraNpcProfile,
 } from '../lib/auroraTownScene';
 import {
-  addTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
+  tryAddTownHoneyCoins,
   type DailyCozyActivityId,
 } from '../lib/townEconomy';
 import {
@@ -139,13 +139,15 @@ function loadAuroraExploreState(): AuroraExploreState {
   }
 }
 
-function saveAuroraExploreState(state: AuroraExploreState): void {
-  if (typeof window === 'undefined') return;
+function saveAuroraExploreState(state: AuroraExploreState): boolean {
+  if (typeof window === 'undefined') return false;
   try {
     window.localStorage.setItem(AURORA_EXPLORE_KEY, JSON.stringify(state));
     window.dispatchEvent(new Event(MAIN_STORY_CHANGED_EVENT));
+    return true;
   } catch {
     // ignore storage quota / private mode
+    return false;
   }
 }
 
@@ -154,15 +156,32 @@ function getAuroraTodayKey(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-function claimDailyAuroraBellGift(): boolean {
-  if (typeof window === 'undefined') return false;
+function claimDailyAuroraBellGift(): {
+  status: 'claimed' | 'already' | 'failed';
+  rollback: () => void;
+} {
+  if (typeof window === 'undefined') return { status: 'failed', rollback: () => {} };
   try {
     const today = getAuroraTodayKey();
-    if (window.localStorage.getItem(AURORA_BELL_DAILY_KEY) === today) return false;
+    const prev = window.localStorage.getItem(AURORA_BELL_DAILY_KEY);
+    if (prev === today) return { status: 'already', rollback: () => {} };
     window.localStorage.setItem(AURORA_BELL_DAILY_KEY, today);
-    return true;
+    return {
+      status: 'claimed',
+      rollback: () => {
+        try {
+          if (prev === null) {
+            window.localStorage.removeItem(AURORA_BELL_DAILY_KEY);
+          } else {
+            window.localStorage.setItem(AURORA_BELL_DAILY_KEY, prev);
+          }
+        } catch {
+          // ignore storage cleanup errors
+        }
+      },
+    };
   } catch {
-    return false;
+    return { status: 'failed', rollback: () => {} };
   }
 }
 
@@ -574,12 +593,29 @@ export function PixelAuroraTown({
         visited: nextVisited,
         rewarded: prev.rewarded || justCompleted,
       };
+      if (!saveAuroraExploreState(nextState)) {
+        exploreStateRef.current = prev;
+        setExploreState(prev);
+        if (justCompleted) {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，极光雪松镇探索圆满奖励未能写入存档，请先清理浏览器存储后重试。');
+        }
+        return;
+      }
       exploreStateRef.current = nextState;
-      saveAuroraExploreState(nextState);
       setExploreState(nextState);
       if (justCompleted) {
-        const nextCoins = addTownHoneyCoins(20);
-        setCoins(nextCoins);
+        const credit = tryAddTownHoneyCoins(20, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          exploreStateRef.current = prev;
+          setExploreState(prev);
+          saveAuroraExploreState(prev);
+          setCoins(credit.coins);
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，极光雪松镇探索圆满 +20 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+          return;
+        }
+        setCoins(credit.coins);
         soundEngine.playSecretUnlock();
         const av = avatarRef.current;
         vfxRef.current.spawnFeedbackPill(av.x, av.y - 34, '★ 雪松镇探索圆满！+20 蜜罐币', '#fde047');
@@ -642,6 +678,15 @@ export function PixelAuroraTown({
     const syncProgress = () => {
       setCoins(getTownHoneyCoins());
       setManorCleared(isSnowstormManorCleared());
+      const nextExplore = loadAuroraExploreState();
+      exploreStateRef.current = nextExplore;
+      setExploreState((prev) =>
+        prev.rewarded === nextExplore.rewarded &&
+        prev.visited.length === nextExplore.visited.length &&
+        prev.visited.every((id, idx) => id === nextExplore.visited[idx])
+          ? prev
+          : nextExplore
+      );
     };
     const syncGameSettings = () => {
       weatherParticlesEnabledRef.current = loadGameSettings().weatherParticlesEnabled;
@@ -767,9 +812,8 @@ export function PixelAuroraTown({
 
       if (spot.id === 'auroraBell') {
         // 雪松祈愿钟楼: starlight bell chime + aurora omen + once-per-day +8 蜜罐币 starlight dust gift!
-        soundEngine.playBellChime();
         bellRingAtRef.current = now;
-        const claimedDailyAurora = claimDailyAuroraBellGift();
+        const dailyClaim = claimDailyAuroraBellGift();
         startPlayerAction({
           kind: 'bell_ring',
           x: 454,
@@ -780,18 +824,33 @@ export function PixelAuroraTown({
           label: '敲响雪松祈愿铜钟',
           propId: 'auroraBell',
         });
-        vfxRef.current.spawnBellWave(454, 166, '铛——雪松祈愿钟声回荡极光山谷！');
-        vfxRef.current.spawnSparkBurst(454, 152, '#e0f2fe', 16);
         const blessing =
           AURORA_BELL_BLESSINGS[Math.floor(Math.random() * AURORA_BELL_BLESSINGS.length)];
-        if (claimedDailyAurora) {
+        if (dailyClaim.status === 'claimed') {
+          const credit = tryAddTownHoneyCoins(8, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            dailyClaim.rollback();
+            setCoins(credit.coins);
+            soundEngine.playHurt();
+            showToast('本地存储空间不足，今日极光星尘赠礼 +8 蜜罐币入账失败，已回滚，请先清理浏览器存储后重试。');
+            recordAuroraExploreSpot('auroraBell');
+            return;
+          }
+          soundEngine.playBellChime();
           soundEngine.playMagicSparkle();
-          const nextCoins = addTownHoneyCoins(8);
-          setCoins(nextCoins);
+          setCoins(credit.coins);
+          vfxRef.current.spawnBellWave(454, 166, '铛——雪松祈愿钟声回荡极光山谷！');
+          vfxRef.current.spawnSparkBurst(454, 152, '#e0f2fe', 16);
           vfxRef.current.spawnFeedbackPill(454, 144, '极光星尘赠礼 +8 蜜罐币！', '#fde047');
           koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 26, withPaw: true });
           showToast(`✦ ${blessing}（今日极光星尘赠礼 +8 蜜罐币！）`);
+        } else if (dailyClaim.status === 'failed') {
+          soundEngine.playHurt();
+          showToast('本地存储空间不足，无法记录今日极光星尘赠礼状态，请先清理浏览器存储后重试。');
         } else {
+          soundEngine.playBellChime();
+          vfxRef.current.spawnBellWave(454, 166, '铛——雪松祈愿钟声回荡极光山谷！');
+          vfxRef.current.spawnSparkBurst(454, 152, '#e0f2fe', 16);
           koiRef.current?.burst(0.71, 0.45, '#fde047', { count: 22 });
           showToast(`✦ ${blessing}`);
         }
@@ -1592,7 +1651,9 @@ export function PixelAuroraTown({
                     }
                   } else if (pendingNpcRef.current === 'ranger') {
                     pendingNpcRef.current = null;
-                    openRangerDialogRef.current();
+                    if (Math.hypot(av.x - 482, av.y - 278) < 95) {
+                      openRangerDialogRef.current();
+                    }
                   } else if (pendingNpcRef.current === 'ramian') {
                     pendingNpcRef.current = null;
                     if (Math.hypot(av.x - AURORA_RAMIAN_SPOT.x, av.y - AURORA_RAMIAN_SPOT.y) < 95) {
@@ -1790,6 +1851,7 @@ export function PixelAuroraTown({
           // 1. Backdrop sky, aurora, peaks, frozen lake + stepped ice shimmer, buildings & street lamps
           const reducedMotion = isPixelcoreReducedMotion();
           const tSec = now / 1000;
+          const fxSec = reducedMotion ? 0 : tSec;
           renderAuroraTownScene(ctx, {
             timeMs: now,
             skyMode: skyModeRef.current,
@@ -1808,14 +1870,14 @@ export function PixelAuroraTown({
             {
               y: 252,
               draw: () => {
-                drawNPC_PenguinCoach(ctx, 356, 250, tSec);
+                drawNPC_PenguinCoach(ctx, 356, 250, fxSec);
               },
             },
             // Exclusive NPC #2: 北极熊守望「冰岩」 guarding Alpine Bell Tower with warm brass lantern
             {
               y: 264,
               draw: () => {
-                drawNPC_PolarRanger(ctx, 488, 264, tSec, skyModeRef.current);
+                drawNPC_PolarRanger(ctx, 488, 264, fxSec, skyModeRef.current);
               },
             },
             // Cocoa timber stall wooden snow-stool
@@ -1842,7 +1904,7 @@ export function PixelAuroraTown({
               draw: () =>
                 drawAuroraSnowman(
                   ctx,
-                  tSec,
+                  fxSec,
                   hoveredIdRef.current === 'snowman' || activeAction?.propId === 'snowman'
                 ),
             },
