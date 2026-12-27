@@ -273,15 +273,16 @@ export function drawPixelcoreLightPool(
   pool: PixelcoreLightPool,
   timeSec: number
 ): void {
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
   const aspect = pool.aspect ?? 0.68;
   const seed = pool.seed ?? pool.x * 0.13 + pool.y * 0.29;
   const reducedMotion = isPixelcoreReducedMotion();
   let flick = 1;
   if (!reducedMotion && pool.flicker && pool.flicker > 0) {
     const wave =
-      Math.sin(timeSec * 6.7 + seed * 3.1) * 0.55 +
-      Math.sin(timeSec * 14.3 + seed * 7.7) * 0.3 +
-      Math.cos(timeSec * 2.3 + seed) * 0.15;
+      Math.sin(safeTimeSec * 6.7 + seed * 3.1) * 0.55 +
+      Math.sin(safeTimeSec * 14.3 + seed * 7.7) * 0.3 +
+      Math.cos(safeTimeSec * 2.3 + seed) * 0.15;
     flick = Math.max(0.45, 1 + wave * pool.flicker);
   }
 
@@ -331,9 +332,10 @@ export function drawPixelcoreVolumetricShaft(
   shaft: PixelcoreVolumetricShaft,
   timeSec: number
 ): void {
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
   const seed = shaft.seed ?? shaft.x * 0.37 + shaft.y * 0.19;
   const reducedMotion = isPixelcoreReducedMotion();
-  const effectiveTime = reducedMotion ? 0 : timeSec;
+  const effectiveTime = reducedMotion ? 0 : safeTimeSec;
   const pulse = reducedMotion ? 0.96 : 0.92 + 0.08 * Math.sin(effectiveTime * 0.9 + seed);
   const aOuter = shaft.alpha * 0.45 * pulse;
   const aInner = shaft.alpha * 0.62 * pulse;
@@ -510,6 +512,7 @@ export function applyPixelcoreSceneLighting(
   timeSec: number,
   preset: PixelcoreLightingPreset
 ): void {
+  const safeTimeSec = Number.isFinite(timeSec) ? Math.max(0, timeSec) : 0;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
@@ -558,13 +561,13 @@ export function applyPixelcoreSceneLighting(
 
     if (preset.shafts) {
       for (const shaft of preset.shafts) {
-        drawPixelcoreVolumetricShaft(ctx, shaft, timeSec);
+        drawPixelcoreVolumetricShaft(ctx, shaft, safeTimeSec);
       }
     }
 
     if (preset.pools) {
       for (const pool of preset.pools) {
-        drawPixelcoreLightPool(ctx, pool, timeSec);
+        drawPixelcoreLightPool(ctx, pool, safeTimeSec);
       }
     }
 
@@ -572,12 +575,12 @@ export function applyPixelcoreSceneLighting(
       const reducedMotion = isPixelcoreReducedMotion();
       for (const sp of preset.speculars) {
         const seed = sp.seed ?? sp.x * 0.17;
-        const shimmer = reducedMotion ? 0.88 : 0.8 + 0.2 * Math.sin(timeSec * 2.6 + seed);
+        const shimmer = reducedMotion ? 0.88 : 0.8 + 0.2 * Math.sin(safeTimeSec * 2.6 + seed);
         const rows = Math.max(2, Math.min(5, Math.floor(sp.height / 4)));
         for (let r = 0; r < rows; r++) {
           const frac = r / Math.max(1, rows - 1);
           const rw = Math.round(sp.width * (1 - frac * 0.42));
-          const jitterX = reducedMotion ? 0 : Math.sin(timeSec * 1.8 + r * 2.1 + seed) * 2;
+          const jitterX = reducedMotion ? 0 : Math.sin(safeTimeSec * 1.8 + r * 2.1 + seed) * 2;
           const rx = Math.round(sp.x - rw * 0.5 + jitterX);
           const ry = Math.round(sp.y + frac * sp.height);
           const ra = sp.alpha * (1 - frac * 0.45) * shimmer;

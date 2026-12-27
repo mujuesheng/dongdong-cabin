@@ -190,17 +190,19 @@ function computeGradeCriteriaBreakdown(record: DungeonClearRecord): GradeCriteri
       ? Math.max(0, Math.floor(record.roomsCleared))
       : 0;
 
+  const isUltraSpeed = elapsedMs <= 6 * 60 * 1000;
+
   let speedTier: DungeonRunGradeTier = 'B';
   let speedPips: 1 | 2 | 3 | 4 = 1;
   let speedHint = '>12分';
-  if (elapsedMs <= 6 * 60 * 1000) {
+  if (isUltraSpeed && maxCombo >= 30) {
     speedTier = 'S+';
     speedPips = 4;
-    speedHint = '<=6分';
+    speedHint = '<=6分+30连';
   } else if (elapsedMs <= 8 * 60 * 1000) {
     speedTier = 'S';
     speedPips = 3;
-    speedHint = '<=8分';
+    speedHint = isUltraSpeed ? '<=6分(差30连)' : '<=8分';
   } else if (elapsedMs <= 12 * 60 * 1000) {
     speedTier = 'A';
     speedPips = 2;
@@ -210,18 +212,18 @@ function computeGradeCriteriaBreakdown(record: DungeonClearRecord): GradeCriteri
   let comboTier: DungeonRunGradeTier = 'B';
   let comboPips: 1 | 2 | 3 | 4 = 1;
   let comboHint = '<15连';
-  if (maxCombo >= 30) {
+  if (isUltraSpeed && maxCombo >= 30) {
     comboTier = 'S+';
     comboPips = 4;
-    comboHint = '>=30连';
-  } else if (maxCombo >= 25) {
+    comboHint = '>=30连+<=6分';
+  } else if (maxCombo >= 25 && enemiesDefeated >= 35) {
     comboTier = 'S';
     comboPips = 3;
-    comboHint = '>=25连';
+    comboHint = '>=25连+35敌';
   } else if (maxCombo >= 15) {
     comboTier = 'A';
     comboPips = 2;
-    comboHint = '>=15连';
+    comboHint = maxCombo >= 25 ? '>=25连(差35敌)' : '>=15连';
   }
 
   let enemiesTier: DungeonRunGradeTier = 'B';

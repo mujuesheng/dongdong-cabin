@@ -724,15 +724,17 @@ export function FurryMinesweeperModal({ open, onClose }: FurryMinesweeperModalPr
         e.preventDefault();
         soundEngine.playClick();
         setFlagMode((prev) => !prev);
-      } else if (e.key === 'r' || e.key === 'R') {
-        e.preventDefault();
-        soundEngine.playClick();
-        resetGame();
+      } else if (e.code === 'KeyR' || e.key === 'r' || e.key === 'R') {
+        if (status !== 'playing' || e.shiftKey) {
+          e.preventDefault();
+          soundEngine.playClick();
+          resetGame();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose, resetGame]);
+  }, [open, onClose, resetGame, status]);
 
   // High-precision game timer while playing & modal is open; pauses cleanly when closed or tab hidden
   useEffect(() => {

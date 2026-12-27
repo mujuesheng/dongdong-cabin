@@ -17,6 +17,7 @@
  */
 
 import { hash2d, shadeHex } from './pixelRenderer';
+import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
 
 export type FoliageStyle = 'maple' | 'oak' | 'sakura' | 'ginkgo';
 
@@ -562,6 +563,14 @@ function releaseSpriteEntry(entry: CachedSpriteEntry | undefined): void {
   }
   entry.canvas.width = 0;
   entry.canvas.height = 0;
+}
+
+/** Releases all cached offscreen foliage sprite canvases and clears the LRU cache. */
+export function disposeFoliageCache(): void {
+  for (const entry of foliageCache.values()) {
+    releaseSpriteEntry(entry);
+  }
+  foliageCache.clear();
 }
 
 function setCachedEntry(key: string, entry: CachedSpriteEntry): void {
@@ -1407,6 +1416,9 @@ export function drawCachedFoliageCanopy(
   const lobeSig = opts.lobes
     ? opts.lobes.map((l) => `${Math.round(l.ox)},${Math.round(l.oy)},${Math.round(l.rx)},${Math.round(l.ry)}`).join(';')
     : `${Math.round(opts.rx)}x${Math.round(opts.ry)}`;
+  const branchOriginSig = opts.branchOrigin
+    ? `${Math.round(opts.branchOrigin.ox)},${Math.round(opts.branchOrigin.oy)}`
+    : '';
   const key = [
     'canopy3d',
     opts.style,
@@ -1419,9 +1431,14 @@ export function drawCachedFoliageCanopy(
     pal.outline,
     Math.round(opts.seed),
     opts.showBranches === false ? '0' : '1',
+    opts.barkColor ?? '',
+    branchOriginSig,
     opts.skyPeepholes === false ? '0' : '1',
+    opts.edgeLeaves === false ? '0' : '1',
     opts.snowDusting ? 'snow' : '',
-    opts.accentDots ? `${opts.accentDots.color}:${opts.accentDots.count}` : '',
+    opts.accentDots
+      ? `${opts.accentDots.color}:${opts.accentDots.hiColor}:${opts.accentDots.count}`
+      : '',
     Math.round((opts.density ?? 1) * 10),
   ].join('|');
 
@@ -1435,10 +1452,17 @@ export function drawCachedFoliageCanopy(
 
   const baseX = opts.cx - entry.originX;
   const baseY = opts.cy - entry.originY;
-  const sway = opts.swayX ?? 0;
+  const reducedMotion = isPixelcoreReducedMotion();
+  const sway =
+    !reducedMotion && opts.swayX !== undefined && Number.isFinite(opts.swayX)
+      ? opts.swayX
+      : 0;
 
   if (entry.layers && entry.layers.length === 3) {
-    const wp = opts.windPhase;
+    const wp =
+      !reducedMotion && opts.windPhase !== undefined && Number.isFinite(opts.windPhase)
+        ? opts.windPhase
+        : undefined;
     // Differential 3-tier whole-pixel wind sway (back anchors near trunk, crown ripples freely!)
     const dx0 = wp !== undefined ? Math.round(Math.sin(wp * 1.15 + opts.seed * 0.7) * 0.8) : Math.round(sway * 0.35);
     const dx1 = wp !== undefined ? Math.round(Math.sin(wp * 1.15 + opts.seed * 0.7 + 0.55) * 1.6) : Math.round(sway * 0.82);
@@ -1555,7 +1579,9 @@ export function drawCachedCypressTree(
   }
 
   if (entry) {
-    ctx.drawImage(entry.canvas, Math.round(cx + swayX - entry.originX), Math.round(baseY - entry.originY));
+    const safeSwayX =
+      !isPixelcoreReducedMotion() && Number.isFinite(swayX) ? swayX : 0;
+    ctx.drawImage(entry.canvas, Math.round(cx + safeSwayX - entry.originX), Math.round(baseY - entry.originY));
   }
 }
 
@@ -1679,7 +1705,8 @@ export function drawCachedStylizedConifer(
   ctx: CanvasRenderingContext2D,
   opts: StylizedConiferOptions
 ): void {
-  const sKey = Math.max(8, Math.round(opts.scale * 20));
+  const safeScale = Number.isFinite(opts.scale) ? Math.max(0.1, Math.min(8, opts.scale)) : 1;
+  const sKey = Math.max(8, Math.round(safeScale * 20));
   const pal = opts.palette;
   const snowSig = opts.snow ? `${opts.snow.shadow}:${opts.snow.mid}:${opts.snow.hi}` : 'nosnow';
   const key = [
@@ -1863,9 +1890,16 @@ export function drawCachedStylizedConifer(
   if (entry) {
     const baseX = opts.cx - entry.originX;
     const baseY = opts.groundY - entry.originY;
-    const sway = opts.swayX ?? 0;
+    const reducedMotion = isPixelcoreReducedMotion();
+    const sway =
+      !reducedMotion && opts.swayX !== undefined && Number.isFinite(opts.swayX)
+        ? opts.swayX
+        : 0;
     if (entry.layers && entry.layers.length === 3) {
-      const wp = opts.windPhase;
+      const wp =
+        !reducedMotion && opts.windPhase !== undefined && Number.isFinite(opts.windPhase)
+          ? opts.windPhase
+          : undefined;
       const dx0 = opts.skipTrunk
         ? (wp !== undefined ? Math.round(Math.sin(wp * 1.05 + opts.seed * 0.6) * 0.5) : Math.round(sway * 0.25))
         : 0;
@@ -1893,10 +1927,11 @@ export function drawCachedWinterConifer(
   swayX = 0,
   windPhase?: number
 ): void {
+  const safeScale = Number.isFinite(scale) ? Math.max(0.1, Math.min(8, scale)) : 1;
   drawCachedStylizedConifer(ctx, {
     cx,
     groundY,
-    scale: scale * 0.82,
+    scale: safeScale * 0.82,
     seed,
     palette: {
       deep: '#0c2028',
@@ -2004,12 +2039,14 @@ export function drawCrispBambooLeafFan(
   seed: number,
   scale = 1
 ): void {
-  const bx = Math.round(x + sway);
+  const safeSway = !isPixelcoreReducedMotion() && Number.isFinite(sway) ? sway : 0;
+  const safeScale = Number.isFinite(scale) ? Math.max(0.1, Math.min(8, scale)) : 1;
+  const bx = Math.round(x + safeSway);
   const by = Math.round(y);
 
   // Dark slender bamboo twig
   ctx.fillStyle = '#052e16';
-  ctx.fillRect(bx, by, dir * Math.round(9 * scale), 2);
+  ctx.fillRect(bx, by, dir * Math.round(9 * safeScale), 2);
 
   // 4 tapered slender lance-shaped bamboo blades fanning gracefully from the twig
   const blades: readonly { angle: number; len: number; col: string; hi: string }[] = [
@@ -2023,7 +2060,7 @@ export function drawCrispBambooLeafFan(
     const b = blades[i]!;
     const jitter = (hash2d(seed + i * 7, 19) - 0.5) * 0.16;
     const ang = b.angle + jitter;
-    const len = Math.round(b.len * scale);
+    const len = Math.round(b.len * safeScale);
     const cos = Math.cos(ang) * dir;
     const sin = Math.sin(ang);
 
@@ -2031,7 +2068,7 @@ export function drawCrispBambooLeafFan(
       const u = s / len;
       const thick = u < 0.18 ? 2 : u < 0.62 ? 4 : u < 0.85 ? 2 : 1;
       const px0 = Math.round(bx + dir * 6 + cos * s);
-      const py0 = Math.round(by + 2 + sin * s + u * u * 5 * scale);
+      const py0 = Math.round(by + 2 + sin * s + u * u * 5 * safeScale);
       ctx.fillStyle = '#051f14';
       ctx.fillRect(px0 - 1, py0 - 1, thick + 2, thick + 1);
       ctx.fillStyle = b.col;

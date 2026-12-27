@@ -820,6 +820,13 @@ export function WorldMapModal({
   const modalRef = useRef<HTMLDivElement>(null);
   const mapBgImgRef = useRef<HTMLImageElement>(null);
   const backdropDownRef = useRef(false);
+  const hoverIntentTimerRef = useRef<number | null>(null);
+  const clearHoverIntentTimer = () => {
+    if (hoverIntentTimerRef.current !== null) {
+      window.clearTimeout(hoverIntentTimerRef.current);
+      hoverIntentTimerRef.current = null;
+    }
+  };
   const [mapLevel, setMapLevel] = useState<MapLevel>(() => resolveInitialMapView(currentZone).level);
   const [selectedTown, setSelectedTown] = useState<TownId>(() => resolveInitialMapView(currentZone).town);
   const [hoveredZone, setHoveredZone] = useState<WorldZone | null>(null);
@@ -859,9 +866,20 @@ export function WorldMapModal({
     return undefined;
   }, []);
 
+  // Clear any pending hover-intent timer on unmount
+  useEffect(() => {
+    return () => {
+      clearHoverIntentTimer();
+    };
+  }, []);
+
   // Always reset to smallest level (current town's interior, or towns map when inside a story landmark/aurora) whenever opened!
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      clearHoverIntentTimer();
+      return;
+    }
+    clearHoverIntentTimer();
     const initialView = resolveInitialMapView(currentZone);
     setMapLevel(initialView.level);
     setSelectedTown(initialView.town);
@@ -1164,6 +1182,7 @@ export function WorldMapModal({
   };
 
   const handleGo = (zone: WorldZone) => {
+    clearHoverIntentTimer();
     const latestStoryState = loadMainStoryState();
     const lockInfo = getWorldZoneLockInfo(zone, latestStoryState);
     if (!lockInfo.unlocked) {
@@ -1185,11 +1204,13 @@ export function WorldMapModal({
   };
 
   const handleClose = () => {
+    clearHoverIntentTimer();
     soundEngine.playClick();
     onClose();
   };
 
   const goLevel = (level: MapLevel, town?: TownId) => {
+    clearHoverIntentTimer();
     if (level === 'town_interior' && town === 'seaside' && !seasideRegionOpen) {
       handleGo('seaside');
       return;
@@ -1251,7 +1272,7 @@ export function WorldMapModal({
             : `${TOWN_DISPLAY_NAME} · 内部全图`;
 
   // Active info bar content calculation
-  const activeInfoZone = hoveredZone ?? currentZone;
+  const activeInfoZone = currentZone;
   const zoneMeta =
     WORLD_ZONES.find((z) => z.id === activeInfoZone) ?? WORLD_ZONES[0];
 
@@ -1482,9 +1503,15 @@ export function WorldMapModal({
     };
   };
 
-  const activeBottomInfo: InspectedNode = hoveredZone
-    ? buildHoveredZoneInfo(hoveredZone)
-    : inspectedNode ?? defaultLevelInfo;
+  const scheduleZoneHoverInspect = (zoneId: WorldZone) => {
+    clearHoverIntentTimer();
+    hoverIntentTimerRef.current = window.setTimeout(() => {
+      hoverIntentTimerRef.current = null;
+      setInspectedNode(buildHoveredZoneInfo(zoneId));
+    }, 160);
+  };
+
+  const activeBottomInfo: InspectedNode = inspectedNode ?? defaultLevelInfo;
 
   const activeBottomFriends = getFriendsForMapNode(
     activeBottomInfo.id,
@@ -1524,14 +1551,22 @@ export function WorldMapModal({
       <g
         key={pin.id}
         transform={`translate(${pin.x}, ${pin.y})`}
-        onClick={() => handleGo(pin.id)}
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
+          handleGo(pin.id);
+        }}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => {
           setHoveredZone(pin.id);
-          setInspectedNode(buildHoveredZoneInfo(pin.id));
+          scheduleZoneHoverInspect(pin.id);
         }}
-        onMouseLeave={() => setHoveredZone(null)}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
         onFocus={() => {
+          clearHoverIntentTimer();
           setHoveredZone(pin.id);
           setInspectedNode(buildHoveredZoneInfo(pin.id));
           setFocusedPinId(pin.id);
@@ -1703,14 +1738,22 @@ export function WorldMapModal({
       <g
         key={pin.id}
         transform={`translate(${pin.x}, ${pin.y})`}
-        onClick={() => handleGo(pin.id)}
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo(pin.id));
+          handleGo(pin.id);
+        }}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo(pin.id))}
         onMouseEnter={() => {
           setHoveredZone(pin.id);
-          setInspectedNode(buildHoveredZoneInfo(pin.id));
+          scheduleZoneHoverInspect(pin.id);
         }}
-        onMouseLeave={() => setHoveredZone(null)}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
         onFocus={() => {
+          clearHoverIntentTimer();
           setHoveredZone(pin.id);
           setInspectedNode(buildHoveredZoneInfo(pin.id));
           setFocusedPinId(pin.id);
@@ -4183,14 +4226,22 @@ export function WorldMapModal({
       <path d="M 716 146 Q 748 116 774 96" fill="none" stroke={railwayPurified ? '#facc15' : '#fda4af'} strokeWidth="2" strokeDasharray="4 4" opacity="0.88" pointerEvents="none" />
       <g
         transform="translate(658, 72)"
-        onClick={() => handleGo('train')}
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo('train'));
+          handleGo('train');
+        }}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('train'))}
         onMouseEnter={() => {
           setHoveredZone('train');
-          setInspectedNode(buildHoveredZoneInfo('train'));
+          scheduleZoneHoverInspect('train');
         }}
-        onMouseLeave={() => setHoveredZone(null)}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
         onFocus={() => {
+          clearHoverIntentTimer();
           setHoveredZone('train');
           setInspectedNode(buildHoveredZoneInfo('train'));
           setFocusedPinId('train');
@@ -4226,14 +4277,22 @@ export function WorldMapModal({
       {/* ================= GEOGRAPHIC EXIT SIGNPOST 2: 404 ZOO EAST GATE ================= */}
       <g
         transform="translate(736, 336)"
-        onClick={() => handleGo('zoo_plaza')}
+        onClick={() => {
+          clearHoverIntentTimer();
+          setInspectedNode(buildHoveredZoneInfo('zoo_plaza'));
+          handleGo('zoo_plaza');
+        }}
         onKeyDown={(e) => handleSvgNodeKeyDown(e, () => handleGo('zoo_plaza'))}
         onMouseEnter={() => {
           setHoveredZone('zoo_plaza');
-          setInspectedNode(buildHoveredZoneInfo('zoo_plaza'));
+          scheduleZoneHoverInspect('zoo_plaza');
         }}
-        onMouseLeave={() => setHoveredZone(null)}
+        onMouseLeave={() => {
+          clearHoverIntentTimer();
+          setHoveredZone(null);
+        }}
         onFocus={() => {
+          clearHoverIntentTimer();
           setHoveredZone('zoo_plaza');
           setInspectedNode(buildHoveredZoneInfo('zoo_plaza'));
           setFocusedPinId('zoo_plaza');

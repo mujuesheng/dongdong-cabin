@@ -775,6 +775,7 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
     const freshCoins = getTownHoneyCoins();
     setCoins(freshCoins);
     setSelectedStake((prev) => (prev > freshCoins ? (freshCoins >= 10 ? 10 : 0) : prev));
+    setStats(loadStats());
 
     const handleCoinsChanged = (ev: Event) => {
       const detail = (ev as CustomEvent<number>).detail;
@@ -790,6 +791,43 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
       clearScheduledTimers();
     };
   }, [open, clearScheduledTimers, settlePendingRoundSilently]);
+
+  // Reload persistent stats, wallet coins, and reset any stale in-flight round cleanly on save-slot switch
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      clearScheduledTimers();
+      actionLockedRef.current = false;
+      roundRef.current = {
+        phase: 'betting',
+        activeBet: 0,
+        playerHand: [],
+        dealerHand: [],
+        pendingResolution: false,
+      };
+      shoeRef.current = createShuffledShoe();
+      setShoeRemaining(shoeRef.current.length);
+      setReshuffleFlash(false);
+
+      const freshCoins = getTownHoneyCoins();
+      setCoins(freshCoins);
+      setSelectedStake((prev) => (prev > freshCoins ? (freshCoins >= 10 ? 10 : 0) : prev));
+      setStats(loadStats());
+      setSessionNetProfit(0);
+      setActiveBet(0);
+      setIsDoubled(false);
+      setPhase('betting');
+      setDealerHand([]);
+      setPlayerHand([]);
+      setHoleRevealed(false);
+      setOutcome(null);
+      setDealerMood('welcome');
+      setDealerLine(pickLine(DEALER_LINES.welcome));
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [clearScheduledTimers]);
 
   // Draw one card from shoe
   const drawCard = useCallback((): PlayingCard => {
@@ -852,20 +890,19 @@ export function FurryBlackjackModal({ open, character, onClose }: FurryBlackjack
         setSessionNetProfit((prev) => prev + netDelta);
       }
 
-      // Persist stats to localStorage
-      setStats((prev) => {
-        const nextStreak = isWin ? prev.currentStreak + 1 : isPush ? prev.currentStreak : 0;
-        const next: BlackjackPersistentStats = {
-          currentStreak: nextStreak,
-          bestStreak: Math.max(prev.bestStreak, nextStreak),
-          handsWon: prev.handsWon + (isWin ? 1 : 0),
-          handsPlayed: prev.handsPlayed + 1,
-          blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
-          allTimeNetProfit: prev.allTimeNetProfit + netDelta,
-        };
-        saveStats(next);
-        return next;
-      });
+      // Persist stats to localStorage by merging into fresh storage state
+      const prev = loadStats();
+      const nextStreak = isWin ? prev.currentStreak + 1 : isPush ? prev.currentStreak : 0;
+      const next: BlackjackPersistentStats = {
+        currentStreak: nextStreak,
+        bestStreak: Math.max(prev.bestStreak, nextStreak),
+        handsWon: prev.handsWon + (isWin ? 1 : 0),
+        handsPlayed: prev.handsPlayed + 1,
+        blackjacks: prev.blackjacks + (isNaturalBJ ? 1 : 0),
+        allTimeNetProfit: prev.allTimeNetProfit + netDelta,
+      };
+      saveStats(next);
+      setStats(next);
 
       // Audio & Dealer reaction + Outcome banner copy
       let icon: PixelUiIconName = 'paw';

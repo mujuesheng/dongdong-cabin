@@ -105,8 +105,12 @@ function createLocalGuestbookEntry(
   payload: CreateGuestbookPayload,
   existing: readonly GuestbookEntry[]
 ): GuestbookEntry {
-  const maxId = existing.reduce((acc, item) => Math.max(acc, item.id), 1000);
-  const nextId = Math.max(maxId + 1, Math.floor(Date.now() % 1_000_000_000));
+  const maxExistingId = existing.reduce(
+    (acc, item) =>
+      Number.isFinite(item.id) && item.id < 100000 ? Math.max(acc, Math.floor(item.id)) : acc,
+    0
+  );
+  const nextId = Math.max(101, maxExistingId + 1);
   return {
     id: nextId,
     nickname: Array.from(payload.nickname.trim()).slice(0, 24).join('') || '绒谷旅人',
@@ -1447,7 +1451,7 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
 
                               {/* Corner Mood Postage Stamp */}
                               <div
-                                className="flex h-9 w-9 shrink-0 flex-col items-center justify-center border-2 border-dashed"
+                                className="flex h-9 min-w-[2.25rem] w-auto max-w-[3.75rem] shrink-0 flex-col items-center justify-center overflow-hidden border-2 border-dashed px-1"
                                 style={{
                                   backgroundColor: paper.stampBg,
                                   borderColor: paper.stampBorder,
@@ -1456,10 +1460,10 @@ export function GuestbookModal({ open, character, onClose }: GuestbookModalProps
                               >
                                 <PixelUiIcon name={entrySticker.icon} size={15} />
                                 <span
-                                  className="mt-0.5 font-mono text-[10px] font-extrabold tracking-tight tabular-nums leading-none"
+                                  className="mt-0.5 max-w-full truncate font-mono text-[10px] font-extrabold tracking-tight tabular-nums leading-none"
                                   style={{ color: paper.subTextColor }}
                                 >
-                                  #{entry.id}
+                                  {entry.id > 9999 ? `#${String(entry.id).slice(-4)}` : `#${entry.id}`}
                                 </span>
                               </div>
                             </div>

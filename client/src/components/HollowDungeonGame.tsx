@@ -115,6 +115,7 @@ import {
 import {
   BINDING_MAP,
   DUNGEON_BINDING_PRESETS,
+  loadSavedBindingPrefs,
   matchesBindingPreset,
   normalizeBindings,
   resolveBindingRules,
@@ -133,11 +134,8 @@ import {
 const HallOfGodsModal = lazy(() =>
   import('./HallOfGodsModal').then((m) => ({ default: m.HallOfGodsModal })),
 );
-import { addTownHoneyCoins } from '../lib/townEconomy';
-import {
-  consumeAndResolveRunBonuses,
-  getEquippedDungeonMealBuff,
-} from '../lib/townGameplayLoop';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
+import { consumeAndResolveRunBonuses } from '../lib/townGameplayLoop';
 import { earshotAudio } from '../lib/earshotAudio';
 import { getBossPhaseRoar, resolveBossAIScript } from '../lib/dungeonBossCatalog24';
 import {
@@ -944,12 +942,56 @@ interface EndlessIntermissionState {
   claimedSummary?: string;
 }
 
+const BOSS_RUSH_CLEARS_KEY = 'dongdong_boss_rush_clears_v1';
+
 function loadEndlessBestFloor(): number {
   if (typeof window === 'undefined' || !window.localStorage) return 0;
   try {
     const raw = window.localStorage.getItem(ENDLESS_BEST_FLOOR_KEY);
-    const parsed = raw ? parseInt(raw, 10) : 0;
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    if (!raw) return 0;
+    const asNum = parseInt(raw, 10);
+    if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === raw.trim()) {
+      return asNum;
+    }
+    const parsed = JSON.parse(raw) as { bestFloor?: unknown; floor?: unknown } | number | null;
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0) {
+      return Math.floor(parsed);
+    }
+    if (parsed && typeof parsed === 'object') {
+      const candidate =
+        typeof parsed.bestFloor === 'number' ? parsed.bestFloor : parsed.floor;
+      if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0) {
+        return Math.floor(candidate);
+      }
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
+function loadBossRushClears(): number {
+  if (typeof window === 'undefined' || !window.localStorage) return 0;
+  try {
+    const raw = window.localStorage.getItem(BOSS_RUSH_CLEARS_KEY);
+    if (!raw) return 0;
+    const asNum = parseInt(raw, 10);
+    if (Number.isFinite(asNum) && asNum >= 0 && String(asNum) === raw.trim()) {
+      return asNum;
+    }
+    const parsed = JSON.parse(raw) as { clears?: unknown } | number | null;
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed >= 0) {
+      return Math.floor(parsed);
+    }
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.clears === 'number' &&
+      Number.isFinite(parsed.clears)
+    ) {
+      return Math.max(0, Math.floor(parsed.clears));
+    }
+    return 0;
   } catch {
     return 0;
   }
@@ -2558,6 +2600,9 @@ export function HollowDungeonGame({
   const runBiomesRef = useRef<Record<DungeonStage, BiomeDef>>(rollRunBiomes());
   const classRef = useRef<FurryClassId>(selectedClass ?? 'summoner');
   if (selectedClass) classRef.current = selectedClass;
+  const selectedClassRef = useRef<FurryClassId | null>(selectedClass);
+  selectedClassRef.current = selectedClass;
+  const secretWallFailToastAtRef = useRef(0);
   const floorProgressRef = useRef(floorProgress);
   floorProgressRef.current = floorProgress;
   const inventoryRef = useRef(inventory);
@@ -2579,8 +2624,33 @@ export function HollowDungeonGame({
       setKeybinds(next);
     };
     window.addEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+    const onSaveSlotChanged = () => {
+      const nextClearRecords = loadDungeonClearRecords();
+      setClearRecords(nextClearRecords);
+      setVictoryCertificate((prev) =>
+        prev && nextClearRecords.some((r) => r.id === prev.current.id) ? prev : null
+      );
+      setSavedRunSummary(readPersistedRoguelikeRun()?.summary ?? null);
+      const nextBest = loadEndlessBestFloor();
+      endlessTowerRef.current = { ...endlessTowerRef.current, bestFloor: nextBest };
+      setEndlessTowerInfo((prev) => ({ ...prev, bestFloor: nextBest }));
+      const nextBindings = loadSavedBindingPrefs();
+      setHallOfGodsDraft((prev) => ({ ...prev, bindings: nextBindings }));
+      if (selectedClassRef.current === null) {
+        activeBindingsRef.current = nextBindings;
+        setActiveBindings(nextBindings);
+      }
+      const nextKb = loadKeybinds();
+      keybindsRef.current = nextKb;
+      setKeybinds(nextKb);
+      const nextFeel = loadDungeonFeelPrefs();
+      setShakeStrength(nextFeel.shakeStrength);
+      setReduceFlash(nextFeel.reduceFlash);
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     return () => {
       window.removeEventListener(KEYBINDS_CHANGED_EVENT, onKeybindsChanged);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
     };
   }, []);
   const showKeybindsRef = useRef(showKeybinds);
@@ -3620,12 +3690,17 @@ export function HollowDungeonGame({
     const isBossRush = bossRushRef.current.active;
     if (getBindingRules().lockStarterWeapon) {
       if (isBossRush) {
-        addTownHoneyCoins(15);
-        setBossRushInfo((prev) => ({
-          ...prev,
-          totalHoneyEarned: prev.totalHoneyEarned + 15,
-        }));
-        spawnText(fxX, fxY - 36, '锈刃之锁：仅限初始武器 (+15 蜜罐币)', '#f59e0b');
+        const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+        if (credit.ok) {
+          setBossRushInfo((prev) => ({
+            ...prev,
+            totalHoneyEarned: prev.totalHoneyEarned + credit.appliedDelta,
+          }));
+          spawnText(fxX, fxY - 36, `锈刃之锁：仅限初始武器 (+${credit.appliedDelta} 蜜罐币)`, '#f59e0b');
+        } else {
+          spawnText(fxX, fxY - 36, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+          showLootBanner('存档写入失败', '浏览器存储受限，本次 +15 蜜罐币未能入账，请清理空间后重试。');
+        }
       } else {
         sim.gold += 35;
         setHud((prev) => ({ ...prev, gold: sim.gold }));
@@ -3761,12 +3836,13 @@ export function HollowDungeonGame({
         );
       } else if (cls === 'warrior') {
         const bRules = getBindingRules();
+        const prevMaxHp = sim.maxHp;
         const hpCap = bRules.maxHpCap ?? DEFAULT_MAX_HP_CAP;
         sim.maxHp =
           bRules.maxHpCap !== null
             ? Math.min(hpCap, sim.maxHp + 1)
             : Math.max(sim.maxHp, Math.min(hpCap, sim.maxHp + 1));
-        if (!bRules.noHeal) {
+        if (!bRules.noHeal && sim.maxHp > prevMaxHp) {
           sim.hp = Math.min(sim.maxHp, sim.hp + 1);
         }
         spawnText(
@@ -5599,11 +5675,13 @@ export function HollowDungeonGame({
     const clsId = classRef.current;
     const bRules = getBindingRules();
     const vitalitySealed = bRules.isRadiant || (bRules.maxHpCap !== null && bRules.noHeal);
+    const vitalityFullHpShell =
+      bRules.maxHpCap !== null && !bRules.noHeal && simRef.current.hp >= simRef.current.maxHp;
 
     // 1) Talent 3-Choice: Slot 0 is ALWAYS class-exclusive mastery ('summonMastery') when not yet maxed!
     const curTalents = talentsRef.current;
     const canPickTalent = (k: TalentKey): boolean => {
-      if (vitalitySealed && k === 'vitality') return false;
+      if ((vitalitySealed || vitalityFullHpShell) && k === 'vitality') return false;
       return (curTalents[k] ?? 0) < getTalentMaxLevel(k);
     };
     const uniPool = [...UNIVERSAL_TALENT_KEYS].filter(canPickTalent);
@@ -6008,35 +6086,7 @@ export function HollowDungeonGame({
     setActiveBindings(nextBindings);
     activeBindingsRef.current = nextBindings;
     const bRules = resolveBindingRules(nextBindings);
-    let runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(false);
-    if (!retry && runBonuses.mealName) {
-      const equippedMeal = getEquippedDungeonMealBuff();
-      if (equippedMeal) {
-        const mealBuff = equippedMeal.buff;
-        runBonuses = {
-          ...runBonuses,
-          mealName: null,
-          bonusMaxHp: Math.max(0, runBonuses.bonusMaxHp - mealBuff.bonusMaxHp),
-          bonusCritChance: Math.max(
-            0,
-            Number((runBonuses.bonusCritChance - mealBuff.bonusCritChance).toFixed(6))
-          ),
-          bonusDamageMult:
-            mealBuff.bonusDamageMult > 0
-              ? Number((runBonuses.bonusDamageMult / mealBuff.bonusDamageMult).toFixed(6))
-              : 1,
-          bonusShields: Math.max(0, runBonuses.bonusShields - mealBuff.bonusShields),
-          bonusGoldMult:
-            mealBuff.bonusGoldMult > 0
-              ? Number((runBonuses.bonusGoldMult / mealBuff.bonusGoldMult).toFixed(6))
-              : 1,
-          bonusDashCdMult:
-            mealBuff.bonusDashCdMult > 0
-              ? Number((runBonuses.bonusDashCdMult / mealBuff.bonusDashCdMult).toFixed(6))
-              : runBonuses.bonusDashCdMult,
-        };
-      }
-    }
+    const runBonuses = retry ? runBonusesRef.current : consumeAndResolveRunBonuses(false);
     runBonusesRef.current = runBonuses;
     const cls = getFurryClassDef(clsId);
     const startMaxHp = bRules.maxHpCap ?? 6 + (cls.maxHpBonus ?? 0) + runBonuses.bonusMaxHp;
@@ -7180,7 +7230,7 @@ export function HollowDungeonGame({
       if (mapExpandedRef.current) return;
 
       const num = parseInt(k, 10);
-      if (num >= 1 && num <= 6) {
+      if (num >= 1 && num <= Math.min(9, inventoryRef.current.length)) {
         const inv = inventoryRef.current;
         if (num - 1 < inv.length) {
           setActiveSlot(num - 1);
@@ -7827,14 +7877,19 @@ export function HollowDungeonGame({
         const baseHoney = (room.kind === 'boss' ? 42 : 20) + (rb.hasHoneyBonus ? 12 : 0);
         const honeyReward = Math.round(baseHoney * bRules.honeyMult);
         persistRunFnRef.current(false);
-        addTownHoneyCoins(honeyReward);
-        spawnText(
-          sim.px,
-          sim.py - 54,
-          `+${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-          '#fde047',
-          true
-        );
+        const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+        if (credit.ok) {
+          spawnText(
+            sim.px,
+            sim.py - 54,
+            `+${credit.appliedDelta} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+            '#fde047',
+            true
+          );
+        } else {
+          spawnText(sim.px, sim.py - 54, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+          showLootBanner('存档写入失败', '浏览器存储受限，本次全镇蜜罐币奖励未能写入钱包存档。');
+        }
         if (bRules.noRelics) {
           sim.gold += 30;
           spawnText(sim.px, sim.py - 36, '无符之锁：遗物已封印 (+30G)', '#c084fc');
@@ -8503,7 +8558,7 @@ export function HollowDungeonGame({
         if (hallOfGodsRef.current.active) {
           const bRules = getBindingRules();
           const honeyReward = Math.round(50 * bRules.honeyMult);
-          addTownHoneyCoins(honeyReward);
+          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
           const sec = (hogElapsed / 1000).toFixed(1);
           const medalLabel =
             hogResult.newlyUnlockedTier === 'radiant'
@@ -8513,11 +8568,14 @@ export function HollowDungeonGame({
                 : hogResult.newlyUnlockedTier === 'attuned'
                   ? '雕像已点亮（普通勋章）！'
                   : '首领讨伐成功！';
+          const honeyDesc = credit.ok
+            ? `获得 +${credit.appliedDelta} 蜜罐币！`
+            : '蜜罐币写入失败（浏览器存储受限）！';
           clearAllInputsRef.current();
           const nextPopup: NonNullable<typeof popupRef.current> = {
             icon: hogResult.record.radiant ? 'crown' : 'hall',
             title: `众神殿堂讨伐成功 · ${en.biomeBoss?.name ?? en.displayName}`,
-            desc: `${medalLabel} 用时 ${sec}s · 获得 +${honeyReward} 蜜罐币！点击下方返回众神殿堂继续点亮其他雕像。`,
+            desc: `${medalLabel} 用时 ${sec}s · ${honeyDesc}点击下方返回众神殿堂继续点亮其他雕像。`,
             actionLabel: '返回众神殿堂',
             onConfirm: () => {
               hallOfGodsRef.current = { active: false, biomeId: '', startedAtMs: 0 };
@@ -8527,7 +8585,10 @@ export function HollowDungeonGame({
           };
           popupRef.current = nextPopup;
           setPopup(nextPopup);
-          showLootBanner(`${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`, `${medalLabel}`);
+          showLootBanner(
+            `${en.biomeBoss?.name ?? en.displayName} 已击败 (${sec}s)`,
+            credit.ok ? `${medalLabel}` : `${medalLabel}（钱包存档写入失败，蜜罐币未入账）`
+          );
           return;
         }
 
@@ -8537,14 +8598,19 @@ export function HollowDungeonGame({
           const roundHoneyTable = [20, 30, 45, 65, 100];
           const baseHoney = roundHoneyTable[Math.max(0, Math.min(roundHoneyTable.length - 1, curRound - 1))] ?? 45;
           const honeyReward = Math.round(baseHoney * bRules.honeyMult);
-          addTownHoneyCoins(honeyReward);
-          spawnText(
-            sim.px,
-            sim.py - 56,
-            `+${honeyReward} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-            '#fde047',
-            true
-          );
+          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+          const appliedHoney = credit.ok ? credit.appliedDelta : 0;
+          if (credit.ok) {
+            spawnText(
+              sim.px,
+              sim.py - 56,
+              `+${appliedHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+              '#fde047',
+              true
+            );
+          } else {
+            spawnText(sim.px, sim.py - 56, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+          }
 
           if (curRound < BOSS_RUSH_TOTAL_ROUNDS) {
             if (!bRules.noHeal) {
@@ -8560,7 +8626,7 @@ export function HollowDungeonGame({
             );
             setBossRushInfo((prev) => ({
               ...prev,
-              totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
+              totalHoneyEarned: prev.totalHoneyEarned + appliedHoney,
             }));
             clearAllInputsRef.current();
             const bossName = en.biomeBoss?.name ?? en.displayName;
@@ -8570,18 +8636,20 @@ export function HollowDungeonGame({
               bossName,
               round: curRound,
               totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
-              honeyEarned: honeyReward,
+              honeyEarned: appliedHoney,
             });
             showLootBanner(
-              `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${honeyReward} 蜜罐币）`,
+              credit.ok
+                ? `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（+${appliedHoney} 蜜罐币）`
+                : `第 ${curRound}/${BOSS_RUSH_TOTAL_ROUNDS} 战 · 击败 ${bossName}！（蜜罐币写入失败）`,
               `挑选【本职业专属天赋三选一】与【必出金武三选一】后迎战第 ${curRound + 1}/${BOSS_RUSH_TOTAL_ROUNDS} 战！`
             );
           } else {
             triggerBossDefeatSpectacle(en.biomeBoss?.name ?? en.displayName, en.x, en.y);
             onBossDefeatedRef.current();
             try {
-              const prevClears = Math.max(0, Number(localStorage.getItem('dongdong_boss_rush_clears_v1') || '0') || 0);
-              localStorage.setItem('dongdong_boss_rush_clears_v1', String(prevClears + 1));
+              const prevClears = loadBossRushClears();
+              localStorage.setItem(BOSS_RUSH_CLEARS_KEY, String(prevClears + 1));
             } catch {
               // ignore storage failures
             }
@@ -8593,11 +8661,13 @@ export function HollowDungeonGame({
               round: BOSS_RUSH_TOTAL_ROUNDS,
               totalRounds: BOSS_RUSH_TOTAL_ROUNDS,
               cleared: true,
-              totalHoneyEarned: prev.totalHoneyEarned + honeyReward,
+              totalHoneyEarned: prev.totalHoneyEarned + appliedHoney,
             }));
             showLootBanner(
               `Boss 车轮战 ${BOSS_RUSH_TOTAL_ROUNDS}/${BOSS_RUSH_TOTAL_ROUNDS} 全通！`,
-              `你以惊人操作连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！点击弹窗再战一轮或返回职业选择！`
+              credit.ok
+                ? `你以惊人操作连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！点击弹窗再战一轮或返回职业选择！`
+                : `你以惊人操作连续击溃 ${BOSS_RUSH_TOTAL_ROUNDS} 位首领！（本轮蜜罐币因存储受限未能入账）`
             );
           }
         } else if (endlessTowerRef.current.active) {
@@ -8618,21 +8688,26 @@ export function HollowDungeonGame({
           const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const honeyReward = Math.round((42 + (rb.hasHoneyBonus ? 12 : 0)) * bRules.honeyMult);
           persistRunFnRef.current(false);
-          addTownHoneyCoins(honeyReward);
-          spawnText(
-            sim.px,
-            sim.py - 56,
-            `+${honeyReward} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-            '#fde047',
-            true
-          );
+          const credit = tryAddTownHoneyCoins(honeyReward, { skipArcadeMultiplier: true });
+          const appliedHoney = credit.ok ? credit.appliedDelta : 0;
+          if (credit.ok) {
+            spawnText(
+              sim.px,
+              sim.py - 56,
+              `+${appliedHoney} 全镇蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+              '#fde047',
+              true
+            );
+          } else {
+            spawnText(sim.px, sim.py - 56, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+          }
           triggerBossDefeatSpectacle(bossName, en.x, en.y);
           if (!isFinalStageBoss) {
             clearAllInputsRef.current();
             openBossPostDraft({
               source: 'roguelike',
               bossName,
-              honeyEarned: honeyReward,
+              honeyEarned: appliedHoney,
               queueRelicDraft: true,
             });
           } else if (bRules.noRelics) {
@@ -8647,7 +8722,9 @@ export function HollowDungeonGame({
             }
           }
           showLootBanner(
-            `击败 ${bossName}！获得 +${honeyReward} 全镇蜜罐币 · 战利品与传送门已解锁`,
+            credit.ok
+              ? `击败 ${bossName}！获得 +${appliedHoney} 全镇蜜罐币 · 战利品与传送门已解锁`
+              : `击败 ${bossName}！钱包写入失败（蜜罐币未入账）· 战利品与传送门已解锁`,
             map.stage < 3
               ? `挑选【专属天赋 + 必出金武】与【3 选 1 圣物】并开启传奇宝箱，随后进入传送门迈向第 ${map.stage + 1}-1 层！`
               : '恭喜击溃最终 Boss！挑选圣物、开启终极宝箱并踏入金色胜利传送门！'
@@ -9350,16 +9427,20 @@ export function HollowDungeonGame({
           spawnText(
             shrine.x,
             shrine.y - 46,
-            honeyShieldBonus
-              ? '灵泉赐福：+1最大生命 · 满血 · 香囊+1护盾!'
-              : '灵泉赐福：+1最大生命 & 状态全满!',
+            bRules.noHeal
+              ? '断泉之锁：+1最大生命 & 灵魂全满（禁回血）'
+              : honeyShieldBonus
+                ? '灵泉赐福：+1最大生命 · 满血 · 香囊+1护盾!'
+                : '灵泉赐福：+1最大生命 & 状态全满!',
             '#38bdf8'
           );
           showLootBanner(
             '许愿灵泉大吉！',
-            honeyShieldBonus
-              ? '生命值与灵魂全满，获得 +1 最大生命上限，蜂蜜香囊额外转化为 +1 护盾！'
-              : '生命值与灵魂全满，并额外获得 +1 最大生命上限！'
+            bRules.noHeal
+              ? '断泉之锁：+1最大生命 & 灵魂全满（禁回血）！'
+              : honeyShieldBonus
+                ? '生命值与灵魂全满，获得 +1 最大生命上限，蜂蜜香囊额外转化为 +1 护盾！'
+                : '生命值与灵魂全满，并额外获得 +1 最大生命上限！'
           );
         } else {
           spawnText(
@@ -11650,11 +11731,12 @@ export function HollowDungeonGame({
           );
           if (didNormalSlash) {
             addShake(sim.cam, isThirdSlam ? 3.8 : 1.6, isThirdSlam ? 125 : 65, aimCos, aimSin);
-            if (isThirdSlam && curWeapon.explosionRadius) {
+            if (isThirdSlam) {
+              const slamExplosionRadius = curWeapon.explosionRadius ?? 42;
               explodeAt(
                 handOriginX + aimCos * (26 * warriorRarityMult),
                 handOriginY + aimSin * (18 * warriorRarityMult),
-                Math.round(curWeapon.explosionRadius * warriorRarityMult),
+                Math.round(slamExplosionRadius * warriorRarityMult),
                 effDmg * 0.65,
                 curWeapon.colorOuter,
                 Boolean(curWeapon.burn)
@@ -15626,8 +15708,9 @@ export function HollowDungeonGame({
           const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const bonusHoney = (curAffixId === 'golden' ? 12 : 0) + (rb.hasHoneyBonus ? 8 : 0);
           const totalHoney = Math.round((baseHoney + bonusHoney) * bRules.honeyMult);
-          addTownHoneyCoins(totalHoney);
-          endlessTotalHoneyRef.current += totalHoney;
+          const credit = tryAddTownHoneyCoins(totalHoney, { skipArcadeMultiplier: true });
+          const appliedHoney = credit.ok ? credit.appliedDelta : 0;
+          endlessTotalHoneyRef.current += appliedHoney;
 
           const prevBest = loadEndlessBestFloor();
           const newBest = saveEndlessBestFloor(curFloor);
@@ -15644,13 +15727,18 @@ export function HollowDungeonGame({
           soundEngine.playSecretUnlock();
           spawnRainbowConfetti(sim.px, sim.py - 20, 32, 4.4);
           spawnRing(sim.px, sim.py - 18, 74, '#a78bfa', 360);
-          spawnText(
-            sim.px,
-            sim.py - 58,
-            `+${totalHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
-            '#fde047',
-            true
-          );
+          if (credit.ok) {
+            spawnText(
+              sim.px,
+              sim.py - 58,
+              `+${appliedHoney} 蜜罐币${bRules.count > 0 ? ` (×${bRules.honeyMult.toFixed(2)})` : ''}!`,
+              '#fde047',
+              true
+            );
+          } else {
+            spawnText(sim.px, sim.py - 58, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+            showLootBanner('存档写入失败', '浏览器存储受限，本层无尽爬塔蜜罐币未能写入钱包存档。');
+          }
           spawnText(
             sim.px,
             sim.py - 36,
@@ -15692,7 +15780,7 @@ export function HollowDungeonGame({
           const intermission: EndlessIntermissionState = {
             clearedFloor: curFloor,
             nextFloor: curFloor + 1,
-            honeyEarned: totalHoney,
+            honeyEarned: appliedHoney,
             bonusHoney,
             healAmt: endlessHealAmt,
             isNewRecord,
@@ -16240,25 +16328,44 @@ export function HollowDungeonGame({
           !sw.rewardClaimed &&
           Math.hypot(sim.px - (sw.x + sw.w * 0.5), sim.py - 18 - (sw.y + sw.h * 0.5)) < 58
         ) {
-          sw.rewardClaimed = true;
-          sim.claimedSecretWallRoomIds.add(room.id);
-          sim.gold += sw.rewardGold;
-          persistRunFnRef.current(false);
-          addTownHoneyCoins(sw.rewardHoney);
-          soundEngine.playSecretUnlock();
-          pixelFxRef.current.spawn('collect_burst', sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, {
-            scale: 0.72,
-            palette: 'gold',
-            speed: 1.1,
-          });
-          spawnRainbowConfetti(sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, 22, 3.6);
-          spawnText(
-            sw.x + (sw.side === 'left' ? 56 : -56),
-            sw.y + 10,
-            `隐藏宝藏 +${sw.rewardGold}G & +${sw.rewardHoney}蜜罐币!`,
-            '#fde047',
-            true
-          );
+          const credit = tryAddTownHoneyCoins(sw.rewardHoney, { skipArcadeMultiplier: true });
+          if (!credit.ok) {
+            const nowPerf = performance.now();
+            if (nowPerf - secretWallFailToastAtRef.current > 2000) {
+              secretWallFailToastAtRef.current = nowPerf;
+              soundEngine.playLampSwitch(false);
+              spawnText(
+                sw.x + (sw.side === 'left' ? 56 : -56),
+                sw.y + 10,
+                '存档写入失败：隐藏宝藏蜜罐币未入账',
+                '#f87171',
+                true
+              );
+              showLootBanner(
+                '存档写入失败',
+                '浏览器存储受限，隐藏宝藏未能领取，请清理空间后再次靠近领取。'
+              );
+            }
+          } else {
+            sw.rewardClaimed = true;
+            sim.claimedSecretWallRoomIds.add(room.id);
+            sim.gold += sw.rewardGold;
+            persistRunFnRef.current(false);
+            soundEngine.playSecretUnlock();
+            pixelFxRef.current.spawn('collect_burst', sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, {
+              scale: 0.72,
+              palette: 'gold',
+              speed: 1.1,
+            });
+            spawnRainbowConfetti(sw.x + sw.w * 0.5, sw.y + sw.h * 0.4, 22, 3.6);
+            spawnText(
+              sw.x + (sw.side === 'left' ? 56 : -56),
+              sw.y + 10,
+              `隐藏宝藏 +${sw.rewardGold}G & +${credit.appliedDelta}蜜罐币!`,
+              '#fde047',
+              true
+            );
+          }
         }
       }
       if (sim.impactBursts.length > 0) {
@@ -21346,21 +21453,27 @@ export function HollowDungeonGame({
                     disabled={endlessIntermission.claimed}
                     onClick={() => {
                       if (!endlessIntermissionRef.current || endlessIntermissionRef.current.claimed) return;
-                      endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                       if (getBindingRules().lockStarterWeapon) {
+                        const credit = tryAddTownHoneyCoins(10, { skipArcadeMultiplier: true });
+                        if (!credit.ok) {
+                          soundEngine.playLampSwitch(false);
+                          spawnText(simRef.current.px, simRef.current.py - 44, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+                          showLootBanner('存档写入失败', '浏览器存储受限，锈刃之锁 +10 蜜罐币折算未能写入钱包，请重试。');
+                          return;
+                        }
                         soundEngine.playSecretUnlock();
-                        addTownHoneyCoins(10);
-                        endlessTotalHoneyRef.current += 10;
-                        spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁：武器奖励折算 +10 蜜罐币', '#f59e0b', true);
+                        endlessTotalHoneyRef.current += credit.appliedDelta;
+                        spawnText(simRef.current.px, simRef.current.py - 44, `锈刃之锁：武器奖励折算 +${credit.appliedDelta} 蜜罐币`, '#f59e0b', true);
                         const updated: EndlessIntermissionState = {
                           ...endlessIntermission,
                           claimed: true,
-                          claimedSummary: '锈刃之锁生效 · 折算 +10 蜜罐币',
+                          claimedSummary: `锈刃之锁生效 · 折算 +${credit.appliedDelta} 蜜罐币`,
                         };
                         endlessIntermissionRef.current = updated;
                         setEndlessIntermission(updated);
                         return;
                       }
+                      endlessIntermissionRef.current = { ...endlessIntermissionRef.current, claimed: true };
                       soundEngine.playSecretUnlock();
                       const curWid = inventoryRef.current[activeSlotRef.current] ?? inventoryRef.current[0];
                       const curW = getFurryWeaponDef(curWid);
@@ -21707,16 +21820,24 @@ export function HollowDungeonGame({
                         onClick={() => {
                           const cur = bossPostDraftRef.current;
                           if (!cur || cur.talentPicked !== null) return;
-                          bossPostDraftRef.current = { ...cur, talentPicked: 'gold_fallback' };
-                          soundEngine.playSecretUnlock();
                           if (cur.source === 'boss_rush') {
-                            addTownHoneyCoins(15);
+                            const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+                            if (!credit.ok) {
+                              soundEngine.playLampSwitch(false);
+                              spawnText(simRef.current.px, simRef.current.py - 44, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+                              showLootBanner('存档写入失败', '浏览器存储受限，满级天赋折算蜜罐币未能入账，请重试。');
+                              return;
+                            }
+                            bossPostDraftRef.current = { ...cur, talentPicked: 'gold_fallback' };
+                            soundEngine.playSecretUnlock();
                             setBossRushInfo((prev) => ({
                               ...prev,
-                              totalHoneyEarned: prev.totalHoneyEarned + 15,
+                              totalHoneyEarned: prev.totalHoneyEarned + credit.appliedDelta,
                             }));
-                            spawnText(simRef.current.px, simRef.current.py - 44, '满级天赋折算 +15 蜜罐币!', '#facc15', true);
+                            spawnText(simRef.current.px, simRef.current.py - 44, `满级天赋折算 +${credit.appliedDelta} 蜜罐币!`, '#facc15', true);
                           } else {
+                            bossPostDraftRef.current = { ...cur, talentPicked: 'gold_fallback' };
+                            soundEngine.playSecretUnlock();
                             simRef.current.gold += 50;
                             setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
                             spawnText(simRef.current.px, simRef.current.py - 44, '满级天赋折算 +50G!', '#facc15', true);
@@ -21919,16 +22040,24 @@ export function HollowDungeonGame({
                         onClick={() => {
                           const cur = bossPostDraftRef.current;
                           if (!cur || cur.weaponPicked !== null) return;
-                          bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
-                          soundEngine.playClick();
                           if (cur.source === 'boss_rush') {
-                            addTownHoneyCoins(15);
+                            const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+                            if (!credit.ok) {
+                              soundEngine.playLampSwitch(false);
+                              spawnText(simRef.current.px, simRef.current.py - 44, '存档写入失败：蜜罐币未能入账', '#f87171', true);
+                              showLootBanner('存档写入失败', '浏览器存储受限，锈刃之锁折算蜜罐币未能入账，请重试。');
+                              return;
+                            }
+                            bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
+                            soundEngine.playClick();
                             setBossRushInfo((prev) => ({
                               ...prev,
-                              totalHoneyEarned: prev.totalHoneyEarned + 15,
+                              totalHoneyEarned: prev.totalHoneyEarned + credit.appliedDelta,
                             }));
-                            spawnText(simRef.current.px, simRef.current.py - 44, '锈刃之锁折算 +15 蜜罐币!', '#f59e0b', true);
+                            spawnText(simRef.current.px, simRef.current.py - 44, `锈刃之锁折算 +${credit.appliedDelta} 蜜罐币!`, '#f59e0b', true);
                           } else {
+                            bossPostDraftRef.current = { ...cur, weaponPicked: 'skip' };
+                            soundEngine.playClick();
                             simRef.current.gold += 35;
                             setHud((prev) => ({ ...prev, gold: simRef.current.gold }));
                           }

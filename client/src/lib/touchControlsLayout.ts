@@ -646,6 +646,101 @@ function sanitizeSlot(slot: Partial<TouchControlSlot> | undefined, fallback: Tou
   return base;
 }
 
+export function normalizeDungeonLayoutForViewport(
+  layout: TouchLayoutConfig<DungeonTouchControlId>,
+  vw: number,
+  vh: number,
+  safeArea?: Partial<TouchSafeAreaInsets>
+): TouchLayoutConfig<DungeonTouchControlId> {
+  const safeW = Math.max(320, vw || 1024);
+  const safeH = Math.max(320, vh || 640);
+  if (safeW >= 480) return layout;
+
+  const switchSlot = layout.items.switchWeapon;
+  const healSlot = layout.items.heal;
+  const spellSlot = layout.items.spell;
+  if (!switchSlot || !healSlot || !spellSlot) return layout;
+
+  const switchPos = resolveSlotCenterPx(
+    switchSlot,
+    DUNGEON_CONTROL_META.switchWeapon,
+    safeW,
+    safeH,
+    safeArea
+  );
+  const healPos = resolveSlotCenterPx(
+    healSlot,
+    DUNGEON_CONTROL_META.heal,
+    safeW,
+    safeH,
+    safeArea
+  );
+  const spellPos = resolveSlotCenterPx(
+    spellSlot,
+    DUNGEON_CONTROL_META.spell,
+    safeW,
+    safeH,
+    safeArea
+  );
+
+  const switchSize = getEffectiveControlSizePx(
+    DUNGEON_CONTROL_META.switchWeapon,
+    switchSlot.scale,
+    safeW,
+    safeH
+  );
+  const healSize = getEffectiveControlSizePx(
+    DUNGEON_CONTROL_META.heal,
+    healSlot.scale,
+    safeW,
+    safeH
+  );
+  const spellSize = getEffectiveControlSizePx(
+    DUNGEON_CONTROL_META.spell,
+    spellSlot.scale,
+    safeW,
+    safeH
+  );
+
+  const bandThreshold = Math.max(switchSize.height, healSize.height, spellSize.height) * 0.9;
+  const sameBandAsHeal = Math.abs(switchPos.cy - healPos.cy) < bandThreshold;
+  const sameBandAsSpell = Math.abs(switchPos.cy - spellPos.cy) < bandThreshold;
+  if (!sameBandAsHeal && !sameBandAsSpell) return layout;
+
+  const spellOnRight = spellPos.cx >= safeW * 0.5;
+  const crossesMidline = spellOnRight
+    ? switchPos.cx - switchSize.width * 0.5 < safeW * 0.5
+    : switchPos.cx + switchSize.width * 0.5 > safeW * 0.5;
+  const overlapsHeal =
+    sameBandAsHeal &&
+    Math.abs(switchPos.cx - healPos.cx) < (switchSize.width + healSize.width) * 0.5 + 4;
+  const overlapsSpell =
+    sameBandAsSpell &&
+    Math.abs(switchPos.cx - spellPos.cx) < (switchSize.width + spellSize.width) * 0.5 + 4;
+
+  if (!crossesMidline && !overlapsHeal && !overlapsSpell) return layout;
+
+  const pillScale = Math.max(spellSize.scale, switchSize.scale);
+  const pillY = Math.min(spellPos.cy, healPos.cy);
+  const stackedSwitchSlot = buildAnchoredSlotFromPx(
+    spellPos.cx,
+    pillY - 62 * pillScale,
+    switchSlot.scale,
+    DUNGEON_CONTROL_META.switchWeapon,
+    safeW,
+    safeH,
+    safeArea
+  );
+
+  return {
+    ...layout,
+    items: {
+      ...layout.items,
+      switchWeapon: stackedSwitchSlot,
+    },
+  };
+}
+
 export function loadDungeonTouchLayout(
   vw: number,
   vh: number,
@@ -661,7 +756,7 @@ export function loadDungeonTouchLayout(
   for (const id of DUNGEON_CONTROL_ORDER) {
     items[id] = sanitizeSlot(stored.items[id], defaults.items[id]);
   }
-  return {
+  const loaded: TouchLayoutConfig<DungeonTouchControlId> = {
     version: 1,
     opacity: clampNumber(
       typeof stored.opacity === 'number' && Number.isFinite(stored.opacity)
@@ -673,6 +768,7 @@ export function loadDungeonTouchLayout(
     customized: true,
     items,
   };
+  return normalizeDungeonLayoutForViewport(loaded, vw, vh, safeArea);
 }
 
 export function loadDormTouchLayout(

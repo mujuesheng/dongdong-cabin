@@ -191,16 +191,18 @@ export function classifyWeaponRange(effectiveRange: number): string {
  * stays zero-dependency and directly testable in Node.
  */
 function resolveQuirkKey(
-  weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'>
+  weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'> &
+    Partial<Pick<WeaponCodexInput, 'attackStyle'>>
 ): QuirkKey {
-  const key = `${weapon.id} ${weapon.name} ${weapon.enName}`.toLowerCase();
+  const splitId = weapon.id.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const key = `${splitId} ${weapon.name} ${weapon.enName}`.toLowerCase();
   const shape: WeaponShape = weapon.weaponShape;
 
   if (
     key.includes('camera') ||
     key.includes('polaroid') ||
     key.includes('projector') ||
-    key.includes('flashlight') ||
+    /flash\s*light/.test(key) ||
     key.includes('相机') ||
     key.includes('拍立得') ||
     key.includes('闪光灯') ||
@@ -210,11 +212,11 @@ function resolveQuirkKey(
     return 'cameraFlash';
   }
   if (
-    key.includes('skateboard') ||
+    /skate\s*board/.test(key) ||
     key.includes('skate') ||
     key.includes('roller') ||
     key.includes('scooter') ||
-    key.includes('hoverboard') ||
+    /hover\s*board/.test(key) ||
     key.includes('滑板') ||
     key.includes('轮滑') ||
     key.includes('旱冰')
@@ -223,7 +225,7 @@ function resolveQuirkKey(
   }
   if (
     key.includes('grapple') ||
-    key.includes('hook') ||
+    /\bhook\b/.test(key) ||
     key.includes('anchor') ||
     key.includes('钩爪') ||
     key.includes('抓钩') ||
@@ -256,29 +258,30 @@ function resolveQuirkKey(
     return 'umbrellaGlide';
   }
   if (
-    shape === 'bat' ||
-    shape === 'racket' ||
-    key.includes('baseball') ||
-    key.includes('racket') ||
-    key.includes('tennis') ||
-    key.includes('pingpong') ||
-    key.includes('badminton') ||
-    key.includes('golf') ||
-    key.includes('hockey') ||
-    key.includes('棒球') ||
-    key.includes('球拍') ||
-    key.includes('球棍') ||
-    key.includes('网球') ||
-    key.includes('乒乓') ||
-    key.includes('羽毛球') ||
-    key.includes('高尔夫')
+    (weapon.attackStyle === 'melee' || weapon.behavior === 'summonWhip') &&
+    (shape === 'bat' ||
+      shape === 'racket' ||
+      key.includes('baseball') ||
+      key.includes('racket') ||
+      key.includes('tennis') ||
+      /ping[\s-]*pong/.test(key) ||
+      key.includes('badminton') ||
+      /\bgolf\b/.test(key) ||
+      key.includes('hockey') ||
+      key.includes('棒球') ||
+      key.includes('球拍') ||
+      key.includes('球棍') ||
+      key.includes('网球') ||
+      key.includes('乒乓') ||
+      key.includes('羽毛球') ||
+      key.includes('高尔夫'))
   ) {
     return 'batReflect';
   }
   if (
     shape === 'broom' ||
     key.includes('broom') ||
-    key.includes('mop') ||
+    /\bmop\b/.test(key) ||
     key.includes('扫把') ||
     key.includes('扫帚') ||
     key.includes('拖把')
@@ -291,13 +294,13 @@ function resolveQuirkKey(
     shape === 'whistle' ||
     shape === 'trumpet' ||
     key.includes('trumpet') ||
-    key.includes('horn') ||
+    /\bhorn\b/.test(key) ||
     key.includes('flute') ||
     key.includes('violin') ||
     key.includes('piano') ||
-    key.includes('drum') ||
+    /\bdrum\b/.test(key) ||
     key.includes('ukulele') ||
-    key.includes('sax') ||
+    /\bsax/.test(key) ||
     key.includes('喇叭') ||
     key.includes('吉他') ||
     key.includes('哨') ||
@@ -325,7 +328,7 @@ function resolveQuirkKey(
     shape === 'fruit' ||
     key.includes('fruit') ||
     key.includes('berry') ||
-    key.includes('apple') ||
+    /\bapple\b|pineapple/.test(key) ||
     key.includes('banana') ||
     key.includes('melon') ||
     key.includes('peach') ||
@@ -335,10 +338,10 @@ function resolveQuirkKey(
     key.includes('donut') ||
     key.includes('candy') ||
     key.includes('lollipop') ||
-    key.includes('cake') ||
-    key.includes('milk') ||
+    /\bcake\b/.test(key) ||
+    /\bmilk\b/.test(key) ||
     key.includes('boba') ||
-    key.includes('tea') ||
+    /\btea(?:pot)?\b/.test(key) ||
     key.includes('果') ||
     key.includes('瓜') ||
     key.includes('莓') ||
@@ -352,14 +355,15 @@ function resolveQuirkKey(
     return 'sweetSnack';
   }
   if (
-    shape === 'axe' ||
-    shape === 'greatsword' ||
-    weapon.behavior === 'meleeSlam' ||
-    key.includes('hammer') ||
-    key.includes('mallet') ||
-    key.includes('锤') ||
-    key.includes('重斧') ||
-    key.includes('巨剑')
+    weapon.attackStyle === 'melee' &&
+    (shape === 'axe' ||
+      shape === 'greatsword' ||
+      weapon.behavior === 'meleeSlam' ||
+      key.includes('hammer') ||
+      key.includes('mallet') ||
+      key.includes('锤') ||
+      key.includes('重斧') ||
+      key.includes('巨剑'))
   ) {
     return 'heavyPoise';
   }
@@ -381,7 +385,8 @@ function resolveQuirkKey(
 }
 
 export function resolveWeaponQuirkSummary(
-  weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'>
+  weapon: Pick<WeaponCodexInput, 'id' | 'name' | 'enName' | 'weaponShape' | 'behavior'> &
+    Partial<Pick<WeaponCodexInput, 'attackStyle'>>
 ): string | null {
   const kind = resolveQuirkKey(weapon);
   if (kind === 'none') return null;

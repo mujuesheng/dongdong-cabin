@@ -2205,7 +2205,7 @@ export function CabinPage() {
             {autoSaveFlash && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-[calc(100%+4px)] left-0 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712]"
+                className="pointer-events-none absolute left-[calc(100%+6px)] top-1/2 -translate-y-1/2 inline-flex items-center gap-1 whitespace-nowrap border-2 border-[#facc15]/80 bg-[#1a1226]/90 px-2 py-0.5 text-[10px] font-black text-[#fef3c7] shadow-[2px_2px_0_#0b0712] md:bottom-[calc(100%+4px)] md:left-0 md:top-auto md:translate-y-0"
               >
                 <PixelUiIcon name="save" size={12} />
                 <span>已自动存档</span>

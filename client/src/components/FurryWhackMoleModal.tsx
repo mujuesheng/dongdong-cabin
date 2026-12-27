@@ -38,7 +38,7 @@ import {
 } from '../lib/pixelRenderer';
 import { soundEngine } from '../lib/sound';
 import { useVisibilityPause } from '../lib/useVisibilityPause';
-import { addTownHoneyCoins, getTownHoneyCoins } from '../lib/townEconomy';
+import { addTownHoneyCoins, getTownHoneyCoins, tryAddTownHoneyCoins } from '../lib/townEconomy';
 
 // ---------------------------------------------------------------------------
 // Constants & Storage
@@ -49,6 +49,7 @@ const CANVAS_H = 390;
 const HORIZON_Y = 104;
 const FEVER_THRESHOLD = 12;
 const MAX_TIME_CAP = 75;
+const MAX_RUN_INSTANT_COINS = 20;
 const BEST_STORAGE_KEY = 'dongdong_whack_best_v1';
 
 // ---------------------------------------------------------------------------
@@ -1427,6 +1428,7 @@ export function FurryWhackMoleModal({
   const backdropDownRef = useRef<boolean>(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<EngineState>(createInitialEngine('cozy'));
+  const runInstantCoinsRef = useRef<number>(0);
   const sfxRef = useRef<boolean>(true);
   const characterRef = useRef<CharacterConfig>(character);
   characterRef.current = character;
@@ -1573,6 +1575,7 @@ export function FurryWhackMoleModal({
       fresh.phase = 'playing';
       fresh.spawnTimer = 0.25;
       fresh.lastCallout = `${MODE_CONFIGS[chosenMode].name}开敲！12连击开启 FEVER ×2！`;
+      runInstantCoinsRef.current = 0;
       engineRef.current = fresh;
       setWalletCoins(getTownHoneyCoins());
       setHud(makeHudSnapshot(fresh));
@@ -1613,6 +1616,7 @@ export function FurryWhackMoleModal({
         startRound(modeId);
       } else {
         const fresh = createInitialEngine(modeId);
+        runInstantCoinsRef.current = 0;
         engineRef.current = fresh;
         setHud(makeHudSnapshot(fresh));
         playSfx(() => soundEngine.playClick());
@@ -1750,12 +1754,17 @@ export function FurryWhackMoleModal({
             const pts = spec.basePoints * mult;
             eng.score += pts;
             let grantedCoins = 0;
-            if (spec.instantCoins > 0) {
-              const beforeCoins = getTownHoneyCoins();
-              const nextCoins = addTownHoneyCoins(spec.instantCoins);
-              grantedCoins = Math.max(0, nextCoins - beforeCoins);
+            const remainingInstantCap = Math.max(
+              0,
+              MAX_RUN_INSTANT_COINS - runInstantCoinsRef.current
+            );
+            const coinGrant = Math.min(spec.instantCoins, remainingInstantCap);
+            if (coinGrant > 0) {
+              const credit = tryAddTownHoneyCoins(coinGrant);
+              grantedCoins = credit.ok ? Math.max(0, credit.appliedDelta) : 0;
+              runInstantCoinsRef.current += grantedCoins;
               eng.instantCoins += grantedCoins;
-              setWalletCoins(nextCoins);
+              setWalletCoins(credit.coins);
             }
 
             eng.shakeTimer = 0.28;
@@ -1803,12 +1812,17 @@ export function FurryWhackMoleModal({
           const pts = spec.basePoints * mult;
           eng.score += pts;
           let grantedCoins = 0;
-          if (spec.instantCoins > 0) {
-            const beforeCoins = getTownHoneyCoins();
-            const nextCoins = addTownHoneyCoins(spec.instantCoins);
-            grantedCoins = Math.max(0, nextCoins - beforeCoins);
+          const remainingInstantCap = Math.max(
+            0,
+            MAX_RUN_INSTANT_COINS - runInstantCoinsRef.current
+          );
+          const coinGrant = Math.min(spec.instantCoins, remainingInstantCap);
+          if (coinGrant > 0) {
+            const credit = tryAddTownHoneyCoins(coinGrant);
+            grantedCoins = credit.ok ? Math.max(0, credit.appliedDelta) : 0;
+            runInstantCoinsRef.current += grantedCoins;
             eng.instantCoins += grantedCoins;
-            setWalletCoins(nextCoins);
+            setWalletCoins(credit.coins);
           }
 
           eng.lastCallout =
@@ -1987,6 +2001,7 @@ export function FurryWhackMoleModal({
     setWalletCoins(getTownHoneyCoins());
     setBest(loadBestRecord());
     const fresh = createInitialEngine(engineRef.current.mode);
+    runInstantCoinsRef.current = 0;
     engineRef.current = fresh;
     setHud(makeHudSnapshot(fresh));
   }, [open]);

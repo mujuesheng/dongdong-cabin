@@ -28,10 +28,16 @@
     font-family: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
   }
 
-  /* Crisp global keyboard focus ring without distracting mouse-click or programmatic-sink outlines */
+  /* Crisp global keyboard focus ring (WCAG 2.1 AA >= 3:1 dual-contrast ring on light & dark surfaces) */
   :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
-    outline: 2px solid #f59e0b;
-    outline-offset: 2px;
+    outline: 2px solid var(--px-focus-ring, #2a170b);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px var(--px-focus-halo, #fff7d6);
+  }
+
+  .dark {
+    --px-focus-ring: #fde047;
+    --px-focus-halo: #09090b;
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible),
@@ -61,43 +67,45 @@
   -webkit-touch-callout: default;
 }
 
-.safe-pt {
-  padding-top: var(--safe-top);
-}
+@layer components {
+  .safe-pt {
+    padding-top: var(--safe-top);
+  }
 
-.safe-pb {
-  padding-bottom: var(--safe-bottom);
-}
+  .safe-pb {
+    padding-bottom: var(--safe-bottom);
+  }
 
-.safe-pl {
-  padding-left: var(--safe-left);
-}
+  .safe-pl {
+    padding-left: var(--safe-left);
+  }
 
-.safe-pr {
-  padding-right: var(--safe-right);
-}
+  .safe-pr {
+    padding-right: var(--safe-right);
+  }
 
-.safe-px {
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
-}
+  .safe-px {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
 
-.safe-py {
-  padding-top: var(--safe-top);
-  padding-bottom: var(--safe-bottom);
-}
+  .safe-py {
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
 
-.safe-inset {
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-}
+  .safe-inset {
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
 
-/* Modal backdrop padding that never collapses to 0px on desktop and clears notches on mobile */
-.safe-modal-pad {
-  padding:
-    max(0.75rem, var(--safe-top))
-    max(0.75rem, var(--safe-right))
-    max(0.75rem, var(--safe-bottom))
-    max(0.75rem, var(--safe-left));
+  /* Modal backdrop padding that never collapses to 0px on desktop and clears notches on mobile */
+  .safe-modal-pad {
+    padding:
+      max(0.75rem, var(--safe-top))
+      max(0.75rem, var(--safe-right))
+      max(0.75rem, var(--safe-bottom))
+      max(0.75rem, var(--safe-left));
+  }
 }
 
 .no-scrollbar {
@@ -745,5 +753,12 @@
   .room-hotspot,
   .pixel-hotspot {
     transition-duration: 0.01ms !important;
+  }
+
+  .pixel-btn:hover,
+  .pixel-btn:active,
+  .stardew-btn:hover,
+  .stardew-btn:active {
+    transform: none;
   }
 }

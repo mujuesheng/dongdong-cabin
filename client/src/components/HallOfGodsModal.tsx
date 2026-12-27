@@ -11,6 +11,7 @@ import {
 import {
   DUNGEON_BINDINGS,
   DUNGEON_BINDING_PRESETS,
+  loadSavedBindingPrefs,
   matchesBindingPreset,
   normalizeBindings,
   resolveBindingRules,
@@ -283,6 +284,7 @@ export function HallOfGodsModal({
     const refresh = () => {
       setRecords(loadHallOfGodsRecords());
       setSummary(getHallOfGodsSummary());
+      setSelectedBindings(loadSavedBindingPrefs());
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
@@ -367,10 +369,12 @@ export function HallOfGodsModal({
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('storage', refresh);
     window.addEventListener('focus', refresh);
+    window.addEventListener('furrytown:save-slot-changed', refresh);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('storage', refresh);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('furrytown:save-slot-changed', refresh);
     };
   }, []);
 

@@ -661,6 +661,21 @@ function pickWeakPairs(
   return pairsFound === neededPairs ? chosen : null;
 }
 
+function buildRemainingByRank(
+  byRank: Map<number, Card[]>,
+  coreSet: Set<number>,
+  consumedPerCore = 3
+): Map<number, Card[]> {
+  const remaining = new Map<number, Card[]>();
+  for (const [r, cards] of byRank.entries()) {
+    const rest = coreSet.has(r) ? cards.slice(consumedPerCore) : cards;
+    if (rest.length > 0) {
+      remaining.set(r, rest);
+    }
+  }
+  return remaining;
+}
+
 function findAllBeatingPlays(hand: Card[], target: HandEval): CandidatePlay[] {
   const byRank = groupByRank(hand);
   const ranksAsc = Array.from(byRank.keys()).sort((a, b) => a - b);
@@ -793,7 +808,8 @@ function findAllBeatingPlays(hand: Card[], target: HandEval): CandidatePlay[] {
           if (target.type === 'plane') {
             pushIfValid(core);
           } else if (target.type === 'planeSingle') {
-            const wings = pickWeakSingles(byRank, k, coreSet);
+            const remainingByRank = buildRemainingByRank(byRank, coreSet);
+            const wings = pickWeakSingles(remainingByRank, k, new Set());
             if (wings) pushIfValid([...core, ...wings]);
           } else {
             const wings = pickWeakPairs(byRank, k, coreSet);
@@ -884,11 +900,58 @@ function generateLeadingPlays(hand: Card[]): CandidatePlay[] {
         core.push(...byRank.get(planeTripleRanks[m])!.slice(0, 3));
         coreSet.add(planeTripleRanks[m]);
       }
-      const singleWings = pickWeakSingles(byRank, runLen, coreSet, true);
+      const remainingByRank = buildRemainingByRank(byRank, coreSet);
+      const singleWings = pickWeakSingles(remainingByRank, runLen, new Set(), true);
       if (singleWings) addCandidate([...core, ...singleWings]);
       const pairWings = pickWeakPairs(byRank, runLen, coreSet);
       if (pairWings) addCandidate([...core, ...pairWings]);
       addCandidate(core);
+      i = j;
+    }
+  }
+
+  // Also allow core ranks with >= 3 cards (e.g. a quad whose 4th card serves as a wing)
+  // when forming a closing/winning plane that empties the entire hand!
+  const planeClosingCoreRanks = ranksAsc.filter((r) => r <= 14 && byRank.get(r)!.length >= 3);
+  for (let i = 0; i < planeClosingCoreRanks.length; i++) {
+    let j = i;
+    while (
+      j + 1 < planeClosingCoreRanks.length &&
+      planeClosingCoreRanks[j + 1] === planeClosingCoreRanks[j] + 1
+    ) {
+      j++;
+    }
+    if (j - i + 1 >= 2) {
+      for (let start = i; start <= j; start++) {
+        for (let end = start + 1; end <= j; end++) {
+          const k = end - start + 1;
+          if (k * 3 !== hand.length && k * 4 !== hand.length && k * 5 !== hand.length) {
+            continue;
+          }
+          const core: Card[] = [];
+          const coreSet = new Set<number>();
+          for (let m = start; m <= end; m++) {
+            const rank = planeClosingCoreRanks[m];
+            core.push(...byRank.get(rank)!.slice(0, 3));
+            coreSet.add(rank);
+          }
+          if (k * 3 === hand.length) {
+            addCandidate(core);
+          } else if (k * 4 === hand.length) {
+            const remainingByRank = buildRemainingByRank(byRank, coreSet);
+            const singleWings = pickWeakSingles(remainingByRank, k, new Set(), false);
+            if (singleWings && core.length + singleWings.length === hand.length) {
+              addCandidate([...core, ...singleWings]);
+            }
+          } else if (k * 5 === hand.length) {
+            const remainingByRank = buildRemainingByRank(byRank, coreSet);
+            const pairWings = pickWeakPairs(remainingByRank, k, new Set());
+            if (pairWings && core.length + pairWings.length === hand.length) {
+              addCandidate([...core, ...pairWings]);
+            }
+          }
+        }
+      }
       i = j;
     }
   }

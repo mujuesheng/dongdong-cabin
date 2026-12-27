@@ -909,15 +909,24 @@ export function DungeonCodexModal({
   const [bossRushClears, setBossRushClears] = useState(0);
   const [endlessBestFloor, setEndlessBestFloor] = useState(0);
 
-  // Refresh live persistent stats whenever the modal opens
+  // Refresh live persistent stats whenever the modal opens or save slot switches
   useEffect(() => {
     if (!open) return;
-    setDiscoveredRelics(loadDiscoveredRelics());
-    setHallRecords(loadHallOfGodsRecords());
-    setHallSummary(getHallOfGodsSummary());
-    setClearRecords(loadDungeonClearRecords());
-    setBossRushClears(readBossRushClears());
-    setEndlessBestFloor(readEndlessBestFloor());
+    const refreshCodexStats = () => {
+      setDiscoveredRelics(loadDiscoveredRelics());
+      setHallRecords(loadHallOfGodsRecords());
+      setHallSummary(getHallOfGodsSummary());
+      setClearRecords(loadDungeonClearRecords());
+      setBossRushClears(readBossRushClears());
+      setEndlessBestFloor(readEndlessBestFloor());
+    };
+    refreshCodexStats();
+    window.addEventListener('furrytown:save-slot-changed', refreshCodexStats);
+    window.addEventListener('storage', refreshCodexStats);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', refreshCodexStats);
+      window.removeEventListener('storage', refreshCodexStats);
+    };
   }, [open]);
 
   const dialogRootRef = useRef<HTMLDivElement | null>(null);

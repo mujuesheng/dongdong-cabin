@@ -326,7 +326,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
     badge: '可进建筑',
     tagline: '农场风车塔内部 · 旋转木齿轮与石磨',
     highlights: [
-      '拜访山羊老技师「风伯」了解风车传动机械',
+      '拜访老獾技师「风伯」了解风车传动机械',
       '转动石磨磨小麦触发金灿灿麦粉粒子',
       EDITION.isPureGame ? '凭窗远眺福瑞绒谷田野风光' : '凭窗远眺东东绒谷田野风光',
     ],
@@ -345,7 +345,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   zhaosheng_interior: {
     badge: '可进建筑',
     tagline: '昭盛集团大楼 · 晶辉大堂内部',
-    highlights: ['拜访前台礼仪白猫「林汐」与安保杜宾「陈锐」', '落座丝绒沙发、品尝现磨美式、轻触全息徽章', '大堂内可直接开启《真假千金》剧情副本'],
+    highlights: ['拜访前台礼仪白猫「林汐」与大堂安保柴犬「陈锐」', '落座丝绒沙发、品尝现磨美式、轻触全息徽章', '大堂内可直接开启《真假千金》剧情副本'],
     accentBorder: 'border-indigo-700/50',
     accentBg: 'bg-indigo-100/85',
     accentText: 'text-indigo-950',
@@ -353,7 +353,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   seaside_cafe: {
     badge: '可进建筑',
     tagline: '海獭阿浪小馆 · 漂流木海景咖啡馆内部',
-    highlights: ['拜访甜点海豹学徒「珠珠」与现烤黄油可颂柜', '坐吧台品海盐焦糖拿铁（每日领赏金）', '伴着复古爵士黑胶原地摇摆起舞'],
+    highlights: ['拜访甜点橘猫学徒「珠珠」与现烤黄油可颂柜', '坐吧台品海盐焦糖拿铁（每日领赏金）', '伴着复古爵士黑胶原地摇摆起舞'],
     accentBorder: 'border-orange-700/50',
     accentBg: 'bg-orange-100/85',
     accentText: 'text-orange-950',
@@ -425,7 +425,7 @@ const ZONE_HIGHLIGHTS: Record<WorldZone, ZoneHighlightMeta> = {
   ghost_ship: {
     badge: '航海推理',
     tagline: '《星潮幽灵船 · 珍珠罗盘航海录》5 层古帆船探秘',
-    highlights: ['自由穿梭 5 层古帆船舱室搜集 6 件星潮航海证物', '与虎鲸船长墨潮、红狐大副赤帆等 5 位船员互动演绎', '重聚珍珠星核扬帆起航，赢 +200 蜜罐币'],
+    highlights: ['自由穿梭 5 层古帆船舱室搜集 6 件星潮航海证物', '与虎鲸船长墨潮、红狐大副赤尾等 5 位船员互动演绎', '重聚珍珠星核扬帆起航，赢 +200 蜜罐币'],
     accentBorder: 'border-cyan-700/50',
     accentBg: 'bg-cyan-100/85',
     accentText: 'text-cyan-950',
@@ -807,11 +807,13 @@ export function TownGuideModal({
     setLiveRev((v) => v + 1);
     const bumpLive = () => setLiveRev((v) => v + 1);
     window.addEventListener('storage', bumpLive);
+    window.addEventListener('furrytown:save-slot-changed', bumpLive);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
     window.addEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);
     return () => {
       window.removeEventListener('storage', bumpLive);
+      window.removeEventListener('furrytown:save-slot-changed', bumpLive);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, bumpLive);
       window.removeEventListener(ARCADE_META_UPDATED_EVENT, bumpLive);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, bumpLive);

@@ -152,18 +152,25 @@ export function resolveCastPortraitId(
   if (combined.includes('beaver_angler') || combined.includes('laomu') || combined.includes('老木') || combined.includes('河狸')) return 'laomu';
   if (combined.includes('shiba_chef') || combined.includes('tuanziwan') || combined.includes('团子丸')) return 'tuanziwan';
   if (combined.includes('otter_painter') || combined.includes('tuanzi') || combined.includes('团子')) return 'tuanzi';
-  if (combined.includes('bunny_newsie') || combined.includes('xueqiu') || combined.includes('雪球') || combined.includes('垂耳兔')) return 'xueqiu';
+  if (combined.includes('mili') || combined.includes('米粒') || combined.includes('图书管理员')) return 'mili';
+  if (
+    combined.includes('bunny_newsie') ||
+    combined.includes('xueqiu') ||
+    combined.includes('雪球') ||
+    (combined.includes('垂耳兔') && !combined.includes('mili') && !combined.includes('米粒'))
+  ) {
+    return 'xueqiu';
+  }
   if (combined.includes('bear_scrub_master') || combined.includes('daxiong') || combined.includes('大熊师傅') || combined.includes('搓澡师')) return 'daxiong';
   if (combined.includes('redfox_okami') || combined.includes('hongye') || combined.includes('红叶') || combined.includes('温泉女将')) return 'hongye';
   if (combined.includes('raccoon_gacha') || combined.includes('dingdang') || combined.includes('叮当') || combined.includes('扭蛋店长')) return 'dingdang';
   if (combined.includes('snowleopard_gamer') || combined.includes('lingdu') || combined.includes('零度') || combined.includes('电玩少年')) return 'lingdu';
   if (combined.includes('naitang') || combined.includes('奶糖') || combined.includes('花牛')) return 'naitang';
-  if (combined.includes('fengbo') || combined.includes('风伯') || combined.includes('山羊老技师')) return 'fengbo';
-  if (combined.includes('zhouming') || combined.includes('周明') || combined.includes('学委柴犬')) return 'zhouming';
-  if (combined.includes('mili') || combined.includes('米粒') || combined.includes('仓鼠')) return 'mili';
+  if (combined.includes('fengbo') || combined.includes('风伯') || combined.includes('老獾技师')) return 'fengbo';
+  if (combined.includes('zhouming') || combined.includes('周明') || combined.includes('学委猫头鹰')) return 'zhouming';
   if (combined.includes('linxi') || combined.includes('林汐') || combined.includes('礼仪白猫')) return 'linxi';
-  if (combined.includes('chenrui') || combined.includes('陈锐') || combined.includes('杜宾')) return 'chenrui';
-  if (combined.includes('zhuzhu') || combined.includes('珠珠') || combined.includes('海豹学徒')) return 'zhuzhu';
+  if (combined.includes('chenrui') || combined.includes('陈锐') || combined.includes('安保柴犬')) return 'chenrui';
+  if (combined.includes('zhuzhu') || combined.includes('珠珠') || combined.includes('橘猫学徒')) return 'zhuzhu';
   if (combined.includes('tiedun') || combined.includes('铁盾') || combined.includes('德牧')) return 'tiedun';
   if (combined.includes('alang') || combined.includes('阿浪') || combined.includes('海獭大厨') || combined.includes('海獭店长')) return 'alang';
   if (combined.includes('parrot_bartender') || combined.includes('caiyu') || combined.includes('彩羽') || combined.includes('鹦鹉')) return 'caiyu';
@@ -323,7 +330,7 @@ export function resolvePlayerPortraitSpeakerId(species?: string | null): string 
     case 'raccoon':
       return 'ali';
     case 'shiba':
-      return 'zhouming';
+      return 'tuanziwan';
     case 'corgi':
     default:
       return 'wangcai';
@@ -508,11 +515,11 @@ function resolveFallbackPalette(
   ];
   const base = presets[hash % presets.length];
   let style: ProceduralPortraitPalette['style'] = 'fox';
-  if (/owl|boen|yexiao|xingyu|baiyu|猫头鹰|鸮|鹤/.test(key)) style = 'owl';
-  else if (/baitu|xueqiu|bunny|兔/.test(key)) style = 'bunny';
+  if (/owl|boen|yexiao|xingyu|baiyu|zhouming|猫头鹰|鸮|鹤/.test(key)) style = 'owl';
+  else if (/baitu|xueqiu|mili|bunny|兔/.test(key)) style = 'bunny';
   else if (/bear|bingyan|daxiong|tiemao|熊/.test(key)) style = 'bear';
-  else if (/wolf|huijue|luchen|tiedun|chenrui|狼|德牧|杜宾/.test(key)) style = 'wolf';
-  else if (/shiba|wangcai|maidou|fubo|laoshu|tuanziwan|zhouming|柴|柯基/.test(key)) style = 'shiba';
+  else if (/wolf|huijue|luchen|tiedun|狼|德牧/.test(key)) style = 'wolf';
+  else if (/shiba|wangcai|maidou|fubo|laoshu|tuanziwan|chenrui|柴|柯基/.test(key)) style = 'shiba';
   return { ...base, style };
 }
 

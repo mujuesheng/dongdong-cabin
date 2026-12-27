@@ -551,6 +551,7 @@ interface GhostEntity {
   bobPhase: number;
   lastTurnCol: number;
   lastTurnRow: number;
+  eatenPowerEpoch: number;
 }
 
 interface Particle {
@@ -611,6 +612,7 @@ interface GameWorld {
   player: PlayerEntity;
   ghosts: GhostEntity[];
   powerTimer: number;
+  powerEpoch: number;
   powerShockwave: number; // 0..1 expanding ring animation
   ghostCombo: number;
   scatterCycleTimer: number;
@@ -892,6 +894,7 @@ function createGhostsForStage(stage: number, config: StageConfig): GhostEntity[]
     bobPhase: idx * 1.4,
     lastTurnCol: -1,
     lastTurnRow: -1,
+    eatenPowerEpoch: -1,
   }));
 }
 
@@ -996,6 +999,7 @@ function buildStageWorld(
     },
     ghosts: createGhostsForStage(stage, config),
     powerTimer: 0,
+    powerEpoch: 0,
     powerShockwave: 0,
     ghostCombo: 0,
     scatterCycleTimer: 0,
@@ -1943,6 +1947,7 @@ export function SpookyPacManModal({
             // Power Orb! Flood the maze with golden radiance for 7 seconds!
             w.score += 50;
             w.powerTimer = POWER_DURATION;
+            w.powerEpoch += 1;
             w.powerShockwave = 0.01;
             w.ghostCombo = 0;
             w.shakeTimer = 0.22;
@@ -2130,7 +2135,10 @@ export function SpookyPacManModal({
             g.dir = 'up';
             if (g.y <= exitY) {
               g.y = exitY;
-              g.state = w.powerTimer > 0.6 ? 'frightened' : 'active';
+              g.state =
+                w.powerTimer > 0.6 && g.eatenPowerEpoch !== w.powerEpoch
+                  ? 'frightened'
+                  : 'active';
               g.dir = Math.random() < 0.5 ? 'left' : 'right';
               g.lastTurnCol = -1;
               g.lastTurnRow = -1;
@@ -2283,6 +2291,7 @@ export function SpookyPacManModal({
               saveBestScore(w.bestScore);
             }
             g.state = 'eaten';
+            g.eatenPowerEpoch = w.powerEpoch;
             g.lastTurnCol = -1;
             g.lastTurnRow = -1;
             w.shakeTimer = 0.26;
@@ -2333,6 +2342,7 @@ export function SpookyPacManModal({
                 gg.x = gg.homeCol * TILE + TILE / 2;
                 gg.y = 7 * TILE + TILE / 2;
                 gg.state = 'house';
+                gg.eatenPowerEpoch = -1;
                 gg.releaseTimer = 0.7 + idx * 1.15;
                 gg.lastTurnCol = -1;
                 gg.lastTurnRow = -1;

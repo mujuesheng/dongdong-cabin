@@ -208,6 +208,19 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const onSaveSlotChanged = () => {
+      completedRef.current = false;
+      setActiveStoryCutscene(null);
+      onClose();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
     const claimDialogFocus = () => {
       const root = dialogRootRef.current;
       if (!root) return;

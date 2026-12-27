@@ -64,6 +64,8 @@
   --px-card-border: #b88246;
   --px-badge-bg: #462511;
   --px-badge-fg: #fde5a0;
+  --px-focus-ring: #2a170b;
+  --px-focus-halo: #fff7d6;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(92, 48, 16, 0.035) 0px,
@@ -94,6 +96,8 @@
   --px-fs-active-lo: #78350f;
   --px-fs-active-fg: var(--px-accent-fg);
   --px-fs-focus: var(--px-accent);
+  --px-focus-ring: #fde047;
+  --px-focus-halo: #09070d;
   --px-modal-bw: 3px;
   --px-modal-border-img: none;
   --px-modal-bg-img: var(--px-grain), linear-gradient(180deg, var(--px-bg) 0%, var(--px-bg) 72%, var(--px-bg-2) 100%);
@@ -147,6 +151,8 @@
   --px-fs-active-lo: #0c3125;
   --px-fs-active-fg: #faf6ee;
   --px-fs-focus: #fbbf24;
+  --px-focus-ring: #2a170b;
+  --px-focus-halo: #fff7d6;
 }
 
 /* 2. 🏮 福瑞夜市 / 森林车站 / 拉面馆 · 朱漆灯笼木牌 */
@@ -221,6 +227,8 @@
   --px-fs-active-lo: #78350f;
   --px-fs-active-fg: #1a0d02;
   --px-fs-focus: #fbbf24;
+  --px-focus-ring: #67e8f9;
+  --px-focus-halo: #071324;
   --px-grain: repeating-linear-gradient(
     135deg,
     rgba(186, 230, 253, 0.05) 0px,
@@ -343,6 +351,8 @@
   --px-card-border: #4e8ab0;
   --px-badge-bg: #0f2c42;
   --px-badge-fg: #fde699;
+  --px-focus-ring: #0a1f30;
+  --px-focus-halo: #f0f9ff;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(20, 75, 115, 0.04) 0px,
@@ -491,6 +501,8 @@
   --px-card-border: #2da6b0;
   --px-badge-bg: #071f26;
   --px-badge-fg: #fde08d;
+  --px-focus-ring: #67e8f9;
+  --px-focus-halo: #07222b;
   --px-grain: repeating-linear-gradient(
     90deg,
     rgba(94, 234, 212, 0.04) 0px,
@@ -769,6 +781,8 @@
   --px-fs-active-lo: #155e75;
   --px-fs-active-fg: #041c24;
   --px-fs-focus: #22d3ee;
+  --px-focus-ring: #22d3ee;
+  --px-focus-halo: #0a0518;
   --px-grain: repeating-linear-gradient(
     0deg,
     rgba(232, 121, 249, 0.045) 0px,
@@ -870,6 +884,8 @@
 /* 20. 🗺️ 世界地图图集 · 复古胡桃木卷轴航海图框 */
 [data-px-theme='atlas'] {
   --px-ink: #241308;
+  --px-focus-ring: #2a170b;
+  --px-focus-halo: #fff5d6;
   --px-frame: #5e3519;
   --px-frame-hi: #d6a251;
   --px-frame-lo: #361c0b;
@@ -1070,11 +1086,15 @@
   --px-card-border: #3a7ea8;
   --px-badge-bg: #081826;
   --px-badge-fg: #fde68a;
+  --px-focus-ring: #67e8f9;
+  --px-focus-halo: #071929;
 }
 
 [data-px-theme='stardew-wood'],
 [data-px-theme='warm'] {
   --px-ink: #2a170b;
+  --px-focus-ring: #2a170b;
+  --px-focus-halo: #fff7d6;
   --px-frame: #6b3d1e;
   --px-frame-hi: #b87c47;
   --px-frame-lo: #3e210e;
@@ -2090,11 +2110,14 @@
   );
 }
 
-/* 7. Recessed pixel-slot styling for all text inputs, selects & textareas inside game modals */
-:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(input:not([type='range']):not([type='checkbox']):not([type='radio']), textarea, select) {
-  border-radius: 0px !important;
-  border-width: 2px;
-  box-shadow: inset 0 2px 0 0 rgba(0, 0, 0, 0.24), inset 0 -1px 0 0 rgba(255, 255, 255, 0.12);
+/* 7. Recessed pixel-slot styling for all text inputs, selects & textareas inside game modals
+ * Layered inside @layer components so Tailwind v4 border, shadow, and ring utilities override cleanly. */
+@layer components {
+  :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(input:not([type='range']):not([type='checkbox']):not([type='radio']), textarea, select) {
+    border-radius: 0px !important;
+    border-width: 2px;
+    box-shadow: inset 0 2px 0 0 rgba(0, 0, 0, 0.24), inset 0 -1px 0 0 rgba(255, 255, 255, 0.12);
+  }
 }
 
 /* 7b. Auto-quantize ALL <input type="range"> sliders into 16-bit dark-oak + golden-brass pixel sliders */
@@ -2114,8 +2137,9 @@
 }
 
 :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']:focus-visible {
-  outline: 2px solid var(--px-accent, #fde047);
-  outline-offset: 2px;
+  outline: 2px solid var(--px-focus-ring, #2a170b);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px var(--px-focus-halo, #fff7d6) !important;
 }
 
 :where(.world-viewport, .pixel-ui-scope, [data-px-theme]) input[type='range']::-webkit-slider-runnable-track {
@@ -2262,7 +2286,7 @@
   background: var(--px-bg-2, #1b1525);
 }
 
-/* 8c. Keyboard & Gamepad :focus-visible Clarity (Zero mouse-click focus rings) */
+/* 8c. Keyboard & Gamepad :focus-visible Clarity (WCAG 2.1 AA >= 3:1 dual-contrast ring, zero mouse-click focus rings) */
 .px-btn:focus-visible,
 .px-tab:focus-visible,
 .px-close:focus-visible,
@@ -2270,9 +2294,21 @@
 .px-tile-btn:focus-visible,
 .px-range:focus-visible,
 .stardew-btn:focus-visible,
-.px-float-pill:focus-visible {
-  outline: 2px solid var(--px-accent, #fde047);
-  outline-offset: 2px;
+.px-float-pill:focus-visible,
+:where(.world-viewport, .pixel-ui-scope, [data-px-theme]) :where(input:not([type='range']):not([type='checkbox']):not([type='radio']), textarea, select):focus-visible {
+  outline: 2px solid var(--px-focus-ring, #2a170b);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px var(--px-focus-halo, #fff7d6);
+}
+
+.px-btn:focus-visible,
+.px-tab:focus-visible,
+.px-close:focus-visible,
+.stardew-btn:focus-visible {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25),
+    0 0 0 4px var(--px-focus-halo, #fff7d6);
 }
 
 .px-btn:focus:not(:focus-visible),
@@ -2439,13 +2475,12 @@
 }
 
 .px-fullscreen-btn:focus-visible {
-  outline: 2px solid var(--px-fs-focus, var(--px-accent, #fde047));
-  outline-offset: 2px;
+  outline: 2px solid var(--px-focus-ring, var(--px-fs-focus, #fde047));
+  outline-offset: 1px;
   box-shadow:
     inset 0 3px 0 0 var(--px-fs-hover-hi, var(--px-fs-hi, var(--px-btn-hi, #fffbeb))),
     inset 0 -3px 0 0 var(--px-fs-lo, var(--px-btn-lo, #b47822)),
-    0 0 0 2px var(--px-ink, #140c08),
-    0 3px 0 0 var(--px-ink, #140c08);
+    0 0 0 4px var(--px-focus-halo, var(--px-ink, #140c08));
 }
 
 .px-fs-auto-left {
@@ -2491,13 +2526,12 @@
 }
 
 .px-fullscreen-btn[aria-pressed='true']:focus-visible {
-  outline: 2px solid var(--px-fs-focus, var(--px-accent, #fde047));
-  outline-offset: 2px;
+  outline: 2px solid var(--px-focus-ring, var(--px-fs-focus, #fde047));
+  outline-offset: 1px;
   box-shadow:
     inset 0 3px 0 0 var(--px-fs-active-hi, #fff7cc),
     inset 0 -3px 0 0 var(--px-fs-active-lo, #78350f),
-    0 0 0 2px var(--px-ink, #140c08),
-    0 3px 0 0 var(--px-ink, #140c08);
+    0 0 0 4px var(--px-focus-halo, var(--px-ink, #140c08));
 }
 
 .px-modal[data-px-fullscreen='true'] {
@@ -2653,13 +2687,22 @@
   animation: pxBossPhaseBanner 1.55s ease-out forwards;
 }
 
-/* Coarse-pointer touch target floor (overrides compact landscape 26px shrink) */
+/* Coarse-pointer touch target floor (overrides compact landscape 26px shrink while allowing Tailwind compact overrides) */
 @media (pointer: coarse) {
   .px-close,
   .px-btn-icon,
   .px-fullscreen-btn {
     min-width: 36px;
     min-height: 36px;
+  }
+}
+
+@layer components {
+  @media (pointer: coarse) {
+    .px-btn,
+    .px-tab {
+      min-height: 36px;
+    }
   }
 }
 
@@ -2701,6 +2744,8 @@
   .px-fullscreen-btn:active,
   .px-fullscreen-btn[aria-pressed='true']:hover,
   .px-fullscreen-btn[aria-pressed='true']:active,
+  .px-touch-key.px-touch-pressed,
+  .px-touch-pill.px-touch-pressed,
   [data-px-theme] .stardew-btn:hover,
   [data-px-theme] .stardew-btn:active {
     transform: none;

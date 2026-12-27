@@ -329,6 +329,19 @@ export function RoomDecoratorModal({
     }
   }, [open]);
 
+  // Prevent cross-slot Ctrl+Z / undo bleed when the player switches save slots
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      setUndoStack([]);
+      setStatusToast(null);
+      setLastRecipeIndex(null);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, []);
+
   const handleUndoPreset = useCallback(() => {
     if (undoStack.length === 0) return;
     const latest = undoStack[undoStack.length - 1];

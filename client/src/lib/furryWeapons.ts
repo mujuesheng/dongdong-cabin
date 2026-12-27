@@ -3077,6 +3077,7 @@ export const FURRY_WEAPONS: FurryWeaponDef[] = [
     damage: 4.3,
     cooldown: 300,
     range: 72,
+    explosionRadius: 56,
     weaponShape: 'bat',
     colorCore: '#f0abfc',
     colorOuter: '#ec4899',

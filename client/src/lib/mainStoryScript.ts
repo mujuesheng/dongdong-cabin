@@ -39,7 +39,7 @@ import type {
   StoryRegionId,
 } from './storyArcs/types';
 import { loadCookingState } from './townCooking';
-import { addTownHoneyCoins, loadTownMeta } from './townEconomy';
+import { loadTownMeta, tryAddTownHoneyCoins } from './townEconomy';
 import { GAMEPLAY_LOOP_CHANGED_EVENT, loadGameplayLoopState } from './townGameplayLoop';
 import type { WorldZone } from './world';
 
@@ -1000,17 +1000,29 @@ export function completeStoryNode(
 
   const persisted = saveMainStoryState(nextState);
   let rewardCoinsGranted = 0;
+  let finalState = nextState;
   if (persisted && shouldGrantReward) {
-    addTownHoneyCoins(node.rewardCoins);
-    rewardCoinsGranted = node.rewardCoins;
+    const credit = tryAddTownHoneyCoins(node.rewardCoins, {
+      skipArcadeMultiplier: true,
+    });
+    if (!credit.ok) {
+      const rolledBackState: MainStorySaveState = {
+        ...nextState,
+        rewardedNodeIds: prev.rewardedNodeIds,
+      };
+      saveMainStoryState(rolledBackState);
+      finalState = rolledBackState;
+    } else {
+      rewardCoinsGranted = credit.appliedDelta;
+    }
   }
 
   const unlockedRegion =
     firstClear && node.unlocksRegionId ? STORY_REGION_MAP[node.unlocksRegionId] : null;
-  const nextNode = getCurrentActiveStoryNode(nextState);
+  const nextNode = getCurrentActiveStoryNode(finalState);
 
   return {
-    state: nextState,
+    state: finalState,
     firstClear,
     rewardCoinsGranted,
     newlyMetCast,

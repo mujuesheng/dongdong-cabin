@@ -882,6 +882,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
   const busyRef = useRef<boolean>(false);
   const selectedUidsRef = useRef<string[]>([]);
   const cardsRef = useRef<MemoryCard[]>(cards);
+  const movesRef = useRef<number>(0);
+  const streakRef = useRef<number>(0);
+  const maxStreakRef = useRef<number>(0);
+  const scoreRef = useRef<number>(0);
   const peekTimerRef = useRef<number | null>(null);
   const peekCountdownRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
@@ -971,6 +975,10 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       cardsRef.current = freshDeck;
       selectedUidsRef.current = [];
       busyRef.current = false;
+      movesRef.current = 0;
+      streakRef.current = 0;
+      maxStreakRef.current = 0;
+      scoreRef.current = 0;
       setDifficultyId(targetDiffId);
       setCards(freshDeck);
       setStatus('ready');
@@ -1190,23 +1198,27 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
 
       busyRef.current = true;
 
-      const nextMoves = moves + 1;
+      const nextMoves = movesRef.current + 1;
+      movesRef.current = nextMoves;
       setMoves(nextMoves);
 
       if (firstCard.themeId === target.themeId) {
         // MATCH!
-        const nextStreak = streak + 1;
-        const nextMaxStreak = Math.max(maxStreak, nextStreak);
+        const nextStreak = streakRef.current + 1;
+        streakRef.current = nextStreak;
+        const nextMaxStreak = Math.max(maxStreakRef.current, nextStreak);
+        maxStreakRef.current = nextMaxStreak;
         const mult = computeComboMultiplier(nextStreak);
         const gainedPoints = Math.round(100 * mult);
-        const nextScore = score + gainedPoints;
-        const nextMatchedPairs = matchedPairs + 1;
+        const nextScore = scoreRef.current + gainedPoints;
+        scoreRef.current = nextScore;
 
         const updatedDeck = flippedCards.map((c) =>
           c.uid === firstUid || c.uid === cardUid
             ? { ...c, flipped: true, matched: true, justMatched: true }
             : { ...c, justMatched: false }
         );
+        const nextMatchedPairs = updatedDeck.filter((c) => c.matched).length / 2;
         cardsRef.current = updatedDeck;
         selectedUidsRef.current = [];
         setCards(updatedDeck);
@@ -1334,6 +1346,7 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
         }
       } else {
         // MISMATCH
+        streakRef.current = 0;
         setStreak(0);
         selectedUidsRef.current = [firstUid, cardUid];
         setSelectedUids([firstUid, cardUid]);
@@ -1370,11 +1383,6 @@ export function FurryMemoryMatchModal({ open, character, onClose }: FurryMemoryM
       status,
       isBusy,
       isPeeking,
-      moves,
-      streak,
-      maxStreak,
-      score,
-      matchedPairs,
       difficulty,
       elapsedSec,
       emitCardBurst,

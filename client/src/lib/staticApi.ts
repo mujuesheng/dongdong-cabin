@@ -658,7 +658,10 @@ export const staticApi = {
     const legacyEntries = readGuestbookEntriesFromKey(LEGACY_LOCAL_GUESTBOOK_KEY);
     const seededEntries = await loadSeededGuestbookEntries();
     const maxExistingId = [...localEntries, ...legacyEntries, ...seededEntries].reduce(
-      (max, entry) => (Number.isFinite(entry.id) ? Math.max(max, entry.id) : max),
+      (max, entry) =>
+        Number.isFinite(entry.id) && entry.id < 100000
+          ? Math.max(max, Math.floor(entry.id))
+          : max,
       0
     );
 
@@ -681,7 +684,7 @@ export const staticApi = {
         : 'cream';
 
     const created: GuestbookEntry = {
-      id: Math.max(Date.now(), maxExistingId + 1),
+      id: Math.max(101, maxExistingId + 1),
       nickname,
       species_emoji,
       title_badge,

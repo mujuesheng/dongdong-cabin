@@ -26,7 +26,7 @@ import {
 } from '../lib/pixelMural';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 
 type CanvasTool = 'brush' | 'fill' | 'eraser' | 'eyedropper';
@@ -337,6 +337,7 @@ export function PixelCanvasStudioModal({
   const undoStackRef = useRef<string[][]>(undoStack);
   undoStackRef.current = undoStack;
   const isDrawingRef = useRef<boolean>(false);
+  const activePointerIdRef = useRef<number | null>(null);
   const dragModeRef = useRef<'paint' | 'erase'>('paint');
   const lastCellRef = useRef<{ col: number; row: number } | null>(null);
   const strokeSnapshotRef = useRef<string[] | null>(null);
@@ -380,19 +381,32 @@ export function PixelCanvasStudioModal({
     };
   }, [clearTransientTimers]);
 
-  // Load persisted mural & reward state whenever modal opens (and reset drag refs & timers on open/close)
-  useEffect(() => {
+  const resetDragState = useCallback(() => {
+    const pointerIdToRelease = activePointerIdRef.current;
+    const canvas = editorCanvasRef.current;
+    if (
+      pointerIdToRelease !== null &&
+      canvas &&
+      typeof canvas.hasPointerCapture === 'function' &&
+      canvas.hasPointerCapture(pointerIdToRelease)
+    ) {
+      try {
+        canvas.releasePointerCapture(pointerIdToRelease);
+      } catch {
+        // Ignore synthetic or unsupported pointer release failures
+      }
+    }
+    activePointerIdRef.current = null;
     isDrawingRef.current = false;
     lastCellRef.current = null;
     strokeSnapshotRef.current = null;
     strokeMutatedRef.current = false;
+  }, []);
+
+  const syncMuralFromStorage = useCallback(() => {
+    resetDragState();
     backdropDownRef.current = false;
     clearTransientTimers();
-    if (!open) {
-      setStatusToast(null);
-      setJustAppliedToCabin(false);
-      return;
-    }
     const saved = loadCustomMural();
     const initialGrid = saved ?? createEmptyMuralGrid();
     gridRef.current = initialGrid;
@@ -409,7 +423,32 @@ export function PixelCanvasStudioModal({
     } catch {
       setFirstRewardClaimed(false);
     }
-  }, [open, clearTransientTimers]);
+  }, [resetDragState, clearTransientTimers]);
+
+  // Load persisted mural & reward state whenever modal opens (and reset drag refs & timers on open/close)
+  useEffect(() => {
+    if (!open) {
+      resetDragState();
+      backdropDownRef.current = false;
+      clearTransientTimers();
+      setStatusToast(null);
+      setJustAppliedToCabin(false);
+      return;
+    }
+    syncMuralFromStorage();
+  }, [open, resetDragState, clearTransientTimers, syncMuralFromStorage]);
+
+  // Reload mural, reward flag, undo stack, and drag state on save-slot switches
+  useEffect(() => {
+    if (!open) return;
+    const handleSaveSlotChanged = () => {
+      syncMuralFromStorage();
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, [open, syncMuralFromStorage]);
 
   const pushUndoSnapshot = useCallback((snapshot: string[]) => {
     setHasUnsavedChanges(true);
@@ -422,10 +461,7 @@ export function PixelCanvasStudioModal({
   }, []);
 
   const handleUndo = useCallback(() => {
-    isDrawingRef.current = false;
-    lastCellRef.current = null;
-    strokeSnapshotRef.current = null;
-    strokeMutatedRef.current = false;
+    resetDragState();
     const prev = undoStackRef.current;
     if (prev.length === 0) return;
     const last = prev[prev.length - 1];
@@ -437,7 +473,7 @@ export function PixelCanvasStudioModal({
     setHasUnsavedChanges(true);
     setJustAppliedToCabin(false);
     soundEngine.playClick();
-  }, []);
+  }, [resetDragState]);
 
   const toggleMirrorMode = useCallback(() => {
     setMirrorMode((prev) => {
@@ -496,6 +532,10 @@ export function PixelCanvasStudioModal({
       }
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'm') {
         if (isEditableTarget) return;
+        if (e.repeat) {
+          e.preventDefault();
+          return;
+        }
         e.preventDefault();
         toggleMirrorMode();
       }
@@ -822,6 +862,7 @@ export function PixelCanvasStudioModal({
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (e.button !== 0 && e.button !== 2) return;
+      if (isDrawingRef.current) return;
       e.preventDefault();
       const cell = getCellFromPointer(e);
       if (!cell) return;
@@ -835,6 +876,7 @@ export function PixelCanvasStudioModal({
         } catch {
           // Ignore synthetic or unsupported pointer capture failures
         }
+        activePointerIdRef.current = e.pointerId;
         isDrawingRef.current = true;
         dragModeRef.current = 'erase';
         strokeSnapshotRef.current = [...gridRef.current];
@@ -881,6 +923,7 @@ export function PixelCanvasStudioModal({
       } catch {
         // Ignore synthetic or unsupported pointer capture failures
       }
+      activePointerIdRef.current = e.pointerId;
       isDrawingRef.current = true;
       const mode: 'paint' | 'erase' = tool === 'eraser' ? 'erase' : 'paint';
       dragModeRef.current = mode;
@@ -894,6 +937,9 @@ export function PixelCanvasStudioModal({
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (isDrawingRef.current && activePointerIdRef.current !== e.pointerId) {
+        return;
+      }
       const cell = getCellFromPointer(e);
       setHoverCell(cell);
       if (!isDrawingRef.current || !cell) return;
@@ -905,16 +951,60 @@ export function PixelCanvasStudioModal({
     [getCellFromPointer, applyBrushLine]
   );
 
-  const finishStroke = useCallback(() => {
-    if (!isDrawingRef.current) return;
-    isDrawingRef.current = false;
-    lastCellRef.current = null;
-    if (strokeMutatedRef.current && strokeSnapshotRef.current) {
-      pushUndoSnapshot(strokeSnapshotRef.current);
-    }
-    strokeSnapshotRef.current = null;
-    strokeMutatedRef.current = false;
-  }, [pushUndoSnapshot]);
+  const finishStroke = useCallback(
+    (e?: React.PointerEvent<HTMLCanvasElement>) => {
+      if (!isDrawingRef.current) return;
+      if (e && activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
+        return;
+      }
+      const pointerIdToRelease = activePointerIdRef.current;
+      if (
+        e &&
+        pointerIdToRelease !== null &&
+        typeof e.currentTarget.hasPointerCapture === 'function' &&
+        e.currentTarget.hasPointerCapture(pointerIdToRelease)
+      ) {
+        try {
+          e.currentTarget.releasePointerCapture(pointerIdToRelease);
+        } catch {
+          // Ignore synthetic or unsupported pointer release failures
+        }
+      }
+      activePointerIdRef.current = null;
+      isDrawingRef.current = false;
+      lastCellRef.current = null;
+      if (strokeMutatedRef.current && strokeSnapshotRef.current) {
+        pushUndoSnapshot(strokeSnapshotRef.current);
+      }
+      strokeSnapshotRef.current = null;
+      strokeMutatedRef.current = false;
+    },
+    [pushUndoSnapshot]
+  );
+
+  // Release active stroke cleanly if window blurs or pointer finishes outside canvas without capture
+  useEffect(() => {
+    if (!open || typeof window === 'undefined') return;
+    const onWindowBlur = () => {
+      finishStroke();
+    };
+    const onWindowPointerEnd = (ev: PointerEvent) => {
+      if (
+        isDrawingRef.current &&
+        (activePointerIdRef.current === null || ev.pointerId === activePointerIdRef.current)
+      ) {
+        finishStroke();
+      }
+    };
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('pointerup', onWindowPointerEnd);
+    window.addEventListener('pointercancel', onWindowPointerEnd);
+    return () => {
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('pointerup', onWindowPointerEnd);
+      window.removeEventListener('pointercancel', onWindowPointerEnd);
+    };
+  }, [open, finishStroke]);
 
   const handleCanvasKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLCanvasElement>) => {
@@ -953,6 +1043,7 @@ export function PixelCanvasStudioModal({
       if (e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
+        if (isDrawingRef.current) return;
         const cell = hoverCell ?? { col: 0, row: 0 };
         if (!hoverCell) setHoverCell(cell);
 
@@ -1009,6 +1100,7 @@ export function PixelCanvasStudioModal({
       if (e.key === 'Backspace' || e.key === 'Delete') {
         e.preventDefault();
         e.stopPropagation();
+        if (isDrawingRef.current) return;
         const cell = hoverCell ?? { col: 0, row: 0 };
         if (!hoverCell) setHoverCell(cell);
         const snapshot = [...gridRef.current];
@@ -1077,20 +1169,49 @@ export function PixelCanvasStudioModal({
     }, 3400);
     soundEngine.playSecretUnlock();
 
-    let rewardedNow = false;
+    let alreadyClaimed = false;
     try {
-      if (!window.localStorage.getItem(MURAL_REWARD_STORAGE_KEY)) {
-        window.localStorage.setItem(MURAL_REWARD_STORAGE_KEY, '1');
-        addTownHoneyCoins(15);
-        setFirstRewardClaimed(true);
-        rewardedNow = true;
-      }
+      alreadyClaimed = Boolean(window.localStorage.getItem(MURAL_REWARD_STORAGE_KEY));
     } catch {
-      // Ignore storage error gracefully
+      alreadyClaimed = firstRewardClaimed;
+    }
+
+    let rewardedNow = false;
+    let rewardCreditFailed = false;
+    let appliedRewardCoins = 15;
+    if (!alreadyClaimed) {
+      try {
+        window.localStorage.setItem(MURAL_REWARD_STORAGE_KEY, '1');
+        const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+        if (credit.ok) {
+          setFirstRewardClaimed(true);
+          rewardedNow = true;
+          appliedRewardCoins = credit.appliedDelta;
+        } else {
+          rewardCreditFailed = true;
+          try {
+            window.localStorage.removeItem(MURAL_REWARD_STORAGE_KEY);
+          } catch {
+            // Ignore rollback storage failure
+          }
+        }
+      } catch {
+        rewardCreditFailed = true;
+      }
     }
 
     if (rewardedNow) {
-      showToast('挂画已装裱上客厅墙！首次像素艺术家奖励 +15 蜜罐币！', 'gold', 'honey');
+      showToast(
+        `挂画已装裱上客厅墙！首次像素艺术家奖励 +${appliedRewardCoins} 蜜罐币！`,
+        'gold',
+        'honey'
+      );
+    } else if (rewardCreditFailed) {
+      showToast(
+        '挂画已同步挂上客厅墙面，但首次 +15 蜜罐币奖励写入钱包失败（存储空间可能已满），清理空间后重新保存即可补领！',
+        'red',
+        'warning'
+      );
     } else {
       showToast('挂画已同步挂上客厅墙面！回到一楼客厅即可实时欣赏~', 'green', 'check');
     }
@@ -1438,6 +1559,7 @@ export function PixelCanvasStudioModal({
                         }
                       }}
                       onBlur={() => {
+                        finishStroke();
                         setHoverCell(null);
                       }}
                       onKeyDown={handleCanvasKeyDown}

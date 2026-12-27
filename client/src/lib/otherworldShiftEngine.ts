@@ -15,6 +15,7 @@
 
 import { soundEngine } from './sound';
 import { isPixelcoreReducedMotion } from './pixelcoreLighting2D';
+import { loadGameSettings } from './gameSettings';
 
 export type OtherworldVariant =
   | 'manor'
@@ -537,6 +538,8 @@ export function renderOtherworldOverlay(
     return;
   }
   const reducedMotion = opts?.reducedMotion ?? isPixelcoreReducedMotion();
+  const safeT = Number.isFinite(t) ? Math.max(0, t) : 0;
+  const animT = reducedMotion ? 0 : safeT;
 
   ctx.save();
 
@@ -577,7 +580,7 @@ export function renderOtherworldOverlay(
     // Bleeding vertical crimson streaks dripping from the eclipse moon
     for (let s = 0; s < 5; s++) {
       const sx = moonX - moonR + 4 + s * Math.round((moonR * 1.7) / 4);
-      const dripLen = 10 + Math.round(((t * 14 + s * 11) % 24));
+      const dripLen = 10 + Math.round(((animT * 14 + s * 11) % 24));
       ctx.fillStyle = `rgba(153, 27, 27, ${(0.58 * lv).toFixed(3)})`;
       ctx.fillRect(sx, moonY + moonR - 2, 2, dripLen);
     }
@@ -616,7 +619,7 @@ export function renderOtherworldOverlay(
             [604, 76, 0.9],
           ];
     for (const [cx, clen, cphase] of chainSpecs) {
-      drawDanglingRustChain(ctx, cx, clen, t, cphase, lv);
+      drawDanglingRustChain(ctx, cx, clen, animT, cphase, lv);
     }
 
     // Jagged fractured wall fissures creeping inward from edges & corners
@@ -642,7 +645,7 @@ export function renderOtherworldOverlay(
       ctx.fillRect(sx + 3, sy + 1, Math.max(4, sw - 6), Math.max(2, sh - 2));
       // Dripping tail
       if (i >= 4) {
-        const dripH = 12 + Math.round(Math.sin(t * 1.2 + i) * 3);
+        const dripH = 12 + Math.round(Math.sin(animT * 1.2 + i) * 3);
         ctx.fillStyle = `rgba(185, 28, 28, ${(0.58 * lv).toFixed(3)})`;
         ctx.fillRect(sx + 5, sy + sh, 2, dripH);
       }
@@ -653,7 +656,7 @@ export function renderOtherworldOverlay(
       // Fluttering crimson curse-talismans hanging along the top eaves
       for (let i = 0; i < 6; i++) {
         const tx = 72 + i * 96;
-        const sway = Math.round(Math.sin(t * 2.4 + i) * 3);
+        const sway = Math.round(Math.sin(animT * 2.4 + i) * 3);
         ctx.fillStyle = `rgba(254, 226, 226, ${(0.78 * lv).toFixed(3)})`;
         ctx.fillRect(tx + sway, 14, 8, 18);
         ctx.fillStyle = `rgba(185, 28, 28, ${(0.92 * lv).toFixed(3)})`;
@@ -677,7 +680,7 @@ export function renderOtherworldOverlay(
       [w - 108, 50, '#ef4444', 3.4],
     ];
     for (const [ex, ey, col, phase] of eyeSpots) {
-      const blinkCycle = (t * 0.55 + phase) % 4.5;
+      const blinkCycle = (animT * 0.55 + phase) % 4.5;
       const open = blinkCycle > 0.18;
       if (!open) continue;
       ctx.fillStyle = `rgba(8, 2, 6, ${(0.8 * lv).toFixed(3)})`;
@@ -693,23 +696,25 @@ export function renderOtherworldOverlay(
     }
 
     // ── LAYER 4: Anti-Gravity Blood-Ash & Reality Embers (drifting UPWARD) ─
-    const emberCount = 26;
-    for (let i = 0; i < emberCount; i++) {
-      const rx = hash01(i * 19.3 + ow.seed);
-      const speedY = 18 + hash01(i * 7.7) * 28;
-      const py = h - (((t * speedY + hash01(i * 3.9) * h) % (h + 20)) - 10);
-      const px = Math.round((rx * w + Math.sin(t * 1.7 + i) * 14 + w) % w);
-      const sz = i % 3 === 0 ? 3 : 2;
-      ctx.fillStyle =
-        i % 4 === 0
-          ? `rgba(248, 113, 113, ${(0.82 * lv).toFixed(3)})`
-          : `rgba(203, 213, 225, ${(0.45 * lv).toFixed(3)})`;
-      ctx.fillRect(px, Math.round(py), sz, sz);
+    if (loadGameSettings().weatherParticlesEnabled) {
+      const emberCount = 26;
+      for (let i = 0; i < emberCount; i++) {
+        const rx = hash01(i * 19.3 + ow.seed);
+        const speedY = 18 + hash01(i * 7.7) * 28;
+        const py = h - (((animT * speedY + hash01(i * 3.9) * h) % (h + 20)) - 10);
+        const px = Math.round((rx * w + Math.sin(animT * 1.7 + i) * 14 + w) % w);
+        const sz = i % 3 === 0 ? 3 : 2;
+        ctx.fillStyle =
+          i % 4 === 0
+            ? `rgba(248, 113, 113, ${(0.82 * lv).toFixed(3)})`
+            : `rgba(203, 213, 225, ${(0.45 * lv).toFixed(3)})`;
+        ctx.fillRect(px, Math.round(py), sz, sz);
+      }
     }
 
     // Subtle dead-bulb strobe flicker every ~5s (gated under reduced motion)
     if (!reducedMotion) {
-      const flickerWave = Math.sin(t * 27.3) * Math.sin(t * 7.1);
+      const flickerWave = Math.sin(animT * 27.3) * Math.sin(animT * 7.1);
       if (flickerWave > 0.92) {
         ctx.fillStyle = `rgba(8, 2, 8, ${(0.34 * lv).toFixed(3)})`;
         ctx.fillRect(0, 0, w, h);
@@ -750,10 +755,10 @@ export function renderOtherworldOverlay(
     if (!reducedMotion && p < 0.55) {
       const tearStrength = (1 - p / 0.55);
       for (let i = 0; i < 9; i++) {
-        const ty = Math.round(hash01(i * 11.7 + Math.floor(t * 24)) * h);
+        const ty = Math.round(hash01(i * 11.7 + Math.floor(animT * 24)) * h);
         const th = 2 + Math.round(hash01(i * 5.3) * 7);
         const tw = 80 + Math.round(hash01(i * 9.1) * 260);
-        const tx = Math.round(hash01(i * 13.3 + Math.floor(t * 18)) * (w - tw));
+        const tx = Math.round(hash01(i * 13.3 + Math.floor(animT * 18)) * (w - tw));
         ctx.fillStyle =
           i % 2 === 0
             ? `rgba(220, 38, 38, ${(0.52 * tearStrength).toFixed(3)})`

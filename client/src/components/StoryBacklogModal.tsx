@@ -412,6 +412,16 @@ export const StoryBacklogModal: React.FC<StoryBacklogModalProps> = ({
   }, [open]);
 
   useEffect(() => {
+    const onSaveSlotChanged = () => {
+      setBookmarkedKeys(loadStoryBookmarks());
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORY_BOOKMARKS_STORAGE_KEY) {

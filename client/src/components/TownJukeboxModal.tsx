@@ -1258,6 +1258,7 @@ export function TownJukeboxModal({
     !(bgmStatus.muted || isPaused) &&
     !isExternalMuted &&
     bgmVolume > 0.001;
+  const currentTrackTitle = `《${bgmStatus.title}》`;
 
   return (
     <div
@@ -1290,18 +1291,21 @@ export function TownJukeboxModal({
       >
         {/* ==================== Retro Oak & Brass Header (Strictly Single-Line) ==================== */}
         <div className="px-modal-head flex-nowrap gap-2 !px-3.5 !py-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[var(--px-ink)] bg-[var(--px-btn-bg)]">
               <PixelUiIcon name="jukebox" size={18} />
             </div>
 
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <h2 className="shrink-0 whitespace-nowrap text-sm font-black tracking-wide text-[#fef3c7] sm:text-base">
                 黑胶点唱机
               </h2>
-              <span className="px-plate hidden max-w-[260px] truncate !py-0.5 text-xs sm:inline-flex">
-                <PixelUiIcon name={activeTheme.icon} size={13} />
-                <span className="truncate">《{bgmStatus.title}》</span>
+              <span
+                title={currentTrackTitle}
+                className="px-plate hidden min-w-0 max-w-[min(100%,520px)] truncate !py-0.5 text-xs sm:inline-flex"
+              >
+                <PixelUiIcon name={activeTheme.icon} size={13} className="shrink-0" />
+                <span className="truncate">{currentTrackTitle}</span>
               </span>
             </div>
           </div>

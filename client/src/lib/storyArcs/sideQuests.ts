@@ -7,7 +7,7 @@
  * - 首次通关自动发放蜜罐币并永久收录专属纪念信物（Keepsake）
  */
 
-import { addTownHoneyCoins } from '../townEconomy';
+import { tryAddTownHoneyCoins } from '../townEconomy';
 import type { StoryBeat, StoryPuzzleSpec, StoryQuestNodeId, StoryRegionId } from './types';
 
 export type SideQuestId =
@@ -367,6 +367,7 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
     regionId: 'seaside',
     regionName: '潮汐灯塔海滨镇',
     category: 'regional',
+    requiresNodeId: 'q02_6',
     title: '浪花小馆的失传海盐焦糖',
     subtitle: '爷爷留下的五音海贝秘方铁盒，与只响在涨潮前的星光甜韵',
     leadSpeakerId: 'alang',
@@ -1979,8 +1980,18 @@ export function completeSideQuest(questId: SideQuestId): {
 
   let rewardCoinsGranted = 0;
   if (persisted && firstClear && quest.rewardCoins > 0) {
-    addTownHoneyCoins(quest.rewardCoins);
-    rewardCoinsGranted = quest.rewardCoins;
+    const credit = tryAddTownHoneyCoins(quest.rewardCoins, {
+      skipArcadeMultiplier: true,
+    });
+    if (!credit.ok) {
+      saveSideQuestState(prev);
+      return {
+        firstClear: false,
+        rewardCoinsGranted: 0,
+        keepsakeName: quest.keepsakeName,
+      };
+    }
+    rewardCoinsGranted = credit.appliedDelta;
   }
 
   return {

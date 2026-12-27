@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { EDITION } from '../lib/editionConfig';
 import { soundEngine } from '../lib/sound';
-import { addTownHoneyCoins } from '../lib/townEconomy';
+import { tryAddTownHoneyCoins } from '../lib/townEconomy';
 import { loadCookingState } from '../lib/townCooking';
 import { loadDungeonClearRecords } from '../lib/dungeonClearRecords';
 import { FRIEND_BOND_CHANGED_EVENT } from '../lib/friendBonding';
@@ -229,6 +229,19 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
   }, [isSuppressed, hidden]);
 
   useEffect(() => {
+    const onSaveSlotChanged = () => {
+      welcomeClaimedRef.current = readWelcomeSeen();
+      setCollapsed(readInitialCollapsed());
+      refreshState();
+      setWelcomeOpen(!isSuppressed && !hidden && shouldShowNewPlayerWelcome());
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [isSuppressed, hidden, refreshState]);
+
+  useEffect(() => {
     refreshState();
     const onSync = () => refreshState();
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, onSync);
@@ -290,7 +303,19 @@ export const MainStoryTrackerHud: React.FC<MainStoryTrackerHudProps> = ({
       return;
     }
     welcomeClaimedRef.current = true;
-    addTownHoneyCoins(WELCOME_GIFT_COINS);
+    const credit = tryAddTownHoneyCoins(WELCOME_GIFT_COINS, {
+      skipArcadeMultiplier: true,
+    });
+    if (!credit.ok) {
+      try {
+        window.localStorage?.removeItem(WELCOME_SEEN_STORAGE_KEY);
+      } catch {
+        // best-effort rollback
+      }
+      welcomeClaimedRef.current = false;
+      soundEngine.playHurt();
+      return;
+    }
     addDishToPantry(WELCOME_GIFT_RECIPE_ID, 1, { recordDailyPillar: false });
     soundEngine.playSecretUnlock();
     setWelcomeOpen(false);

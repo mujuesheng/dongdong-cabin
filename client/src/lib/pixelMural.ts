@@ -352,6 +352,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       invalidateCustomMuralCache();
     }
   });
+  window.addEventListener('furrytown:save-slot-changed', invalidateCustomMuralCache);
 }
 
 /**

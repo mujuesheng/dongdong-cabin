@@ -1473,7 +1473,7 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
   let bonusDashCdMult = perks.dungeonDashCdMult;
   const bonusMoveSpeedMult = perks.dungeonMoveSpeedMult;
 
-  if (st.equippedMealBuffId) {
+  if (consumeMeal && st.equippedMealBuffId) {
     const buff = DUNGEON_MEAL_BUFFS.find((b) => b.id === st.equippedMealBuffId);
     if (buff) {
       mealName = st.equippedMealRecipeName || buff.name;
@@ -1484,12 +1484,10 @@ export function consumeAndResolveRunBonuses(consumeMeal = true): {
       bonusGoldMult *= buff.bonusGoldMult;
       bonusDashCdMult *= buff.bonusDashCdMult;
     }
-    if (consumeMeal) {
-      st.equippedMealBuffId = null;
-      st.equippedMealRecipeId = null;
-      st.equippedMealRecipeName = null;
-      st.equippedMealFromCookedPantry = false;
-    }
+    st.equippedMealBuffId = null;
+    st.equippedMealRecipeId = null;
+    st.equippedMealRecipeName = null;
+    st.equippedMealFromCookedPantry = false;
   }
 
   if (consumeMeal) {

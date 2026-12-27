@@ -169,8 +169,22 @@ function readEndlessBestFloor(): number {
   if (typeof window === 'undefined' || !window.localStorage) return 0;
   try {
     const raw = window.localStorage.getItem(ENDLESS_BEST_FLOOR_KEY);
-    const parsed = raw ? parseInt(raw, 10) : 0;
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    if (!raw) return 0;
+    const asNum = parseInt(raw, 10);
+    if (Number.isFinite(asNum) && asNum > 0 && String(asNum) === raw.trim()) {
+      return asNum;
+    }
+    const parsed = JSON.parse(raw) as { bestFloor?: unknown; floor?: unknown } | number | null;
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0) {
+      return Math.floor(parsed);
+    }
+    if (parsed && typeof parsed === 'object') {
+      const candidate = typeof parsed.bestFloor === 'number' ? parsed.bestFloor : parsed.floor;
+      if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0) {
+        return Math.floor(candidate);
+      }
+    }
+    return 0;
   } catch {
     return 0;
   }
@@ -340,6 +354,7 @@ export function FurryClassSelectModal({
     const wasSuspended = prevSuspendedRef.current;
     prevSuspendedRef.current = suspended;
     if (wasSuspended && !suspended) {
+      setSelectedBindings(loadSavedBindingPrefs());
       setCareerStats(readAbyssCareerStats());
       setTownBonuses(readTownDungeonBonuses());
       setStatsRev((v) => v + 1);
@@ -350,6 +365,7 @@ export function FurryClassSelectModal({
   useEffect(() => {
     modalRef.current?.focus({ preventScroll: true });
     const refreshStats = () => {
+      setSelectedBindings(loadSavedBindingPrefs());
       setCareerStats(readAbyssCareerStats());
       setTownBonuses(readTownDungeonBonuses());
       setStatsRev((v) => v + 1);
@@ -380,11 +396,13 @@ export function FurryClassSelectModal({
     window.addEventListener('storage', refreshStats);
     window.addEventListener('focus', refreshStats);
     window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refreshStats);
+    window.addEventListener('furrytown:save-slot-changed', refreshStats);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('storage', refreshStats);
       window.removeEventListener('focus', refreshStats);
       window.removeEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, refreshStats);
+      window.removeEventListener('furrytown:save-slot-changed', refreshStats);
     };
   }, []);
 

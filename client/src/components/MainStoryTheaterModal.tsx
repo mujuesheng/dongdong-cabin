@@ -310,6 +310,19 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const onSaveSlotChanged = () => {
+      completedRef.current = false;
+      setActiveStoryCutscene(null);
+      onClose();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === VN_AUTO_SPEED_STORAGE_KEY) {
         setAutoSpeed(loadVnAutoSpeed());

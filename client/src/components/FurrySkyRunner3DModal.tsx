@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   ArrowLeft,
@@ -455,8 +455,13 @@ const PILOT_SPECIES_TAIL_ARCHETYPE: Readonly<Record<CharacterSpecies, PilotTailA
   owl: 'owl_feathers',
 };
 
+type PilotAppearance = Pick<
+  CharacterConfig,
+  'species' | 'hairColor' | 'skinColor' | 'outfitColor' | 'pantsColor' | 'accessory'
+>;
+
 function buildVoxelFurryPilot(
-  character: CharacterConfig,
+  character: PilotAppearance,
   trackDisposable: <T extends THREE.BufferGeometry | THREE.Material>(item: T) => T
 ): PilotRig {
   const root = new THREE.Group();
@@ -1320,6 +1325,19 @@ export function FurrySkyRunner3DModal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const { species, hairColor, skinColor, outfitColor, pantsColor, accessory } = character;
+  const pilotAppearance = useMemo<PilotAppearance>(
+    () => ({
+      species,
+      hairColor,
+      skinColor,
+      outfitColor,
+      pantsColor,
+      accessory,
+    }),
+    [species, hairColor, skinColor, outfitColor, pantsColor, accessory]
+  );
+
   const [hud, setHud] = useState<HudState>(() => {
     const best = loadBestRecord();
     return {
@@ -1715,7 +1733,7 @@ export function FurrySkyRunner3DModal({
     }
 
     // 8. Build Voxel-3D Furry Pilot on Glowing Hoverboard
-    const pilot = buildVoxelFurryPilot(character, track);
+    const pilot = buildVoxelFurryPilot(pilotAppearance, track);
     scene.add(pilot.root);
 
     // 9. Hoverboard Thruster & Burst Particle Ribbon (THREE.Points)
@@ -3077,6 +3095,27 @@ export function FurrySkyRunner3DModal({
       }
     };
 
+    const onSaveSlotChanged = () => {
+      if (destroyed) return;
+      const nextBest = loadBestRecord();
+      sim.bestDistance = nextBest.bestDistance;
+      sim.bestScore = nextBest.bestScore;
+      sim.walletCoins = getTownHoneyCoins();
+      syncHudNow();
+    };
+
+    const onCoinsChanged = (e: Event) => {
+      if (destroyed) return;
+      const detail = (e as CustomEvent<unknown>).detail;
+      sim.walletCoins =
+        typeof detail === 'number' && Number.isFinite(detail)
+          ? Math.max(0, Math.trunc(detail))
+          : getTownHoneyCoins();
+      syncHudNow();
+    };
+
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    window.addEventListener('dongdong:coins-changed', onCoinsChanged);
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvasEl.addEventListener('webglcontextlost', onContextLost, false);
     canvasEl.addEventListener('webglcontextrestored', onContextRestored, false);
@@ -3096,6 +3135,8 @@ export function FurrySkyRunner3DModal({
       resizeObserver.disconnect();
       window.removeEventListener('resize', syncFromContainer);
       document.removeEventListener('fullscreenchange', scheduleFullscreenDprSync);
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+      window.removeEventListener('dongdong:coins-changed', onCoinsChanged);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       canvasEl.removeEventListener('webglcontextlost', onContextLost);
       canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
@@ -3141,7 +3182,7 @@ export function FurrySkyRunner3DModal({
         container.removeChild(canvasEl);
       }
     };
-  }, [open, character, playSfx]);
+  }, [open, pilotAppearance, playSfx]);
 
   if (!open) return null;
 
@@ -3627,6 +3668,9 @@ export function FurrySkyRunner3DModal({
                   e.preventDefault();
                   controlsRef.current.moveLane(-1);
                 }}
+                onClick={(e) => {
+                  if (e.detail === 0) controlsRef.current.moveLane(-1);
+                }}
                 className="px-btn h-10 touch-none select-none px-3 text-xs"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -3640,6 +3684,9 @@ export function FurrySkyRunner3DModal({
                 onPointerDown={(e) => {
                   e.preventDefault();
                   controlsRef.current.jump();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) controlsRef.current.jump();
                 }}
                 className="px-btn px-btn-accent h-10 touch-none select-none px-3.5 text-xs"
               >
@@ -3655,6 +3702,9 @@ export function FurrySkyRunner3DModal({
                 onPointerDown={(e) => {
                   e.preventDefault();
                   controlsRef.current.triggerBoost();
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) controlsRef.current.triggerBoost();
                 }}
                 className={`px-btn h-10 touch-none select-none px-3 text-xs ${
                   boostReady
@@ -3673,6 +3723,9 @@ export function FurrySkyRunner3DModal({
                 onPointerDown={(e) => {
                   e.preventDefault();
                   controlsRef.current.moveLane(1);
+                }}
+                onClick={(e) => {
+                  if (e.detail === 0) controlsRef.current.moveLane(1);
                 }}
                 className="px-btn h-10 touch-none select-none px-3 text-xs"
               >

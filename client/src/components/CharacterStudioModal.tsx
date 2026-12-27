@@ -171,11 +171,12 @@ function loadWardrobeSlots(): (SavedWardrobeSlot | null)[] {
   }
 }
 
-function saveWardrobeSlots(slots: (SavedWardrobeSlot | null)[]) {
+function saveWardrobeSlots(slots: (SavedWardrobeSlot | null)[]): boolean {
   try {
     window.localStorage.setItem(WARDROBE_SLOTS_STORAGE_KEY, JSON.stringify(slots));
+    return true;
   } catch {
-    // ignore storage quota errors
+    return false;
   }
 }
 
@@ -733,6 +734,19 @@ export function CharacterStudioModal({
     wasOpenRef.current = open;
   }, [open, initialTab]);
 
+  // Reload saved wardrobe slots and reset transient UI state on save-slot switches
+  useEffect(() => {
+    const handleSaveSlotChanged = () => {
+      setWardrobeSlots(loadWardrobeSlots());
+      setLastLoadedSlot(null);
+      setLastInspirationNote(null);
+    };
+    window.addEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', handleSaveSlotChanged);
+    };
+  }, []);
+
   const normalizeEmptyPetName = useCallback(() => {
     if (!pet.name.trim()) {
       const fallbackMeta =
@@ -953,17 +967,19 @@ export function CharacterStudioModal({
         },
       };
 
-      setWardrobeSlots((prev) => {
-        const next = [...prev];
-        next[slotIdx] = snapshot;
-        saveWardrobeSlots(next);
-        return next;
-      });
+      const next = [...wardrobeSlots];
+      next[slotIdx] = snapshot;
+      if (!saveWardrobeSlots(next)) {
+        soundEngine.playClick();
+        notify('保存造型槽失败：本地存储空间不足或写入受限，请清理后重试。', 'error');
+        return;
+      }
+      setWardrobeSlots(next);
       setLastLoadedSlot(slotIdx);
       soundEngine.playHeal();
       notify(`已保存当前造型至造型槽 ${slotIdx + 1}（${speciesLabel} · ${outfitName}）`, 'success');
     },
-    [character, notify]
+    [character, notify, wardrobeSlots]
   );
 
   const handleLoadWardrobeSlot = useCallback(
@@ -1029,12 +1045,14 @@ export function CharacterStudioModal({
   const handleClearWardrobeSlot = useCallback(
     (slotIdx: number) => {
       if (!wardrobeSlots[slotIdx]) return;
-      setWardrobeSlots((prev) => {
-        const next = [...prev];
-        next[slotIdx] = null;
-        saveWardrobeSlots(next);
-        return next;
-      });
+      const next = [...wardrobeSlots];
+      next[slotIdx] = null;
+      if (!saveWardrobeSlots(next)) {
+        soundEngine.playClick();
+        notify('清空造型槽失败：本地存储写入受限，请稍后重试。', 'error');
+        return;
+      }
+      setWardrobeSlots(next);
       setLastLoadedSlot((prev) => (prev === slotIdx ? null : prev));
       soundEngine.playClick();
       notify(`已清空造型槽 ${slotIdx + 1}`, 'info');

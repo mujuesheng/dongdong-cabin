@@ -2136,14 +2136,16 @@ export function FurryMahjongMatchModal({
       } else if (lower === 'z') {
         e.preventDefault();
         handleUndo();
-      } else if (lower === 'r') {
-        e.preventDefault();
-        startNewGame(layoutId);
+      } else if (e.code === 'KeyR' || lower === 'r') {
+        if (status !== 'playing' || e.shiftKey) {
+          e.preventDefault();
+          startNewGame(layoutId);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, handleHint, handleShuffle, handleUndo, startNewGame, layoutId]);
+  }, [open, onClose, handleHint, handleShuffle, handleUndo, startNewGame, layoutId, status]);
 
   if (!open) return null;
 

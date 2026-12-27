@@ -149,12 +149,15 @@ export function getClassMasteryMeta(
         const curSpd = lv * 12;
         const curSlots = 2 + lv * 2;
         const curRange = lv * 60;
+        const curSlash = lv * 12;
+        const curCdmg = (lv * 0.12).toFixed(2);
+        const nextCdmg = ((lv + 1) * 0.12).toFixed(2);
         if (lv >= maxLv) {
-          return `全武攻速 +${curSpd}% · 召唤栏 ${curSlots} · 追踪 +${curRange}px（已满 3 层）`;
+          return `全武攻速 +${curSpd}% · 召唤栏 ${curSlots} · 追踪 +${curRange}px · 斩距 +${curSlash}% · 暴伤 +${curCdmg}x（已满 3 层）`;
         }
-        return `全武攻速 +${curSpd}% → +${curSpd + 12}% · 召唤栏 ${curSlots} → ${curSlots + 2} · 追踪 +${curRange}px → +${curRange + 60}px`;
+        return `全武攻速 +${curSpd}% → +${curSpd + 12}% · 召唤栏 ${curSlots} → ${curSlots + 2} · 追踪 +${curRange}px → +${curRange + 60}px · 斩距 +${curSlash}% → +${curSlash + 12}% · 暴伤 +${curCdmg}x → +${nextCdmg}x`;
       },
-      getNextDelta: () => '+12% 全武攻速 · +2 召唤栏 · +60px 追踪 · +12% 斩距',
+      getNextDelta: () => '+12% 全武攻速 · +2 召唤栏 · +60px 追踪 · +12% 斩距 · +0.12x 暴伤',
     };
   }
   if (classId === 'mage') {

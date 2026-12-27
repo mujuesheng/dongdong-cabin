@@ -33,6 +33,7 @@ import {
   loadDormTouchLayout,
   loadDungeonTouchLayout,
   mirrorTouchLayoutHorizontally,
+  normalizeDungeonLayoutForViewport,
   readCssSafeAreaInsets,
   resetTouchLayoutStorage,
   resolveAccessibleControlScale,
@@ -782,9 +783,20 @@ export function DungeonTouchControls({
       setSafeArea(nextInsets);
       const reloaded = loadLayoutForViewport(nextVp.w, nextVp.h, nextInsets);
       setSavedLayout(reloaded);
-      if (!editMode) {
-        setDraftLayout(reloaded);
-      }
+      setDraftLayout((prev) => {
+        if (!editMode || !prev.customized) {
+          return reloaded;
+        }
+        if (mode === 'dungeon') {
+          return normalizeDungeonLayoutForViewport(
+            prev as TouchLayoutConfig<DungeonTouchControlId>,
+            nextVp.w,
+            nextVp.h,
+            nextInsets
+          ) as TouchLayoutConfig<AnyTouchControlId>;
+        }
+        return prev;
+      });
     };
     syncViewportAndInsets();
     window.addEventListener('resize', syncViewportAndInsets);
@@ -801,7 +813,7 @@ export function DungeonTouchControls({
       window.removeEventListener('resize', syncViewportAndInsets);
       window.removeEventListener('orientationchange', syncViewportAndInsets);
     };
-  }, [editMode, isVisible, loadLayoutForViewport, measureContainerViewport]);
+  }, [editMode, isVisible, loadLayoutForViewport, measureContainerViewport, mode]);
 
   // Listen for external layout changes (e.g. saved in another component/tab)
   useEffect(() => {
@@ -1687,22 +1699,21 @@ export function DungeonTouchControls({
             width: panelCollapsed
               ? 'min(540px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))'
               : 'min(600px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))',
-            maxHeight: 'calc(100% - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))',
           }}
-          className={`stardew-wood pointer-events-auto absolute left-1/2 z-20 -translate-x-1/2 overflow-y-auto ${
+          className={`stardew-wood pointer-events-auto absolute left-1/2 z-20 -translate-x-1/2 max-h-[min(60dvh,490px)] overflow-y-auto sm:max-h-[calc(100%-16px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] ${
             panelCollapsed
-              ? 'px-2.5 py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1'
-              : 'p-3 [@media(max-height:460px)]:p-1.5'
+              ? 'px-2 py-1 sm:px-2.5 sm:py-1.5 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1'
+              : 'p-2 sm:p-3 [@media(max-height:460px)]:p-1.5'
           }`}
         >
           {/* Header Row */}
           <div
-            className={`flex flex-wrap items-center justify-between gap-2 [@media(max-height:460px)]:gap-1.5 ${
-              panelCollapsed ? '' : 'border-b-2 border-[#b88246] pb-2 [@media(max-height:460px)]:pb-1'
+            className={`flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 [@media(max-height:460px)]:gap-1.5 ${
+              panelCollapsed ? '' : 'border-b-2 border-[#b88246] pb-1.5 sm:pb-2 [@media(max-height:460px)]:pb-1'
             }`}
           >
-            <div className="flex min-w-0 items-center gap-2 [@media(max-height:460px)]:gap-1.5">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] text-[#fde59c] [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 [@media(max-height:460px)]:gap-1.5">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#2a170b] bg-[#6b3d1e] text-[#fde59c] sm:h-7 sm:w-7 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
               </div>
               <div className="min-w-0">
@@ -1717,13 +1728,13 @@ export function DungeonTouchControls({
                   )}
                 </div>
                 {!panelCollapsed && (
-                  <div className="text-[10px] font-bold text-[#754a26] [@media(max-height:460px)]:hidden">
+                  <div className="hidden text-[10px] font-bold text-[#754a26] sm:block [@media(max-height:460px)]:hidden">
                     直接拖动画面中任意摇杆/按键调整位置 · 选中后调节缩放大小与透明度
                   </div>
                 )}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 [@media(max-height:460px)]:gap-1">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 [@media(max-height:460px)]:gap-1">
               <button
                 type="button"
                 data-touch-editor-collapse="true"
@@ -1737,7 +1748,7 @@ export function DungeonTouchControls({
                     ? '展开完整布局工具面板'
                     : '收起面板以露出更多画面区域自由拖动按键'
                 }
-                className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
+                className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
               >
                 {panelCollapsed ? (
                   <ChevronDown className="h-3.5 w-3.5" />
@@ -1753,7 +1764,7 @@ export function DungeonTouchControls({
                   setToolbarAtBottom((v) => !v);
                 }}
                 title="切换工具栏停靠在顶部或底部，避免遮挡目标区域"
-                className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
+                className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2"
               >
                 <Move className="h-3.5 w-3.5" />
                 <span>{toolbarAtBottom ? '移至顶部' : '移至底部'}</span>
@@ -1762,7 +1773,7 @@ export function DungeonTouchControls({
                 <button
                   type="button"
                   onClick={handleSaveLayout}
-                  className="px-touch-pill px-touch-herb !min-h-[36px] !px-3 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2.5"
+                  className="px-touch-pill px-touch-herb !min-h-[30px] !px-2.5 !py-0.5 text-[11px] sm:!min-h-[36px] sm:!px-3 sm:!py-1 [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!px-2.5"
                 >
                   <Check className="h-3.5 w-3.5" />
                   <span>保存布局</span>
@@ -1772,7 +1783,7 @@ export function DungeonTouchControls({
                 type="button"
                 onClick={handleCancelEdit}
                 aria-label="取消并退出布局编辑"
-                className="px-btn px-btn-icon !min-h-[36px] !min-w-[36px] !w-[36px] !h-[36px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!min-w-[30px] [@media(max-height:460px)]:!w-[30px] [@media(max-height:460px)]:!h-[30px]"
+                className="px-btn px-btn-icon !min-h-[30px] !min-w-[30px] !w-[30px] !h-[30px] sm:!min-h-[36px] sm:!min-w-[36px] sm:!w-[36px] sm:!h-[36px] [@media(max-height:460px)]:!min-h-[30px] [@media(max-height:460px)]:!min-w-[30px] [@media(max-height:460px)]:!w-[30px] [@media(max-height:460px)]:!h-[30px]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1782,7 +1793,7 @@ export function DungeonTouchControls({
           {!panelCollapsed && (
             <>
               {/* Control Selection Strip */}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
+              <div className="mt-1.5 flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:mt-2 sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:pb-0 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:flex-nowrap [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:overflow-x-auto">
                 {controlOrder.map((cid) => {
                   const meta =
                     mode === 'dorm'
@@ -1798,7 +1809,7 @@ export function DungeonTouchControls({
                         setSelectedId(cid);
                       }}
                       data-active={active ? 'true' : undefined}
-                      className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                      className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:shrink-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                         active ? 'px-btn-accent' : ''
                       }`}
                     >
@@ -1809,20 +1820,20 @@ export function DungeonTouchControls({
               </div>
 
               {/* Sliders + Fine Position Nudge */}
-              <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)_and_(min-width:560px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
+              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:mt-2.5 sm:grid-cols-2 sm:gap-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)_and_(min-width:560px)]:grid-cols-2 [@media(max-height:460px)]:gap-1.5">
                 {/* Selected Control Scale */}
-                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
                   <div className="flex items-center justify-between text-[11px] font-black">
                     <span className="truncate text-[#3b210e]">{selectedMeta.label}大小</span>
                     <span className="px-plate shrink-0 !py-0.5 text-[10px]">
                       {Math.round(selectedSlot.scale * 100)}%
                     </span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
+                  <div className="mt-1 flex items-center gap-1 sm:mt-1.5 sm:gap-1.5 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:gap-1">
                     <button
                       type="button"
                       onClick={() => updateSelectedScale(selectedSlot.scale - 0.05)}
-                      className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                      className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
                       −
                     </button>
@@ -1839,7 +1850,7 @@ export function DungeonTouchControls({
                     <button
                       type="button"
                       onClick={() => updateSelectedScale(selectedSlot.scale + 0.05)}
-                      className="px-btn !min-h-[36px] !min-w-[36px] !px-2 !py-0 text-xs [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
+                      className="px-btn !min-h-[30px] !min-w-[30px] !px-1.5 !py-0 text-xs sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-2 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1.5"
                     >
                       +
                     </button>
@@ -1847,7 +1858,7 @@ export function DungeonTouchControls({
                       type="button"
                       onClick={handleResetSingle}
                       title="仅重置当前选中按键的位置与大小"
-                      className="px-btn !min-h-[36px] !px-2.5 !py-0 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                      className="px-btn !min-h-[30px] !px-2 !py-0 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                     >
                       复原
                     </button>
@@ -1855,14 +1866,14 @@ export function DungeonTouchControls({
                 </div>
 
                 {/* Opacity + Micro Nudge */}
-                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2.5 py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+                <div className="min-w-0 border-2 border-[#6b3d1e] bg-[#fff6e0] px-2 py-1.5 sm:px-2.5 sm:py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
                   <div className="flex items-center justify-between text-[11px] font-black">
                     <span className="truncate text-[#3b210e]">按键整体透明度</span>
                     <span className="px-plate shrink-0 !py-0.5 text-[10px]">
                       {Math.round(draftLayout.opacity * 100)}%
                     </span>
                   </div>
-                  <div className="mt-1.5 flex items-center [@media(max-height:460px)]:mt-1">
+                  <div className="mt-1 flex items-center sm:mt-1.5 [@media(max-height:460px)]:mt-1">
                     <input
                       type="range"
                       aria-label="按键整体透明度"
@@ -1885,14 +1896,14 @@ export function DungeonTouchControls({
                     />
                   </div>
                   {/* Fine 1% D-pad nudge */}
-                  <div className="mt-1.5 flex items-center justify-between gap-1.5 [@media(max-height:460px)]:mt-1">
+                  <div className="mt-1 flex items-center justify-between gap-1 sm:mt-1.5 sm:gap-1.5 [@media(max-height:460px)]:mt-1">
                     <span className="truncate text-[10px] font-black text-[#754a26]">微调位置 (1%)</span>
-                    <div className="flex shrink-0 items-center gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">
+                    <div className="flex shrink-0 items-center gap-0.5 sm:gap-1 [@media(max-height:460px)]:gap-0.5" title="微调当前按键位置">
                       <button
                         type="button"
                         aria-label="微调左移"
                         onClick={() => nudgeSelectedPos(-0.01, 0)}
-                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                       </button>
@@ -1900,7 +1911,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调上移"
                         onClick={() => nudgeSelectedPos(0, -0.01)}
-                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -1908,7 +1919,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调下移"
                         onClick={() => nudgeSelectedPos(0, 0.01)}
-                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -1916,7 +1927,7 @@ export function DungeonTouchControls({
                         type="button"
                         aria-label="微调右移"
                         onClick={() => nudgeSelectedPos(0.01, 0)}
-                        className="px-btn !min-h-[36px] !min-w-[36px] !px-1.5 !py-0 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
+                        className="px-btn !min-h-[30px] !min-w-[30px] !px-1 !py-0 sm:!min-h-[36px] sm:!min-w-[36px] sm:!px-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!min-w-[28px] [@media(max-height:460px)]:!px-1"
                       >
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
@@ -1926,9 +1937,9 @@ export function DungeonTouchControls({
               </div>
 
               {/* Preset Bar + Save/Reset Footer */}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#b88246] pt-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:pt-1.5">
-                <div className="flex flex-wrap items-center gap-1.5 [@media(max-height:460px)]:gap-1">
-                  <span className="text-[10px] font-black text-[#754a26]">快捷预设:</span>
+              <div className="mt-1.5 flex flex-col gap-1.5 border-t-2 border-[#b88246] pt-1.5 sm:mt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:pt-2 [@media(max-height:460px)]:mt-1.5 [@media(max-height:460px)]:gap-1 [@media(max-height:460px)]:pt-1.5">
+                <div className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible sm:pb-0 [@media(max-height:460px)]:gap-1">
+                  <span className="shrink-0 text-[10px] font-black text-[#754a26]">快捷预设:</span>
                   {TOUCH_LAYOUT_PRESETS.map((preset) => {
                     const isActive = activePresetId === preset.id;
                     return (
@@ -1938,7 +1949,7 @@ export function DungeonTouchControls({
                         title={preset.desc}
                         data-active={isActive ? 'true' : undefined}
                         onClick={() => handleApplyPreset(preset.id)}
-                        className={`px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
+                        className={`px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5 ${
                           isActive ? 'px-btn-accent' : ''
                         }`}
                       >
@@ -1950,18 +1961,18 @@ export function DungeonTouchControls({
                     type="button"
                     title="将当前自定义布局左右水平镜像（左手/右手快速互换）"
                     onClick={handleMirrorHorizontally}
-                    className="px-btn !min-h-[36px] !px-2.5 !py-1 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
+                    className="px-btn shrink-0 !min-h-[30px] !px-2 !py-0.5 text-[11px] sm:shrink sm:!min-h-[36px] sm:!px-2.5 sm:!py-1 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2 [@media(max-height:460px)]:!py-0.5"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                     <span>左右镜像</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-1.5 [@media(max-height:460px)]:gap-1">
+                <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto [@media(max-height:460px)]:gap-1">
                   <button
                     type="button"
                     onClick={handleResetAll}
-                    className="px-btn !min-h-[36px] !px-2.5 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                    className="px-btn !min-h-[30px] !px-2 text-[11px] sm:!min-h-[36px] sm:!px-2.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     全部重置
@@ -1969,14 +1980,14 @@ export function DungeonTouchControls({
                   <button
                     type="button"
                     onClick={handleCancelEdit}
-                    className="px-btn !min-h-[36px] !px-3 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
+                    className="px-btn !min-h-[30px] !px-2.5 text-[11px] sm:!min-h-[36px] sm:!px-3 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2"
                   >
                     取消
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveLayout}
-                    className="px-touch-pill px-touch-herb !min-h-[36px] !px-3.5 !py-1.5 text-[11px] [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5"
+                    className="px-touch-pill px-touch-herb !min-h-[30px] !px-3 !py-1 text-[11px] sm:!min-h-[36px] sm:!px-3.5 sm:!py-1.5 [@media(max-height:460px)]:!min-h-[28px] [@media(max-height:460px)]:!px-2.5 [@media(max-height:460px)]:!py-0.5"
                   >
                     <Check className="h-3.5 w-3.5" />
                     保存布局
@@ -1985,7 +1996,7 @@ export function DungeonTouchControls({
               </div>
 
               {editorNotice && (
-                <div className="stardew-tag mt-2 px-2.5 py-1 text-[10px] font-black [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:py-0.5">
+                <div className="stardew-tag mt-1.5 px-2 py-0.5 text-[10px] font-black sm:mt-2 sm:px-2.5 sm:py-1 [@media(max-height:460px)]:mt-1 [@media(max-height:460px)]:py-0.5">
                   {editorNotice}
                 </div>
               )}

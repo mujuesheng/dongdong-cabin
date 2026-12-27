@@ -17,6 +17,7 @@ import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { HIRES_H, HIRES_W, renderOutdoorHiResOverlay } from '../lib/sceneHiResDetails';
 import {
   clearFireworks,
+  disposeFireworkAudio,
   launchFirework,
   launchFireworkShow,
   updateAndRenderFireworks,
@@ -1661,6 +1662,7 @@ export function PixelOutdoorWorld({
   useEffect(() => {
     return () => {
       clearPendingOutdoorTimers();
+      disposeFireworkAudio();
     };
   }, []);
 

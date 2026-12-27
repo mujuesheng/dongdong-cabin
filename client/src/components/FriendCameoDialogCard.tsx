@@ -40,6 +40,17 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
   useEffect(() => {
     if (!result) return;
+    const onSaveSlotChanged = () => {
+      onClose();
+    };
+    window.addEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    return () => {
+      window.removeEventListener('furrytown:save-slot-changed', onSaveSlotChanged);
+    };
+  }, [result, onClose]);
+
+  useEffect(() => {
+    if (!result) return;
     const rafId = window.requestAnimationFrame(() => {
       advanceBtnRef.current?.focus({ preventScroll: true });
     });

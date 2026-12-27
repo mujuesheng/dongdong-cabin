@@ -6,7 +6,7 @@
  * with persistent localStorage state and one-time Honey Coin rewards.
  */
 
-import { addTownHoneyCoins } from '../townEconomy';
+import { tryAddTownHoneyCoins } from '../townEconomy';
 import { recordDailyLoopPillar } from '../townGameplayLoop';
 import type { WorldZone } from '../world';
 import type { StoryRegionId } from './types';
@@ -550,9 +550,20 @@ export function collectWorldLoreEgg(eggId: string): CollectWorldLoreResult {
     };
   }
 
-  const rewardCoinsGranted = egg.rewardCoins > 0 ? egg.rewardCoins : 0;
-  if (rewardCoinsGranted > 0) {
-    addTownHoneyCoins(rewardCoinsGranted);
+  const rawRewardCoins = egg.rewardCoins > 0 ? egg.rewardCoins : 0;
+  let rewardCoinsGranted = 0;
+  if (rawRewardCoins > 0) {
+    const credit = tryAddTownHoneyCoins(rawRewardCoins, {
+      skipArcadeMultiplier: true,
+    });
+    if (!credit.ok) {
+      saveWorldLoreState(current);
+      return {
+        firstCollect: false,
+        rewardCoinsGranted: 0,
+      };
+    }
+    rewardCoinsGranted = credit.appliedDelta;
   }
 
   try {

@@ -48,6 +48,7 @@ const GRID_COLS = CANVAS_W / CELL; // 30
 const GRID_ROWS = CANVAS_H / CELL; // 22
 
 const BEST_STORAGE_KEY = 'dongdong_neonsnake_best_v1';
+const MAX_RUN_HONEY_COINS = 60;
 
 const FEVER_DURATION_SEC = 5.0;
 const COMBO_WINDOW_SEC = 4.6;
@@ -680,6 +681,7 @@ export function FurryNeonSnakeModal({
     starsEaten: 0,
     totalFruitsEaten: 0,
     sessionCoins: 0,
+    runHoneyCoins: 0,
     lastEndCoins: 0,
     gameOverRewardPaid: false,
     previousBest: 0,
@@ -986,6 +988,7 @@ export function FurryNeonSnakeModal({
       s.starsEaten = 0;
       s.totalFruitsEaten = 0;
       s.sessionCoins = 0;
+      s.runHoneyCoins = 0;
       s.lastEndCoins = 0;
       s.gameOverRewardPaid = false;
       s.previousBest = bestStoreRef.current[arenaId].bestScore;
@@ -1543,13 +1546,15 @@ export function FurryNeonSnakeModal({
           playSfx('eat');
         } else if (eatenFood.kind === 'honey') {
           s.honeyEaten += 1;
-          const canAwardHoneyCoins = s.score >= 10;
+          const remainingHoneyCap = Math.max(0, MAX_RUN_HONEY_COINS - s.runHoneyCoins);
+          const honeyCoinGrant = s.score >= 10 ? Math.min(3, remainingHoneyCap) : 0;
           const pts = Math.round(30 * totalMult);
           s.score += pts;
           s.pendingGrowth += 2;
           s.stamina = Math.min(100, s.stamina + 28);
-          if (canAwardHoneyCoins) {
-            depositCoins(3);
+          if (honeyCoinGrant > 0) {
+            depositCoins(honeyCoinGrant);
+            s.runHoneyCoins += honeyCoinGrant;
           }
           s.shakeTime = 0.14;
           s.shakeMag = 3.2;
@@ -1602,7 +1607,7 @@ export function FurryNeonSnakeModal({
           spawnFloater(
             fxX,
             fxY - 12,
-            canAwardHoneyCoins ? `+${pts} · +3 蜜罐币` : `+${pts}`,
+            honeyCoinGrant > 0 ? `+${pts} · +${honeyCoinGrant} 蜜罐币` : `+${pts}`,
             '#fde047',
             1.18
           );

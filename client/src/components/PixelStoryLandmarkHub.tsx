@@ -29,7 +29,7 @@ import {
   type StoryLandmarkZone,
 } from '../lib/storyLandmarkScenes';
 import {
-  addTownHoneyCoins,
+  tryAddTownHoneyCoins,
   claimDailyActivityReward,
   getTownHoneyCoins,
   type DailyCozyActivityId,
@@ -484,19 +484,27 @@ export function PixelStoryLandmarkHub({
       saveHubExploreState(nextAll);
       setHubExplore(nextAll);
       if (justCompleted) {
-        const nextCoins = addTownHoneyCoins(15);
-        setCoins(nextCoins);
+        const credit = tryAddTownHoneyCoins(15, { skipArcadeMultiplier: true });
+        if (!credit.ok) {
+          hubExploreRef.current = prevAll;
+          saveHubExploreState(prevAll);
+          setHubExplore(prevAll);
+          soundEngine.playHurt();
+          showToast('存档写入失败，探索奖励暂未发放，请稍后重试。');
+          return;
+        }
+        setCoins(credit.coins);
         soundEngine.playSecretUnlock();
         const av = avatarRef.current;
         vfxRef.current.spawnFeedbackPill(
           av.x,
           av.y - 34,
-          `★ ${STORY_LANDMARK_META[zone].shortName}探索圆满！+15 蜜罐币`,
+          `★ ${STORY_LANDMARK_META[zone].shortName}探索圆满！+${credit.appliedDelta} 蜜罐币`,
           '#fde047'
         );
         koiRef.current?.victoryShower(0.5, 0.25, 32);
         showToast(
-          `★ ${STORY_LANDMARK_META[zone].shortName}探索圆满！已走遍全部 ${zoneSpots.length} 处互动点，获赠 +15 蜜罐币！`
+          `★ ${STORY_LANDMARK_META[zone].shortName}探索圆满！已走遍全部 ${zoneSpots.length} 处互动点，获赠 +${credit.appliedDelta} 蜜罐币！`
         );
       }
     },

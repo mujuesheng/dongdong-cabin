@@ -499,7 +499,7 @@ export function compareRunWithHistory(
     isNewComboRecord,
     previousBestElapsedMs: prior.bestElapsedMs,
     previousBestGrade: prior.bestGrade,
-    totalClears: prior.totalClears + 1,
+    totalClears: Math.max(prior.totalClears + 1, current.runNumber || 0),
   };
 }
 
@@ -532,7 +532,8 @@ export function computeDungeonLifetimeTelemetry(
 ): DungeonLifetimeTelemetry {
   const source = records ?? loadDungeonClearRecords();
 
-  let totalClears = 0;
+  let recordCount = 0;
+  let maxRunNumber = 0;
   let totalEnemiesDefeated = 0;
   let bestOverallGrade: DungeonRunGradeTier | null = null;
   let bestOverallGradeRank = 0;
@@ -542,7 +543,10 @@ export function computeDungeonLifetimeTelemetry(
   for (const rec of source) {
     if (!rec || typeof rec !== 'object') continue;
 
-    totalClears += 1;
+    recordCount += 1;
+    if (typeof rec.runNumber === 'number' && Number.isFinite(rec.runNumber)) {
+      maxRunNumber = Math.max(maxRunNumber, Math.floor(rec.runNumber));
+    }
 
     const enemies =
       typeof rec.enemiesDefeated === 'number' && Number.isFinite(rec.enemiesDefeated)
@@ -641,7 +645,7 @@ export function computeDungeonLifetimeTelemetry(
   }
 
   return {
-    totalClears,
+    totalClears: Math.max(recordCount, maxRunNumber),
     totalEnemiesDefeated,
     bestOverallGrade,
     fastestOverallMs,
