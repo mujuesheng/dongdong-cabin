@@ -55,7 +55,7 @@ export const WORLD_LORE_SPOTS: Readonly<Record<string, WorldLoreSpotDef>> = {
   lore_seaside_02: { zone: 'seaside', x: 538, y: 326, shortLabel: '防海鸥守则' },
   lore_coral_01: { zone: 'coral_island', x: 412, y: 318, shortLabel: '大副航海志' },
   lore_coral_02: { zone: 'coral_island', x: 148, y: 312, shortLabel: '彩羽八卦录' },
-  lore_maple_01: { zone: 'maple_town', x: 476, y: 318, shortLabel: '借影钉锚考' },
+  lore_maple_01: { zone: 'maple_town', x: 476, y: 318, shortLabel: '404 封存考' },
   lore_maple_02: { zone: 'maple_town', x: 116, y: 316, shortLabel: '鲷鱼烧论文' },
   lore_aurora_01: { zone: 'aurora', x: 146, y: 322, shortLabel: '104.2MHz日志' },
   lore_aurora_02: { zone: 'aurora', x: 458, y: 328, shortLabel: '冰湖防摔手册' },
@@ -69,7 +69,12 @@ export interface ActiveZoneLorePickup {
 }
 
 export function getUncollectedLorePickupsForZone(zone: WorldZone): ActiveZoneLorePickup[] {
-  const collected = new Set(loadWorldLoreState().collectedIds);
+  const state = loadWorldLoreState();
+  const cached = zoneLorePickupsCache.get(zone);
+  if (cached && cached.revision === worldLoreStateRevision) {
+    return cached.pickups;
+  }
+  const collected = new Set(state.collectedIds);
   const out: ActiveZoneLorePickup[] = [];
   for (const egg of WORLD_LORE_EGGS) {
     if (collected.has(egg.id)) continue;
@@ -77,6 +82,10 @@ export function getUncollectedLorePickupsForZone(zone: WorldZone): ActiveZoneLor
     if (!spot || spot.zone !== zone) continue;
     out.push({ egg, spot });
   }
+  zoneLorePickupsCache.set(zone, {
+    revision: worldLoreStateRevision,
+    pickups: out,
+  });
   return out;
 }
 
@@ -283,15 +292,15 @@ export const WORLD_LORE_EGGS: readonly WorldLoreEggDef[] = [
     regionId: 'maple',
     regionName: '赤枫古镇',
     category: 'folklore',
-    title: '《赤枫神社古卷 · 借影钉锚考》',
+    title: '《赤枫旧档 · 第 404 号协议与 104.2MHz 封存考》',
     locationHint: '赤枫神社鸟居后石灯笼底座的朱漆木匣内',
     excerpt:
-      '「凡界域倾覆、星图失准之际，若无百丈镇石可压地脉，赤狐守境者乃断己本影之半，以血脉为钉，以常春为笼。」',
+      '「第 404 号认知封存协议以 104.2MHz 声学阻尼稳住全镇创伤记忆，代价则是锚定者终年不得远离发射基站，独自承接七年回传负荷。」',
     fullText: [
-      '【赤枫神社藏禁卷 · 历代巫女手抄本（绯樱补注）】古籍载，天下地脉如织，诸境各悬星锚以定四时。然偶有「虚空错码」侵蚀界碑——今世学者称之为「404 静默坍缩」——凡常规铜锚尽毁、地脉将散之际，整座城镇便会在一夜之间从星图中被彻底擦除，连居民彼此唤出的名字都会化作白雾。',
-      '上古赤狐一族曾留下一道被列为绝禁的守境秘仪，名曰「借影钉锚」。行术者须于子时零四分立于地脉交汇处，以心火为刃，将自身连于魂魄的本影生生劈作两半：一半沉入深渊核心，化作永不锈蚀的活体铆钉，替全镇死死咬住即将飘散的星轨坐标；另一半则留在躯壳脚下，勉强维持生灵行走人间的形貌。',
-      '此术既成，被庇护之境立得「永昼暖春」之假象——寒潮不入、外风不侵、灾厄暂止。然其代价惨烈非常：一曰「禁足」，行术者与地脉同根，终生不得踏出镇界半步，越雷池一寸便如万针贯踝；二曰「蚀影」，每逢岁末，地底虚空便会从其残影中磨去一寸光阴，七载期满，待各地感应而生的第一百盏无影灯燃尽，行术者便会悄然化作纯白余烬，连同自身存在的痕迹一并归于寂静。',
-      '【绯樱朱笔续记于卷尾】「古卷虽言此术无解，唯以命换命耳。然我近日反复推演油纸君剖出的焦竹星纹，忽觉古人漏算了一件事——『借影钉锚』之所以沉重，是因一人独扛百户重量。若他日六境星锚重明、众人愿以彼此共鸣的节拍分担那份坐标，活体铆钉或许不必再流血，便能安然归还给它的主人。」',
+      '【赤枫狐社旧档室抄件 · 绯樱补注】七年前十月十四日 K404 次列车事故后，福瑞绒谷因全镇情绪濒临崩溃而秘密启动了《第 404 号认知封存协议》。外界多以为山谷一夜无风、常春不寒是什么玄奇禁术，实则源自一套高密度 104.2MHz 声学阻尼与认知屏蔽阵列。',
+      '按协议六条正文与频谱校准记录，104.2MHz 持续副载波可将触发事故记忆的神经回响压制在安全阈值之下，替全镇留住一片不被噩梦侵扰的温和秋日；但屏蔽阵列并非无源运转——必须由一名清醒的「锚定者」留在基站覆盖区核心，持续承接被滤除的创伤信息与记忆回传负荷。',
+      '此协议既成，被庇护之境立得「永昼暖春」之假象——寒潮不入、外风不侵、旧伤暂止。然其代价惨烈非常：一曰「禁足」，锚定者与谷内发射基站同频，七年来不得踏出站台黄线半步，越线即引发全镇屏蔽骤断；二曰「孤担」，七年回传负荷日积月累，若锚定者试图独自切断回传通道，铅封的第七条附则更会令全镇彻底遗忘其存在。',
+      '【绯樱朱笔续记于卷尾】「旧档虽将第 404 号协议视作两害相权之死局，然我近日核对完好合影与油纸君剖出的焦竹转运单，忽觉当年立约者漏算了一件事——104.2MHz 之所以沉重，是因一人独扛全镇七年的重量。若他日取回反相消音母带、由六境见证人共同分担真相的份量，锚定者便不必再独自赴死，也能安然跨出站台黄线。」',
     ],
     rewardCoins: 55,
   },
@@ -404,12 +413,44 @@ function createDefaultWorldLoreState(): WorldLoreSaveState {
   };
 }
 
+let cachedWorldLoreRaw: string | null | undefined = undefined;
+let cachedWorldLoreState: WorldLoreSaveState | null = null;
+let worldLoreStateRevision = 0;
+const zoneLorePickupsCache = new Map<
+  WorldZone,
+  { revision: number; pickups: ActiveZoneLorePickup[] }
+>();
+let worldLoreListenersBound = false;
+
+function invalidateWorldLoreCache(): void {
+  cachedWorldLoreRaw = undefined;
+  cachedWorldLoreState = null;
+  worldLoreStateRevision += 1;
+  zoneLorePickupsCache.clear();
+}
+
+function ensureWorldLoreCacheListeners(): void {
+  if (worldLoreListenersBound || typeof window === 'undefined') return;
+  worldLoreListenersBound = true;
+  window.addEventListener('storage', (ev: StorageEvent) => {
+    if (!ev.key || ev.key === WORLD_LORE_STORAGE_KEY) {
+      invalidateWorldLoreCache();
+    }
+  });
+  window.addEventListener('furrytown:save-slot-changed', invalidateWorldLoreCache);
+  window.addEventListener(WORLD_LORE_CHANGED_EVENT, invalidateWorldLoreCache);
+}
+
 function saveWorldLoreState(state: WorldLoreSaveState): boolean {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return false;
     }
-    window.localStorage.setItem(WORLD_LORE_STORAGE_KEY, JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    window.localStorage.setItem(WORLD_LORE_STORAGE_KEY, serialized);
+    invalidateWorldLoreCache();
+    cachedWorldLoreRaw = serialized;
+    cachedWorldLoreState = state;
     return true;
   } catch {
     // Ignore storage quota or private-mode access errors gracefully.
@@ -422,13 +463,27 @@ export function loadWorldLoreState(): WorldLoreSaveState {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createDefaultWorldLoreState();
     }
+    ensureWorldLoreCacheListeners();
     const raw = window.localStorage.getItem(WORLD_LORE_STORAGE_KEY);
+    if (cachedWorldLoreState !== null && raw === cachedWorldLoreRaw) {
+      return cachedWorldLoreState;
+    }
+    if (raw !== cachedWorldLoreRaw) {
+      worldLoreStateRevision += 1;
+      zoneLorePickupsCache.clear();
+    }
     if (!raw) {
-      return createDefaultWorldLoreState();
+      const def = createDefaultWorldLoreState();
+      cachedWorldLoreRaw = raw;
+      cachedWorldLoreState = def;
+      return def;
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
     if (!parsed || typeof parsed !== 'object') {
-      return createDefaultWorldLoreState();
+      const def = createDefaultWorldLoreState();
+      cachedWorldLoreRaw = raw;
+      cachedWorldLoreState = def;
+      return def;
     }
     const rawIds = Array.isArray(parsed.collectedIds) ? parsed.collectedIds : [];
     const seen = new Set<string>();
@@ -443,11 +498,14 @@ export function loadWorldLoreState(): WorldLoreSaveState {
       typeof parsed.lastUpdatedAt === 'number' && Number.isFinite(parsed.lastUpdatedAt)
         ? parsed.lastUpdatedAt
         : 0;
-    return {
+    const state: WorldLoreSaveState = {
       version: 1,
       collectedIds,
       lastUpdatedAt,
     };
+    cachedWorldLoreRaw = raw;
+    cachedWorldLoreState = state;
+    return state;
   } catch {
     return createDefaultWorldLoreState();
   }

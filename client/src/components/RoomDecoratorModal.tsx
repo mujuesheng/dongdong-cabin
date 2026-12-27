@@ -295,11 +295,30 @@ export function RoomDecoratorModal({
   unlockedStyles,
 }: RoomDecoratorModalProps) {
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const exitPeekBtnRef = useRef<HTMLButtonElement | null>(null);
   const backdropDownRef = useRef(false);
   const [lastRecipeIndex, setLastRecipeIndex] = useState<number | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [undoStack, setUndoStack] = useState<PresetUndoEntry[]>([]);
   const [isPeekPreview, setIsPeekPreview] = useState(false);
+
+  useEffect(() => {
+    const modalEl = modalRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (modalEl) {
+      modalEl.inert = isPeekPreview;
+      if (isPeekPreview) {
+        modalEl.setAttribute('inert', '');
+      } else {
+        modalEl.removeAttribute('inert');
+      }
+    }
+    if (open && isPeekPreview) {
+      const rafId = window.requestAnimationFrame(() => {
+        exitPeekBtnRef.current?.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+  }, [open, isPeekPreview]);
 
   useEffect(() => {
     backdropDownRef.current = false;
@@ -532,6 +551,7 @@ export function RoomDecoratorModal({
           <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="whitespace-nowrap">透视预览中 · 实时欣赏小屋</span>
           <button
+            ref={exitPeekBtnRef}
             type="button"
             onClick={() => {
               soundEngine.playClick();
@@ -547,6 +567,7 @@ export function RoomDecoratorModal({
 
       <div
         ref={modalRef}
+        aria-hidden={isPeekPreview ? 'true' : undefined}
         style={
           isPeekPreview
             ? { animation: 'none', opacity: 0.12, filter: 'none' }

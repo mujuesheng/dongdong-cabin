@@ -699,7 +699,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
     },
 
     // =========================================================================
-    // CH.II · IV (Order 16) — 044 号铺位：没有原籍的幼鲨 [Puzzle: evidence_deduction]
+    // CH.II · IV (Order 16) — 044 号铺位：没有原籍的幼狐 [Puzzle: evidence_deduction]
     // =========================================================================
     {
       id: 'q03_4',
@@ -707,12 +707,12 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
       order: 16,
       stageIndex: 4,
       code: 'CH.II · IV',
-      title: '044 号铺位：没有原籍的幼鲨',
+      title: '044 号铺位：没有原籍的幼狐',
       subtitle: '防水铜筒里的第二份卷宗，与持续七年的温柔谎言',
       locationLabel: '珊瑚珍珠岛 · 船坞密档案台',
       backdrop: 'inst_ship_captain_cabin.webp',
       synopsis:
-        '撬开断舵铜栓里的防水铜筒，第二份卷宗——K404 残缺乘客名册终于重见天日。核对物证后，第 44 行的字迹让整间档案室陷入死寂：脆脆鲨并非绒谷生人，而是七年前从 K404 列车 044 号铺位救出的流浪幼鲨，东东为了给她一个家，整整骗了她七年。',
+        '撬开断舵铜栓里的防水铜筒，第二份卷宗——K404 残缺乘客名册终于重见天日。核对物证后，第 44 行的字迹让整间档案室陷入死寂：脆脆鲨并非绒谷生人，而是七年前从 K404 列车 044 号铺位救出的流浪幼狐，东东为了给他一个家，整整骗了他七年。',
       objectiveLine: '在船坞密档案台核验防水铜筒中的卷宗 2/5，查明 044 号铺位的真正身份',
       targetZone: 'coral_island',
       targetNpcIds: ['npc_turtle', 'ship'],
@@ -740,10 +740,10 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           },
           {
             id: 'clue_seat44_manifest_card',
-            tag: '核心铁证',
+            tag: '单据 B',
             title: 'K404 残缺乘客名册 · 第 44 行登记页',
             detail:
-              '乘务员蓝墨水手写记录：「044号铺位：无名幼鲨（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」——与鱼塘暗渠冲出的 044 号行李牌及八年前合影空白彻底吻合。',
+              '乘务员蓝墨水手写记录：「044号铺位：无名深蓝幼狐（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」——与鱼塘暗渠冲出的 044 号行李牌及八年前合影空白彻底吻合。',
           },
           {
             id: 'clue_rudder_receipt',
@@ -764,7 +764,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
         wrongFeedback:
           '这份单据无法直接说明脆脆鲨七年前的来历——仔细比对防水铜筒里那页写着「044号铺位」的 K404 残缺乘客名册！',
         solvedMessage:
-          '核对确凿。八年前合影里的缺席、十月十五日清晨的门廊毛毯、鱼塘里的 044 号铜牌，与这行「无名幼鲨」登车记录严丝合缝地扣在了一起。',
+          '核对确凿。八年前合影里的缺席、十月十五日清晨的门廊毛毯、鱼塘里的 044 号铜牌，与这行「无名深蓝幼狐」登车记录严丝合缝地扣在了一起。',
       },
       puzzleTriggerBeatIndex: 4,
       beats: [
@@ -825,7 +825,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerName: '旁白',
           chapterBanner: '044 号铺位 · 真相落地',
           mood: 'sorrow',
-          text: '残缺乘客名册平展在油灯正下方。第 44 行字迹工整却透着仓促：「044号铺位：无名幼鲨（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」。',
+          text: '残缺乘客名册平展在油灯正下方。第 44 行字迹工整却透着仓促：「044号铺位：无名深蓝幼狐（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」。',
         },
         {
           id: 'q03_4_b07',
@@ -834,14 +834,14 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerTitle: '小镇居民',
           expression: 'surprised',
           mood: 'sorrow',
-          text: '……「无名幼鲨」。约七岁。无登车原籍记录。',
+          text: '……「无名深蓝幼狐」。约七岁。无登车原籍记录。',
         },
         {
           id: 'q03_4_b08',
           speakerId: null,
           speakerName: '旁白',
           mood: 'sorrow',
-          text: '脆脆鲨没有大喊，也没有立刻掉泪。她从衣兜里掏出那张一直贴身带着的八年前全镇合影，轻轻摆在名册旁边。那点原本觉得奇怪的空白——七年前十月十五日清晨在东东门廊毛毯上醒来、再往前一片白纸——在油灯光下彻底严丝合缝。',
+          text: '脆脆鲨没有大喊，也没有立刻掉泪。他从衣兜里掏出那张一直贴身带着的八年前全镇合影，轻轻摆在名册旁边。那点原本觉得奇怪的空白——七年前十月十五日清晨在东东门廊毛毯上醒来、再往前一片白纸——在油灯光下彻底严丝合缝。',
         },
         {
           id: 'q03_4_b09',
@@ -853,7 +853,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           coStarName: '溟溯',
           coStarExpression: 'serious',
           mood: 'sorrow',
-          text: '难怪八年前的照片里没有我。难怪每次我问起小时候的事，东东都笑着揉我脑袋，说我贪玩撞坏了记性……我根本不是绒谷的孩子。我是从 K404 失事车厢 044 号铺位抱出来的流浪幼鲨。',
+          text: '难怪八年前的照片里没有我。难怪每次我问起小时候的事，东东都笑着揉我脑袋，说我贪玩撞坏了记性……我根本不是绒谷的孩子。我是从 K404 失事车厢 044 号铺位抱出来的流浪幼狐。',
         },
         {
           id: 'q03_4_b10',
@@ -892,7 +892,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_coral_seat44_manifest',
                 title: '卷宗 2/5 · K404 残缺乘客名册',
-                summary: '星潮号断舵防水铜筒中取出的第二份卷宗。第 44 行载明「044号铺位：无名幼鲨（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」，揭开了脆脆鲨的真实身世。',
+                summary: '星潮号断舵防水铜筒中取出的第二份卷宗。第 44 行载明「044号铺位：无名深蓝幼狐（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」，揭开了脆脆鲨的真实身世。',
               },
               stanceDelta: { truth: 1 },
               trustDelta: { cuicuisha: 2, mingsu: 1 },
@@ -926,7 +926,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
               unlockClue: {
                 id: 'clue_coral_seat44_manifest',
                 title: '卷宗 2/5 · K404 残缺乘客名册',
-                summary: '星潮号断舵防水铜筒中取出的第二份卷宗。第 44 行载明「044号铺位：无名幼鲨（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」，揭开了脆脆鲨的真实身世。',
+                summary: '星潮号断舵防水铜筒中取出的第二份卷宗。第 44 行载明「044号铺位：无名深蓝幼狐（约七岁，由 043 号乘客紧急托付，十月十四日零点前无登车原籍记录）」，揭开了脆脆鲨的真实身世。',
               },
               stanceDelta: { shelter: 1 },
               trustDelta: { cuicuisha: 2 },
@@ -1430,7 +1430,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           speakerName: '旁白',
           backdropOverride: 'outer_coral.webp',
           mood: 'warm',
-          text: '朝阳跃出海面，把木栈桥晒得发暖。脆脆鲨独自站在栈桥最前端，一手攥着八年前那张发黄的全镇合影，另一手握着自己抄下的 044 号铺位记录。她转过身时，眼底少了往日那股没心没肺的慌张，多了几分沉静。',
+          text: '朝阳跃出海面，把木栈桥晒得发暖。脆脆鲨独自站在栈桥最前端，一手攥着八年前那张发黄的全镇合影，另一手握着自己抄下的 044 号铺位记录。他转过身时，眼底少了往日那股没心没肺的慌张，多了几分沉静。',
         },
         {
           id: 'q03_6_b10',
@@ -1450,7 +1450,7 @@ export const ARC_03_CORAL: StoryRegionArcDef = {
           expression: 'neutral',
           backdropOverride: 'outer_coral.webp',
           mood: 'warm',
-          text: '等将来回到绒谷，我会亲口问东东为什么要瞒我七年。可在这之前，我不想再当名册上那个没有名字的「无名幼鲨」了。{player}，下一站去赤枫古镇，你还会陪我查下去吧？',
+          text: '等将来回到绒谷，我会亲口问东东为什么要瞒我七年。可在这之前，我不想再当名册上那个没有名字的「无名深蓝幼狐」了。{player}，下一站去赤枫古镇，你还会陪我查下去吧？',
           choices: [
             {
               id: 'q03_6_c_find043',

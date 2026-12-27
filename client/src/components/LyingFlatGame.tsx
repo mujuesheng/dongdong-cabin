@@ -730,6 +730,24 @@ function createFreshSimulation(
   };
 }
 
+const roomCodeLabelCache = new Map<string, string>();
+function getRoomCodeLabel(roomId: string, roomName: string): string {
+  const key = `${roomId}|${roomName}`;
+  let code = roomCodeLabelCache.get(key);
+  if (code === undefined) {
+    const codeMatch = roomName.match(/\d{3}/);
+    code = codeMatch ? codeMatch[0] : roomId.slice(-3);
+    if (roomCodeLabelCache.size > 64) {
+      roomCodeLabelCache.clear();
+    }
+    roomCodeLabelCache.set(key, code);
+  }
+  return code;
+}
+
+const quantizeHudMs = (ms: number, stepMs = 500): number =>
+  ms <= 0 ? 0 : Math.ceil(ms / stepMs) * stepMs;
+
 export function LyingFlatGame({
   character,
   returnZone = 'loft',
@@ -739,6 +757,38 @@ export function LyingFlatGame({
 }: LyingFlatGameProps) {
   const dormRootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasRectRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
+  useEffect(() => {
+    const syncRect = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvasRectRef.current = { width: rect.width, height: rect.height };
+      }
+    };
+    syncRect();
+    let ro: ResizeObserver | null = null;
+    const canvas = canvasRef.current;
+    if (canvas && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          canvasRectRef.current = { width, height };
+        }
+      });
+      ro.observe(canvas);
+    }
+    window.addEventListener('resize', syncRect, { passive: true });
+    window.addEventListener('orientationchange', syncRect, { passive: true });
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', syncRect);
+      window.removeEventListener('orientationchange', syncRect);
+    };
+  }, []);
   const hasExternalDialog = useCallback((): boolean => {
     return hasCachedVisibleDialog({
       excludeSelector: '[data-dorm-root="true"] *',
@@ -1034,12 +1084,20 @@ export function LyingFlatGame({
   const getVisibleCanvasSize = () => {
     const canvas = canvasRef.current;
     if (!canvas) return { visW: VIEW_W, visH: VIEW_H };
-    const rectBox = canvas.getBoundingClientRect();
-    if (rectBox.width <= 0 || rectBox.height <= 0) return { visW: VIEW_W, visH: VIEW_H };
-    const scale = Math.max(rectBox.width / VIEW_W, rectBox.height / VIEW_H);
+    let { width, height } = canvasRectRef.current;
+    if (width <= 0 || height <= 0) {
+      const rectBox = canvas.getBoundingClientRect();
+      width = rectBox.width;
+      height = rectBox.height;
+      if (width > 0 && height > 0) {
+        canvasRectRef.current = { width, height };
+      }
+    }
+    if (width <= 0 || height <= 0) return { visW: VIEW_W, visH: VIEW_H };
+    const scale = Math.max(width / VIEW_W, height / VIEW_H);
     return {
-      visW: Math.min(VIEW_W, rectBox.width / scale),
-      visH: Math.min(VIEW_H, rectBox.height / scale),
+      visW: Math.min(VIEW_W, width / scale),
+      visH: Math.min(VIEW_H, height / scale),
     };
   };
 
@@ -1402,10 +1460,9 @@ export function LyingFlatGame({
             : r.ownerId
               ? 'ai'
               : 'empty';
-      const codeMatch = r.name.match(/\d{3}/);
       return {
         id: r.id,
-        code: codeMatch ? codeMatch[0] : r.id.slice(-3),
+        code: getRoomCodeLabel(r.id, r.name),
         name: r.name,
         minTx,
         minTy,
@@ -1535,15 +1592,15 @@ export function LyingFlatGame({
       hunterUpgradingSoon,
       hunterState: sim.hunter.state,
       hunterEnragedSec: Math.ceil(Math.max(0, sim.hunter.enragedMs) / 1000),
-      hunterEnragedMs: Math.max(0, sim.hunter.enragedMs),
+      hunterEnragedMs: quantizeHudMs(Math.max(0, sim.hunter.enragedMs)),
       hunterRageCdSec: Math.ceil(Math.max(0, sim.hunterRageCdMs) / 1000),
-      hunterRageCdMs: Math.max(0, sim.hunterRageCdMs),
+      hunterRageCdMs: quantizeHudMs(Math.max(0, sim.hunterRageCdMs)),
       hunterShockCdSec: Math.ceil(Math.max(0, sim.hunter.shockCdMs) / 1000),
-      hunterShockCdMs: Math.max(0, sim.hunter.shockCdMs),
+      hunterShockCdMs: quantizeHudMs(Math.max(0, sim.hunter.shockCdMs)),
       hunterRecallCdSec: Math.ceil(Math.max(0, sim.hunterRecallCdMs) / 1000),
-      hunterRecallCdMs: Math.max(0, sim.hunterRecallCdMs),
+      hunterRecallCdMs: quantizeHudMs(Math.max(0, sim.hunterRecallCdMs)),
       turretStunSec: Math.ceil(Math.max(0, sim.turretStunMs) / 1000),
-      turretStunMs: Math.max(0, sim.turretStunMs),
+      turretStunMs: quantizeHudMs(Math.max(0, sim.turretStunMs)),
       breachedRooms,
       radarRooms,
       radarHunter: {
@@ -1563,8 +1620,8 @@ export function LyingFlatGame({
       activeSpectateLabel,
       zoom: sim.zoom,
       emergencyRepairCdSec: Math.ceil(Math.max(0, sim.emergencyRepairCdMs) / 1000),
-      emergencyRepairCdMs: Math.max(0, sim.emergencyRepairCdMs),
-      repairBoostMs: Math.max(0, pRoom?.repairBoostMs ?? 0),
+      emergencyRepairCdMs: quantizeHudMs(Math.max(0, sim.emergencyRepairCdMs)),
+      repairBoostMs: quantizeHudMs(Math.max(0, pRoom?.repairBoostMs ?? 0)),
       repairStationCount: pRoom ? pRoom.buildings.filter((b) => b.kind === 'repair').length : 0,
       hasEmptyTile: pRoom
         ? pRoom.tiles.some((t) => !pRoom.buildings.some((b) => b.tx === t.tx && b.ty === t.ty))
@@ -3195,6 +3252,13 @@ export function LyingFlatGame({
     let raf = 0;
     let lastTime = performance.now();
     let hudSyncAccum = 0;
+    const scheduleNextFrame = () => {
+      if (disposed || isExitingRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (raf) return;
+      raf = requestAnimationFrame(tick);
+      rafIdRef.current = raf;
+    };
 
     const runAiRoommateUpgrade = (room: DormRoomState, dtMs: number, occ: DormOccupant) => {
       occ.aiThinkMs -= dtMs;
@@ -3573,7 +3637,10 @@ export function LyingFlatGame({
     };
 
     const tick = (now: number) => {
+      raf = 0;
+      rafIdRef.current = 0;
       if (disposed || isExitingRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const dtMs = Math.min(48, Math.max(0, now - lastTime));
       const dtSec = dtMs / 1000;
       lastTime = now;
@@ -5368,17 +5435,36 @@ export function LyingFlatGame({
         syncHudNow();
       }
 
-      if (!disposed && !isExitingRef.current) {
-        raf = requestAnimationFrame(tick);
-        rafIdRef.current = raf;
-      }
+      scheduleNextFrame();
     };
 
-    raf = requestAnimationFrame(tick);
-    rafIdRef.current = raf;
+    const onVisibilityChange = () => {
+      if (disposed || isExitingRef.current) return;
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          rafIdRef.current = 0;
+        }
+        simRef.current.keys.clear();
+        clearTouchMovementKeys();
+      } else {
+        lastTime = performance.now();
+        scheduleNextFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (typeof document === 'undefined' || !document.hidden) {
+      scheduleNextFrame();
+    }
     return () => {
       disposed = true;
-      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
       if (rafIdRef.current) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = 0;

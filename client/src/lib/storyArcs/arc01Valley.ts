@@ -390,7 +390,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
           speakerTitle: '农场主',
           expression: 'surprised',
           mood: 'tension',
-          text: '哎呀！小鲨鱼别瞎想！这破照片在谷仓压了八年，受潮发霉，旁边那块肯定是被谷虫啃掉的！至于你嘛，八年前兴许刚好跑去河边抓螃蟹了，错过了快门！',
+          text: '哎呀！小蓝狐别瞎想！这破照片在谷仓压了八年，受潮发霉，旁边那块肯定是被谷虫啃掉的！至于你嘛，八年前兴许刚好跑去河边抓螃蟹了，错过了快门！',
           isCrossExam: true,
           testimonyQuote: '照片压在谷仓八年受潮了，东东旁边那块肯定是被谷虫啃掉的！',
           choices: [
@@ -475,7 +475,7 @@ export const ARC_01_VALLEY: StoryRegionArcDef = {
           speakerTitle: '农场主',
           expression: 'serious',
           mood: 'sorrow',
-          text: '拿去吧。不过小鲨鱼，听老叔一句劝——鱼塘那边老木今早捞上来个带铁道印的烂东西，溟溯和拉面正为了它吵得不可开交。有些沉在淤泥底下的事，捞上来未必比埋着好。',
+          text: '拿去吧。不过小蓝狐，听老叔一句劝——鱼塘那边老木今早捞上来个带铁道印的烂东西，溟溯和拉面正为了它吵得不可开交。有些沉在淤泥底下的事，捞上来未必比埋着好。',
         },
         {
           id: 'q01_2_b15',

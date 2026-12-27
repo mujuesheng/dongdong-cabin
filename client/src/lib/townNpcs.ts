@@ -16,7 +16,10 @@ import {
   OUTDOOR_COLLISIONS,
 } from './collision';
 import type { CharacterSpecies } from './character';
-import { getActiveStoryGroundSpotForZone } from './mainStoryScript';
+import {
+  getActiveStoryGroundSpotForZone,
+  type ActiveStoryGroundSpot,
+} from './mainStoryScript';
 import { getActiveStoryCutscene } from './storyArcs/cutsceneStaging';
 import {
   drawNb3ActionPose,
@@ -866,10 +869,11 @@ export function createZoneNpcs(
     pinnedIds.forEach((pid, idx) => {
       const target = list.find((n) => n.id === pid);
       if (!target) return;
-      const pt = resolveWalkableStagePoint(
+      const pt = resolvePinnedQuestNpcPoint(
         zone,
-        idx === 0 ? initialStorySpot.x : initialStorySpot.x - 24,
-        idx === 0 ? initialStorySpot.y : initialStorySpot.y + 2,
+        initialStorySpot.x,
+        initialStorySpot.y,
+        idx,
       );
       target.x = pt.x;
       target.y = pt.y;
@@ -895,6 +899,45 @@ function resolveWalkableStagePoint(
   const cy = Math.max(200, Math.min(344, rawY));
   if (isPositionWalkable(cx, cy, colMap)) return { x: cx, y: cy };
   return findNearestWalkable(cx, cy, colMap, 64) ?? { x: cx, y: cy };
+}
+
+/**
+ * Resolves a consistent stage position for pinned quest-giver NPCs.
+ * Keeps the 2nd duo member cleanly at `-24px` (preventing any 50px snap jump when
+ * dialogue opens) while gently nudging away if that spot would land within 20px of the player.
+ */
+function resolvePinnedQuestNpcPoint(
+  zone: TownNpcZone,
+  anchorX: number,
+  anchorY: number,
+  slotIdx: number,
+  playerPos?: { readonly x: number; readonly y: number },
+): { x: number; y: number } {
+  if (slotIdx === 0) {
+    return resolveWalkableStagePoint(zone, anchorX, anchorY);
+  }
+  const baseY = anchorY + 2;
+  const primary = resolveWalkableStagePoint(zone, anchorX - 24, baseY);
+  if (!playerPos || Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y) >= 20) {
+    return primary;
+  }
+  const candidates = [
+    resolveWalkableStagePoint(zone, anchorX + 24, baseY),
+    resolveWalkableStagePoint(zone, anchorX - 44, baseY),
+    resolveWalkableStagePoint(zone, anchorX + 44, baseY),
+    resolveWalkableStagePoint(zone, anchorX - 24, baseY + 18),
+  ];
+  let best = primary;
+  let bestDist = Math.hypot(primary.x - playerPos.x, primary.y - playerPos.y);
+  for (const cand of candidates) {
+    const d = Math.hypot(cand.x - playerPos.x, cand.y - playerPos.y);
+    if (d >= 20) return cand;
+    if (d > bestDist) {
+      bestDist = d;
+      best = cand;
+    }
+  }
+  return best;
 }
 
 function resolvePinnedQuestNpcIds(
@@ -960,6 +1003,7 @@ function pickOrganicRoamTarget(npc: TownNpcRuntime): void {
 export interface UpdateZoneNpcsOptions {
   readonly zone?: TownNpcZone;
   readonly playerPos?: { readonly x: number; readonly y: number };
+  readonly storySpot?: ActiveStoryGroundSpot | null;
 }
 
 /**
@@ -998,10 +1042,12 @@ export function updateZoneNpcs(
       npc.pauseTimer = Math.max(npc.pauseTimer, 0.45);
       const stageIdx = stagedIds.indexOf(npc.id);
       if (stageIdx >= 0) {
-        const pt = resolveWalkableStagePoint(
+        const pt = resolvePinnedQuestNpcPoint(
           npc.zone,
-          stageIdx === 0 ? cutscene.triggerX : cutscene.triggerX + 26,
-          stageIdx === 0 ? cutscene.triggerY : cutscene.triggerY + 2,
+          cutscene.triggerX,
+          cutscene.triggerY,
+          stageIdx,
+          playerPos,
         );
         npc.x = pt.x;
         npc.y = pt.y;
@@ -1017,7 +1063,12 @@ export function updateZoneNpcs(
   }
 
   const activeZone = options?.zone ?? npcs[0]?.zone;
-  const activeStorySpot = activeZone ? getActiveStoryGroundSpotForZone(activeZone) : null;
+  const activeStorySpot =
+    options?.storySpot !== undefined
+      ? options.storySpot
+      : activeZone
+        ? getActiveStoryGroundSpotForZone(activeZone)
+        : null;
   const pinnedQuestIds = activeStorySpot
     ? resolvePinnedQuestNpcIds(npcs, activeStorySpot.node.targetNpcIds)
     : [];
@@ -1027,10 +1078,12 @@ export function updateZoneNpcs(
     // Option A: Quest-giver NPC waits calmly at the golden [!] trigger spot ready to talk
     const pinIdx = pinnedQuestIds.indexOf(npc.id);
     if (activeStorySpot && pinIdx >= 0) {
-      const pt = resolveWalkableStagePoint(
+      const pt = resolvePinnedQuestNpcPoint(
         npc.zone,
-        pinIdx === 0 ? activeStorySpot.x : activeStorySpot.x - 24,
-        pinIdx === 0 ? activeStorySpot.y : activeStorySpot.y + 2,
+        activeStorySpot.x,
+        activeStorySpot.y,
+        pinIdx,
+        options?.playerPos,
       );
       npc.x = pt.x;
       npc.y = pt.y;

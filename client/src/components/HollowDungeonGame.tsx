@@ -2224,6 +2224,12 @@ export function HollowDungeonGame({
         bossFriendlyVfxCanvasRef.current.height = 0;
         bossFriendlyVfxCanvasRef.current = null;
       }
+      if (spriteTrailScratchCanvas) {
+        spriteTrailScratchCanvas.width = 0;
+        spriteTrailScratchCanvas.height = 0;
+        spriteTrailScratchCanvas = null;
+        spriteTrailScratchCtx = null;
+      }
     };
   }, []);
   const [mapExpanded, setMapExpanded] = useState(false);
@@ -2552,15 +2558,51 @@ export function HollowDungeonGame({
   showCodexRef.current = showCodex;
   const ownedRelicsRef = useRef<DungeonRelicId[]>(ownedRelics);
   ownedRelicsRef.current = ownedRelics;
+  const activeBindingsRef = useRef<DungeonBindingId[]>(activeBindings);
+  activeBindingsRef.current = activeBindings;
+  const cachedBindingRulesRef = useRef<{
+    key: string;
+    value: ReturnType<typeof resolveBindingRules>;
+  } | null>(null);
+  const getBindingRules = (bindings: DungeonBindingId[] = activeBindingsRef.current) => {
+    const key = bindings.join('|');
+    const cached = cachedBindingRulesRef.current;
+    if (cached && cached.key === key) {
+      return cached.value;
+    }
+    const value = resolveBindingRules(bindings);
+    cachedBindingRulesRef.current = { key, value };
+    return value;
+  };
+  const cachedRelicBonusesRef = useRef<{
+    key: string;
+    value: ReturnType<typeof computeRelicBonuses>;
+  } | null>(null);
+  const getRelicBonuses = (
+    relics?: DungeonRelicId[],
+    bindings?: DungeonBindingId[]
+  ) => {
+    const effectiveRelics =
+      relics !== undefined
+        ? relics
+        : getBindingRules(bindings).noRelics
+          ? []
+          : ownedRelicsRef.current;
+    const key = effectiveRelics.join('|');
+    const cached = cachedRelicBonusesRef.current;
+    if (cached && cached.key === key) {
+      return cached.value;
+    }
+    const value = computeRelicBonuses(effectiveRelics);
+    cachedRelicBonusesRef.current = { key, value };
+    return value;
+  };
   const activeSynergyProfilesRef = useRef<SynergyVisualProfile[]>([]);
   activeSynergyProfilesRef.current = getActiveSynergyVisualProfiles(
-    resolveBindingRules(activeBindings).noRelics ? [] : ownedRelics
+    getBindingRules(activeBindings).noRelics ? [] : ownedRelics
   );
   const relicDraftRef = useRef<DungeonRelicDef[] | null>(relicDraftChoices);
   relicDraftRef.current = relicDraftChoices;
-  const activeBindingsRef = useRef<DungeonBindingId[]>(activeBindings);
-  activeBindingsRef.current = activeBindings;
-  const getBindingRules = () => resolveBindingRules(activeBindingsRef.current);
   const phoenixUsedRef = useRef(false);
   const talentsRef = useRef(talents);
   talentsRef.current = talents;
@@ -4138,7 +4180,7 @@ export function HollowDungeonGame({
     setRoomsWithUnopenedChest([]);
     const floorBind = getBindingRules();
     if (healBonus > 0 && !floorBind.noHeal) {
-      const floorRb = computeRelicBonuses(floorBind.noRelics ? [] : ownedRelicsRef.current);
+      const floorRb = getRelicBonuses(floorBind.noRelics ? [] : ownedRelicsRef.current);
       const totalFloorHeal = healBonus + (floorRb.hasHoneyBonus ? 1 : 0);
       sim.hp = Math.min(sim.maxHp, sim.hp + totalFloorHeal);
     }
@@ -7151,8 +7193,12 @@ export function HollowDungeonGame({
     let raf = 0;
     let lastTime = performance.now();
     let hudSyncTimer = 0;
+    let pausedFrameRendered = false;
+    let lastPausedRoomId = '';
     const scheduleNextFrame = () => {
       if (disposed || isExitingRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (raf) return;
       raf = requestAnimationFrame(tick);
       rafIdRef.current = raf;
     };
@@ -7295,7 +7341,7 @@ export function HollowDungeonGame({
 
     const spawnGoldCoins = (x: number, y: number, totalGold: number, extraMult = 1) => {
       const sim = simRef.current;
-      const goldRelic = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
+      const goldRelic = getRelicBonuses();
       const endlessGoldMult = endlessTowerRef.current.active
         ? endlessTowerRef.current.affixId === 'golden'
           ? 2.0
@@ -7435,7 +7481,7 @@ export function HollowDungeonGame({
       // Elite & Boss clears trigger a 3-choice Roguelike Relic Synergy Draft + Town Honey Coins!
       if (isElite || room.kind === 'boss') {
         const bRules = getBindingRules();
-        const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
         const baseHoney = (room.kind === 'boss' ? 42 : 20) + (rb.hasHoneyBonus ? 12 : 0);
         const honeyReward = Math.round(baseHoney * bRules.honeyMult);
         persistRunFnRef.current(false);
@@ -7501,7 +7547,7 @@ export function HollowDungeonGame({
         !options?.rawExact &&
         activeHeldQuirk.kind === 'swiftBackstab' &&
         ((sim.px < en.x && en.facing === 1) || (sim.px > en.x && en.facing === -1));
-      const rBonus = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
+      const rBonus = getRelicBonuses();
       const endlessCritBonus =
         endlessTowerRef.current.active && endlessTowerRef.current.affixId === 'blessed' ? 0.2 : 0;
       const styleRankForHit = getComboStyleRank(sim.comboCount);
@@ -8200,7 +8246,7 @@ export function HollowDungeonGame({
           }
           const bossName = en.biomeBoss?.name ?? en.displayName;
           const bRules = getBindingRules();
-          const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+          const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const honeyReward = Math.round((42 + (rb.hasHoneyBonus ? 12 : 0)) * bRules.honeyMult);
           persistRunFnRef.current(false);
           addTownHoneyCoins(honeyReward);
@@ -8314,7 +8360,7 @@ export function HollowDungeonGame({
         }
       } else if (drop.kind === 'gold') {
         const destrGoldMult =
-          computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current).goldMult *
+          getRelicBonuses().goldMult *
           runBonusesRef.current.bonusGoldMult;
         const scaledCoins = Math.max(1, Math.round(drop.coins * destrGoldMult));
         spawnRing(d.x, midY, 24, '#facc15', 200);
@@ -8709,7 +8755,7 @@ export function HollowDungeonGame({
         let heartMsg = '';
         const chestBind = getBindingRules();
         if (!chestBind.noHeal && sim.hp < sim.maxHp && Math.random() < 0.3) {
-          const chestRb = computeRelicBonuses(chestBind.noRelics ? [] : ownedRelicsRef.current);
+          const chestRb = getRelicBonuses(chestBind.noRelics ? [] : ownedRelicsRef.current);
           const chestHeal = 1 + (chestRb.hasHoneyBonus ? 1 : 0);
           sim.hp = Math.min(sim.maxHp, sim.hp + chestHeal);
           heartMsg = chestRb.hasHoneyBonus
@@ -8888,7 +8934,7 @@ export function HollowDungeonGame({
           speed: 1.1,
         });
         const bRules = getBindingRules();
-        const fountainRb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        const fountainRb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
         let honeyShieldBonus = false;
         if (!bRules.noHeal) {
           sim.hp = sim.maxHp;
@@ -8992,7 +9038,10 @@ export function HollowDungeonGame({
     };
 
     const tick = (now: number) => {
+      raf = 0;
+      rafIdRef.current = 0;
       if (disposed || isExitingRef.current) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const rawDt = Math.min(32, Math.max(0, now - lastTime));
       lastTime = now;
 
@@ -9026,10 +9075,15 @@ export function HollowDungeonGame({
         endlessIntermissionRef.current !== null ||
         endlessGameOverRef.current !== null
       ) {
-        renderFrame(now);
+        if (!pausedFrameRendered || lastPausedRoomId !== room.id) {
+          renderFrame(now);
+          pausedFrameRendered = true;
+          lastPausedRoomId = room.id;
+        }
         scheduleNextFrame();
         return;
       }
+      pausedFrameRendered = false;
 
       if (trainingModeRef.current) {
         sim.soul = 100;
@@ -9502,7 +9556,7 @@ export function HollowDungeonGame({
       // NATIVE SHADOW DASH (Phases through projectiles, enemies, spikes & sawblades! Scaled by Agility talent & Relics)
       // Wave 13: Dash-Cancel cleanly interrupts attack backswing / recovery / charge / dive-slam!
       const agiLv = talentsRef.current.agility;
-      const moveRelic = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
+      const moveRelic = getRelicBonuses();
       if (wantDash && sim.dashCooldownMs <= 0) {
         const isDashCancelingAttack =
           sim.swingAnimMs > 0 ||
@@ -14128,7 +14182,7 @@ export function HollowDungeonGame({
         }
         if (sim.invulnMs > 0 || (isParkourHazard && sim.pogoGraceMs > 0)) return;
         const bRules = getBindingRules();
-        const hurtRelic = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+        const hurtRelic = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
         if (sim.shieldCharges > 0 && !bRules.isRadiant) {
           sim.shieldCharges -= 1;
           sim.invulnMs = Math.round(950 * hurtRelic.invulnMult);
@@ -14755,7 +14809,7 @@ export function HollowDungeonGame({
           const curAffixName = endlessTowerRef.current.affixName;
           const bRules = getBindingRules();
           const baseHoney = 10 + Math.min(40, curFloor * 4);
-          const rb = computeRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
+          const rb = getRelicBonuses(bRules.noRelics ? [] : ownedRelicsRef.current);
           const bonusHoney = (curAffixId === 'golden' ? 12 : 0) + (rb.hasHoneyBonus ? 8 : 0);
           const totalHoney = Math.round((baseHoney + bonusHoney) * bRules.honeyMult);
           addTownHoneyCoins(totalHoney);
@@ -15113,7 +15167,7 @@ export function HollowDungeonGame({
         (p) => p.life > 0 && p.x > 0 && p.x < room.width && p.y > 0 && p.y < room.height
       );
 
-      const dropRelic = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
+      const dropRelic = getRelicBonuses();
       const magnetR = dropRelic.magnetRadius;
       for (const orb of sim.soulOrbs) {
         const dx = sim.px - orb.x;
@@ -15606,7 +15660,7 @@ export function HollowDungeonGame({
         hudSyncTimer = 0;
         const boss = sim.enemies.find((e) => e.kind === 'boss');
         const curStyleRank = getComboStyleRank(sim.comboCount);
-        const hudRelicBonus = computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current);
+        const hudRelicBonus = getRelicBonuses();
         const nextHud = {
           hp: sim.hp,
           maxHp: sim.maxHp,
@@ -15639,7 +15693,10 @@ export function HollowDungeonGame({
           combo: sim.comboCount,
           comboTimerPct:
             sim.comboCount >= 2 && sim.comboTimerMs > 0
-              ? Math.max(0, Math.min(100, (sim.comboTimerMs / COMBO_TIMER_MAX_MS) * 100))
+              ? Math.max(
+                  0,
+                  Math.min(100, Math.round(((sim.comboTimerMs / COMBO_TIMER_MAX_MS) * 100) / 5) * 5)
+                )
               : 0,
           comboPopSeq: sim.comboRankPopSeq,
         };
@@ -15788,7 +15845,7 @@ export function HollowDungeonGame({
         drawSecretWall(
           ctx,
           sim.secretWall,
-          computeRelicBonuses(getBindingRules().noRelics ? [] : ownedRelicsRef.current).hasSecretCompass,
+          getRelicBonuses().hasSecretCompass,
           now
         );
       }
@@ -18008,14 +18065,44 @@ export function HollowDungeonGame({
       }
     };
 
-    scheduleNextFrame();
+    const onVisibilityChange = () => {
+      if (disposed || isExitingRef.current) return;
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+          rafIdRef.current = 0;
+        }
+        clearAllInputsRef.current();
+      } else {
+        lastTime = performance.now();
+        pausedFrameRendered = false;
+        scheduleNextFrame();
+      }
+    };
+    const onPausedResize = () => {
+      pausedFrameRendered = false;
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('resize', onPausedResize, { passive: true });
+    window.addEventListener('orientationchange', onPausedResize, { passive: true });
+
+    if (typeof document === 'undefined' || !document.hidden) {
+      scheduleNextFrame();
+    }
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('resize', onPausedResize);
+      window.removeEventListener('orientationchange', onPausedResize);
       if (soulRejectTimerRef.current !== null) {
         window.clearTimeout(soulRejectTimerRef.current);
         soulRejectTimerRef.current = null;
       }
-      cancelAnimationFrame(raf);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
       if (rafIdRef.current) {
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = 0;
@@ -18180,7 +18267,7 @@ export function HollowDungeonGame({
               {/* Live Key + Soul Cost Chips (Spell 25 / Heal 33) */}
               {(() => {
                 const spellReady = hud.soul >= 25;
-                const noHealBound = resolveBindingRules(activeBindings).noHeal;
+                const noHealBound = getBindingRules(activeBindings).noHeal;
                 const healReady = !noHealBound && hud.soul >= 33 && hud.hp < hud.maxHp;
                 const spellKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'spell'));
                 const healKeyTxt = formatCompactHudKey(getActionPrimaryLabel(keybinds, 'heal'));
@@ -18416,7 +18503,7 @@ export function HollowDungeonGame({
                   </span>
                 )}
                 {activeBindings.length > 0 && (() => {
-                  const hudBind = resolveBindingRules(activeBindings);
+                  const hudBind = getBindingRules(activeBindings);
                   const matchedPreset = DUNGEON_BINDING_PRESETS.find((preset) =>
                     matchesBindingPreset(activeBindings, preset.bindings),
                   );
@@ -19664,7 +19751,7 @@ export function HollowDungeonGame({
             activeWeaponShape={activeTouchWeapon?.weaponShape}
             activeWeaponClass={activeTouchWeapon?.classId ?? selectedClass ?? undefined}
             activeWeaponRarity={activeTouchWeapon?.rarity}
-            canHeal={!resolveBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
+            canHeal={!getBindingRules(activeBindings).noHeal && hud.soul >= 33 && hud.hp < hud.maxHp}
             canSpell={hud.soul >= 25}
             hasMultipleWeapons={inventory.length > 1}
             editMode={editingTouchLayout}
@@ -20202,9 +20289,9 @@ export function HollowDungeonGame({
                   </span>
                 </span>
                 <span className="px-plate hidden shrink-0 whitespace-nowrap items-center gap-1 text-[10px] text-emerald-200 sm:inline-flex">
-                  <PixelUiIcon name={resolveBindingRules(activeBindings).noHeal ? 'lock' : 'heart'} size={12} />
+                  <PixelUiIcon name={getBindingRules(activeBindings).noHeal ? 'lock' : 'heart'} size={12} />
                   <span>
-                    {resolveBindingRules(activeBindings).noHeal ? '断泉锁生效 · 魂补满' : '+2 HP · 满魂'}
+                    {getBindingRules(activeBindings).noHeal ? '断泉锁生效 · 魂补满' : '+2 HP · 满魂'}
                   </span>
                 </span>
                 <span className="px-plate inline-flex shrink-0 whitespace-nowrap items-center gap-1 font-mono text-[10px] text-fuchsia-200">
@@ -20623,7 +20710,7 @@ export function HollowDungeonGame({
 
       {/* Post-Boss Victory Dual 3-Choice Draft Modal: Guaranteed Class Mastery Talent + Guaranteed Legendary Weapon */}
       {selectedClass && bossPostDraft && (() => {
-        const bRules = resolveBindingRules(activeBindings);
+        const bRules = getBindingRules(activeBindings);
         const talentDone = bossPostDraft.talentPicked !== null;
         const weaponDone = bossPostDraft.weaponPicked !== null;
         const bothReady = talentDone && weaponDone;

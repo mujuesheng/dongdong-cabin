@@ -1888,10 +1888,22 @@ export function PixelMusicBoxModal({
                                   onPointerEnter={() =>
                                     handleCellPointerEnter(pitch.index, col)
                                   }
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.repeat) {
-                                      e.preventDefault();
+                                  onClick={(e) => {
+                                    if (e.detail === 0) {
                                       handleCellKeyToggle(pitch.index, col);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      e.key === 'Enter' ||
+                                      e.key === ' ' ||
+                                      e.code === 'Space'
+                                    ) {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      if (!e.repeat) {
+                                        handleCellKeyToggle(pitch.index, col);
+                                      }
                                     }
                                   }}
                                   aria-label={`${pitch.label} 第 ${col + 1} 步 ${

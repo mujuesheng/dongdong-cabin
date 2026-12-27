@@ -31,6 +31,8 @@ import {
   resolveWebGL2Lut,
   resolveWebGL2Transition,
   setWebGL2SurfaceActive,
+  type WebGL2LutRamp,
+  type WebGL2TransitionUniforms,
 } from '../lib/webgl2/webgl2EffectsState';
 import { getFreshVisibleDialogs } from '../lib/externalDialogTracker';
 
@@ -418,12 +420,15 @@ export const GlobalWebGL2Runtime: React.FC = () => {
     let unmounted = false;
     let rafId = 0;
 
-    const shouldRunLoop = () =>
-      !unmounted &&
-      prefsRef.current.enabled &&
-      surfaces.size > 0 &&
-      !document.hidden &&
-      Array.from(surfaces.values()).some((s) => !s.contextLost && s.engine.isReady);
+    const shouldRunLoop = () => {
+      if (unmounted || !prefsRef.current.enabled || surfaces.size === 0 || document.hidden) {
+        return false;
+      }
+      for (const s of surfaces.values()) {
+        if (!s.contextLost && s.engine.isReady) return true;
+      }
+      return false;
+    };
 
     const stopRenderLoop = () => {
       if (rafId) {
@@ -451,9 +456,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       s.output.remove();
       source.style.opacity = s.prevOpacity;
       if (s.parentEl && s.prevParentPosition !== null) {
-        const siblingSharingParent = Array.from(surfaces.values()).find(
-          (other) => other !== s && other.parentEl === s.parentEl
-        );
+        let siblingSharingParent: AttachedSurface | undefined;
+        for (const other of surfaces.values()) {
+          if (other !== s && other.parentEl === s.parentEl) {
+            siblingSharingParent = other;
+            break;
+          }
+        }
         if (siblingSharingParent) {
           if (siblingSharingParent.prevParentPosition === null) {
             siblingSharingParent.prevParentPosition = s.prevParentPosition;
@@ -512,11 +521,17 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         output.width = 0;
         output.height = 0;
         output.remove();
-        if (
-          prevParentPosition !== null &&
-          !Array.from(surfaces.values()).some((other) => other.parentEl === parentEl)
-        ) {
-          parentEl.style.position = prevParentPosition;
+        if (prevParentPosition !== null) {
+          let parentShared = false;
+          for (const other of surfaces.values()) {
+            if (other.parentEl === parentEl) {
+              parentShared = true;
+              break;
+            }
+          }
+          if (!parentShared) {
+            parentEl.style.position = prevParentPosition;
+          }
         }
         return;
       }
@@ -628,6 +643,13 @@ export const GlobalWebGL2Runtime: React.FC = () => {
       });
     };
 
+    const renderExtras: {
+      lut?: WebGL2LutRamp;
+      crtStrength?: number;
+      transition?: WebGL2TransitionUniforms;
+      uvRect?: [number, number, number, number];
+    } = {};
+
     const renderLoop = (nowMs: number) => {
       rafId = 0;
       if (!shouldRunLoop()) return;
@@ -643,7 +665,7 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             ? Math.min(0.2, rawCrtStrength * 0.25)
             : 0
           : rawCrtStrength;
-        for (const s of Array.from(surfaces.values())) {
+        for (const s of surfaces.values()) {
           if (!s.source.isConnected) continue;
           if (
             s.geomDirty ||
@@ -668,29 +690,14 @@ export const GlobalWebGL2Runtime: React.FC = () => {
             continue;
           }
 
-          const baseParams = resolveModeParams(s.profile, mode);
-          const params = isReducedMotion
-            ? {
-                ...baseParams,
-                chromaticAberration: 0,
-                waterBand: [
-                  baseParams.waterBand[0],
-                  baseParams.waterBand[1],
-                  0,
-                ] as [number, number, number],
-                godRayStrength: baseParams.godRayStrength * 0.45,
-              }
-            : baseParams;
-          const lut = resolveWebGL2Lut(s.source);
-          const transition = resolveWebGL2Transition(s.source, nowMs);
+          const params = resolveModeParams(s.profile, mode, isReducedMotion);
+          renderExtras.lut = resolveWebGL2Lut(s.source);
+          renderExtras.crtStrength = crtStrength;
+          renderExtras.transition = resolveWebGL2Transition(s.source, nowMs);
+          renderExtras.uvRect = s.geom.uvRect;
           let rendered = false;
           try {
-            rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, {
-              lut,
-              crtStrength,
-              transition,
-              uvRect: s.geom.uvRect,
-            });
+            rendered = s.engine.renderFromSource(s.source, tSec, params, w, h, renderExtras);
           } catch {
             rendered = false;
           }
@@ -754,18 +761,27 @@ export const GlobalWebGL2Runtime: React.FC = () => {
         }
       }
 
-      const allCanvases = Array.from(document.querySelectorAll('canvas'));
-      const candidates = allCanvases.filter((c) => isEligibleSceneCanvas(c, failedSources));
-      candidates.sort((a, b) => {
-        const aExp = a.hasAttribute('data-webgl2-scene') ? 1 : 0;
-        const bExp = b.hasAttribute('data-webgl2-scene') ? 1 : 0;
-        if (aExp !== bExp) return bExp - aExp;
-        const ra = a.getBoundingClientRect();
-        const rb = b.getBoundingClientRect();
-        return rb.width * rb.height - ra.width * ra.height;
-      });
+      const allCanvases = document.querySelectorAll('canvas');
+      const scoredCandidates: {
+        canvas: HTMLCanvasElement;
+        explicit: number;
+        area: number;
+      }[] = [];
+      for (let i = 0; i < allCanvases.length; i++) {
+        const c = allCanvases[i];
+        if (!isEligibleSceneCanvas(c, failedSources)) continue;
+        const r = c.getBoundingClientRect();
+        scoredCandidates.push({
+          canvas: c,
+          explicit: c.hasAttribute('data-webgl2-scene') ? 1 : 0,
+          area: r.width * r.height,
+        });
+      }
+      scoredCandidates.sort((a, b) =>
+        b.explicit !== a.explicit ? b.explicit - a.explicit : b.area - a.area
+      );
 
-      const topCandidates = candidates.slice(0, 2);
+      const topCandidates = scoredCandidates.slice(0, 2).map((entry) => entry.canvas);
       for (const src of Array.from(surfaces.keys())) {
         if (!topCandidates.includes(src)) {
           detachSurface(src);

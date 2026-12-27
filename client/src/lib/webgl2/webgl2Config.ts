@@ -210,13 +210,21 @@ export const WEBGL2_SCENE_PROFILES: Record<WebGL2SceneProfileId, WebGL2SceneShad
   },
 };
 
+const resolvedModeParamsCache = new Map<string, Readonly<WebGL2SceneShaderParams>>();
+
 export function resolveModeParams(
   profileId: WebGL2SceneProfileId,
-  mode: WebGL2QualityMode
+  mode: WebGL2QualityMode,
+  reducedMotion = false
 ): WebGL2SceneShaderParams {
+  const key = `${profileId}|${mode}|${reducedMotion ? 1 : 0}`;
+  const cached = resolvedModeParamsCache.get(key);
+  if (cached) return cached;
+
   const base = WEBGL2_SCENE_PROFILES[profileId] ?? WEBGL2_SCENE_PROFILES.vivid_outdoor;
+  let resolved: WebGL2SceneShaderParams;
   if (mode === 'cinematic') {
-    return {
+    resolved = {
       ...base,
       bloomThreshold: Math.max(0.54, base.bloomThreshold - 0.06),
       bloomStrength: Math.min(0.62, base.bloomStrength * 1.32),
@@ -226,9 +234,8 @@ export function resolveModeParams(
       vignette: Math.min(0.3, base.vignette + 0.06),
       godRayStrength: Math.min(0.11, base.godRayStrength * 1.4),
     };
-  }
-  if (mode === 'crisp') {
-    return {
+  } else if (mode === 'crisp') {
+    resolved = {
       ...base,
       bloomThreshold: Math.min(0.84, base.bloomThreshold + 0.06),
       bloomStrength: base.bloomStrength * 0.58,
@@ -240,6 +247,24 @@ export function resolveModeParams(
       godRayStrength: base.godRayStrength * 0.5,
       bayerDither: base.bayerDither * 0.5,
     };
+  } else {
+    resolved = { ...base };
   }
-  return base;
+
+  if (reducedMotion) {
+    resolved = {
+      ...resolved,
+      chromaticAberration: 0,
+      waterBand: Object.freeze([
+        resolved.waterBand[0],
+        resolved.waterBand[1],
+        0,
+      ]) as [number, number, number],
+      godRayStrength: resolved.godRayStrength * 0.45,
+    };
+  }
+
+  const frozen = Object.freeze(resolved);
+  resolvedModeParamsCache.set(key, frozen);
+  return frozen;
 }

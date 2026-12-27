@@ -218,8 +218,8 @@ const CLUE_PROGRESSIVE_HINTS: Readonly<
   },
   harmonic_tuning_fork: {
     shortLabel: '共鸣海雾音叉',
-    tier1: '主轴铜齿已恢复稳频，三楼右侧的雾号铜管还差一次精准校音，才能贯通全港归航雾笛。',
-    tier2: '前往【三楼 · 铜轮机械层】，点击右侧橡木座上的「共鸣海雾音叉」重启十里雾笛！',
+    tier1: '主轴铜齿已恢复稳频，三楼左侧的雾号铜管还差一次精准校音，才能贯通全港归航雾笛。',
+    tier2: '前往【三楼 · 铜轮机械层】，点击左侧橡木座上的「共鸣海雾音叉」重启十里雾笛！',
     accentHex: '#38bdf8',
   },
 };
@@ -428,6 +428,7 @@ export function LighthouseMysteryGame({
   );
   const [seenFloorIntros, setSeenFloorIntros] = useState<LighthouseFloorId[]>([]);
   const [nearbyHotspotId, setNearbyHotspotId] = useState<string | null>(null);
+  const [cinematicTransitionPending, setCinematicTransitionPending] = useState(false);
 
   // Modals, mobile menu, wayfinder & toast
   const [showNotebook, setShowNotebook] = useState(false);
@@ -606,6 +607,7 @@ export function LighthouseMysteryGame({
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
     }
+    setCinematicTransitionPending(false);
     queuedPostMinigameCutsceneRef.current = null;
   }, []);
 
@@ -852,7 +854,13 @@ export function LighthouseMysteryGame({
       forceIntro = false,
       skipIntro = false
     ) => {
-      if (finaleTimerRef.current !== null || liveRef.current.symphonyAnimating) return;
+      if (
+        finaleTimerRef.current !== null ||
+        liveRef.current.symphonyAnimating ||
+        cinematicCutsceneTimerRef.current !== null
+      ) {
+        return;
+      }
       clearTimers();
       cancelCinematicShot(liveRef.current.cinematicCam);
       const prevHorrorIntensity = liveRef.current.horrorIntensity;
@@ -936,7 +944,8 @@ export function LighthouseMysteryGame({
       if (
         stageModeRef.current !== 'explore' ||
         modalOpenRef.current ||
-        liveRef.current.symphonyAnimating
+        liveRef.current.symphonyAnimating ||
+        cinematicCutsceneTimerRef.current !== null
       ) {
         return;
       }
@@ -1070,8 +1079,12 @@ export function LighthouseMysteryGame({
       if (cinematicCutsceneTimerRef.current !== null) {
         window.clearTimeout(cinematicCutsceneTimerRef.current);
         cinematicCutsceneTimerRef.current = null;
+        setCinematicTransitionPending(false);
       }
       const s = liveRef.current;
+      const clueBox = LIGHTHOUSE_PROP_HITBOXES[clue.id];
+      const clueCenterX = clueBox ? clueBox.x + clueBox.w / 2 : clue.x;
+      const clueCenterY = clueBox ? clueBox.y + clueBox.h / 2 : clue.y;
       s.walkTargetX = null;
       s.pendingClueId = null;
       s.pendingPrism = false;
@@ -1080,7 +1093,7 @@ export function LighthouseMysteryGame({
       s.pendingLever = null;
       s.pendingTabooTrap = null;
       s.playerWalking = false;
-      s.playerFacing = clue.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = clueCenterX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
@@ -1097,8 +1110,8 @@ export function LighthouseMysteryGame({
       }
 
       koiRef.current?.burst(
-        clue.x / LIGHTHOUSE_W,
-        Math.max(0.2, clue.y / LIGHTHOUSE_H),
+        clueCenterX / LIGHTHOUSE_W,
+        Math.max(0.2, clueCenterY / LIGHTHOUSE_H),
         '#fbbf24',
         { count: 16, speed: 110 }
       );
@@ -1141,6 +1154,7 @@ export function LighthouseMysteryGame({
     if (cinematicCutsceneTimerRef.current !== null) {
       window.clearTimeout(cinematicCutsceneTimerRef.current);
       cinematicCutsceneTimerRef.current = null;
+      setCinematicTransitionPending(false);
     }
     const s = liveRef.current;
     s.walkTargetX = null;
@@ -1193,6 +1207,7 @@ export function LighthouseMysteryGame({
       if (cinematicCutsceneTimerRef.current !== null) {
         window.clearTimeout(cinematicCutsceneTimerRef.current);
         cinematicCutsceneTimerRef.current = null;
+        setCinematicTransitionPending(false);
       }
       const floor = getLighthouseFloor(liveRef.current.floorId);
       const chatBeats = floor.npcChatBeats?.[actorId];
@@ -1287,11 +1302,20 @@ export function LighthouseMysteryGame({
     s.pendingLever = null;
     s.pendingTabooTrap = null;
     s.playerWalking = false;
-    s.playerFacing = 262 >= s.playerX ? 'right' : 'left';
+    s.playerFacing = 452 >= s.playerX ? 'right' : 'left';
+
+    if (!foundCluesRef.current.includes('counterweight_pin')) {
+      if (!muted) horrorAudio.playMetalClank();
+      pushToast(
+        '青铜离合闸杆被卡死的配重机括死死别住了——请先点击左侧「卡死的青铜配重机括」校准稳频，再扳动闸杆！',
+        'info',
+        3800
+      );
+      return;
+    }
 
     if (
       gearClutchEngagedRef.current ||
-      foundCluesRef.current.includes('counterweight_pin') ||
       s.gearClutchProgress >= 0.92
     ) {
       if (!muted) horrorAudio.playMetalClank();
@@ -1311,7 +1335,7 @@ export function LighthouseMysteryGame({
       horrorAudio.playHeavyStoneSlide(1.9);
       horrorAudio.playMetalClank();
     }
-    koiRef.current?.burst(0.41, 0.52, '#fbbf24', { count: 28, speed: 140 });
+    koiRef.current?.burst(452 / LIGHTHOUSE_W, 0.52, '#fbbf24', { count: 28, speed: 140 });
     triggerClockworkClutchCinematic();
     pushToast(
       '已扳下青铜离合闸杆！百年铜齿咬合，底盘 404° 逆潮刻盘寒光乍现！',
@@ -1401,6 +1425,7 @@ export function LighthouseMysteryGame({
           if (cinematicCutsceneTimerRef.current !== null) {
             window.clearTimeout(cinematicCutsceneTimerRef.current);
             cinematicCutsceneTimerRef.current = null;
+            setCinematicTransitionPending(false);
           }
           cancelCinematicShot(s.cinematicCam);
           backlog.pushEntry({
@@ -1430,6 +1455,7 @@ export function LighthouseMysteryGame({
           if (cinematicCutsceneTimerRef.current !== null) {
             window.clearTimeout(cinematicCutsceneTimerRef.current);
             cinematicCutsceneTimerRef.current = null;
+            setCinematicTransitionPending(false);
           }
           cancelCinematicShot(s.cinematicCam);
           backlog.pushEntry({
@@ -1544,8 +1570,10 @@ export function LighthouseMysteryGame({
           cinematicCutsceneTimerRef.current = null;
         }
         if (playedShot) {
+          setCinematicTransitionPending(true);
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
+            setCinematicTransitionPending(false);
             if (phaseRef.current !== 'playing') {
               return;
             }
@@ -1556,6 +1584,7 @@ export function LighthouseMysteryGame({
             launchClockworkPost();
           }, 2650);
         } else {
+          setCinematicTransitionPending(false);
           launchClockworkPost();
         }
         return;
@@ -1589,8 +1618,10 @@ export function LighthouseMysteryGame({
           cinematicCutsceneTimerRef.current = null;
         }
         if (playedShot) {
+          setCinematicTransitionPending(true);
           cinematicCutsceneTimerRef.current = window.setTimeout(() => {
             cinematicCutsceneTimerRef.current = null;
+            setCinematicTransitionPending(false);
             if (phaseRef.current !== 'playing') {
               return;
             }
@@ -1601,6 +1632,7 @@ export function LighthouseMysteryGame({
             launchFinaleCutscene();
           }, 2750);
         } else {
+          setCinematicTransitionPending(false);
           launchFinaleCutscene();
         }
       }
@@ -1673,7 +1705,7 @@ export function LighthouseMysteryGame({
         );
       } else {
         pushToast(
-          '断翅与走私印戒真相揭晓！快去右侧敲响「共鸣海雾音叉」重启雾笛！',
+          '断翅与走私印戒真相揭晓！快去左侧敲响「共鸣海雾音叉」重启雾笛！',
           'good',
           4000
         );
@@ -2041,10 +2073,17 @@ export function LighthouseMysteryGame({
         // Auto-walk to nearest uninspected clue on current floor
         const uninspected = clues.filter((c) => !foundCluesRef.current.includes(c.id));
         if (uninspected.length > 0) {
+          const getClueCenterX = (c: LighthouseClueDef) => {
+            const box = LIGHTHOUSE_PROP_HITBOXES[c.id];
+            return box ? box.x + box.w / 2 : c.x;
+          };
           const nearest = uninspected.reduce((best, cur) =>
-            Math.abs(cur.x - s.playerX) < Math.abs(best.x - s.playerX) ? cur : best
+            Math.abs(getClueCenterX(cur) - s.playerX) <
+            Math.abs(getClueCenterX(best) - s.playerX)
+              ? cur
+              : best
           );
-          s.walkTargetX = Math.max(82, Math.min(558, nearest.x));
+          s.walkTargetX = Math.max(82, Math.min(558, Math.round(getClueCenterX(nearest))));
           s.pendingClueId = nearest.id;
         } else if (s.floorId === 'lantern_deck') {
           s.walkTargetX = PRISM_LENS_HOTSPOT.x;
@@ -2214,7 +2253,9 @@ export function LighthouseMysteryGame({
       if (stageModeRef.current === 'explore' && !modalOpenRef.current) {
         let bestDist = 76;
         for (const c of clues) {
-          const d = Math.abs(s.playerX - c.x);
+          const box = LIGHTHOUSE_PROP_HITBOXES[c.id];
+          const cx = box ? box.x + box.w / 2 : c.x;
+          const d = Math.abs(s.playerX - cx);
           if (d < bestDist) {
             bestDist = d;
             closestId = c.id;
@@ -3507,7 +3548,8 @@ export function LighthouseMysteryGame({
                   disabled={
                     stageMode !== 'explore' ||
                     activeMinigame !== null ||
-                    liveRef.current.symphonyAnimating
+                    liveRef.current.symphonyAnimating ||
+                    cinematicTransitionPending
                   }
                   onClick={() => {
                     if (fl.id === floorId) return;
@@ -3660,7 +3702,8 @@ export function LighthouseMysteryGame({
                   disabled={
                     stageMode !== 'explore' ||
                     activeMinigame !== null ||
-                    liveRef.current.symphonyAnimating
+                    liveRef.current.symphonyAnimating ||
+                    cinematicTransitionPending
                   }
                   onClick={() => {
                     if (ch.floorId === floorId) return;
@@ -3976,12 +4019,13 @@ export function LighthouseMysteryGame({
               {downFloorDef && (
                 <button
                   type="button"
+                  disabled={cinematicTransitionPending}
                   onClick={() => handleClimbStairs('down')}
                   className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'down'
                       ? 'px-btn-accent animate-pulse'
                       : ''
-                  }`}
+                  } disabled:opacity-55`}
                   title={`沿旋梯下至「${downFloorDef.name}」 (S / ↓)`}
                 >
                   <span>↓ 下至「{downFloorDef.name}」</span>
@@ -3990,12 +4034,13 @@ export function LighthouseMysteryGame({
               {upFloorDef && (
                 <button
                   type="button"
+                  disabled={cinematicTransitionPending}
                   onClick={() => handleClimbStairs('up')}
                   className={`px-btn shrink-0 ${
                     showWayfinder && recommendedStairDir === 'up'
                       ? 'px-btn-accent animate-pulse'
                       : ''
-                  }`}
+                  } disabled:opacity-55`}
                   title={`沿旋梯上至「${upFloorDef.name}」 (W / ↑)`}
                 >
                   <span>↑ 上至「{upFloorDef.name}」</span>
@@ -4012,6 +4057,7 @@ export function LighthouseMysteryGame({
               {nextObjective && nextObjective.floorId !== floorId && targetFloorDef && (
                 <button
                   type="button"
+                  disabled={cinematicTransitionPending}
                   onClick={() => {
                     if (!muted) horrorAudio.playMetalClank();
                     enterFloor(
@@ -4021,7 +4067,7 @@ export function LighthouseMysteryGame({
                         : 'right'
                     );
                   }}
-                  className="px-btn px-btn-accent shrink-0"
+                  className="px-btn px-btn-accent shrink-0 disabled:opacity-55"
                   title={`一键前往目标楼层：${targetFloorDef.code} · ${targetFloorDef.name}`}
                 >
                   <span className="inline-flex items-center gap-1">
@@ -4037,7 +4083,10 @@ export function LighthouseMysteryGame({
                 </span>
               )}
 
-              {showHints && floorId === 'clockwork' && !gearClutchEngaged && (
+              {showHints &&
+                floorId === 'clockwork' &&
+                !gearClutchEngaged &&
+                foundClues.includes('counterweight_pin') && (
                 <button
                   type="button"
                   onClick={handlePullGearClutchLever}
@@ -4442,12 +4491,13 @@ export function LighthouseMysteryGame({
                 {downFloorDef && (
                   <button
                     type="button"
+                    disabled={cinematicTransitionPending}
                     onClick={() => handleClimbStairs('down')}
                     className={`px-btn !h-8 !px-2 !text-[10px] ${
                       showWayfinder && recommendedStairDir === 'down'
                         ? 'px-btn-accent animate-pulse'
                         : ''
-                    }`}
+                    } disabled:opacity-55`}
                   >
                     ↓{downFloorDef.floorNumber}F
                   </button>
@@ -4455,12 +4505,13 @@ export function LighthouseMysteryGame({
                 {upFloorDef && (
                   <button
                     type="button"
+                    disabled={cinematicTransitionPending}
                     onClick={() => handleClimbStairs('up')}
                     className={`px-btn !h-8 !px-2 !text-[10px] ${
                       showWayfinder && recommendedStairDir === 'up'
                         ? 'px-btn-accent animate-pulse'
                         : ''
-                    }`}
+                    } disabled:opacity-55`}
                   >
                     ↑{upFloorDef.floorNumber}F
                   </button>
@@ -4489,7 +4540,10 @@ export function LighthouseMysteryGame({
                     <PixelUiIcon name="sparkle" size={13} />
                     <span className="truncate">{nearbyClue.label}</span>
                   </button>
-                ) : showHints && floorId === 'clockwork' && !gearClutchEngaged ? (
+                ) : showHints &&
+                  floorId === 'clockwork' &&
+                  !gearClutchEngaged &&
+                  foundClues.includes('counterweight_pin') ? (
                   <button
                     type="button"
                     onClick={handlePullGearClutchLever}
@@ -4517,6 +4571,7 @@ export function LighthouseMysteryGame({
                 ) : nextObjective && nextObjective.floorId !== floorId && targetFloorDef ? (
                   <button
                     type="button"
+                    disabled={cinematicTransitionPending}
                     onClick={() => {
                       if (!muted) horrorAudio.playMetalClank();
                       enterFloor(
@@ -4526,7 +4581,7 @@ export function LighthouseMysteryGame({
                           : 'right'
                       );
                     }}
-                    className="px-btn px-btn-accent"
+                    className="px-btn px-btn-accent disabled:opacity-55"
                   >
                     <span className="inline-flex items-center gap-1">
                       <PixelUiIcon name="compass" size={13} />

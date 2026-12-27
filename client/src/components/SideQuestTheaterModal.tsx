@@ -261,6 +261,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
     };
     for (const beat of quest.beats) {
       add(beat.speakerId, beat.speakerName);
+      add(beat.coStarId, beat.coStarName);
       if (beat.choices) {
         for (const ch of beat.choices) {
           add(ch.replySpeakerId, ch.replySpeakerName);
@@ -783,6 +784,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                 speakerId={activeSpeakerId ?? undefined}
                 speakerName={activeSpeakerName}
                 dialogueText={formattedText}
+                expression={activeExpression}
                 typedLength={shownCount}
                 isNarrator={isNarratorBeat}
                 size="sm"
@@ -878,6 +880,7 @@ export const SideQuestTheaterModal: React.FC<SideQuestTheaterModalProps> = ({
                 speakerId={activeSpeakerId ?? undefined}
                 speakerName={activeSpeakerName}
                 dialogueText={formattedText}
+                expression={activeExpression}
                 typedLength={shownCount}
                 isNarrator={isNarratorBeat}
                 size="sm"

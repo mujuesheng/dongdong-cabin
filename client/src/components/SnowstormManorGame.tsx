@@ -290,12 +290,17 @@ function computeCurrentAct(
     minigames.includes('manor_clock_deduction') ||
     clues.includes('clue_frozen_clock');
   if (clockDone) return 5;
+  const studyFound = clues.includes('clue_study_draft');
   const radioDone =
     minigames.includes('manor_radio_tuner') ||
     clues.includes('clue_snipped_wire');
-  if (radioDone) return 4;
-  if (clues.includes('clue_study_draft')) return 3;
-  if (clues.includes('clue_hearth_flue') || clues.includes('clue_warm_teacup')) {
+  if (radioDone && studyFound) return 4;
+  if (studyFound) return 3;
+  if (
+    radioDone ||
+    clues.includes('clue_hearth_flue') ||
+    clues.includes('clue_warm_teacup')
+  ) {
     return 2;
   }
   return 1;
@@ -411,6 +416,7 @@ export function SnowstormManorGame({
   const toastTimerRef = useRef<number | null>(null);
   const finaleTimerRef = useRef<number | null>(null);
   const caskRevealTimerRef = useRef<number | null>(null);
+  const queuedPostCaskActionRef = useRef<'finale' | 'hotspot' | null>(null);
   const windowBlurredRef = useRef(false);
   const documentHiddenRef = useRef(typeof document !== 'undefined' ? document.hidden : false);
   const showHintsRef = useRef(showHints);
@@ -507,6 +513,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    queuedPostCaskActionRef.current = null;
   }, []);
 
   const pushToast = useCallback(
@@ -577,6 +584,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    queuedPostCaskActionRef.current = null;
     cancelCinematicShot(liveRef.current.cinematicCam);
     resetHorrorChase(liveRef.current.chase, false);
     setShowWineTrapPrompt(false);
@@ -607,6 +615,7 @@ export function SnowstormManorGame({
       window.clearTimeout(caskRevealTimerRef.current);
       caskRevealTimerRef.current = null;
     }
+    queuedPostCaskActionRef.current = null;
     cancelCinematicShot(s.cinematicCam);
     s.walkTargetX = null;
     s.pendingHotspotId = null;
@@ -868,6 +877,7 @@ export function SnowstormManorGame({
       opts: { fromSide?: 'left' | 'right' | null; silent?: boolean } = {}
     ) => {
       if (finaleTimerRef.current !== null || liveRef.current.dawnAnimating) return;
+      if (nextRoomId === liveRef.current.roomId) return;
       const target = MANOR_ROOMS[nextRoomId];
       if (target.lockedUntilUpperClues && !cellarUnlockedRef.current) {
         pushToast(
@@ -885,6 +895,7 @@ export function SnowstormManorGame({
         window.clearTimeout(caskRevealTimerRef.current);
         caskRevealTimerRef.current = null;
       }
+      queuedPostCaskActionRef.current = null;
 
       let spawnX = target.defaultSpawnX;
       let facing: 'left' | 'right' = 'right';
@@ -1249,7 +1260,7 @@ export function SnowstormManorGame({
         break;
       case 4:
         pushToast(
-          '提示（第 4/5 幕）：已在「二楼钟塔回廊」！点击左侧「23:17 落地钟机关」拔出金簪并拼证指认真凶！',
+          '提示（第 4/5 幕）：已在「二楼钟塔回廊」！点击右侧「23:17 落地钟机关」拔出金簪并拼证指认真凶！',
           'clue',
           5200
         );
@@ -1270,19 +1281,33 @@ export function SnowstormManorGame({
     (hs: ManorHotspotDef) => {
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
+      if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+        pushToast('血眼诡异正在追击！先逃向左右房门离开当前场景！', 'info', 2200);
+        return;
+      }
+      const fitted = getManorHotspotRect(
+        hs.id,
+        hs.kind,
+        { x: hs.x - hs.w / 2, y: hs.y - hs.h / 2, w: hs.w, h: hs.h },
+        s.actors.filter((a) => a.visible),
+        s.caskSlide,
+        s.roomId
+      );
+      const hsCenterX = fitted.x + fitted.w / 2;
+      const hsCenterY = fitted.y + fitted.h / 2;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitRoom = null;
       s.pendingExitFromSide = null;
       s.pendingMechanism = null;
       s.playerWalking = false;
-      s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = hsCenterX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
       koiRef.current?.burst(
-        hs.x / MANOR_W,
-        Math.max(0.2, hs.y / MANOR_H),
+        hsCenterX / MANOR_W,
+        Math.max(0.2, hsCenterY / MANOR_H),
         hs.kind === 'suspect' ? '#38bdf8' : '#fbbf24',
         { count: 16, speed: 110 }
       );
@@ -1329,7 +1354,7 @@ export function SnowstormManorGame({
 
       launchCutscene(hs.beats, 'hotspot', hs);
     },
-    [launchCutscene, muted]
+    [launchCutscene, muted, pushToast]
   );
 
   const triggerCaskMechanism = useCallback(
@@ -1386,11 +1411,11 @@ export function SnowstormManorGame({
       if (afterAction === 'finale') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
-          if (
-            phaseRef.current !== 'playing' ||
-            modalOpenRef.current ||
-            stageModeRef.current === 'cutscene'
-          ) {
+          if (phaseRef.current !== 'playing' || stageModeRef.current === 'cutscene') {
+            return;
+          }
+          if (modalOpenRef.current) {
+            queuedPostCaskActionRef.current = 'finale';
             return;
           }
           startDawnFinale();
@@ -1398,11 +1423,11 @@ export function SnowstormManorGame({
       } else if (afterAction === 'hotspot') {
         caskRevealTimerRef.current = window.setTimeout(() => {
           caskRevealTimerRef.current = null;
-          if (
-            phaseRef.current !== 'playing' ||
-            modalOpenRef.current ||
-            stageModeRef.current === 'cutscene'
-          ) {
+          if (phaseRef.current !== 'playing' || stageModeRef.current === 'cutscene') {
+            return;
+          }
+          if (modalOpenRef.current) {
+            queuedPostCaskActionRef.current = 'hotspot';
             return;
           }
           if (
@@ -1420,6 +1445,44 @@ export function SnowstormManorGame({
     },
     [muted, pushToast, startDawnFinale, startHotspotCutscene]
   );
+
+  // Flush any post-cask reveal action that fired while a modal was temporarily open
+  useEffect(() => {
+    if (
+      phase !== 'playing' ||
+      stageMode !== 'explore' ||
+      modalOpenRef.current ||
+      !queuedPostCaskActionRef.current
+    ) {
+      return;
+    }
+    const queued = queuedPostCaskActionRef.current;
+    queuedPostCaskActionRef.current = null;
+    if (queued === 'finale') {
+      startDawnFinale();
+    } else if (
+      queued === 'hotspot' &&
+      liveRef.current.roomId === 'cellar' &&
+      !sessionCluesRef.current.includes('clue_hollow_cask')
+    ) {
+      const caskHs = MANOR_ROOMS.cellar.hotspots.find((h) => h.id === 'hs_hollow_cask');
+      if (caskHs) {
+        startHotspotCutscene(caskHs);
+      }
+    }
+  }, [
+    phase,
+    stageMode,
+    showNotebook,
+    showBacklog,
+    exitConfirmOpen,
+    mobileMenuOpen,
+    activeMinigame,
+    activeDeathId,
+    showWineTrapPrompt,
+    startDawnFinale,
+    startHotspotCutscene,
+  ]);
 
   // ---- Advance Dialogue Beat ----
   const fullBeatText = currentBeat?.text ?? '';
@@ -1896,6 +1959,10 @@ export function SnowstormManorGame({
           return;
         }
         e.preventDefault();
+        if (s.chase.phase === 'emerging' || s.chase.phase === 'chasing') {
+          pushToast('血眼诡异正在追击！先逃向左右房门离开当前场景！', 'info', 2200);
+          return;
+        }
         const room = MANOR_ROOMS[s.roomId];
         if (s.nearbyHotspotId) {
           const hs = room.hotspots.find((h) => h.id === s.nearbyHotspotId);
@@ -1912,7 +1979,15 @@ export function SnowstormManorGame({
               : false
         );
         if (nextHs) {
-          s.walkTargetX = Math.max(66, Math.min(574, nextHs.x));
+          const fitted = getManorHotspotRect(
+            nextHs.id,
+            nextHs.kind,
+            { x: nextHs.x - nextHs.w / 2, y: nextHs.y - nextHs.h / 2, w: nextHs.w, h: nextHs.h },
+            s.actors.filter((a) => a.visible),
+            s.caskSlide,
+            s.roomId
+          );
+          s.walkTargetX = Math.max(66, Math.min(574, Math.round(fitted.x + fitted.w / 2)));
           s.pendingHotspotId = nextHs.id;
         }
       }
@@ -1972,6 +2047,7 @@ export function SnowstormManorGame({
     hasExternalDialog,
     mobileMenuOpen,
     muted,
+    pushToast,
     showBacklog,
     showNotebook,
     showWineTrapPrompt,
@@ -2116,8 +2192,17 @@ export function SnowstormManorGame({
       let closestId: string | null = null;
       if (stageModeRef.current === 'explore') {
         let bestDist = 78;
+        const visibleActorsForNearby = s.actors.filter((a) => a.visible);
         for (const h of room.hotspots) {
-          const d = Math.abs(s.playerX - h.x);
+          const fitted = getManorHotspotRect(
+            h.id,
+            h.kind,
+            { x: h.x - h.w / 2, y: h.y - h.h / 2, w: h.w, h: h.h },
+            visibleActorsForNearby,
+            s.caskSlide,
+            s.roomId
+          );
+          const d = Math.abs(s.playerX - (fitted.x + fitted.w / 2));
           if (d < bestDist) {
             bestDist = d;
             closestId = h.id;
@@ -2149,6 +2234,7 @@ export function SnowstormManorGame({
             window.clearTimeout(caskRevealTimerRef.current);
             caskRevealTimerRef.current = null;
           }
+          queuedPostCaskActionRef.current = null;
           cancelCinematicShot(s.cinematicCam);
           s.walkTargetX = null;
           s.keyLeft = false;
@@ -2607,7 +2693,13 @@ export function SnowstormManorGame({
     if (s.cinematicCam.active) return;
 
     const target = resolveCanvasTarget(pt);
+    const chaseActive = s.chase.phase === 'emerging' || s.chase.phase === 'chasing';
     if (target) {
+      if (chaseActive && target.kind !== 'exit' && target.kind !== 'mech_cellar_hatch') {
+        pushToast('血眼诡异正在追击！先逃向左右房门离开当前场景！', 'info', 2200);
+        return;
+      }
+
       if (target.kind === 'mech_cellar_hatch') {
         const targetX = Math.round(target.rect.x + target.rect.w / 2);
         if (Math.abs(s.playerX - targetX) <= 78) {

@@ -392,7 +392,7 @@ export function getLighthouseChapterProgress(
         '三楼机械层：检查左侧「卡死的青铜配重机括」，亲手拉索稳频，震出齿缝里尘封 28 年的秘密！';
     } else if (!hasFork) {
       objectiveText =
-        '三楼机械层：走私印戒与断翅真相已水落石出！快敲响右侧「共鸣海雾音叉」，打通全港雾笛！';
+        '三楼机械层：走私印戒与断翅真相已水落石出！快敲响左侧「共鸣海雾音叉」，打通全港雾笛！';
     }
   }
 
@@ -698,7 +698,7 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
       {
         speakerId: 'beluga_bingchuan',
         speakerName: '冰川',
-        text: '黑潮帮印戒、撕裂日志与 404° 逆潮刻盘全部串起来了！快敲响右侧共鸣海雾音叉，再上四楼一探究竟！',
+        text: '黑潮帮印戒、撕裂日志与 404° 逆潮刻盘全部串起来了！快敲响左侧共鸣海雾音叉，再上四楼一探究竟！',
         actions: [{ actorId: 'beluga_bingchuan', emote: 'sparkle' }],
       },
     ],
@@ -724,9 +724,9 @@ export const LIGHTHOUSE_CLUES: LighthouseClueDef[] = [
       {
         speakerId: 'beluga_bingchuan',
         speakerName: '冰川',
-        text: '主轴已经全速稳频，现在只差最后一步——把这枚黄铜双叉音叉贴近右侧雾号铜管，校回 1998 年的标准共鸣音高！',
+        text: '主轴已经全速稳频，现在只差最后一步——把这枚黄铜双叉音叉贴近左侧雾号铜管，校回 1998 年的标准共鸣音高！',
         actions: [
-          { actorId: 'beluga_bingchuan', moveToX: 374, facing: 'right', pose: 'hold_fork', emote: 'music' },
+          { actorId: 'beluga_bingchuan', moveToX: 374, facing: 'left', pose: 'hold_fork', emote: 'music' },
         ],
         stageCue: 'harmonic_wave',
         sfxCue: 'foghorn',
@@ -884,7 +884,7 @@ export const CLOCKWORK_POST_MINIGAME_BEATS: LighthouseStoryBeat[] = [
   {
     speakerId: 'beluga_bingchuan',
     speakerName: '冰川',
-    text: '不对！404° 不是刻错了——它是古海图记载的「逆潮盲角」！铜齿一归位，螺旋石阶暗处已经开始浮现湿漉漉的沉海亡影，必须立刻校准右侧音叉、上四楼查明顶镜！',
+    text: '不对！404° 不是刻错了——它是古海图记载的「逆潮盲角」！铜齿一归位，螺旋石阶暗处已经开始浮现湿漉漉的沉海亡影，必须立刻校准左侧音叉、上四楼查明顶镜！',
     actions: [
       { actorId: 'beluga_bingchuan', facing: 'right', hop: true, emote: 'shock' },
       { actorId: 'player', emote: 'shock' },
@@ -1132,7 +1132,7 @@ export const LIGHTHOUSE_FLOORS: LighthouseFloorDef[] = [
     name: '铜轮机械层',
     subtitle: '卡顿百年铜齿 · 配重拉索与雾笛共鸣管',
     ambientHint:
-      '巨型黄铜齿轮发出干涩异响！先操作左侧「卡死的青铜配重机括」拉索稳频，再敲响右侧「共鸣海雾音叉」。',
+      '巨型黄铜齿轮发出干涩异响！先操作中右侧「卡死的青铜配重机括」拉索稳频，再敲响左侧「共鸣海雾音叉」。',
     hasStairsDown: true,
     hasStairsUp: true,
     cast: [

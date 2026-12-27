@@ -131,8 +131,26 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
-import { STORY_CUTSCENE_CHANGED_EVENT } from '../lib/storyArcs/cutsceneStaging';
+import {
+  isStoryCutsceneActive,
+  STORY_CUTSCENE_CHANGED_EVENT,
+} from '../lib/storyArcs/cutsceneStaging';
 import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
+
+const OUTDOOR_TEXT_WIDTH_CACHE_MAX = 256;
+const outdoorTextWidthCache = new Map<string, number>();
+
+function measureOutdoorTextWidthCached(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = outdoorTextWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const width = ctx.measureText(text).width;
+  if (outdoorTextWidthCache.size >= OUTDOOR_TEXT_WIDTH_CACHE_MAX) {
+    outdoorTextWidthCache.clear();
+  }
+  outdoorTextWidthCache.set(key, width);
+  return width;
+}
 import {
   PixelPortrait,
   PixelTypewriterText,
@@ -2005,9 +2023,13 @@ export function PixelOutdoorWorld({
 
   const resolveOutdoorStoryBeacon = (
     currentZone: OutdoorZone,
-    npcs: readonly TownNpcRuntime[]
+    npcs: readonly TownNpcRuntime[],
+    precomputedSpot?: ReturnType<typeof getActiveStoryGroundSpotForZone>
   ) => {
-    const activeSpot = getActiveStoryGroundSpotForZone(currentZone);
+    const activeSpot =
+      precomputedSpot !== undefined
+        ? precomputedSpot
+        : getActiveStoryGroundSpotForZone(currentZone);
     if (!activeSpot) return null;
     if (currentZone === 'yard' && activeSpot.node.targetNpcIds.includes('dongdong')) {
       const dongdongNpc = npcs.find((n) => n.id === 'dongdong');
@@ -2625,9 +2647,17 @@ export function PixelOutdoorWorld({
   // Unified 60fps movement + high-res 640x360 Terraria pixel render loop
   useEffect(() => {
     let raf = 0;
+    let mounted = true;
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
+    const scheduleNext = () => {
+      if (mounted && !document.hidden && !raf) {
+        raf = requestAnimationFrame(loop);
+      }
+    };
     const loop = (timeMs: number) => {
+      raf = 0;
+      if (!mounted || document.hidden) return;
       const dtMs = lastFrameMsRef.current ? Math.min(50, Math.max(0, timeMs - lastFrameMsRef.current)) : 16.67;
       lastFrameMsRef.current = timeMs;
 
@@ -2719,7 +2749,10 @@ export function PixelOutdoorWorld({
         }
       }
 
-      const yardStorySpotForNpc = s.zone === 'yard' ? getActiveStoryGroundSpotForZone('yard') : null;
+      const activeZoneStorySpot = !activeCutscene.active
+        ? getActiveStoryGroundSpotForZone(s.zone)
+        : null;
+      const yardStorySpotForNpc = s.zone === 'yard' ? activeZoneStorySpot : null;
       const skipButlerStoryPin =
         s.zone === 'yard' &&
         !activeCutscene.active &&
@@ -3032,7 +3065,8 @@ export function PixelOutdoorWorld({
         const shot = photo.begin(canvas);
         const baseCtx = shot?.ctx ?? canvas.getContext('2d');
         if (!baseCtx) {
-          raf = requestAnimationFrame(loop);
+          shot?.finish();
+          scheduleNext();
           return;
         }
         let ctx: CanvasRenderingContext2D = baseCtx;
@@ -3333,7 +3367,7 @@ export function PixelOutdoorWorld({
             },
           });
         }
-        if (!shot) {
+        if (!shot && isStoryCutsceneActive()) {
           const stageExtras = buildCutsceneStageEntities({
             colMap,
             playerX: av.x,
@@ -3364,8 +3398,10 @@ export function PixelOutdoorWorld({
           }
 
           // 2. Draw active Main Story ground spot (anchoring strictly on present story target NPC or cabin doorway — never over 阿东!)
-          const resolvedBeacon = resolveOutdoorStoryBeacon(s.zone, npcsRef.current);
-          if (resolvedBeacon && !activeCutscene.active) {
+          const resolvedBeacon = !activeCutscene.active
+            ? resolveOutdoorStoryBeacon(s.zone, npcsRef.current, activeZoneStorySpot)
+            : null;
+          if (resolvedBeacon) {
             const { spot: activeSpot, x: beaconX, y: beaconY, shortLabel: beaconLabel, npcNear: npcNearStorySpot } =
               resolvedBeacon;
             if (npcNearStorySpot) {
@@ -3396,7 +3432,7 @@ export function PixelOutdoorWorld({
               drawCanvasQuestBeacon(ctx, sx, sy - 68, tSec, gateReady);
               ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
               const tagText = gateReady ? `主线 · ${beaconLabel}` : `主线前置 · ${beaconLabel}`;
-              const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
+              const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, tagText)) + 12;
               const bx = Math.round(sx - tw / 2);
               const by = sy - 90;
               ctx.fillStyle = 'rgba(24, 14, 7, 0.86)';
@@ -3556,7 +3592,7 @@ export function PixelOutdoorWorld({
             const row = Math.floor(pop.plotIndex / 3);
             const cx = 243 + col * 78;
             const cy = Math.round(212 + row * 30 - prog * 18);
-            const tw = Math.ceil(ctx.measureText(pop.text).width);
+            const tw = Math.ceil(measureOutdoorTextWidthCached(ctx, pop.text));
             const bw = Math.max(34, tw + 8);
             const bh = 10;
             const bx = Math.round(cx - bw / 2);
@@ -3587,10 +3623,32 @@ export function PixelOutdoorWorld({
         shot?.finish();
       }
 
-      raf = requestAnimationFrame(loop);
+      scheduleNext();
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        lastFrameMsRef.current = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      raf = requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
   }, []);
 
   const handleSkyClick = (e: React.MouseEvent<SVGRectElement>) => {

@@ -1,6 +1,6 @@
 import type { SkyMode } from '../components/PixelCabinExterior';
 import type { TownSeason } from './townSeason';
-import { getEquippedTrainSkin, isRailwayUnlocked } from './anomalyTrainData';
+import { loadAnomalyTrainSave } from './anomalyTrainData';
 import type { HdSceneId } from './hdSceneBackdrop';
 import { drawModularSpriteBottom, getModularImage } from './modularHdSprites';
 import { SINGLE_HD_BBOXES } from './modularHdBboxes';
@@ -29,38 +29,44 @@ export interface CanonicalTrainVisuals {
   headlampRgbaNight: string;
 }
 
+const TRAIN_VISUALS_CURSED: Readonly<CanonicalTrainVisuals> = Object.freeze({
+  variant: 'k404_cursed',
+  loco: 'prop_k404_cursed_loco',
+  car: 'prop_k404_cursed_car',
+  steamColor: '#c084fc',
+  headlampRgbaDay: 'rgba(244, 63, 94, 0.16)',
+  headlampRgbaNight: 'rgba(244, 63, 94, 0.28)',
+});
+
+const TRAIN_VISUALS_EXPRESS: Readonly<CanonicalTrainVisuals> = Object.freeze({
+  variant: 'k404_express',
+  loco: 'prop_k404_train_loco',
+  car: 'prop_k404_train_car',
+  steamColor: '#e879f9',
+  headlampRgbaDay: 'rgba(56, 189, 248, 0.14)',
+  headlampRgbaNight: 'rgba(254, 240, 138, 0.26)',
+});
+
+const TRAIN_VISUALS_NORMAL: Readonly<CanonicalTrainVisuals> = Object.freeze({
+  variant: 'normal',
+  loco: 'prop_vintage_train_loco',
+  car: 'prop_vintage_train_car',
+  steamColor: '#f8fafc',
+  headlampRgbaDay: 'rgba(254, 240, 138, 0.12)',
+  headlampRgbaNight: 'rgba(254, 240, 138, 0.24)',
+});
+
 /** Single source of truth for train appearance across Forest Station, Seaside, Aurora & Maple! */
 export function resolveCanonicalTrainVisuals(skyMode: SkyMode): CanonicalTrainVisuals {
-  const cleared = isRailwayUnlocked();
-  const skin = getEquippedTrainSkin();
+  const save = loadAnomalyTrainSave();
+  const cleared = save.clearedTrueEnding;
   if (!cleared && skyMode === 'night') {
-    return {
-      variant: 'k404_cursed',
-      loco: 'prop_k404_cursed_loco',
-      car: 'prop_k404_cursed_car',
-      steamColor: '#c084fc',
-      headlampRgbaDay: 'rgba(244, 63, 94, 0.16)',
-      headlampRgbaNight: 'rgba(244, 63, 94, 0.28)',
-    };
+    return TRAIN_VISUALS_CURSED;
   }
-  if (cleared && skin === 'k404_express') {
-    return {
-      variant: 'k404_express',
-      loco: 'prop_k404_train_loco',
-      car: 'prop_k404_train_car',
-      steamColor: '#e879f9',
-      headlampRgbaDay: 'rgba(56, 189, 248, 0.14)',
-      headlampRgbaNight: 'rgba(254, 240, 138, 0.26)',
-    };
+  if (cleared && save.equippedTrainSkin === 'k404_express') {
+    return TRAIN_VISUALS_EXPRESS;
   }
-  return {
-    variant: 'normal',
-    loco: 'prop_vintage_train_loco',
-    car: 'prop_vintage_train_car',
-    steamColor: '#f8fafc',
-    headlampRgbaDay: 'rgba(254, 240, 138, 0.12)',
-    headlampRgbaNight: 'rgba(254, 240, 138, 0.24)',
-  };
+  return TRAIN_VISUALS_NORMAL;
 }
 
 /**

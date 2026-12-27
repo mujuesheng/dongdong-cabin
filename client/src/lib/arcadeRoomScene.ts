@@ -683,6 +683,14 @@ function drawFeaturedCabinetCrown(
 
 let cachedStaticBackdrop: HTMLCanvasElement | null = null;
 
+export function disposeArcadeRoomSceneCache(): void {
+  if (cachedStaticBackdrop) {
+    cachedStaticBackdrop.width = 0;
+    cachedStaticBackdrop.height = 0;
+    cachedStaticBackdrop = null;
+  }
+}
+
 function buildStaticArcadeBackdrop(): HTMLCanvasElement | null {
   const c = document.createElement('canvas');
   c.width = ARCADE_W;
@@ -2691,11 +2699,7 @@ export function renderArcadeHallScene(
       drawStationById(ctx, st, timeSec, hoveredId === st.id, featuredId === st.id, reducedMotion);
     }
   } else {
-    if (cachedStaticBackdrop) {
-      cachedStaticBackdrop.width = 0;
-      cachedStaticBackdrop.height = 0;
-      cachedStaticBackdrop = null;
-    }
+    disposeArcadeRoomSceneCache();
 
     // Live CRT floor reflection bands cast beneath back-wall cabinets on the HD backdrop
     drawBackWallFloorReflections(ctx, timeSec, reducedMotion);

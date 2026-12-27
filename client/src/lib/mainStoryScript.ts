@@ -40,7 +40,7 @@ import type {
 } from './storyArcs/types';
 import { loadCookingState } from './townCooking';
 import { addTownHoneyCoins, loadTownMeta } from './townEconomy';
-import { loadGameplayLoopState } from './townGameplayLoop';
+import { GAMEPLAY_LOOP_CHANGED_EVENT, loadGameplayLoopState } from './townGameplayLoop';
 import type { WorldZone } from './world';
 
 export type {
@@ -197,30 +197,77 @@ function createDefaultState(): MainStorySaveState {
 
 let cachedStoryRaw: string | null | undefined = undefined;
 let cachedStoryState: MainStorySaveState | null = null;
+let mainStoryCacheListenersBound = false;
+let suppressSelfStoryInvalidate = false;
+
+const ACTIVE_STORY_SPOT_CACHE_TTL_MS = 450;
+const activeStorySpotCache = new Map<
+  WorldZone,
+  { expiresAt: number; spot: ActiveStoryGroundSpot | null }
+>();
+
+function invalidateActiveStorySpotCache(): void {
+  activeStorySpotCache.clear();
+}
+
+function invalidateMainStoryCache(): void {
+  cachedStoryRaw = undefined;
+  cachedStoryState = null;
+  activeStorySpotCache.clear();
+}
+
+function ensureMainStoryCacheListeners(): void {
+  if (mainStoryCacheListenersBound || typeof window === 'undefined') return;
+  mainStoryCacheListenersBound = true;
+  window.addEventListener('storage', (ev: StorageEvent) => {
+    if (!ev.key || ev.key === MAIN_STORY_STORAGE_KEY) {
+      invalidateMainStoryCache();
+    } else {
+      invalidateActiveStorySpotCache();
+    }
+  });
+  window.addEventListener('furrytown:save-slot-changed', invalidateMainStoryCache);
+  window.addEventListener(MAIN_STORY_CHANGED_EVENT, () => {
+    if (suppressSelfStoryInvalidate) return;
+    invalidateMainStoryCache();
+  });
+  window.addEventListener(GAMEPLAY_LOOP_CHANGED_EVENT, invalidateActiveStorySpotCache);
+  window.addEventListener('dongdong:achievement-check', invalidateActiveStorySpotCache);
+  window.addEventListener('focus', invalidateActiveStorySpotCache);
+}
 
 export function loadMainStoryState(): MainStorySaveState {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createDefaultState();
     }
+    ensureMainStoryCacheListeners();
     const raw = window.localStorage.getItem(MAIN_STORY_STORAGE_KEY);
-    if (raw === cachedStoryRaw && cachedStoryState) {
+    if (cachedStoryState !== null && raw === cachedStoryRaw) {
       return cachedStoryState;
+    }
+    if (raw !== cachedStoryRaw) {
+      activeStorySpotCache.clear();
     }
     if (!raw) {
       const def = createDefaultState();
-      cachedStoryRaw = null;
+      cachedStoryRaw = raw;
       cachedStoryState = def;
       return def;
     }
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
-    if (!parsed || typeof parsed !== 'object') return createDefaultState();
+    if (!parsed || typeof parsed !== 'object') {
+      const def = createDefaultState();
+      cachedStoryRaw = raw;
+      cachedStoryState = def;
+      return def;
+    }
 
     // Graceful migration from legacy v1 schema if present
     if (parsed.version === 1) {
       const watchedActs = Array.isArray(parsed.watchedActs) ? parsed.watchedActs : [];
       const finaleUnlocked = Boolean(parsed.finaleTitleUnlocked) || watchedActs.includes(5);
-      return {
+      const migrated: MainStorySaveState = {
         version: 2,
         completedNodeIds: watchedActs.includes(0) ? ['q01_1'] : [],
         rewardedNodeIds: [],
@@ -236,6 +283,9 @@ export function loadMainStoryState(): MainStorySaveState {
         lastUpdatedAt:
           typeof parsed.lastWatchedAt === 'number' ? parsed.lastWatchedAt : 0,
       };
+      cachedStoryRaw = raw;
+      cachedStoryState = migrated;
+      return migrated;
     }
 
     const completedNodeIds = Array.isArray(parsed.completedNodeIds)
@@ -403,9 +453,15 @@ function saveMainStoryState(next: MainStorySaveState): boolean {
     if (typeof window !== 'undefined' && window.localStorage) {
       const serialized = JSON.stringify(next);
       window.localStorage.setItem(MAIN_STORY_STORAGE_KEY, serialized);
+      invalidateMainStoryCache();
       cachedStoryRaw = serialized;
       cachedStoryState = next;
-      window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+      suppressSelfStoryInvalidate = true;
+      try {
+        window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT, { detail: next }));
+      } finally {
+        suppressSelfStoryInvalidate = false;
+      }
       return true;
     }
     return false;
@@ -506,9 +562,32 @@ export function recordStoryChoiceOutcome(
     nextClues.push(choice.unlockClue);
   }
 
+  const nextChoices: Record<string, string> = { ...cur.choices };
   const nextStance = { ...cur.stance };
   const nextTrust = { ...cur.characterTrust };
   if (!alreadyRecorded) {
+    // Replace any previously recorded mutually exclusive sibling choice on the same beat
+    // so replaying an act with a different option never double-counts stance/trust deltas.
+    if (matchingBeat?.choices) {
+      for (const sibling of matchingBeat.choices) {
+        if (sibling.id === choice.id) continue;
+        const siblingKey = `${nodeId}:${sibling.id}`;
+        if (nextChoices[siblingKey] === sibling.id) {
+          if (sibling.stanceDelta?.truth) {
+            nextStance.truth = Math.max(0, nextStance.truth - sibling.stanceDelta.truth);
+          }
+          if (sibling.stanceDelta?.shelter) {
+            nextStance.shelter = Math.max(0, nextStance.shelter - sibling.stanceDelta.shelter);
+          }
+          if (sibling.trustDelta) {
+            for (const [charId, delta] of Object.entries(sibling.trustDelta)) {
+              nextTrust[charId] = (nextTrust[charId] ?? 0) - delta;
+            }
+          }
+          delete nextChoices[siblingKey];
+        }
+      }
+    }
     if (choice.stanceDelta?.truth) nextStance.truth += choice.stanceDelta.truth;
     if (choice.stanceDelta?.shelter) nextStance.shelter += choice.stanceDelta.shelter;
     if (choice.trustDelta) {
@@ -517,14 +596,12 @@ export function recordStoryChoiceOutcome(
       }
     }
   }
+  nextChoices[nodeId] = choice.id;
+  nextChoices[choiceRecordKey] = choice.id;
 
   const nextState: MainStorySaveState = {
     ...cur,
-    choices: {
-      ...cur.choices,
-      [nodeId]: choice.id,
-      [choiceRecordKey]: choice.id,
-    },
+    choices: nextChoices,
     storyFlags: Array.from(nextFlags),
     unlockedEndings: Array.from(nextUnlockedEndings),
     activeEnding: nextActiveEnding,
@@ -972,21 +1049,57 @@ export interface ActiveStoryGroundSpot {
   readonly gateSatisfied: boolean;
 }
 
+const STORY_SPOT_TEXT_WIDTH_CACHE_MAX = 128;
+const storySpotTextWidthCache = new Map<string, number>();
+
+function measureStorySpotTextWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = storySpotTextWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const width = ctx.measureText(text).width;
+  if (storySpotTextWidthCache.size >= STORY_SPOT_TEXT_WIDTH_CACHE_MAX) {
+    const oldestKey = storySpotTextWidthCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      storySpotTextWidthCache.delete(oldestKey);
+    }
+  }
+  storySpotTextWidthCache.set(key, width);
+  return width;
+}
+
 export function getActiveStoryGroundSpotForZone(
   zone: WorldZone,
   state?: MainStorySaveState,
 ): ActiveStoryGroundSpot | null {
+  if (!state) {
+    ensureMainStoryCacheListeners();
+    const now = Date.now();
+    const cached = activeStorySpotCache.get(zone);
+    if (cached && now < cached.expiresAt) {
+      return cached.spot;
+    }
+  }
   const active = getCurrentActiveStoryNode(state);
-  if (!active || active.targetZone !== zone) return null;
-  const spot = STORY_NODE_WORLD_SPOTS[active.id];
-  if (!spot) return null;
-  return {
-    node: active,
-    x: spot.x,
-    y: spot.y,
-    shortLabel: spot.shortLabel,
-    gateSatisfied: isStoryNodeGateSatisfied(active),
-  };
+  let result: ActiveStoryGroundSpot | null = null;
+  if (active && active.targetZone === zone) {
+    const spot = STORY_NODE_WORLD_SPOTS[active.id];
+    if (spot) {
+      result = {
+        node: active,
+        x: spot.x,
+        y: spot.y,
+        shortLabel: spot.shortLabel,
+        gateSatisfied: isStoryNodeGateSatisfied(active),
+      };
+    }
+  }
+  if (!state) {
+    activeStorySpotCache.set(zone, {
+      expiresAt: Date.now() + ACTIVE_STORY_SPOT_CACHE_TTL_MS,
+      spot: result,
+    });
+  }
+  return result;
 }
 
 /**
@@ -1037,7 +1150,7 @@ export function drawCanvasStorySpot(
   // Crisp 1-line floating label pill above the beacon
   ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
   const tagText = gateReady ? `主线 · ${label}` : `主线前置 · ${label}`;
-  const tw = Math.ceil(ctx.measureText(tagText).width) + 12;
+  const tw = Math.ceil(measureStorySpotTextWidth(ctx, tagText)) + 12;
   const bx = Math.round(x - tw / 2);
   const by = y - 72;
   ctx.fillStyle = hovered ? 'rgba(59, 30, 10, 0.96)' : 'rgba(24, 14, 7, 0.86)';
@@ -1246,7 +1359,7 @@ export function getMainStoryFriendLine(
       dongdong: `${safeName}，我刚才终于把脚迈出森林车站的铁栏杆外了——风吹在耳朵上一点也不刺痛！下次咱们一起坐 K404 去海滨看日出吧！`,
       cuicuisha: `星穹归航守望者 ${safeName}！404 现在意味着「四海零距离」啦，再也不用担心东东一个人偷偷躲在小屋里扛事了！`,
       mingsu: `七年来第一次，五座外域的风同时吹进了福瑞绒谷。谢谢你，${safeName}，让所有人的名字都被留在了星图上。`,
-      xiaoyu: `五枚星穹锚点现在正稳稳替小镇分担共鸣，${safeName}。随时可以去手账里重温我们走过的三十六幕归航纪事。`,
+      xiaoyu: `104.2MHz 强制屏蔽已经永久停机，六境见证下的密封档案正按大家各自的步调拆阅，${safeName}。随时可以去手账里重温我们走过的三十六幕纪事。`,
       lingxun: `七年的誓约终于卸下了。${safeName}，如果以后再有新的异象敢靠近福瑞小镇，我的刀依然第一个出鞘。`,
       ramian: `从海滨、珊瑚岛、赤枫镇到极光雪镇，大家全都坐着星轨专列来吃面啦！${safeName}，你和东东的专属双人座永远留着。`,
       rf_cui: `示波器上的 104.2MHz 和 404 节拍已经彻底合弦。${safeName}，这趟旅程本身，就是给小镇最好的奇迹。`,
@@ -1304,7 +1417,7 @@ export function getMainStoryFriendLine(
         cuicuisha: `东东那个大笨蛋！！${safeName}，带上 104.2MHz 校准核心跟我冲进 404 动物园，哪怕硬拽也要把他拉回阳光底下！`,
         lingxun: `七年前我没拦住他，今晚绝不会放手第二次。${safeName}，全员都已经就位了，一起终结 404 静默潮汐！`,
         xiaoyu: `五大地区的星穹锚点已经全部就绪，只差最后一步把东东从 404 动物园与地底深渊里带回来。我们并肩上吧，${safeName}！`,
-        rf_cui: `全境频段已经锁定，只要打破 404 午夜动物园的矛盾守则并净炼深渊回响，就能彻底解开东东脚上的活体锚钉！`,
+        rf_cui: `104.2MHz 反相消音母带已经就绪，只要穿过 404 午夜动物园赶到蓝鲸馆主控台，就能在第七条合闸前安全终止第 404 号协议！`,
       };
       return lines[friendId] ?? null;
     }

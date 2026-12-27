@@ -3309,6 +3309,35 @@ function drawPopups(ctx: CanvasRenderingContext2D, popups: LyingFlatPopup[]) {
   }
 }
 
+const atmosphereGradCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+const MAX_ATMOSPHERE_GRAD_ENTRIES = 12;
+
+function getAtmosphereGradMap(ctx: CanvasRenderingContext2D): Map<string, CanvasGradient> {
+  let map = atmosphereGradCache.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    atmosphereGradCache.set(ctx, map);
+  }
+  return map;
+}
+
+function setBoundedAtmosphereGrad(
+  map: Map<string, CanvasGradient>,
+  key: string,
+  grad: CanvasGradient
+): void {
+  if (map.size >= MAX_ATMOSPHERE_GRAD_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, grad);
+}
+
 function drawAtmosphereVignette(
   ctx: CanvasRenderingContext2D,
   viewW: number,
@@ -3316,29 +3345,43 @@ function drawAtmosphereVignette(
   dawnProgress: number
 ) {
   const dawn = Math.max(0, Math.min(1, dawnProgress));
-  const nightDarkness = 0.42 * (1 - dawn * 0.65);
+  const dawnBucket = Math.round(dawn * 50);
+  const quantizedDawn = dawnBucket / 50;
+  const nightDarkness = 0.42 * (1 - quantizedDawn * 0.65);
+
+  const gradMap = getAtmosphereGradMap(ctx);
 
   // Radial haunted vignette around screen edges
-  const grad = ctx.createRadialGradient(
-    viewW / 2,
-    viewH / 2,
-    Math.min(viewW, viewH) * 0.34,
-    viewW / 2,
-    viewH / 2,
-    Math.max(viewW, viewH) * 0.72
-  );
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(1, `rgba(8, 6, 22, ${nightDarkness.toFixed(2)})`);
+  const vigKey = `vig:${viewW}:${viewH}:${dawnBucket}`;
+  let grad = gradMap.get(vigKey);
+  if (!grad) {
+    grad = ctx.createRadialGradient(
+      viewW / 2,
+      viewH / 2,
+      Math.min(viewW, viewH) * 0.34,
+      viewW / 2,
+      viewH / 2,
+      Math.max(viewW, viewH) * 0.72
+    );
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, `rgba(8, 6, 22, ${nightDarkness.toFixed(2)})`);
+    setBoundedAtmosphereGrad(gradMap, vigKey, grad);
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, viewW, viewH);
 
   // Subtle golden-rose dawn sky glow creeping in as dawnProgress -> 1
   if (dawn > 0.35) {
-    const dawnAlpha = ((dawn - 0.35) / 0.65) * 0.22;
-    const sky = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
-    sky.addColorStop(0, `rgba(251, 191, 36, ${dawnAlpha.toFixed(2)})`);
-    sky.addColorStop(0.55, `rgba(244, 114, 182, ${(dawnAlpha * 0.45).toFixed(2)})`);
-    sky.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    const skyKey = `sky:${viewW}:${viewH}:${dawnBucket}`;
+    let sky = gradMap.get(skyKey);
+    if (!sky) {
+      const dawnAlpha = Math.max(0, ((quantizedDawn - 0.35) / 0.65) * 0.22);
+      sky = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
+      sky.addColorStop(0, `rgba(251, 191, 36, ${dawnAlpha.toFixed(2)})`);
+      sky.addColorStop(0.55, `rgba(244, 114, 182, ${(dawnAlpha * 0.45).toFixed(2)})`);
+      sky.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      setBoundedAtmosphereGrad(gradMap, skyKey, sky);
+    }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, viewW, viewH * 0.45);
   }

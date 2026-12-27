@@ -3057,14 +3057,26 @@ export function GachaViewer3DModal({
                   return (
                     <div
                       key={set.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => {
                         if (focusTargetId) {
                           soundEngine.playClick();
                           setSelectedId(focusTargetId);
                         }
                       }}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+                          e.preventDefault();
+                          if (focusTargetId) {
+                            soundEngine.playClick();
+                            setSelectedId(focusTargetId);
+                          }
+                        }
+                      }}
                       title={`${set.title}：${set.subtitle}`}
-                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition ${
+                      className={`flex cursor-pointer flex-col justify-between gap-1 border-2 px-2 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
                         claimable
                           ? 'border-amber-300 bg-[#2a1f3f] shadow-[inset_0_1px_0_rgba(253,224,71,0.3)]'
                           : claimed

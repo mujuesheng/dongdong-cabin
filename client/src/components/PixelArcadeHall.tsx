@@ -16,6 +16,7 @@ import {
   ARCADE_STATIONS,
   ARCADE_TROPHY_KIOSK_STATION,
   ARCADE_W,
+  disposeArcadeRoomSceneCache,
   getDailyFeaturedArcadeStationId,
   renderArcadeHallScene,
   type ArcadeDepthLayer,
@@ -49,6 +50,7 @@ import {
 } from '../lib/townGameplayLoop';
 import { soundEngine } from '../lib/sound';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
+import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
 import { worldBgmEngine, type WorldBgmStatus } from '../lib/worldBgm';
 import { EDITION } from '../lib/editionConfig';
 
@@ -734,7 +736,7 @@ export function PixelArcadeHall({
         const hasExternalDialog =
           typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            hasVisibleDialog('[data-arcade-inline-dialog]'));
+            hasCachedVisibleDialog({ excludeSelector: '[data-arcade-inline-dialog]' }));
         if (hasExternalDialog) {
           clearGamepadDirs();
           return;
@@ -815,10 +817,19 @@ export function PixelArcadeHall({
   // Main 60fps-normalized Arcade Hall Render + RPG Movement + Companion Pet AI Loop
   useEffect(() => {
     let raf = 0;
+    let mounted = true;
     let lastNearbyCheck = 0;
     let lastTimeMs = performance.now();
 
+    const scheduleNext = () => {
+      if (mounted && !document.hidden && !raf) {
+        raf = window.requestAnimationFrame(loop);
+      }
+    };
+
     const loop = (timeMs: number) => {
+      raf = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000));
       lastTimeMs = timeMs;
       const frameScale = dt * 60;
@@ -833,7 +844,7 @@ export function PixelArcadeHall({
         s.moreMenuOpen ||
         (typeof document !== 'undefined' &&
           (document.documentElement.dataset.titleScreenOpen === 'true' ||
-            hasVisibleDialog('[data-arcade-inline-dialog="picker"]')));
+            hasCachedVisibleDialog({ excludeSelector: '[data-arcade-inline-dialog="picker"]' })));
 
       if (overlayLocked) {
         if (keys.size > 0) keys.clear();
@@ -1014,7 +1025,7 @@ export function PixelArcadeHall({
         const ctx = shot?.ctx ?? canvas.getContext('2d');
         if (!ctx) {
           shot?.finish();
-          raf = window.requestAnimationFrame(loop);
+          scheduleNext();
           return;
         }
         const avLayer = getDepthLayerForY(av.y);
@@ -1106,11 +1117,35 @@ export function PixelArcadeHall({
         shot?.finish();
       }
 
-      raf = window.requestAnimationFrame(loop);
+      scheduleNext();
     };
 
-    raf = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(raf);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (raf) {
+          window.cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        lastTimeMs = performance.now();
+        raf = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      raf = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (raf) {
+        window.cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      disposeArcadeRoomSceneCache();
+    };
   }, []);
 
   const handleFloorClick = (e: React.MouseEvent<SVGRectElement>) => {

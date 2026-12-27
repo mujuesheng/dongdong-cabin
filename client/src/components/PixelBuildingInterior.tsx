@@ -1555,11 +1555,14 @@ export function PixelBuildingInterior({
   // Main 60fps Koi-Density Native 1280×720 Render & Physics Loop
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let lastTs = performance.now();
     let nearAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1752,11 +1755,36 @@ export function PixelBuildingInterior({
         }
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   // Click-to-walk on room floor + pat companion pet

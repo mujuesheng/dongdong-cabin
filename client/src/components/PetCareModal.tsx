@@ -1389,9 +1389,20 @@ export function PetCareModal({
                     ref={canvasRef}
                     width={220}
                     height={160}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`摸摸${pet.name}贴贴互动`}
                     onClick={handleCanvasPat}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+                        e.preventDefault();
+                        if (!e.repeat) {
+                          handleCanvasPat();
+                        }
+                      }
+                    }}
                     title="点击摸摸萌宠互动"
-                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
+                    className="pixel-art block h-[116px] w-[160px] max-w-full cursor-pointer border-2 border-[#2a170b] bg-[#6c3f21] shadow-[3px_3px_0_0_rgba(42,23,11,0.45)] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f59e0b] focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100 md:h-[130px] md:w-[180px] [[data-px-fullscreen=true]_&]:lg:h-[192px] [[data-px-fullscreen=true]_&]:lg:w-[264px]"
                   />
                   <span className="px-plate pointer-events-none absolute top-1.5 left-1.5 px-1.5 py-0.5 text-[10px] tabular-nums">
                     Lv.{levelInfo.level}

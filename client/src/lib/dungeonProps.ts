@@ -2137,6 +2137,70 @@ export function drawRoomProp(
 // ============================================================================
 // 4. Screen-Space Atmospheric Lighting, Vignette & Foreground Motes (0..640 x 0..360)
 // ============================================================================
+const edgeVignetteGradCache = new WeakMap<
+  CanvasRenderingContext2D,
+  Map<string, CanvasGradient>
+>();
+
+function getCachedEdgeVignetteGradients(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number
+): {
+  topGrad: CanvasGradient;
+  botGrad: CanvasGradient;
+  leftGrad: CanvasGradient;
+  rightGrad: CanvasGradient;
+} {
+  let ctxMap = edgeVignetteGradCache.get(ctx);
+  if (!ctxMap) {
+    ctxMap = new Map<string, CanvasGradient>();
+    edgeVignetteGradCache.set(ctx, ctxMap);
+  }
+  const topKey = 'top:54';
+  const botKey = `bot:${H}`;
+  const leftKey = 'left:62';
+  const rightKey = `right:${W}`;
+
+  if (ctxMap.size > 24 && (!ctxMap.has(botKey) || !ctxMap.has(rightKey))) {
+    ctxMap.clear();
+  }
+
+  let topGrad = ctxMap.get(topKey);
+  if (!topGrad) {
+    topGrad = ctx.createLinearGradient(0, 0, 0, 54);
+    topGrad.addColorStop(0, 'rgba(5, 7, 15, 0.26)');
+    topGrad.addColorStop(1, 'rgba(5, 7, 15, 0)');
+    ctxMap.set(topKey, topGrad);
+  }
+
+  let botGrad = ctxMap.get(botKey);
+  if (!botGrad) {
+    botGrad = ctx.createLinearGradient(0, H - 56, 0, H);
+    botGrad.addColorStop(0, 'rgba(5, 7, 15, 0)');
+    botGrad.addColorStop(1, 'rgba(5, 7, 15, 0.28)');
+    ctxMap.set(botKey, botGrad);
+  }
+
+  let leftGrad = ctxMap.get(leftKey);
+  if (!leftGrad) {
+    leftGrad = ctx.createLinearGradient(0, 0, 62, 0);
+    leftGrad.addColorStop(0, 'rgba(5, 7, 15, 0.24)');
+    leftGrad.addColorStop(1, 'rgba(5, 7, 15, 0)');
+    ctxMap.set(leftKey, leftGrad);
+  }
+
+  let rightGrad = ctxMap.get(rightKey);
+  if (!rightGrad) {
+    rightGrad = ctx.createLinearGradient(W - 62, 0, W, 0);
+    rightGrad.addColorStop(0, 'rgba(5, 7, 15, 0)');
+    rightGrad.addColorStop(1, 'rgba(5, 7, 15, 0.24)');
+    ctxMap.set(rightKey, rightGrad);
+  }
+
+  return { topGrad, botGrad, leftGrad, rightGrad };
+}
+
 export function drawRoomAtmosphere(
   ctx: CanvasRenderingContext2D,
   room: RoguelikeRoomDef,
@@ -2186,27 +2250,16 @@ export function drawRoomAtmosphere(
   ctx.globalAlpha = 1;
 
   // 2. Subtle Edge Vignette (gentle framing so combat & platforming stay crystal-clear)
-  const topGrad = ctx.createLinearGradient(0, 0, 0, 54);
-  topGrad.addColorStop(0, 'rgba(5, 7, 15, 0.26)');
-  topGrad.addColorStop(1, 'rgba(5, 7, 15, 0)');
+  const { topGrad, botGrad, leftGrad, rightGrad } = getCachedEdgeVignetteGradients(ctx, W, H);
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, W, 54);
 
-  const botGrad = ctx.createLinearGradient(0, H - 56, 0, H);
-  botGrad.addColorStop(0, 'rgba(5, 7, 15, 0)');
-  botGrad.addColorStop(1, 'rgba(5, 7, 15, 0.28)');
   ctx.fillStyle = botGrad;
   ctx.fillRect(0, H - 56, W, 56);
 
-  const leftGrad = ctx.createLinearGradient(0, 0, 62, 0);
-  leftGrad.addColorStop(0, 'rgba(5, 7, 15, 0.24)');
-  leftGrad.addColorStop(1, 'rgba(5, 7, 15, 0)');
   ctx.fillStyle = leftGrad;
   ctx.fillRect(0, 0, 62, H);
 
-  const rightGrad = ctx.createLinearGradient(W - 62, 0, W, 0);
-  rightGrad.addColorStop(0, 'rgba(5, 7, 15, 0)');
-  rightGrad.addColorStop(1, 'rgba(5, 7, 15, 0.24)');
   ctx.fillStyle = rightGrad;
   ctx.fillRect(W - 62, 0, 62, H);
 

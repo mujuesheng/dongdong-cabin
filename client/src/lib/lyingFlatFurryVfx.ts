@@ -652,6 +652,7 @@ export function drawHiResFurryProjectile(
 // ===========================================================================
 
 let cachedLightCanvas: HTMLCanvasElement | null = null;
+let cachedUnitRadialLightCanvas: HTMLCanvasElement | null = null;
 
 export function clearLyingFlatLightCanvas(): void {
   if (cachedLightCanvas) {
@@ -659,6 +660,32 @@ export function clearLyingFlatLightCanvas(): void {
     cachedLightCanvas.height = 0;
     cachedLightCanvas = null;
   }
+  if (cachedUnitRadialLightCanvas) {
+    cachedUnitRadialLightCanvas.width = 0;
+    cachedUnitRadialLightCanvas.height = 0;
+    cachedUnitRadialLightCanvas = null;
+  }
+}
+
+function getUnitRadialLightCanvas(): HTMLCanvasElement {
+  if (!cachedUnitRadialLightCanvas) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const uctx = c.getContext('2d');
+    if (uctx) {
+      const g = uctx.createRadialGradient(64, 64, 10, 64, 64, 64);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.6, 'rgba(0,0,0,0.62)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      uctx.fillStyle = g;
+      uctx.beginPath();
+      uctx.arc(64, 64, 64, 0, Math.PI * 2);
+      uctx.fill();
+    }
+    cachedUnitRadialLightCanvas = c;
+  }
+  return cachedUnitRadialLightCanvas;
 }
 
 function getLightCanvas(w: number, h: number): HTMLCanvasElement {
@@ -761,15 +788,14 @@ export function drawDormDarknessAndFlashlights(
 
   lctx.globalCompositeOperation = 'destination-out';
 
-  const punchRadial = (wx: number, wy: number, rInner: number, rOuter: number, strength = 1) => {
-    const g = lctx.createRadialGradient(wx, wy, rInner, wx, wy, rOuter);
-    g.addColorStop(0, `rgba(0,0,0,${strength.toFixed(2)})`);
-    g.addColorStop(0.6, `rgba(0,0,0,${(strength * 0.62).toFixed(2)})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    lctx.fillStyle = g;
-    lctx.beginPath();
-    lctx.arc(wx, wy, rOuter, 0, Math.PI * 2);
-    lctx.fill();
+  const unitRadial = getUnitRadialLightCanvas();
+  const punchRadial = (wx: number, wy: number, _rInner: number, rOuter: number, strength = 1) => {
+    const clampedStrength = Math.max(0, Math.min(1, strength));
+    if (clampedStrength <= 0 || rOuter <= 0) return;
+    lctx.save();
+    lctx.globalAlpha = clampedStrength;
+    lctx.drawImage(unitRadial, wx - rOuter, wy - rOuter, rOuter * 2, rOuter * 2);
+    lctx.restore();
   };
 
   const punchFlashlightCone = (

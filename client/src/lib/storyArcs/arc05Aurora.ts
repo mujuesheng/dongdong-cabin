@@ -1329,6 +1329,17 @@ export const ARC_05_AURORA: StoryRegionArcDef = {
           text: '你刚才在门前说的话我一个字都没忘，{player}。等这盘母带把东东平安救下来，我就把七年的全部原始档案贴上镇中心公告栏，该领什么罚，我一分不躲。',
         },
         {
+          id: 'q05_6_b03_default',
+          speakerId: 'rf_cui',
+          speakerName: '崔铭哲',
+          speakerTitle: 'RF 魔导屋馆长',
+          expression: 'neutral',
+          backdropOverride: 'outer_aurora.webp',
+          mood: 'warm',
+          excludeFlags: ['aurora_forgave_rfcui', 'aurora_condemned_rfcui'],
+          text: '这盘母带是我这七年唯一做对的一件事，{player}。等回谷后把东东平安救下来，七年的全部原始档案我也会一并摊在台面上，绝不再躲。',
+        },
+        {
           id: 'q05_6_b04',
           speakerId: 'shuangtang',
           speakerName: '霜糖',

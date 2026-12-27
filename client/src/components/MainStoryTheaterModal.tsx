@@ -288,6 +288,30 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
 
   const finished = completionResult !== null;
   const isGrandFinale = node.id === 'q06_6';
+  const hasMadeFinaleEndingChoice = Boolean(
+    chosenId &&
+      (chosenId === 'q06_6_end_truth' ||
+        chosenId === 'q06_6_end_shelter' ||
+        chosenId === 'q06_6_end_true'),
+  );
+  const skipBlockedForFinale = isGrandFinale && !hasMadeFinaleEndingChoice;
+  const eligibleBeatIndices = useMemo(() => {
+    const state = loadMainStoryState();
+    const indices: number[] = [];
+    for (let i = 0; i < node.beats.length; i++) {
+      if (matchesStoryBeatFlags(node.beats[i], state)) {
+        indices.push(i);
+      }
+    }
+    return indices;
+  }, [node.beats, beatIndex, chosenId, activeReply]);
+  const totalEligibleBeats = Math.max(1, eligibleBeatIndices.length);
+  const currentEligiblePosition = useMemo(() => {
+    const exactIdx = eligibleBeatIndices.indexOf(beatIndex);
+    if (exactIdx >= 0) return exactIdx + 1;
+    const passed = eligibleBeatIndices.filter((idx) => idx <= beatIndex).length;
+    return Math.max(1, Math.min(totalEligibleBeats, passed || 1));
+  }, [eligibleBeatIndices, beatIndex, totalEligibleBeats]);
   const puzzleTriggerIndex = node.puzzle
     ? (node.puzzleTriggerBeatIndex ?? Math.max(1, Math.floor(node.beats.length * 0.55)))
     : -1;
@@ -381,6 +405,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
     };
     for (const beat of node.beats) {
       add(beat.speakerId, beat.speakerName);
+      add(beat.coStarId, beat.coStarName);
       if (beat.choices) {
         for (const ch of beat.choices) {
           add(ch.replySpeakerId, ch.replySpeakerName);
@@ -559,10 +584,10 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
   );
 
   const handleSkipClick = useCallback(() => {
-    if (finished || completedRef.current) return;
+    if (finished || completedRef.current || skipBlockedForFinale) return;
     soundEngine.playClick();
     finalizeNode();
-  }, [finished, finalizeNode]);
+  }, [finished, skipBlockedForFinale, finalizeNode]);
 
   const handleSelectChoice = useCallback(
     (choice: StoryChoice) => {
@@ -936,7 +961,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         )}
         {!finished && (
           <span className="shrink-0 font-mono text-[10px] font-bold text-[#fde68a] tabular-nums">
-            第 {beatIndex + 1}/{node.beats.length} 句
+            第 {currentEligiblePosition}/{totalEligibleBeats} 句
           </span>
         )}
         {!finished && !puzzleOpen && (
@@ -1005,6 +1030,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
         {!finished && (
           <button
             type="button"
+            disabled={skipBlockedForFinale}
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -1012,13 +1038,19 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
               e.currentTarget.blur();
               handleSkipClick();
             }}
-            aria-label="跳过本幕剧情并结算"
-            title={
-              wasNodeCompleted
-                ? '跳过本幕重温并结算'
-                : '跳过本幕剧情并直接结算奖励'
+            aria-label={
+              skipBlockedForFinale
+                ? '请先完成终章三结局抉择后再跳过'
+                : '跳过本幕剧情并结算'
             }
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] transition-colors hover:bg-[#462410]"
+            title={
+              skipBlockedForFinale
+                ? '请先完成终章三结局抉择后再跳过'
+                : wasNodeCompleted
+                  ? '跳过本幕重温并结算'
+                  : '跳过本幕剧情并直接结算奖励'
+            }
+            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap border border-[#c88e52] bg-[#2a170b] px-1.5 py-0.5 text-[10px] font-black text-[#fde68a] transition-colors hover:bg-[#462410] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-[#2a170b]"
           >
             <PixelUiIcon name="play" size={9} />
             <span>跳过</span>
@@ -1133,7 +1165,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                     ? `谢谢你，${playerName || '新旅人'}！七年恒温温室结界已撤除，真实的海风与外域航线重返福瑞绒谷——${finaleEndingMeta?.quote ?? '「真相或许带刺，但这座小镇经得起天亮。」'}`
                     : resolvedFinaleEnding === 'ending_eternal_shelter'
                       ? `谢谢你，${playerName || '新旅人'}！五座外域节点已共同分担庇护负荷，为所爱之人守住安稳灯火——${finaleEndingMeta?.quote ?? '「东东不再孤军奋战——这是我们用温柔换来的喘息之年。」'}`
-                      : `谢谢你，${playerName || '新旅人'}！五枚星穹锚点全频共振，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
+                      : `谢谢你，${playerName || '新旅人'}！104.2MHz 强制屏蔽已永久停机，六境见证下的三十七份密封档案归还居民自决，东东终于自由跨出绒谷边界，「404」从此意味着四海零距离、四季常相见。`
                   : node.synopsis}
               </p>
 
@@ -1339,6 +1371,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 speakerId={activeSpeakerId ?? undefined}
                 speakerName={activeSpeakerName}
                 dialogueText={formattedText}
+                expression={activeExpression}
                 typedLength={shownCount}
                 isNarrator={isNarratorBeat}
                 size="sm"
@@ -1493,6 +1526,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                 speakerId={activeSpeakerId ?? undefined}
                 speakerName={activeSpeakerName}
                 dialogueText={formattedText}
+                expression={activeExpression}
                 typedLength={shownCount}
                 isNarrator={isNarratorBeat}
                 size="sm"
@@ -1506,7 +1540,7 @@ export const MainStoryTheaterModal: React.FC<MainStoryTheaterModalProps> = ({
                       {activeSpeakerTitle ? ` · ${activeSpeakerTitle}` : ''}
                     </span>
                     <span className="shrink-0 font-mono text-[10px] font-bold text-amber-200/80 tabular-nums">
-                      第 {beatIndex + 1}/{node.beats.length} 句
+                      第 {currentEligiblePosition}/{totalEligibleBeats} 句
                     </span>
                   </div>
                   <span className="shrink-0 text-[10px] text-amber-200/75 tabular-nums">

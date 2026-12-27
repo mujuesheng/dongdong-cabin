@@ -1267,11 +1267,14 @@ export function PixelMapleTown({
   // Main 60fps Maple Lantern Town canvas loop (1280x720 native HiDPI pixel art)
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1643,28 +1646,30 @@ export function PixelMapleTown({
             });
           }
 
-          const mapleExisting = [
-            { id: 'npc_fox_miko', x: 520, y: 272 },
-            { id: 'npc_raccoon', x: 418, y: 268 },
-            { id: 'taiyaki', x: 162, y: 274 },
-            ...MAPLE_CAMEOS.filter((c) => isMapleCameoVisible(c, characterRef.current.species)).map((c) => ({
-              id: c.altSpecies && characterRef.current.species === c.species ? c.altSpecies : c.species,
-              x: c.x,
-              y: c.y,
-            })),
-          ];
-          for (const extra of buildCutsceneStageEntities({
-            colMap: MAPLE_COLLISION,
-            playerX: av.x,
-            playerY: av.y,
-            playerSpecies: characterRef.current.species,
-            existingActors: mapleExisting,
-            timeMs: now,
-          })) {
-            drawables.push({
-              y: extra.y,
-              draw: () => extra.draw(ctx),
-            });
+          if (activeCutscene.active) {
+            const mapleExisting = [
+              { id: 'npc_fox_miko', x: 520, y: 272 },
+              { id: 'npc_raccoon', x: 418, y: 268 },
+              { id: 'taiyaki', x: 162, y: 274 },
+              ...MAPLE_CAMEOS.filter((c) => isMapleCameoVisible(c, characterRef.current.species)).map((c) => ({
+                id: c.altSpecies && characterRef.current.species === c.species ? c.altSpecies : c.species,
+                x: c.x,
+                y: c.y,
+              })),
+            ];
+            for (const extra of buildCutsceneStageEntities({
+              colMap: MAPLE_COLLISION,
+              playerX: av.x,
+              playerY: av.y,
+              playerSpecies: characterRef.current.species,
+              existingActors: mapleExisting,
+              timeMs: now,
+            })) {
+              drawables.push({
+                y: extra.y,
+                draw: () => extra.draw(ctx),
+              });
+            }
           }
 
           drawables.sort((a, b) => a.y - b.y);
@@ -1685,11 +1690,36 @@ export function PixelMapleTown({
         }
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   // Ground click-to-walk + pet patting + automatic stand-up

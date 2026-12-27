@@ -1349,10 +1349,13 @@ export function PixelStoryLandmarkHub({
   // Main 60fps Koi-Density Story Plaza Canvas Loop
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
@@ -1617,11 +1620,36 @@ export function PixelStoryLandmarkHub({
         }
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   // Ground click-to-walk & pet pat handler
@@ -3627,6 +3655,7 @@ export function PixelStoryLandmarkHub({
             className="fixed inset-0 z-[70] bg-black"
           >
             <StoryTheaterGame
+              key={LANDMARK_STORY_BOOKS[landmark].id}
               book={LANDMARK_STORY_BOOKS[landmark]}
               onExit={() => {
                 setTheaterOpen(false);

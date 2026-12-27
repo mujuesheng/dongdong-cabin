@@ -86,6 +86,16 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
           text: '临行前你跟东东说，要是外头实在烂透了，就只带一颗海螺回去。……可你瞧这港口死气沉沉的样子，光靠一颗海螺，真能捂住七年前的腥气吗？',
         },
         {
+          id: 'q02_1_b03_default',
+          speakerId: 'cuicuisha',
+          speakerName: '脆脆鲨',
+          speakerTitle: '同行伙伴',
+          expression: 'serious',
+          mood: 'sorrow',
+          excludeFlags: ['promised_truth_to_dongdong', 'promised_shell_to_dongdong'],
+          text: '刚走出绒谷踩上这片码头我就觉得，外头的烂账恐怕比咱们想的还要难看。先打听清楚，不管查出什么，咱们再一起决定怎么带回去见东东。',
+        },
+        {
           id: 'q02_1_b04',
           speakerId: null,
           speakerName: '旁白',
@@ -625,7 +635,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
               replySpeakerName: '凌巽',
               replySpeakerTitle: '巡境守卫',
               replyExpression: 'serious',
-              replyText: '……行。那你最好别像这只小鲨鱼一样，一看见老头子落魄就急着把他当清白好人。',
+              replyText: '……行。那你最好别像这只小蓝狐一样，一看见老头子落魄就急着把他当清白好人。',
               followUpBeats: [
                 {
                   speakerId: 'lingxun',
@@ -733,7 +743,7 @@ export const ARC_02_SEASIDE: StoryRegionArcDef = {
           },
           {
             id: 'clue_valve_log',
-            tag: '核心物证',
+            tag: '油路记录',
             title: '90% 满油记录与油阀扳手刮痕',
             detail:
               '23:40 熄灯瞬间底舱煤油尚存 90%；供油总阀青铜手轮留有清晰的双向扳手新痕，且值班日志 404° 东礁航道栏被人硬生生撕去半页！',

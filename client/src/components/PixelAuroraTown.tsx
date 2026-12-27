@@ -73,6 +73,7 @@ import {
 import {
   drawZoneStoryAndLoreOverlays,
   getActiveStoryCutscene,
+  STORY_CUTSCENE_CHANGED_EVENT,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
 import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
@@ -429,9 +430,14 @@ export function PixelAuroraTown({
     pauseUntil: 0,
   });
 
+  const auroraStorySpotRef = useRef<ReturnType<typeof getActiveStoryGroundSpotForZone>>(
+    getActiveStoryGroundSpotForZone('aurora')
+  );
+
   useEffect(() => {
     preloadNb3Sprites(['town_xiaoyu', 'town_ramian_bluepanda', 'town_lingxun', 'town_dongdong']);
     const syncXiaoYu = () => {
+      auroraStorySpotRef.current = getActiveStoryGroundSpotForZone('aurora');
       const xy = xiaoyuRef.current;
       const scheduledHere = getLivingWorldSnapshot(skyMode).xiaoyuLocation === 'aurora_town';
       const questPinned = Boolean(matchActiveMainStoryNpc('aurora', 'npc_xiaoyu'));
@@ -464,12 +470,19 @@ export function PixelAuroraTown({
     syncXiaoYu();
     syncCameos();
     const xiaoyuScheduleTimer = window.setInterval(syncXiaoYu, 55000);
+    const syncStorySpot = () => {
+      auroraStorySpotRef.current = getActiveStoryGroundSpotForZone('aurora');
+    };
     window.addEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
     window.addEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
+    window.addEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
+    window.addEventListener('storage', syncStorySpot);
     return () => {
       window.clearInterval(xiaoyuScheduleTimer);
       window.removeEventListener(FRIEND_CAMEO_CHANGED_EVENT, syncCameos);
       window.removeEventListener(MAIN_STORY_CHANGED_EVENT, syncXiaoYu);
+      window.removeEventListener(STORY_CUTSCENE_CHANGED_EVENT, syncStorySpot);
+      window.removeEventListener('storage', syncStorySpot);
     };
   }, [character.species, skyMode]);
 
@@ -1416,11 +1429,14 @@ export function PixelAuroraTown({
   // Main 60fps Aurora Pine Town canvas loop (1280x720 native HiDPI pixel art)
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1599,7 +1615,7 @@ export function PixelAuroraTown({
       // Organic 2D strolling AI for living traveler 萧羽 when visiting Aurora Snow Town!
       const xy = xiaoyuRef.current;
       if (xy.active) {
-        const auroraStorySpot = getActiveStoryGroundSpotForZone('aurora');
+        const auroraStorySpot = !activeCutscene.active ? auroraStorySpotRef.current : null;
         const xiaoyuIsQuestTarget = Boolean(
           activeCutscene.active &&
             activeCutscene.zone === 'aurora' &&
@@ -1978,32 +1994,34 @@ export function PixelAuroraTown({
             },
           });
 
-          const auroraExisting = [
-            { id: 'npc_penguin', x: 356, y: 250 },
-            { id: 'npc_ranger', x: 488, y: 264 },
-            { id: 'cocoa_bar', x: 148, y: 272 },
-            {
-              id: characterRef.current.species === AURORA_STARGAZE_TRIO_SPOT.species ? 'dongdong' : 'lingxun',
-              x: AURORA_STARGAZE_TRIO_SPOT.x,
-              y: AURORA_STARGAZE_TRIO_SPOT.y,
-            },
-            ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
-              ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
-              : []),
-            ...(xy.active ? [{ id: 'npc_xiaoyu', x: xy.x, y: xy.y }] : []),
-          ];
-          for (const extra of buildCutsceneStageEntities({
-            colMap: AURORA_COLLISION,
-            playerX: av.x,
-            playerY: av.y,
-            playerSpecies: characterRef.current.species,
-            existingActors: auroraExisting,
-            timeMs: now,
-          })) {
-            drawables.push({
-              y: extra.y,
-              draw: () => extra.draw(ctx),
-            });
+          if (activeCutscene.active) {
+            const auroraExisting = [
+              { id: 'npc_penguin', x: 356, y: 250 },
+              { id: 'npc_ranger', x: 488, y: 264 },
+              { id: 'cocoa_bar', x: 148, y: 272 },
+              {
+                id: characterRef.current.species === AURORA_STARGAZE_TRIO_SPOT.species ? 'dongdong' : 'lingxun',
+                x: AURORA_STARGAZE_TRIO_SPOT.x,
+                y: AURORA_STARGAZE_TRIO_SPOT.y,
+              },
+              ...(characterRef.current.species !== AURORA_RAMIAN_SPOT.species
+                ? [{ id: 'ramian', x: AURORA_RAMIAN_SPOT.x, y: AURORA_RAMIAN_SPOT.y }]
+                : []),
+              ...(xy.active ? [{ id: 'npc_xiaoyu', x: xy.x, y: xy.y }] : []),
+            ];
+            for (const extra of buildCutsceneStageEntities({
+              colMap: AURORA_COLLISION,
+              playerX: av.x,
+              playerY: av.y,
+              playerSpecies: characterRef.current.species,
+              existingActors: auroraExisting,
+              timeMs: now,
+            })) {
+              drawables.push({
+                y: extra.y,
+                draw: () => extra.draw(ctx),
+              });
+            }
           }
 
           drawables.sort((a, b) => a.y - b.y);
@@ -2023,11 +2041,36 @@ export function PixelAuroraTown({
         }
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   // Ground click-to-walk + pet patting + automatic stand-up

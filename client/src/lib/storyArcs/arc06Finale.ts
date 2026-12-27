@@ -301,7 +301,7 @@ export const ARC_06_FINALE: StoryRegionArcDef = {
           },
           {
             id: 'clue_true_archive',
-            tag: '卷宗 5/5 · 火漆原件',
+            tag: '暗格 · 档案室',
             title: '铅封暗格原件：10.14 亲签第七条附则',
             detail:
               '夜鸮从铅封暗格取出的第 404 号协议火漆原件。第六条下方另附手写第七条：「若锚定者自行切断回传通道，全体居民将彻底遗忘锚定者本人的存在。」',
@@ -617,7 +617,7 @@ export const ARC_06_FINALE: StoryRegionArcDef = {
           speakerTitle: '小屋主人',
           expression: 'serious',
           mood: 'sorrow',
-          text: '我怕你想起来 00:04 那晚是我没拉住道岔，怕脆脆鲨怨我骗了她七年，怕全镇人再也没法笑着吃早饭……如果把我一个人删掉就能换大家自由，这笔账很划算啊。',
+          text: '我怕你想起来 00:04 那晚是我没拉住道岔，怕脆脆鲨怨我骗了他七年，怕全镇人再也没法笑着吃早饭……如果把我一个人删掉就能换大家自由，这笔账很划算啊。',
         },
         {
           id: 'q06_3_b06',

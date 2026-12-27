@@ -903,6 +903,30 @@ function drawPixelSparkle(
   ctx.fillRect(rx, ry, 2, 2);
 }
 
+const MAX_HIRES_GRADIENTS_PER_CTX = 96;
+const hiResGradientCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedHiResGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  builder: () => CanvasGradient
+): CanvasGradient {
+  let map = hiResGradientCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    hiResGradientCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= MAX_HIRES_GRADIENTS_PER_CTX) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  const grad = builder();
+  map.set(key, grad);
+  return grad;
+}
+
 function drawRadialGlow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -912,15 +936,23 @@ function drawRadialGlow(
   midColor: string,
   outerColor: string
 ): void {
+  const r = Math.max(1, radius);
+  const key = `rg|${r.toFixed(1)}|${innerColor}|${midColor}|${outerColor}`;
+  const grad = getCachedHiResGradient(ctx, key, () => {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, innerColor);
+    g.addColorStop(0.48, midColor);
+    g.addColorStop(1, outerColor);
+    return g;
+  });
   ctx.globalAlpha = 1;
-  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-  grad.addColorStop(0, innerColor);
-  grad.addColorStop(0.48, midColor);
-  grad.addColorStop(1, outerColor);
+  ctx.save();
+  ctx.translate(cx, cy);
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
 
 function drawLightShaft(
@@ -1198,35 +1230,50 @@ function drawCrispVignette(
   maxAlpha: number
 ): void {
   const a = Math.min(0.18, maxAlpha);
-  ctx.globalAlpha = 1;
+  if (a <= 0.001) return;
 
   // Top edge
-  const topG = ctx.createLinearGradient(0, 0, 0, 110);
-  topG.addColorStop(0, `rgba(${rgb}, ${(a * 0.72).toFixed(3)})`);
-  topG.addColorStop(1, `rgba(${rgb}, 0)`);
-  ctx.fillStyle = topG;
-  ctx.fillRect(0, 0, HIRES_W, 110);
+  const topG = getCachedHiResGradient(ctx, `vig-top|${rgb}`, () => {
+    const g = ctx.createLinearGradient(0, 0, 0, 110);
+    g.addColorStop(0, `rgba(${rgb}, 0.72)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  });
 
   // Bottom edge
-  const botG = ctx.createLinearGradient(0, HIRES_H, 0, HIRES_H - 125);
-  botG.addColorStop(0, `rgba(${rgb}, ${(a * 0.85).toFixed(3)})`);
-  botG.addColorStop(1, `rgba(${rgb}, 0)`);
-  ctx.fillStyle = botG;
-  ctx.fillRect(0, HIRES_H - 125, HIRES_W, 125);
+  const botG = getCachedHiResGradient(ctx, `vig-bot|${rgb}`, () => {
+    const g = ctx.createLinearGradient(0, HIRES_H, 0, HIRES_H - 125);
+    g.addColorStop(0, `rgba(${rgb}, 0.85)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  });
 
   // Left edge
-  const leftG = ctx.createLinearGradient(0, 0, 145, 0);
-  leftG.addColorStop(0, `rgba(${rgb}, ${(a * 0.78).toFixed(3)})`);
-  leftG.addColorStop(1, `rgba(${rgb}, 0)`);
-  ctx.fillStyle = leftG;
-  ctx.fillRect(0, 0, 145, HIRES_H);
+  const leftG = getCachedHiResGradient(ctx, `vig-left|${rgb}`, () => {
+    const g = ctx.createLinearGradient(0, 0, 145, 0);
+    g.addColorStop(0, `rgba(${rgb}, 0.78)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  });
 
   // Right edge
-  const rightG = ctx.createLinearGradient(HIRES_W, 0, HIRES_W - 145, 0);
-  rightG.addColorStop(0, `rgba(${rgb}, ${(a * 0.78).toFixed(3)})`);
-  rightG.addColorStop(1, `rgba(${rgb}, 0)`);
+  const rightG = getCachedHiResGradient(ctx, `vig-right|${rgb}`, () => {
+    const g = ctx.createLinearGradient(HIRES_W, 0, HIRES_W - 145, 0);
+    g.addColorStop(0, `rgba(${rgb}, 0.78)`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    return g;
+  });
+
+  ctx.globalAlpha = a;
+  ctx.fillStyle = topG;
+  ctx.fillRect(0, 0, HIRES_W, 110);
+  ctx.fillStyle = botG;
+  ctx.fillRect(0, HIRES_H - 125, HIRES_W, 125);
+  ctx.fillStyle = leftG;
+  ctx.fillRect(0, 0, 145, HIRES_H);
   ctx.fillStyle = rightG;
   ctx.fillRect(HIRES_W - 145, 0, 145, HIRES_H);
+  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------------------

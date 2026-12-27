@@ -1023,6 +1023,7 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
   const completionSavedRef = useRef<boolean>(false);
   const dialogRootRef = useRef<HTMLDivElement | null>(null);
   const modalRef = useRef<HTMLDivElement | null>(null);
+  const advanceBtnRef = useRef<HTMLButtonElement | null>(null);
   const backdropDownRef = useRef<boolean>(false);
 
   const script = friendId ? FRIEND_MEMORY_SCRIPTS[friendId] : null;
@@ -1138,6 +1139,15 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
     setStepIndex(0);
   }, [friendId]);
 
+  // Autofocus the dialogue advance button on open and beat changes
+  useEffect(() => {
+    if (!open || !friendId || isFinaleCard || isChoiceStep) return;
+    const rafId = window.requestAnimationFrame(() => {
+      advanceBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, friendId, stepIndex, isFinaleCard, isChoiceStep]);
+
   // Keyboard controls: ESC closes (only when topmost dialog), Space/Enter reveals or advances, 1/2 selects branch
   useEffect(() => {
     if (!open) return;
@@ -1164,14 +1174,16 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
         return;
       }
       const target = e.target as HTMLElement | null;
+      const targetInDialog = Boolean(target && dialogRootRef.current?.contains(target));
       const targetTag = target?.tagName ?? '';
       const isInteractiveControl =
-        targetTag === 'BUTTON' ||
-        targetTag === 'INPUT' ||
-        targetTag === 'TEXTAREA' ||
-        targetTag === 'SELECT' ||
-        targetTag === 'A' ||
-        Boolean(target?.isContentEditable);
+        targetInDialog &&
+        (targetTag === 'BUTTON' ||
+          targetTag === 'INPUT' ||
+          targetTag === 'TEXTAREA' ||
+          targetTag === 'SELECT' ||
+          targetTag === 'A' ||
+          Boolean(target?.isContentEditable));
 
       if (isFinaleCard) {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -1489,12 +1501,26 @@ export const FriendBondMemoryModal: React.FC<FriendBondMemoryModalProps> = ({
                     )}
                   </p>
 
-                  {!isTyping && !isChoiceStep && (
+                  {!isChoiceStep && (
                     <div className="mt-1.5 flex justify-end">
-                      <span className="inline-flex items-center gap-1 border border-[#1e6b52] bg-[#f2f8f5] px-2.5 py-0.5 text-[11px] font-bold text-[#175440]">
+                      <button
+                        ref={advanceBtnRef}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAdvance();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 border border-[#1e6b52] bg-[#f2f8f5] px-2.5 py-0.5 text-[11px] font-bold text-[#175440] transition-colors hover:bg-[#e2f2eb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1e6b52]"
+                      >
                         <PixelUiIcon name="play" size={10} />
-                        <span>{stepIndex === 5 ? '领取羁绊纪念品' : '下一句'}</span>
-                      </span>
+                        <span>
+                          {isTyping
+                            ? '快速显示'
+                            : stepIndex === 5
+                              ? '领取羁绊纪念品'
+                              : '下一句'}
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>

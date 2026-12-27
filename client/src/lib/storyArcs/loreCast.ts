@@ -17,7 +17,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     group: 'core',
     teaser: '永远笑着守在小屋门口、把热松饼与暖汤留给旅人的红金毛赤狐。',
     bondNote:
-      '七年来从未踏出绒谷半步的秘密，是他在「404 静默坍缩」之夜甘愿以自身为活体锚钉，替整座小镇保住了星图坐标。',
+      '七年来从未踏出绒谷半步的秘密，是他在十月十四日 K404 事故之夜签下第 404 号认知封存协议，独自承担 104.2MHz 声学阻尼与记忆回传负荷，替整座小镇守住了七年安稳。',
   },
   {
     id: 'cuicuisha',
@@ -185,7 +185,7 @@ export const STORY_CAST_COMPENDIUM: readonly StoryCastEntry[] = [
     regionName: '赤枫古镇',
     group: 'regional',
     teaser: '守着九十九盏镇魂红灯笼的赤狐巫女，能辨认生灵在灯下的本影与残影。',
-    bondNote: '她从无影灯的异动里第一个察觉：同为赤狐血脉的东东，身上竟背着“借命钉锚”的旧伤。',
+    bondNote: '她从旧档库里封存的八年前原版合影与 43 号调度单中，最早看穿了东东以第 404 号协议独自替全镇承压七年的秘密。',
   },
   {
     id: 'tuanziwan',

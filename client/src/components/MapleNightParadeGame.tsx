@@ -32,6 +32,7 @@ import { StorySpeakerPortrait } from './PixelPortrait';
 import { STUDIO_WORLD_TRACKS } from '../lib/studioMusicCatalog';
 import {
   ALTAR_UNLOCK_BEATS,
+  LOWER_RULE_IDS,
   MAPLE_CHAPTERS,
   MAPLE_ENDING_META,
   MAPLE_FOLK_NOTES,
@@ -114,6 +115,8 @@ const MAPLE_DEATH_IDS: readonly HorrorDeathId[] = [
   'maple_shadowless_cup',
 ];
 
+const FLUTE_PREREQ_RULE_IDS = LOWER_RULE_IDS.filter((id) => id !== 'flute_guide_rule');
+
 const MAPLE_TALISMAN_SEAL_STORAGE_KEY = 'dongdong_maple_talisman_seal_v1';
 
 function loadTalismanSealSolved(): boolean {
@@ -143,65 +146,20 @@ interface MapleObjectiveMeta {
 }
 
 function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjectiveMeta | null {
-  if (discoveredRules.includes('heart_lantern_rule')) {
-    return null;
-  }
-  if (discoveredRules.includes('flute_guide_rule')) {
+  if (!discoveredRules.includes('wind_chime_rule')) {
     return {
-      id: 'heart_lantern_rule',
-      sceneId: 'moonlit_altar',
-      hotspotId: 'hs_heart_lantern',
-      shortLabel: '归途主灯 · 绘符',
-      accentHex: '#f97316',
-      tier1Hint:
-        '线索提示①：血月倒悬山巅，唯有亲执朱砂毛笔沿主灯星点一笔连缀「狐火归途符」，方能重锁九十九盏镇魂锚灯！',
-      tier2Hint:
-        '精准定位②：前往「五境 · 山顶月见祭坛」，点击中央青铜古坛上的「归途主灯 · 朱砂绘符」完成终幕绘符！',
-    };
-  }
-  if (discoveredRules.includes('red_umbrella_rule')) {
-    return {
-      id: 'flute_guide_rule',
-      sceneId: 'bamboo_fox_shrine',
-      hotspotId: 'hs_flute_guide',
-      shortLabel: '狐镜青竹笛',
-      accentHex: '#34d399',
-      tier1Hint:
-        '线索提示①：秋雾可欺人眼，唯「狐镜五音古调」可震碎假月光、当众照出无影真身并升起通往山顶的云阶！',
-      tier2Hint:
-        '精准定位②：前往「四境 · 竹林狐面祠」，点击中央青石供案上的「狐镜青竹笛 · 吹奏照影」完成七音吹奏！',
-    };
-  }
-  if (
-    discoveredRules.includes('amber_tea_rule') &&
-    discoveredRules.includes('lantern_count_rule')
-  ) {
-    return {
-      id: 'red_umbrella_rule',
-      sceneId: 'umbrella_workshop',
-      hotspotId: 'hs_red_umbrella',
-      shortLabel: '空心朱红伪伞',
-      accentHex: '#fb7185',
-      tier1Hint:
-        '线索提示①：伞坊警铃骤响、空气满是焦竹与柿漆异味——烛光下有一柄朱红油纸伞的伞骨暗藏空心机关！',
-      tier2Hint:
-        '精准定位②：前往「三境 · 油纸伞画坊」，点击中央画架上的「空心朱红伪伞」与黑猫伞匠墨爪当面质证！',
-    };
-  }
-  if (discoveredRules.includes('amber_tea_rule')) {
-    return {
-      id: 'lantern_count_rule',
-      sceneId: 'maple_teahouse',
-      hotspotId: 'hs_lantern_count',
-      shortLabel: '百年灯籍签卷',
+      id: 'wind_chime_rule',
+      sceneId: 'torii_steps',
+      hotspotId: 'hs_wind_chime',
+      shortLabel: '逆响赤铜风铃',
       accentHex: '#fbbf24',
       tier1Hint:
-        '线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓百灯守则之秘！',
+        '线索提示①：无风之夜鸟居铜铃竟逆向连响三声，留神鸟居正中垂落的赤铜风铃与朱砂铃签！（别碰左侧惨白鬼灯！）',
       tier2Hint:
-        '精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
+        '精准定位②：在「一境 · 朱红鸟居石阶」正中上方点击「逆响赤铜风铃」，查验灯绳上的暗红柿漆痕迹！',
     };
   }
-  if (discoveredRules.includes('wind_chime_rule')) {
+  if (!discoveredRules.includes('amber_tea_rule')) {
     return {
       id: 'amber_tea_rule',
       sceneId: 'maple_teahouse',
@@ -214,17 +172,59 @@ function getNextMapleObjective(discoveredRules: readonly string[]): MapleObjecti
         '精准定位②：前往「二境 · 枫影古茶屋」，点击左侧矮茶案上的「无影白盏茶案」（热琥珀焙茶处）试探阿狸！',
     };
   }
-  return {
-    id: 'wind_chime_rule',
-    sceneId: 'torii_steps',
-    hotspotId: 'hs_wind_chime',
-    shortLabel: '逆响赤铜风铃',
-    accentHex: '#fbbf24',
-    tier1Hint:
-      '线索提示①：无风之夜鸟居铜铃竟逆向连响三声，留神鸟居正中垂落的赤铜风铃与朱砂铃签！（别碰左侧惨白鬼灯！）',
-    tier2Hint:
-      '精准定位②：在「一境 · 朱红鸟居石阶」正中上方点击「逆响赤铜风铃」，查验灯绳上的暗红柿漆痕迹！',
-  };
+  if (!discoveredRules.includes('lantern_count_rule')) {
+    return {
+      id: 'lantern_count_rule',
+      sceneId: 'maple_teahouse',
+      hotspotId: 'hs_lantern_count',
+      shortLabel: '百年灯籍签卷',
+      accentHex: '#fbbf24',
+      tier1Hint:
+        '线索提示①：茶屋说书案旁封存着记载九十九盏红灯真正用途的泛黄古籍，翻阅它可揭晓百灯守则之秘！',
+      tier2Hint:
+        '精准定位②：在「二境 · 枫影古茶屋」中央说书案点击「百年灯籍签卷」，查清九十九盏锚灯与第一百盏灯的秘密！',
+    };
+  }
+  if (!discoveredRules.includes('red_umbrella_rule')) {
+    return {
+      id: 'red_umbrella_rule',
+      sceneId: 'umbrella_workshop',
+      hotspotId: 'hs_red_umbrella',
+      shortLabel: '空心朱红伪伞',
+      accentHex: '#fb7185',
+      tier1Hint:
+        '线索提示①：伞坊警铃骤响、空气满是焦竹与柿漆异味——烛光下有一柄朱红油纸伞的伞骨暗藏空心机关！',
+      tier2Hint:
+        '精准定位②：前往「三境 · 油纸伞画坊」，点击中央画架上的「空心朱红伪伞」与黑猫伞匠墨爪当面质证！',
+    };
+  }
+  if (!discoveredRules.includes('flute_guide_rule')) {
+    return {
+      id: 'flute_guide_rule',
+      sceneId: 'bamboo_fox_shrine',
+      hotspotId: 'hs_flute_guide',
+      shortLabel: '狐镜青竹笛',
+      accentHex: '#34d399',
+      tier1Hint:
+        '线索提示①：秋雾可欺人眼，唯「狐镜五音古调」可震碎假月光、当众照出无影真身并升起通往山顶的云阶！',
+      tier2Hint:
+        '精准定位②：前往「四境 · 竹林狐面祠」，点击中央青石供案上的「狐镜青竹笛 · 吹奏照影」完成七音吹奏！',
+    };
+  }
+  if (!discoveredRules.includes('heart_lantern_rule')) {
+    return {
+      id: 'heart_lantern_rule',
+      sceneId: 'moonlit_altar',
+      hotspotId: 'hs_heart_lantern',
+      shortLabel: '归途主灯 · 绘符',
+      accentHex: '#f97316',
+      tier1Hint:
+        '线索提示①：血月倒悬山巅，唯有亲执朱砂毛笔沿主灯星点一笔连缀「狐火归途符」，方能重锁九十九盏镇魂锚灯！',
+      tier2Hint:
+        '精准定位②：前往「五境 · 山顶月见祭坛」，点击中央青铜古坛上的「归途主灯 · 朱砂绘符」完成终幕绘符！',
+    };
+  }
+  return null;
 }
 
 export interface MapleNightParadeGameProps {
@@ -515,8 +515,8 @@ export function MapleNightParadeGame({
   const currentBeat = stageMode === 'cutscene' ? (activeBeats[beatIndex] ?? null) : null;
   const playerDisplayName = character.nickname?.trim() || '提灯旅人';
 
-  // Completing the Bamboo Flute mini-game (`flute_guide_rule`) unlocks the Mountaintop Altar!
-  const altarUnlocked = sessionRules.includes('flute_guide_rule');
+  // Completing all 5 lower-mountain rules (ending with `flute_guide_rule`) unlocks the Mountaintop Altar!
+  const altarUnlocked = LOWER_RULE_IDS.every((id) => sessionRules.includes(id));
   const finaleUnlocked = sessionRules.includes('heart_lantern_rule');
 
   const altarUnlockedRef = useRef(altarUnlocked);
@@ -565,30 +565,27 @@ export function MapleNightParadeGame({
         ? '终幕决胜：在逢魔血枫里世界点击「归途主灯 · 朱砂绘符」，一笔重锚九十九灯、召回失落本影！'
         : '逢魔血枫里世界已降临！速往「五境 · 山顶月见祭坛」支援九曜长老，亲笔重绘镇魂归途符！';
     }
-    if (sessionRules.includes('red_umbrella_rule')) {
-      return sceneId === 'bamboo_fox_shrine'
-        ? '破局关键：点击「狐镜青竹笛 · 吹奏照影」，吹奏七音古调震碎假月光、揪出无影真身！'
-        : '循空心伪伞线索前往「四境 · 竹林狐面祠」，借白羽的青竹笛吹奏狐镜五音照影破局！';
+    if (!sessionRules.includes('wind_chime_rule')) {
+      return '百年赤月异象：先查验鸟居下无风逆响的「逆响赤铜风铃」，追查混入队伍的第 100 盏无影灯！';
     }
-    if (
-      sessionRules.includes('amber_tea_rule') &&
-      sessionRules.includes('lantern_count_rule')
-    ) {
-      return sceneId === 'umbrella_workshop'
-        ? '急铃响起：查验画架上那柄透着寒气的反常朱红油纸伞，与黑猫伞匠墨爪当面质证！'
-        : '伞坊警铃骤响！向右前往「三境 · 油纸伞画坊」查清焦竹柿漆异味之谜！';
-    }
-    if (sessionRules.includes('amber_tea_rule')) {
-      return sceneId === 'maple_teahouse'
-        ? '翻阅案旁：查验说书案上的「百年灯籍签卷」，揭晓九十九盏红灯背后的真实用途！'
-        : '返回「二境 · 枫影古茶屋」查验「百年灯籍签卷」，或直赴「三境 · 油纸伞画坊」追查柿漆异象！';
-    }
-    if (sessionRules.includes('wind_chime_rule')) {
+    if (!sessionRules.includes('amber_tea_rule')) {
       return sceneId === 'maple_teahouse'
         ? '心理交锋：查验「无影白盏茶案」与「百年灯籍签卷」，在茶屋识破无影灯魅踪迹！'
         : '无影灯已潜入山道！向右前往「二境 · 枫影古茶屋」，试探狸猫说书人阿狸与茶案异象！';
     }
-    return '百年赤月异象：先查验鸟居下无风逆响的「逆响赤铜风铃」，追查混入队伍的第 100 盏无影灯！';
+    if (!sessionRules.includes('lantern_count_rule')) {
+      return sceneId === 'maple_teahouse'
+        ? '翻阅案旁：查验说书案上的「百年灯籍签卷」，揭晓九十九盏红灯背后的真实用途！'
+        : '返回「二境 · 枫影古茶屋」查验「百年灯籍签卷」，查清九十九盏镇魂锚灯的秘密！';
+    }
+    if (!sessionRules.includes('red_umbrella_rule')) {
+      return sceneId === 'umbrella_workshop'
+        ? '急铃响起：查验画架上那柄透着寒气的反常朱红油纸伞，与黑猫伞匠墨爪当面质证！'
+        : '伞坊警铃骤响！前往「三境 · 油纸伞画坊」查清焦竹柿漆异味与空心伪伞之谜！';
+    }
+    return sceneId === 'bamboo_fox_shrine'
+      ? '破局关键：点击「狐镜青竹笛 · 吹奏照影」，吹奏七音古调震碎假月光、揪出无影真身！'
+      : '循空心伪伞线索前往「四境 · 竹林狐面祠」，借白羽的青竹笛吹奏狐镜五音照影破局！';
   }, [altarUnlocked, finaleUnlocked, sceneId, sessionRules]);
 
   const nearbyHotspot = useMemo(
@@ -995,12 +992,12 @@ export function MapleNightParadeGame({
       setSessionNotes(initialNotes);
       sessionNotesRef.current = initialNotes;
 
-      const fluteAlreadyDone = initialRules.includes('flute_guide_rule');
+      const altarAlreadyUnlocked = LOWER_RULE_IDS.every((id) => initialRules.includes(id));
       const heartLanternDone = initialRules.includes('heart_lantern_rule');
-      setAltarUnlockPlayed(fluteAlreadyDone);
-      altarUnlockedRef.current = fluteAlreadyDone;
-      setOtherworldUnlocked(fluteAlreadyDone);
-      otherworldUnlockedRef.current = fluteAlreadyDone;
+      setAltarUnlockPlayed(altarAlreadyUnlocked);
+      altarUnlockedRef.current = altarAlreadyUnlocked;
+      setOtherworldUnlocked(altarAlreadyUnlocked);
+      otherworldUnlockedRef.current = altarAlreadyUnlocked;
       setInOtherworld(false);
       setFoxStatueActive(false);
       foxStatueActiveRef.current = false;
@@ -1029,7 +1026,7 @@ export function MapleNightParadeGame({
         spawnScene.defaultSpawnX,
         'right',
         heartLanternDone,
-        fluteAlreadyDone,
+        altarAlreadyUnlocked,
         false,
         scrollInspectedRef.current,
         wagasaInspectedRef.current
@@ -1057,7 +1054,7 @@ export function MapleNightParadeGame({
         setActiveBeats([]);
         setStageMode('explore');
         applyBeatChoreography(null);
-        if (spawnSceneId === 'moonlit_altar' && fluteAlreadyDone && !heartLanternDone) {
+        if (spawnSceneId === 'moonlit_altar' && altarAlreadyUnlocked && !heartLanternDone) {
           activateMapleOtherworld(320, 162);
         }
         pushToast(
@@ -1155,11 +1152,15 @@ export function MapleNightParadeGame({
     const s = liveRef.current;
     if (s.sceneId !== 'bamboo_fox_shrine' || stageModeRef.current !== 'explore') return;
 
+    const foxRect = MAPLE_MECHANISM_RECTS.leftFoxSwitch;
+    const foxCenterX = Math.round(foxRect.x + foxRect.w / 2);
+    const foxCenterY = Math.round(foxRect.y + foxRect.h / 2);
+
     s.walkTargetX = null;
     s.pendingHotspotId = null;
     s.pendingMechanism = null;
     s.pendingExitScene = null;
-    s.playerFacing = 207 >= s.playerX ? 'right' : 'left';
+    s.playerFacing = foxCenterX >= s.playerX ? 'right' : 'left';
     s.playerHopTimer = 0.24;
     s.playerHopDuration = 0.24;
 
@@ -1182,11 +1183,11 @@ export function MapleNightParadeGame({
       horrorAudio.playButtonPress();
       horrorAudio.playMetalClank();
     }
-    koiRef.current?.burst(207 / MAPLE_W, 224 / MAPLE_H, '#fbbf24', { count: 24, speed: 120 });
-    koiRef.current?.burst(353 / MAPLE_W, 224 / MAPLE_H, '#ef4444', { count: 20, speed: 110 });
+    koiRef.current?.burst(foxCenterX / MAPLE_W, foxCenterY / MAPLE_H, '#fbbf24', { count: 24, speed: 120 });
+    koiRef.current?.burst(foxCenterX / MAPLE_W, Math.max(0.2, (foxCenterY - 24) / MAPLE_H), '#ef4444', { count: 20, speed: 110 });
     triggerCinematicShot(s.cinematicCam, {
-      focusX: 256,
-      focusY: 212,
+      focusX: foxCenterX,
+      focusY: foxCenterY,
       zoom: 1.62,
       durationSec: 2.5,
       shakeAmp: 2.3,
@@ -1194,7 +1195,7 @@ export function MapleNightParadeGame({
       accentHex: '#ef4444',
       shotKey: 'maple_fox_bell_switch',
     });
-    activateMapleOtherworld(207, 224);
+    activateMapleOtherworld(foxCenterX, foxCenterY);
     pushToast('石狐铜铃震碎现世！逢魔血枫里世界降临，双狐金瞳映出咒符真形！','unlock', 3400);
   }, [activateMapleOtherworld, muted, pushToast]);
 
@@ -1296,11 +1297,12 @@ export function MapleNightParadeGame({
           }
         }
         // Guard already-raised golden moon-cloud steps so replaying NEVER resets progress to 0 or repeats close-up!
+        const allLowerReady = LOWER_RULE_IDS.every((id) => nextRules.includes(id));
         const stepsAlreadyRaised =
           altarUnlockedRef.current || liveRef.current.moonStepsRise >= 0.92;
-        const willPlayAltarCutscene = !altarUnlockPlayed;
-        altarUnlockedRef.current = true;
-        if (!stepsAlreadyRaised) {
+        const willPlayAltarCutscene = allLowerReady && !altarUnlockPlayed;
+        altarUnlockedRef.current = allLowerReady;
+        if (allLowerReady && !stepsAlreadyRaised) {
           liveRef.current.moonStepsRise = 0;
           if (willPlayAltarCutscene) {
             cancelCinematicShot(liveRef.current.cinematicCam);
@@ -1327,7 +1329,7 @@ export function MapleNightParadeGame({
         koiRef.current?.burst(0.5, 0.44, '#fde047', { count: 26, speed: 125 });
         koiRef.current?.burst(0.84, 0.48, '#fb7185', { count: 22, speed: 115 });
 
-        if (!altarUnlockPlayed) {
+        if (allLowerReady && !altarUnlockPlayed) {
           setAltarUnlockPlayed(true);
           setActiveHotspot(null);
           setCutsceneOrigin('altar_unlock');
@@ -1336,8 +1338,11 @@ export function MapleNightParadeGame({
           setTypedChars(0);
           setStageMode('cutscene');
           applyBeatChoreography(ALTAR_UNLOCK_BEATS[0]);
-        } else {
+        } else if (allLowerReady) {
           pushToast('狐镜五音清辉再现！竹林月镜映彻山道，可随时登顶月见祭坛','unlock', 3600);
+          setStageMode('explore');
+        } else {
+          pushToast('山下仍有守则线索尚未查齐，请先返回山下集齐前四条守则再登顶！', 'info', 3600);
           setStageMode('explore');
         }
         return;
@@ -1431,12 +1436,15 @@ export function MapleNightParadeGame({
     (hs: MapleHotspotDef) => {
       if (stageModeRef.current !== 'explore') return;
       const s = liveRef.current;
+      const box = getHotspotSpriteRect(hs, s.actors, s.sceneId);
+      const centerX = box.x + box.w / 2;
+      const centerY = box.y + box.h / 2;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitScene = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
-      s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = centerX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
@@ -1461,11 +1469,50 @@ export function MapleNightParadeGame({
       }
 
       koiRef.current?.burst(
-        hs.x / MAPLE_W,
-        Math.max(0.2, hs.y / MAPLE_H),
+        centerX / MAPLE_W,
+        Math.max(0.2, centerY / MAPLE_H),
         hs.kind === 'folk' ? '#fb923c' : '#ef4444',
         { count: 16, speed: 110 }
       );
+
+      // Gate Bamboo Flute照影破局 on all 4 prior rules so players cannot skip Acts 1-3!
+      if (
+        hs.id === 'hs_flute_guide' &&
+        !FLUTE_PREREQ_RULE_IDS.every((id) => sessionRulesRef.current.includes(id))
+      ) {
+        const missingNames = FLUTE_PREREQ_RULE_IDS.filter(
+          (id) => !sessionRulesRef.current.includes(id)
+        )
+          .map((id) => MAPLE_RULES.find((r) => r.id === id))
+          .filter((r): r is NonNullable<typeof r> => Boolean(r))
+          .map((r) => `${r.sceneLabel.split(' · ')[0]}「${r.title.split('：')[0]}」`);
+        const firstNext = getNextMapleObjective(sessionRulesRef.current);
+        const reminderBeats: MapleStoryBeat[] = [
+          {
+            speakerId: 'qingyu',
+            speakerName: '白羽',
+            text: `且慢——狐镜五音需凭山下四重物证共鸣方可照出无影真身，你尚缺${missingNames.slice(0, 2).join('、')}${missingNames.length > 2 ? '等线索' : ''}！`,
+            actions: [{ actorId: 'qingyu', facing: 'left', emote: 'sweat' }],
+            sfxCue: 'flute',
+          },
+          {
+            speakerId: 'qingyu',
+            speakerName: '白羽',
+            text: firstNext
+              ? `请先前往「${MAPLE_SCENES[firstNext.sceneId].fullTitle}」查验「${firstNext.shortLabel}」，待前四条百灯守则齐备后再来吹奏青竹笛！`
+              : '请先查齐山下鸟居、茶屋与油纸伞画坊的四条守则线索，再来此处吹奏狐镜青竹笛！',
+            actions: [{ actorId: 'qingyu', facing: 'left', pose: 'wave', emote: 'idea' }],
+          },
+        ];
+        setActiveHotspot(null);
+        setCutsceneOrigin('hotspot');
+        setActiveBeats(reminderBeats);
+        setBeatIndex(0);
+        setTypedChars(0);
+        setStageMode('cutscene');
+        applyBeatChoreography(reminderBeats[0]);
+        return;
+      }
 
       // If this hotspot launches a mini-game AND the player has already seen its intro (or completed it),
       // jump straight into the tactile mini-game modal!
@@ -1897,7 +1944,8 @@ export function MapleNightParadeGame({
               : false
         );
         if (nextHs) {
-          s.walkTargetX = Math.max(66, Math.min(574, nextHs.x));
+          const box = getHotspotSpriteRect(nextHs, s.actors, s.sceneId);
+          s.walkTargetX = Math.max(66, Math.min(574, Math.round(box.x + box.w / 2)));
           s.pendingHotspotId = nextHs.id;
         }
       }

@@ -164,17 +164,17 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
     },
   },
   zhenjiaqianjin: {
-    actId: 7,
+    actId: 9,
     gameId: 'zhenjia_vault_equity',
-    propX: 462,
-    propY: 308,
+    propX: 294,
+    propY: 296,
     propIcon: 'lock',
     propEmoji: '◆',
     propLabel: '昭盛51%股权密匣',
     shortBtnLabel: '股权密匣',
     rewardToast: '昭盛 51% 股权密匣弹开并同步直播推闸！额外奖励 +25 蜜罐币！',
     shot: {
-      focusX: 462,
+      focusX: 294,
       focusY: 184,
       zoom: 1.62,
       durationSec: 2.7,
@@ -185,17 +185,17 @@ const CLIMAX_MINIGAME_MAP: Record<StoryBookId, ClimaxMinigameSpec> = {
     },
   },
   moshi: {
-    actId: 7,
+    actId: 4,
     gameId: 'moshi_bunker_seal',
-    propX: 424,
-    propY: 312,
+    propX: 336,
+    propY: 318,
     propIcon: 'shield',
     propEmoji: '◆',
     propLabel: '防爆铁门三栓焊封',
     shortBtnLabel: '防爆焊封',
     rewardToast: '雾岭防爆铁门三栓焊封＋太阳能电网配平完成！额外奖励 +25 蜜罐币！',
     shot: {
-      focusX: 424,
+      focusX: 336,
       focusY: 184,
       zoom: 1.66,
       durationSec: 2.8,
@@ -409,6 +409,13 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
   // Reset per-run mini-game completion & auto-play state cleanly if book prop switches
   useEffect(() => {
     setSave(loadStoryTheaterSave());
+    setPhase('lobby');
+    setActIndex(0);
+    setActStep('intro');
+    setBeatIndex(0);
+    setSuccessBeats([]);
+    setActiveDeath(null);
+    setDeathCardReady(false);
     setClimaxSolvedThisRun(false);
     climaxSolvedRef.current = false;
     setActiveMinigame(null);
@@ -3537,7 +3544,7 @@ export const StoryTheaterGame: React.FC<StoryTheaterGameProps> = ({
         )}
 
         {/* Bottom-Right Tiny Floating Continue Pill During Dialogue */}
-        {phase === 'playing' && currentBeat && (
+        {phase === 'playing' && currentBeat && dialogueMode !== 'footer' && (
           <button
             type="button"
             onClick={(e) => {

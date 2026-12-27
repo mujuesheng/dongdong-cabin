@@ -1580,11 +1580,14 @@ export function PixelSeasideTown({
   // Main 60fps Seaside Town canvas loop
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let lastTs = performance.now();
     let nearCheckAccum = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
     const loop = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0, (now - lastTs) / 1000));
       lastTs = now;
 
@@ -1895,26 +1898,28 @@ export function PixelSeasideTown({
             });
           }
 
-          const seasideExisting = [
-            { id: 'alang', x: 512, y: 266 },
-            ...SEASIDE_CAMEOS.filter((c) => isSeasideCameoVisible(c, characterRef.current.species)).map((c) => ({
-              id: c.altSpriteId === 'town_dongdong' && characterRef.current.species === c.species ? 'dongdong' : c.species,
-              x: c.x,
-              y: c.y,
-            })),
-          ];
-          for (const extra of buildCutsceneStageEntities({
-            colMap: SEASIDE_COLLISION,
-            playerX: av.x,
-            playerY: av.y,
-            playerSpecies: characterRef.current.species,
-            existingActors: seasideExisting,
-            timeMs: now,
-          })) {
-            overlayDrawables.push({
-              y: extra.y,
-              draw: () => extra.draw(ctx),
-            });
+          if (activeCutscene.active) {
+            const seasideExisting = [
+              { id: 'alang', x: 512, y: 266 },
+              ...SEASIDE_CAMEOS.filter((c) => isSeasideCameoVisible(c, characterRef.current.species)).map((c) => ({
+                id: c.altSpriteId === 'town_dongdong' && characterRef.current.species === c.species ? 'dongdong' : c.species,
+                x: c.x,
+                y: c.y,
+              })),
+            ];
+            for (const extra of buildCutsceneStageEntities({
+              colMap: SEASIDE_COLLISION,
+              playerX: av.x,
+              playerY: av.y,
+              playerSpecies: characterRef.current.species,
+              existingActors: seasideExisting,
+              timeMs: now,
+            })) {
+              overlayDrawables.push({
+                y: extra.y,
+                draw: () => extra.draw(ctx),
+              });
+            }
           }
 
           renderSeasideTownScene(ctx, {
@@ -1953,11 +1958,36 @@ export function PixelSeasideTown({
         shot?.finish();
       }
 
-      rafId = window.requestAnimationFrame(loop);
+      if (mounted && !document.hidden) {
+        rafId = window.requestAnimationFrame(loop);
+      }
     };
 
-    rafId = window.requestAnimationFrame(loop);
-    return () => window.cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        lastTs = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   // Deep-Sea Pier Fishing Timing-Bar Loop

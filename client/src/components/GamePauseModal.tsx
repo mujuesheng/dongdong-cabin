@@ -432,6 +432,14 @@ export function GamePauseModal({
           target.blur();
           return;
         }
+        if (confirmDeleteSlot !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          soundEngine.playClick();
+          setConfirmDeleteSlot(null);
+          return;
+        }
         if (exitModalFullscreenIfNeeded()) {
           e.preventDefault();
           e.stopPropagation();
@@ -477,7 +485,7 @@ export function GamePauseModal({
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, view, focusedIdx, mainMenuItems, onResume, exitModalFullscreenIfNeeded]);
+  }, [open, view, confirmDeleteSlot, focusedIdx, mainMenuItems, onResume, exitModalFullscreenIfNeeded]);
 
   // Gamepad navigation
   const gpRef = useRef({ view, focusedIdx, mainMenuItems, onResume });

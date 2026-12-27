@@ -173,10 +173,38 @@ function clampCarriage(index: number): number {
   return Math.max(0, Math.min(5, Math.floor(index)));
 }
 
+let cachedAnomalyTrainRaw: string | null | undefined = undefined;
+let cachedAnomalyTrainSave: AnomalyTrainSave | null = null;
+let anomalyTrainCacheListenersAttached = false;
+
+export function invalidateAnomalyTrainSaveCache(): void {
+  cachedAnomalyTrainRaw = undefined;
+  cachedAnomalyTrainSave = null;
+}
+
+function ensureAnomalyTrainSaveListeners(): void {
+  if (anomalyTrainCacheListenersAttached || typeof window === 'undefined') return;
+  anomalyTrainCacheListenersAttached = true;
+  window.addEventListener('storage', (ev: StorageEvent) => {
+    if (!ev.key || ev.key === ANOMALY_TRAIN_STORAGE_KEY) {
+      invalidateAnomalyTrainSaveCache();
+    }
+  });
+  window.addEventListener('furrytown:save-slot-changed', invalidateAnomalyTrainSaveCache);
+}
+
 export function loadAnomalyTrainSave(): AnomalyTrainSave {
+  ensureAnomalyTrainSaveListeners();
   try {
     const raw = window.localStorage.getItem(ANOMALY_TRAIN_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
+    if (cachedAnomalyTrainSave !== null && raw === cachedAnomalyTrainRaw) {
+      return cachedAnomalyTrainSave;
+    }
+    if (!raw) {
+      cachedAnomalyTrainRaw = raw;
+      cachedAnomalyTrainSave = { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
+      return cachedAnomalyTrainSave;
+    }
     const parsed = JSON.parse(raw) as Partial<AnomalyTrainSave>;
     const validEndings: TrainEndingId[] = Array.isArray(parsed.unlockedEndings)
       ? parsed.unlockedEndings.filter(
@@ -195,7 +223,8 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
         : cleared && parsed.equippedTrainSkin !== 'normal'
           ? 'k404_express'
           : 'normal';
-    return {
+    cachedAnomalyTrainRaw = raw;
+    cachedAnomalyTrainSave = {
       clearedTrueEnding: cleared,
       equippedTrainSkin: skin,
       unlockedEndings: Array.from(new Set(validEndings)),
@@ -205,27 +234,36 @@ export function loadAnomalyTrainSave(): AnomalyTrainSave {
       runsCleared: typeof parsed.runsCleared === 'number' ? Math.max(0, Math.floor(parsed.runsCleared)) : 0,
       totalRuns: typeof parsed.totalRuns === 'number' ? Math.max(0, Math.floor(parsed.totalRuns)) : 0,
     };
+    return cachedAnomalyTrainSave;
   } catch {
-    return { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
+    cachedAnomalyTrainRaw = undefined;
+    cachedAnomalyTrainSave = { ...DEFAULT_SAVE, unlockedEndings: [], discoveredAnomalies: [] };
+    return cachedAnomalyTrainSave;
   }
 }
 
 export function saveAnomalyTrainSave(save: AnomalyTrainSave): void {
+  ensureAnomalyTrainSaveListeners();
+  const normalized: AnomalyTrainSave = {
+    clearedTrueEnding: Boolean(save.clearedTrueEnding),
+    equippedTrainSkin:
+      save.clearedTrueEnding && save.equippedTrainSkin === 'k404_express' ? 'k404_express' : 'normal',
+    unlockedEndings: Array.from(new Set(save.unlockedEndings)),
+    discoveredAnomalies: Array.from(new Set(save.discoveredAnomalies)),
+    checkpointCarriage: clampCarriage(save.checkpointCarriage),
+    bestSan: Math.max(0, Math.min(100, Math.round(save.bestSan))),
+    runsCleared: Math.max(0, Math.floor(save.runsCleared)),
+    totalRuns: Math.max(0, Math.floor(save.totalRuns)),
+  };
+  const serialized = JSON.stringify(normalized);
   try {
-    const normalized: AnomalyTrainSave = {
-      clearedTrueEnding: Boolean(save.clearedTrueEnding),
-      equippedTrainSkin:
-        save.clearedTrueEnding && save.equippedTrainSkin === 'k404_express' ? 'k404_express' : 'normal',
-      unlockedEndings: Array.from(new Set(save.unlockedEndings)),
-      discoveredAnomalies: Array.from(new Set(save.discoveredAnomalies)),
-      checkpointCarriage: clampCarriage(save.checkpointCarriage),
-      bestSan: Math.max(0, Math.min(100, Math.round(save.bestSan))),
-      runsCleared: Math.max(0, Math.floor(save.runsCleared)),
-      totalRuns: Math.max(0, Math.floor(save.totalRuns)),
-    };
-    window.localStorage.setItem(ANOMALY_TRAIN_STORAGE_KEY, JSON.stringify(normalized));
+    window.localStorage.setItem(ANOMALY_TRAIN_STORAGE_KEY, serialized);
+    cachedAnomalyTrainRaw = serialized;
+    cachedAnomalyTrainSave = normalized;
   } catch {
-    // Ignore quota or storage restriction errors silently
+    // Ignore quota or storage restriction errors silently; keep cache invalidated so next read re-syncs
+    cachedAnomalyTrainRaw = undefined;
+    cachedAnomalyTrainSave = normalized;
   }
 }
 

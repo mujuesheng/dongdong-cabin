@@ -3064,13 +3064,15 @@ export const MapleLanternSealGame: React.FC<MinigameInnerProps> = ({ onSuccess }
         <span>已完成星点：{litCount} / 6</span>
         <button
           type="button"
+          disabled={litCount >= SEAL_NODES.length}
           onClick={() => {
+            if (completedRef.current) return;
             soundEngine.playClick();
             litRef.current = 0;
             setBrushTrail([]);
             setLitCount(0);
           }}
-          className="px-2.5 py-1 rounded-lg bg-[#140f24]/70 border border-rose-500/35 hover:bg-rose-950/60 text-rose-200"
+          className="px-2.5 py-1 rounded-lg bg-[#140f24]/70 border border-rose-500/35 hover:bg-rose-950/60 text-rose-200 disabled:opacity-45 disabled:cursor-not-allowed"
         >
           重洗笔锋
         </button>
@@ -3144,8 +3146,20 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     return () => window.cancelAnimationFrame(rafId);
   }, [wired, onSuccess]);
 
-  const handleWireMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingWire || wired) return;
+  const connectPowerWire = useCallback(() => {
+    if (wired) return;
+    setWireTip({ x: POST_X, y: POST_Y });
+    setDraggingWire(false);
+    setWired(true);
+    minigameAudio.playSpark();
+    soundEngine.playDoorOpen();
+  }, [wired]);
+
+  const handleWireMove = (
+    e: React.PointerEvent<SVGSVGElement>,
+    forceDragging = false
+  ) => {
+    if ((!draggingWire && !forceDragging) || wired) return;
     const svg = chassisRef.current;
     if (!svg) return;
     const rect = svg.getBoundingClientRect();
@@ -3153,11 +3167,7 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
     const y = clamp(((e.clientY - rect.top) / rect.height) * 165, 22, 148);
     setWireTip({ x, y });
     if (Math.hypot(x - POST_X, y - POST_Y) <= 34) {
-      setWireTip({ x: POST_X, y: POST_Y });
-      setDraggingWire(false);
-      setWired(true);
-      minigameAudio.playSpark();
-      soundEngine.playDoorOpen();
+      connectPowerWire();
     }
   };
 
@@ -3200,8 +3210,9 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setDraggingWire(true);
+              handleWireMove(e, true);
             }}
-            onPointerMove={handleWireMove}
+            onPointerMove={(e) => handleWireMove(e)}
             onPointerUp={(e) => {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) {
                 e.currentTarget.releasePointerCapture(e.pointerId);
@@ -3259,6 +3270,13 @@ export const ManorRadioTunerGame: React.FC<MinigameInnerProps> = ({ onSuccess })
             <circle cx={wireTip.x} cy={wireTip.y} r="13" fill="#f59e0b" stroke="#fef3c7" strokeWidth="2.5" />
             <circle cx={wireTip.x} cy={wireTip.y} r="4" fill="#451a03" />
           </svg>
+          <button
+            type="button"
+            onClick={connectPowerWire}
+            className="px-3.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/55 hover:bg-amber-500/30 text-xs font-medium text-amber-100"
+          >
+            接通供电铜线
+          </button>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 w-full max-w-md">

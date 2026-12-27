@@ -1073,6 +1073,11 @@ export function FurryTownTitleScreen({
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
+          if (confirmDeleteSlot !== null) {
+            soundEngine.playClick();
+            setConfirmDeleteSlot(null);
+            return;
+          }
           if (exitModalFullscreenIfNeeded(saveSlotsModalRef.current)) return;
           soundEngine.playClick();
           setConfirmDeleteSlot(null);
@@ -1126,6 +1131,7 @@ export function FurryTownTitleScreen({
     anyModalOpen,
     settingsOpen,
     saveSlotsOpen,
+    confirmDeleteSlot,
     entering,
     hasExternalModalOpen,
   ]);

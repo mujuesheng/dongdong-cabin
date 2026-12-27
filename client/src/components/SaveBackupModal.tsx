@@ -513,6 +513,20 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
         active.blur();
         return;
       }
+      if (pendingJsonImport) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setPendingJsonImport(null);
+        return;
+      }
+      if (confirmSyncRestore) {
+        e.preventDefault();
+        e.stopPropagation();
+        soundEngine.playClick();
+        setConfirmSyncRestore(false);
+        return;
+      }
       const modalEl = modalRef.current;
       if (modalEl?.getAttribute('data-px-fullscreen') === 'true') {
         e.preventDefault();
@@ -531,7 +545,7 @@ export function SaveBackupModal({ open, onClose, onRestored }: SaveBackupModalPr
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, pendingJsonImport, confirmSyncRestore]);
 
   useEffect(() => {
     return () => {
@@ -1926,9 +1940,22 @@ function FragmentRow({ category, badgeClass, expanded, onToggle }: FragmentRowPr
     <>
       <tr
         onClick={hasEntries ? onToggle : undefined}
+        tabIndex={hasEntries ? 0 : undefined}
+        role={hasEntries ? 'button' : undefined}
+        aria-expanded={hasEntries ? expanded : undefined}
+        onKeyDown={
+          hasEntries
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') {
+                  e.preventDefault();
+                  onToggle();
+                }
+              }
+            : undefined
+        }
         className={
           hasEntries
-            ? 'cursor-pointer transition-colors hover:bg-[#f8f3e8]'
+            ? 'cursor-pointer transition-colors hover:bg-[#f8f3e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1e6b52]'
             : 'opacity-65'
         }
       >

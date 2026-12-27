@@ -182,8 +182,8 @@ export function buildCutsceneStageEntities(opts: {
     }
 
     // 3. Character is off-schedule / visiting from another zone -> spawn temporarily on walkable ground!
-    // Limit simultaneous extra crowd to 6 so scenes stay clean and readable, ALWAYS prioritizing active speaker!
-    if (extras.length >= 6 && sp.speakerId !== cutscene.activeSpeakerId) {
+    // Limit simultaneous extra crowd to 12 so ensemble scenes stay rich yet readable, ALWAYS prioritizing active speaker!
+    if (extras.length >= 12 && sp.speakerId !== cutscene.activeSpeakerId) {
       continue;
     }
     const pt = findStageSpot(anchorX, anchorY, opts.colMap, occupied);

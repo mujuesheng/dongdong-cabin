@@ -55,10 +55,14 @@ import {
   saveGhostShipSave,
 } from '../lib/ghostShipScript';
 import {
+  ANOMALY_TRAIN_STORAGE_KEY,
+  invalidateAnomalyTrainSaveCache,
   isRailwayUnlocked,
   loadAnomalyTrainSave,
   saveAnomalyTrainSave,
 } from '../lib/anomalyTrainData';
+import { MAIN_STORY_CHANGED_EVENT, MAIN_STORY_STORAGE_KEY } from '../lib/mainStoryScript';
+import { WORLD_LORE_CHANGED_EVENT, WORLD_LORE_STORAGE_KEY } from '../lib/storyArcs/worldLoreEggs';
 import { FURRY_WEAPONS } from '../lib/furryWeapons';
 import { invalidateCustomMuralCache, MURAL_STORAGE_KEY } from '../lib/pixelMural';
 import { soundEngine } from '../lib/sound';
@@ -320,6 +324,12 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       if (selectedKey === MURAL_STORAGE_KEY) {
         invalidateCustomMuralCache();
         window.dispatchEvent(new CustomEvent('dongdong:mural-changed'));
+      } else if (selectedKey === MAIN_STORY_STORAGE_KEY) {
+        window.dispatchEvent(new CustomEvent(MAIN_STORY_CHANGED_EVENT));
+      } else if (selectedKey === WORLD_LORE_STORAGE_KEY) {
+        window.dispatchEvent(new CustomEvent(WORLD_LORE_CHANGED_EVENT));
+      } else if (selectedKey === ANOMALY_TRAIN_STORAGE_KEY) {
+        invalidateAnomalyTrainSaveCache();
       }
       soundEngine.playSecretUnlock();
       refreshAll();
@@ -350,7 +360,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       )}
 
       {/* 1. 通用蜜罐币任意数值修改 */}
-      <div className="px-modal">
+      <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
         <div className="px-modal-head">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
             <Coins className="h-4 w-4 text-[#f7df99]" />
@@ -402,7 +412,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
 
       {/* 2. 一键全解 & 战绩数值修改 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="px-modal">
+        <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
           <div className="px-modal-head">
             <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
               <Swords className="h-4 w-4 text-[#f7df99]" />
@@ -448,7 +458,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
           </div>
         </div>
 
-        <div className="px-modal">
+        <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
           <div className="px-modal-head">
             <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
               <ShieldCheck className="h-4 w-4 text-[#f7df99]" />
@@ -482,7 +492,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       </div>
 
       {/* 3. 6 大副本净化状态自由切换 */}
-      <div className="px-modal">
+      <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
         <div className="px-modal-head flex-wrap">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
             <PixelUiIcon name="skull" size={15} />
@@ -524,7 +534,7 @@ export function AdminCheatPanel({ onNotify }: AdminCheatPanelProps) {
       </div>
 
       {/* 4. 高级存档编辑器 (任意 localStorage 字段实时改写) */}
-      <div className="px-modal">
+      <div className="px-modal" aria-modal="false" data-no-fullscreen="true">
         <div className="px-modal-head">
           <div className="flex items-center gap-2 text-xs font-black sm:text-sm">
             <Database className="h-4 w-4 text-[#f7df99]" />

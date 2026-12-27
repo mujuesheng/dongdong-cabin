@@ -3,6 +3,21 @@ import { EDITION } from '../lib/editionConfig';
 import { PixelUiIcon, type PixelUiIconName } from './PixelUiIcons';
 import { subscribeGamepadFrame } from '../lib/gamepadEngine';
 import { hasCachedVisibleDialog } from '../lib/externalDialogTracker';
+
+const ROOM_TEXT_WIDTH_CACHE_MAX = 256;
+const roomTextWidthCache = new Map<string, number>();
+
+function measureRoomTextWidthCached(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  const cached = roomTextWidthCache.get(key);
+  if (cached !== undefined) return cached;
+  const width = ctx.measureText(text).width;
+  if (roomTextWidthCache.size >= ROOM_TEXT_WIDTH_CACHE_MAX) {
+    roomTextWidthCache.clear();
+  }
+  roomTextWidthCache.set(key, width);
+  return width;
+}
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -2094,11 +2109,20 @@ export function PixelRoomInterior({
   // Main 60fps high-resolution 640x360 Terraria render + physics + roaming pet AI loop
   useEffect(() => {
     let raf = 0;
+    let mounted = true;
     let lastNearbyCheck = 0;
     let lastTimeMs = 0;
     const petFollowMem = createCompanionFollowMemory(-1);
 
+    const scheduleNext = () => {
+      if (mounted && !document.hidden && !raf) {
+        raf = requestAnimationFrame(loop);
+      }
+    };
+
     const loop = (timeMs: number) => {
+      raf = 0;
+      if (!mounted || document.hidden) return;
       const dt = lastTimeMs > 0 ? Math.min(0.05, Math.max(0.001, (timeMs - lastTimeMs) / 1000)) : 1 / 60;
       lastTimeMs = timeMs;
       const timeSec = timeMs / 1000;
@@ -2439,7 +2463,8 @@ export function PixelRoomInterior({
         const shot = photo.begin(canvas);
         const baseCtx = shot?.ctx ?? canvas.getContext('2d');
         if (!baseCtx) {
-          raf = requestAnimationFrame(loop);
+          shot?.finish();
+          scheduleNext();
           return;
         }
         let ctx: CanvasRenderingContext2D = baseCtx;
@@ -2630,7 +2655,7 @@ export function PixelRoomInterior({
               ctx.globalAlpha = 0.8;
               ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
               const tag = '脆脆鲨';
-              const tw = Math.ceil(ctx.measureText(tag).width);
+              const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
               const bx = Math.round(cs.x - (tw + 6) / 2);
               const by = Math.round(cs.y - 59);
               ctx.fillStyle = 'rgba(12, 24, 52, 0.78)';
@@ -2690,7 +2715,7 @@ export function PixelRoomInterior({
               ctx.globalAlpha = 0.8;
               ctx.font = 'bold 5.8px "Microsoft YaHei", "PingFang SC", sans-serif';
               const tag = '东东';
-              const tw = Math.ceil(ctx.measureText(tag).width);
+              const tw = Math.ceil(measureRoomTextWidthCached(ctx, tag));
               const bx = Math.round(dd.x - (tw + 6) / 2);
               const by = Math.round(dd.y - 59);
               ctx.fillStyle = 'rgba(42, 22, 8, 0.80)';
@@ -2860,10 +2885,32 @@ export function PixelRoomInterior({
         shot?.finish();
       }
 
-      raf = requestAnimationFrame(loop);
+      scheduleNext();
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        lastTimeMs = performance.now();
+        raf = requestAnimationFrame(loop);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      raf = requestAnimationFrame(loop);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
   }, []);
 
   const tryInteractIndoorActor = (locX: number, locY: number): boolean => {

@@ -58,7 +58,7 @@ export function inferDialogueExpression(text: string): PortraitExpression {
   if (/满级|解锁|升级|？！|\?!|哇[！!]|居然|竟然|惊喜|吓|太厉害|太强/.test(text)) {
     return 'surprised';
   }
-  if (/哈哈|开心|谢谢|拉面|蛋糕|暖茶|贴贴|抱抱|喜欢|可爱|美味|干杯|太棒|治愈|欢迎|★|✦/.test(text)) {
+  if (/哈哈|开心|谢谢|吃拉面|碗拉面|蛋糕|暖茶|贴贴|抱抱|喜欢|可爱|美味|干杯|太棒|治愈|欢迎|★|✦/.test(text)) {
     return 'happy';
   }
   if (/异象|小心|守护|秘密|规则|风暴|战斗|警惕|认真|调查|危机|真相|深渊|怪谈/.test(text)) {
@@ -173,7 +173,7 @@ export function resolveCastPortraitId(
   if (combined.includes('wangcai') || combined.includes('旺财') || combined.includes('柯基') || combined.includes('阿黄') || combined.includes('lin_yue') || combined.includes('linyue') || combined.includes('林越')) {
     return 'wangcai';
   }
-  if (combined.includes('ayan') || combined.includes('阿焰') || combined.includes('拉面老板')) return 'ayan';
+  if (combined.includes('ayan') || combined.includes('阿焰')) return 'ayan';
   if (combined.includes('aju') || combined.includes('阿橘')) return 'aju';
   if (combined.includes('boen') || combined.includes('伯恩')) return 'boen';
   if (combined.includes('linling') || combined.includes('林铃')) return 'linling';
@@ -975,6 +975,8 @@ export interface StorySpeakerPortraitProps {
   speakerId?: string | null;
   speakerName?: string | null;
   dialogueText?: string;
+  /** Optional explicit portrait expression override; falls back to inferDialogueExpression(dialogueText). */
+  expression?: PortraitExpression;
   /** Pass current typewriter character count to automatically emit Stardew/Undertale voice blips. */
   typedLength?: number;
   isNarrator?: boolean;
@@ -998,6 +1000,7 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
   speakerId,
   speakerName,
   dialogueText = '',
+  expression,
   typedLength,
   isNarrator = false,
   size = 'sm',
@@ -1015,7 +1018,7 @@ export const StorySpeakerPortrait: React.FC<StorySpeakerPortraitProps> = ({
   const dims = STORY_SIZE_CLASSES[size];
 
   if (friendId) {
-    const expr = inferDialogueExpression(dialogueText);
+    const expr = expression ?? inferDialogueExpression(dialogueText);
     return (
       <div
         className={`relative shrink-0 overflow-hidden border-2 p-[1px] ${dims.box} ${FRAME_TONES[tone]} ${className}`}

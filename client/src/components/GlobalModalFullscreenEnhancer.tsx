@@ -117,10 +117,15 @@ function compareOverlayStackingOrder(a: HTMLElement, b: HTMLElement): number {
   return 0;
 }
 
-function getTopmostActiveOverlay(): HTMLElement | null {
+function getTopmostActiveOverlay(requireModal = false): HTMLElement | null {
   const raw = Array.from(
     document.querySelectorAll<HTMLElement>(TOPMOST_OVERLAY_SELECTOR)
-  ).filter((el) => isModalOverlayVisible(el) && el.getClientRects().length > 0);
+  ).filter(
+    (el) =>
+      isModalOverlayVisible(el) &&
+      el.getClientRects().length > 0 &&
+      (!requireModal || el.getAttribute('aria-modal') !== 'false')
+  );
   if (raw.length === 0) return null;
 
   // Deduplicate outer [role="dialog"] backdrops that simply wrap an inner .px-modal
@@ -134,6 +139,14 @@ function getTopmostActiveOverlay(): HTMLElement | null {
 
   const sorted = [...active].sort(compareOverlayStackingOrder);
   return sorted[sorted.length - 1];
+}
+
+function isModalChromeUtilityButton(el: HTMLElement): boolean {
+  if (el.classList.contains('px-close') || el.classList.contains('px-fullscreen-btn')) {
+    return true;
+  }
+  const ariaLabel = (el.getAttribute('aria-label') ?? '').trim();
+  return /^(关闭|close\b)/i.test(ariaLabel);
 }
 
 interface FocusStackEntry {
@@ -171,7 +184,7 @@ function isModalOverlayVisible(el: HTMLElement): boolean {
 function getActiveModalOverlays(): HTMLElement[] {
   const all = Array.from(
     document.querySelectorAll<HTMLElement>(MODAL_OVERLAY_SELECTOR)
-  ).filter(isModalOverlayVisible);
+  ).filter((el) => isModalOverlayVisible(el) && el.getAttribute('aria-modal') !== 'false');
   if (all.length <= 1) return all;
   // Deduplicate outer [role="dialog"] backdrops that simply wrap an inner .px-modal
   return all.filter((el) => {
@@ -216,6 +229,7 @@ export function GlobalModalFullscreenEnhancer() {
     let active = true;
     let enhanceRafId: number | null = null;
     let resizeRafId: number | null = null;
+    const initialFocusRafIds = new Set<number>();
     const abortController = new AbortController();
     const injectedButtons = new Set<HTMLButtonElement>();
     const focusStack: FocusStackEntry[] = [];
@@ -444,6 +458,55 @@ export function GlobalModalFullscreenEnhancer() {
         }
 
         focusStack.push({ modal, returnFocusTo });
+
+        if (modal.getAttribute('aria-modal') !== 'false') {
+          const rafId = window.requestAnimationFrame(() => {
+            initialFocusRafIds.delete(rafId);
+            if (!active || !modal.isConnected || !isModalOverlayVisible(modal)) return;
+            if (modal.getAttribute('aria-modal') === 'false') return;
+            const topModal = getTopmostActiveOverlay(true);
+            if (topModal && topModal !== modal && !modal.contains(topModal)) return;
+            const activeEl = document.activeElement;
+            if (activeEl instanceof HTMLElement && modal.contains(activeEl)) return;
+            if (
+              activeEl instanceof HTMLElement &&
+              activeEl !== document.body &&
+              activeEl !== document.documentElement
+            ) {
+              const activeOwner = activeEl.closest<HTMLElement>(TOPMOST_OVERLAY_SELECTOR);
+              if (
+                activeOwner &&
+                activeOwner !== modal &&
+                !modal.contains(activeOwner) &&
+                compareOverlayStackingOrder(activeOwner, modal) >= 0
+              ) {
+                return;
+              }
+            }
+            const focusables = getFocusableElements(modal);
+            const preferred =
+              focusables.find((el) => !isModalChromeUtilityButton(el)) ??
+              focusables[0] ??
+              null;
+            if (preferred) {
+              try {
+                preferred.focus({ preventScroll: true });
+              } catch {
+                // ignore focus errors on restricted elements
+              }
+            } else {
+              if (!modal.hasAttribute('tabindex')) {
+                modal.tabIndex = -1;
+              }
+              try {
+                modal.focus({ preventScroll: true });
+              } catch {
+                // ignore focus errors on restricted elements
+              }
+            }
+          });
+          initialFocusRafIds.add(rafId);
+        }
       }
 
       // Restore focus cleanly if the top modal unmounted and no new modal took over
@@ -647,22 +710,45 @@ export function GlobalModalFullscreenEnhancer() {
 
       const topOverlay = getTopmostActiveOverlay();
       if (
-        !topOverlay ||
-        topOverlay.getAttribute('aria-modal') === 'false' ||
-        topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
-        Boolean(topOverlay.closest('[data-keybind-capturing="true"]'))
+        topOverlay &&
+        (topOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+          Boolean(topOverlay.closest('[data-keybind-capturing="true"]')))
       ) {
         return;
       }
 
-      const focusables = getFocusableElements(topOverlay);
-      if (focusables.length === 0) return;
+      const trapOverlay =
+        topOverlay && topOverlay.getAttribute('aria-modal') === 'false'
+          ? getTopmostActiveOverlay(true)
+          : topOverlay;
+      if (
+        !trapOverlay ||
+        trapOverlay.getAttribute('aria-modal') === 'false' ||
+        trapOverlay.getAttribute('data-keybind-capturing') === 'true' ||
+        Boolean(trapOverlay.closest('[data-keybind-capturing="true"]'))
+      ) {
+        return;
+      }
+
+      const focusables = getFocusableElements(trapOverlay);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        if (!trapOverlay.hasAttribute('tabindex')) {
+          trapOverlay.tabIndex = -1;
+        }
+        try {
+          trapOverlay.focus({ preventScroll: true });
+        } catch {
+          // ignore focus errors on restricted elements
+        }
+        return;
+      }
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       const activeEl =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const insideOverlay = Boolean(activeEl && topOverlay.contains(activeEl));
+      const insideOverlay = Boolean(activeEl && trapOverlay.contains(activeEl));
 
       if (!insideOverlay) {
         e.preventDefault();
@@ -720,6 +806,8 @@ export function GlobalModalFullscreenEnhancer() {
       window.removeEventListener('keydown', onTabFocusTrap);
       if (enhanceRafId !== null) window.cancelAnimationFrame(enhanceRafId);
       if (resizeRafId !== null) window.cancelAnimationFrame(resizeRafId);
+      initialFocusRafIds.forEach((id) => window.cancelAnimationFrame(id));
+      initialFocusRafIds.clear();
       injectedButtons.forEach((btn) => {
         if (btn.isConnected) btn.remove();
       });

@@ -37,9 +37,11 @@ import {
   getActiveStoryCutscene,
   tryInteractZoneStoryOrLore,
 } from '../lib/storyArcs/worldOverlayHelper';
-import { buildCutsceneStageEntities } from '../lib/storyArcs/cutsceneActorRenderer';
+import { buildCutsceneStageEntities, type CutsceneStageEntity } from '../lib/storyArcs/cutsceneActorRenderer';
 import { drawHdSceneBackdrop } from '../lib/hdSceneBackdrop';
 import { drawModularSpriteBottom } from '../lib/modularHdSprites';
+
+const EMPTY_CUTSCENE_STAGE_ENTITIES: readonly CutsceneStageEntity[] = [];
 
 const ZOO_OAK_PALETTE: FoliagePalette = {
   deep: '#071718',
@@ -1719,6 +1721,7 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
 
   useEffect(() => {
     let rafId = 0;
+    let mounted = true;
     let last = performance.now();
     const petFollowMem = createCompanionFollowMemory(-1);
     const petActor: CompanionPetActor = {
@@ -1728,6 +1731,8 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
       state: liveRef.current.petState,
     };
     const tick = (now: number) => {
+      rafId = 0;
+      if (!mounted || document.hidden) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const s = liveRef.current;
@@ -1861,14 +1866,16 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           ctx.save();
           ctx.scale(2, 2);
           ctx.imageSmoothingEnabled = false;
-          const stageExtras = buildCutsceneStageEntities({
-            colMap: ZOO_PLAZA_COLLISION,
-            playerX: s.playerX,
-            playerY: s.playerY,
-            playerSpecies: characterRef.current.species,
-            existingActors: [],
-            timeMs: now,
-          });
+          const stageExtras = activeCutscene.active
+            ? buildCutsceneStageEntities({
+                colMap: ZOO_PLAZA_COLLISION,
+                playerX: s.playerX,
+                playerY: s.playerY,
+                playerSpecies: characterRef.current.species,
+                existingActors: [],
+                timeMs: now,
+              })
+            : EMPTY_CUTSCENE_STAGE_ENTITIES;
           drawMonumentalZooPlaza(
             ctx,
             now / 1000,
@@ -1891,10 +1898,34 @@ export const PixelZooPlaza: React.FC<PixelZooPlazaProps> = ({
           ctx.restore();
         }
       }
-      rafId = requestAnimationFrame(tick);
+      if (mounted && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
     };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    const onVisibilityChange = () => {
+      if (!mounted) return;
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        last = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (!document.hidden) {
+      rafId = requestAnimationFrame(tick);
+    }
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
   }, []);
 
   const hasExternalModalOpen = () => hasVisibleDialog();

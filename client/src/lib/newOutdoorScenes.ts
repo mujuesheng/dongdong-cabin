@@ -52,8 +52,17 @@ export interface NightMarketSceneOptions {
 // Static Offscreen Layer Cache (blazing 60fps with ultra-dense 1280×720 detail)
 // ---------------------------------------------------------------------------
 
-const MAX_STATIC_LAYER_CACHE = 48;
+const MAX_STATIC_LAYER_CACHE = 12;
 const staticLayerCache = new Map<string, HTMLCanvasElement>();
+
+/** Releases all cached 1280×720 static outdoor scene offscreen canvases to reclaim VRAM. */
+export function disposeNewOutdoorSceneCaches(): void {
+  for (const canvas of staticLayerCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  staticLayerCache.clear();
+}
 
 function drawCachedStaticLayer(
   ctx: CanvasRenderingContext2D,

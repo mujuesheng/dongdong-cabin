@@ -1085,6 +1085,22 @@ export function GhostShipMysteryGame({
     s.pendingHotspotId = null;
     s.pendingExitDeck = null;
 
+    // Gate winch on Act 2 Captain's Cabin evidence (or calibrated helm) so Act 1 cannot prematurely unfurl golden sails!
+    const cabinProofReady =
+      helmCalibratedRef.current ||
+      ACT2_CABIN_CLUE_IDS.every((id) => sessionCluesRef.current.includes(id));
+    if (!cabinProofReady) {
+      if (!muted) {
+        horrorAudio.playMetalClank();
+      }
+      pushToast(
+        '主桅扬帆绞盘被锈蚀舵销死死卡住——请先前往「甲板二 · 船长油灯密室」查清火漆航海日志与珊瑚瓶密约！',
+        'info',
+        3600
+      );
+      return;
+    }
+
     // Guard: once already raised / unfurled (>= 0.92), NEVER snap progress back to 0 or repeat close-up zoom!
     if (sailMechanismOpenRef.current || s.sailGoldenTarget || s.sailGoldenUnfurl >= 0.92) {
       if (!muted) {
@@ -1139,8 +1155,8 @@ export function GhostShipMysteryGame({
     s.bellPulled = Math.max(s.bellPulled, 0.25);
 
     triggerCinematicShot(s.cinematicCam, {
-      focusX: 274,
-      focusY: 184,
+      focusX: 364,
+      focusY: 128,
       zoom: 1.6,
       durationSec: 2.5,
       shakeAmp: 2.6,
@@ -1153,7 +1169,7 @@ export function GhostShipMysteryGame({
       horrorAudio.playMetalClank();
       horrorAudio.playClockToll();
     }
-    koiRef.current?.burst(274 / SHIP_W, 180 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
+    koiRef.current?.burst(364 / SHIP_W, 128 / SHIP_H, '#fbbf24', { count: 24, speed: 125 });
     pushToast('铜钟暗索已拉响锁死！青铜声浪激起满舱星光共鸣！','clue', 3000);
   }, [muted, pushToast]);
 
@@ -1474,12 +1490,15 @@ export function GhostShipMysteryGame({
     (hs: GhostShipHotspotDef) => {
       if (stageModeRef.current !== 'explore' || modalOpenRef.current) return;
       const s = liveRef.current;
+      const box = getHotspotSpriteBox(hs, s.actors, s.deckId);
+      const centerX = box.x + box.w / 2;
+      const centerY = box.y + box.h / 2;
       s.walkTargetX = null;
       s.pendingHotspotId = null;
       s.pendingExitDeck = null;
       s.pendingExitFromSide = null;
       s.playerWalking = false;
-      s.playerFacing = hs.x >= s.playerX ? 'right' : 'left';
+      s.playerFacing = centerX >= s.playerX ? 'right' : 'left';
       s.playerHopTimer = 0.26;
       s.playerHopDuration = 0.26;
 
@@ -1503,7 +1522,7 @@ export function GhostShipMysteryGame({
           sessionCluesRef.current.includes(id)
         );
         if (!cabinProofReady) {
-          koiRef.current?.burst(hs.x / SHIP_W, Math.max(0.2, hs.y / SHIP_H), '#38bdf8', {
+          koiRef.current?.burst(centerX / SHIP_W, Math.max(0.2, centerY / SHIP_H), '#38bdf8', {
             count: 14,
             speed: 95,
           });
@@ -1511,7 +1530,7 @@ export function GhostShipMysteryGame({
           return;
         }
         if (!helmCalibratedRef.current) {
-          koiRef.current?.burst(hs.x / SHIP_W, Math.max(0.2, hs.y / SHIP_H), '#fbbf24', {
+          koiRef.current?.burst(centerX / SHIP_W, Math.max(0.2, centerY / SHIP_H), '#fbbf24', {
             count: 22,
             speed: 120,
           });
@@ -1525,7 +1544,7 @@ export function GhostShipMysteryGame({
       // Special Interactive Minigame ②: Celestial Astrolabe Dial (Act 4)
       if (hs.minigameId === 'ghost_astrolabe_dial') {
         if (!helmCalibratedRef.current) {
-          koiRef.current?.burst(hs.x / SHIP_W, Math.max(0.2, hs.y / SHIP_H), '#818cf8', {
+          koiRef.current?.burst(centerX / SHIP_W, Math.max(0.2, centerY / SHIP_H), '#818cf8', {
             count: 14,
             speed: 95,
           });
@@ -1533,7 +1552,7 @@ export function GhostShipMysteryGame({
           return;
         }
         if (!astrolabeAlignedRef.current) {
-          koiRef.current?.burst(hs.x / SHIP_W, Math.max(0.2, hs.y / SHIP_H), '#fbbf24', {
+          koiRef.current?.burst(centerX / SHIP_W, Math.max(0.2, centerY / SHIP_H), '#fbbf24', {
             count: 22,
             speed: 120,
           });
@@ -1549,8 +1568,8 @@ export function GhostShipMysteryGame({
       }
 
       koiRef.current?.burst(
-        hs.x / SHIP_W,
-        Math.max(0.2, hs.y / SHIP_H),
+        centerX / SHIP_W,
+        Math.max(0.2, centerY / SHIP_H),
         hs.kind === 'crew' ? '#22d3ee' : '#fbbf24',
         { count: 16, speed: 110 }
       );
@@ -2295,7 +2314,8 @@ export function GhostShipMysteryGame({
           return false;
         });
         if (nextHs) {
-          s.walkTargetX = Math.max(66, Math.min(574, nextHs.x));
+          const box = getHotspotSpriteBox(nextHs, s.actors, s.deckId);
+          s.walkTargetX = Math.max(66, Math.min(574, Math.round(box.x + box.w / 2)));
           s.pendingHotspotId = nextHs.id;
         }
       }
@@ -2442,7 +2462,8 @@ export function GhostShipMysteryGame({
       if (stageModeRef.current === 'explore') {
         let bestDist = 76;
         for (const h of deck.hotspots) {
-          const d = Math.abs(s.playerX - h.x);
+          const box = getHotspotSpriteBox(h, s.actors, s.deckId);
+          const d = Math.abs(s.playerX - (box.x + box.w / 2));
           if (d < bestDist) {
             bestDist = d;
             closestId = h.id;

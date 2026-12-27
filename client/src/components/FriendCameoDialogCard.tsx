@@ -8,6 +8,7 @@ import { soundEngine } from '../lib/sound';
 export interface FriendCameoDialogCardProps {
   result: TriggerCameoResult | null;
   onClose: () => void;
+  modal?: boolean;
 }
 
 /**
@@ -18,10 +19,12 @@ export interface FriendCameoDialogCardProps {
 export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
   result,
   onClose,
+  modal = true,
 }) => {
   const [lineIdx, setLineIdx] = useState(0);
   const [revealSignal, setRevealSignal] = useState(0);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const advanceBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setLineIdx(0);
@@ -34,6 +37,14 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       }
     }
   }, [result]);
+
+  useEffect(() => {
+    if (!result) return;
+    const rafId = window.requestAnimationFrame(() => {
+      advanceBtnRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [result, lineIdx]);
 
   const currentLine = result?.lines[lineIdx] ?? null;
   const { visibleText, isTyping } = useTypewriterText(
@@ -121,22 +132,16 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       if (e.key === 'Escape') {
         if (e.repeat || document.fullscreenElement) return;
         if (!isTopmostDialog()) return;
-        const fsModal = document.querySelector<HTMLElement>('.px-modal[data-px-fullscreen="true"]');
-        if (fsModal) {
-          e.preventDefault();
-          e.stopPropagation();
-          fsModal.removeAttribute('data-px-fullscreen');
-          const fsBtn = fsModal.querySelector<HTMLButtonElement>('.px-fullscreen-btn');
-          fsBtn?.setAttribute('aria-pressed', 'false');
-          window.dispatchEvent(new Event('resize'));
-          return;
-        }
         e.preventDefault();
         e.stopPropagation();
         soundEngine.playClick();
         onClose();
       } else if (e.key === ' ' || e.key === 'Enter') {
         if (!isTopmostDialog()) return;
+        const isInteractiveInsideDialog =
+          e.target instanceof HTMLElement &&
+          Boolean(dialogRef.current?.contains(e.target)) &&
+          Boolean(e.target.closest('button, a[href], [role="button"]'));
         if (
           e.repeat ||
           e.ctrlKey ||
@@ -144,8 +149,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
           e.altKey ||
           isEditableElement(e.target) ||
           isEditableElement(document.activeElement) ||
-          (e.target instanceof HTMLElement &&
-            Boolean(e.target.closest('button, a[href], [role="button"]')))
+          isInteractiveInsideDialog
         ) {
           return;
         }
@@ -175,7 +179,7 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
       <div
         ref={dialogRef}
         role="dialog"
-        aria-modal="false"
+        aria-modal={modal ? 'true' : 'false'}
         aria-label={`奇遇彩蛋：${result.cameo.title}`}
         data-cameo-dialog="true"
         onClick={(e) => {
@@ -254,10 +258,18 @@ export const FriendCameoDialogCard: React.FC<FriendCameoDialogCardProps> = ({
 
             <div className="mt-1.5 flex items-center justify-between text-[10px] font-bold text-[#8c5a2b]">
               <span>点击对话框或按 Space 继续 · ESC 关闭</span>
-              <span className="inline-flex items-center gap-1 border border-[#b45309]/60 bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#78350f]">
+              <button
+                ref={advanceBtnRef}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleAdvance();
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 border border-[#b45309]/60 bg-[#fef3c7] px-2 py-0.5 text-[10px] font-black text-[#78350f] transition-colors hover:bg-[#fde68a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b45309]"
+              >
                 <PixelUiIcon name="play" size={10} />
                 <span>{isLast ? '收进手账' : '下一句'}</span>
-              </span>
+              </button>
             </div>
           </div>
         </div>

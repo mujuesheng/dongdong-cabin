@@ -1086,7 +1086,7 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
         name: '白羽',
         roleTitle: '白鹤笛师',
         species: 'white_crane_flutist',
-        x: 468,
+        x: 384,
         y: 278,
         facing: 'left',
         pose: 'idle',
@@ -1140,7 +1140,7 @@ export const MAPLE_SCENES: Record<MapleSceneId, MapleSceneDef> = {
       {
         id: 'hs_talk_qingyu',
         kind: 'folk',
-        x: 468,
+        x: 384,
         y: 224,
         w: 64,
         h: 74,

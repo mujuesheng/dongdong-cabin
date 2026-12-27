@@ -370,13 +370,45 @@ interface CachedSceneImg {
   status: 'loading' | 'ready' | 'error';
 }
 
+const MAX_SCENE_CACHE = 16;
+const PINNED_HD_SCENES: ReadonlySet<HdSceneId> = new Set<HdSceneId>([
+  'sky_valley_day',
+  'sky_valley_sunset',
+  'sky_valley_night',
+]);
+
 const sceneCache = new Map<HdSceneId, CachedSceneImg>();
+
+function evictOldestHdSceneIfNeeded(): void {
+  while (sceneCache.size >= MAX_SCENE_CACHE) {
+    let victimKey: HdSceneId | undefined;
+    for (const key of sceneCache.keys()) {
+      if (!PINNED_HD_SCENES.has(key)) {
+        victimKey = key;
+        break;
+      }
+    }
+    if (victimKey === undefined) break;
+    const evicted = sceneCache.get(victimKey);
+    sceneCache.delete(victimKey);
+    if (evicted) {
+      evicted.img.onload = null;
+      evicted.img.onerror = null;
+      evicted.img.src = '';
+    }
+  }
+}
 
 function getOrLoadHdScene(id: HdSceneId): CachedSceneImg | null {
   if (!READY_HD_SCENES.has(id)) return null;
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
   let entry = sceneCache.get(id);
-  if (!entry) {
+  if (entry) {
+    // Refresh LRU recency
+    sceneCache.delete(id);
+    sceneCache.set(id, entry);
+  } else {
+    evictOldestHdSceneIfNeeded();
     const img = new Image();
     img.decoding = 'async';
     entry = { img, status: 'loading' };
@@ -424,6 +456,39 @@ export function getLoadedHdSceneImage(id: HdSceneId): HTMLImageElement | null {
 // so each 60fps frame performs 1 crisp drawImage instead of 2 full-screen blits + gradient allocation!
 const compositedBackdropCache = new Map<string, HTMLCanvasElement>();
 const MAX_COMPOSITED_BACKDROPS = 6;
+
+/** Releases all cached pre-composited HD backdrop offscreen canvases to reclaim VRAM. */
+export function clearCompositedBackdropCache(): void {
+  for (const canvas of compositedBackdropCache.values()) {
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+  compositedBackdropCache.clear();
+}
+
+const MAX_BACKDROP_GRADIENTS_PER_CTX = 32;
+const backdropGradientCache = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function getCachedBackdropGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  builder: () => CanvasGradient
+): CanvasGradient {
+  let map = backdropGradientCache.get(ctx);
+  if (!map) {
+    map = new Map();
+    backdropGradientCache.set(ctx, map);
+  }
+  const hit = map.get(key);
+  if (hit) return hit;
+  if (map.size >= MAX_BACKDROP_GRADIENTS_PER_CTX) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  const grad = builder();
+  map.set(key, grad);
+  return grad;
+}
 
 function getCompositedBackdropCanvas(
   key: string,
@@ -573,17 +638,23 @@ export function applyOutdoorTerrainTimeGrade(
   if (skyMode === 'day') return;
   ctx.save();
   if (skyMode === 'sunset') {
-    const g = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
-    g.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
-    g.addColorStop(0.26, 'rgba(249, 115, 22, 0.15)');
-    g.addColorStop(1, 'rgba(180, 68, 36, 0.17)');
+    const g = getCachedBackdropGradient(ctx, `terrain-sunset|${worldH}`, () => {
+      const grad = ctx.createLinearGradient(0, worldH * 0.22, 0, worldH);
+      grad.addColorStop(0, 'rgba(249, 115, 22, 0.0)');
+      grad.addColorStop(0.26, 'rgba(249, 115, 22, 0.15)');
+      grad.addColorStop(1, 'rgba(180, 68, 36, 0.17)');
+      return grad;
+    });
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, worldW, worldH);
   } else if (skyMode === 'night') {
-    const g = ctx.createLinearGradient(0, worldH * 0.20, 0, worldH);
-    g.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
-    g.addColorStop(0.24, 'rgba(12, 20, 56, 0.32)');
-    g.addColorStop(1, 'rgba(8, 15, 44, 0.38)');
+    const g = getCachedBackdropGradient(ctx, `terrain-night|${worldH}`, () => {
+      const grad = ctx.createLinearGradient(0, worldH * 0.20, 0, worldH);
+      grad.addColorStop(0, 'rgba(12, 20, 56, 0.0)');
+      grad.addColorStop(0.24, 'rgba(12, 20, 56, 0.32)');
+      grad.addColorStop(1, 'rgba(8, 15, 44, 0.38)');
+      return grad;
+    });
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, worldW, worldH);
   }
@@ -634,21 +705,33 @@ export function drawHdInstanceBackdrop(
   }
 
   if (otherworld > 0.01) {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, `rgba(92, 12, 34, ${(otherworld * 0.24).toFixed(3)})`);
-    g.addColorStop(0.55, `rgba(54, 10, 32, ${(otherworld * 0.16).toFixed(3)})`);
-    g.addColorStop(1, `rgba(28, 6, 22, ${(otherworld * 0.22).toFixed(3)})`);
+    const g = getCachedBackdropGradient(ctx, `inst-otherworld|${h}`, () => {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(92, 12, 34, 0.24)');
+      grad.addColorStop(0.55, 'rgba(54, 10, 32, 0.16)');
+      grad.addColorStop(1, 'rgba(28, 6, 22, 0.22)');
+      return grad;
+    });
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * otherworld;
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = prevAlpha;
   }
 
   if (dawn > 0.01) {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, `rgba(255, 226, 152, ${(dawn * 0.18).toFixed(3)})`);
-    g.addColorStop(0.52, `rgba(251, 191, 96, ${(dawn * 0.14).toFixed(3)})`);
-    g.addColorStop(1, `rgba(249, 146, 72, ${(dawn * 0.08).toFixed(3)})`);
+    const g = getCachedBackdropGradient(ctx, `inst-dawn|${h}`, () => {
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, 'rgba(255, 226, 152, 0.18)');
+      grad.addColorStop(0.52, 'rgba(251, 191, 96, 0.14)');
+      grad.addColorStop(1, 'rgba(249, 146, 72, 0.08)');
+      return grad;
+    });
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * dawn;
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = prevAlpha;
   }
 
   ctx.restore();

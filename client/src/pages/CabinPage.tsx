@@ -959,15 +959,18 @@ export function CabinPage() {
       const target = e.target as HTMLElement | null;
       const isTyping =
         target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      if (e.key === 'F2' && !isTyping) {
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (e.key === 'F2' && !isTyping && !keybindsOpen) {
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
         return;
       }
       if (showTitleScreen) return;
-      if (e.key === 'F1' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(zone)) {
+      if (e.key === 'F1' && !isTyping && !keybindsOpen && !FULLSCREEN_MINIGAME_ZONES.has(zone)) {
         e.preventDefault();
         soundEngine.playClick();
         setShowGameSettings((v) => !v);
@@ -982,13 +985,6 @@ export function CabinPage() {
         !FULLSCREEN_MINIGAME_ZONES.has(zone) &&
         !mapOpen
       ) {
-        if (passportOpen) {
-          e.preventDefault();
-          soundEngine.playClick();
-          setPassportOpen(false);
-          refreshAchievements();
-          return;
-        }
         const otherModalOpen =
           pauseOpen ||
           studioOpen ||
@@ -1019,6 +1015,36 @@ export function CabinPage() {
           storyTheaterState !== null ||
           sideQuestId !== null ||
           lorePickup !== null;
+        if (passportOpen) {
+          const visibleDialogs =
+            typeof document !== 'undefined'
+              ? Array.from(
+                  document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')
+                ).filter((el) => {
+                  if (
+                    !el.isConnected ||
+                    el.hidden ||
+                    el.closest('[aria-hidden="true"], [hidden], [inert]')
+                  ) {
+                    return false;
+                  }
+                  const style = window.getComputedStyle(el);
+                  return (
+                    style.display !== 'none' &&
+                    style.visibility !== 'hidden' &&
+                    el.getClientRects().length > 0
+                  );
+                })
+              : [];
+          if (otherModalOpen || visibleDialogs.length > 1) {
+            return;
+          }
+          e.preventDefault();
+          soundEngine.playClick();
+          setPassportOpen(false);
+          refreshAchievements();
+          return;
+        }
         if (!otherModalOpen && !hasOpenDomDialog()) {
           e.preventDefault();
           soundEngine.playClick();
@@ -1054,8 +1080,19 @@ export function CabinPage() {
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (keybindsOpen) return;
+        if (
+          typeof document !== 'undefined' &&
+          Boolean(document.querySelector('[data-keybind-capturing="true"]'))
+        ) {
+          return;
+        }
         e.preventDefault();
-        setPaletteOpen((v) => !v);
+        const nextPaletteOpen = !paletteOpen;
+        setPaletteOpen(nextPaletteOpen);
+        if (nextPaletteOpen && showGameSettings) {
+          setShowGameSettings(false);
+        }
       } else if (e.key === '/' && !isTyping && !FULLSCREEN_MINIGAME_ZONES.has(zone) && !hasOpenDomDialog()) {
         e.preventDefault();
         setPaletteOpen(true);
